@@ -29,15 +29,16 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it("lists values to review and applies a suggestion to every customer with that value", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
-  expect(within(item).getByText("12 customers · 14 answers")).toBeTruthy();
-  fireEvent.click(within(item).getByRole("button", { name: "Mumbai Central, Mumbai (locality)" }));
-  expect(await screen.findByText('"BOMBAY CENTRAL": now Mumbai Central, 12 customers updating.')).toBeTruthy();
+  expect(within(item).getByText("12 customers · written in Centralized database")).toBeTruthy();
+  fireEvent.click(within(item).getByRole("button", { name: "It's Mumbai Central (area of Mumbai)" }));
+  expect(await screen.findByText('Done: "BOMBAY CENTRAL" means Mumbai Central (area of Mumbai). 12 customers update in a minute or two.')).toBeTruthy();
   expect(mocks.decide).toHaveBeenCalledWith("city", "bombay central", { map: "place:mumbai-mumbai-central" }, null);
 });
 
-it("marks a value as not recorded", async () => {
+it("marks a value as blank", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
-  fireEvent.click(within(item).getByRole("button", { name: "Not recorded" }));
+  fireEvent.click(within(item).getByRole("button", { name: "Not a real place…" }));
+  fireEvent.click(within(item).getByRole("button", { name: "Blank: nothing was given" }));
   expect(mocks.decide).toHaveBeenCalledWith("city", "bombay central", { status: "missing" }, null);
 });

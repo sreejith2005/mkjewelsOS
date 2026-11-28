@@ -146,7 +146,7 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={onOpenTable} variant="secondary">Table view</Button>
-          {options?.can_view_data_quality ? <Button onClick={onOpenStandards} variant="secondary">Data standards</Button> : null}
+          {options?.can_view_data_quality ? <Button onClick={onOpenStandards} variant="secondary">Clean up data</Button> : null}
           {reviewCount ? <Button onClick={onOpenReview} variant="secondary">Review duplicates ({reviewCount.toLocaleString("en-IN")})</Button> : null}
         </div>
       </header>

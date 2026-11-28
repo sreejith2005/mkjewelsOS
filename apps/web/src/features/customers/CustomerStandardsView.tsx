@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -11,25 +11,31 @@ import {
 } from "./api";
 import { formatDate } from "./format";
 
-/** Statuses as people read them (the exact codes stay in the database). */
-const STATUS_LABELS: Record<string, string> = {
-  standardized: "Standardized", unmapped: "Not standardized yet", missing: "Not recorded", invalid: "Not valid",
-  ambiguous: "Unclear", other: "Other", wrong_field: "Belongs to another field", cross_field: "From another field", pending: "Waiting to be read",
-};
-const PLACE_KINDS = ["locality", "city", "district", "state", "country"] as const;
+type Can = CustomerStdOverview["can"];
 
-type Tab = "review" | "rules" | "values";
+/** Answers of a field that are settled, waiting for a person, and not read yet. */
+function fieldProgress(field: CustomerStdField) {
+  const s = field.statuses;
+  const settled = (s.standardized ?? 0) + (s.missing ?? 0) + (s.invalid ?? 0) + (s.other ?? 0);
+  const toCheck = (s.unmapped ?? 0) + (s.ambiguous ?? 0) + (s.wrong_field ?? 0);
+  const read = Object.values(s).reduce((total, n) => total + n, 0);
+  return { settled, toCheck, notRead: Math.max(0, field.observations - read), percent: read ? Math.round((settled / read) * 100) : 0 };
+}
+
+/** What one value of this field is called, for buttons ("city", "community"). */
+function noun(field: CustomerStdField): string {
+  return field.policy === "place" ? "place" : field.label.toLowerCase().replace(/ \(.*\)$/, "");
+}
 
 /**
- * Data standards (/crm/master/standards, migration 0455): per field, the
- * distinct values written in the sheets, what they are read as, and the
- * rules and reference values behind them. Every action is checked and
- * audited by the server; one decision applies to every customer with that value.
+ * Clean up customer data (/crm/master/standards, migration 0455). For each
+ * field, the different ways a value was written are listed, most customers
+ * first; a person says once what each means and every customer with it (and
+ * every future import) follows. What was written is never deleted.
  */
 export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
   const [overview, setOverview] = useState<CustomerStdOverview | null>(null);
   const [field, setField] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("review");
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(() => {
     loadCustomerStdOverview().then((value) => { setOverview(value); setField((current) => current ?? value.fields.find((item) => item.policy !== "none")?.key ?? null); })
@@ -37,30 +43,42 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
   }, []);
   useEffect(() => { reload(); }, [reload]);
   const selected = overview?.fields.find((item) => item.key === field) ?? null;
-  const openJobs = (overview?.jobs ?? []).filter((job) => job.status === "pending" || job.status === "running");
+  const on = (overview?.fields ?? []).filter((item) => item.policy !== "none");
+  const off = (overview?.fields ?? []).filter((item) => item.policy === "none");
 
   return (
     <section className="w-full">
       <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />Customer list</Button>
-      <header className="mb-3 mt-1">
-        <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Data standards</h1>
-        <p className="text-sm text-task-text-muted">
-          One decision per written value: it applies to every customer with that value, now and in every future import. What was written is always kept.
-        </p>
-        {openJobs.length ? <p className="mt-1 text-sm text-task-text-muted">Updating customers in the background: {openJobs.map((job) => `${job.field} (${job.processed.toLocaleString("en-IN")} read)`).join(", ")}.</p> : null}
+      <header className="mb-4 mt-1">
+        <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
+        <ol className="mt-2 grid gap-2 text-sm text-task-text sm:grid-cols-3">
+          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">1. Pick a field</span>, for example City.</li>
+          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">2. Say what each spelling means</span>, once. "BOMBAY" is Mumbai, "Borivli" is the area Borivali.</li>
+          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">3. Done.</span> Every customer with that spelling updates in a minute or two, and so do future sheet imports. Nothing written is deleted.</li>
+        </ol>
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
       {overview ? (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-          <nav aria-label="Fields" className="space-y-1">
-            {overview.fields.map((item) => <FieldButton active={item.key === field} field={item} key={item.key} onClick={() => { setField(item.key); setTab("review"); }} />)}
+        <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
+          <nav aria-label="Fields" className="space-y-2">
+            {on.map((item) => <FieldCard active={item.key === field} field={item} key={item.key} onClick={() => setField(item.key)} />)}
+            {off.length ? (
+              <details className="rounded-xl border border-task-border bg-task-bg p-2">
+                <summary className="cursor-pointer text-sm font-semibold text-task-text">Other fields ({off.length})</summary>
+                <div className="mt-2 space-y-1">
+                  {off.map((item) => (
+                    <button className={cn("block w-full rounded-lg px-2 py-1 text-left text-sm", item.key === field ? "bg-gold/15 text-task-text" : "text-task-text-muted hover:text-task-text")} key={item.key} onClick={() => setField(item.key)} type="button">
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            ) : null}
           </nav>
           <div className="min-w-0">
-            {selected ? (
-              <FieldPanel can={overview.can} field={selected} key={selected.key} onChanged={reload} onTab={setTab} tab={tab} />
-            ) : <p className="text-task-text-muted">Choose a field.</p>}
+            {selected ? <FieldPanel can={overview.can} field={selected} key={selected.key} onChanged={reload} /> : <p className="text-task-text-muted">Choose a field.</p>}
           </div>
         </div>
       ) : null}
@@ -68,161 +86,183 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
   );
 }
 
-function FieldButton({ field, active, onClick }: { field: CustomerStdField; active: boolean; onClick: () => void }) {
-  const open = (field.statuses.unmapped ?? 0) + (field.statuses.ambiguous ?? 0) + (field.statuses.wrong_field ?? 0);
+function FieldCard({ field, active, onClick }: { field: CustomerStdField; active: boolean; onClick: () => void }) {
+  const p = fieldProgress(field);
   return (
-    <button aria-current={active ? "true" : undefined} className={cn("w-full rounded-xl border px-3 py-2 text-left", active ? "border-gold bg-gold/10" : "border-task-border bg-task-bg hover:border-gold/50")} onClick={onClick} type="button">
-      <span className="block text-sm font-semibold text-task-text">{field.label}{field.sensitive ? " (sensitive)" : ""}</span>
-      <span className="block text-xs text-task-text-muted">
-        {field.policy === "none" ? "Shown as written" : `${field.customers.toLocaleString("en-IN")} customers · ${open.toLocaleString("en-IN")} readings to review`}
+    <button aria-current={active ? "true" : undefined} className={cn("w-full rounded-xl border p-3 text-left", active ? "border-gold bg-gold/10" : "border-task-border bg-task-bg hover:border-gold/50")} onClick={onClick} type="button">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-[15px] font-semibold text-task-text">{field.label}</span>
+        <span className="text-sm font-semibold text-task-text">{p.percent}% clean</span>
+      </span>
+      <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-task-border"><span className="block h-full bg-gold" style={{ width: `${p.percent}%` }} /></span>
+      <span className="mt-1 block text-xs text-task-text-muted">
+        {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you` : "Nothing waiting for you"}
+        {p.notRead ? ` · ${p.notRead.toLocaleString("en-IN")} still being read` : ""}
       </span>
     </button>
   );
 }
 
-function FieldPanel({ field, can, tab, onTab, onChanged }: {
-  field: CustomerStdField; can: CustomerStdOverview["can"]; tab: Tab; onTab: (tab: Tab) => void; onChanged: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
+function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: Can; onChanged: () => void }) {
   const [failure, setFailure] = useState<string | null>(null);
-  const act = async (work: () => Promise<void>) => {
-    setBusy(true); setFailure(null);
-    try { await work(); onChanged(); } catch (reason) { setFailure(errorMessage(reason)); } finally { setBusy(false); }
-  };
+  const [busy, setBusy] = useState(false);
   if (field.policy === "none") {
+    const turnOn = async (multi: boolean) => {
+      setBusy(true); setFailure(null);
+      try { await setCustomerStdPolicy(field.key, "reference", multi); onChanged(); } catch (reason) { setFailure(errorMessage(reason)); } finally { setBusy(false); }
+    };
     return (
       <div className="rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
         <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
-        <p className="mt-1 text-sm text-task-text-muted">{field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers, shown as written.</p>
+        <p className="mt-1 text-sm text-task-text">
+          {field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers. They are shown exactly as written.
+        </p>
+        <p className="mt-2 text-sm text-task-text-muted">Turn clean-up on to group the different spellings of this field into one list of correct values. You will then say what each spelling means.</p>
         {failure ? <div className="mt-2"><Notice tone="danger">{failure}</Notice></div> : null}
         {can.policies ? (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => void act(() => setCustomerStdPolicy(field.key, "reference"))}>Standardize this field</Button>
-            <Button disabled={busy} onClick={() => void act(() => setCustomerStdPolicy(field.key, "reference", true))} variant="secondary">Standardize, several values per answer</Button>
+            <Button disabled={busy} onClick={() => void turnOn(false)}>Turn on clean-up</Button>
+            <Button disabled={busy} onClick={() => void turnOn(true)} variant="secondary">Turn on (one answer can hold several values, like "Tamil, Kannada")</Button>
           </div>
-        ) : null}
+        ) : <p className="mt-3 text-sm text-task-text-muted">Ask someone allowed to manage field standards to turn this on.</p>}
       </div>
     );
   }
-  const statuses = Object.entries(field.statuses).sort((a, b) => b[1] - a[1]);
+  const p = fieldProgress(field);
   return (
     <div>
       <div className="mb-3 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
         <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
         {field.meaning ? <p className="text-sm text-task-text-muted">{field.meaning}</p> : null}
         <p className="mt-2 text-sm text-task-text">
-          {field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers · {field.values.toLocaleString("en-IN")} approved values
+          {p.percent}% of answers are clean. {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you.` : ""}
+          {p.notRead ? ` ${p.notRead.toLocaleString("en-IN")} answers are still being read; more spellings may appear here as that finishes.` : ""}
         </p>
-        <p className="mt-1 flex flex-wrap gap-2 text-xs">
-          {statuses.map(([status, n]) => <span className="rounded-full border border-task-border px-2 py-0.5 text-task-text" key={status}>{STATUS_LABELS[status] ?? status}: {n.toLocaleString("en-IN")}</span>)}
-        </p>
-        {failure ? <div className="mt-2"><Notice tone="danger">{failure}</Notice></div> : null}
-        {can.reprocess ? <div className="mt-2"><Button disabled={busy} onClick={() => void act(() => reprocessCustomerStd(field.key))} variant="ghost">Read every answer again</Button></div> : null}
       </div>
-      <div className="mb-3 flex gap-1" role="tablist">
-        {([["review", "To review"], ["rules", "Rules"], ["values", "Values"]] as const).map(([key, label]) => (
-          <button aria-selected={tab === key} className={cn("min-h-11 rounded-full border px-4 text-sm font-semibold", tab === key ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text-muted")} key={key} onClick={() => onTab(key)} role="tab" type="button">{label}</button>
-        ))}
-      </div>
-      {tab === "review" ? <ReviewQueue can={can} field={field} onChanged={onChanged} /> : null}
-      {tab === "rules" ? <Rules can={can} field={field} onChanged={onChanged} /> : null}
-      {tab === "values" && field.domain ? <Values can={can} domain={field.domain} place={field.policy === "place"} /> : null}
+      <Spellings can={can} field={field} onChanged={onChanged} />
+      <Section title="Decisions made (and undo)"><Decisions can={can} field={field} onChanged={onChanged} /></Section>
+      {field.domain ? <Section title={`The list of correct values${field.values ? ` (${field.values.toLocaleString("en-IN")})` : ""}`}><ApprovedList can={can} domain={field.domain} place={field.policy === "place"} /></Section> : null}
+      {can.reprocess ? (
+        <Section title="Read every answer again">
+          <p className="mb-2 text-sm text-task-text-muted">Only needed after a big change. It runs in the background.</p>
+          <Button onClick={() => { void reprocessCustomerStd(field.key).then(onChanged).catch(() => undefined); }} variant="secondary">Read every {field.label} answer again</Button>
+        </Section>
+      ) : null}
     </div>
   );
 }
 
-function ReviewQueue({ field, can, onChanged }: { field: CustomerStdField; can: CustomerStdOverview["can"]; onChanged: () => void }) {
-  const [show, setShow] = useState("open");
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3 rounded-2xl border border-task-border bg-task-bg">
+      <button aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-semibold text-task-text" onClick={() => setOpen(!open)} type="button">
+        {open ? <ChevronDown aria-hidden className="h-4 w-4" /> : <ChevronRight aria-hidden className="h-4 w-4" />}{title}
+      </button>
+      {open ? <div className="px-4 pb-4">{children}</div> : null}
+    </div>
+  );
+}
+
+/** The spellings waiting for a person, most customers first. */
+function Spellings({ field, can, onChanged }: { field: CustomerStdField; can: Can; onChanged: () => void }) {
   const [queue, setQueue] = useState<CustomerStdQueue | null>(null);
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const load = useCallback(() => {
-    loadCustomerStdQueue(field.key, show, offset).then(setQueue).catch((reason: unknown) => setError(errorMessage(reason)));
-  }, [field.key, show, offset]);
+    loadCustomerStdQueue(field.key, "open", offset).then(setQueue).catch((reason: unknown) => setError(errorMessage(reason)));
+  }, [field.key, offset]);
   useEffect(() => { load(); }, [load]);
-  const decide = async (item: CustomerStdQueueItem, decision: CustomerStdDecision, text: string) => {
+  const decide = async (item: CustomerStdQueueItem, decision: CustomerStdDecision, meaning: string) => {
     setError(null); setDone(null);
     try {
       const result = await decideCustomerStd(field.key, item.input_key, decision, null);
-      setDone(`"${item.examples[0] ?? item.input_key}": ${text}${result.status === "draft" ? " (suggested; waits for approval)" : `, ${result.customers.toLocaleString("en-IN")} customers updating`}.`);
+      const spelled = item.examples[0] ?? item.input_key;
+      setDone(result.status === "draft"
+        ? `Suggested: "${spelled}" means ${meaning}. Someone who can approve will confirm it.`
+        : `Done: "${spelled}" means ${meaning}. ${result.customers.toLocaleString("en-IN")} customers update in a minute or two.`);
       setQueue((current) => current && { ...current, total: Math.max(0, current.total - 1), items: current.items.filter((other) => other.input_key !== item.input_key) });
       onChanged();
     } catch (reason) { setError(errorMessage(reason)); }
   };
-  const canDecide = can.approve || can.suggest;
+  const allowed = can.approve || can.suggest;
   return (
     <div>
-      <label className="mb-3 flex items-center gap-2 text-sm text-task-text">
-        Show
-        <select aria-label="Show" className="field w-auto" onChange={(event) => { setShow(event.target.value); setOffset(0); }} value={show}>
-          <option value="open">Values to review</option>
-          <option value="all">All values</option>
-          <option value="standardized">Standardized</option>
-          <option value="missing">Not recorded</option>
-          <option value="invalid">Not valid</option>
-        </select>
-      </label>
+      <h3 className="mb-1 text-[15px] font-semibold text-task-text">Spellings to check</h3>
+      <p className="mb-2 text-sm text-task-text-muted">{queue ? `${queue.total.toLocaleString("en-IN")} spellings, the ones with most customers first.` : "Loading…"}</p>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {done ? <div className="mb-3"><Notice tone="success">{done}</Notice></div> : null}
-      {queue ? <p className="mb-2 text-sm text-task-text-muted">{queue.total.toLocaleString("en-IN")} distinct values, most customers first.</p> : <p className="text-task-text-muted">Loading…</p>}
-      {(queue?.items ?? []).map((item) => (
-        <QueueItem canCreate={can.reference} canDecide={canDecide} field={field} item={item} key={item.input_key} onDecide={decide} />
-      ))}
-      {queue && queue.total > offset + 25 ? (
-        <div className="flex justify-between">
+      {queue && queue.total === 0 ? (
+        <p className="rounded-xl border border-task-border bg-task-bg p-4 text-sm text-task-text">
+          <Check aria-hidden className="mr-1 inline h-4 w-4 text-success" />Nothing to check{queue.still_reading ? ` yet: ${queue.still_reading.toLocaleString("en-IN")} spellings are still being read` : ""}.
+        </p>
+      ) : null}
+      {(queue?.items ?? []).map((item) => <Spelling allowed={allowed} canCreate={can.reference} field={field} item={item} key={item.input_key} onDecide={decide} />)}
+      {queue && queue.total > 25 ? (
+        <div className="flex items-center justify-between gap-2">
           <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 25))} variant="secondary">Previous</Button>
-          <Button onClick={() => setOffset(offset + 25)} variant="secondary">Next</Button>
+          <span className="text-sm text-task-text-muted">{offset + 1}–{Math.min(queue.total, offset + 25)} of {queue.total.toLocaleString("en-IN")}</span>
+          <Button disabled={offset + 25 >= queue.total} onClick={() => setOffset(offset + 25)} variant="secondary">Next</Button>
         </div>
       ) : null}
     </div>
   );
 }
 
-function QueueItem({ field, item, canDecide, canCreate, onDecide }: {
-  field: CustomerStdField; item: CustomerStdQueueItem; canDecide: boolean; canCreate: boolean;
-  onDecide: (item: CustomerStdQueueItem, decision: CustomerStdDecision, text: string) => Promise<void>;
+const PROBLEM = { wrong_field: "Looks like it belongs to another field.", ambiguous: "This name exists in more than one place.", unmapped: "" } as Record<string, string>;
+
+function Spelling({ field, item, allowed, canCreate, onDecide }: {
+  field: CustomerStdField; item: CustomerStdQueueItem; allowed: boolean; canCreate: boolean;
+  onDecide: (item: CustomerStdQueueItem, decision: CustomerStdDecision, meaning: string) => Promise<void>;
 }) {
-  const [mode, setMode] = useState<"none" | "choose" | "create" | "move">("none");
-  const options: CustomerRefOption[] = [...item.candidates, ...item.suggestions.filter((suggestion) => !item.candidates.some((candidate) => candidate.code === suggestion.code))];
+  const [mode, setMode] = useState<"none" | "find" | "new" | "level" | "not">("none");
   const place = field.policy === "place";
+  const options: CustomerRefOption[] = [...item.candidates, ...item.suggestions.filter((one) => !item.candidates.some((other) => other.code === one.code))];
+  const describe = (option: CustomerRefOption) => place
+    ? `${option.label}${option.kind === "locality" && option.parent ? ` (area of ${option.parent})` : option.parent ? `, ${option.parent}` : ""}`
+    : option.label;
   return (
-    <article aria-label={item.examples[0] ?? item.input_key} className="mb-3 rounded-2xl border border-task-border bg-task-bg p-3 shadow-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[15px] font-semibold text-task-text">{item.examples.join(" · ") || item.input_key}</p>
-        <p className="text-sm text-task-text-muted">{item.customers.toLocaleString("en-IN")} customers · {item.observations.toLocaleString("en-IN")} answers</p>
-      </div>
-      <p className="text-xs text-task-text-muted">{STATUS_LABELS[item.status] ?? item.status}{item.sources.length ? ` · from ${item.sources.join(", ")}` : ""}</p>
-      {canDecide ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {options.map((option) => (
-            <Button key={option.code} onClick={() => void onDecide(item, { map: option.code }, `now ${option.label}`)} variant="secondary">
-              {option.label}{option.parent ? `, ${option.parent}` : ""}{option.kind && place ? ` (${option.kind})` : ""}
-            </Button>
-          ))}
-          <Button onClick={() => setMode(mode === "choose" ? "none" : "choose")} variant="ghost">Choose a value…</Button>
-          {canCreate ? <Button onClick={() => setMode(mode === "create" ? "none" : "create")} variant="ghost">New value…</Button> : null}
-          {place ? <Button onClick={() => setMode(mode === "move" ? "none" : "move")} variant="ghost">Belongs to another level…</Button> : null}
-          <Button onClick={() => void onDecide(item, { status: "missing" }, "not recorded")} variant="ghost">Not recorded</Button>
-          <Button onClick={() => void onDecide(item, { status: "invalid" }, "not valid")} variant="ghost">Not valid</Button>
-          <Button onClick={() => void onDecide(item, { status: "other" }, "other")} variant="ghost">Other</Button>
-          <Button onClick={() => void onDecide(item, { status: "ambiguous" }, "unclear")} variant="ghost">Unclear</Button>
-        </div>
-      ) : null}
-      {mode === "choose" && field.domain ? <ValueSearch domain={field.domain} onPick={(option) => void onDecide(item, { map: option.code }, `now ${option.label}`)} /> : null}
-      {mode === "move" ? (
-        <MoveToLevel onPick={(level, option) => void onDecide(item, { move: { field: level, code: option.code } }, `now the ${level} ${option.label}`)} />
-      ) : null}
-      {mode === "create" && field.domain ? (
-        <CreateValue defaultLabel={item.examples[0] ?? ""} domain={field.domain} place={place}
-          onCreate={(label, kind, parent) => void onDecide(item, { create: { label, ...(kind ? { kind } : {}), ...(parent ? { parent } : {}) } }, `now the new value ${label}`)} />
+    <article aria-label={item.examples[0] ?? item.input_key} className="mb-3 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+      <p className="text-lg font-semibold text-task-text">{item.examples.map((example) => `"${example}"`).join("  ·  ") || item.input_key}</p>
+      <p className="text-sm text-task-text-muted">
+        {item.customers.toLocaleString("en-IN")} customers{item.sources.length ? ` · written in ${item.sources.join(", ")}` : ""}
+      </p>
+      {PROBLEM[item.status] ? <p className="mt-1 text-sm text-task-text">{PROBLEM[item.status]}</p> : null}
+      {allowed ? (
+        <>
+          <p className="mt-3 text-sm font-semibold text-task-text">What does this mean?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {options.map((option) => (
+              <Button key={option.code} onClick={() => void onDecide(item, { map: option.code }, describe(option))}>It's {describe(option)}</Button>
+            ))}
+            <Button onClick={() => setMode(mode === "find" ? "none" : "find")} variant="secondary"><Search className="h-4 w-4" />Something else…</Button>
+            {canCreate ? <Button onClick={() => setMode(mode === "new" ? "none" : "new")} variant="secondary">Add as new {place ? "place" : "value"}…</Button> : null}
+            {place ? <Button onClick={() => setMode(mode === "level" ? "none" : "level")} variant="secondary">It's a state or country…</Button> : null}
+            <Button onClick={() => setMode(mode === "not" ? "none" : "not")} variant="ghost">Not a real {noun(field)}…</Button>
+          </div>
+          {mode === "find" && field.domain ? <ValueSearch domain={field.domain} onPick={(option) => void onDecide(item, { map: option.code }, describe(option))} /> : null}
+          {mode === "level" ? <StateOrCountry onPick={(level, option) => void onDecide(item, { move: { field: level, code: option.code } }, `the ${level} ${option.label}`)} /> : null}
+          {mode === "new" && field.domain ? (
+            <NewValue defaultLabel={item.examples[0] ?? ""} domain={field.domain} place={place}
+              onCreate={(label, kind, parent, where) => void onDecide(item, { create: { label, ...(kind ? { kind } : {}), ...(parent ? { parent } : {}) } }, `${label}${where}`)} />
+          ) : null}
+          {mode === "not" ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button onClick={() => void onDecide(item, { status: "missing" }, "nothing was given")} variant="secondary">Blank: nothing was given</Button>
+              <Button onClick={() => void onDecide(item, { status: "invalid" }, "a wrong or meaningless entry")} variant="secondary">Wrong or meaningless</Button>
+              <Button onClick={() => void onDecide(item, { status: "other" }, "Other")} variant="secondary">Other</Button>
+              <Button onClick={() => void onDecide(item, { status: "ambiguous" }, "unclear")} variant="secondary">Can't tell</Button>
+            </div>
+          ) : null}
+        </>
       ) : null}
     </article>
   );
 }
 
-/** Find an approved value of a list by any of its names. */
-function ValueSearch({ domain, onPick, kinds }: { domain: string; onPick: (option: CustomerRefOption) => void; kinds?: readonly string[] }) {
+/** Find a correct value by any of its names. */
+function ValueSearch({ domain, onPick, kinds, placeholder = "Type a name" }: { domain: string; onPick: (option: CustomerRefOption) => void; kinds?: readonly string[]; placeholder?: string }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<CustomerRefValue[]>([]);
   useEffect(() => {
@@ -232,67 +272,77 @@ function ValueSearch({ domain, onPick, kinds }: { domain: string; onPick: (optio
     }, 300);
     return () => { current = false; window.clearTimeout(timer); };
   }, [domain, query]);
-  const shown = items.filter((item) => item.active && (!kinds || (item.kind && kinds.includes(item.kind))));
+  const shown = items.filter((item) => item.active && (!kinds || (item.kind && kinds.includes(item.kind)))).slice(0, 30);
   return (
-    <div className="mt-2 rounded-lg border border-task-border p-2">
-      <input aria-label="Find a value" className="field mb-1" onChange={(event) => setQuery(event.target.value)} placeholder="Type a name" value={query} />
-      <div className="max-h-48 overflow-y-auto">
+    <div className="mt-2 rounded-xl border border-task-border p-2">
+      <input aria-label="Find a value" autoFocus className="field mb-1" onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} value={query} />
+      <div className="max-h-56 overflow-y-auto">
         {shown.map((item) => (
-          <button className="block w-full rounded px-2 py-1 text-left text-sm text-task-text hover:bg-gold/10" key={item.code}
+          <button className="block w-full rounded-lg px-2 py-2 text-left text-sm text-task-text hover:bg-gold/10" key={item.code}
             onClick={() => onPick({ code: item.code, label: item.label, kind: item.kind, parent: item.parent?.label ?? null })} type="button">
-            {item.label}{item.parent ? `, ${item.parent.label}` : ""}{item.kind ? ` (${item.kind})` : ""}
+            <span className="font-medium">{item.label}</span>
+            <span className="text-task-text-muted">{item.kind === "locality" && item.parent ? ` · area of ${item.parent.label}` : item.parent ? ` · ${item.parent.label}` : ""}{item.kind && item.kind !== "locality" ? ` · ${item.kind}` : ""}</span>
           </button>
         ))}
+        {shown.length === 0 ? <p className="px-2 py-1 text-sm text-task-text-muted">No match. Try another spelling, or add it as new.</p> : null}
       </div>
     </div>
   );
 }
 
-function MoveToLevel({ onPick }: { onPick: (level: string, option: CustomerRefOption) => void }) {
-  const [level, setLevel] = useState<string>("state");
+function StateOrCountry({ onPick }: { onPick: (level: "state" | "country", option: CustomerRefOption) => void }) {
   return (
-    <div className="mt-2">
-      <label className="flex items-center gap-2 text-sm text-task-text">
-        This is a
-        <select aria-label="Level" className="field w-auto" onChange={(event) => setLevel(event.target.value)} value={level}>
-          <option value="state">state</option><option value="country">country</option><option value="district">district</option>
-        </select>
-      </label>
-      <ValueSearch domain="place" kinds={[level]} onPick={(option) => onPick(level, option)} />
+    <div>
+      <p className="mt-2 text-sm text-task-text-muted">It will be kept as the customer's state or country, not as a city. No city is made up.</p>
+      <ValueSearch domain="place" kinds={["state", "country"]} onPick={(option) => onPick(option.kind === "country" ? "country" : "state", option)} placeholder="Type the state or country" />
     </div>
   );
 }
 
-function CreateValue({ domain, place, defaultLabel, onCreate }: {
-  domain: string; place: boolean; defaultLabel: string; onCreate: (label: string, kind: string | null, parent: string | null) => void;
+function NewValue({ domain, place, defaultLabel, onCreate }: {
+  domain: string; place: boolean; defaultLabel: string; onCreate: (label: string, kind: string | null, parent: string | null, where: string) => void;
 }) {
-  const [label, setLabel] = useState(defaultLabel.trim());
-  const [kind, setKind] = useState<string>("locality");
+  const [label, setLabel] = useState(titleCase(defaultLabel));
+  const [kind, setKind] = useState<"locality" | "city">("locality");
   const [parent, setParent] = useState<CustomerRefOption | null>(null);
-  const parentKinds = kind === "locality" ? ["city"] : kind === "city" || kind === "district" ? ["state", "country"] : kind === "state" ? ["country"] : [];
+  const ready = label.trim() !== "" && (!place || parent !== null);
   return (
-    <div className="mt-2 grid gap-2 rounded-lg border border-task-border p-2">
-      <input aria-label="Name of the new value" className="field" onChange={(event) => setLabel(event.target.value)} value={label} />
+    <div className="mt-2 grid gap-3 rounded-xl border border-task-border p-3">
+      <label className="grid gap-1 text-sm text-task-text">
+        Correct name
+        <input className="field" onChange={(event) => setLabel(event.target.value)} value={label} />
+      </label>
       {place ? (
         <>
-          <select aria-label="Kind of place" className="field" onChange={(event) => { setKind(event.target.value); setParent(null); }} value={kind}>
-            {PLACE_KINDS.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-          {parentKinds.length ? (
-            parent ? <p className="text-sm text-task-text">In: {parent.label} <Button onClick={() => setParent(null)} variant="ghost">Change</Button></p>
-              : <ValueSearch domain="place" kinds={parentKinds} onPick={setParent} />
-          ) : null}
+          <fieldset className="flex flex-wrap gap-4 text-sm text-task-text">
+            <legend className="mb-1">It is</legend>
+            <label className="flex items-center gap-2"><input checked={kind === "locality"} onChange={() => { setKind("locality"); setParent(null); }} type="radio" />an area of a city</label>
+            <label className="flex items-center gap-2"><input checked={kind === "city"} onChange={() => { setKind("city"); setParent(null); }} type="radio" />a city or town</label>
+          </fieldset>
+          {parent ? (
+            <p className="text-sm text-task-text">{kind === "locality" ? "Area of" : "In"} <span className="font-semibold">{parent.label}</span> <Button onClick={() => setParent(null)} variant="ghost">Change</Button></p>
+          ) : (
+            <ValueSearch domain="place" kinds={kind === "locality" ? ["city"] : ["state", "country"]} onPick={setParent}
+              placeholder={kind === "locality" ? "Which city is it in?" : "Which state is it in?"} />
+          )}
         </>
       ) : null}
       <div className="flex justify-end">
-        <Button disabled={!label.trim() || (place && parentKinds.length > 0 && !parent)} onClick={() => onCreate(label.trim(), place ? kind : null, parent?.code ?? null)}>Create and use</Button>
+        <Button disabled={!ready} onClick={() => onCreate(label.trim(), place ? kind : null, parent?.code ?? null,
+          place && parent ? (kind === "locality" ? ` (area of ${parent.label})` : `, ${parent.label}`) : "")}>Add and use</Button>
       </div>
-      {domain === "place" ? null : <p className="text-xs text-task-text-muted">The new value joins the list for this field.</p>}
+      {domain === "place" ? null : <p className="text-xs text-task-text-muted">It joins the list of correct values for this field.</p>}
     </div>
   );
 }
 
-function Rules({ field, can, onChanged }: { field: CustomerStdField; can: CustomerStdOverview["can"]; onChanged: () => void }) {
+function titleCase(text: string): string {
+  return text.trim().toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+const OUTPUT_TEXT: Record<string, string> = { missing: "nothing was given", invalid: "wrong or meaningless", other: "Other", ambiguous: "can't tell" };
+
+function Decisions({ field, can, onChanged }: { field: CustomerStdField; can: Can; onChanged: () => void }) {
   const [rules, setRules] = useState<CustomerStdRule[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => { loadCustomerStdRules(field.key).then(setRules).catch((reason: unknown) => setError(errorMessage(reason))); }, [field.key]);
@@ -301,23 +351,23 @@ function Rules({ field, can, onChanged }: { field: CustomerStdField; can: Custom
     setError(null);
     try { await work(); load(); onChanged(); } catch (reason) { setError(errorMessage(reason)); }
   };
+  const shown = (rules ?? []).filter((rule) => rule.status === "approved" || rule.status === "draft");
   return (
     <div>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      {rules && rules.length === 0 ? <p className="text-task-text-muted">No rules yet.</p> : null}
+      {rules && shown.length === 0 ? <p className="text-sm text-task-text-muted">No decisions yet.</p> : null}
       <ul className="space-y-2">
-        {(rules ?? []).map((rule) => (
-          <li className="rounded-xl border border-task-border bg-task-bg p-3" key={rule.id}>
-            <p className="text-sm font-semibold text-task-text">
-              "{rule.input_key}" → {rule.outputs.map((output) => `${output.field}: ${output.label ?? (output.status ? STATUS_LABELS[output.status] ?? output.status : output.code)}`).join(" and ")}
-            </p>
-            <p className="text-xs text-task-text-muted">
-              {rule.status} · version {rule.version} · by {rule.approved_by ?? rule.created_by ?? "system"} on {formatDate(rule.approved_at ?? rule.created_at)}
-              {rule.ended_at ? ` · ended by ${rule.ended_by ?? "system"} on ${formatDate(rule.ended_at)}` : ""}{rule.reason ? ` · ${rule.reason}` : ""}
-            </p>
-            <div className="mt-1 flex gap-2">
+        {shown.map((rule) => (
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-task-border p-3" key={rule.id}>
+            <span className="min-w-0 text-sm text-task-text">
+              "{rule.input_key}" means <span className="font-semibold">{rule.outputs.map((output) => output.label ?? (output.status ? OUTPUT_TEXT[output.status] ?? output.status : output.code)).join(" and ")}</span>
+              <span className="block text-xs text-task-text-muted">
+                {rule.status === "draft" ? "Suggested" : "Decided"} by {rule.approved_by ?? rule.created_by ?? "the starting setup"} on {formatDate(rule.approved_at ?? rule.created_at)}
+              </span>
+            </span>
+            <span className="flex gap-2">
               {rule.status === "approved" && can.rollback ? (
-                <Button onClick={() => { const reason = window.prompt("Why end this rule?"); if (reason) void run(() => endCustomerStdRule(rule.id, reason)); }} variant="ghost">End rule</Button>
+                <Button onClick={() => { const reason = window.prompt("Why undo this decision?"); if (reason) void run(() => endCustomerStdRule(rule.id, reason)); }} variant="ghost">Undo</Button>
               ) : null}
               {rule.status === "draft" && can.approve ? (
                 <>
@@ -325,7 +375,7 @@ function Rules({ field, can, onChanged }: { field: CustomerStdField; can: Custom
                   <Button onClick={() => void run(() => reviewCustomerStdDraft(rule.id, false))} variant="ghost">Reject</Button>
                 </>
               ) : null}
-            </div>
+            </span>
           </li>
         ))}
       </ul>
@@ -333,7 +383,7 @@ function Rules({ field, can, onChanged }: { field: CustomerStdField; can: Custom
   );
 }
 
-function Values({ domain, can, place }: { domain: string; can: CustomerStdOverview["can"]; place: boolean }) {
+function ApprovedList({ domain, can, place }: { domain: string; can: Can; place: boolean }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<{ total: number; items: CustomerRefValue[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -345,32 +395,31 @@ function Values({ domain, can, place }: { domain: string; can: CustomerStdOvervi
   };
   return (
     <div>
-      <input aria-label="Find a value" className="field mb-3" onChange={(event) => setQuery(event.target.value)} placeholder="Find a value by any name" value={query} />
+      <input aria-label="Find a value" className="field mb-3" onChange={(event) => setQuery(event.target.value)} placeholder="Find a value by any spelling" value={query} />
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      {page ? <p className="mb-2 text-sm text-task-text-muted">{page.total.toLocaleString("en-IN")} values{page.total > 100 ? " (first 100 shown; search to narrow)" : ""}.</p> : null}
       <ul className="space-y-2">
         {(page?.items ?? []).map((item) => (
-          <li className={cn("rounded-xl border border-task-border bg-task-bg p-3", !item.active && "opacity-60")} key={item.code}>
+          <li className={cn("rounded-xl border border-task-border p-3", !item.active && "opacity-60")} key={item.code}>
             <p className="text-sm font-semibold text-task-text">
-              {item.label}{place && item.kind ? ` (${item.kind}${item.parent ? `, ${item.parent.label}` : ""})` : ""}
-              {!item.active ? (item.superseded_by ? ` · now ${item.superseded_by}` : " · inactive") : ""}
+              {item.label}
+              <span className="font-normal text-task-text-muted">
+                {place && item.kind ? ` · ${item.kind === "locality" ? `area${item.parent ? ` of ${item.parent.label}` : ""}` : `${item.kind}${item.parent ? `, ${item.parent.label}` : ""}`}` : ""}
+                {` · ${item.customers.toLocaleString("en-IN")} customers`}
+                {!item.active ? (item.superseded_by ? ` · now part of ${item.superseded_by}` : " · switched off") : ""}
+              </span>
             </p>
-            <p className="text-xs text-task-text-muted">
-              Also written as: {item.aliases.length ? item.aliases.join(", ") : "nothing else yet"} · {item.customers.toLocaleString("en-IN")} customers · code {item.code}
-            </p>
+            <p className="text-xs text-task-text-muted">Also written as: {item.aliases.length ? item.aliases.join(", ") : "—"}</p>
             {can.reference ? (
               <div className="mt-1 flex flex-wrap gap-2">
-                <Button onClick={() => { const label = window.prompt("New name", item.label); if (label) void save({ action: "rename", code: item.code, label }); }} variant="ghost">Rename</Button>
-                <Button onClick={() => { const aliases = window.prompt("Other names, separated by |"); if (aliases) void save({ action: "alias", code: item.code, aliases }); }} variant="ghost">Add other names</Button>
-                <Button onClick={() => void save({ action: item.active ? "deactivate" : "activate", code: item.code })} variant="ghost">{item.active ? "Deactivate" : "Activate"}</Button>
-                {item.active ? (
-                  <Button onClick={() => { const into = window.prompt("Merge into which value? Type its code (for example place:mumbai)"); if (into) void save({ action: "merge", code: item.code, into }); }} variant="ghost">Merge into…</Button>
-                ) : null}
+                <Button onClick={() => { const label = window.prompt("Correct name", item.label); if (label) void save({ action: "rename", code: item.code, label }); }} variant="ghost">Rename</Button>
+                <Button onClick={() => { const aliases = window.prompt(`Other spellings of ${item.label}, separated by |`); if (aliases) void save({ action: "alias", code: item.code, aliases }); }} variant="ghost">Add spellings</Button>
+                <Button onClick={() => void save({ action: item.active ? "deactivate" : "activate", code: item.code })} variant="ghost">{item.active ? "Switch off" : "Switch on"}</Button>
               </div>
             ) : null}
           </li>
         ))}
       </ul>
+      {page && page.total > page.items.length ? <p className="mt-2 text-xs text-task-text-muted">Showing {page.items.length} of {page.total.toLocaleString("en-IN")}; search to find others.</p> : null}
     </div>
   );
 }

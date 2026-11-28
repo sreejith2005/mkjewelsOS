@@ -277,7 +277,11 @@ export type CustomerStdQueueItem = Readonly<{
   rule: Readonly<{ id: string; version: number; status: string; outputs: unknown }> | null;
   candidates: readonly CustomerRefOption[]; suggestions: readonly CustomerRefOption[];
 }>;
-export type CustomerStdQueue = Readonly<{ field: string; label: string; domain: string | null; policy: string; total: number; items: readonly CustomerStdQueueItem[] }>;
+export type CustomerStdQueue = Readonly<{
+  field: string; label: string; domain: string | null; policy: string; total: number; items: readonly CustomerStdQueueItem[];
+  /** Migration 0458: spellings not read yet, and whether a whole-field reading is running. */
+  still_reading?: number; reading_job?: boolean;
+}>;
 /** How a value is to be read (public.customer_std_decide). */
 export type CustomerStdDecision =
   | Readonly<{ map: string }>
