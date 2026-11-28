@@ -8,7 +8,8 @@ insert into customer.std_value_stats (field_key, input_key, observations, custom
 values ('city', 'zz test spelling', 7, 5, 'unmapped', false) on conflict (field_key, input_key) do update set status = 'unmapped', has_rule = false;
 insert into customer.std_rules (field_key, input_key, outputs, approved_at) values ('city', 'zz test spelling', '[{"field": "city", "code": "place:mumbai"}]', now());
 select ok((select has_rule from customer.std_value_stats where field_key = 'city' and input_key = 'zz test spelling'), 'a decision marks the spelling decided at once');
-select is((select priority from customer.std_jobs where id = customer.enqueue_std_job('city', null, 'test', null)), 5, 'reading every city answer comes before other fields');
+create temp table j as select customer.enqueue_std_job('city', null, 'test', null) as id;
+select is((select priority from customer.std_jobs where id = (select id from j)), 5, 'reading every city answer comes before other fields');
 
 select * from finish();
 rollback;
