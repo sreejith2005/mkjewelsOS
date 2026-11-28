@@ -16,10 +16,12 @@ type Can = CustomerStdOverview["can"];
 /** Answers of a field that are settled, waiting for a person, and not read yet. */
 function fieldProgress(field: CustomerStdField) {
   const s = field.statuses;
-  const settled = (s.standardized ?? 0) + (s.missing ?? 0) + (s.invalid ?? 0) + (s.other ?? 0);
+  // "decided": a person said what the spelling means; its customers are being updated (migration 0459).
+  const settled = (s.standardized ?? 0) + (s.missing ?? 0) + (s.invalid ?? 0) + (s.other ?? 0) + (s.decided ?? 0);
   const toCheck = (s.unmapped ?? 0) + (s.ambiguous ?? 0) + (s.wrong_field ?? 0);
-  const read = Object.values(s).reduce((total, n) => total + n, 0);
-  return { settled, toCheck, notRead: Math.max(0, field.observations - read), percent: read ? Math.round((settled / read) * 100) : 0 };
+  const counted = Object.values(s).reduce((total, n) => total + n, 0);
+  const read = counted - (s.pending ?? 0);
+  return { settled, toCheck, notRead: (s.pending ?? 0) + Math.max(0, field.observations - counted), percent: read > 0 ? Math.round((settled / read) * 100) : 0 };
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -136,7 +138,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
         {field.meaning ? <p className="text-sm text-task-text-muted">{field.meaning}</p> : null}
         <p className="mt-2 text-sm text-task-text">
           {p.percent}% of answers are clean. {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you.` : ""}
-          {p.notRead ? ` ${p.notRead.toLocaleString("en-IN")} answers are still being read; more spellings may appear here as that finishes.` : ""}
+          {p.notRead ? ` ${p.notRead.toLocaleString("en-IN")} answers are still being read for the first time (about 12,000 a minute); until a customer's answer is read, the filters show it as it was written.` : ""}
         </p>
       </div>
       <Spellings can={can} field={field} onChanged={onChanged} />
@@ -242,9 +244,9 @@ function Spelling({ field, item, allowed, canCreate, onDecide }: {
             <Button onClick={() => setMode(mode === "not" ? "none" : "not")} variant="ghost">Not a real {noun(field)}…</Button>
           </div>
           {mode === "find" && field.domain ? <ValueSearch domain={field.domain} onPick={(option) => void onDecide(item, { map: option.code }, describe(option))} /> : null}
-          {mode === "level" ? <StateOrCountry onPick={(level, option) => void onDecide(item, { move: { field: level, code: option.code } }, `the ${level} ${option.label}`)} /> : null}
+          {mode === "level" ? <StateOrCountry canCreate={canCreate} onPick={(level, option) => void onDecide(item, { move: { field: level, code: option.code } }, `the ${level} ${option.label}`)} /> : null}
           {mode === "new" && field.domain ? (
-            <NewValue defaultLabel={item.examples[0] ?? ""} domain={field.domain} place={place}
+            <NewValue canCreate={canCreate} defaultLabel={item.examples[0] ?? ""} domain={field.domain} place={place}
               onCreate={(label, kind, parent, where) => void onDecide(item, { create: { label, ...(kind ? { kind } : {}), ...(parent ? { parent } : {}) } }, `${label}${where}`)} />
           ) : null}
           {mode === "not" ? (
@@ -262,7 +264,11 @@ function Spelling({ field, item, allowed, canCreate, onDecide }: {
 }
 
 /** Find a correct value by any of its names. */
-function ValueSearch({ domain, onPick, kinds, placeholder = "Type a name" }: { domain: string; onPick: (option: CustomerRefOption) => void; kinds?: readonly string[]; placeholder?: string }) {
+function ValueSearch({ domain, onPick, kinds, placeholder = "Type a name", onAdd }: {
+  domain: string; onPick: (option: CustomerRefOption) => void; kinds?: readonly string[]; placeholder?: string;
+  /** Buttons to add the typed name when it is not in the list. */
+  onAdd?: ((name: string) => ReactNode) | undefined;
+}) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<CustomerRefValue[]>([]);
   useEffect(() => {
@@ -284,23 +290,71 @@ function ValueSearch({ domain, onPick, kinds, placeholder = "Type a name" }: { d
             <span className="text-task-text-muted">{item.kind === "locality" && item.parent ? ` · area of ${item.parent.label}` : item.parent ? ` · ${item.parent.label}` : ""}{item.kind && item.kind !== "locality" ? ` · ${item.kind}` : ""}</span>
           </button>
         ))}
-        {shown.length === 0 ? <p className="px-2 py-1 text-sm text-task-text-muted">No match. Try another spelling, or add it as new.</p> : null}
+        {shown.length === 0 ? <p className="px-2 py-1 text-sm text-task-text-muted">No match{onAdd ? "" : ". Try another spelling"}.</p> : null}
       </div>
+      {onAdd && query.trim() && !shown.some((item) => item.label.toLowerCase() === query.trim().toLowerCase()) ? <div className="mt-2">{onAdd(query.trim())}</div> : null}
     </div>
   );
 }
 
-function StateOrCountry({ onPick }: { onPick: (level: "state" | "country", option: CustomerRefOption) => void }) {
+function StateOrCountry({ canCreate, onPick }: { canCreate: boolean; onPick: (level: "state" | "country", option: CustomerRefOption) => void }) {
   return (
     <div>
       <p className="mt-2 text-sm text-task-text-muted">It will be kept as the customer's state or country, not as a city. No city is made up.</p>
-      <ValueSearch domain="place" kinds={["state", "country"]} onPick={(option) => onPick(option.kind === "country" ? "country" : "state", option)} placeholder="Type the state or country" />
+      <PlacePicker canCreate={canCreate} kinds={["state", "country"]} onPick={(option) => onPick(option.kind === "country" ? "country" : "state", option)} placeholder="Type the state or country" />
     </div>
   );
 }
 
-function NewValue({ domain, place, defaultLabel, onCreate }: {
-  domain: string; place: boolean; defaultLabel: string; onCreate: (label: string, kind: string | null, parent: string | null, where: string) => void;
+const PLACE_WORD: Record<string, string> = { locality: "area", city: "city", district: "district", state: "state", country: "country" };
+/** What a new place of a kind sits in. */
+const PLACE_PARENT: Record<string, readonly string[]> = { locality: ["city"], city: ["state", "country"], district: ["state"], state: ["country"], country: [] };
+
+/**
+ * Pick a place of the given kinds, or add it when it is not in the list yet:
+ * a new city asks for its state, a new state for its country (India first).
+ */
+function PlacePicker({ kinds, canCreate, onPick, placeholder }: {
+  kinds: readonly string[]; canCreate: boolean; onPick: (option: CustomerRefOption) => void; placeholder: string;
+}) {
+  const [adding, setAdding] = useState<{ label: string; kind: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const create = async (label: string, kind: string, parent: CustomerRefOption | null) => {
+    setFailure(null);
+    try {
+      const saved = await saveCustomerRefValue({ action: "create", domain: "place", label, kind, parent: parent?.code ?? null });
+      onPick({ code: saved.code, label, kind, parent: parent?.label ?? null });
+    } catch (reason) { setFailure(errorMessage(reason)); }
+  };
+  if (adding) {
+    const parents = PLACE_PARENT[adding.kind] ?? [];
+    return (
+      <div className="mt-2 rounded-xl border border-gold/50 p-2">
+        <p className="text-sm text-task-text">New {PLACE_WORD[adding.kind]}: <span className="font-semibold">{adding.label}</span>{" "}
+          <Button onClick={() => setAdding(null)} variant="ghost">Cancel</Button></p>
+        {failure ? <p className="text-sm text-danger">{failure}</p> : null}
+        {parents.length ? (
+          <PlacePicker canCreate={canCreate} kinds={parents} onPick={(parent) => void create(adding.label, adding.kind, parent)}
+            placeholder={`Which ${parents.map((kind) => PLACE_WORD[kind]).join(" or ")} is ${adding.label} in?`} />
+        ) : <div className="mt-1"><Button onClick={() => void create(adding.label, adding.kind, null)}>Add {adding.label}</Button></div>}
+      </div>
+    );
+  }
+  return (
+    <ValueSearch domain="place" kinds={kinds} onPick={onPick} placeholder={placeholder}
+      onAdd={canCreate ? (name) => (
+        <span className="flex flex-wrap gap-2">
+          {kinds.map((kind) => (
+            <Button key={kind} onClick={() => setAdding({ label: titleCase(name), kind })} variant="secondary">Add "{titleCase(name)}" as a new {PLACE_WORD[kind]}</Button>
+          ))}
+        </span>
+      ) : undefined} />
+  );
+}
+
+function NewValue({ domain, place, defaultLabel, canCreate, onCreate }: {
+  domain: string; place: boolean; defaultLabel: string; canCreate: boolean;
+  onCreate: (label: string, kind: string | null, parent: string | null, where: string) => void;
 }) {
   const [label, setLabel] = useState(titleCase(defaultLabel));
   const [kind, setKind] = useState<"locality" | "city">("locality");
@@ -322,7 +376,7 @@ function NewValue({ domain, place, defaultLabel, onCreate }: {
           {parent ? (
             <p className="text-sm text-task-text">{kind === "locality" ? "Area of" : "In"} <span className="font-semibold">{parent.label}</span> <Button onClick={() => setParent(null)} variant="ghost">Change</Button></p>
           ) : (
-            <ValueSearch domain="place" kinds={kind === "locality" ? ["city"] : ["state", "country"]} onPick={setParent}
+            <PlacePicker canCreate={canCreate} kinds={kind === "locality" ? ["city"] : ["state", "country"]} onPick={setParent}
               placeholder={kind === "locality" ? "Which city is it in?" : "Which state is it in?"} />
           )}
         </>
