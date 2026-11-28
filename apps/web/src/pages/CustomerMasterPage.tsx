@@ -9,6 +9,7 @@ import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
 import { SheetReadProblems } from "@/features/customers/SheetReadProblems";
+import { CrmHomeView, CrmSectionNav, useCrmSectionInfo } from "@/features/customers/CrmSection";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { Tags } from "@/features/customers/parts";
 import {
@@ -44,7 +45,11 @@ function SelectFilter<T extends string>({ label, value, onChange, children }: { 
   );
 }
 
-/** Customer master: the list, one customer's page, or one interaction's page, by address. */
+/**
+ * The CRM section (owner 2026-11-28): Overview (/crm), Client database
+ * (/crm/master), Table view, Clean up data and Review duplicates share one
+ * bar; a customer's and an interaction's page open full width.
+ */
 export function CustomerMasterPage({ path, navigate }: { path: string; navigate: (to: string) => void }) {
   const route = parseCustomerMasterPath(path) ?? { view: "list" as const };
   const openClient = (code: string) => navigate(customerProfilePath(code));
@@ -52,17 +57,33 @@ export function CustomerMasterPage({ path, navigate }: { path: string; navigate:
   const backToList = () => navigate(CUSTOMER_MASTER_PATH);
   if (route.view === "client") return <CustomerProfileView clientCode={route.code} key={route.code} onBack={backToList} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
   if (route.view === "interaction") return <CustomerInteractionView interactionCode={route.code} key={route.code} onBack={backToList} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
-  if (route.view === "review") return <CustomerReviewView onBack={backToList} onOpenClient={openClient} />;
-  if (route.view === "table") return <CustomerTableView onBack={backToList} onOpenClient={openClient} />;
-  if (route.view === "standards") return <CustomerStandardsView onBack={backToList} />;
-  return <CustomerMasterList onOpenClient={openClient} onOpenReview={() => navigate(CUSTOMER_REVIEW_PATH)} onOpenStandards={() => navigate(CUSTOMER_STANDARDS_PATH)} onOpenTable={() => navigate(CUSTOMER_TABLE_PATH)} />;
+  return <CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} />;
+}
+
+function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
+  const info = useCrmSectionInfo();
+  const backToList = () => navigate(CUSTOMER_MASTER_PATH);
+  const openListWith = (preset: Partial<CustomerListFilters>) => {
+    remembered = { filters: { ...EMPTY_CUSTOMER_LIST_FILTERS, ...preset }, searchText: "", page: 0 };
+    navigate(CUSTOMER_MASTER_PATH);
+  };
+  return (
+    <>
+      <CrmSectionNav canClean={info.canClean} current={view} navigate={navigate} toReview={info.toReview} />
+      {view === "home" ? <CrmHomeView navigate={navigate} onOpenList={openListWith} options={info.options} />
+        : view === "review" ? <CustomerReviewView onBack={backToList} onOpenClient={onOpenClient} />
+        : view === "table" ? <CustomerTableView onBack={backToList} onOpenClient={onOpenClient} />
+        : view === "standards" ? <CustomerStandardsView onBack={backToList} />
+        : <CustomerMasterList onOpenClient={onOpenClient} onOpenReview={() => navigate(CUSTOMER_REVIEW_PATH)} onOpenStandards={() => navigate(CUSTOMER_STANDARDS_PATH)} onOpenTable={() => navigate(CUSTOMER_TABLE_PATH)} />}
+    </>
+  );
 }
 
 /** Every client and lead in one filtered list (/crm/master). */
 function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpenTable }: {
   onOpenClient: (clientCode: string) => void; onOpenReview: () => void; onOpenStandards: () => void; onOpenTable: () => void;
 }) {
-  const [filters, setFilters] = useState<CustomerListFilters>(() => ({ ...EMPTY_CUSTOMER_LIST_FILTERS, ...remembered?.filters }));
+  const [filters, setFilters] = useState<CustomerListFilters>(() => ({ ...EMPTY_CUSTOMER_LIST_FILTERS, ...remembered?.filters, franchise: remembered?.filters?.franchise || "all" }));
   const [searchText, setSearchText] = useState(() => remembered?.searchText ?? "");
   const [page, setPage] = useState(() => remembered?.page ?? 0);
   useEffect(() => { remembered = { filters, searchText, page }; }, [filters, searchText, page]);
@@ -136,7 +157,7 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
     <section className="w-full">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Customers</h1>
+          <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Client database</h1>
           <p className="text-sm text-task-text-muted">
             {options ? `${(options.total - (options.with_data_problems ?? 0)).toLocaleString("en-IN")} people` : "Every client and lead"}
             {lastImport ? `, sheets read ${formatDateTime(lastImport)}` : ""}
@@ -165,7 +186,7 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
         </div>
         {franchises.length > 1 ? (
           <div aria-label="Franchise" className="flex gap-1.5 overflow-x-auto" role="group">
-            {[...franchises.map((item) => [item.id, item.name] as const), ["all", "All franchises"] as const].map(([key, label]) => (
+            {[["all", "All franchises"] as const, ...franchises.map((item) => [item.id, item.name] as const)].map(([key, label]) => (
               <button aria-pressed={activeFranchise === key} className={`min-h-10 shrink-0 rounded-lg border px-3 text-sm font-semibold ${activeFranchise === key ? "border-gold bg-gold text-on-gold" : "border-task-border bg-task-bg text-task-text hover:border-gold/60"}`} key={key} onClick={() => change({ franchise: key, city: "", community: "", firstSource: "" })} type="button">
                 {label}
               </button>

@@ -109,13 +109,15 @@ it("offers the franchises only to someone who may read both, and shows each row'
   mocks.filters.mockResolvedValue({ ...options, franchises: [{ id: "f-mum", name: "Mumbai" }, { id: "f-ahd", name: "Ahmedabad" }], franchise_view: ["f-mum"] });
   mocks.list.mockResolvedValue(pageOf([{ ...row("Sara Khan", "MKC-100005"), franchise: "Ahmedabad" }]));
   render(<CustomerMasterPage />);
-  const mumbai = await screen.findByRole("button", { name: "Mumbai" });
-  expect(mumbai.getAttribute("aria-pressed")).toBe("true");
-  expect(screen.queryByText("Ahmedabad", { selector: "span span" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "All franchises" }));
-  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ franchise: "all" }), 0));
+  // All franchises is first and chosen by default (owner 2026-11-28).
+  const all = await screen.findByRole("button", { name: "All franchises" });
+  expect(all.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("button", { pressed: false }).some((item) => item.textContent === "Mumbai")).toBe(true);
   await waitFor(() => expect(mocks.filters).toHaveBeenLastCalledWith("all"));
   expect((await screen.findAllByText("Ahmedabad", { selector: "span span" })).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Mumbai" }));
+  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ franchise: "f-mum" }), 0));
+  expect(screen.queryByText("Ahmedabad", { selector: "span span" })).toBeNull();
 });
 
 it("shows no franchise buttons to someone who reads one franchise", async () => {
@@ -150,4 +152,19 @@ it("shows a failed list load with a retry", async () => {
   expect(await screen.findByText("Section access denied")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
+});
+
+it("opens the CRM overview at /crm, with the section bar, and a card opens the Client database filtered", async () => {
+  mocks.list.mockResolvedValue(pageOf([], 7));
+  render(<RoutedPage navigate={navigate} path="/crm" />);
+  expect(await screen.findByRole("heading", { name: "CRM" })).toBeTruthy();
+  const bar = screen.getByRole("navigation", { name: "CRM" });
+  expect(bar.textContent).toContain("Client database");
+  expect(bar.textContent).not.toContain("Clean up data");
+  await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
+  fireEvent.click(await screen.findByRole("button", { name: /Follow-ups due/ }));
+  expect(navigate).toHaveBeenLastCalledWith("/crm/master");
+  cleanup();
+  render(<RoutedPage navigate={navigate} path="/crm/master" />);
+  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ followUpDue: true }), 0));
 });

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(5);
+select plan(6);
 
 insert into tenants(name, slug) values ('0457 test', 'customer-0457');
 create temp table c as select customer.find_or_create_client((select id from tenants where slug = 'customer-0457'), '9820057001', 'Synthetic', 'master_sheet', now()) as id;
@@ -11,7 +11,10 @@ select customer.set_field_value((select id from c), 'city', 'Ghansoli Node', 'ma
 select customer.set_field_value((select id from d), 'city', 'GHANSOLI NODE', 'master_sheet', now());
 select customer.set_field_value((select id from d), 'city', 'Ghansoli node', 'runo', now() - interval '1 day');
 
-select is((select customers from customer.std_value_stats where field_key = 'city' and input_key = 'ghansoli node'), 2, 'new answers are counted at once, per customer');
+-- 0461: imports only mark the spelling; the two-minute recount counts it.
+select ok(exists (select 1 from customer.std_dirty where field_key = 'city' and input_key = 'ghansoli node'), 'new answers are marked for a recount');
+select customer.recount_dirty_std_values(60);
+select is((select customers from customer.std_value_stats where field_key = 'city' and input_key = 'ghansoli node'), 2, 'new answers are counted, per customer');
 select is((select observations from customer.std_value_stats where field_key = 'city' and input_key = 'ghansoli node'), 3, '... and per answer');
 select ok((select examples ? 'Ghansoli Node' from customer.std_value_stats where field_key = 'city' and input_key = 'ghansoli node'), '... with how it was written');
 

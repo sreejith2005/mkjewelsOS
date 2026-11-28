@@ -367,7 +367,7 @@ function AppShell() {
               : currentPage === "fms_builder" ? <FMSBuilderPage />
                 : currentPage === "notifications" ? <NotificationsPage onNavigate={navigate} />
                 : currentPage === "ask_kiara" ? <AskKiaraPage onNavigate={navigate} search={search} />
-                : currentPage === "crm" ? <CustomerMasterPage navigate={navigate} path={path === "/crm/master" || path.startsWith("/crm/master/") ? path : "/crm/master"} />
+                : currentPage === "crm" ? <CustomerMasterPage navigate={navigate} path={path === "/crm/master" || path.startsWith("/crm/master/") ? path : "/crm"} />
             : <DashboardPage />;
 
   return (
