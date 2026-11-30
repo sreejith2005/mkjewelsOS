@@ -10,6 +10,7 @@ import {
   type CustomerStdQueue, type CustomerStdQueueItem, type CustomerStdRule,
 } from "./api";
 import { formatDate } from "./format";
+import { CustomerStdAiPanel } from "./CustomerStdAiPanel";
 
 type Can = CustomerStdOverview["can"];
 
@@ -108,6 +109,7 @@ function FieldCard({ field, active, onClick }: { field: CustomerStdField; active
 function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: Can; onChanged: () => void }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(0);
   if (field.policy === "none") {
     const turnOn = async (multi: boolean) => {
       setBusy(true); setFailure(null);
@@ -131,6 +133,8 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
     );
   }
   const p = fieldProgress(field);
+  // Approving or rejecting AI suggestions changes which spellings are open.
+  const afterAi = () => { setRound((value) => value + 1); onChanged(); };
   return (
     <div>
       <div className="mb-3 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
@@ -141,7 +145,8 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
           {p.notRead ? ` ${p.notRead.toLocaleString("en-IN")} answers are still being read for the first time (about 12,000 a minute); until a customer's answer is read, the filters show it as it was written.` : ""}
         </p>
       </div>
-      <Spellings can={can} field={field} onChanged={onChanged} />
+      <CustomerStdAiPanel can={can} field={field} onChanged={afterAi} />
+      <Spellings can={can} field={field} key={round} onChanged={onChanged} />
       <Section title="Decisions made (and undo)"><Decisions can={can} field={field} onChanged={onChanged} /></Section>
       {field.domain ? <Section title={`The list of correct values${field.values ? ` (${field.values.toLocaleString("en-IN")})` : ""}`}><ApprovedList can={can} domain={field.domain} place={field.policy === "place"} /></Section> : null}
       {can.reprocess ? (
