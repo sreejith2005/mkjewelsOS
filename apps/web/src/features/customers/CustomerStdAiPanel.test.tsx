@@ -8,7 +8,7 @@ vi.mock("./api", () => ({
   setCustomerStdAi: mocks.toggle, editCustomerStdAi: mocks.edit,
 }));
 
-import { CleanAllWithAi, CustomerStdAiPanel, stdAiMeaning } from "./CustomerStdAiPanel";
+import { CleanAllWithAi, CustomerStdAiPanel, providerAdvice, stdAiMeaning } from "./CustomerStdAiPanel";
 
 const field = { key: "beverage", label: "Beverage", policy: "reference", domain: "beverage", observations: 10, customers: 10, statuses: {}, values: 1, meaning: null } as never;
 const can = { suggest: true, approve: true, high_impact: true, reference: true, policies: true, reprocess: true, rollback: true };
@@ -82,4 +82,30 @@ it("describes new values under a parent, moves and details", () => {
   expect(stdAiMeaning({ field: "beverage", create: { label: "Cold Coffee", kind: null, parent: "beverage:coffee" }, parent: coffee }, "beverage")).toBe("New value: Cold Coffee, under Coffee");
   expect(stdAiMeaning({ field: "sugar", value: { code: "sugar:no-sugar", label: "No Sugar", kind: null, path: "No Sugar" } }, "beverage")).toBe("No Sugar (goes to Sugar)");
   expect(stdAiMeaning({ field: "std_details", text: "Quantity 3" }, "beverage")).toBe("Kept as a detail: Quantity 3");
+});
+
+it("explains provider problems in plain words, and offers Resume when one needs you", async () => {
+  mocks.progress.mockResolvedValue({
+    ...progress,
+    providers: {
+      anthropic: { kind: "credit", message: "Your credit balance is too low", until: null },
+      openai: { kind: "rate", message: "Rate limit reached", until: "2026-11-30T12:30:00Z", wait_minutes: 4 },
+    },
+    problems: [{ at: "2026-11-30T12:26:00Z", provider: "anthropic", kind: "credit", status: 400, message: "Your credit balance is too low to access the Anthropic API." }],
+  });
+  mocks.toggle.mockResolvedValue({ enabled: true, preparing: true });
+  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
+  expect(await screen.findByText(/Claude has no credit left\. Add credit \(console\.anthropic\.com → Billing\), then press Resume/)).toBeTruthy();
+  expect(screen.getByText(/OpenAI says too many requests\. Waiting until/)).toBeTruthy();
+  expect(screen.getByText("Recent problems (1)")).toBeTruthy();
+  expect(screen.queryByText(/may not be scheduled yet/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await waitFor(() => expect(mocks.toggle).toHaveBeenCalledWith(true));
+});
+
+it("describes every kind of provider problem", () => {
+  expect(providerAdvice("anthropic", { kind: "key" }).text).toContain("ANTHROPIC_API_KEY");
+  expect(providerAdvice("openai", { kind: "model" }).text).toContain("STD_AI_OPENAI_MODEL");
+  expect(providerAdvice("anthropic", { kind: "busy", until: "2026-11-30T12:30:00Z" }).needsYou).toBe(false);
+  expect(providerAdvice("setup", { kind: "key" }).text).toContain("No AI key is set");
 });

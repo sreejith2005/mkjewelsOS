@@ -67,6 +67,31 @@ function workerNotice(progress: CustomerStdAiProgress): string | null {
   return progress.last_error && progress.waiting > 0 ? `The last batch failed (${progress.last_error}); it is retried automatically.` : null;
 }
 
+const PROVIDER_NAME: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", database: "The database", setup: "Setup" };
+const BILLING: Record<string, string> = { anthropic: "console.anthropic.com → Billing", openai: "platform.openai.com → Billing" };
+const KEY_SECRET: Record<string, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY" };
+const MODEL_SECRET: Record<string, string> = { anthropic: "STD_AI_MODEL", openai: "STD_AI_OPENAI_MODEL" };
+const time = (value: string | null | undefined) => value ? new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+
+/** What a provider's state means and what to do, in plain words (migration 0473). */
+export function providerAdvice(provider: string, state: Readonly<{ kind: string; message?: string | null; until?: string | null }>): { text: string; needsYou: boolean } {
+  const name = PROVIDER_NAME[provider] ?? provider;
+  switch (state.kind) {
+    case "credit": return { needsYou: true, text: `${name} has no credit left. Add credit (${BILLING[provider] ?? "the provider's billing page"}), then press Resume.` };
+    case "key": return { needsYou: true, text: provider === "setup" ? "No AI key is set for the clean-up worker. Add ANTHROPIC_API_KEY or OPENAI_API_KEY to the Edge Function secrets, then press Resume."
+      : `${name} refused the key. Check the Edge Function secret ${KEY_SECRET[provider] ?? ""}, then press Resume.` };
+    case "model": return { needsYou: true, text: `${name} refused the model name. Check the secret ${MODEL_SECRET[provider] ?? ""} (or remove it to use the default), then press Resume.` };
+    case "rate": return { needsYou: false, text: `${name} says too many requests. Waiting until ${time(state.until)}, then it carries on by itself.` };
+    case "busy": return { needsYou: false, text: `${name} is busy right now. Waiting until ${time(state.until)}, then it carries on by itself.` };
+    default: return { needsYou: false, text: `${name} gave answers that could not be read. Waiting until ${time(state.until)}, then it tries again.` };
+  }
+}
+
+const KIND_TEXT: Record<string, string> = {
+  credit: "out of credit", key: "key refused", model: "model refused", rate: "too many requests", busy: "busy or timed out",
+  too_long: "request too long (split into smaller ones)", unreadable: "answer could not be read", other: "other",
+};
+
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" | undefined }) {
   return (
     <div className="rounded-xl border border-task-border bg-task-bg px-3 py-2">
@@ -140,7 +165,32 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
           {p.customers_waiting ? <p className="mt-2 text-xs text-task-text-muted">{n(p.customers_waiting)} customers' PIN codes and addresses are still being read.</p> : null}
         </>
       ) : null}
-      {warning ? <div className="mt-2"><Notice tone="danger">{warning}</Notice></div> : null}
+      {p && Object.keys(p.providers ?? {}).length ? (
+        <div className="mt-2 space-y-1" role="status">
+          {Object.entries(p.providers ?? {}).map(([provider, state]) => {
+            const advice = providerAdvice(provider, state);
+            return <Notice key={provider} tone={advice.needsYou ? "danger" : "task"}>{advice.text}</Notice>;
+          })}
+          {can.approve && Object.values(p.providers ?? {}).some((state) => !state.until) ? (
+            <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Resume</Button>
+          ) : null}
+        </div>
+      ) : null}
+      {p?.problems?.length ? (
+        <details className="mt-2 rounded-lg border border-task-border bg-task-bg p-2 text-sm">
+          <summary className="cursor-pointer font-semibold text-task-text">Recent problems ({p.problems.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {p.problems.map((problem) => (
+              <li className="text-task-text-muted" key={`${problem.at}-${problem.provider}`}>
+                <span className="text-task-text">{time(problem.at)} · {PROVIDER_NAME[problem.provider] ?? problem.provider}: {KIND_TEXT[problem.kind] ?? problem.kind}</span>
+                {problem.message ? <span className="block break-words text-xs">{problem.message}</span> : null}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-task-text-muted">Problems are handled by themselves: a busy provider is waited for, a too long request is split. Only those marked in red above need you.</p>
+        </details>
+      ) : null}
+      {warning && !Object.keys(p?.providers ?? {}).length ? <div className="mt-2"><Notice tone="danger">{warning}</Notice></div> : null}
       {failure ?? error ? <div className="mt-2"><Notice tone="danger">{failure ?? error}</Notice></div> : null}
       {notice ? <div className="mt-2"><Notice tone="success">{notice}</Notice></div> : null}
     </div>
