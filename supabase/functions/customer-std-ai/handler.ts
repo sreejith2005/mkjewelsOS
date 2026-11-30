@@ -35,7 +35,13 @@ export async function handleStdAi(token: string | null, rawBody: string, deps: S
   if (auth === "invalid") return fail(401, "unauthenticated", "Sign in again to use AI suggestions.");
   if (auth === "unavailable") return fail(503, "unavailable", UNAVAILABLE);
   let field: unknown;
-  try { field = (JSON.parse(rawBody) as { field?: unknown }).field; } catch { return fail(400, "invalid_request", "The request was not valid."); }
+  let auto = true;
+  try {
+    const parsed = JSON.parse(rawBody) as { field?: unknown; auto?: unknown };
+    field = parsed.field;
+    // Sure answers are applied at once unless the page asks otherwise (migration 0463).
+    auto = parsed.auto !== false;
+  } catch { return fail(400, "invalid_request", "The request was not valid."); }
   if (typeof field !== "string" || !/^[a-z_]{1,60}$/.test(field)) return fail(400, "invalid_request", "Choose a field.");
   if (deps.models.length === 0) return fail(503, "unavailable", "AI suggestions are not configured.");
 
@@ -49,7 +55,7 @@ export async function handleStdAi(token: string | null, rawBody: string, deps: S
     return fail(503, "unavailable", UNAVAILABLE);
   }
   const batch = started.data as StdAiBatch;
-  if (!batch.run_id || batch.items.length === 0) return { status: 200, body: { proposed: 0, skipped: 0, left: batch.left ?? 0, done: true } };
+  if (!batch.run_id || batch.items.length === 0) return { status: 200, body: { proposed: 0, applied: 0, skipped: 0, left: batch.left ?? 0, done: true } };
 
   const system = stdAiSystemPrompt();
   const user = stdAiUserPrompt(batch);
@@ -70,13 +76,13 @@ export async function handleStdAi(token: string | null, rawBody: string, deps: S
     await actor.rpc("customer_std_ai_finish", { p_run: batch.run_id, p_answers: [], p_usage: usage, p_error: reply ? "unreadable reply" : "model unavailable" });
     return fail(503, "unavailable", UNAVAILABLE);
   }
-  const finished = await actor.rpc("customer_std_ai_finish", { p_run: batch.run_id, p_answers: answers, p_usage: usage, p_error: null });
+  const finished = await actor.rpc("customer_std_ai_finish", { p_run: batch.run_id, p_answers: answers, p_usage: usage, p_error: null, p_auto: auto });
   if (finished.error) {
     deps.log({ event: "std_ai_finish_failed", code: finished.error.code ?? null });
     return fail(503, "unavailable", UNAVAILABLE);
   }
-  const result = finished.data as { proposed?: number; skipped?: number };
+  const result = finished.data as { proposed?: number; skipped?: number; applied?: number };
   const left = Math.max((batch.left ?? 0) - batch.items.length, 0);
-  deps.log({ event: "std_ai_batch", field, items: batch.items.length, proposed: result.proposed ?? 0, provider: reply.provider, model: reply.model });
-  return { status: 200, body: { proposed: result.proposed ?? 0, skipped: result.skipped ?? 0, left, done: left === 0 } };
+  deps.log({ event: "std_ai_batch", field, items: batch.items.length, proposed: result.proposed ?? 0, applied: result.applied ?? 0, provider: reply.provider, model: reply.model });
+  return { status: 200, body: { proposed: result.proposed ?? 0, applied: result.applied ?? 0, skipped: result.skipped ?? 0, left, done: left === 0 } };
 }

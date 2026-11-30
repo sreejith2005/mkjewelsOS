@@ -10,7 +10,7 @@ import {
   type CustomerStdQueue, type CustomerStdQueueItem, type CustomerStdRule,
 } from "./api";
 import { formatDate } from "./format";
-import { CustomerStdAiPanel } from "./CustomerStdAiPanel";
+import { CleanAllWithAi, CustomerStdAiPanel } from "./CustomerStdAiPanel";
 
 type Can = CustomerStdOverview["can"];
 
@@ -55,14 +55,15 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
       <header className="mb-4 mt-1">
         <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
         <ol className="mt-2 grid gap-2 text-sm text-task-text sm:grid-cols-3">
-          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">1. Pick a field</span>, for example City.</li>
-          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">2. Say what each spelling means</span>, once. "BOMBAY" is Mumbai, "Borivli" is the area Borivali.</li>
+          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">1. Clean up with AI.</span> The AI says what each spelling means ("BOMBAY" is Mumbai) and applies the ones it is sure of.</li>
+          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">2. Decide what it was not sure of</span>, with Yes or No, in each field.</li>
           <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">3. Done.</span> Every customer with that spelling updates in a minute or two, and so do future sheet imports. Nothing written is deleted.</li>
         </ol>
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
+      {overview ? <CleanAllWithAi can={overview.can} fields={on} onChanged={reload} /> : null}
       {overview ? (
         <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
           <nav aria-label="Fields" className="space-y-2">
@@ -146,7 +147,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
         </p>
       </div>
       <CustomerStdAiPanel can={can} field={field} onChanged={afterAi} />
-      <Spellings can={can} field={field} key={round} onChanged={onChanged} />
+      <Section title="Decide yourself (every spelling still open, including ones the AI has not read)"><Spellings can={can} field={field} key={round} onChanged={onChanged} /></Section>
       <Section title="Decisions made (and undo)"><Decisions can={can} field={field} onChanged={onChanged} /></Section>
       {field.domain ? <Section title={`The list of correct values${field.values ? ` (${field.values.toLocaleString("en-IN")})` : ""}`}><ApprovedList can={can} domain={field.domain} place={field.policy === "place"} /></Section> : null}
       {can.reprocess ? (

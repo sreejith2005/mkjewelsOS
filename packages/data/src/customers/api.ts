@@ -372,6 +372,8 @@ export type CustomerStdAiSuggestion = Readonly<{
   confidence: number; reason: string | null; outputs: readonly CustomerStdAiOutput[];
 }>;
 export type CustomerStdAiSuggestions = Readonly<{
+  /** Migration 0463: rules the AI applied, and open spellings it has not read in the last week. */
+  applied?: number; unread?: number;
   total: number; sure: number; check: number; shown: number; sure_ids: readonly string[]; by_field: Readonly<Record<string, number>>;
   items: readonly CustomerStdAiSuggestion[];
 }>;
@@ -389,8 +391,8 @@ export async function reviewCustomerStdAi(ids: readonly string[], approve: boole
 }
 
 /** One batch of suggestions from the customer-std-ai Edge Function, run as the signed-in person. */
-export async function askCustomerStdAi(field: string): Promise<{ proposed: number; skipped: number; left: number; done: boolean }> {
-  const { data, error } = await db().functions.invoke("customer-std-ai", { body: { field } });
+export async function askCustomerStdAi(field: string): Promise<{ proposed: number; applied: number; skipped: number; left: number; done: boolean }> {
+  const { data, error } = await db().functions.invoke("customer-std-ai", { body: { field, auto: true } });
   if (error) {
     const context = (error as { context?: unknown }).context;
     let message = "AI suggestions are unavailable right now.";
@@ -399,5 +401,5 @@ export async function askCustomerStdAi(field: string): Promise<{ proposed: numbe
     }
     throw new Error(message);
   }
-  return data as { proposed: number; skipped: number; left: number; done: boolean };
+  return data as { proposed: number; applied: number; skipped: number; left: number; done: boolean };
 }

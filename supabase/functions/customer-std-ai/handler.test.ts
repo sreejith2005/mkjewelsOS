@@ -15,7 +15,7 @@ function deps(options: { start?: { data?: unknown; error?: { code?: string; mess
     rpc: (fn, args) => {
       calls.push({ fn, args });
       if (fn === "customer_std_ai_start") return Promise.resolve({ data: options.start?.data ?? batch, error: options.start?.error ?? null });
-      return Promise.resolve({ data: { proposed: 1, skipped: 0 }, error: null });
+      return Promise.resolve({ data: { proposed: 1, skipped: 0, applied: 1 }, error: null });
     },
   };
   const model = (text: string | Error, provider = "anthropic"): StdAiModel => ({
@@ -31,9 +31,10 @@ function deps(options: { start?: { data?: unknown; error?: { code?: string; mess
 Deno.test("asks as the caller, sends answers back for checking, reports what is left", async () => {
   const { value, calls } = deps();
   const result = await handleStdAi("jwt", JSON.stringify({ field: "city" }), value);
-  assertEquals(result, { status: 200, body: { proposed: 1, skipped: 0, left: 2, done: false } });
+  assertEquals(result, { status: 200, body: { proposed: 1, applied: 1, skipped: 0, left: 2, done: false } });
   assertEquals(calls.map((call) => call.fn), ["customer_std_ai_start", "customer_std_ai_finish"]);
   assertEquals((calls[1]!.args.p_answers as unknown[]).length, 1);
+  assertEquals(calls[1]!.args.p_auto, true);
 });
 
 Deno.test("falls back to the second provider when the first fails", async () => {
@@ -59,6 +60,12 @@ Deno.test("refuses without permission, without sign-in, and for a bad field", as
 
 Deno.test("says done when nothing is left", async () => {
   const { value, calls } = deps({ start: { data: { run_id: null, field: "city", items: [], left: 0 } } });
-  assertEquals(await handleStdAi("jwt", JSON.stringify({ field: "city" }), value), { status: 200, body: { proposed: 0, skipped: 0, left: 0, done: true } });
+  assertEquals(await handleStdAi("jwt", JSON.stringify({ field: "city" }), value), { status: 200, body: { proposed: 0, applied: 0, skipped: 0, left: 0, done: true } });
   assertEquals(calls.length, 1);
+});
+
+Deno.test("leaves everything as suggestions when asked not to apply", async () => {
+  const { value, calls } = deps();
+  await handleStdAi("jwt", JSON.stringify({ field: "city", auto: false }), value);
+  assertEquals(calls[1]!.args.p_auto, false);
 });
