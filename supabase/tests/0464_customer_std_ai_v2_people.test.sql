@@ -37,6 +37,8 @@ select throws_ok($$select public.customer_std_ai_progress()$$, '42501', null, '.
 select pg_temp.sign_in('boss');
 select ok((public.customer_std_ai_auto(true) ->> 'enabled')::boolean, 'a super admin starts it');
 select ok((select enabled from customer.std_ai_settings), '... it runs on the server');
+-- 0467: the queue fills in the minute job, not in the button's request.
+select customer.std_ai_prepare();
 select ok(exists (select 1 from customer.std_ai_queue where field_key = 'occupation' and input_key = 'zzq enginer' and state = 'pending'), '... every open spelling is queued');
 select ok(exists (select 1 from audit_logs where action = 'customer_std_ai_started'), '... audited');
 select ok((public.customer_std_ai_progress() ->> 'waiting')::integer >= 1, 'progress counts what waits');

@@ -40,7 +40,8 @@ export type CustomerMasterFunctions = {
   customer_std_rules: { Args: { p_field: string; p_offset?: number }; Returns: Json };
   customer_std_set_policy: { Args: { p_field: string; p_policy: string; p_multi?: boolean }; Returns: Json };
   customer_std_reprocess: { Args: { p_field: string }; Returns: Json };
-  customer_std_ai_suggestions: { Args: { p_field?: string | null; p_band?: string; p_offset?: number }; Returns: Json };
+  customer_std_ai_suggestions: { Args: { p_field?: string | null; p_band?: string; p_offset?: number; p_q?: string | null; p_limit?: number }; Returns: Json };
+  customer_std_ai_suggestion_ids: { Args: { p_field?: string | null; p_band?: string; p_q?: string | null }; Returns: Json };
   customer_std_ai_review: { Args: { p_rule_ids: string[]; p_approve: boolean; p_reason?: string | null }; Returns: Json };
   customer_std_ai_auto: { Args: { p_on: boolean }; Returns: Json };
   customer_std_ai_progress: { Args: { p_field?: string | null }; Returns: Json };

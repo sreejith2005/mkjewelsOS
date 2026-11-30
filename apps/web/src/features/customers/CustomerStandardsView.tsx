@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { formatDate } from "./format";
 import { CleanAllWithAi, CustomerStdAiPanel } from "./CustomerStdAiPanel";
+import { CustomerStdInbox } from "./CustomerStdInbox";
 
 type Can = CustomerStdOverview["can"];
 
@@ -28,6 +29,10 @@ function fieldProgress(field: CustomerStdField) {
   return { settled, toCheck, notRead, percent: toCheck + notRead > 0 ? Math.min(raw, 99) : raw };
 }
 
+function tabClass(active: boolean): string {
+  return cn("min-h-10 rounded-lg border px-4 text-sm font-semibold", active ? "border-gold bg-gold/15 text-task-text" : "border-task-border text-task-text-muted hover:border-gold/50");
+}
+
 /** What one value of this field is called, for buttons ("city", "community"). */
 function noun(field: CustomerStdField): string {
   return field.policy === "place" ? "place" : field.label.toLowerCase().replace(/ \(.*\)$/, "");
@@ -43,6 +48,8 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
   const [overview, setOverview] = useState<CustomerStdOverview | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"inbox" | "fields">("inbox");
+  const [round, setRound] = useState(0);
   const reload = useCallback(() => {
     loadCustomerStdOverview().then((value) => { setOverview(value); setField((current) => current ?? value.fields.find((item) => item.policy !== "none")?.key ?? null); })
       .catch((reason: unknown) => setError(errorMessage(reason)));
@@ -57,17 +64,30 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
       <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />Customer list</Button>
       <header className="mb-4 mt-1">
         <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
-        <ol className="mt-2 grid gap-2 text-sm text-task-text sm:grid-cols-3">
-          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">1. Clean up with AI.</span> The AI says what each spelling means ("BOMBAY" is Mumbai) and applies the ones it is sure of.</li>
-          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">2. Decide what it was not sure of</span>, with Yes or No, in each field.</li>
-          <li className="rounded-xl border border-task-border bg-task-bg p-3"><span className="font-semibold">3. Done.</span> Every customer with that spelling updates in a minute or two, and so do future sheet imports. Nothing written is deleted.</li>
-        </ol>
+        <p className="mt-1 text-sm text-task-text-muted">
+          The AI cleans every field on the server. You only decide what it was not sure of, all on one page under "Needs you". Nothing written is ever deleted.
+        </p>
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
-      {overview ? <CleanAllWithAi can={overview.can} onChanged={reload} /> : null}
+      {overview ? <CleanAllWithAi can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
       {overview ? (
+        <div className="mb-3 flex gap-2" role="tablist">
+          <button aria-selected={tab === "inbox"} className={tabClass(tab === "inbox")} onClick={() => setTab("inbox")} role="tab" type="button">Needs you</button>
+          <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">By field</button>
+        </div>
+      ) : null}
+      {overview && tab === "inbox" ? (
+        <CustomerStdInbox can={overview.can} key={round} onChanged={reload}
+          editor={(item, onDecide) => item.field_policy === "place"
+            ? <PlacePicker canCreate={overview.can.reference} kinds={["locality", "city", "district", "state", "country"]} onPick={(option) => onDecide({ map: option.code })} placeholder="Find the place" />
+            : <ValueSearch domain={item.field_domain ?? item.field} onPick={(option) => onDecide({ map: option.code })} placeholder="Find the value"
+                onAdd={overview.can.reference ? (name) => (
+                  <Button className="px-3" onClick={() => onDecide({ create: { label: titleCase(name) } })} variant="secondary">Add "{titleCase(name)}" as a new value</Button>
+                ) : undefined} />} />
+      ) : null}
+      {overview && tab === "fields" ? (
         <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
           <nav aria-label="Fields" className="space-y-2">
             {on.map((item) => <FieldCard active={item.key === field} field={item} key={item.key} onClick={() => setField(item.key)} />)}

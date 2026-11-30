@@ -380,16 +380,19 @@ export type CustomerStdAiSuggestion = Readonly<{
   confidence: number; reason: string | null; outputs: readonly CustomerStdAiOutput[];
   /** Migration 0464: why it was not applied, and the decision it would replace. */
   why_review?: string | null; replaces?: readonly CustomerStdAiOutput[] | null;
+  /** Migration 0467: the field, for the one list of all fields. */
+  field_label?: string; field_policy?: "place" | "reference"; field_domain?: string | null;
 }>;
 export type CustomerStdAiSuggestions = Readonly<{
   /** Migration 0463: rules the AI applied, and open spellings it has not read in the last week. */
   applied?: number; unread?: number;
-  total: number; sure: number; check: number; shown: number; sure_ids: readonly string[]; by_field: Readonly<Record<string, number>>;
+  total: number; sure: number; check: number; shown: number; sure_ids: readonly string[];
+  by_field: Readonly<Record<string, Readonly<{ label: string; count: number }>>>;
   items: readonly CustomerStdAiSuggestion[];
 }>;
 
-export async function loadCustomerStdAiSuggestions(field: string | null, band: "all" | "sure" | "check" = "all", offset = 0): Promise<CustomerStdAiSuggestions> {
-  const { data, error } = await db().rpc("customer_std_ai_suggestions", { p_field: field, p_band: band, p_offset: offset });
+export async function loadCustomerStdAiSuggestions(field: string | null, band: "all" | "sure" | "check" = "all", offset = 0, search = "", limit = 50): Promise<CustomerStdAiSuggestions> {
+  const { data, error } = await db().rpc("customer_std_ai_suggestions", { p_field: field, p_band: band, p_offset: offset, p_q: search.trim() || null, p_limit: limit });
   if (error) throw error;
   return data as unknown as CustomerStdAiSuggestions;
 }
@@ -417,6 +420,8 @@ export async function askCustomerStdAi(field: string): Promise<{ proposed: numbe
 /** The server clean-up (migration 0464): its state and counts, for all fields or one. */
 export type CustomerStdAiProgress = Readonly<{
   enabled: boolean; started_at: string | null; paused_at: string | null; started_by: string | null;
+  /** Migration 0467: the minute job is filling the queue; counts are from counted_at. */
+  preparing?: boolean; counted_at?: string | null;
   last_run_at: string | null; last_error: string | null; calls_today: number; daily_calls: number;
   spellings: number; spellings_clean: number; answers: number; answers_clean: number;
   waiting: number; asking: number; review: number; failed: number; rechecks: number;
@@ -441,4 +446,11 @@ export async function editCustomerStdAi(ruleId: string, decision: CustomerStdDec
   const { data, error } = await db().rpc("customer_std_ai_edit", { p_rule_id: ruleId, p_decision: JSON.parse(JSON.stringify(decision)) as Json });
   if (error) throw error;
   return data as unknown as { rule_id: string; status: "approved" | "draft" };
+}
+
+/** Every suggestion the list shows (up to 5,000), for "Approve all" (migration 0467). */
+export async function loadCustomerStdAiSuggestionIds(field: string | null, band: "all" | "sure" | "check" = "all", search = ""): Promise<string[]> {
+  const { data, error } = await db().rpc("customer_std_ai_suggestion_ids", { p_field: field, p_band: band, p_q: search.trim() || null });
+  if (error) throw error;
+  return (data ?? []) as unknown as string[];
 }
