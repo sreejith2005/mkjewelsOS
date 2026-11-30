@@ -424,6 +424,10 @@ export type CustomerStdAiProgress = Readonly<{
   enabled: boolean; started_at: string | null; paused_at: string | null; started_by: string | null;
   /** Migration 0467: the minute job is filling the queue; counts are from counted_at. */
   preparing?: boolean; counted_at?: string | null;
+  /** Migration 0473: each provider's state, and the recent problems. */
+  providers?: Readonly<Record<string, Readonly<{ kind: string; message?: string | null; since?: string | null; until?: string | null; wait_minutes?: number }>>>;
+  problems?: readonly Readonly<{ at: string; provider: string; kind: string; status: number | null; message: string | null }>[];
+  recent_failed?: number;
   last_run_at: string | null; last_error: string | null; calls_today: number; daily_calls: number;
   spellings: number; spellings_clean: number; answers: number; answers_clean: number;
   waiting: number; asking: number; review: number; failed: number; rechecks: number;
