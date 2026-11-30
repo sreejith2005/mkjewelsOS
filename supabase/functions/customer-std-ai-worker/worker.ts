@@ -6,7 +6,7 @@ import type { StdAiModel, StdAiReply } from "../_shared/stdAiModels.ts";
  * fields with AI". Called every minute by pg_cron with a dedicated
  * x-cron-secret (verify_jwt is off for this function only); the secret is
  * checked before anything else. Each run, until its time budget is used:
- *   1. customer_std_ai_claim hands out up to 40 spellings of one field;
+ *   1. customer_std_ai_claim hands out up to 25 spellings of one field;
  *   2. the primary model (Claude) answers; spellings it skipped are asked
  *      once more;
  *   3. customer_std_ai_check names the answers without evidence of their own
@@ -48,7 +48,8 @@ async function ask(model: StdAiModel, batch: StdAiBatchV2, keys: readonly string
 
 /** One batch, start to finish. */
 export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<string, unknown> | null> {
-  const claimed = await rpc("customer_std_ai_claim", { p_limit: 40 });
+  // 25 a batch (0471): each save of AI answers stays well inside its time limit.
+  const claimed = await rpc("customer_std_ai_claim", { p_limit: 25 });
   if (claimed.error) throw new Error(`claim ${claimed.error.code ?? ""}`);
   const batch = claimed.data as StdAiBatchV2;
   if (!batch.run_id) return null;
