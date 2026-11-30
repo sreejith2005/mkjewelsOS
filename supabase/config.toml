@@ -42,3 +42,8 @@ verify_jwt = false
 # database work. Reads Google Sheets with a read-only scope.
 [functions.customer-sheets-sync]
 verify_jwt = false
+
+# Customer data clean-up worker (migration 0464): cron-only. A dedicated
+# CUSTOMER_STD_AI_CRON_SECRET is verified before any database or AI call.
+[functions.customer-std-ai-worker]
+verify_jwt = false

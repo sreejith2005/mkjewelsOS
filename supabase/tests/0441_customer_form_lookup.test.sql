@@ -40,7 +40,7 @@ begin
   values (t, h, 'Old Record', m, (select id from fx where label = 'leena_mumbai')) returning id into c;
   insert into customer.client_phones(tenant_id, client_id, phone, kind, franchise_group_id) values (t, c, '919820041002', 'primary', m);
 end $$;
-insert into customer.pincodes(pincode, city, state, country) values ('400028', 'Mumbai', 'Maharashtra', 'India') on conflict (pincode) do nothing;
+insert into customer.pincodes(pincode, city, state, country) values ('400028', 'Mumbai', 'Maharashtra', 'India') on conflict (pincode) do update set city = excluded.city; -- 0465 loads India Post rows without a city
 
 create function pg_temp.sign_in(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', jsonb_build_object('sub', (select id from fx where label = p_who), 'role', 'authenticated')::text, true),

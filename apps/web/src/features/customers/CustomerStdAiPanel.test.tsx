@@ -2,67 +2,84 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), review: vi.fn(), ask: vi.fn() }));
-vi.mock("./api", () => ({ loadCustomerStdAiSuggestions: mocks.load, reviewCustomerStdAi: mocks.review, askCustomerStdAi: mocks.ask }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), review: vi.fn(), progress: vi.fn(), toggle: vi.fn(), edit: vi.fn() }));
+vi.mock("./api", () => ({
+  loadCustomerStdAiSuggestions: mocks.load, reviewCustomerStdAi: mocks.review, loadCustomerStdAiProgress: mocks.progress,
+  setCustomerStdAi: mocks.toggle, editCustomerStdAi: mocks.edit,
+}));
 
 import { CleanAllWithAi, CustomerStdAiPanel, stdAiMeaning } from "./CustomerStdAiPanel";
 
-const field = { key: "city", label: "City", policy: "place", domain: "place", observations: 10, customers: 10, statuses: {}, values: 1, meaning: null } as never;
+const field = { key: "beverage", label: "Beverage", policy: "reference", domain: "beverage", observations: 10, customers: 10, statuses: {}, values: 1, meaning: null } as never;
 const can = { suggest: true, approve: true, high_impact: true, reference: true, policies: true, reprocess: true, rollback: true };
-const mumbai = { code: "place:mumbai", label: "Mumbai", kind: "city", path: "Mumbai, Maharashtra, India" };
+const coffee = { code: "beverage:coffee", label: "Coffee", kind: null, path: "Coffee" };
+const progress = {
+  enabled: true, started_at: new Date().toISOString(), paused_at: null, started_by: "Owner", last_run_at: new Date().toISOString(), last_error: null,
+  calls_today: 4, daily_calls: 600, spellings: 100, spellings_clean: 60, answers: 1000, answers_clean: 999,
+  waiting: 30, asking: 0, review: 2, failed: 1, rechecks: 3, auto_applied: 57, moved: 12, enriched: 400, customers: 5000, customers_waiting: 0,
+};
 const waiting = {
-  applied: 40, unread: 5, total: 2, sure: 1, check: 1, shown: 2, sure_ids: ["r1"], by_field: { city: 2 },
+  applied: 57, unread: 30, total: 2, sure: 0, check: 2, shown: 2, sure_ids: [], by_field: { beverage: 2 },
   items: [
-    { id: "r1", field: "city", input_key: "mumbaii", customers: 12, examples: ["MUMBAII"], sheets: [], confidence: 0.97, reason: "Extra i", outputs: [{ field: "city", value: mumbai }] },
-    { id: "r2", field: "city", input_key: "test", customers: 1, examples: ["Test"], sheets: [], confidence: 0.6, reason: null, outputs: [{ field: "city", status: "invalid" }] },
+    { id: "r1", field: "beverage", input_key: "tea", customers: 12, examples: ["Tea"], sheets: [], confidence: 0.95, reason: "Tea", why_review: "The two AIs disagree",
+      outputs: [{ field: "beverage", create: { label: "Chai", kind: null, parent: null } }] },
+    { id: "r2", field: "beverage", input_key: "3 cold coffee", customers: 1, examples: ["3 Cold Coffee"], sheets: [], confidence: 0.7, reason: null, why_review: "The AI was not sure",
+      outputs: [{ field: "beverage", value: coffee }, { field: "std_details", text: "Quantity 3" }], replaces: [{ field: "beverage", value: coffee }] },
   ],
 };
 
-beforeEach(() => { mocks.load.mockResolvedValue(waiting); });
+beforeEach(() => { mocks.load.mockResolvedValue(waiting); mocks.progress.mockResolvedValue(progress); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it("shows the AI button at once, even before the suggestions load", () => {
-  mocks.load.mockReturnValue(new Promise(() => undefined));
-  render(<CustomerStdAiPanel can={can} field={field} onChanged={() => undefined} />);
-  expect(screen.getByRole("button", { name: /Clean up City with AI/ })).toBeTruthy();
-});
-
-it("shows what the AI applied and lets a person decide what it was not sure of", async () => {
+it("starts the server clean-up and shows honest progress", async () => {
+  mocks.progress.mockResolvedValueOnce({ ...progress, enabled: false, paused_at: null }).mockResolvedValue(progress);
+  mocks.toggle.mockResolvedValue({ enabled: true, queued: 120, rechecks: 8 });
   const changed = vi.fn();
-  mocks.review.mockResolvedValue({ done: 1, skipped: 0, why_skipped: {} });
-  render(<CustomerStdAiPanel can={can} field={field} onChanged={changed} />);
-  expect(await screen.findByText(/The AI applied 40 spellings/)).toBeTruthy();
-  expect(screen.getByText(/Mumbai, Maharashtra, India/)).toBeTruthy();
-  expect(screen.getByText(/Not a real value/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Reject: test" }));
-  await waitFor(() => expect(mocks.review).toHaveBeenCalledWith(["r2"], false));
+  render(<CleanAllWithAi can={can} onChanged={changed} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Clean up all fields with AI/ }));
+  expect(await screen.findByText(/120 spellings and 8 earlier decisions/)).toBeTruthy();
+  expect(mocks.toggle).toHaveBeenCalledWith(true);
+  expect(await screen.findByText(/Running on the server: 30 spellings left/)).toBeTruthy();
+  // 999 of 1,000 clean shows 99%, never 100%.
+  expect(screen.getByText("99%")).toBeTruthy();
+  expect(screen.getByText("57")).toBeTruthy();
   expect(changed).toHaveBeenCalled();
 });
 
-it("runs the AI batch by batch until nothing is left and reports what it applied", async () => {
-  mocks.ask.mockResolvedValueOnce({ proposed: 30, applied: 25, skipped: 0, left: 10, done: false }).mockResolvedValueOnce({ proposed: 8, applied: 8, skipped: 2, left: 0, done: true });
-  render(<CustomerStdAiPanel can={can} field={field} onChanged={() => undefined} />);
-  fireEvent.click(screen.getByRole("button", { name: /Clean up City with AI/ }));
-  expect(await screen.findByText(/The AI applied 33 and left 5 for you/)).toBeTruthy();
-  expect(mocks.ask).toHaveBeenCalledTimes(2);
+it("warns when the server worker is not running", async () => {
+  const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  mocks.progress.mockResolvedValue({ ...progress, started_at: old, last_run_at: null });
+  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
+  expect(await screen.findByText(/may not be scheduled yet/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Pause/ })).toBeTruthy();
 });
 
-it("cleans every field with one button", async () => {
-  mocks.ask.mockResolvedValue({ proposed: 2, applied: 2, skipped: 0, left: 0, done: true });
-  const state = { ...(field as object), key: "state", label: "State" } as never;
-  render(<CleanAllWithAi can={can} fields={[field, state]} onChanged={() => undefined} />);
-  fireEvent.click(screen.getByRole("button", { name: /Clean up all fields with AI/ }));
-  expect(await screen.findByText(/The AI applied 4 spellings/)).toBeTruthy();
-  expect(mocks.ask.mock.calls.map((call) => call[0])).toEqual(["city", "state"]);
+it("shows only the doubts, with Approve, Reject and Edit", async () => {
+  mocks.review.mockResolvedValue({ done: 1, skipped: 0, why_skipped: {} });
+  mocks.edit.mockResolvedValue({ rule_id: "x", status: "approved" });
+  render(<CustomerStdAiPanel can={can} editor={(onPick) => <button onClick={() => onPick({ code: "beverage:tea", label: "Tea" } as never)} type="button">pick Tea</button>}
+    field={field} onChanged={() => undefined} />);
+  expect(await screen.findByText(/57 decisions applied by the AI/)).toBeTruthy();
+  expect(screen.getByText(/Not applied: The two AIs disagree/)).toBeTruthy();
+  expect(screen.getByText(/Coffee \+ Kept as a detail: Quantity 3/)).toBeTruthy();
+  expect(screen.getByText(/Today it means: Coffee/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Reject: 3 cold coffee" }));
+  await waitFor(() => expect(mocks.review).toHaveBeenCalledWith(["r2"], false));
+  fireEvent.click(screen.getByRole("button", { name: "Edit: tea" }));
+  fireEvent.click(screen.getByRole("button", { name: "pick Tea" }));
+  await waitFor(() => expect(mocks.edit).toHaveBeenCalledWith("r1", { map: "beverage:tea" }));
 });
 
-it("hides the AI from people who may neither suggest nor approve", () => {
-  const none = { ...can, suggest: false, approve: false };
-  const { container } = render(<CleanAllWithAi can={none} fields={[field]} onChanged={() => undefined} />);
-  expect(container.textContent).toBe("");
+it("hides decisions from people who may not approve", async () => {
+  render(<CustomerStdAiPanel can={{ ...can, approve: false }} field={field} onChanged={() => undefined} />);
+  await screen.findByText(/"Tea"/);
+  expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  const { container } = render(<CleanAllWithAi can={{ ...can, approve: false }} onChanged={() => undefined} />);
+  expect(container.querySelector("button")).toBeNull();
 });
 
-it("describes a new area and a move to another field", () => {
-  expect(stdAiMeaning({ field: "city", create: { label: "Sion", kind: "locality", parent: "place:mumbai" }, parent: mumbai }, "city")).toBe("New area: Sion, in Mumbai, Maharashtra, India");
-  expect(stdAiMeaning({ field: "state", value: { code: "place:maharashtra", label: "Maharashtra", kind: "state", path: "Maharashtra, India" } }, "city")).toBe("Maharashtra, India (goes to State)");
+it("describes new values under a parent, moves and details", () => {
+  expect(stdAiMeaning({ field: "beverage", create: { label: "Cold Coffee", kind: null, parent: "beverage:coffee" }, parent: coffee }, "beverage")).toBe("New value: Cold Coffee, under Coffee");
+  expect(stdAiMeaning({ field: "sugar", value: { code: "sugar:no-sugar", label: "No Sugar", kind: null, path: "No Sugar" } }, "beverage")).toBe("No Sugar (goes to Sugar)");
+  expect(stdAiMeaning({ field: "std_details", text: "Quantity 3" }, "beverage")).toBe("Kept as a detail: Quantity 3");
 });

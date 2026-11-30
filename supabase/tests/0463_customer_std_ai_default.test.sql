@@ -45,15 +45,16 @@ select is(public.customer_std_ai_finish((select (r ->> 'run_id')::uuid from run)
   jsonb_build_object('input_key', 'zzq mumbaii', 'action', 'map', 'code', 'place:mumbai', 'confidence', 0.97, 'reason', 'Mumbai with an extra i'),
   jsonb_build_object('input_key', 'zzq sion mumbai', 'action', 'new', 'label', 'Zzq Sion', 'kind', 'locality', 'parent', 'place:mumbai', 'confidence', 0.92),
   jsonb_build_object('input_key', 'zzq test', 'action', 'status', 'status', 'invalid', 'confidence', 0.6)
-), '{"provider": "anthropic", "model": "test"}', null, true) ->> 'applied', '2', 'the sure suggestions are applied at once');
-select is((select status from customer.std_rules where input_key = 'zzq mumbaii' and proposed_by = 'ai'), 'approved', '... approved in the name of the person who ran it');
-select ok(exists (select 1 from customer.ref_values where label = 'Zzq Sion'), '... a sure new area is created');
-select is((select status from customer.std_rules where input_key = 'zzq test' and proposed_by = 'ai'), 'draft', 'an unsure one waits for a person');
+), '{"provider": "anthropic", "model": "test"}', null, true) ->> 'applied', '1', 'sure suggestions with evidence are applied at once (0464)');
+select is((select status from customer.std_rules where input_key = 'zzq sion mumbai' and proposed_by = 'ai'), 'approved', '... a new area written with its city');
+select ok(exists (select 1 from customer.ref_values where label = 'Zzq Sion'), '... is created');
+select is((select status from customer.std_rules where input_key = 'zzq mumbaii' and proposed_by = 'ai'), 'draft', 'sure but not matching what was written: a person decides (0464)');
 create temp table s as select public.customer_std_ai_suggestions('city') as r;
-select is((select (r ->> 'applied')::int from s), 2, 'the page counts what the AI applied');
-select is((select (r ->> 'total')::int from s), 1, '... and what waits');
-select ok(exists (select 1 from public.audit_logs where action = 'customer_std_rule_approved' and new_value ->> 'reason' = 'Approved automatically: the AI was sure'),
-  'an automatic approval is audited as such');
+select is((select (r ->> 'applied')::int from s), 1, 'the page counts what the AI applied');
+select is((select (r ->> 'total')::int from s), 2, '... and what waits');
+select ok(exists (select 1 from public.audit_logs where action = 'customer_std_rule_auto_applied' and new_value ->> 'input_key' = 'zzq sion mumbai')
+          and (select approved_by is null and auto_applied from customer.std_rules where input_key = 'zzq sion mumbai' and status = 'approved'),
+  'an automatic approval is recorded as the AI''s, not the person''s (0464)');
 
 select * from finish();
 rollback;
