@@ -58,7 +58,7 @@ select is(public.customer_std_ai_finish((select (r ->> 'run_id')::uuid from run)
   jsonb_build_object('input_key', 'zzq test', 'action', 'status', 'status', 'invalid', 'confidence', 0.6, 'reason', 'Test entry'),
   jsonb_build_object('input_key', 'not given', 'action', 'map', 'code', 'place:mumbai', 'confidence', 1),
   jsonb_build_object('input_key', 'zzq mumbaii', 'action', 'map', 'code', 'place:nowhere', 'confidence', 1)
-), '{"provider": "anthropic", "model": "test"}'), '{"proposed": 3, "skipped": 3}'::jsonb,
+), '{"provider": "anthropic", "model": "test"}'), '{"proposed": 3, "skipped": 3, "applied": 0}'::jsonb,
   'checked answers become drafts; a city without a country, a spelling not given and a second answer are dropped');
 
 select is((select count(*) from customer.std_rules where field_key = 'city' and input_key like 'zzq %' and status = 'draft' and proposed_by = 'ai'), 3::bigint, '... as AI drafts');

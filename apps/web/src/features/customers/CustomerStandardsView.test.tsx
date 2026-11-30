@@ -7,6 +7,8 @@ vi.mock("./api", () => ({
   loadCustomerStdOverview: mocks.overview, loadCustomerStdQueue: mocks.queue, decideCustomerStd: mocks.decide, loadCustomerStdRules: mocks.rules,
   loadCustomerRefValues: mocks.values, endCustomerStdRule: vi.fn(), reviewCustomerStdDraft: vi.fn(), saveCustomerRefValue: vi.fn(),
   setCustomerStdPolicy: vi.fn(), reprocessCustomerStd: vi.fn(),
+  loadCustomerStdAiSuggestions: () => Promise.resolve({ applied: 0, unread: 0, total: 0, sure: 0, check: 0, shown: 0, sure_ids: [], by_field: {}, items: [] }),
+  reviewCustomerStdAi: vi.fn(), askCustomerStdAi: vi.fn(),
 }));
 
 import { CustomerStandardsView } from "./CustomerStandardsView";
@@ -28,6 +30,9 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("lists values to review and applies a suggestion to every customer with that value", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
+  // Manual decisions sit under "Decide yourself"; AI comes first (owner 2026-11-30).
+  expect(await screen.findByRole("button", { name: /Clean up all fields with AI/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
   expect(within(item).getByText("12 customers · written in Centralized database")).toBeTruthy();
   fireEvent.click(within(item).getByRole("button", { name: "It's Mumbai Central (area of Mumbai)" }));
@@ -37,6 +42,9 @@ it("lists values to review and applies a suggestion to every customer with that 
 
 it("marks a value as blank", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
+  // Manual decisions sit under "Decide yourself"; AI comes first (owner 2026-11-30).
+  expect(await screen.findByRole("button", { name: /Clean up all fields with AI/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
   fireEvent.click(within(item).getByRole("button", { name: "Not a real place…" }));
   fireEvent.click(within(item).getByRole("button", { name: "Blank: nothing was given" }));
