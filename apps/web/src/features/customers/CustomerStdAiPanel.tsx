@@ -90,8 +90,8 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
   const toggle = async (on: boolean) => {
     setBusy(true); setError(null); setNotice(null);
     try {
-      const result = await setCustomerStdAi(on);
-      setNotice(on ? `Started. ${n(result.queued)} spellings and ${n(result.rechecks)} earlier decisions to check are queued. You can close this page.` : "Paused.");
+      await setCustomerStdAi(on);
+      setNotice(on ? "Started. The server queues every spelling within a minute and then works through them. You can close this page." : "Paused.");
       await reload();
       onChanged();
     } catch (reason) {
@@ -123,7 +123,8 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
         <>
           <p aria-live="polite" className="mt-2 text-sm text-task-text">
             {p.enabled
-              ? (p.waiting ? `Running on the server: ${n(p.waiting)} spellings left. You can close this page.` : "Running: everything has been read. New answers from sheets are cleaned as they arrive.")
+              ? (p.preparing ? "Starting: the server is queuing every spelling (within a minute)…"
+                : p.waiting ? `Running on the server: ${n(p.waiting)} spellings left. You can close this page.` : "Running: everything has been read. New answers from sheets are cleaned as they arrive.")
               : p.paused_at ? "Paused." : "Not started yet."}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -37,7 +37,7 @@ it("starts the server clean-up and shows honest progress", async () => {
   const changed = vi.fn();
   render(<CleanAllWithAi can={can} onChanged={changed} />);
   fireEvent.click(await screen.findByRole("button", { name: /Clean up all fields with AI/ }));
-  expect(await screen.findByText(/120 spellings and 8 earlier decisions/)).toBeTruthy();
+  expect(await screen.findByText(/The server queues every spelling within a minute/)).toBeTruthy();
   expect(mocks.toggle).toHaveBeenCalledWith(true);
   expect(await screen.findByText(/Running on the server: 30 spellings left/)).toBeTruthy();
   // 999 of 1,000 clean shows 99%, never 100%.

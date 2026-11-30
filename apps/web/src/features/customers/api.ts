@@ -5,7 +5,7 @@ export {
   loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,
-  loadCustomerStdAiSuggestions, reviewCustomerStdAi, askCustomerStdAi, loadCustomerStdAiProgress, setCustomerStdAi, editCustomerStdAi,
+  loadCustomerStdAiSuggestions, reviewCustomerStdAi, askCustomerStdAi, loadCustomerStdAiProgress, setCustomerStdAi, editCustomerStdAi, loadCustomerStdAiSuggestionIds,
 } from "@jewelos/data/customers/api";
 export type {
   CustomerAnswer, CustomerAppointment, CustomerClientPage, CustomerFollowUp, CustomerInteractionPage, CustomerProduct,
