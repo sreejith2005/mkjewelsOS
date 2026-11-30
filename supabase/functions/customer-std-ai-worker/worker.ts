@@ -57,6 +57,9 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
   const usage: Record<string, unknown> = {};
 
   // 1. Primary answers; Claude first, OpenAI when Claude is not available.
+  //    Why a provider gave nothing is kept (short, no data) for the run's error.
+  const problems: string[] = [];
+  const why = (provider: string, caught: unknown) => `${provider}: ${caught instanceof Error ? caught.message.replace(/\s+/g, " ").slice(0, 60) : "unknown"}`;
   let primary: StdAiAnswerV2[] = [];
   const firstChoice = deps.primary ?? deps.secondary;
   const second = deps.primary ? deps.secondary : null;
@@ -67,6 +70,7 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
   try {
     const first = await ask(firstChoice, batch, keys, deps.modelTimeoutMs);
     primary = first.answers;
+    if (!primary.length) problems.push(`${first.reply.provider}: unreadable reply (${first.reply.outputTokens} tokens)`);
     Object.assign(usage, { provider: first.reply.provider, model: first.reply.model, input_tokens: first.reply.inputTokens, output_tokens: first.reply.outputTokens });
     // Spellings the model skipped: asked once more.
     const missing = keys.filter((key) => !primary.some((answer) => answer.input_key === key));
@@ -78,6 +82,7 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
     }
   } catch (caught) {
     deps.log({ event: "std_ai_primary_failed", provider: firstChoice.provider, detail: caught instanceof Error ? caught.message.slice(0, 80) : "unknown" });
+    problems.push(why(firstChoice.provider, caught));
     if (!second) {
       await rpc("customer_std_ai_abandon", { p_run: batch.run_id, p_error: "The AI provider did not answer" });
       return { run: batch.run_id, abandoned: true };
@@ -108,15 +113,17 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
       try {
         const other = await ask(second, batch, unsure, deps.modelTimeoutMs);
         secondary = other.answers;
+        if (!secondary.length) problems.push(`${other.reply.provider}: unreadable reply (${other.reply.outputTokens} tokens)`);
         Object.assign(usage, { secondary_provider: other.reply.provider, secondary_model: other.reply.model });
         if (!usage.provider) Object.assign(usage, { provider: other.reply.provider, model: other.reply.model });
       } catch (caught) {
         deps.log({ event: "std_ai_secondary_failed", provider: second.provider, detail: caught instanceof Error ? caught.message.slice(0, 80) : "unknown" });
+        problems.push(why(second.provider, caught));
       }
     }
   }
   if (!primary.length && !secondary.length) {
-    await rpc("customer_std_ai_abandon", { p_run: batch.run_id, p_error: "No usable answer from the AI" });
+    await rpc("customer_std_ai_abandon", { p_run: batch.run_id, p_error: `No usable answer from the AI${problems.length ? ` (${problems.join("; ")})` : ""}` });
     return { run: batch.run_id, abandoned: true };
   }
 

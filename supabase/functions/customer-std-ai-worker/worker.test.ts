@@ -67,6 +67,8 @@ Deno.test("gives the batch back when no AI answers", async () => {
   await handleWorker("s3cret", deps);
   assertEquals(calls.some((call) => call.fn === "customer_std_ai_abandon"), true);
   assertEquals(calls.some((call) => call.fn === "customer_std_ai_complete"), false);
+  const abandon = calls.find((call) => call.fn === "customer_std_ai_abandon")!;
+  assertEquals(abandon.args.p_error, "No usable answer from the AI (anthropic: down; openai: down)");
 });
 
 Deno.test("asks again at once, naming the words an answer lost", async () => {
