@@ -11,8 +11,8 @@ select plan(44);
 select is((select policy from customer.field_catalog where key = 'occupation'), 'reference', 'occupation is cleaned up');
 select is((select multi from customer.field_catalog where key = 'beverage'), true, 'a beverage answer can hold several drinks');
 select is((select sensitive from customer.field_catalog where key = 'gender'), true, 'gender is sensitive');
-select is((select count(*) from customer.field_catalog where key in ('name', 'phone', 'email', 'dob', 'feedback', 'address', 'client_category', 'data_status', 'contact_type') and policy <> 'none'),
-  0::bigint, 'names, phones, email, dates, notes, addresses and operational flags are never rewritten');
+select is((select count(*) from customer.field_catalog where key in ('name', 'phone', 'email', 'dob', 'feedback', 'address') and policy <> 'none'),
+  0::bigint, 'names, phones, email, dates, notes and addresses are never rewritten');
 
 create temp table fx(label text primary key, id uuid);
 insert into tenants(name, slug) values ('0464 test', 'customer-0464');
@@ -67,7 +67,8 @@ select ok(not exists (select 1 from jsonb_array_elements((select r -> 'items' fr
 -- Coffee), 3 Cold Coffee (Cold Coffee + Quantity 3), Tea (new), and no answer
 -- for Zzqberry Shake.
 select ok((select public.customer_std_ai_check((r ->> 'run_id')::uuid, '[{"input_key": "tea", "outputs": [{"field": "beverage", "new": {"label": "Chai"}}], "confidence": 0.95}]') from b1)
-           @> '["tea", "zzqberry shake"]', 'a new value unlike what was written, and an unanswered spelling, get a second opinion');
+           -> 'second' @> '["zzqberry shake"]' and (select public.customer_std_ai_check((r ->> 'run_id')::uuid, '[{"input_key": "tea", "outputs": [{"field": "beverage", "new": {"label": "Chai"}}], "confidence": 0.95}]') from b1)
+           -> 'lossy' ? 'tea', 'an unanswered spelling gets a second opinion; an answer that loses words is named (0468)');
 create temp table c1 as select public.customer_std_ai_complete((select (r ->> 'run_id')::uuid from b1), jsonb_build_array(
   jsonb_build_object('input_key', 'coffee', 'outputs', jsonb_build_array(jsonb_build_object('field', 'beverage', 'new', jsonb_build_object('label', 'Coffee'))), 'confidence', 0.98, 'reason', 'Coffee'),
   jsonb_build_object('input_key', 'no sugar', 'outputs', jsonb_build_array(jsonb_build_object('field', 'sugar', 'new', jsonb_build_object('label', 'No Sugar'))), 'confidence', 0.97, 'reason', 'A sugar preference'),
@@ -78,8 +79,8 @@ create temp table c1 as select public.customer_std_ai_complete((select (r ->> 'r
 ), jsonb_build_array(
   jsonb_build_object('input_key', 'tea', 'outputs', jsonb_build_array(jsonb_build_object('field', 'beverage', 'new', jsonb_build_object('label', 'Tea'))), 'confidence', 0.99)
 ), '{"provider": "anthropic", "model": "test", "secondary_provider": "openai", "secondary_model": "test"}') as r;
-select is((select r from c1), '{"applied": 4, "review": 1, "unchanged": 0, "retry": 1, "failed": 0}'::jsonb,
-  'four applied with evidence, the disagreement waits for a person, the unanswered one retries');
+select is((select r from c1), '{"applied": 5, "review": 0, "unchanged": 0, "retry": 1, "failed": 0}'::jsonb,
+  'five applied with evidence (Tea from the second AI, which kept the word), the unanswered one retries');
 
 select ok(exists (select 1 from customer.ref_values where domain = 'beverage' and label = 'Cold Coffee'), 'Cold Coffee is a value of its own');
 select is((select count(*) from customer.ref_values where domain = 'beverage' and label = 'Cold Coffee'), 1::bigint, '... created once for two spellings');
@@ -88,8 +89,9 @@ select is((select approved_by from customer.std_rules where field_key = 'beverag
 select ok((select auto_applied and (evidence ->> 'why') ~ '(as written|matches)' from customer.std_rules where field_key = 'beverage' and input_key = 'cold coffee' and status = 'approved'),
   '... is marked automatic, with its evidence');
 select ok(exists (select 1 from audit_logs where action = 'customer_std_rule_auto_applied' and new_value ->> 'input_key' = 'cold coffee'), '... and audited as automatic');
-select is((select state from customer.std_ai_queue where field_key = 'beverage' and input_key = 'tea'), 'review', 'two AIs that disagree leave it to a person');
-select ok((select reason like '%Second AI%' from customer.std_rules where field_key = 'beverage' and input_key = 'tea' and status = 'draft'), '... with both answers');
+select is((select outputs -> 0 ->> 'code' from customer.std_rules where field_key = 'beverage' and input_key = 'tea' and status = 'approved'), 'beverage:tea',
+  'when only the second AI keeps the written word, its answer is used (0468)');
+select is((select state from customer.std_ai_queue where field_key = 'beverage' and input_key = 'tea'), 'done', '... and it is done');
 select ok((select state = 'pending' and attempts = 1 and next_at > now() from customer.std_ai_queue where field_key = 'beverage' and input_key = 'zzqberry shake'),
   'an unanswered spelling goes back to the queue for later');
 

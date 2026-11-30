@@ -172,6 +172,8 @@ export type StdAiTarget = Readonly<{
 
 export type StdAiItemV2 = StdAiItem & Readonly<{
   current?: Readonly<{ decided_by: "ai" | "person"; means: readonly unknown[] }> | null;
+  /** Migration 0468: what the AI's last answer lost ("Your earlier answer lost ..."). */
+  earlier_problem?: string | null;
 }>;
 
 export type StdAiBatchV2 = Readonly<{
@@ -210,10 +212,12 @@ Each output is one of:
   {"field": "details", "text": "<a detail worth keeping, e.g. Quantity 3>"}
   {"field": "<this field>", "status": "missing|invalid|ambiguous"}
 
-THE MOST IMPORTANT RULE: never lose information. Correct spelling, case and spacing, and map only true synonyms. A more specific value is NOT the same as a broader one:
+THE MOST IMPORTANT RULE: never lose information. Every meaningful written word must survive in your outputs (in a value's name, a new value's name, its parent, or a detail). The database checks this word by word and refuses answers that drop words. Correct spelling, case and spacing, and map only true synonyms. A more specific value is NOT the same as a broader one:
 - "Coffffee" -> Coffee. "COLD COFFEE" -> Cold Coffee (new, parent Coffee), never just Coffee. "Black Coffe" -> Black Coffee (parent Coffee).
-- "Coffee, No Sugar" or "Coffee No Sugar" -> beverage Coffee AND sugar No Sugar. "Tea, Coffee" -> Tea AND Coffee.
-- "3 Cold Coffee" -> Cold Coffee AND details "Quantity 3".
+- "MASALA TEA" -> Masala Tea (new, parent Tea), never Tea. "Green Tea", "Lemon Tea", "Filter Coffee" likewise.
+- "Coffee, No Sugar", "Coffee No Sugar" or "Coffee, Normal Sugar" -> beverage Coffee AND sugar No Sugar / Normal Sugar (how much sugar they like is its own field). "Tea, Coffee" -> Tea AND Coffee.
+- "3 Cold Coffee" -> Cold Coffee AND details "Quantity 3". "Coffee (hot)" -> Hot Coffee, or Coffee AND details "Hot".
+- The same for every field: "Software Engineer" is not "Engineer" (new, parent Engineer); "Gold Necklace" is not "Gold"; "Diamond Ring, Gold Chain" is two values.
 - "Bombay" -> Mumbai (old name, same city). "South Mumbai" -> locality South Mumbai under Mumbai. "Navi Mumbai" is its own city, never Mumbai.
 - "Kashmiri" stays Kashmiri; "Kashmiri Pandit" stays Kashmiri Pandit. Never pick a narrower value than what was written.
 The lists you get are NOT complete. If the value is real and not listed, use "new" with a clean Title Case label; give the same label to every spelling of it. Put a specific value under its broader one with "parent" when the broader one exists or is also new in this batch (create the parent with its own "new" output first).
@@ -226,6 +230,9 @@ Sensitive fields (community, gender): only clean what was written in that field 
 
 Status: "missing" for words meaning not given ("NA", "-", "no", "nil"). "invalid" only for text that cannot be a value of any field (test entries, single letters, a person's name typed by mistake). "ambiguous" when a careful person could not tell.
 
+Never choose a listed value whose name holds a comma ("Tea,Coffee"): it is a mistake in the list.
+Some spellings carry "earlier_problem": your last answer lost those words. Keep every one of them this time.
+
 Codes: use only codes that appear in the lists you were given (a field's values, or a spelling's "candidates" and "similar"). Never invent a code; use "new" instead.
 confidence: how sure you are that a careful person in this business would agree with every output. 0.95+ only when obvious. Use 0.6-0.85 when you had to guess.`;
 }
@@ -237,7 +244,7 @@ function targetLine(target: StdAiTarget): string {
 }
 
 /** The user turn of one batch (optionally only some spellings, for a second opinion). */
-export function stdAiUserPromptV2(batch: StdAiBatchV2, onlyKeys?: readonly string[]): string {
+export function stdAiUserPromptV2(batch: StdAiBatchV2, onlyKeys?: readonly string[], notes?: Readonly<Record<string, string>>): string {
   const keep = onlyKeys ? new Set(onlyKeys) : null;
   const items = (batch.items ?? []).filter((item) => !keep || keep.has(item.input_key)).map((item) => ({
     input_key: item.input_key,
@@ -247,6 +254,7 @@ export function stdAiUserPromptV2(batch: StdAiBatchV2, onlyKeys?: readonly strin
     ...(item.candidates.length ? { candidates: item.candidates.map(valueLine) } : {}),
     ...(item.similar.length ? { similar: item.similar.map(valueLine) } : {}),
     ...(item.current ? { earlier_decision: item.current } : {}),
+    ...(notes?.[item.input_key] ?? item.earlier_problem ? { earlier_problem: notes?.[item.input_key] ?? item.earlier_problem } : {}),
   }));
   return `Field being cleaned: ${batch.label ?? batch.field} (${batch.field})${batch.sensitive ? " - sensitive" : ""}${batch.multi ? " - an answer may hold several values separated by commas; each part is given separately" : ""}
 

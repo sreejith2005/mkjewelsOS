@@ -119,6 +119,13 @@ export function CustomerStdInbox({ can, onChanged, editor }: { can: Can; onChang
           </button>
         ))}
       </div>
+      {data?.reading?.length ? (
+        <p aria-live="polite" className="mt-2 text-sm text-task-text-muted">
+          Still being read by the AI, so more may appear here: {data.reading.map((item) =>
+            `${item.label} (${item.spellings ? `${n(item.spellings)} spellings left` : "first reading"})`).join(", ")}.
+          Approving can wait until it has read everything.
+        </p>
+      ) : data ? <p className="mt-2 text-sm text-task-text-muted">The AI has read every field.</p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-task-border px-3 sm:max-w-xs">
           <Search aria-hidden className="h-4 w-4 text-task-text-muted" />
