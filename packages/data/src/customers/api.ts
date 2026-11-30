@@ -357,3 +357,47 @@ export async function saveCustomerRefValue(request: Readonly<Record<string, stri
   if (error) throw error;
   return data as unknown as { code: string };
 }
+
+/** One AI suggestion waiting for a person (migration 0462). */
+export type CustomerStdAiValue = Readonly<{ code: string; label: string; kind: string | null; path: string | null }>;
+export type CustomerStdAiOutput = Readonly<{
+  field: string;
+  value?: CustomerStdAiValue | null;
+  create?: Readonly<{ label: string; kind: string | null; parent: string | null }>;
+  parent?: CustomerStdAiValue | null;
+  status?: string;
+}>;
+export type CustomerStdAiSuggestion = Readonly<{
+  id: string; field: string; input_key: string; customers: number; examples: readonly string[]; sheets: readonly string[];
+  confidence: number; reason: string | null; outputs: readonly CustomerStdAiOutput[];
+}>;
+export type CustomerStdAiSuggestions = Readonly<{
+  total: number; sure: number; check: number; shown: number; sure_ids: readonly string[]; by_field: Readonly<Record<string, number>>;
+  items: readonly CustomerStdAiSuggestion[];
+}>;
+
+export async function loadCustomerStdAiSuggestions(field: string | null, band: "all" | "sure" | "check" = "all", offset = 0): Promise<CustomerStdAiSuggestions> {
+  const { data, error } = await db().rpc("customer_std_ai_suggestions", { p_field: field, p_band: band, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as CustomerStdAiSuggestions;
+}
+
+export async function reviewCustomerStdAi(ids: readonly string[], approve: boolean): Promise<{ done: number; skipped: number; why_skipped: Record<string, number> }> {
+  const { data, error } = await db().rpc("customer_std_ai_review", { p_rule_ids: [...ids], p_approve: approve });
+  if (error) throw error;
+  return data as unknown as { done: number; skipped: number; why_skipped: Record<string, number> };
+}
+
+/** One batch of suggestions from the customer-std-ai Edge Function, run as the signed-in person. */
+export async function askCustomerStdAi(field: string): Promise<{ proposed: number; skipped: number; left: number; done: boolean }> {
+  const { data, error } = await db().functions.invoke("customer-std-ai", { body: { field } });
+  if (error) {
+    const context = (error as { context?: unknown }).context;
+    let message = "AI suggestions are unavailable right now.";
+    if (context instanceof Response) {
+      try { message = ((await context.json()) as { error?: string }).error ?? message; } catch { /* keep the plain message */ }
+    }
+    throw new Error(message);
+  }
+  return data as { proposed: number; skipped: number; left: number; done: boolean };
+}

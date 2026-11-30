@@ -40,6 +40,8 @@ export type CustomerMasterFunctions = {
   customer_std_rules: { Args: { p_field: string; p_offset?: number }; Returns: Json };
   customer_std_set_policy: { Args: { p_field: string; p_policy: string; p_multi?: boolean }; Returns: Json };
   customer_std_reprocess: { Args: { p_field: string }; Returns: Json };
+  customer_std_ai_suggestions: { Args: { p_field?: string | null; p_band?: string; p_offset?: number }; Returns: Json };
+  customer_std_ai_review: { Args: { p_rule_ids: string[]; p_approve: boolean }; Returns: Json };
   customer_ref_values: { Args: { p_domain: string; p_q?: string | null; p_offset?: number }; Returns: Json };
   customer_ref_save: { Args: { p_request: Json }; Returns: Json };
   customer_table_fields: { Args: Record<string, never>; Returns: Json };
