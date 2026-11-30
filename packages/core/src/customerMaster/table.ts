@@ -137,6 +137,8 @@ export function customerTableRequest(state: CustomerTableState, page: number, pa
 
 /** A reference code's readable tail, for a selection whose label is not loaded ("place:navi-mumbai" -> "navi mumbai"). */
 export function customerCodeFallbackLabel(code: string): string {
+  // "@<spelling>": an answer as written (migration 0466).
+  if (code.startsWith("@")) return `${code.slice(1)} (as written)`;
   const tail = code.includes(":") ? code.slice(code.indexOf(":") + 1) : code;
   return tail.replace(/-/g, " ");
 }

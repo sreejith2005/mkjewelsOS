@@ -57,3 +57,23 @@ it("filters on a picked value", async () => {
     expect.objectContaining({ filter: expect.objectContaining({ items: [expect.objectContaining({ field: "city", op: "is_any_of", value: ["Mumbai"] })] }) }), 0));
   expect(screen.getByRole("button", { name: "Filters (1)" })).toBeTruthy();
 });
+
+it("offers every value ever written, standard ones first, and filters on any of them (migration 0466)", async () => {
+  mocks.values.mockResolvedValue([
+    { value: "Engineer", count: 40, code: "occupation:engineer" },
+    { value: "Chartered Accountant", count: 9, code: "occupation:chartered-accountant", parent: null },
+    { value: "engeneer", count: 2, code: "@engeneer", written: true },
+    { value: "Kite Flyer", count: 1, code: "@kite flyer", written: true },
+  ]);
+  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  await screen.findByText("Asha Shah");
+  fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Field" }), { target: { value: "store" } });
+  expect(await screen.findByText("As written (not standardized yet)")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Engineer/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /engeneer/ }));
+  await waitFor(() => expect(mocks.table).toHaveBeenLastCalledWith(
+    expect.objectContaining({ filter: expect.objectContaining({ items: [expect.objectContaining({ field: "store", value: ["occupation:engineer", "@engeneer"] })] }) }), 0));
+  expect(screen.getByRole("button", { name: "Remove engeneer (as written)" })).toBeTruthy();
+});

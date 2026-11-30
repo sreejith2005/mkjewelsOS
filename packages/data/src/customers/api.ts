@@ -251,11 +251,17 @@ export async function loadCustomerTable(state: CustomerTableState, page: number)
   return data as unknown as CustomerTablePage;
 }
 
-/** The values a text or list field holds, most common first (up to 300). */
-export async function loadCustomerTableValues(field: string, query = "", franchise = ""): Promise<{ value: string; count: number; code?: string | null }[]> {
+/**
+ * The values a text or list field holds, most common first (migration 0466):
+ * its standard values (with the value they come under) and every answer ever
+ * written that is not standardized yet ("@<spelling>", written: true), up to
+ * 2,000, searchable.
+ */
+export type CustomerTableValue = { value: string; count: number; code?: string | null; written?: boolean; parent?: string | null };
+export async function loadCustomerTableValues(field: string, query = "", franchise = ""): Promise<CustomerTableValue[]> {
   const { data, error } = await db().rpc("customer_table_values", { p_field: field, p_q: query || null, p_franchise: franchise || null });
   if (error) throw error;
-  return (data ?? []) as unknown as { value: string; count: number; code?: string | null }[];
+  return (data ?? []) as unknown as CustomerTableValue[];
 }
 
 /* ---------------------------------------------------------------------------
@@ -365,11 +371,15 @@ export type CustomerStdAiOutput = Readonly<{
   value?: CustomerStdAiValue | null;
   create?: Readonly<{ label: string; kind: string | null; parent: string | null }>;
   parent?: CustomerStdAiValue | null;
+  /** A detail kept from the answer ("Quantity 3", migration 0464). */
+  text?: string;
   status?: string;
 }>;
 export type CustomerStdAiSuggestion = Readonly<{
   id: string; field: string; input_key: string; customers: number; examples: readonly string[]; sheets: readonly string[];
   confidence: number; reason: string | null; outputs: readonly CustomerStdAiOutput[];
+  /** Migration 0464: why it was not applied, and the decision it would replace. */
+  why_review?: string | null; replaces?: readonly CustomerStdAiOutput[] | null;
 }>;
 export type CustomerStdAiSuggestions = Readonly<{
   /** Migration 0463: rules the AI applied, and open spellings it has not read in the last week. */
@@ -402,4 +412,33 @@ export async function askCustomerStdAi(field: string): Promise<{ proposed: numbe
     throw new Error(message);
   }
   return data as { proposed: number; applied: number; skipped: number; left: number; done: boolean };
+}
+
+/** The server clean-up (migration 0464): its state and counts, for all fields or one. */
+export type CustomerStdAiProgress = Readonly<{
+  enabled: boolean; started_at: string | null; paused_at: string | null; started_by: string | null;
+  last_run_at: string | null; last_error: string | null; calls_today: number; daily_calls: number;
+  spellings: number; spellings_clean: number; answers: number; answers_clean: number;
+  waiting: number; asking: number; review: number; failed: number; rechecks: number;
+  auto_applied: number; moved: number; enriched: number; customers: number; customers_waiting: number;
+}>;
+
+export async function loadCustomerStdAiProgress(field: string | null = null): Promise<CustomerStdAiProgress> {
+  const { data, error } = await db().rpc("customer_std_ai_progress", { p_field: field });
+  if (error) throw error;
+  return data as unknown as CustomerStdAiProgress;
+}
+
+/** "Clean up all fields with AI" (on) or Pause (off). */
+export async function setCustomerStdAi(on: boolean): Promise<{ enabled: boolean; queued: number; rechecks: number }> {
+  const { data, error } = await db().rpc("customer_std_ai_auto", { p_on: on });
+  if (error) throw error;
+  return data as unknown as { enabled: boolean; queued: number; rechecks: number };
+}
+
+/** Edit: a person says what the spelling means instead of the AI's suggestion. */
+export async function editCustomerStdAi(ruleId: string, decision: CustomerStdDecision): Promise<{ rule_id: string; status: "approved" | "draft" }> {
+  const { data, error } = await db().rpc("customer_std_ai_edit", { p_rule_id: ruleId, p_decision: JSON.parse(JSON.stringify(decision)) as Json });
+  if (error) throw error;
+  return data as unknown as { rule_id: string; status: "approved" | "draft" };
 }

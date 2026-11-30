@@ -8,7 +8,7 @@ import {
   customerCodeFallbackLabel, customerFilterOperators, customerFilterValueKind, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, formatPhone,
   type CustomerDataProblem, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableState,
 } from "@jewelos/core";
-import { loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, type CustomerTablePage } from "./api";
+import { loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, type CustomerTablePage, type CustomerTableValue } from "./api";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -329,15 +329,17 @@ function ConditionEditor({ condition, fields, franchise, onChange, onRemove }: {
 const codeLabels = new Map<string, string>();
 
 /**
- * Pick values of a text or list field from the values the data holds, most
- * common first. A standardized field offers each value once with its stable
- * code (migration 0455); the code is what the filter keeps.
+ * Pick values of a text or list field from every value the data holds, most
+ * common first (migration 0466): a standardized field offers its standard
+ * values (a value includes the ones under it, Coffee includes Cold Coffee) and
+ * then every answer not standardized yet, as written; any other field offers
+ * every answer ever written. The code is what the filter keeps.
  */
 function ValuesPicker({ field, franchise, value, onChange }: {
   field: CustomerTableField; franchise: string; value: readonly string[]; onChange: (value: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [options, setOptions] = useState<{ value: string; count: number; code?: string | null }[] | null>(null);
+  const [options, setOptions] = useState<CustomerTableValue[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
@@ -345,7 +347,7 @@ function ValuesPicker({ field, franchise, value, onChange }: {
       loadCustomerTableValues(field.key, query, franchise)
         .then((rows) => {
           if (!current) return;
-          for (const row of rows) if (row.code) codeLabels.set(row.code, row.value);
+          for (const row of rows) if (row.code) codeLabels.set(row.code, row.written ? `${row.value} (as written)` : row.value);
           setOptions(rows); setFailure(null);
         })
         .catch((reason: unknown) => { if (current) setFailure(errorMessage(reason)); });
@@ -354,7 +356,19 @@ function ValuesPicker({ field, franchise, value, onChange }: {
   }, [field.key, query, franchise]);
   const chosen = new Set(value);
   const toggle = (item: string) => onChange(chosen.has(item) ? value.filter((other) => other !== item) : [...value, item]);
-  const labelOf = (item: string) => codeLabels.get(item) ?? (item.includes(":") ? customerCodeFallbackLabel(item) : item);
+  const labelOf = (item: string) => codeLabels.get(item) ?? (item.includes(":") || item.startsWith("@") ? customerCodeFallbackLabel(item) : item);
+  const standard = (options ?? []).filter((option) => !option.written);
+  const written = (options ?? []).filter((option) => option.written);
+  const row = (option: CustomerTableValue) => {
+    const key = option.code ?? option.value;
+    return (
+      <label className="flex min-h-8 items-center gap-2 text-sm text-task-text" key={key}>
+        <input checked={chosen.has(key)} className="h-4 w-4" onChange={() => toggle(key)} type="checkbox" />
+        <span className="flex-1 truncate">{option.value}{option.parent ? <span className="text-task-text-muted"> · {option.parent}</span> : null}</span>
+        <span className="text-xs text-task-text-muted">{option.count.toLocaleString("en-IN")}</span>
+      </label>
+    );
+  };
   return (
     <div className="rounded-lg border border-task-border p-2">
       {value.length ? (
@@ -368,24 +382,16 @@ function ValuesPicker({ field, franchise, value, onChange }: {
       ) : null}
       <input aria-label={`Find a value of ${field.label}`} className="field mb-1" onChange={(event) => setQuery(event.target.value)} placeholder="Find a value" value={query} />
       {failure ? <p className="text-xs text-danger">{failure}</p> : null}
-      <div className="max-h-48 overflow-y-auto">
-        {(options ?? []).map((option) => {
-          // A standardized field's "not standardized yet" row is a count, not a choice.
-          const key = field.standardized ? option.code ?? null : option.value;
-          return key === null ? (
-            <p className="flex min-h-8 items-center gap-2 text-sm italic text-task-text-muted" key={`none-${option.value}`}>
-              <span className="flex-1 truncate">{option.value}</span>
-              <span className="text-xs">{option.count.toLocaleString("en-IN")}</span>
-            </p>
-          ) : (
-            <label className="flex min-h-8 items-center gap-2 text-sm text-task-text" key={key}>
-              <input checked={chosen.has(key)} className="h-4 w-4" onChange={() => toggle(key)} type="checkbox" />
-              <span className="flex-1 truncate">{option.value}</span>
-              <span className="text-xs text-task-text-muted">{option.count.toLocaleString("en-IN")}</span>
-            </label>
-          );
-        })}
+      <div className="max-h-64 overflow-y-auto">
+        {standard.map(row)}
+        {written.length ? (
+          <>
+            {field.standardized || standard.length ? <p className="mt-2 text-xs font-semibold text-task-text-muted">As written (not standardized yet)</p> : null}
+            {written.map(row)}
+          </>
+        ) : null}
         {options && options.length === 0 ? <p className="text-xs text-task-text-muted">No values.</p> : null}
+        {options && options.length >= 2000 ? <p className="mt-1 text-xs text-task-text-muted">The first 2,000 values; type to find others.</p> : null}
       </div>
     </div>
   );

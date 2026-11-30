@@ -22,7 +22,10 @@ function fieldProgress(field: CustomerStdField) {
   const toCheck = (s.unmapped ?? 0) + (s.ambiguous ?? 0) + (s.wrong_field ?? 0);
   const counted = Object.values(s).reduce((total, n) => total + n, 0);
   const read = counted - (s.pending ?? 0);
-  return { settled, toCheck, notRead: (s.pending ?? 0) + Math.max(0, field.observations - counted), percent: read > 0 ? Math.round((settled / read) * 100) : 0 };
+  const notRead = (s.pending ?? 0) + Math.max(0, field.observations - counted);
+  // Rounded down, and never 100% while anything is unread or unclear (owner brief 2026-11-30).
+  const raw = read > 0 ? Math.floor((settled / read) * 100) : 0;
+  return { settled, toCheck, notRead, percent: toCheck + notRead > 0 ? Math.min(raw, 99) : raw };
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -63,7 +66,7 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
-      {overview ? <CleanAllWithAi can={overview.can} fields={on} onChanged={reload} /> : null}
+      {overview ? <CleanAllWithAi can={overview.can} onChanged={reload} /> : null}
       {overview ? (
         <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
           <nav aria-label="Fields" className="space-y-2">
@@ -100,7 +103,7 @@ function FieldCard({ field, active, onClick }: { field: CustomerStdField; active
       </span>
       <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-task-border"><span className="block h-full bg-gold" style={{ width: `${p.percent}%` }} /></span>
       <span className="mt-1 block text-xs text-task-text-muted">
-        {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you` : "Nothing waiting for you"}
+        {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers not clean yet` : "All answers clean"}
         {p.notRead ? ` · ${p.notRead.toLocaleString("en-IN")} still being read` : ""}
       </span>
     </button>
@@ -146,7 +149,10 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
           {p.notRead ? ` ${p.notRead.toLocaleString("en-IN")} answers are still being read for the first time (about 12,000 a minute); until a customer's answer is read, the filters show it as it was written.` : ""}
         </p>
       </div>
-      <CustomerStdAiPanel can={can} field={field} onChanged={afterAi} />
+      <CustomerStdAiPanel can={can} field={field} onChanged={afterAi}
+        editor={(onPick) => field.policy === "place"
+          ? <PlacePicker canCreate={can.reference} kinds={["locality", "city", "district", "state", "country"]} onPick={onPick} placeholder="Find the place" />
+          : <ValueSearch domain={field.domain ?? field.key} onPick={onPick} placeholder={`Find the ${noun(field)}`} />} />
       <Section title="Decide yourself (every spelling still open, including ones the AI has not read)"><Spellings can={can} field={field} key={round} onChanged={onChanged} /></Section>
       <Section title="Decisions made (and undo)"><Decisions can={can} field={field} onChanged={onChanged} /></Section>
       {field.domain ? <Section title={`The list of correct values${field.values ? ` (${field.values.toLocaleString("en-IN")})` : ""}`}><ApprovedList can={can} domain={field.domain} place={field.policy === "place"} /></Section> : null}
