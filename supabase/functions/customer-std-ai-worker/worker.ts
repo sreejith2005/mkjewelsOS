@@ -40,8 +40,9 @@ function sameSecret(given: string | null, expected: string): boolean {
   return diff === 0;
 }
 
-async function ask(model: StdAiModel, batch: StdAiBatchV2, keys: readonly string[], timeoutMs: number): Promise<{ reply: StdAiReply; answers: StdAiAnswerV2[] }> {
-  const reply = await model.complete(stdAiSystemPromptV2(), stdAiUserPromptV2(batch, keys), timeoutMs);
+async function ask(model: StdAiModel, batch: StdAiBatchV2, keys: readonly string[], timeoutMs: number,
+  notes?: Readonly<Record<string, string>>): Promise<{ reply: StdAiReply; answers: StdAiAnswerV2[] }> {
+  const reply = await model.complete(stdAiSystemPromptV2(), stdAiUserPromptV2(batch, keys, notes), timeoutMs);
   return { reply, answers: parseStdAiReplyV2(reply.text, keys) };
 }
 
@@ -82,12 +83,26 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
     }
   }
 
-  // 2. Second opinion on answers without evidence (and on unanswered spellings).
+  // 2. Answers that lost written words: asked again at once, naming the words
+  //    (migration 0468). Then a second opinion where there is no evidence.
+  let checked = primary.length ? await rpc("customer_std_ai_check", { p_run: batch.run_id, p_answers: primary }) : null;
+  const lossy = readCheck(checked).lossy;
+  if (Object.keys(lossy).length && deps.primary && firstChoice) {
+    const notes = Object.fromEntries(Object.entries(lossy).map(([key, words]) => [key, `Your earlier answer lost these written words: ${words.join(", ")}. Keep every one of them.`]));
+    try {
+      const again = await ask(firstChoice, batch, Object.keys(lossy), deps.modelTimeoutMs, notes);
+      const fixed = new Set(again.answers.map((answer) => answer.input_key));
+      primary = [...primary.filter((answer) => !fixed.has(answer.input_key)), ...again.answers];
+      checked = await rpc("customer_std_ai_check", { p_run: batch.run_id, p_answers: primary });
+    } catch (caught) {
+      deps.log({ event: "std_ai_reask_failed", detail: caught instanceof Error ? caught.message.slice(0, 80) : "unknown" });
+    }
+  }
   let secondary: StdAiAnswerV2[] = [];
   if (second) {
     // With no primary answers at all (provider down), the second AI answers everything.
-    const checked = primary.length ? await rpc("customer_std_ai_check", { p_run: batch.run_id, p_answers: primary }) : null;
-    const unsure = !checked || checked.error ? keys : (checked.data as string[]);
+    const read = readCheck(checked);
+    const unsure = !checked || checked.error ? keys : [...new Set([...read.second, ...Object.keys(read.lossy)])];
     if (unsure.length) {
       try {
         const other = await ask(second, batch, unsure, deps.modelTimeoutMs);
@@ -111,6 +126,14 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc): Promise<Record<strin
     throw new Error(`complete ${done.error.code ?? ""}`);
   }
   return { run: batch.run_id, field: batch.field, items: keys.length, ...(done.data as Record<string, unknown>) };
+}
+
+/** customer_std_ai_check: a list of keys (0464) or {second, lossy} (0468). */
+function readCheck(checked: { data: unknown; error: unknown } | null): { second: string[]; lossy: Record<string, string[]> } {
+  if (!checked || checked.error) return { second: [], lossy: {} };
+  if (Array.isArray(checked.data)) return { second: checked.data as string[], lossy: {} };
+  const data = (checked.data ?? {}) as { second?: string[]; lossy?: Record<string, string[]> };
+  return { second: data.second ?? [], lossy: data.lossy ?? {} };
 }
 
 export async function handleWorker(headerSecret: string | null, deps: WorkerDeps): Promise<WorkerResult> {

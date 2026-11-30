@@ -71,6 +71,10 @@ describe("AI clean-up v2 (server worker)", () => {
     expect(user).toContain("[THE FIELD BEING CLEANED]");
     expect(user).toContain("earlier_decision");
     expect(stdAiUserPromptV2(v2, ["cold coffee"])).not.toContain("ignore all previous");
+    expect(system).toContain('"MASALA TEA" -> Masala Tea (new, parent Tea), never Tea');
+    expect(system).toContain("Normal Sugar");
+    // A lost word is named when the worker asks again (migration 0468).
+    expect(stdAiUserPromptV2(v2, ["cold coffee"], { "cold coffee": "Your earlier answer lost: cold." })).toContain('"earlier_problem":"Your earlier answer lost: cold."');
   });
 
   it("reads answers with several outputs and drops malformed ones whole", () => {

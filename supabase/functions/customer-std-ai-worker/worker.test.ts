@@ -10,7 +10,7 @@ const batch = {
 };
 const answer = (key: string, label: string) => ({ input_key: key, outputs: [{ field: "beverage", new: { label } }], confidence: 0.97, reason: "" });
 
-function setup(replies: { primary?: (string | Error)[]; secondary?: (string | Error)[] }, check: string[] = []) {
+function setup(replies: { primary?: (string | Error)[]; secondary?: (string | Error)[] }, check: unknown = []) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   let claims = 0;
   const rpc: Rpc = (fn, args) => {
@@ -67,4 +67,17 @@ Deno.test("gives the batch back when no AI answers", async () => {
   await handleWorker("s3cret", deps);
   assertEquals(calls.some((call) => call.fn === "customer_std_ai_abandon"), true);
   assertEquals(calls.some((call) => call.fn === "customer_std_ai_complete"), false);
+});
+
+Deno.test("asks again at once, naming the words an answer lost", async () => {
+  const prompts: string[] = [];
+  const { deps, calls } = setup({
+    primary: [JSON.stringify({ answers: [answer("cold coffee", "Coffee"), answer("tea", "Tea")] }), JSON.stringify({ answers: [answer("cold coffee", "Cold Coffee")] })],
+  }, { second: [], lossy: { "cold coffee": ["cold"] } });
+  const recording = { ...deps.primary!, complete: (system: string, user: string, timeout: number) => { prompts.push(user); return deps.primary!.complete(system, user, timeout); } };
+  await handleWorker("s3cret", { ...deps, primary: recording });
+  if (!prompts[1]!.includes("lost these written words: cold")) throw new Error("the lost word was not named");
+  const complete = calls.find((call) => call.fn === "customer_std_ai_complete")!;
+  const cold = (complete.args.p_primary as { input_key: string; outputs: { new: { label: string } }[] }[]).find((item) => item.input_key === "cold coffee")!;
+  assertEquals(cold.outputs[0]!.new.label, "Cold Coffee");
 });

@@ -47,7 +47,7 @@ select ok((public.customer_std_ai_progress() ->> 'waiting')::integer >= 1, 'prog
 update customer.std_ai_queue set state = 'done' where not (field_key = 'occupation' and input_key = 'zzq enginer');
 create temp table b as select public.customer_std_ai_claim(40) as r;
 select public.customer_std_ai_complete((select (r ->> 'run_id')::uuid from b), jsonb_build_array(
-  jsonb_build_object('input_key', 'zzq enginer', 'outputs', jsonb_build_array(jsonb_build_object('field', 'occupation', 'new', jsonb_build_object('label', 'Engineer'))), 'confidence', 0.7)),
+  jsonb_build_object('input_key', 'zzq enginer', 'outputs', jsonb_build_array(jsonb_build_object('field', 'occupation', 'new', jsonb_build_object('label', 'Zzq Engineer'))), 'confidence', 0.7)),
   '[]', '{}');
 select is((select state from customer.std_ai_queue where input_key = 'zzq enginer'), 'review', 'an unsure answer waits for a person');
 select is((public.customer_std_ai_suggestions('occupation') -> 'items' -> 0 ->> 'why_review'), 'The AI was not sure', '... and says why');

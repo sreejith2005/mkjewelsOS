@@ -16,6 +16,7 @@ const item = (id: string, field: string, label: string, written: string, custome
 });
 const page = {
   total: 3, sure: 0, check: 3, shown: 3, sure_ids: [], by_field: { community: { label: "Community", count: 2 }, occupation: { label: "Occupation", count: 1 } },
+  reading: [{ field: "occupation", label: "Occupation", spellings: 1203, reading: false }, { field: "gender", label: "Gender", spellings: 0, reading: true }],
   items: [item("r1", "community", "Community", "Kashmiri", 2), item("r2", "community", "Community", "MADAL", 1), item("r3", "occupation", "Occupation", "Engg", 4)],
 };
 const editor = (_item: unknown, onDecide: (decision: { map: string }) => void) => <button onClick={() => onDecide({ map: "community:kashmiri" })} type="button">pick Kashmiri</button>;
@@ -27,6 +28,7 @@ it("lists every field's doubts on one page and filters by field", async () => {
   render(<CustomerStdInbox can={can} editor={editor as never} onChanged={() => undefined} />);
   expect(await screen.findByText('"Kashmiri"')).toBeTruthy();
   expect(screen.getByText('"Engg"')).toBeTruthy();
+  expect(screen.getByText(/Occupation \(1,203 spellings left\), Gender \(first reading\)/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Occupation (1)" }));
   await waitFor(() => expect(mocks.load).toHaveBeenLastCalledWith("occupation", "all", 0, "", 100));
 });

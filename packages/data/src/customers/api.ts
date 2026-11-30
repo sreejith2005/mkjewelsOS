@@ -388,6 +388,8 @@ export type CustomerStdAiSuggestions = Readonly<{
   applied?: number; unread?: number;
   total: number; sure: number; check: number; shown: number; sure_ids: readonly string[];
   by_field: Readonly<Record<string, Readonly<{ label: string; count: number }>>>;
+  /** Migration 0468: fields the AI is still reading (spellings left; first reading of a field still running). */
+  reading?: readonly Readonly<{ field: string; label: string; spellings: number; reading: boolean }>[];
   items: readonly CustomerStdAiSuggestion[];
 }>;
 
