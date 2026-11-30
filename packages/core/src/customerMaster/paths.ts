@@ -5,7 +5,11 @@
  */
 export const CUSTOMER_MASTER_PATH = "/crm/master";
 
+/** The CRM section's overview (owner 2026-11-28: CRM is a section again, the list is its "Client database"). */
+export const CRM_HOME_PATH = "/crm";
+
 export type CustomerMasterRoute =
+  | Readonly<{ view: "home" }>
   | Readonly<{ view: "list" }>
   | Readonly<{ view: "client"; code: string }>
   | Readonly<{ view: "interaction"; code: string }>
@@ -36,6 +40,7 @@ export function customerInteractionPath(interactionCode: string): string {
 
 /** Null when the path is not a customer master address. An unknown sub-path is the list. */
 export function parseCustomerMasterPath(path: string): CustomerMasterRoute | null {
+  if (path === CRM_HOME_PATH || path === `${CRM_HOME_PATH}/`) return { view: "home" };
   if (path !== CUSTOMER_MASTER_PATH && !path.startsWith(`${CUSTOMER_MASTER_PATH}/`)) return null;
   const [kind, raw] = path.slice(CUSTOMER_MASTER_PATH.length + 1).split("/");
   let code = "";

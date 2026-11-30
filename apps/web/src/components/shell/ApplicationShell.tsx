@@ -139,8 +139,8 @@ export function ApplicationShell({
       </header>
 
       {sidebarOpen ? <>
-        <div aria-hidden className="fixed inset-x-0 bottom-0 top-16 z-20 hidden bg-obsidian/50 backdrop-blur-[2px] duration-200 animate-in fade-in md:block" data-testid="sidebar-backdrop" onMouseDown={() => setSidebarOpen(false)} />
-        <aside className="fixed bottom-0 left-0 top-16 z-20 hidden w-64 flex-col border-r border-task-border bg-charcoal p-3 shadow-2xl duration-300 ease-out animate-in slide-in-from-left md:flex">
+        <div aria-hidden className="fixed inset-x-0 bottom-0 top-16 z-[35] hidden bg-obsidian/50 backdrop-blur-[2px] duration-200 animate-in fade-in md:block" data-testid="sidebar-backdrop" onMouseDown={() => setSidebarOpen(false)} />
+        <aside className="fixed bottom-0 left-0 top-16 z-[36] hidden w-64 flex-col border-r border-task-border bg-charcoal p-3 shadow-2xl duration-300 ease-out animate-in slide-in-from-left md:flex">
           <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1 overflow-y-auto">
             <p aria-hidden className="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-soft-grey">Workspace</p>
             {sidebarNavigation.primary.map(({ Icon, ...item }) => (

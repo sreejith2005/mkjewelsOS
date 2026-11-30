@@ -18,6 +18,7 @@ describe("customer master links", () => {
 
   it("treats the root and anything malformed as the list", () => {
     expect(parseCustomerMasterPath("/crm/master")).toEqual({ view: "list" });
+    expect(parseCustomerMasterPath("/crm")).toEqual({ view: "home" });
     expect(parseCustomerMasterPath("/crm/master/c/not-a-code")).toEqual({ view: "list" });
     expect(parseCustomerMasterPath("/crm/master/c/MKI-1000001")).toEqual({ view: "list" });
     expect(parseCustomerMasterPath("/crm/master/c/%E0%A4%A")).toEqual({ view: "list" });
@@ -25,7 +26,6 @@ describe("customer master links", () => {
   });
 
   it("ignores addresses outside the customer master", () => {
-    expect(parseCustomerMasterPath("/crm")).toBeNull();
     expect(parseCustomerMasterPath("/crm/masterplan")).toBeNull();
     expect(parseCustomerMasterPath("/tasks")).toBeNull();
   });

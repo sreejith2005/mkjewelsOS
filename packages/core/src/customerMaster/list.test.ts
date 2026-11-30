@@ -3,7 +3,7 @@ import { activeCustomerFilterCount, customerListFilterPayload, daysAgoLabel, EMP
 
 describe("customer master list filters", () => {
   it("sends nothing for an untouched filter set", () => {
-    expect(customerListFilterPayload(EMPTY_CUSTOMER_LIST_FILTERS)).toEqual({});
+    expect(customerListFilterPayload(EMPTY_CUSTOMER_LIST_FILTERS)).toEqual({ franchise: "all" });
     expect(activeCustomerFilterCount(EMPTY_CUSTOMER_LIST_FILTERS)).toBe(0);
   });
 
@@ -12,13 +12,13 @@ describe("customer master list filters", () => {
       city: "Mumbai", community: "JAIN", firstSource: "runo", contact: "not_90" as const, followUpDue: true, sort: "name" as const };
     expect(customerListFilterPayload(filters)).toEqual({
       q: "98200 00001", segment: "lead", lifecycle_stage: "visited", cities: ["Mumbai"], communities: ["JAIN"],
-      first_sources: ["runo"], not_contacted_days: 90, follow_up_due: true, sort: "name",
+      first_sources: ["runo"], not_contacted_days: 90, follow_up_due: true, sort: "name", franchise: "all",
     });
     expect(activeCustomerFilterCount(filters)).toBe(8);
   });
 
   it("maps the reached-recently window", () => {
-    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, contact: "within_30" })).toEqual({ contacted_within_days: 30 });
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, contact: "within_30" })).toEqual({ contacted_within_days: 30, franchise: "all" });
   });
 
   it("labels how long ago a customer was reached", () => {
@@ -30,9 +30,9 @@ describe("customer master list filters", () => {
     expect(daysAgoLabel(new Date(2026, 0, 5, 9, 0).toISOString(), now)).toContain("2026");
   });
 
-  it("sends the chosen franchise and leaves the own franchise to the database", () => {
-    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, franchise: "all" })).toEqual({ franchise: "all" });
-    expect(customerListFilterPayload(EMPTY_CUSTOMER_LIST_FILTERS)).not.toHaveProperty("franchise");
+  it("shows all franchises by default and leaves the own franchise to the database", () => {
+    expect(customerListFilterPayload(EMPTY_CUSTOMER_LIST_FILTERS)).toEqual({ franchise: "all" });
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, franchise: "" })).not.toHaveProperty("franchise");
     expect(activeCustomerFilterCount({ ...EMPTY_CUSTOMER_LIST_FILTERS, franchise: "all" })).toBe(0);
   });
 });

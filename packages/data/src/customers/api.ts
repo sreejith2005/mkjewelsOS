@@ -305,8 +305,8 @@ export async function loadCustomerStdOverview(): Promise<CustomerStdOverview> {
   return data as unknown as CustomerStdOverview;
 }
 
-export async function loadCustomerStdQueue(field: string, show = "open", offset = 0): Promise<CustomerStdQueue> {
-  const { data, error } = await db().rpc("customer_std_queue", { p_field: field, p_show: show, p_offset: offset });
+export async function loadCustomerStdQueue(field: string, show = "open", offset = 0, search = ""): Promise<CustomerStdQueue> {
+  const { data, error } = await db().rpc("customer_std_queue", { p_field: field, p_show: show, p_offset: offset, p_q: search.trim() || null });
   if (error) throw error;
   return data as unknown as CustomerStdQueue;
 }

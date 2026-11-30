@@ -172,10 +172,20 @@ function Spellings({ field, can, onChanged }: { field: CustomerStdField; can: Ca
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setSearch(typed); setOffset(0); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [typed]);
   const load = useCallback(() => {
-    loadCustomerStdQueue(field.key, "open", offset).then(setQueue).catch((reason: unknown) => setError(errorMessage(reason)));
-  }, [field.key, offset]);
-  useEffect(() => { load(); }, [load]);
+    let current = true;
+    loadCustomerStdQueue(field.key, "open", offset, search)
+      .then((value) => { if (current) setQueue(value); })
+      .catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
+    return () => { current = false; };
+  }, [field.key, offset, search]);
+  useEffect(() => load(), [load]);
   const decide = async (item: CustomerStdQueueItem, decision: CustomerStdDecision, meaning: string) => {
     setError(null); setDone(null);
     try {
@@ -193,6 +203,10 @@ function Spellings({ field, can, onChanged }: { field: CustomerStdField; can: Ca
     <div>
       <h3 className="mb-1 text-[15px] font-semibold text-task-text">Spellings to check</h3>
       <p className="mb-2 text-sm text-task-text-muted">{queue ? `${queue.total.toLocaleString("en-IN")} spellings, the ones with most customers first.` : "Loading…"}</p>
+      <label className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-task-border bg-task-bg px-3">
+        <Search aria-hidden className="h-4 w-4 text-task-text-muted" />
+        <input aria-label="Find a spelling" className="min-w-0 flex-1 bg-transparent text-sm text-task-text outline-none" onChange={(event) => setTyped(event.target.value)} placeholder="Find a spelling, e.g. Patil or Test" value={typed} />
+      </label>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {done ? <div className="mb-3"><Notice tone="success">{done}</Notice></div> : null}
       {queue && queue.total === 0 ? (

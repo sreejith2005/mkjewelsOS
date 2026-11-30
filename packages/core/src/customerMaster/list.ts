@@ -20,7 +20,7 @@ export type CustomerListFilters = Readonly<{
   contact: CustomerContactWindow;
   followUpDue: boolean;
   sort: CustomerListSort;
-  /** Which franchise to show: "" (the person's own), "all", or a franchise id (migration 0433). */
+  /** Which franchise to show: "all" (the default, owner 2026-11-28), "" (the person's own), or a franchise id (migration 0433). */
   franchise: string;
   /** Bad-data customers (migration 0451): "" leaves them out, "any" shows all of them, a key shows one kind. */
   dataProblem: CustomerDataProblem | "any" | "";
@@ -43,7 +43,7 @@ export const CUSTOMER_DATA_PROBLEM_LABELS: Record<CustomerDataProblem, string> =
 
 export const EMPTY_CUSTOMER_LIST_FILTERS: CustomerListFilters = {
   query: "", segment: "", lifecycleStage: "", city: "", community: "", firstSource: "",
-  contact: "any", followUpDue: false, sort: "recent", franchise: "", dataProblem: "",
+  contact: "any", followUpDue: false, sort: "recent", franchise: "all", dataProblem: "",
 };
 
 // Owner, 2026-11-18: a client has bought from us; everyone else is a lead.

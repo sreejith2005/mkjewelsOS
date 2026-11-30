@@ -32,7 +32,7 @@ export type CustomerMasterFunctions = {
   customer_review_queue: { Args: { p_kind: string; p_offset?: number }; Returns: Json };
   customer_table: { Args: { p_request: Json }; Returns: Json };
   customer_std_overview: { Args: Record<string, never>; Returns: Json };
-  customer_std_queue: { Args: { p_field: string; p_show?: string; p_offset?: number }; Returns: Json };
+  customer_std_queue: { Args: { p_field: string; p_show?: string; p_offset?: number; p_q?: string | null }; Returns: Json };
   customer_std_preview: { Args: { p_field: string; p_input_key: string }; Returns: Json };
   customer_std_decide: { Args: { p_field: string; p_input_key: string; p_decision: Json; p_reason?: string | null }; Returns: Json };
   customer_std_review_draft: { Args: { p_rule_id: string; p_approve: boolean; p_reason?: string | null }; Returns: Json };

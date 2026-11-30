@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(7);
+select plan(8);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -41,7 +41,12 @@ select is(pg_temp.problems('9820051006'), '{}'::text[], 'a normal customer has n
 select customer_ingest_store('master_buyer_soft', jsonb_build_array(jsonb_build_object('row_key', '9820051001', 'sheet_row', 2,
   'payload', '{"BUYER / NON BUYER": "BUYER", "CONTACT NUMBER": "9820051001", "CLIENT NAME": "Synthetic"}'::jsonb)), '{"next_row": 3}');
 select customer_ingest_apply('master_buyer_soft', 100);
-select is(pg_temp.problems('9820051001'), '{}'::text[], 'a buyer is not a bad number');
+-- 0461: a buyer tag without a purchase after the report does not clear it.
+select is(pg_temp.problems('9820051001'), array['wrong_number'], 'an undated buyer tag keeps a wrong number out');
+update customer.clients set last_purchase_at = now() + interval '1 day'
+ where id = (select client_id from customer.client_phones where phone = customer.normalize_phone('9820051001') limit 1);
+select is(customer.client_data_problems((select client_id from customer.client_phones where phone = customer.normalize_phone('9820051001') limit 1)),
+  '{}'::text[], 'a purchase after the report brings the customer back');
 
 select * from finish();
 rollback;

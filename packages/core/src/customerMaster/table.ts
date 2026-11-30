@@ -44,7 +44,7 @@ export const EMPTY_CUSTOMER_TABLE_STATE: CustomerTableState = {
   sort: [{ field: "last_attempt_at", dir: "desc" }],
   query: "",
   includeDataProblems: false,
-  franchise: "",
+  franchise: "all",
 };
 
 export const CUSTOMER_FILTER_OPERATOR_LABELS: Record<CustomerFilterOperator, string> = {
