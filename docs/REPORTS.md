@@ -135,6 +135,7 @@ Delay = completed time − due. FMS steps without a deadline are not due work.
   visit (`form`, `task`, `approval`). End, branch, notification and parallel nodes are never work.
 - Cohort: deadline in the period, in India time. Tasks: `coalesce(revised, due, planned)`
   (= `task_effective_due_datetime`). FMS: the visit's `planned_datetime`.
+- A Super Admin can use **Reset task statistics** in Task Control to exclude FMS steps completed before the reset from task counts and the related step reports. Open steps still count, and the original runs and visits remain available in FMS.
 - Every cohort row is in exactly one bucket: **on time** (completed at or before the
   deadline), **late**, **completed with no completion time** (counts as completed, never on
   time), **in progress** (`in_progress`/`in_review`, not yet due), **pending** (any other open

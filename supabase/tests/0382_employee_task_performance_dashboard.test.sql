@@ -214,5 +214,33 @@ select is((select (get_task_performance_dashboard_v1((select c from perf_ctx)||'
 select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000005',true);
 select throws_ok($$select get_task_performance_dashboard_v1((select c from perf_ctx))$$,'42501',null,'inactive profile is denied');
 
+-- ------------------------------------------------------------------ company statistics reset
+select throws_ok($$select reset_task_statistics_with_audit('RESET TASK STATISTICS','Synthetic reset')$$,'42501',null,'inactive viewers cannot reset statistics');
+select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000002',true);
+select throws_ok($$select reset_task_statistics_with_audit('RESET TASK STATISTICS','Synthetic reset')$$,'42501',null,'team dashboard authority cannot reset statistics');
+select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000001',true);
+select throws_ok($$select reset_task_statistics_with_audit('RESET','Synthetic reset')$$,'22023',null,'the reset requires the exact confirmation');
+select lives_ok($$select reset_task_statistics_with_audit('RESET TASK STATISTICS','Synthetic reset')$$,'Super Admin can start task statistics from now');
+select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","kind":"fms"}','late')->>'total')::int,0,'historical FMS completion is gone from the dashboard drilldown');
+select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","kind":"fms"}','overdue')->>'total')::int,2,'the existing open FMS step still counts for both assignees');
+select is((get_report_data('work_register',(select c from perf_ctx)||'{"preset":"custom","work_kind":"fms","status":"completed"}')->>'total')::int,0,'old completed steps are hidden on the work register');
+select ok(not exists(select 1 from jsonb_array_elements(get_task_evidence_workspace((select c from perf_ctx))->'tasks') row
+  where row->>'task_id'='93820000-0000-0000-0000-000000000001'),'Task Control excludes the old completed step');
+select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000003',true);
+select is((get_fms_task_workspace('{"dateScope":"overall","status":"completed"}')->>'total')::int,0,'the Tasks FMS workspace excludes old completed steps');
+reset role;
+select is((select status::text from fms_instance_stages where id='93820000-0000-0000-0000-000000000001'),'completed','the original completed workflow step remains recorded');
+select is((select count(*)::int from task_statistics_resets where tenant_id='13820000-0000-0000-0000-000000000002'),0,'the reset does not set a cutoff for another tenant');
+select is((select count(*)::int from audit_logs where action='task_statistics_reset' and new_value->>'reason'='Synthetic reset'),1,'the reason is recorded in the audit log');
+select ok(not has_function_privilege('anon','reset_task_statistics_with_audit(text,text)','EXECUTE')
+  and not has_function_privilege('service_role','reset_task_statistics_with_audit(text,text)','EXECUTE'),'anonymous and service callers cannot reset statistics');
+alter table fms_instance_stages disable trigger user;
+update fms_instance_stages set status='completed', actual_datetime=clock_timestamp()
+where id='93820000-0000-0000-0000-000000000002';
+alter table fms_instance_stages enable trigger user;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000001',true);
+select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","kind":"fms"}','late')->>'total')::int,2,'a step completed after the reset counts for both assignees');
+
 select * from finish();
 rollback;

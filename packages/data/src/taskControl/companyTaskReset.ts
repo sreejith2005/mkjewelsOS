@@ -34,3 +34,14 @@ export async function resetCompanyTasks(
   if (error) throw new Error(error.message);
   return readCounts(data);
 }
+
+export async function resetTaskStatistics(
+  client: JewelosClient, confirmation: string, reason: string,
+): Promise<string> {
+  const { data, error } = await client.rpc("reset_task_statistics_with_audit", {
+    p_confirmation: confirmation,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}

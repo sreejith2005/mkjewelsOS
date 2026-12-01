@@ -8700,6 +8700,29 @@ export type Database = {
           },
         ]
       }
+      task_statistics_resets: {
+        Row: {
+          reset_at: string
+          tenant_id: string
+        }
+        Insert: {
+          reset_at: string
+          tenant_id: string
+        }
+        Update: {
+          reset_at?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_statistics_resets_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_templates: {
         Row: {
           deleted_at: string | null
@@ -11085,6 +11108,7 @@ export type Database = {
         Args: { p_payload: Json; p_task_id: string }
         Returns: undefined
       }
+      task_statistics_start: { Args: { p_tenant_id: string }; Returns: string }
       task_workspace_page: {
         Args: { p_filter?: Json; p_offset?: number; p_limit?: number }
         Returns: Json
@@ -12766,6 +12790,10 @@ export type Database = {
           p_snapshot?: string
         }
         Returns: Json
+      }
+      reset_task_statistics_with_audit: {
+        Args: { p_confirmation: string; p_reason: string }
+        Returns: string
       }
       resolve_fms_stage_assignees: {
         Args: {
