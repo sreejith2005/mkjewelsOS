@@ -39,10 +39,11 @@ it("starts the server clean-up and shows honest progress", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Clean up all fields with AI/ }));
   expect(await screen.findByText(/The server queues every spelling within a minute/)).toBeTruthy();
   expect(mocks.toggle).toHaveBeenCalledWith(true);
-  expect(await screen.findByText(/Running on the server: 30 spellings left/)).toBeTruthy();
+  expect(await screen.findByText(/30 spellings left/)).toBeTruthy();
+  expect(screen.getByText(/Running\. You can close this page\./)).toBeTruthy();
   // 999 of 1,000 clean shows 99%, never 100%.
-  expect(screen.getByText("99%")).toBeTruthy();
-  expect(screen.getByText("57")).toBeTruthy();
+  expect(screen.getByText("99% clean")).toBeTruthy();
+  expect(screen.getByText("57 decisions applied by the AI")).toBeTruthy();
   expect(changed).toHaveBeenCalled();
 });
 
@@ -91,13 +92,18 @@ it("explains provider problems in plain words, and offers Resume when one needs 
       anthropic: { kind: "credit", message: "Your credit balance is too low", until: null },
       openai: { kind: "rate", message: "Rate limit reached", until: "2026-11-30T12:30:00Z", wait_minutes: 4 },
     },
-    problems: [{ at: "2026-11-30T12:26:00Z", provider: "anthropic", kind: "credit", status: 400, message: "Your credit balance is too low to access the Anthropic API." }],
+    problems: [
+      { at: "2026-11-30T12:26:00Z", provider: "anthropic", kind: "credit", status: 400, message: "Your credit balance is too low to access the Anthropic API." },
+      { at: "2026-11-30T12:20:00Z", provider: "database", kind: "busy", status: null, message: "saving the answers failed (55P03)" },
+      { at: "2026-11-30T12:21:00Z", provider: "database", kind: "busy", status: null, message: "saving the answers failed (55P03)" },
+    ],
   });
   mocks.toggle.mockResolvedValue({ enabled: true, preparing: true });
   render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
   expect(await screen.findByText(/Claude has no credit left\. Add credit \(console\.anthropic\.com → Billing\), then press Resume/)).toBeTruthy();
   expect(screen.getByText(/OpenAI says too many requests\. Waiting until/)).toBeTruthy();
-  expect(screen.getByText("Recent problems (1)")).toBeTruthy();
+  expect(screen.getByText("Recent problems (handled by themselves)")).toBeTruthy();
+  expect(screen.getByText(/The database: busy or timed out · 2 times · last/)).toBeTruthy();
   expect(screen.queryByText(/may not be scheduled yet/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   await waitFor(() => expect(mocks.toggle).toHaveBeenCalledWith(true));

@@ -40,7 +40,8 @@ export const CUSTOMER_DATA_PROBLEM_LABELS: Record<CustomerDataProblem, string> =
   wrong_data: "Wrong data",
   not_customer: "Not a customer",
   staff: "Staff",
-  employee: "Employee of MK Jewels",
+  // Owner 2026-12-01: "they should be shown as staff". The sheet's own STAFF mark stays "Staff".
+  employee: "Staff (in Users)",
 };
 
 export const EMPTY_CUSTOMER_LIST_FILTERS: CustomerListFilters = {

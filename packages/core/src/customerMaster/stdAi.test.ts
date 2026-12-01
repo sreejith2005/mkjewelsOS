@@ -90,4 +90,15 @@ describe("AI clean-up v2 (server worker)", () => {
       .toEqual([{ input_key: "a", outputs: [{ field: "details", text: "Quantity 3" }, { field: "beverage", status: "missing" }], confidence: 0.9, reason: "" }]);
     expect(parseStdAiReplyV2("no json", ["a"])).toEqual([]);
   });
+
+  it("keeps every readable answer when the reply is cut off or one answer is broken", () => {
+    const good = (key: string) => JSON.stringify({ input_key: key, outputs: [{ field: "city", status: "missing" }], confidence: 0.9, reason: "a { brace } in text" });
+    const cut = `Here you go:\n\`\`\`json\n{"answers": [${good("mumbai")}, {"input_key": "pune", "outputs": [oops]}, ${good("thane")}, {"input_key": "nashik", "outputs": [{"field": "ci`;
+    expect(parseStdAiReplyV2(cut, ["mumbai", "pune", "thane", "nashik"]).map((answer) => answer.input_key)).toEqual(["mumbai", "thane"]);
+  });
+
+  it("matches a key the AI repeated with other spaces or capitals", () => {
+    const reply = JSON.stringify({ answers: [{ input_key: "  South  MUMBAI ", outputs: [{ field: "city", status: "missing" }], confidence: 0.8 }] });
+    expect(parseStdAiReplyV2(reply, ["south mumbai"]).map((answer) => answer.input_key)).toEqual(["south mumbai"]);
+  });
 });

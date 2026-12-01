@@ -300,24 +300,59 @@ function readOutput(raw: unknown): StdAiOutputV2 | null {
  * for spellings that were not asked, and repeats, are dropped. Spellings with
  * no kept answer go back to the queue.
  */
+/** The objects of the "answers" list, read one by one, so one broken answer does not lose the others. */
+function answerObjects(reply: string): unknown[] {
+  const at = reply.indexOf('"answers"');
+  const open = at < 0 ? -1 : reply.indexOf("[", at);
+  if (open < 0) return [];
+  const found: unknown[] = [];
+  let depth = 0; let start = -1; let inString = false; let escaped = false;
+  for (let index = open + 1; index < reply.length; index += 1) {
+    const char = reply[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") { if (depth === 0) start = index; depth += 1; }
+    else if (char === "}" && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        try { found.push(JSON.parse(reply.slice(start, index + 1))); } catch { /* a broken answer is skipped */ }
+        start = -1;
+      }
+    } else if (char === "]" && depth === 0) break;
+  }
+  return found;
+}
+
+const keyText = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
 export function parseStdAiReplyV2(reply: string, asked: readonly string[]): StdAiAnswerV2[] {
+  let list: unknown[] | null = null;
   const start = reply.indexOf("{");
   const end = reply.lastIndexOf("}");
-  if (start < 0 || end <= start) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(reply.slice(start, end + 1));
-  } catch {
-    return [];
+  if (start >= 0 && end > start) {
+    try {
+      const parsed = (JSON.parse(reply.slice(start, end + 1)) as { answers?: unknown } | null)?.answers;
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { /* read the answers one by one below */ }
   }
-  const list = (parsed as { answers?: unknown } | null)?.answers;
-  if (!Array.isArray(list)) return [];
+  // Owner 2026-12-01: "Claude: answer could not be read" lost whole batches when one
+  // answer was cut off or malformed; every answer that can be read is now kept.
+  list ??= answerObjects(reply);
   const open = new Set(asked);
+  // The AI sometimes changes spaces or capitals in the key it repeats back.
+  const byText = new Map<string, string>();
+  for (const key of asked) if (!byText.has(keyText(key))) byText.set(keyText(key), key);
   const out: StdAiAnswerV2[] = [];
-  for (const raw of list as unknown[]) {
+  for (const raw of list) {
     if (!raw || typeof raw !== "object") continue;
     const entry = raw as Record<string, unknown>;
-    const key = typeof entry.input_key === "string" ? entry.input_key : null;
+    const given = typeof entry.input_key === "string" ? entry.input_key : null;
+    const key = given === null ? null : open.has(given) ? given : byText.get(keyText(given)) ?? null;
     if (!key || !open.has(key) || !Array.isArray(entry.outputs) || entry.outputs.length === 0 || entry.outputs.length > 6) continue;
     const outputs = (entry.outputs as unknown[]).map(readOutput);
     if (outputs.some((output) => output === null)) continue;

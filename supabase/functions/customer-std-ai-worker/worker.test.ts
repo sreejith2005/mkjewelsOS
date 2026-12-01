@@ -12,7 +12,7 @@ const answer = (key: string, label: string) => ({ input_key: key, outputs: [{ fi
 const reply = (...items: ReturnType<typeof answer>[]) => JSON.stringify({ answers: items });
 type Step = string | Error | ((user: string) => string | Error);
 
-function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown; health?: unknown; keys?: string[] } = {}) {
+function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown; health?: unknown; keys?: string[]; completeErrors?: string[] } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   let claims = 0;
   const rpc: Rpc = (fn, args) => {
@@ -20,6 +20,9 @@ function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown;
     if (fn === "customer_std_ai_health") return Promise.resolve({ data: options.health ?? { enabled: true, providers: {} }, error: null });
     if (fn === "customer_std_ai_claim") return Promise.resolve({ data: claims++ === 0 ? batch(options.keys ?? ["cold coffee", "tea"]) : { run_id: null }, error: null });
     if (fn === "customer_std_ai_check") return Promise.resolve({ data: options.check ?? { second: [], lossy: {} }, error: null });
+    if (fn === "customer_std_ai_complete" && options.completeErrors?.length) {
+      return Promise.resolve({ data: null, error: { code: options.completeErrors.shift()!, message: "synthetic" } });
+    }
     return Promise.resolve({ data: { applied: 1 }, error: null });
   };
   const prompts: Record<string, string[]> = { anthropic: [], openai: [] };
@@ -35,7 +38,7 @@ function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown;
   let clock = 0;
   const deps: WorkerDeps = {
     secret: "s3cret", rpc, primary: model("anthropic", options.primary), secondary: model("openai", options.secondary),
-    budgetMs: 1000, modelTimeoutMs: 10, now: () => Date.parse("2026-11-30T12:00:00Z") + (clock += 1), log: () => undefined,
+    budgetMs: 1000, modelTimeoutMs: 10, now: () => Date.parse("2026-11-30T12:00:00Z") + (clock += 1), log: () => undefined, sleep: () => Promise.resolve(),
   };
   return { deps, calls, prompts };
 }
@@ -138,4 +141,20 @@ Deno.test("provider messages are sorted into kinds", () => {
   assertEquals(classifyFailure(404, "not_found_error model: claude-x"), "model");
   assertEquals(classifyFailure(400, "invalid_request_error prompt is too long: 210000 tokens > 200000 maximum"), "too_long");
   assertEquals(classifyFailure(null, "timeout The signal has been aborted"), "busy");
+});
+
+Deno.test("a save that waits for a busy row is tried again, not paid for twice", async () => {
+  const { deps, calls, prompts } = setup({ primary: [reply(answer("cold coffee", "Cold Coffee"), answer("tea", "Tea"))], completeErrors: ["55P03", "57014"] });
+  assertEquals((await handleWorker("s3cret", deps)).status, 200);
+  assertEquals(calls.filter((call) => call.fn === "customer_std_ai_complete").length, 3);
+  assertEquals(calls.some((call) => call.fn === "customer_std_ai_abandon"), false);
+  assertEquals(reports(calls), []);
+  assertEquals(prompts.anthropic!.length, 1);
+});
+
+Deno.test("a save that keeps failing gives the spellings back once and says so", async () => {
+  const { deps, calls } = setup({ primary: [reply(answer("cold coffee", "Cold Coffee"), answer("tea", "Tea"))], completeErrors: ["55P03", "55P03", "55P03"] });
+  assertEquals((await handleWorker("s3cret", deps)).status, 503);
+  assertEquals(calls.filter((call) => call.fn === "customer_std_ai_complete").length, 3);
+  assertEquals(reports(calls), ["database:busy"]);
 });
