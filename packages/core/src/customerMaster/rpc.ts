@@ -31,6 +31,11 @@ export type CustomerMasterFunctions = {
   customer_set_data_review: { Args: { p_client_code: string; p_main: boolean }; Returns: Json };
   customer_review_queue: { Args: { p_kind: string; p_offset?: number }; Returns: Json };
   customer_table: { Args: { p_request: Json }; Returns: Json };
+  customer_export_start: { Args: { p_request: Json }; Returns: Json };
+  customer_export_prepare: { Args: { p_id: string }; Returns: Json };
+  customer_export_rows: { Args: { p_id: string; p_after: number; p_limit: number }; Returns: Json };
+  customer_export_finish: { Args: { p_id: string; p_rows: number }; Returns: Json };
+  customer_export_history: { Args: { p_limit?: number }; Returns: Json };
   customer_std_overview: { Args: Record<string, never>; Returns: Json };
   customer_std_queue: { Args: { p_field: string; p_show?: string; p_offset?: number; p_q?: string | null }; Returns: Json };
   customer_std_preview: { Args: { p_field: string; p_input_key: string }; Returns: Json };
