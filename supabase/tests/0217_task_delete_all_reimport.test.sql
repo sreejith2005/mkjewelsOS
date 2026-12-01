@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(13);
+select plan(31);
 -- Migration 0397 withdrew tasks.delete from Admin by default; this test keeps an Admin as the task administrator who deletes.
 update permission_catalog set default_roles = array_append(default_roles, 'admin') where key = 'tasks.delete' and not ('admin' = any(default_roles));
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -57,5 +57,49 @@ select is((select replayed_count from task_import_batches where id=(select id fr
 select is((select count(*)::integer from task_templates),31,'all 31 replacement schedules are live');
 reset role;
 select is((select count(*)::integer from task_import_row_registry where tenant_id='20810000-0000-4000-8000-000000000001' and retired_business_fingerprint is not null),31,'all original fingerprints are retired with history preserved');
+
+select ok(not has_function_privilege('anon','public.reset_company_tasks_with_audit(text,text,text)','execute'),'anonymous callers cannot use the reset RPC');
+select ok(not has_function_privilege('service_role','public.reset_company_tasks_with_audit(text,text,text)','execute'),'service role cannot use the reset RPC');
+set local role authenticated;
+select throws_ok('select public.reset_company_tasks_with_audit()', '42501', 'Company task deletion denied', 'an Admin with tasks.delete cannot reset all company tasks');
+reset role;
+update user_profiles set user_role='super_admin' where id='20840000-0000-4000-8000-000000000001';
+insert into tenants(id,name,slug) values('20810000-0000-4000-8000-000000000002','Other company','other-208');
+insert into branches(id,tenant_id,name,code) values('20820000-0000-4000-8000-000000000002','20810000-0000-4000-8000-000000000001','Other Store 208','I208-2');
+insert into task_instances(tenant_id,branch_id,task_type,title,status,planned_datetime,created_by) values
+  ('20810000-0000-4000-8000-000000000001','20820000-0000-4000-8000-000000000002','checklist','Completed other store','completed',now(),'20840000-0000-4000-8000-000000000001'),
+  ('20810000-0000-4000-8000-000000000001',null,'fms','FMS work','pending',now(),'20840000-0000-4000-8000-000000000001'),
+  ('20810000-0000-4000-8000-000000000002',null,'checklist','Other company task','pending',now(),'20840000-0000-4000-8000-000000000001');
+create temp table company_task_preview(value jsonb);
+grant all on company_task_preview to authenticated;
+set local role authenticated;
+insert into company_task_preview select reset_company_tasks_with_audit();
+select is((select (value->>'tasks')::integer from company_task_preview),16,'preview includes completed tasks in another store');
+select is((select (value->>'schedules')::integer from company_task_preview),31,'preview includes inactive schedules');
+select begin_task_bulk_import(repeat('f',64),'unfinished.csv',2);
+select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Test reset')$$,
+  '40001','Tasks changed. Close this dialog and preview the deletion again.','a new unfinished import invalidates a preview');
+truncate company_task_preview;
+insert into company_task_preview select reset_company_tasks_with_audit();
+select is((select (value->>'imports')::integer from company_task_preview),1,'preview counts the unfinished import');
+select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'wrong','Test reset')$$,
+  '22023','Type DELETE ALL TASKS and enter a reason.','confirmation phrase is checked by the database');
+select lives_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Test reset')$$,'company reset succeeds');
+select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Retry')$$,
+  '40001','Tasks changed. Close this dialog and preview the deletion again.','retrying a stale preview cannot delete new work');
+select is((select count(*)::integer from task_instances where task_type<>'fms'),0,'all non-FMS tasks are hidden across stores');
+select is((select count(*)::integer from task_templates),0,'no schedules remain active or visible');
+truncate reimport_batches;
+insert into reimport_batches select (begin_task_bulk_import(repeat('e',64),'clear-schedules.csv',31)->>'batch_id')::uuid;
+select is((commit_task_bulk_import_chunk((select id from reimport_batches limit 1),pg_temp.reimport_rows())->>'created')::integer,31,'the same file can be imported after the company reset');
+reset role;
+select is((select count(*)::integer from task_instances where title in ('FMS work','Other company task') and deleted_at is null),2,'FMS work and the other tenant are untouched');
+select is((select count(*)::integer from task_instances where title='Completed other store' and deleted_at is not null),1,'completed work is soft-deleted');
+select is((select count(*)::integer from audit_logs where action='company_tasks_deleted' and new_value->>'reason'='Test reset'),1,'the reset is audited once');
+select is((select outcome from task_import_batches where safe_file_label='unfinished.csv'),'cancelled','the unfinished import cannot resume after the reset');
+update user_profiles set is_login_enabled=false where id='20840000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok('select public.reset_company_tasks_with_audit()', '42501', 'Company task deletion denied', 'a disabled Super Admin cannot use the reset RPC');
+reset role;
 select * from finish();
 rollback;

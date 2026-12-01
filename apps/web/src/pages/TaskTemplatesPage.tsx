@@ -25,6 +25,7 @@ import { TasksTab } from "@/features/taskControl/TasksTab";
 import { TaskManagement } from "@/features/taskControl/TaskManagement";
 import { FmsWorkCancelDialog } from "@/features/taskControl/FmsWorkCancelDialog";
 import { BulkDeleteDialog, type BulkDeleteRequest } from "@/features/taskControl/BulkDeleteDialog";
+import { CompanyTaskResetDialog } from "@/features/taskControl/CompanyTaskResetDialog";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
@@ -68,6 +69,7 @@ export function TaskTemplatesPage() {
   const canAdministerTasks = access ? hasPermission(access, "tasks.view_all") : false;
   // Deleting tasks and templates is Super Admin's by default (tasks.delete, migration 0397); the server re-checks.
   const canDeleteTasks = access ? hasPermission(access, "tasks.delete") : false;
+  const canResetCompanyTasks = access?.effectiveRole === "super_admin" && canAdministerTasks && canDeleteTasks;
   const role = profile?.user_role ?? "staff";
   const authorized = canViewTaskControl(role);
   const canManageTemplates = canManageTaskTemplates(role);
@@ -106,6 +108,7 @@ export function TaskTemplatesPage() {
   const [deletingRow, setDeletingRow] = useState<TaskRow | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [bulkDelete, setBulkDelete] = useState<BulkDeleteRequest | null>(null);
+  const [companyResetOpen, setCompanyResetOpen] = useState(false);
   // `?reassign=1&user=<id>` (the Users page "Reassign tasks" button) opens the
   // dialog for that person's open work.
   const [reassign, setReassign] = useState<ReassignRequest | null>(() => {
@@ -315,7 +318,7 @@ export function TaskTemplatesPage() {
               <p className="truncate text-xs text-soft-grey sm:text-sm">{TASK_CONTROL_TAB_DESCRIPTIONS[tab]}</p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {canManageTemplates ? (
               <Button disabled={busyId === "new"} className="bg-gold text-on-gold hover:bg-gold/90" onClick={() => void openNew()}>
                 <Plus className="size-4" />
@@ -326,6 +329,9 @@ export function TaskTemplatesPage() {
               <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
               Refresh
             </Button>
+            {tab === "tasks" && canResetCompanyTasks ? (
+              <Button variant="danger" onClick={() => setCompanyResetOpen(true)}>Delete all tasks</Button>
+            ) : null}
           </div>
         </div>
         <nav aria-label="Task Control sections" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
@@ -426,6 +432,12 @@ export function TaskTemplatesPage() {
             )
           ) : null}
       </div>
+
+      {companyResetOpen && canResetCompanyTasks ? <CompanyTaskResetDialog onClose={() => setCompanyResetOpen(false)} onDeleted={async () => {
+        setSelectedTaskIds([]);
+        if (page === 1) await refresh();
+        else { setPage(1); await loadTemplates(); }
+      }} /> : null}
 
       {bulkDelete && canAdministerTasks ? <BulkDeleteDialog request={bulkDelete} onClose={() => setBulkDelete(null)} onFinished={async (result) => {
         setSelectedTaskIds(result.failed.filter((row) => row.kind !== "template").map((row) => row.id));

@@ -11591,6 +11591,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      reset_company_tasks_with_audit: {
+        Args: {
+          p_confirmation?: string
+          p_reason?: string
+          p_snapshot?: string
+        }
+        Returns: Json
+      }
       resolve_fms_stage_assignees: {
         Args: {
           p_instance_id: string
