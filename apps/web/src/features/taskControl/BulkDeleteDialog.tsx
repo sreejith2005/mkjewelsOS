@@ -8,7 +8,12 @@ import { adminDeleteTask } from "@/features/tasks/api";
 import { deleteTaskTemplate } from "@/features/taskTemplates/api";
 
 export type BulkDeleteRequest = Readonly<{ filter: Record<string, string | number>; selected: readonly string[] | null; scopeLabel?: string }>;
-export function BulkDeleteDialog({ request, onClose, onFinished }: Readonly<{ request: BulkDeleteRequest; onClose: () => void; onFinished: (result: TaskBulkDeleteResult) => Promise<void> }>) {
+export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyReset }: Readonly<{
+  request: BulkDeleteRequest;
+  onClose: () => void;
+  onFinished: (result: TaskBulkDeleteResult) => Promise<void>;
+  onOpenCompanyReset?: (() => void) | undefined;
+}>) {
   const [targets, setTargets] = useState<TaskDeleteTarget[] | null>(null);
   const [series, setSeries] = useState(request.selected === null);
   const [reason, setReason] = useState("");
@@ -47,7 +52,8 @@ export function BulkDeleteDialog({ request, onClose, onFinished }: Readonly<{ re
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {result ? <Notice tone={result.failed.length ? "danger" : "task"}>
         {result.succeeded.length} of {chosen?.length ?? 0} work selections processed.
-        {result.failed.length ? ` ${result.failed.length} remain for retry. Tasks remain selected; use Delete all matching to include remaining schedules. ${result.failed[0]?.message ?? ""}` : ""}
+        {result.failed.length ? ` ${result.failed.length} remain for retry. ${result.failed[0]?.message ?? ""}` : ""}
+        {result.failed.length && !onOpenCompanyReset ? " Tasks remain selected. Use Delete all matching to include remaining schedules." : ""}
         {series && chosen?.some((row) => row.task_template_id) ? " Completed history and evidence were preserved." : ""}
       </Notice> : targets ? <>
         <p className="font-semibold">{[tasks ? `${tasks} task(s)` : "", schedules ? `${schedules} schedule(s)` : "", fmsRuns ? `${fmsRuns} FMS run(s)` : "", startForms ? `${startForms} FMS start form(s)` : ""].filter(Boolean).join(", ") || "Nothing"} selected for deletion.</p>
@@ -57,9 +63,12 @@ export function BulkDeleteDialog({ request, onClose, onFinished }: Readonly<{ re
         <Field label={needsReason ? "Reason (required)" : "Reason (optional)"}><textarea disabled={busy} maxLength={1000} className="task-field" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       </> : !error ? <p role="status">Preparing all matching tasks…</p> : null}
       {busy ? <p role="status">Processing {progress} of {chosen?.length ?? 0} selections…</p> : null}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button disabled={busy} variant="secondary" onClick={onClose}>{result ? "Close" : "Cancel"}</Button>
         {!result ? <Button disabled={busy || !chosen?.length || Boolean(error) || (needsReason && !reason.trim())} variant="danger" onClick={() => void remove()}>Confirm deletion</Button> : null}
+        {onOpenCompanyReset && (!result || result.failed.length > 0) ? (
+          <Button disabled={busy} variant="secondary" onClick={onOpenCompanyReset}>Preview company-wide deletion</Button>
+        ) : null}
       </div>
     </div>
   </Modal>;

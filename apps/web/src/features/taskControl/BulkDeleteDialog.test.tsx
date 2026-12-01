@@ -40,6 +40,18 @@ it("includes inactive schedules with no occurrences and allows occurrences-only 
   expect((screen.getByRole("button", { name: "Confirm deletion" }) as HTMLButtonElement).disabled).toBe(true);
   expect(api.execute).not.toHaveBeenCalled();
 });
+it("offers an explicit company-wide preview after a filtered schedule deletion times out", async () => {
+  const preview = vi.fn();
+  api.prepare.mockResolvedValue([{ id: "schedule", task_template_id: "schedule", kind: "template" }]);
+  api.execute.mockResolvedValue({ succeeded: [], failed: [{ id: "schedule", kind: "template", message: "Delete task template: canceling statement due to statement timeout" }] });
+  render(<BulkDeleteDialog request={{ filter: {}, selected: null }} onClose={vi.fn()} onFinished={vi.fn().mockResolvedValue(undefined)} onOpenCompanyReset={preview} />);
+  await screen.findByText("1 schedule(s) selected for deletion.");
+  expect(preview).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await screen.findByText(/1 remain for retry/);
+  fireEvent.click(screen.getByRole("button", { name: "Preview company-wide deletion" }));
+  expect(preview).toHaveBeenCalledOnce();
+});
 it("requires a reason before cancelling selected FMS work and counts each run once", async () => {
   api.prepare.mockResolvedValue([
     { id: "task", task_template_id: null },
