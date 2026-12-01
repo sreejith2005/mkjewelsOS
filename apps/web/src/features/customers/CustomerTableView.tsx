@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Columns3, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
+import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FILTER_OPERATOR_LABELS, CUSTOMER_TABLE_MAX_COLUMNS, CUSTOMER_TABLE_PAGE_SIZE, customerCellText, customerFilterCount,
-  customerCodeFallbackLabel, customerFilterOperators, customerFilterValueKind, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, formatPhone,
+  customerCodeFallbackLabel, customerFilterOperators, hasPermission, customerFilterValueKind, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, formatPhone,
   type CustomerDataProblem, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableState,
 } from "@jewelos/core";
 import { loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, type CustomerTablePage, type CustomerTableValue } from "./api";
+import { CustomerExportDialog, type CustomerTick } from "./CustomerExportDialog";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -51,7 +53,13 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"columns" | "filters" | null>(null);
+  const [tick, setTick] = useState<CustomerTick>({ mode: "none" });
+  const [exporting, setExporting] = useState(false);
   const request = useRef(0);
+  const auth = useOptionalAuth();
+  const canExport = Boolean(auth?.access && hasPermission(auth.access, "customers.export"));
+  // Ticks belong to one set of matches: a new search, filter or franchise starts again.
+  useEffect(() => { setTick({ mode: "none" }); }, [state.filter, state.query, state.franchise, state.includeDataProblems]);
 
   useEffect(() => { remembered = { state, page }; }, [state, page]);
   useEffect(() => {
@@ -84,6 +92,24 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
   const first = total === 0 ? 0 : page * CUSTOMER_TABLE_PAGE_SIZE + 1;
   const last = Math.min(total, (page + 1) * CUSTOMER_TABLE_PAGE_SIZE);
   const filterCount = customerFilterCount(state.filter);
+  const pageCodes = (result?.rows ?? []).map((row) => row.client_code);
+  const isTicked = (code: string) => tick.mode === "some" ? tick.codes.includes(code) : tick.mode === "all" ? !tick.except.includes(code) : false;
+  const tickedCount = tick.mode === "some" ? tick.codes.length : tick.mode === "all" ? Math.max(0, total - tick.except.length) : 0;
+  const pageTicked = pageCodes.length > 0 && pageCodes.every(isTicked);
+  const toggleRow = (code: string) => setTick((value) => {
+    if (value.mode === "all") return { mode: "all", except: value.except.includes(code) ? value.except.filter((item) => item !== code) : [...value.except, code] };
+    const codes = value.mode === "some" ? value.codes : [];
+    const next = codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code];
+    return next.length ? { mode: "some", codes: next } : { mode: "none" };
+  });
+  const togglePage = () => setTick((value) => {
+    if (value.mode === "all") {
+      return { mode: "all", except: pageTicked ? [...new Set([...value.except, ...pageCodes])] : value.except.filter((code) => !pageCodes.includes(code)) };
+    }
+    const codes = value.mode === "some" ? value.codes : [];
+    const next = pageTicked ? codes.filter((code) => !pageCodes.includes(code)) : [...new Set([...codes, ...pageCodes])];
+    return next.length ? { mode: "some", codes: next } : { mode: "none" };
+  });
 
   return (
     <section className="w-full">
@@ -110,6 +136,11 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
           Include data problems
         </label>
         <Button onClick={() => { setSearchText(""); change({ ...EMPTY_CUSTOMER_TABLE_STATE }); }} variant="ghost">Reset</Button>
+        {canExport ? (
+          <Button disabled={!fields || total === 0} onClick={() => setExporting(true)}>
+            <Download className="h-4 w-4" />Export{tickedCount ? ` (${tickedCount.toLocaleString("en-IN")} ticked)` : ""}
+          </Button>
+        ) : null}
       </div>
 
       {panel === "columns" && fields ? (
@@ -130,10 +161,29 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
         {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
       </p>
 
+      {canExport && tick.mode !== "none" ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm text-task-text" role="status">
+          <span>{tick.mode === "all"
+            ? `All ${tickedCount.toLocaleString("en-IN")} customers that match are ticked${tick.except.length ? ` (${tick.except.length.toLocaleString("en-IN")} unticked)` : ""}.`
+            : `${tickedCount.toLocaleString("en-IN")} ticked.`}</span>
+          {tick.mode === "some" && pageTicked && total > tickedCount ? (
+            <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setTick({ mode: "all", except: [] })} type="button">
+              Tick all {total.toLocaleString("en-IN")} that match
+            </button>
+          ) : null}
+          <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setTick({ mode: "none" })} type="button">Clear ticks</button>
+        </div>
+      ) : null}
+
       <div className={cn("overflow-x-auto rounded-2xl border border-task-border bg-task-bg shadow-card", loading && "opacity-70")}>
         <table className="w-full min-w-max border-collapse text-left text-sm">
           <thead className="bg-obsidian/60">
             <tr>
+              {canExport ? (
+                <th className="w-10 border-b border-task-border bg-task-bg px-3 py-2" scope="col">
+                  <input aria-label="Tick every customer on this page" checked={pageTicked} className="h-5 w-5" disabled={!pageCodes.length} onChange={togglePage} type="checkbox" />
+                </th>
+              ) : null}
               <th className="sticky left-0 z-10 border-b border-task-border bg-task-bg px-3 py-2 font-semibold text-task-text" scope="col">Code</th>
               {state.columns.map((key) => {
                 const field = byKey.get(key);
@@ -152,7 +202,12 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
           </thead>
           <tbody>
             {(result?.rows ?? []).map((row) => (
-              <tr className="border-b border-task-border/60 last:border-0 hover:bg-gold/5" key={row.client_code}>
+              <tr className={cn("border-b border-task-border/60 last:border-0 hover:bg-gold/5", isTicked(row.client_code) && "bg-gold/5")} key={row.client_code}>
+                {canExport ? (
+                  <td className="w-10 px-3 py-2">
+                    <input aria-label={`Tick ${row.client_code}`} checked={isTicked(row.client_code)} className="h-5 w-5" onChange={() => toggleRow(row.client_code)} type="checkbox" />
+                  </td>
+                ) : null}
                 <td className="sticky left-0 z-10 bg-task-bg px-3 py-2">
                   <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onOpenClient(row.client_code)} type="button">{row.client_code}</button>
                 </td>
@@ -177,6 +232,7 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
           <Button disabled={last >= total || loading} onClick={() => setPage(page + 1)} variant="secondary">Next<ChevronRight className="h-4 w-4" /></Button>
         </div>
       ) : null}
+      {exporting && fields ? <CustomerExportDialog fields={fields} onClose={() => setExporting(false)} state={state} tick={tick} total={total} /> : null}
     </section>
   );
 }

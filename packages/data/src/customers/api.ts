@@ -2,7 +2,8 @@ import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
-  type CustomerTableField, type CustomerTableState,
+  type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
+  type CustomerExportRow, type CustomerExportSettings,
 } from "@jewelos/core";
 
 /** One contact on a customer's timeline (public.customer_get_timeline). */
@@ -249,6 +250,66 @@ export async function loadCustomerTable(state: CustomerTableState, page: number)
   const { data, error } = await db().rpc("customer_table", { p_request: customerTableRequest(state, page) });
   if (error) throw error;
   return data as unknown as CustomerTablePage;
+}
+
+/** Who to export: what the table matches (minus unticked rows), or only the ticked rows (migration 0480). */
+export type CustomerExportPick = Readonly<{ codes?: readonly string[]; exceptCodes?: readonly string[] }>;
+export type CustomerExportStart = Readonly<{ id: string; name: string; total: number; status: string; columns: readonly CustomerMasterExportColumn[] }>;
+export type CustomerExportHistoryItem = Readonly<{
+  id: string; name: string; purpose: CustomerExportPurpose; file_type: CustomerExportFileType; customers: number; file_rows: number | null;
+  status: "preparing" | "ready" | "downloaded"; requested_at: string; requested_by: string | null; mine: boolean;
+  request: Readonly<Record<string, unknown>>; columns: readonly string[]; options: Readonly<Record<string, unknown>>;
+}>;
+
+/** Starts an export of the table as it stands. The server checks the permission, every column and the filter again. */
+export async function startCustomerExport(input: Readonly<{
+  state: CustomerTableState; pick: CustomerExportPick; columns: readonly string[]; settings: CustomerExportSettings; name: string;
+}>): Promise<CustomerExportStart> {
+  const { columns: _columns, limit: _limit, offset: _offset, ...table } = customerTableRequest(input.state, 0);
+  const request = {
+    table: {
+      ...table,
+      ...(input.pick.codes ? { codes: input.pick.codes } : {}),
+      ...(input.pick.exceptCodes?.length ? { except_codes: input.pick.exceptCodes } : {}),
+      ...(input.settings.skipDoNotCall ? { skip_do_not_call: true } : {}),
+      ...(input.settings.onlyWithPhone ? { only_with_phone: true } : {}),
+    },
+    columns: input.columns,
+    file_type: input.settings.fileType,
+    purpose: input.settings.purpose,
+    name: input.name,
+    options: { phone_style: input.settings.phoneStyle, every_number: input.settings.everyNumber },
+  };
+  const { data, error } = await db().rpc("customer_export_start", { p_request: request as unknown as Json });
+  if (error) throw error;
+  return data as unknown as CustomerExportStart;
+}
+
+/** Saves who is in the export, 20,000 at a time; call until done. */
+export async function prepareCustomerExport(id: string): Promise<{ prepared: number; total: number; done: boolean }> {
+  const { data, error } = await db().rpc("customer_export_prepare", { p_id: id });
+  if (error) throw error;
+  return data as unknown as { prepared: number; total: number; done: boolean };
+}
+
+/** The next customers of an export, after position `after`. */
+export async function loadCustomerExportRows(id: string, after: number, limit: number): Promise<{ rows: CustomerExportRow[]; next: number | null }> {
+  const { data, error } = await db().rpc("customer_export_rows", { p_id: id, p_after: after, p_limit: limit });
+  if (error) throw error;
+  return data as unknown as { rows: CustomerExportRow[]; next: number | null };
+}
+
+/** Marks the export downloaded with the number of rows in the file (audited). */
+export async function finishCustomerExport(id: string, rows: number): Promise<void> {
+  const { error } = await db().rpc("customer_export_finish", { p_id: id, p_rows: rows });
+  if (error) throw error;
+}
+
+/** Recent exports by everyone allowed to export. */
+export async function loadCustomerExportHistory(limit = 20): Promise<CustomerExportHistoryItem[]> {
+  const { data, error } = await db().rpc("customer_export_history", { p_limit: limit });
+  if (error) throw error;
+  return (data ?? []) as unknown as CustomerExportHistoryItem[];
 }
 
 /**

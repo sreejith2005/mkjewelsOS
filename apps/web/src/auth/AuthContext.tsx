@@ -239,6 +239,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The sign-in state, or null outside the provider (screens rendered on their own, as in tests). */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth must be used within AuthProvider");
