@@ -1,4 +1,4 @@
--- 0477: employees of MK Jewels are set aside unless they bought.
+-- 0479: employees of MK Jewels are set aside unless they bought.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,20 +8,20 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0477 test', 'customer-0477') returning id into t;
+  insert into tenants(name, slug) values ('0479 test', 'customer-0479') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
-  insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK977') returning id into m;
-  insert into branches(tenant_id, name, code) values (t, '0477 Store', 'S0477') returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0477') returning id into d;
+  insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK979') returning id into m;
+  insert into branches(tenant_id, name, code) values (t, '0479 Store', 'S0479') returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0479') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', m);
   for p in select * from (values ('boss', 'super_admin', null, null), ('ravi', 'staff', '+91 98200 77001', '9820077002'),
                                  ('meena', 'staff', '98200-77003', null)) as x(name, role, personal, official) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0477@test.local', 'x', now(), now())
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0479@test.local', 'x', now(), now())
     returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status,
                               is_login_enabled, personal_mobile, official_mobile)
-    values (t, v_auth, b, d, '0477 ' || p.name, 'E0477-' || p.name, p.name || '-0477@test.local', p.role::user_role, 'active', 'active', true, p.personal, p.official)
+    values (t, v_auth, b, d, '0479 ' || p.name, 'E0479-' || p.name, p.name || '-0479@test.local', p.role::user_role, 'active', 'active', true, p.personal, p.official)
     returning id into v_id;
     insert into fx values (p.name, v_auth), (p.name || '_profile', v_id);
   end loop;

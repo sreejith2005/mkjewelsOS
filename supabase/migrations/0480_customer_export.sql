@@ -1,4 +1,4 @@
--- 0478: export the customer master, however it is filtered.
+-- 0480: export the customer master, however it is filtered.
 --
 -- Owner, 2026-12-01: "I want to be able to export this entire master database
 -- with any filters that I might have put and set. Maximum customizability, but
@@ -57,14 +57,14 @@ begin
   if not coalesce((r ->> 'include_data_problems')::boolean, false) and not customer.filter_mentions(r -> 'filter', 'data_problems') and v_q = '' then
     v_where := v_where || ' and (c.data_problems = ''{}'' or c.data_review = ''main'')';
   end if;
-  -- Ticked rows only, or every match except the unticked ones (0478).
+  -- Ticked rows only, or every match except the unticked ones (0480).
   if jsonb_typeof(r -> 'codes') = 'array' then
     v_where := v_where || format(' and c.client_code = any (%L::text[])', array(select upper(btrim(x)) from jsonb_array_elements_text(r -> 'codes') x limit 50000));
   end if;
   if jsonb_typeof(r -> 'except_codes') = 'array' and jsonb_array_length(r -> 'except_codes') > 0 then
     v_where := v_where || format(' and c.client_code <> all (%L::text[])', array(select upper(btrim(x)) from jsonb_array_elements_text(r -> 'except_codes') x limit 50000));
   end if;
-  -- Export options (0478): leave out do-not-call customers, or those without a usable number.
+  -- Export options (0480): leave out do-not-call customers, or those without a usable number.
   if coalesce((r ->> 'skip_do_not_call')::boolean, false) then
     v_where := v_where || ' and not c.do_not_call';
   end if;
@@ -148,7 +148,7 @@ create table customer.exports (
   row_count integer,
   downloaded_at timestamptz
 );
-comment on table customer.exports is 'Migration 0478: every export of the customer master: who, when, the Customer table request (filter, search, franchise, sort, picked rows), columns, file type and options.';
+comment on table customer.exports is 'Migration 0480: every export of the customer master: who, when, the Customer table request (filter, search, franchise, sort, picked rows), columns, file type and options.';
 create index exports_tenant_time_idx on customer.exports (tenant_id, requested_at desc);
 alter table customer.exports enable row level security;
 revoke all on customer.exports from public, anon, authenticated;
@@ -161,7 +161,7 @@ create table customer.export_members (
   primary key (export_id, n),
   unique (export_id, client_id)
 );
-comment on table customer.export_members is 'Migration 0478: the customers in each export, in the order of the file. Kept for 180 days so a later list can leave out recent ones.';
+comment on table customer.export_members is 'Migration 0480: the customers in each export, in the order of the file. Kept for 180 days so a later list can leave out recent ones.';
 create index export_members_client_idx on customer.export_members (client_id);
 alter table customer.export_members enable row level security;
 revoke all on customer.export_members from public, anon, authenticated;

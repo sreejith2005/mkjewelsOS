@@ -1,4 +1,4 @@
--- 0478: export the customer master with the Customer table's filters.
+-- 0480: export the customer master with the Customer table's filters.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,18 +8,18 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0478 test', 'customer-0478') returning id into t;
+  insert into tenants(name, slug) values ('0480 test', 'customer-0480') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
-  insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK978') returning id into m;
-  insert into branches(tenant_id, name, code) values (t, '0478 Store', 'S0478') returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0478') returning id into d;
+  insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK980') returning id into m;
+  insert into branches(tenant_id, name, code) values (t, '0480 Store', 'S0480') returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0480') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', m);
   for p in select * from (values ('boss', 'super_admin'), ('boss2', 'super_admin'), ('staff', 'staff')) as x(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0478@test.local', 'x', now(), now())
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0480@test.local', 'x', now(), now())
     returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0478 ' || p.name, 'E0478-' || p.name, p.name || '-0478@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, d, '0480 ' || p.name, 'E0480-' || p.name, p.name || '-0480@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth), (p.name || '_profile', v_id);
   end loop;
 end $$;
@@ -102,9 +102,9 @@ select throws_ok(format('select public.customer_export_rows(%L, 0, 10)', (select
 select pg_temp.sign_in('boss');
 
 -- A large export is prepared 20,000 at a time, nothing twice.
-insert into customer.households (id, tenant_id) values ('00000000-0000-0000-0000-000000000478', (select id from fx where label = 'tenant'));
+insert into customer.households (id, tenant_id) values ('00000000-0000-0000-0000-000000000480', (select id from fx where label = 'tenant'));
 insert into customer.clients (tenant_id, household_id, primary_name, franchise_group_id)
-select (select id from fx where label = 'tenant'), '00000000-0000-0000-0000-000000000478', 'Zzq Bulk ' || g, (select id from fx where label = 'mumbai')
+select (select id from fx where label = 'tenant'), '00000000-0000-0000-0000-000000000480', 'Zzq Bulk ' || g, (select id from fx where label = 'mumbai')
   from generate_series(1, 20050) g;
 create temp table big as select (public.customer_export_start('{"table": {"franchise": "all"}, "columns": ["name"], "file_type": "csv"}') ->> 'id')::uuid as id;
 select is((select public.customer_export_prepare(id) from big), jsonb_build_object('prepared', 20000, 'total', 20054, 'done', false), 'the first step saves 20,000');

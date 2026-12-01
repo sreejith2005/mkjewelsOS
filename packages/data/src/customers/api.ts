@@ -252,7 +252,7 @@ export async function loadCustomerTable(state: CustomerTableState, page: number)
   return data as unknown as CustomerTablePage;
 }
 
-/** Who to export: what the table matches (minus unticked rows), or only the ticked rows (migration 0478). */
+/** Who to export: what the table matches (minus unticked rows), or only the ticked rows (migration 0480). */
 export type CustomerExportPick = Readonly<{ codes?: readonly string[]; exceptCodes?: readonly string[] }>;
 export type CustomerExportStart = Readonly<{ id: string; name: string; total: number; status: string; columns: readonly CustomerMasterExportColumn[] }>;
 export type CustomerExportHistoryItem = Readonly<{

@@ -30,7 +30,7 @@ export type CustomerListFilters = Readonly<{
  * Kinds of bad data (migration 0451), in the order the filter offers them.
  * Customers with any of these are left out of the main list (owner, 2026-11-28).
  */
-// "employee" (migration 0477): one of their numbers is an employee's in Users and they have not bought (owner, 2026-12-01).
+// "employee" (migration 0479): one of their numbers is an employee's in Users and they have not bought (owner, 2026-12-01).
 export const CUSTOMER_DATA_PROBLEMS = ["wrong_number", "number_not_exist", "invalid_number", "wrong_data", "not_customer", "staff", "employee"] as const;
 export type CustomerDataProblem = (typeof CUSTOMER_DATA_PROBLEMS)[number];
 export const CUSTOMER_DATA_PROBLEM_LABELS: Record<CustomerDataProblem, string> = {

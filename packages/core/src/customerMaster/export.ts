@@ -1,5 +1,5 @@
 /**
- * Exporting the customer master (migration 0478). The server decides who is in
+ * Exporting the customer master (migration 0480). The server decides who is in
  * an export and sends the chosen columns in batches; this file turns those rows
  * into the file the person asked for. Nothing here reads the database.
  */

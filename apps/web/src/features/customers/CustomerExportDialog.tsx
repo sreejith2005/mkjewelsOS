@@ -56,7 +56,7 @@ const today = () => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "s
 type Progress = Readonly<{ step: "start" | "prepare" | "read" | "file"; done: number; total: number }>;
 
 /**
- * Export from the Customer table (migration 0478): who (everything the table
+ * Export from the Customer table (migration 0480): who (everything the table
  * matches, or the ticked rows), which file, which columns, how numbers look,
  * and whether to keep it as a calling or broadcast list. The server decides
  * who is in the file and records every export; the file is built here.

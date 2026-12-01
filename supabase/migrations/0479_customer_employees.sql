@@ -1,4 +1,4 @@
--- 0477: employees of MK Jewels are not customers unless they bought.
+-- 0479: employees of MK Jewels are not customers unless they bought.
 --
 -- Owner, 2026-12-01: "Many times we call people within the organization. I
 -- don't want these to be included inside the customer master database unless
@@ -27,7 +27,7 @@ create table customer.employee_phones (
   kind text not null check (kind in ('personal', 'official')),
   primary key (tenant_id, phone, user_profile_id, kind)
 );
-comment on table customer.employee_phones is 'Migration 0477: every current employee''s personal and official mobile (customer.normalize_phone), kept by a trigger on public.user_profiles. Customers with one of these numbers are employees.';
+comment on table customer.employee_phones is 'Migration 0479: every current employee''s personal and official mobile (customer.normalize_phone), kept by a trigger on public.user_profiles. Customers with one of these numbers are employees.';
 create index employee_phones_user_idx on customer.employee_phones (user_profile_id);
 alter table customer.employee_phones enable row level security;
 revoke all on customer.employee_phones from public, anon, authenticated;
@@ -80,7 +80,7 @@ language sql stable set search_path = '' as $$
   from n, ok, a, c;
 $$;
 revoke all on function customer.client_data_problems(uuid) from public, anon, authenticated;
-comment on column customer.clients.data_problems is 'Bad-data keys (migrations 0451, 0477): invalid_number, number_not_exist, wrong_number, wrong_data, staff, not_customer, employee.';
+comment on column customer.clients.data_problems is 'Bad-data keys (migrations 0451, 0479): invalid_number, number_not_exist, wrong_number, wrong_data, staff, not_customer, employee.';
 
 -- The "Employee" tag, for buyers too.
 do $$
@@ -88,7 +88,7 @@ declare body text; v_old text := $o$    case when upper(btrim(a.data_status)) = 
 begin
   body := replace(pg_get_functiondef('customer.client_tags(uuid)'::regprocedure), E'\r', '');
   if (length(body) - length(replace(body, v_old, ''))) / length(v_old) <> 1 then
-    raise exception '0477: client_tags has changed; expected one staff line';
+    raise exception '0479: client_tags has changed; expected one staff line';
   end if;
   execute replace(body, v_old, v_old || E'\n    case when customer.is_employee(c.id) then ''employee'' end,');
 end $$;
@@ -168,7 +168,7 @@ begin
   for t in select tenant_id, array_agg(distinct phone) as phones from customer.employee_phones group by 1 loop
     n := n + customer.recheck_customers_with_phones(t.tenant_id, t.phones);
   end loop;
-  raise notice '0477: % customers are employees and not clients', n;
+  raise notice '0479: % customers are employees and not clients', n;
 end $$;
 
 -- Yes/no filters in the Customer table (0454) wrote the boolean as "t", which
@@ -181,7 +181,7 @@ declare body text;
 begin
   body := replace(pg_get_functiondef('customer.table_condition(jsonb,integer)'::regprocedure), E'\r', '');
   if (length(body) - length(replace(body, v_old, ''))) / length(v_old) <> 1 then
-    raise exception '0477: table_condition has changed; expected one yes/no line';
+    raise exception '0479: table_condition has changed; expected one yes/no line';
   end if;
   execute replace(body, v_old, v_new);
 end $$;
