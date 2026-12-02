@@ -73,7 +73,7 @@ function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list
       {view === "home" ? <CrmHomeView navigate={navigate} onOpenList={openListWith} options={info.options} />
         : view === "review" ? <CustomerReviewView onBack={backToList} onOpenClient={onOpenClient} />
         : view === "table" ? <CustomerTableView onBack={backToList} onOpenClient={onOpenClient} />
-        : view === "standards" ? <CustomerStandardsView onBack={backToList} />
+        : view === "standards" ? <CustomerStandardsView onBack={backToList} onOpenClient={onOpenClient} />
         : <CustomerMasterList onOpenClient={onOpenClient} onOpenReview={() => navigate(CUSTOMER_REVIEW_PATH)} onOpenStandards={() => navigate(CUSTOMER_STANDARDS_PATH)} onOpenTable={() => navigate(CUSTOMER_TABLE_PATH)} />}
     </>
   );
