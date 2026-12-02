@@ -11,9 +11,8 @@ import {
   type CustomerStdQueue, type CustomerStdQueueItem, type CustomerStdRule,
 } from "./api";
 import { formatDate } from "./format";
-import { CleanAllWithAi, CustomerStdAiPanel } from "./CustomerStdAiPanel";
-import { CleanUpByRules } from "./CustomerStdRulesPanel";
-import { CustomerStdInbox } from "./CustomerStdInbox";
+import { CustomerStdAiPanel } from "./CustomerStdAiPanel";
+import { CustomerStdBoard } from "./CustomerStdBoard";
 import { CustomerNameReview } from "./CustomerNameReview";
 import { hasPermission } from "@jewelos/core";
 
@@ -52,10 +51,9 @@ export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => 
   const [overview, setOverview] = useState<CustomerStdOverview | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"inbox" | "fields" | "names">("inbox");
+  const [tab, setTab] = useState<"board" | "fields" | "names">("board");
   const auth = useOptionalAuth();
   const canNames = Boolean(auth?.access && hasPermission(auth.access, "customers.review_data"));
-  const [round, setRound] = useState(0);
   const reload = useCallback(() => {
     loadCustomerStdOverview().then((value) => { setOverview(value); setField((current) => current ?? value.fields.find((item) => item.policy !== "none")?.key ?? null); })
       .catch((reason: unknown) => setError(errorMessage(reason)));
@@ -71,26 +69,24 @@ export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => 
       <header className="mb-4 mt-1">
         <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
         <p className="mt-1 text-sm text-task-text-muted">
-          Rules clean every field first; the AI only gets what rules cannot do, when you start it. You decide what neither was sure of, under "Needs you". Nothing written is ever deleted.
+          Step by step: rules fix what they can, the AI tries what is left when you ask it, and you decide the rest, all in one table. Nothing written is ever deleted.
         </p>
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
-      {overview ? <CleanUpByRules can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} onOpenField={(key) => { setField(key); setTab("fields"); }} /> : null}
-      {overview ? <CleanAllWithAi can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
       {overview ? (
-        <div className="mb-3 flex gap-2" role="tablist">
-          <button aria-selected={tab === "inbox"} className={tabClass(tab === "inbox")} onClick={() => setTab("inbox")} role="tab" type="button">Needs you</button>
-          <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">By field</button>
+        <div className="mb-3 flex flex-wrap gap-2" role="tablist">
+          <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
           {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
+          <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>
         </div>
       ) : null}
-      {overview && tab === "inbox" ? (
-        <CustomerStdInbox can={overview.can} key={round} onChanged={reload}
-          editor={(item, onDecide) => item.field_policy === "place"
+      {overview && tab === "board" ? (
+        <CustomerStdBoard can={overview.can} onChanged={reload}
+          picker={(target, onDecide) => target.field_policy === "place"
             ? <PlacePicker canCreate={overview.can.reference} kinds={["locality", "city", "district", "state", "country"]} onPick={(option) => onDecide({ map: option.code })} placeholder="Find the place" />
-            : <ValueSearch domain={item.field_domain ?? item.field} onPick={(option) => onDecide({ map: option.code })} placeholder="Find the value"
+            : <ValueSearch domain={target.field_domain ?? target.field} onPick={(option) => onDecide({ map: option.code })} placeholder="Find the value"
                 onAdd={overview.can.reference ? (name) => (
                   <Button className="px-3" onClick={() => onDecide({ create: { label: titleCase(name) } })} variant="secondary">Add "{titleCase(name)}" as a new value</Button>
                 ) : undefined} />} />

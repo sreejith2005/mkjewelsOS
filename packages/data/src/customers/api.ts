@@ -504,7 +504,7 @@ export async function loadCustomerStdAiProgress(field: string | null = null): Pr
   return data as unknown as CustomerStdAiProgress;
 }
 
-/** "Clean up all fields with AI" (on) or Pause (off). */
+/** "Ask the AI for these N" (on) or "Pause the AI" (off). */
 export async function setCustomerStdAi(on: boolean): Promise<{ enabled: boolean; queued: number; rechecks: number }> {
   const { data, error } = await db().rpc("customer_std_ai_auto", { p_on: on });
   if (error) throw error;
@@ -541,7 +541,7 @@ export async function loadCustomerStdRulesOverview(): Promise<CustomerStdRulesOv
   return data as unknown as CustomerStdRulesOverview;
 }
 
-/** "Apply rule matches" (on) or stop applying them (off). Needs customers.approve_mappings. */
+/** "Apply all N rule fixes" (on) or "Stop" (off). Needs customers.approve_mappings. */
 export async function setCustomerStdRulesAuto(on: boolean): Promise<{ rules_auto: boolean }> {
   const { data, error } = await db().rpc("customer_std_rules_auto", { p_on: on });
   if (error) throw error;
@@ -572,6 +572,42 @@ export async function decideCustomerName(id: string, name: string | null): Promi
   const { data, error } = await db().rpc("customer_name_decide", { p_id: id, p_name: name });
   if (error) throw error;
   return data as unknown as { client_code: string; name: string };
+}
+
+/** Clean up data as one table (migration 0488): every spelling, its step, what it means and who fixed it. */
+export type CustomerStdBoardStatus = "done" | "rule_ready" | "check" | "ai" | "waiting";
+export type CustomerStdBoardFilter = "todo" | "all" | CustomerStdBoardStatus;
+export type CustomerStdBoardItem = Readonly<{
+  field: string; field_label: string; field_policy: string; field_domain: string | null;
+  input_key: string; written: string | null; customers: number;
+  status: CustomerStdBoardStatus;
+  /** rule, ai, person or list: who made the decision in force, or the suggestion waiting. */
+  by: "rule" | "ai" | "person" | "list" | null;
+  rule_id: string | null; draft_id: string | null;
+  means: string | null;
+  options: readonly Readonly<{ code: string; label: string; path: string | null }>[] | null;
+  note: string | null;
+}>;
+export type CustomerStdBoard = Readonly<{
+  counts: Readonly<Partial<Record<CustomerStdBoardStatus, number>>>;
+  customers: Readonly<Partial<Record<CustomerStdBoardStatus, number>>>;
+  done_by: Readonly<Partial<Record<"rule" | "ai" | "person" | "list", number>>>;
+  fields: readonly Readonly<{ field: string; label: string; todo: number }>[];
+  total: number;
+  items: readonly CustomerStdBoardItem[];
+}>;
+
+export async function loadCustomerStdBoard(status: CustomerStdBoardFilter, field: string | null, search: string, offset = 0): Promise<CustomerStdBoard> {
+  const { data, error } = await db().rpc("customer_std_board", { p_status: status, p_field: field, p_q: search.trim() || null, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as CustomerStdBoard;
+}
+
+/** Apply one rule fix now (needs customers.approve_mappings). */
+export async function applyCustomerStdRuleFix(field: string, inputKey: string): Promise<{ rule_id: string }> {
+  const { data, error } = await db().rpc("customer_std_rules_apply_one", { p_field: field, p_input_key: inputKey });
+  if (error) throw error;
+  return data as unknown as { rule_id: string };
 }
 
 /** Edit: a person says what the spelling means instead of the AI's suggestion. */
