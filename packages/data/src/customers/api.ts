@@ -544,6 +544,32 @@ export async function setCustomerStdRulesAuto(on: boolean): Promise<{ rules_auto
   return data as unknown as { rules_auto: boolean };
 }
 
+/** Names to check (migration 0484): main names with a doubt, why, and a safe suggestion when there is one. */
+export type CustomerNameReason = "two_people" | "address_or_shop" | "digits" | "symbols" | "too_long" | "other_script" | "nothing_left";
+export type CustomerNameReviewItem = Readonly<{
+  id: string; client_code: string; name: string; reason: CustomerNameReason; suggestion: string | null; source: string | null;
+  other_names: readonly string[];
+}>;
+export type CustomerNameReview = Readonly<{
+  reasons: Readonly<Partial<Record<CustomerNameReason, number>>>;
+  /** Names fixed by rule (dates, INSTA / WALK-IN, a repeat removed). */
+  tidied: number;
+  items: readonly CustomerNameReviewItem[];
+}>;
+
+export async function loadCustomerNameReview(reason: CustomerNameReason | null = null, offset = 0): Promise<CustomerNameReview> {
+  const { data, error } = await db().rpc("customer_name_review", { p_reason: reason, p_offset: offset });
+  if (error) throw error;
+  return data as unknown as CustomerNameReview;
+}
+
+/** "Keep as written" (name null) or a corrected name, which becomes the main name. Needs customers.review_data. */
+export async function decideCustomerName(id: string, name: string | null): Promise<{ client_code: string; name: string }> {
+  const { data, error } = await db().rpc("customer_name_decide", { p_id: id, p_name: name });
+  if (error) throw error;
+  return data as unknown as { client_code: string; name: string };
+}
+
 /** Edit: a person says what the spelling means instead of the AI's suggestion. */
 export async function editCustomerStdAi(ruleId: string, decision: CustomerStdDecision): Promise<{ rule_id: string; status: "approved" | "draft" }> {
   const { data, error } = await db().rpc("customer_std_ai_edit", { p_rule_id: ruleId, p_decision: JSON.parse(JSON.stringify(decision)) as Json });
