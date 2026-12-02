@@ -74,7 +74,7 @@ update customer.std_ai_queue set state = 'pending', run_id = null, next_at = now
 update customer.std_ai_settings set rules_auto = true;
 select public.customer_std_rules_pass();
 select is((select proposed_by from customer.std_rules where field_key = 'beverage' and input_key = 'coffee no sugar' and status = 'approved'), 'rule', 'switched on: an approved rule by the rule engine');
-select is((select evidence ->> 'engine_version' from customer.std_rules where field_key = 'beverage' and input_key = 'coffee no sugar' and status = 'approved'), '1', '... with its evidence');
+select is((select evidence ->> 'engine_version' from customer.std_rules where field_key = 'beverage' and input_key = 'coffee no sugar' and status = 'approved'), customer.std_engine_version()::text, '... with its evidence');
 select customer.process_std_jobs(10000);
 select customer.refresh_client_answers((select id from c));
 select ok((select answers ->> 'sugar' from customer.client_answers where client_id = (select id from c)) ilike '%no sugar%', 'the customer now shows No Sugar');
