@@ -34,7 +34,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it("lists values to review and applies a suggestion to every customer with that value", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
   // Manual decisions sit under By field > "Decide yourself"; AI and "Needs you" come first (owner 2026-11-30).
-  expect(await screen.findByRole("button", { name: /Clean up all fields with AI/ })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Needs you" }).getAttribute("aria-selected")).toBe("true");
   fireEvent.click(screen.getByRole("tab", { name: "By field" }));
   fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));
@@ -48,7 +48,7 @@ it("lists values to review and applies a suggestion to every customer with that 
 it("marks a value as blank", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
   // Manual decisions sit under By field > "Decide yourself"; AI and "Needs you" come first (owner 2026-11-30).
-  expect(await screen.findByRole("button", { name: /Clean up all fields with AI/ })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Needs you" }).getAttribute("aria-selected")).toBe("true");
   fireEvent.click(screen.getByRole("tab", { name: "By field" }));
   fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));

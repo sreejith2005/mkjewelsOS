@@ -106,7 +106,7 @@ export function groupStdAiProblems(problems: readonly Readonly<{ at: string; pro
 }
 
 /**
- * "Clean up all fields with AI" (owner 2026-11-30, migration 0464): the AI
+ * "Finish the rest with AI" (named "Clean up all fields with AI" until 0483; owner 2026-11-30, migration 0464): the AI
  * cleans every field on the server, every minute, until nothing is left. It
  * applies what has evidence and leaves only real doubts for a person. The page
  * can be closed; it only shows progress. Owner 2026-12-01: "keep it simple" —
@@ -122,7 +122,7 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
     setBusy(true); setError(null); setNotice(null);
     try {
       await setCustomerStdAi(on);
-      setNotice(on ? "Started. The server queues every spelling within a minute and then works through them. You can close this page." : "Paused.");
+      setNotice(on ? "Started. The AI gets only what rules could not do, and stops by itself when nothing is left. You can close this page." : "Paused.");
       await reload();
       onChanged();
     } catch (reason) {
@@ -140,20 +140,20 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
   const waiting = providers.filter((item) => !item.needsYou);
   const problems = groupStdAiProblems(p?.problems ?? []);
   const status = !p ? "Loading…"
-    : !p.enabled ? (p.paused_at ? "Paused." : "Not started.")
+    : !p.enabled ? (p.finished_at ? "Finished: nothing was left for the AI. It stays off until you press the button again." : p.paused_at ? "Paused." : "Not started.")
     : p.preparing ? "Starting…"
-    : p.waiting ? "Running. You can close this page." : "Done. New answers from sheets are cleaned as they arrive.";
+    : p.waiting ? "Running. It stops by itself when done; you can close this page." : "Done. It switches itself off now.";
   return (
     <div className="mb-4 rounded-2xl border border-gold/60 bg-gold/10 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-task-text"><Sparkles aria-hidden className="h-5 w-5 text-gold" />Clean up with AI</h2>
-          <p className="text-sm text-task-text-muted">The AI fixes spellings in every field. It never reads names or numbers, and leaves doubts for you.</p>
+          <p className="text-sm text-task-text-muted">Only for what rules cannot do, and only when you start it. It never reads names or numbers, and leaves doubts for you.</p>
         </div>
         {can.approve ? (
           p?.enabled
             ? <Button disabled={busy} onClick={() => void toggle(false)} variant="secondary"><Pause aria-hidden className="h-4 w-4" />Pause</Button>
-            : <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Clean up all fields with AI</Button>
+            : <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Finish the rest with AI</Button>
         ) : null}
       </div>
       {p ? (
@@ -181,6 +181,9 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-task-text-muted">More details</summary>
           <ul className="mt-2 space-y-0.5 text-task-text">
+            {p.usage ? (
+              <li>AI used today: {n(p.usage.today_batches)} batches · {n(p.usage.today_tokens)} tokens; this month: {n(p.usage.month_batches)} batches · {n(p.usage.month_tokens)} tokens</li>
+            ) : null}
             <li>{n(p.auto_applied)} decisions applied by the AI</li>
             <li>{n(p.enriched)} customers filled in from other answers · {n(p.moved)} with information moved to the right field</li>
             {p.rechecks ? <li>{n(p.rechecks)} earlier decisions being re-checked</li> : null}
@@ -255,7 +258,7 @@ export function CustomerStdAiPanel({ field, can, onChanged, editor }: {
         {progress
           ? `${n(progress.auto_applied)} decisions applied by the AI · ${n(progress.waiting)} spellings left for it · ${n(data?.total ?? progress.review)} waiting for you${progress.failed ? ` · ${n(progress.failed)} could not be read` : ""}.`
           : "Loading…"}
-        {progress && !progress.enabled ? " The AI clean-up is not running: start it with \"Clean up all fields with AI\" above." : ""}
+        {progress && !progress.enabled ? " The AI clean-up is not running: start it with \"Finish the rest with AI\" above." : ""}
       </p>
       {error ? <div className="mt-2"><Notice tone="danger">{error}</Notice></div> : null}
       {notice ? <div className="mt-2"><Notice tone="success">{notice}</Notice></div> : null}

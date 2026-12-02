@@ -17,6 +17,7 @@ const progress = {
   enabled: true, started_at: new Date().toISOString(), paused_at: null, started_by: "Owner", last_run_at: new Date().toISOString(), last_error: null,
   calls_today: 4, daily_calls: 600, spellings: 100, spellings_clean: 60, answers: 1000, answers_clean: 999,
   waiting: 30, asking: 0, review: 2, failed: 1, rechecks: 3, auto_applied: 57, moved: 12, enriched: 400, customers: 5000, customers_waiting: 0,
+  usage: { today_batches: 4, today_tokens: 12000, month_batches: 30, month_tokens: 90000 },
 };
 const waiting = {
   applied: 57, unread: 30, total: 2, sure: 0, check: 2, shown: 2, sure_ids: [], by_field: { beverage: 2 },
@@ -36,15 +37,23 @@ it("starts the server clean-up and shows honest progress", async () => {
   mocks.toggle.mockResolvedValue({ enabled: true, queued: 120, rechecks: 8 });
   const changed = vi.fn();
   render(<CleanAllWithAi can={can} onChanged={changed} />);
-  fireEvent.click(await screen.findByRole("button", { name: /Clean up all fields with AI/ }));
-  expect(await screen.findByText(/The server queues every spelling within a minute/)).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Finish the rest with AI/ }));
+  expect(await screen.findByText(/The AI gets only what rules could not do/)).toBeTruthy();
   expect(mocks.toggle).toHaveBeenCalledWith(true);
   expect(await screen.findByText(/30 spellings left/)).toBeTruthy();
-  expect(screen.getByText(/Running\. You can close this page\./)).toBeTruthy();
+  expect(screen.getByText(/Running\. It stops by itself when done/)).toBeTruthy();
   // 999 of 1,000 clean shows 99%, never 100%.
   expect(screen.getByText("99% clean")).toBeTruthy();
   expect(screen.getByText("57 decisions applied by the AI")).toBeTruthy();
+  expect(screen.getByText(/AI used today: 4 batches · 12,000 tokens; this month: 30 batches · 90,000 tokens/)).toBeTruthy();
   expect(changed).toHaveBeenCalled();
+});
+
+it("says when the AI stopped by itself", async () => {
+  mocks.progress.mockResolvedValue({ ...progress, enabled: false, finished_at: new Date().toISOString(), waiting: 0 });
+  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
+  expect(await screen.findByText(/Finished: nothing was left for the AI/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
 });
 
 it("warns when the server worker is not running", async () => {
