@@ -12,12 +12,16 @@ import { StdAiProviderError, type StdAiModel, type StdAiReply } from "../_shared
  *      model refused: until the owner resumes; too many requests or busy:
  *      until a time) are not asked. With no provider left nothing is claimed,
  *      so no batch fails.
- *   1. customer_std_ai_claim hands out up to 25 spellings of one field;
+ *   1. customer_std_ai_claim hands out up to 25 spellings of one field, and
+ *      any answers kept from an earlier batch whose save failed (0483: those
+ *      are not asked again);
  *   2. the first provider (Claude) answers; skipped spellings are asked once
  *      more; answers that lost written words are asked again naming them;
- *   3. the second provider (OpenAI) gives a second opinion where there is no
- *      evidence, or answers everything when the first could not;
- *   4. customer_std_ai_complete decides and stores.
+ *   3. the second provider (OpenAI) answers only when the first gave nothing
+ *      (owner 2026-12-02: AI as little as possible; an unsure answer waits for
+ *      a person instead of a second opinion);
+ *   4. customer_std_ai_keep keeps the answers, then customer_std_ai_complete
+ *      decides and stores.
  * Every provider failure is reported with its kind (customer_std_ai_report):
  * the database keeps the recent problems for the page and sets the provider
  * aside or makes it wait; a later success clears it. A prompt that is too long
@@ -125,6 +129,7 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc, providers: Providers)
   const batch = claimed.data as StdAiBatchV2;
   if (!batch.run_id) return null;
   const keys = (batch.items ?? []).map((item) => item.input_key);
+  const cached = [...(batch.cached ?? [])];
   const usage: Record<string, unknown> = {};
   const note = (reply: StdAiReply, role: "first" | "second") => {
     if (role === "first" || !usage.provider) Object.assign(usage, { provider: reply.provider, model: reply.model });
@@ -133,11 +138,11 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc, providers: Providers)
     usage.output_tokens = Number(usage.output_tokens ?? 0) + reply.outputTokens;
   };
 
-  // 1. First answers, then the skipped spellings once more.
-  let primary: StdAiAnswerV2[] = [];
-  const asked = await providers.ask(first, batch, keys);
+  // 1. First answers, then the skipped spellings once more. Kept answers are not asked again.
+  let primary: StdAiAnswerV2[] = cached;
+  const asked = keys.length ? await providers.ask(first, batch, keys) : null;
   if (asked) {
-    primary = asked.answers;
+    primary = [...cached, ...asked.answers];
     note(asked.reply, "first");
     const missing = keys.filter((key) => !primary.some((answer) => answer.input_key === key));
     if (missing.length && missing.length < keys.length && providers.usable(first)) {
@@ -160,23 +165,21 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc, providers: Providers)
     }
   }
 
-  // 3. The other provider: a second opinion, or every answer when the first gave none.
+  // 3. The other provider only when the first gave no answer at all.
   let secondary: StdAiAnswerV2[] = [];
   const other = [deps.primary, deps.secondary].find((model) => model && model !== first && providers.usable(model)) ?? null;
-  if (other) {
-    const read = readCheck(checked);
-    const unsure = !checked || checked.error ? keys : [...new Set([...read.second, ...Object.keys(read.lossy)])];
-    if (unsure.length) {
-      const opinion = await providers.ask(other, batch, unsure);
-      if (opinion) { secondary = opinion.answers; note(opinion.reply, "second"); }
-    }
+  if (other && keys.length && primary.length === cached.length) {
+    const opinion = await providers.ask(other, batch, keys);
+    if (opinion) { secondary = opinion.answers; note(opinion.reply, "second"); }
   }
   if (!primary.length && !secondary.length) {
     await rpc("customer_std_ai_abandon", { p_run: batch.run_id, p_error: "No usable answer from the AI (see Recent problems)" });
     return { run: batch.run_id, abandoned: true };
   }
 
-  // 4. The database decides. A busy database is waited for: the answers are already paid for.
+  // 4. Keep the answers first (0483), so a failed save never pays for them twice; then the database decides.
+  const paid = [...primary.filter((answer) => !cached.includes(answer)), ...secondary.filter((answer) => !primary.some((item) => item.input_key === answer.input_key))];
+  if (paid.length) await rpc("customer_std_ai_keep", { p_run: batch.run_id, p_answers: paid, p_usage: usage });
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let done = await rpc("customer_std_ai_complete", { p_run: batch.run_id, p_primary: primary, p_secondary: secondary, p_usage: usage });
   for (let attempt = 1; done.error && RETRY_SAVE.has(done.error.code ?? "") && attempt < SAVE_ATTEMPTS; attempt += 1) {

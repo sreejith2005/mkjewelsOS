@@ -489,6 +489,9 @@ export type CustomerStdAiProgress = Readonly<{
   providers?: Readonly<Record<string, Readonly<{ kind: string; message?: string | null; since?: string | null; until?: string | null; wait_minutes?: number }>>>;
   problems?: readonly Readonly<{ at: string; provider: string; kind: string; status: number | null; message: string | null }>[];
   recent_failed?: number;
+  /** Migration 0483: when the AI stopped by itself because nothing was left; what it used. */
+  finished_at?: string | null;
+  usage?: Readonly<{ today_batches: number; today_tokens: number; month_batches: number; month_tokens: number }>;
   last_run_at: string | null; last_error: string | null; calls_today: number; daily_calls: number;
   spellings: number; spellings_clean: number; answers: number; answers_clean: number;
   waiting: number; asking: number; review: number; failed: number; rechecks: number;

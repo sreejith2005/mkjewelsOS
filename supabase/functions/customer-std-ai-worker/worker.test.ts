@@ -12,13 +12,13 @@ const answer = (key: string, label: string) => ({ input_key: key, outputs: [{ fi
 const reply = (...items: ReturnType<typeof answer>[]) => JSON.stringify({ answers: items });
 type Step = string | Error | ((user: string) => string | Error);
 
-function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown; health?: unknown; keys?: string[]; completeErrors?: string[] } = {}) {
+function setup(options: { primary?: Step[]; secondary?: Step[]; check?: unknown; health?: unknown; keys?: string[]; completeErrors?: string[]; batch?: unknown } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   let claims = 0;
   const rpc: Rpc = (fn, args) => {
     calls.push({ fn, args });
     if (fn === "customer_std_ai_health") return Promise.resolve({ data: options.health ?? { enabled: true, providers: {} }, error: null });
-    if (fn === "customer_std_ai_claim") return Promise.resolve({ data: claims++ === 0 ? batch(options.keys ?? ["cold coffee", "tea"]) : { run_id: null }, error: null });
+    if (fn === "customer_std_ai_claim") return Promise.resolve({ data: claims++ === 0 ? options.batch ?? batch(options.keys ?? ["cold coffee", "tea"]) : { run_id: null }, error: null });
     if (fn === "customer_std_ai_check") return Promise.resolve({ data: options.check ?? { second: [], lossy: {} }, error: null });
     if (fn === "customer_std_ai_complete" && options.completeErrors?.length) {
       return Promise.resolve({ data: null, error: { code: options.completeErrors.shift()!, message: "synthetic" } });
@@ -52,18 +52,30 @@ Deno.test("refuses without the scheduler secret, before any database work", asyn
   assertEquals(calls.length, 0);
 });
 
-Deno.test("asks again for skipped spellings, gets a second opinion on unsure ones, and completes", async () => {
-  const { deps, calls } = setup({
+Deno.test("asks again for skipped spellings, keeps the answers, and asks no second AI on unsure ones", async () => {
+  const { deps, calls, prompts } = setup({
     primary: [reply(answer("cold coffee", "Cold Coffee")), reply(answer("tea", "Chai"))],
     secondary: [reply(answer("tea", "Tea"))],
     check: { second: ["tea"], lossy: {} },
   });
   assertEquals((await handleWorker("s3cret", deps)).status, 200);
-  assertEquals(calls.map((call) => call.fn), ["customer_std_ai_health", "customer_std_ai_claim", "customer_std_ai_check", "customer_std_ai_complete", "customer_std_ai_claim"]);
+  assertEquals(calls.map((call) => call.fn), ["customer_std_ai_health", "customer_std_ai_claim", "customer_std_ai_check", "customer_std_ai_keep", "customer_std_ai_complete", "customer_std_ai_claim"]);
+  // An unsure answer waits for a person: the second AI is never asked (owner 2026-12-02).
+  assertEquals(prompts.openai.length, 0);
   const complete = calls.find((call) => call.fn === "customer_std_ai_complete")!.args;
   assertEquals((complete.p_primary as unknown[]).length, 2);
-  assertEquals((complete.p_secondary as { input_key: string }[]).map((item) => item.input_key), ["tea"]);
-  assertEquals((complete.p_usage as Record<string, unknown>).secondary_provider, "openai");
+  assertEquals((complete.p_secondary as unknown[]).length, 0);
+  assertEquals((calls.find((call) => call.fn === "customer_std_ai_keep")!.args.p_answers as unknown[]).length, 2);
+});
+
+Deno.test("kept answers from a failed save are applied without asking any AI", async () => {
+  const kept = [answer("cold coffee", "Cold Coffee"), answer("tea", "Tea")];
+  const { deps, calls, prompts } = setup({ batch: { ...batch([]), cached: kept } });
+  await handleWorker("s3cret", deps);
+  assertEquals(prompts.anthropic.length + prompts.openai.length, 0);
+  assertEquals(calls.some((call) => call.fn === "customer_std_ai_keep"), false);
+  const complete = calls.find((call) => call.fn === "customer_std_ai_complete")!.args;
+  assertEquals((complete.p_primary as { input_key: string }[]).map((item) => item.input_key), ["cold coffee", "tea"]);
 });
 
 Deno.test("Claude out of credit: reported, set aside, and OpenAI answers everything", async () => {

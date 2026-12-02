@@ -77,6 +77,22 @@ describe("AI clean-up v2 (server worker)", () => {
     expect(stdAiUserPromptV2(v2, ["cold coffee"], { "cold coffee": "Your earlier answer lost: cold." })).toContain('"earlier_problem":"Your earlier answer lost: cold."');
   });
 
+  it("sends long lists as each spelling's hints, not whole (migration 0483)", () => {
+    const mumbai = { code: "place:mumbai", label: "Mumbai", kind: "city", path: "Mumbai, Maharashtra, India" };
+    const lean: StdAiBatchV2 = {
+      run_id: "r3", field: "city", label: "City", policy: "place", multi: false,
+      targets: [{ field: "city", label: "City", domain: "place", policy: "place", multi: false, sensitive: false, own: true, values: [], long: true }],
+      items: [{ input_key: "sion koliwada", customers: 2, answers: 2, status: "unmapped", examples: ["SION KOLIWADA"], sheets: [], candidates: [], similar: [], hints: [mumbai] },
+              { input_key: "mumbai west", customers: 1, answers: 1, status: "unmapped", examples: ["MUMBAI WEST"], sheets: [], candidates: [], similar: [mumbai], hints: [mumbai] }],
+    };
+    const user = stdAiUserPromptV2(lean);
+    expect(user).toContain("list not sent: use the codes in each spelling's candidates, similar and hints");
+    expect(user).toContain('"hints":["place:mumbai = Mumbai, Maharashtra, India (city)"]');
+    // A hint already given as a similar value is not repeated.
+    expect(user.match(/"hints"/g)?.length).toBe(1);
+    expect(stdAiSystemPromptV2()).toContain('"hints"');
+  });
+
   it("reads answers with several outputs and drops malformed ones whole", () => {
     const reply = JSON.stringify({ answers: [
       { input_key: "cold coffee", outputs: [{ field: "beverage", new: { label: "Cold Coffee", parent: "beverage:coffee" } }], confidence: 0.97, reason: "Specific coffee" },

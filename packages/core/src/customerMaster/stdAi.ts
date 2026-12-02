@@ -168,12 +168,16 @@ export type StdAiTarget = Readonly<{
   sensitive: boolean;
   own: boolean;
   values: readonly StdAiValue[];
+  /** Migration 0483: the list is not sent (places, long lists, unrelated fields); codes come with each spelling. */
+  long?: boolean;
 }>;
 
 export type StdAiItemV2 = StdAiItem & Readonly<{
   current?: Readonly<{ decided_by: "ai" | "person"; means: readonly unknown[] }> | null;
   /** Migration 0468: what the AI's last answer lost ("Your earlier answer lost ..."). */
   earlier_problem?: string | null;
+  /** Migration 0483: values named by the spelling's own words, and the nearest values of a long list. */
+  hints?: readonly StdAiValue[];
 }>;
 
 export type StdAiBatchV2 = Readonly<{
@@ -186,6 +190,8 @@ export type StdAiBatchV2 = Readonly<{
   multi?: boolean;
   items?: readonly StdAiItemV2[];
   targets?: readonly StdAiTarget[];
+  /** Migration 0483: answers already paid for and kept; applied without asking again. */
+  cached?: readonly StdAiAnswerV2[];
 }>;
 
 export type StdAiOutputV2 =
@@ -233,14 +239,20 @@ Status: "missing" for words meaning not given ("NA", "-", "no", "nil"). "invalid
 Never choose a listed value whose name holds a comma ("Tea,Coffee"): it is a mistake in the list.
 Some spellings carry "earlier_problem": your last answer lost those words. Keep every one of them this time.
 
-Codes: use only codes that appear in the lists you were given (a field's values, or a spelling's "candidates" and "similar"). Never invent a code; use "new" instead.
+Codes: use only codes that appear in the lists you were given (a field's values, or a spelling's "candidates", "similar" and "hints"). Long lists are not sent: a spelling's "hints" hold the values its words name and the nearest values. Never invent a code; use "new" instead.
 confidence: how sure you are that a careful person in this business would agree with every output. 0.95+ only when obvious. Use 0.6-0.85 when you had to guess.`;
 }
 
 function targetLine(target: StdAiTarget): string {
   const values = target.values.map(valueLine).join("\n    ");
   return `- ${target.field} (${target.label})${target.own ? " [THE FIELD BEING CLEANED]" : ""}${target.sensitive ? " [sensitive]" : ""}${target.multi ? " [several values allowed]" : ""}${target.policy === "place" ? " [place: use place codes or new places]" : ""}
-    ${values || "(no values yet: use new)"}`;
+    ${values || (target.long ? "(list not sent: use the codes in each spelling's candidates, similar and hints, else new)" : "(no values yet: use new)")}`;
+}
+
+/** A spelling's hints not already given as similar values (0483). */
+function hintLines(item: StdAiItemV2): { hints?: string[] } {
+  const hints = (item.hints ?? []).filter((hint) => !item.similar.some((value) => value.code === hint.code) && !item.candidates.some((value) => value.code === hint.code));
+  return hints.length ? { hints: hints.map(valueLine) } : {};
 }
 
 /** The user turn of one batch (optionally only some spellings, for a second opinion). */
@@ -253,6 +265,7 @@ export function stdAiUserPromptV2(batch: StdAiBatchV2, onlyKeys?: readonly strin
     sheets: item.sheets.slice(0, 3),
     ...(item.candidates.length ? { candidates: item.candidates.map(valueLine) } : {}),
     ...(item.similar.length ? { similar: item.similar.map(valueLine) } : {}),
+    ...hintLines(item),
     ...(item.current ? { earlier_decision: item.current } : {}),
     ...(notes?.[item.input_key] ?? item.earlier_problem ? { earlier_problem: notes?.[item.input_key] ?? item.earlier_problem } : {}),
   }));
