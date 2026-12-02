@@ -8,7 +8,7 @@ vi.mock("./api", () => ({
   setCustomerStdAi: mocks.toggle, editCustomerStdAi: mocks.edit,
 }));
 
-import { CleanAllWithAi, CustomerStdAiPanel, providerAdvice, stdAiMeaning } from "./CustomerStdAiPanel";
+import { CustomerStdAiPanel, providerAdvice, stdAiMeaning, workerNotice } from "./CustomerStdAiPanel";
 
 const field = { key: "beverage", label: "Beverage", policy: "reference", domain: "beverage", observations: 10, customers: 10, statuses: {}, values: 1, meaning: null } as never;
 const can = { suggest: true, approve: true, high_impact: true, reference: true, policies: true, reprocess: true, rollback: true };
@@ -32,38 +32,6 @@ const waiting = {
 beforeEach(() => { mocks.load.mockResolvedValue(waiting); mocks.progress.mockResolvedValue(progress); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it("starts the server clean-up and shows honest progress", async () => {
-  mocks.progress.mockResolvedValueOnce({ ...progress, enabled: false, paused_at: null }).mockResolvedValue(progress);
-  mocks.toggle.mockResolvedValue({ enabled: true, queued: 120, rechecks: 8 });
-  const changed = vi.fn();
-  render(<CleanAllWithAi can={can} onChanged={changed} />);
-  fireEvent.click(await screen.findByRole("button", { name: /Finish the rest with AI/ }));
-  expect(await screen.findByText(/The AI gets only what rules could not do/)).toBeTruthy();
-  expect(mocks.toggle).toHaveBeenCalledWith(true);
-  expect(await screen.findByText(/30 spellings left/)).toBeTruthy();
-  expect(screen.getByText(/Running\. It stops by itself when done/)).toBeTruthy();
-  // 999 of 1,000 clean shows 99%, never 100%.
-  expect(screen.getByText("99% clean")).toBeTruthy();
-  expect(screen.getByText("57 decisions applied by the AI")).toBeTruthy();
-  expect(screen.getByText(/AI used today: 4 batches · 12,000 tokens; this month: 30 batches · 90,000 tokens/)).toBeTruthy();
-  expect(changed).toHaveBeenCalled();
-});
-
-it("says when the AI stopped by itself", async () => {
-  mocks.progress.mockResolvedValue({ ...progress, enabled: false, finished_at: new Date().toISOString(), waiting: 0 });
-  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
-  expect(await screen.findByText(/Finished: nothing was left for the AI/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
-});
-
-it("warns when the server worker is not running", async () => {
-  const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  mocks.progress.mockResolvedValue({ ...progress, started_at: old, last_run_at: null });
-  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
-  expect(await screen.findByText(/may not be scheduled yet/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Pause/ })).toBeTruthy();
-});
-
 it("shows only the doubts, with Approve, Reject and Edit", async () => {
   mocks.review.mockResolvedValue({ done: 1, skipped: 0, why_skipped: {} });
   mocks.edit.mockResolvedValue({ rule_id: "x", status: "approved" });
@@ -80,42 +48,10 @@ it("shows only the doubts, with Approve, Reject and Edit", async () => {
   await waitFor(() => expect(mocks.edit).toHaveBeenCalledWith("r1", { map: "beverage:tea" }));
 });
 
-it("hides decisions from people who may not approve", async () => {
-  render(<CustomerStdAiPanel can={{ ...can, approve: false }} field={field} onChanged={() => undefined} />);
-  await screen.findByText(/"Tea"/);
-  expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
-  const { container } = render(<CleanAllWithAi can={{ ...can, approve: false }} onChanged={() => undefined} />);
-  expect(container.querySelector("button")).toBeNull();
-});
-
 it("describes new values under a parent, moves and details", () => {
   expect(stdAiMeaning({ field: "beverage", create: { label: "Cold Coffee", kind: null, parent: "beverage:coffee" }, parent: coffee }, "beverage")).toBe("New value: Cold Coffee, under Coffee");
   expect(stdAiMeaning({ field: "sugar", value: { code: "sugar:no-sugar", label: "No Sugar", kind: null, path: "No Sugar" } }, "beverage")).toBe("No Sugar (goes to Sugar)");
   expect(stdAiMeaning({ field: "std_details", text: "Quantity 3" }, "beverage")).toBe("Kept as a detail: Quantity 3");
-});
-
-it("explains provider problems in plain words, and offers Resume when one needs you", async () => {
-  mocks.progress.mockResolvedValue({
-    ...progress,
-    providers: {
-      anthropic: { kind: "credit", message: "Your credit balance is too low", until: null },
-      openai: { kind: "rate", message: "Rate limit reached", until: "2026-11-30T12:30:00Z", wait_minutes: 4 },
-    },
-    problems: [
-      { at: "2026-11-30T12:26:00Z", provider: "anthropic", kind: "credit", status: 400, message: "Your credit balance is too low to access the Anthropic API." },
-      { at: "2026-11-30T12:20:00Z", provider: "database", kind: "busy", status: null, message: "saving the answers failed (55P03)" },
-      { at: "2026-11-30T12:21:00Z", provider: "database", kind: "busy", status: null, message: "saving the answers failed (55P03)" },
-    ],
-  });
-  mocks.toggle.mockResolvedValue({ enabled: true, preparing: true });
-  render(<CleanAllWithAi can={can} onChanged={() => undefined} />);
-  expect(await screen.findByText(/Claude has no credit left\. Add credit \(console\.anthropic\.com → Billing\), then press Resume/)).toBeTruthy();
-  expect(screen.getByText(/OpenAI says too many requests\. Waiting until/)).toBeTruthy();
-  expect(screen.getByText("Recent problems (handled by themselves)")).toBeTruthy();
-  expect(screen.getByText(/The database: busy or timed out · 2 times · last/)).toBeTruthy();
-  expect(screen.queryByText(/may not be scheduled yet/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  await waitFor(() => expect(mocks.toggle).toHaveBeenCalledWith(true));
 });
 
 it("describes every kind of provider problem", () => {
@@ -123,4 +59,10 @@ it("describes every kind of provider problem", () => {
   expect(providerAdvice("openai", { kind: "model" }).text).toContain("STD_AI_OPENAI_MODEL");
   expect(providerAdvice("anthropic", { kind: "busy", until: "2026-11-30T12:30:00Z" }).needsYou).toBe(false);
   expect(providerAdvice("setup", { kind: "key" }).text).toContain("No AI key is set");
+});
+
+it("warns when the server worker has not picked up work", () => {
+  const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  expect(workerNotice({ ...progress, started_at: old, last_run_at: null })).toMatch(/may not be scheduled yet/);
+  expect(workerNotice({ ...progress, enabled: false })).toBeNull();
 });

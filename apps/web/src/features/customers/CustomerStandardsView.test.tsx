@@ -9,6 +9,7 @@ vi.mock("./api", () => ({
   setCustomerStdPolicy: vi.fn(), reprocessCustomerStd: vi.fn(),
   loadCustomerStdAiSuggestions: () => Promise.resolve({ applied: 0, unread: 0, total: 0, sure: 0, check: 0, shown: 0, sure_ids: [], by_field: {}, items: [] }),
   loadCustomerStdRulesOverview: () => Promise.resolve({ rules_auto: false, rules_auto_at: null, version: 1, waiting: 0, fields: [] }), setCustomerStdRulesAuto: vi.fn(),
+  loadCustomerStdBoard: () => Promise.resolve({ counts: { ai: 3, check: 1 }, customers: {}, done_by: {}, fields: [], total: 0, items: [] }), applyCustomerStdRuleFix: vi.fn(),
   reviewCustomerStdAi: vi.fn(), askCustomerStdAi: vi.fn(), setCustomerStdAi: vi.fn(), editCustomerStdAi: vi.fn(), loadCustomerStdAiSuggestionIds: vi.fn(),
   loadCustomerStdAiProgress: () => Promise.resolve({ enabled: false, waiting: 0, answers: 0, answers_clean: 0, review: 0, failed: 0, rechecks: 0, auto_applied: 0,
     moved: 0, enriched: 0, customers: 0, customers_waiting: 0, calls_today: 0, daily_calls: 600, last_run_at: null, started_at: null, paused_at: null, last_error: null }),
@@ -33,10 +34,10 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("lists values to review and applies a suggestion to every customer with that value", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
-  // Manual decisions sit under By field > "Decide yourself"; AI and "Needs you" come first (owner 2026-11-30).
-  expect(await screen.findByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Needs you" }).getAttribute("aria-selected")).toBe("true");
-  fireEvent.click(screen.getByRole("tab", { name: "By field" }));
+  // One page first (owner 2026-12-02): steps over one table; manual lists under "Lists and settings".
+  expect(await screen.findByRole("button", { name: /Ask the AI for these 3/ })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Clean up" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Lists and settings" }));
   fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
   expect(within(item).getByText("12 customers · written in Centralized database")).toBeTruthy();
@@ -47,10 +48,10 @@ it("lists values to review and applies a suggestion to every customer with that 
 
 it("marks a value as blank", async () => {
   render(<CustomerStandardsView onBack={vi.fn()} />);
-  // Manual decisions sit under By field > "Decide yourself"; AI and "Needs you" come first (owner 2026-11-30).
-  expect(await screen.findByRole("button", { name: /Finish the rest with AI/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Needs you" }).getAttribute("aria-selected")).toBe("true");
-  fireEvent.click(screen.getByRole("tab", { name: "By field" }));
+  // One page first (owner 2026-12-02): steps over one table; manual lists under "Lists and settings".
+  expect(await screen.findByRole("button", { name: /Ask the AI for these 3/ })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Clean up" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Lists and settings" }));
   fireEvent.click(await screen.findByRole("button", { name: /Decide yourself/ }));
   const item = await screen.findByRole("article", { name: "BOMBAY CENTRAL" });
   fireEvent.click(within(item).getByRole("button", { name: "Not a real place…" }));

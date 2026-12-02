@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, Pause, Pencil, Sparkles, X } from "lucide-react";
+import { Check, Pencil, Sparkles, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  editCustomerStdAi, loadCustomerStdAiProgress, loadCustomerStdAiSuggestions, reviewCustomerStdAi, setCustomerStdAi,
+  editCustomerStdAi, loadCustomerStdAiProgress, loadCustomerStdAiSuggestions, reviewCustomerStdAi,
   type CustomerRefOption, type CustomerStdAiOutput, type CustomerStdAiProgress, type CustomerStdAiSuggestion, type CustomerStdAiSuggestions,
   type CustomerStdDecision, type CustomerStdField, type CustomerStdOverview,
 } from "./api";
@@ -54,7 +54,7 @@ function useProgress(field: string | null): [CustomerStdAiProgress | null, strin
 }
 
 /** A line under the progress when something needs the owner. */
-function workerNotice(progress: CustomerStdAiProgress): string | null {
+export function workerNotice(progress: CustomerStdAiProgress): string | null {
   if (!progress.enabled) return null;
   if (progress.calls_today >= progress.daily_calls && progress.waiting > 0) {
     return `Today's AI limit (${n(progress.daily_calls)} batches) is used up. It carries on tomorrow.`;
@@ -88,10 +88,6 @@ export function providerAdvice(provider: string, state: Readonly<{ kind: string;
   }
 }
 
-const KIND_TEXT: Record<string, string> = {
-  credit: "out of credit", key: "key refused", model: "model refused", rate: "too many requests", busy: "busy or timed out",
-  too_long: "request too long (split into smaller ones)", unreadable: "answer could not be read", other: "other",
-};
 
 /** Recent problems grouped by what happened, newest first, at most three ("The database: busy · 4 times · last 5:01 pm"). */
 export function groupStdAiProblems(problems: readonly Readonly<{ at: string; provider: string; kind: string; message?: string | null }>[]) {
@@ -103,110 +99,6 @@ export function groupStdAiProblems(problems: readonly Readonly<{ at: string; pro
     else groups.set(key, { provider: problem.provider, kind: problem.kind, times: 1, last: problem.at });
   }
   return [...groups.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 3);
-}
-
-/**
- * "Finish the rest with AI" (named "Clean up all fields with AI" until 0483; owner 2026-11-30, migration 0464): the AI
- * cleans every field on the server, every minute, until nothing is left. It
- * applies what has evidence and leaves only real doubts for a person. The page
- * can be closed; it only shows progress. Owner 2026-12-01: "keep it simple" —
- * one line, one bar, a red notice only when something needs a person, the rest
- * under "More details".
- */
-export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => void }) {
-  const [progress, failure, reload] = useProgress(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const toggle = async (on: boolean) => {
-    setBusy(true); setError(null); setNotice(null);
-    try {
-      await setCustomerStdAi(on);
-      setNotice(on ? "Started. The AI gets only what rules could not do, and stops by itself when nothing is left. You can close this page." : "Paused.");
-      await reload();
-      onChanged();
-    } catch (reason) {
-      setError(errorMessage(reason));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const p = progress;
-  const percent = p && p.answers ? Math.floor((p.answers_clean / p.answers) * 100) : 0;
-  const shownPercent = p && p.answers_clean < p.answers ? Math.min(percent, 99) : percent;
-  const warning = p ? workerNotice(p) : null;
-  const providers = Object.entries(p?.providers ?? {}).map(([provider, state]) => ({ provider, ...providerAdvice(provider, state) }));
-  const needsYou = providers.filter((item) => item.needsYou);
-  const waiting = providers.filter((item) => !item.needsYou);
-  const problems = groupStdAiProblems(p?.problems ?? []);
-  const status = !p ? "Loading…"
-    : !p.enabled ? (p.finished_at ? "Finished: nothing was left for the AI. It stays off until you press the button again." : p.paused_at ? "Paused." : "Not started.")
-    : p.preparing ? "Starting…"
-    : p.waiting ? "Running. It stops by itself when done; you can close this page." : "Done. It switches itself off now.";
-  return (
-    <div className="mb-4 rounded-2xl border border-gold/60 bg-gold/10 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-task-text"><Sparkles aria-hidden className="h-5 w-5 text-gold" />Clean up with AI</h2>
-          <p className="text-sm text-task-text-muted">Only for what rules cannot do, and only when you start it. It never reads names or numbers, and leaves doubts for you.</p>
-        </div>
-        {can.approve ? (
-          p?.enabled
-            ? <Button disabled={busy} onClick={() => void toggle(false)} variant="secondary"><Pause aria-hidden className="h-4 w-4" />Pause</Button>
-            : <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Finish the rest with AI</Button>
-        ) : null}
-      </div>
-      {p ? (
-        <div className="mt-3">
-          <p aria-live="polite" className="text-sm text-task-text">
-            <span className="font-semibold">{shownPercent}% clean</span>
-            {` · ${n(p.waiting)} spellings left · `}
-            <span className={p.review ? "font-semibold text-danger" : undefined}>{n(p.review)} need you</span>
-            {` · ${status}`}
-          </p>
-          <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-task-border"><div className="h-full bg-gold" style={{ width: `${shownPercent}%` }} /></div>
-        </div>
-      ) : null}
-      {needsYou.length ? (
-        <div className="mt-2 space-y-1" role="status">
-          {needsYou.map((item) => <Notice key={item.provider} tone="danger">{item.text}</Notice>)}
-          {can.approve ? <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Resume</Button> : null}
-        </div>
-      ) : null}
-      {waiting.length ? <p className="mt-2 text-sm text-task-text-muted" role="status">{waiting.map((item) => item.text).join(" ")}</p> : null}
-      {warning && !providers.length ? <div className="mt-2"><Notice tone="danger">{warning}</Notice></div> : null}
-      {failure ?? error ? <div className="mt-2"><Notice tone="danger">{failure ?? error}</Notice></div> : null}
-      {notice ? <div className="mt-2"><Notice tone="success">{notice}</Notice></div> : null}
-      {p ? (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-task-text-muted">More details</summary>
-          <ul className="mt-2 space-y-0.5 text-task-text">
-            {p.usage ? (
-              <li>AI used today: {n(p.usage.today_batches)} batches · {n(p.usage.today_tokens)} tokens; this month: {n(p.usage.month_batches)} batches · {n(p.usage.month_tokens)} tokens</li>
-            ) : null}
-            <li>{n(p.auto_applied)} decisions applied by the AI</li>
-            <li>{n(p.enriched)} customers filled in from other answers · {n(p.moved)} with information moved to the right field</li>
-            {p.rechecks ? <li>{n(p.rechecks)} earlier decisions being re-checked</li> : null}
-            {p.failed ? <li>{n(p.failed)} spellings could not be read (tried again on the next start)</li> : null}
-            {p.customers_waiting ? <li>{n(p.customers_waiting)} customers' PIN codes and addresses still being read</li> : null}
-          </ul>
-          {problems.length ? (
-            <>
-              <p className="mt-2 font-semibold text-task-text">Recent problems (handled by themselves)</p>
-              <ul className="space-y-0.5 text-task-text-muted">
-                {problems.map((problem) => (
-                  <li key={`${problem.provider}:${problem.kind}`}>
-                    {PROVIDER_NAME[problem.provider] ?? problem.provider}: {KIND_TEXT[problem.kind] ?? problem.kind}
-                    {problem.times > 1 ? ` · ${problem.times} times` : ""} · last {time(problem.last)}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </details>
-      ) : null}
-    </div>
-  );
 }
 
 /**
@@ -258,7 +150,7 @@ export function CustomerStdAiPanel({ field, can, onChanged, editor }: {
         {progress
           ? `${n(progress.auto_applied)} decisions applied by the AI · ${n(progress.waiting)} spellings left for it · ${n(data?.total ?? progress.review)} waiting for you${progress.failed ? ` · ${n(progress.failed)} could not be read` : ""}.`
           : "Loading…"}
-        {progress && !progress.enabled ? " The AI clean-up is not running: start it with \"Finish the rest with AI\" above." : ""}
+        {progress && !progress.enabled ? " The AI clean-up is not running: start it with \"Ask the AI for these N\" on the Clean up tab." : ""}
       </p>
       {error ? <div className="mt-2"><Notice tone="danger">{error}</Notice></div> : null}
       {notice ? <div className="mt-2"><Notice tone="success">{notice}</Notice></div> : null}
