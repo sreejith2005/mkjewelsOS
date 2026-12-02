@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(11);
+-- This test checks lists that start empty: the starter values of 0482 are taken away for it.
+delete from customer.ref_values where notes = 'Starter value, migration 0482';
 
 create temp table fx(label text primary key, id uuid);
 do $$

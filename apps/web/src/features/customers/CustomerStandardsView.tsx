@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { formatDate } from "./format";
 import { CleanAllWithAi, CustomerStdAiPanel } from "./CustomerStdAiPanel";
+import { CleanUpByRules } from "./CustomerStdRulesPanel";
 import { CustomerStdInbox } from "./CustomerStdInbox";
 
 type Can = CustomerStdOverview["can"];
@@ -65,12 +66,13 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
       <header className="mb-4 mt-1">
         <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
         <p className="mt-1 text-sm text-task-text-muted">
-          The AI cleans every field on the server. You only decide what it was not sure of, all on one page under "Needs you". Nothing written is ever deleted.
+          Rules clean every field first; the AI only gets what rules cannot do, when you start it. You decide what neither was sure of, under "Needs you". Nothing written is ever deleted.
         </p>
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
+      {overview ? <CleanUpByRules can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
       {overview ? <CleanAllWithAi can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
       {overview ? (
         <div className="mb-3 flex gap-2" role="tablist">
