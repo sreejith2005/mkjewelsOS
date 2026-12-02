@@ -50,6 +50,8 @@ export type CustomerMasterFunctions = {
   customer_std_ai_review: { Args: { p_rule_ids: string[]; p_approve: boolean; p_reason?: string | null }; Returns: Json };
   customer_std_ai_auto: { Args: { p_on: boolean }; Returns: Json };
   customer_std_ai_progress: { Args: { p_field?: string | null }; Returns: Json };
+  customer_std_rules_overview: { Args: Record<string, never>; Returns: Json };
+  customer_std_rules_auto: { Args: { p_on: boolean }; Returns: Json };
   customer_std_ai_edit: { Args: { p_rule_id: string; p_decision: Json }; Returns: Json };
   customer_ref_values: { Args: { p_domain: string; p_q?: string | null; p_offset?: number }; Returns: Json };
   customer_ref_save: { Args: { p_request: Json }; Returns: Json };

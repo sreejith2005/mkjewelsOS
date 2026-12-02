@@ -508,6 +508,39 @@ export async function setCustomerStdAi(on: boolean): Promise<{ enabled: boolean;
   return data as unknown as { enabled: boolean; queued: number; rechecks: number };
 }
 
+/** Clean up by rules (migration 0482): what the rule engine found per field, before and after it is switched on. */
+export type CustomerStdRulesField = Readonly<{
+  field: string; label: string;
+  /** Found by rules, not applied yet (the preview). */
+  resolved: number; resolved_customers: number;
+  /** Applied as rules. */
+  applied: number; applied_customers: number;
+  /** A person decides (two meanings, a close but unsure match, community or gender). Never sent to the AI. */
+  review: number; review_customers: number;
+  /** Nothing local fits: only these may go to the AI, when a person starts it. */
+  ai: number; ai_customers: number;
+  examples: readonly Readonly<{ spelling: string; customers: number; method: string | null; means: string | null }>[];
+}>;
+export type CustomerStdRulesOverview = Readonly<{
+  rules_auto: boolean; rules_auto_at: string | null; version: number;
+  /** Spellings the rules have not looked at yet. */
+  waiting: number;
+  fields: readonly CustomerStdRulesField[];
+}>;
+
+export async function loadCustomerStdRulesOverview(): Promise<CustomerStdRulesOverview> {
+  const { data, error } = await db().rpc("customer_std_rules_overview");
+  if (error) throw error;
+  return data as unknown as CustomerStdRulesOverview;
+}
+
+/** "Apply rule matches" (on) or stop applying them (off). Needs customers.approve_mappings. */
+export async function setCustomerStdRulesAuto(on: boolean): Promise<{ rules_auto: boolean }> {
+  const { data, error } = await db().rpc("customer_std_rules_auto", { p_on: on });
+  if (error) throw error;
+  return data as unknown as { rules_auto: boolean };
+}
+
 /** Edit: a person says what the spelling means instead of the AI's suggestion. */
 export async function editCustomerStdAi(ruleId: string, decision: CustomerStdDecision): Promise<{ rule_id: string; status: "approved" | "draft" }> {
   const { data, error } = await db().rpc("customer_std_ai_edit", { p_rule_id: ruleId, p_decision: JSON.parse(JSON.stringify(decision)) as Json });

@@ -6,6 +6,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(44);
+-- This test checks lists that start empty: the starter values of 0482 are taken away for it.
+delete from customer.ref_values where notes = 'Starter value, migration 0482';
 
 -- Fields are standardized without anyone turning them on; protected ones are not.
 select is((select policy from customer.field_catalog where key = 'occupation'), 'reference', 'occupation is cleaned up');
@@ -106,23 +108,22 @@ select ok(exists (select 1 from customer.client_field_values where client_id = (
 select is((select count(*) from customer.client_field_values where client_id = (select id from fx where label = 'c') and field_key = 'beverage' and value = '3 Cold Coffee'),
   1::bigint, 'what was written is kept');
 
--- Next batch: Community.
+-- Community is never sent to the AI (0482): a place written there moves by rule, anything else waits for a person.
 create temp table b2 as select public.customer_std_ai_claim(40) as r;
-select is((select r ->> 'field' from b2), 'community', 'then Community');
-select ok(not (select r -> 'targets' @> '[{"field": "gender"}]' from b2), 'a community answer may not fill Gender');
-create temp table c2 as select public.customer_std_ai_complete((select (r ->> 'run_id')::uuid from b2), jsonb_build_array(
-  jsonb_build_object('input_key', 'mumbai', 'outputs', jsonb_build_array(jsonb_build_object('field', 'city', 'code', 'place:mumbai')), 'confidence', 0.97, 'reason', 'A city, not a community'),
-  jsonb_build_object('input_key', 'kashmiri', 'outputs', jsonb_build_array(jsonb_build_object('field', 'community', 'new', jsonb_build_object('label', 'Kashmiri'))), 'confidence', 0.96),
-  jsonb_build_object('input_key', 'zzq pradesh folk', 'outputs', jsonb_build_array(jsonb_build_object('field', 'gender', 'code', 'gender:female')), 'confidence', 0.99)
-), '[]', '{"provider": "anthropic", "model": "test"}') as r;
-select is((select r ->> 'applied' from c2), '2', 'MUMBAI and Kashmiri applied');
-select is((select state from customer.std_ai_queue where field_key = 'community' and input_key = 'zzq pradesh folk'), 'pending', 'an answer that moves anything into a sensitive field is refused');
+select ok(coalesce((select r ->> 'field' from b2), '') <> 'community', 'Community is never handed to the AI');
+select is((select outcome from customer.std_engine_results where field_key = 'community' and input_key = 'kashmiri'), 'review', '... Kashmiri waits for a person');
+update customer.std_ai_settings set rules_auto = true;
+select public.customer_std_rules_pass();
 select customer.process_std_jobs(30);
+select is((select r.proposed_by from customer.std_rules r where r.field_key = 'community' and r.input_key = 'mumbai' and r.status = 'approved'), 'rule', 'MUMBAI in Community: moved by a rule');
+select ok(not exists (select 1 from customer.std_rules r where r.field_key = 'community' and r.input_key in ('kashmiri', 'zzq pradesh folk') and r.status = 'approved'),
+  'nothing is decided for a community');
 select is((select city from customer.clients where id = (select id from fx where label = 'a')), 'Mumbai', 'MUMBAI written in Community fills City');
 select ok(coalesce((select std_codes -> 'community' from customer.clients where id = (select id from fx where label = 'a')), 'null') = 'null'
           or not ((select std_codes -> 'community' from customer.clients where id = (select id from fx where label = 'a')) @> '"place:mumbai"'),
   '... and is not a community');
-select is((select community from customer.clients where id = (select id from fx where label = 'b')), 'Kashmiri', 'Kashmiri stays Kashmiri (a new value, nothing chosen for the person)');
+select ok(coalesce((select community from customer.clients where id = (select id from fx where label = 'b')), '') <> 'Mumbai', 'Kashmiri is not changed into anything');
+update customer.std_ai_settings set rules_auto = false;
 
 -- Five failed tries: failed, and counted.
 update customer.std_ai_queue set attempts = 5, next_at = now() where field_key = 'beverage' and input_key = 'zzqberry shake';
@@ -131,10 +132,10 @@ select public.customer_std_ai_complete((select (r ->> 'run_id')::uuid from b3), 
 select is((select state from customer.std_ai_queue where field_key = 'beverage' and input_key = 'zzqberry shake'), 'failed', 'after 5 tries without an answer it is failed, not done');
 
 -- A provider outage gives the batch back.
-update customer.std_ai_queue set state = 'pending', attempts = 0, next_at = now() where field_key = 'community' and input_key = 'zzq pradesh folk';
+update customer.std_ai_queue set state = 'pending', attempts = 0, next_at = now() where field_key = 'beverage' and input_key = 'zzqberry shake';
 create temp table b4 as select public.customer_std_ai_claim(40) as r;
 select public.customer_std_ai_abandon((select (r ->> 'run_id')::uuid from b4), 'provider down');
-select is((select state from customer.std_ai_queue where field_key = 'community' and input_key = 'zzq pradesh folk'), 'pending', 'an outage returns the batch to the queue');
+select is((select state from customer.std_ai_queue where field_key = 'beverage' and input_key = 'zzqberry shake'), 'pending', 'an outage returns the batch to the queue');
 
 -- Re-checking earlier decisions: a person mapped "zzq iced latte" to Coffee
 -- (fewer words than written).

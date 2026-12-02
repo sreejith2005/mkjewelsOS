@@ -8,6 +8,7 @@ vi.mock("./api", () => ({
   loadCustomerRefValues: mocks.values, endCustomerStdRule: vi.fn(), reviewCustomerStdDraft: vi.fn(), saveCustomerRefValue: vi.fn(),
   setCustomerStdPolicy: vi.fn(), reprocessCustomerStd: vi.fn(),
   loadCustomerStdAiSuggestions: () => Promise.resolve({ applied: 0, unread: 0, total: 0, sure: 0, check: 0, shown: 0, sure_ids: [], by_field: {}, items: [] }),
+  loadCustomerStdRulesOverview: () => Promise.resolve({ rules_auto: false, rules_auto_at: null, version: 1, waiting: 0, fields: [] }), setCustomerStdRulesAuto: vi.fn(),
   reviewCustomerStdAi: vi.fn(), askCustomerStdAi: vi.fn(), setCustomerStdAi: vi.fn(), editCustomerStdAi: vi.fn(), loadCustomerStdAiSuggestionIds: vi.fn(),
   loadCustomerStdAiProgress: () => Promise.resolve({ enabled: false, waiting: 0, answers: 0, answers_clean: 0, review: 0, failed: 0, rechecks: 0, auto_applied: 0,
     moved: 0, enriched: 0, customers: 0, customers_waiting: 0, calls_today: 0, daily_calls: 600, last_run_at: null, started_at: null, paused_at: null, last_error: null }),
