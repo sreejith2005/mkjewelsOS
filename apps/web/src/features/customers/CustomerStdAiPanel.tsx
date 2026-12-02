@@ -64,7 +64,8 @@ function workerNotice(progress: CustomerStdAiProgress): string | null {
   if (progress.waiting > 0 && quiet && startedLongAgo) {
     return "The server has not picked up the work for 10 minutes. The clean-up worker may not be scheduled yet: ask your admin to finish its one-time setup.";
   }
-  return progress.last_error && progress.waiting > 0 ? `The last batch failed (${progress.last_error}); it is retried automatically.` : null;
+  // A failed batch is retried by itself and shows under "More details" (owner 2026-12-01: keep it simple).
+  return null;
 }
 
 const PROVIDER_NAME: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", database: "The database", setup: "Setup" };
@@ -92,20 +93,25 @@ const KIND_TEXT: Record<string, string> = {
   too_long: "request too long (split into smaller ones)", unreadable: "answer could not be read", other: "other",
 };
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" | undefined }) {
-  return (
-    <div className="rounded-xl border border-task-border bg-task-bg px-3 py-2">
-      <p className={cn("font-display text-xl font-semibold tabular-nums", tone === "warn" ? "text-danger" : "text-task-text")}>{value}</p>
-      <p className="text-xs text-task-text-muted">{label}</p>
-    </div>
-  );
+/** Recent problems grouped by what happened, newest first, at most three ("The database: busy · 4 times · last 5:01 pm"). */
+export function groupStdAiProblems(problems: readonly Readonly<{ at: string; provider: string; kind: string; message?: string | null }>[]) {
+  const groups = new Map<string, { provider: string; kind: string; times: number; last: string }>();
+  for (const problem of problems) {
+    const key = `${problem.provider}:${problem.kind}`;
+    const group = groups.get(key);
+    if (group) { group.times += 1; if (problem.at > group.last) group.last = problem.at; }
+    else groups.set(key, { provider: problem.provider, kind: problem.kind, times: 1, last: problem.at });
+  }
+  return [...groups.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 3);
 }
 
 /**
  * "Clean up all fields with AI" (owner 2026-11-30, migration 0464): the AI
  * cleans every field on the server, every minute, until nothing is left. It
  * applies what has evidence and leaves only real doubts for a person. The page
- * can be closed; it only shows progress.
+ * can be closed; it only shows progress. Owner 2026-12-01: "keep it simple" —
+ * one line, one bar, a red notice only when something needs a person, the rest
+ * under "More details".
  */
 export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => void }) {
   const [progress, failure, reload] = useProgress(null);
@@ -129,14 +135,20 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
   const percent = p && p.answers ? Math.floor((p.answers_clean / p.answers) * 100) : 0;
   const shownPercent = p && p.answers_clean < p.answers ? Math.min(percent, 99) : percent;
   const warning = p ? workerNotice(p) : null;
+  const providers = Object.entries(p?.providers ?? {}).map(([provider, state]) => ({ provider, ...providerAdvice(provider, state) }));
+  const needsYou = providers.filter((item) => item.needsYou);
+  const waiting = providers.filter((item) => !item.needsYou);
+  const problems = groupStdAiProblems(p?.problems ?? []);
+  const status = !p ? "Loading…"
+    : !p.enabled ? (p.paused_at ? "Paused." : "Not started.")
+    : p.preparing ? "Starting…"
+    : p.waiting ? "Running. You can close this page." : "Done. New answers from sheets are cleaned as they arrive.";
   return (
     <div className="mb-4 rounded-2xl border border-gold/60 bg-gold/10 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-task-text"><Sparkles aria-hidden className="h-5 w-5 text-gold" />Clean up with AI</h2>
-          <p className="text-sm text-task-text-muted">
-            The AI reads every spelling of every field on the server, fixes it, moves information to the right field and fills what is missing. It applies only what it can prove and leaves real doubts for you. It never reads names or numbers.
-          </p>
+          <p className="text-sm text-task-text-muted">The AI fixes spellings in every field. It never reads names or numbers, and leaves doubts for you.</p>
         </div>
         {can.approve ? (
           p?.enabled
@@ -145,54 +157,51 @@ export function CleanAllWithAi({ can, onChanged }: { can: Can; onChanged: () => 
         ) : null}
       </div>
       {p ? (
-        <>
-          <p aria-live="polite" className="mt-2 text-sm text-task-text">
-            {p.enabled
-              ? (p.preparing ? "Starting: the server is queuing every spelling (within a minute)…"
-                : p.waiting ? `Running on the server: ${n(p.waiting)} spellings left. You can close this page.` : "Running: everything has been read. New answers from sheets are cleaned as they arrive.")
-              : p.paused_at ? "Paused." : "Not started yet."}
+        <div className="mt-3">
+          <p aria-live="polite" className="text-sm text-task-text">
+            <span className="font-semibold">{shownPercent}% clean</span>
+            {` · ${n(p.waiting)} spellings left · `}
+            <span className={p.review ? "font-semibold text-danger" : undefined}>{n(p.review)} need you</span>
+            {` · ${status}`}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label={`of answers clean${p.answers_clean < p.answers ? ` (${n(p.answers - p.answers_clean)} not yet)` : ""}`} value={`${shownPercent}%`} />
-            <Stat label="decisions applied by the AI" value={n(p.auto_applied)} />
-            <Stat label="customers filled in from other answers" value={n(p.enriched)} />
-            <Stat label="customers with information moved to the right field" value={n(p.moved)} />
-            <Stat label="waiting for you" value={n(p.review)} tone={p.review ? "warn" : undefined} />
-            <Stat label="spellings left for the AI" value={n(p.waiting)} />
-            <Stat label="earlier decisions being re-checked" value={n(p.rechecks)} />
-            <Stat label="could not be read (retried on next start)" value={n(p.failed)} tone={p.failed ? "warn" : undefined} />
-          </div>
-          {p.customers_waiting ? <p className="mt-2 text-xs text-task-text-muted">{n(p.customers_waiting)} customers' PIN codes and addresses are still being read.</p> : null}
-        </>
-      ) : null}
-      {p && Object.keys(p.providers ?? {}).length ? (
-        <div className="mt-2 space-y-1" role="status">
-          {Object.entries(p.providers ?? {}).map(([provider, state]) => {
-            const advice = providerAdvice(provider, state);
-            return <Notice key={provider} tone={advice.needsYou ? "danger" : "task"}>{advice.text}</Notice>;
-          })}
-          {can.approve && Object.values(p.providers ?? {}).some((state) => !state.until) ? (
-            <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Resume</Button>
-          ) : null}
+          <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-task-border"><div className="h-full bg-gold" style={{ width: `${shownPercent}%` }} /></div>
         </div>
       ) : null}
-      {p?.problems?.length ? (
-        <details className="mt-2 rounded-lg border border-task-border bg-task-bg p-2 text-sm">
-          <summary className="cursor-pointer font-semibold text-task-text">Recent problems ({p.problems.length})</summary>
-          <ul className="mt-2 space-y-1">
-            {p.problems.map((problem) => (
-              <li className="text-task-text-muted" key={`${problem.at}-${problem.provider}`}>
-                <span className="text-task-text">{time(problem.at)} · {PROVIDER_NAME[problem.provider] ?? problem.provider}: {KIND_TEXT[problem.kind] ?? problem.kind}</span>
-                {problem.message ? <span className="block break-words text-xs">{problem.message}</span> : null}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-task-text-muted">Problems are handled by themselves: a busy provider is waited for, a too long request is split. Only those marked in red above need you.</p>
-        </details>
+      {needsYou.length ? (
+        <div className="mt-2 space-y-1" role="status">
+          {needsYou.map((item) => <Notice key={item.provider} tone="danger">{item.text}</Notice>)}
+          {can.approve ? <Button disabled={busy} onClick={() => void toggle(true)}><Sparkles aria-hidden className="h-4 w-4" />Resume</Button> : null}
+        </div>
       ) : null}
-      {warning && !Object.keys(p?.providers ?? {}).length ? <div className="mt-2"><Notice tone="danger">{warning}</Notice></div> : null}
+      {waiting.length ? <p className="mt-2 text-sm text-task-text-muted" role="status">{waiting.map((item) => item.text).join(" ")}</p> : null}
+      {warning && !providers.length ? <div className="mt-2"><Notice tone="danger">{warning}</Notice></div> : null}
       {failure ?? error ? <div className="mt-2"><Notice tone="danger">{failure ?? error}</Notice></div> : null}
       {notice ? <div className="mt-2"><Notice tone="success">{notice}</Notice></div> : null}
+      {p ? (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer text-task-text-muted">More details</summary>
+          <ul className="mt-2 space-y-0.5 text-task-text">
+            <li>{n(p.auto_applied)} decisions applied by the AI</li>
+            <li>{n(p.enriched)} customers filled in from other answers · {n(p.moved)} with information moved to the right field</li>
+            {p.rechecks ? <li>{n(p.rechecks)} earlier decisions being re-checked</li> : null}
+            {p.failed ? <li>{n(p.failed)} spellings could not be read (tried again on the next start)</li> : null}
+            {p.customers_waiting ? <li>{n(p.customers_waiting)} customers' PIN codes and addresses still being read</li> : null}
+          </ul>
+          {problems.length ? (
+            <>
+              <p className="mt-2 font-semibold text-task-text">Recent problems (handled by themselves)</p>
+              <ul className="space-y-0.5 text-task-text-muted">
+                {problems.map((problem) => (
+                  <li key={`${problem.provider}:${problem.kind}`}>
+                    {PROVIDER_NAME[problem.provider] ?? problem.provider}: {KIND_TEXT[problem.kind] ?? problem.kind}
+                    {problem.times > 1 ? ` · ${problem.times} times` : ""} · last {time(problem.last)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </details>
+      ) : null}
     </div>
   );
 }

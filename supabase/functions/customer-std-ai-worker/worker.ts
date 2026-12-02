@@ -35,6 +35,8 @@ export type WorkerDeps = Readonly<{
   modelTimeoutMs: number;
   now(): number;
   log(entry: Record<string, unknown>): void;
+  /** Waits between save attempts (tests pass a no-op). */
+  sleep?(ms: number): Promise<void>;
 }>;
 
 export type WorkerResult = Readonly<{ status: number; body: Record<string, unknown> }>;
@@ -44,6 +46,9 @@ type Health = Readonly<{ enabled?: boolean; providers?: Readonly<Record<string, 
 
 /** Smaller groups when a prompt is too long. */
 const SMALL_GROUP = 8;
+/** A save that waited for a busy row, ran out of time or collided is tried again before the answers are given back (0481). */
+const RETRY_SAVE = new Set(["55P03", "57014", "40P01", "40001"]);
+const SAVE_ATTEMPTS = 3;
 
 function sameSecret(given: string | null, expected: string): boolean {
   if (!given || given.length !== expected.length) return false;
@@ -171,8 +176,14 @@ export async function runBatch(deps: WorkerDeps, rpc: Rpc, providers: Providers)
     return { run: batch.run_id, abandoned: true };
   }
 
-  // 4. The database decides.
-  const done = await rpc("customer_std_ai_complete", { p_run: batch.run_id, p_primary: primary, p_secondary: secondary, p_usage: usage });
+  // 4. The database decides. A busy database is waited for: the answers are already paid for.
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let done = await rpc("customer_std_ai_complete", { p_run: batch.run_id, p_primary: primary, p_secondary: secondary, p_usage: usage });
+  for (let attempt = 1; done.error && RETRY_SAVE.has(done.error.code ?? "") && attempt < SAVE_ATTEMPTS; attempt += 1) {
+    deps.log({ event: "std_ai_save_retry", code: done.error.code, attempt });
+    await sleep(attempt * 3000);
+    done = await rpc("customer_std_ai_complete", { p_run: batch.run_id, p_primary: primary, p_secondary: secondary, p_usage: usage });
+  }
   if (done.error) {
     await rpc("customer_std_ai_abandon", { p_run: batch.run_id, p_error: `complete ${done.error.code ?? ""}` });
     await providers.report("database", "busy", null, `saving the answers failed (${done.error.code ?? ""})`, batch.run_id);

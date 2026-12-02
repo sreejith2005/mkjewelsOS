@@ -29,7 +29,7 @@ describe("customer export", () => {
   });
 
   it("makes cells readable", () => {
-    expect(customerExportCell(columns[2]!, ["employee", "wrong_number"], "plus")).toBe("Employee of MK Jewels; Wrong number (wrong person)");
+    expect(customerExportCell(columns[2]!, ["employee", "wrong_number"], "plus")).toBe("Staff (in Users); Wrong number (wrong person)");
     expect(customerExportCell(columns[3]!, true, "plus")).toBe("Yes");
     expect(customerExportCell(columns[4]!, "2026-11-30T09:15:00+00:00", "plus")).toBe("2026-11-30 14:45");
     expect(customerExportCell({ key: "other_phones", label: "Other numbers", data_type: "list" }, ["919820012345"], "local")).toBe("9820012345");
@@ -39,7 +39,7 @@ describe("customer export", () => {
     const sheet = customerExportSheet(columns, rows, DEFAULT_CUSTOMER_EXPORT_SETTINGS);
     expect(sheet.header).toEqual(["Customer code", "Name", "Phone", "Data problems", "Do not call", "Last interaction"]);
     expect(sheet.rows).toHaveLength(2);
-    expect(sheet.rows[0]).toEqual(["MKC-100001", "Priya, Shah", "+91 98200 12345", "Employee of MK Jewels", "No", "2026-11-30 14:45"]);
+    expect(sheet.rows[0]).toEqual(["MKC-100001", "Priya, Shah", "+91 98200 12345", "Staff (in Users)", "No", "2026-11-30 14:45"]);
   });
 
   it("gives every number its own row when asked, adding a Phone column if needed", () => {

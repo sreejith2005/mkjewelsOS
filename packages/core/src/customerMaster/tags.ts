@@ -20,7 +20,7 @@ const TAGS: Record<string, Omit<CustomerTag, "key">> = {
   not_customer: { label: "Not a customer", tone: "warning" },
   staff: { label: "Staff", tone: "warning" },
   // One of their numbers is an employee's in Users (migration 0479); buyers keep the tag but stay in the list.
-  employee: { label: "Employee", tone: "warning" },
+  employee: { label: "Staff", tone: "warning" },
   wrong_data: { label: "Wrong data", tone: "danger" },
   referred: { label: "Referred", tone: "neutral" },
   // Two records share a name and appeared together on one sheet row (migration 0436).
