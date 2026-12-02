@@ -4,12 +4,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   board: vi.fn(), rules: vi.fn(), progress: vi.fn(), rulesAuto: vi.fn(), ai: vi.fn(), applyOne: vi.fn(), decide: vi.fn(), review: vi.fn(),
-  reviewDraft: vi.fn(), edit: vi.fn(), end: vi.fn(),
+  reviewDraft: vi.fn(), edit: vi.fn(), end: vi.fn(), keys: vi.fn(), applyMany: vi.fn(),
 }));
 vi.mock("./api", () => ({
   loadCustomerStdBoard: mocks.board, loadCustomerStdRulesOverview: mocks.rules, loadCustomerStdAiProgress: mocks.progress,
   setCustomerStdRulesAuto: mocks.rulesAuto, setCustomerStdAi: mocks.ai, applyCustomerStdRuleFix: mocks.applyOne, decideCustomerStd: mocks.decide,
   reviewCustomerStdAi: mocks.review, reviewCustomerStdDraft: mocks.reviewDraft, editCustomerStdAi: mocks.edit, endCustomerStdRule: mocks.end,
+  loadCustomerStdBoardKeys: mocks.keys, applyCustomerStdRuleFixes: mocks.applyMany,
 }));
 
 import { CustomerStdBoard } from "./CustomerStdBoard";
@@ -22,7 +23,7 @@ const row = (over: Record<string, unknown>) => ({
 });
 const board = {
   counts: { rule_ready: 70, ai: 12, check: 5, done: 400, waiting: 0 }, customers: {}, done_by: { rule: 30, ai: 200, person: 20, list: 150 },
-  fields: [{ field: "beverage", label: "Beverage", todo: 87 }], total: 4,
+  fields: [{ field: "beverage", label: "Beverage", todo: 87 }], total: 4, approvable: 75,
   items: [
     row({ input_key: "cofffee", written: "COFFFEE", customers: 40, status: "rule_ready", by: "rule", means: "Coffee" }),
     row({ input_key: "zzq lassi", written: "ZZQ Lassi", customers: 9, status: "check", by: "ai", draft_id: "d1", means: "Lassi (new)", note: "Suggested by the AI" }),
@@ -36,7 +37,9 @@ beforeEach(() => {
   mocks.board.mockResolvedValue(board);
   mocks.rules.mockResolvedValue({ rules_auto: false, rules_auto_at: null, version: 2, waiting: 0, fields: [] });
   mocks.progress.mockResolvedValue(progress);
-  for (const fn of [mocks.rulesAuto, mocks.ai, mocks.applyOne, mocks.decide, mocks.review, mocks.reviewDraft, mocks.edit, mocks.end]) fn.mockResolvedValue({});
+  for (const fn of [mocks.rulesAuto, mocks.ai, mocks.applyOne, mocks.decide, mocks.reviewDraft, mocks.edit, mocks.end]) fn.mockResolvedValue({});
+  mocks.review.mockResolvedValue({ done: 1, skipped: 0, why_skipped: {} });
+  mocks.applyMany.mockResolvedValue({ done: 1, skipped: 0 });
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
@@ -44,8 +47,12 @@ const picker = () => <span>picker</span>;
 
 it("shows three steps over one table, with who fixed what", async () => {
   render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
-  expect(await screen.findByText(/30 fixed by rules · 70 ready/)).toBeTruthy();
-  expect(screen.getByText(/12 left for the AI · 200 fixed by the AI/)).toBeTruthy();
+  expect(await screen.findByText(/70 rule fixes ready · 30 applied · rules have looked at everything/)).toBeTruthy();
+  expect(screen.getByText(/12 left for the AI · Off\./)).toBeTruthy();
+  expect(screen.getByText(/200 earlier AI decisions are in force/)).toBeTruthy();
+  // Before and after, whoever fixed it.
+  expect(screen.getByText("Before (as written)")).toBeTruthy();
+  expect(screen.getByText("After (corrected to)")).toBeTruthy();
   expect(screen.getByText(/5 need you · 20 decided by you/)).toBeTruthy();
   expect(screen.getByText(/Used today: 1 batches · 900 tokens/)).toBeTruthy();
   expect(screen.getByText('"COFFFEE"')).toBeTruthy();
@@ -54,12 +61,37 @@ it("shows three steps over one table, with who fixed what", async () => {
   expect(mocks.board).toHaveBeenCalledWith("todo", null, "", 0);
 });
 
-it("step 1 applies all rule fixes; step 2 asks the AI only for what is left", async () => {
+it("rules first: the AI can be asked only once the rule fixes are applied", async () => {
   render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Apply all 70 rule fixes" }));
+  expect((await screen.findByRole("button", { name: "Ask the AI for these 12" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("First apply the 70 rule fixes (step 1).")).toBeTruthy();
+  mocks.board.mockResolvedValue({ ...board, counts: { ...board.counts, rule_ready: 0 } });
+  mocks.rules.mockResolvedValue({ rules_auto: true, rules_auto_at: null, version: 2, waiting: 0, fields: [] });
+  fireEvent.click(screen.getByRole("button", { name: "Apply all 70 rule fixes" }));
   await waitFor(() => expect(mocks.rulesAuto).toHaveBeenCalledWith(true));
+  await waitFor(() => expect((screen.getByRole("button", { name: "Ask the AI for these 12" }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Ask the AI for these 12" }));
   await waitFor(() => expect(mocks.ai).toHaveBeenCalledWith(true));
+});
+
+it("shows an old provider problem only as a note while the AI is off", async () => {
+  mocks.progress.mockResolvedValue({ ...progress, providers: { anthropic: { kind: "credit", until: null } } });
+  render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
+  expect(await screen.findByText(/Last run: Claude has no credit left.*checked again when you ask the AI/)).toBeTruthy();
+});
+
+it("approves many at once: chosen rows, or every row shown", async () => {
+  mocks.keys.mockResolvedValue([{ field: "beverage", input_key: "cofffee", status: "rule_ready", draft_id: null, by: "rule" },
+                                { field: "beverage", input_key: "zzq lassi", status: "check", draft_id: "d1", by: "ai" }]);
+  render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
+  fireEvent.click(await screen.findByLabelText("Choose cofffee"));
+  fireEvent.click(screen.getByLabelText("Choose zzq lassi"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve chosen" }));
+  await waitFor(() => expect(mocks.applyMany).toHaveBeenCalledWith([expect.objectContaining({ input_key: "cofffee" })]));
+  await waitFor(() => expect(mocks.review).toHaveBeenCalledWith(["d1"], true));
+  fireEvent.click(await screen.findByRole("button", { name: "Approve all 75 shown" }));
+  await waitFor(() => expect(mocks.keys).toHaveBeenCalledWith("todo", null, ""));
+  await waitFor(() => expect(mocks.applyMany).toHaveBeenCalledTimes(2));
 });
 
 it("decides in the row: apply a rule fix, approve an AI suggestion, undo a decision", async () => {
