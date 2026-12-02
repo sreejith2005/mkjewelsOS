@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
+import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -13,6 +14,8 @@ import { formatDate } from "./format";
 import { CleanAllWithAi, CustomerStdAiPanel } from "./CustomerStdAiPanel";
 import { CleanUpByRules } from "./CustomerStdRulesPanel";
 import { CustomerStdInbox } from "./CustomerStdInbox";
+import { CustomerNameReview } from "./CustomerNameReview";
+import { hasPermission } from "@jewelos/core";
 
 type Can = CustomerStdOverview["can"];
 
@@ -45,11 +48,13 @@ function noun(field: CustomerStdField): string {
  * first; a person says once what each means and every customer with it (and
  * every future import) follows. What was written is never deleted.
  */
-export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
+export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => void; onOpenClient?: ((code: string) => void) | undefined }) {
   const [overview, setOverview] = useState<CustomerStdOverview | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"inbox" | "fields">("inbox");
+  const [tab, setTab] = useState<"inbox" | "fields" | "names">("inbox");
+  const auth = useOptionalAuth();
+  const canNames = Boolean(auth?.access && hasPermission(auth.access, "customers.review_data"));
   const [round, setRound] = useState(0);
   const reload = useCallback(() => {
     loadCustomerStdOverview().then((value) => { setOverview(value); setField((current) => current ?? value.fields.find((item) => item.policy !== "none")?.key ?? null); })
@@ -78,6 +83,7 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
         <div className="mb-3 flex gap-2" role="tablist">
           <button aria-selected={tab === "inbox"} className={tabClass(tab === "inbox")} onClick={() => setTab("inbox")} role="tab" type="button">Needs you</button>
           <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">By field</button>
+          {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
         </div>
       ) : null}
       {overview && tab === "inbox" ? (
@@ -89,6 +95,7 @@ export function CustomerStandardsView({ onBack }: { onBack: () => void }) {
                   <Button className="px-3" onClick={() => onDecide({ create: { label: titleCase(name) } })} variant="secondary">Add "{titleCase(name)}" as a new value</Button>
                 ) : undefined} />} />
       ) : null}
+      {overview && tab === "names" && canNames ? <CustomerNameReview onOpenClient={onOpenClient} /> : null}
       {overview && tab === "fields" ? (
         <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
           <nav aria-label="Fields" className="space-y-2">
