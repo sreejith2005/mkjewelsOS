@@ -523,6 +523,10 @@ export type CustomerStdRulesField = Readonly<{
   /** Nothing local fits: only these may go to the AI, when a person starts it. */
   ai: number; ai_customers: number;
   examples: readonly Readonly<{ spelling: string; customers: number; method: string | null; means: string | null }>[];
+  /** Migration 0486: the biggest spellings left for the AI (deciding them yourself is free). */
+  ai_examples?: readonly Readonly<{ spelling: string; written: string | null; customers: number }>[];
+  /** Migration 0486: decisions in force, by who made them. */
+  decided?: Readonly<{ rule: number; ai: number; person: number }>;
 }>;
 export type CustomerStdRulesOverview = Readonly<{
   rules_auto: boolean; rules_auto_at: string | null; version: number;

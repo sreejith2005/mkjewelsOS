@@ -13,6 +13,14 @@ const METHOD_TEXT: Record<string, string> = {
   spelling: "close spelling", phrase: "known words", several_values: "several values", other_field: "moved to the right field", blank: "left empty",
 };
 
+/** The biggest spellings left for the AI across every field (0486): deciding them yourself is free. */
+export function stdRulesBiggestLeft(overview: CustomerStdRulesOverview, limit = 3) {
+  return overview.fields
+    .flatMap((field) => (field.ai_examples ?? []).map((example) => ({ field: field.field, label: field.label, ...example })))
+    .sort((a, b) => b.customers - a.customers)
+    .slice(0, limit);
+}
+
 /** Totals over every field: what rules found, what a person decides, what only the AI could do. */
 export function stdRulesTotals(overview: CustomerStdRulesOverview) {
   const sum = (key: "resolved" | "applied" | "review" | "ai" | "resolved_customers" | "applied_customers") =>
@@ -32,7 +40,9 @@ export function stdRulesTotals(overview: CustomerStdRulesOverview) {
  * the server, free; the AI only gets what they cannot do, and only when a person
  * starts it. While "Apply rule matches" is off the box is a preview.
  */
-export function CleanUpByRules({ can, onChanged }: { can: CustomerStdOverview["can"]; onChanged: () => void }) {
+export function CleanUpByRules({ can, onChanged, onOpenField }: {
+  can: CustomerStdOverview["can"]; onChanged: () => void; onOpenField?: ((field: string) => void) | undefined;
+}) {
   const [overview, setOverview] = useState<CustomerStdRulesOverview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,6 +59,7 @@ export function CleanUpByRules({ can, onChanged }: { can: CustomerStdOverview["c
     try { await setCustomerStdRulesAuto(on); await load(); onChanged(); } catch (reason) { setFailure(errorMessage(reason)); } finally { setBusy(false); }
   };
   const t = overview ? stdRulesTotals(overview) : null;
+  const biggest = overview ? stdRulesBiggestLeft(overview) : [];
   return (
     <div className="mb-4 rounded-2xl border border-task-border bg-task-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -72,6 +83,19 @@ export function CleanUpByRules({ can, onChanged }: { can: CustomerStdOverview["c
             {` · ${n(t.review)} need you · ${n(t.ai)} left for the AI`}
             {overview.waiting ? ` · ${n(overview.waiting)} not checked yet` : ""}
           </p>
+          {biggest.length ? (
+            <div className="mt-2">
+              <p className="font-semibold">Decide these yourself first (free, no AI):</p>
+              <ul className="mt-1 space-y-1">
+                {biggest.map((item) => (
+                  <li className="flex flex-wrap items-center gap-2" key={`${item.field}:${item.spelling}`}>
+                    <span>{item.label}: "{item.written ?? item.spelling}" · {n(item.customers)} customers</span>
+                    {onOpenField ? <Button className="min-h-8 px-2 text-xs" onClick={() => onOpenField(item.field)} variant="secondary">Open {item.label}</Button> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <details className="mt-2">
             <summary className="cursor-pointer text-task-text-muted">By field</summary>
             <ul className="mt-2 space-y-2">
@@ -79,6 +103,10 @@ export function CleanUpByRules({ can, onChanged }: { can: CustomerStdOverview["c
                 <li key={field.field}>
                   <span className="font-semibold">{field.label}</span>
                   {`: ${n(field.resolved + field.applied)} by rules · ${n(field.review)} need you · ${n(field.ai)} for the AI`}
+                  {field.decided ? <span className="text-task-text-muted">{` (decisions in force: ${n(field.decided.rule)} by rules, ${n(field.decided.ai)} by the AI, ${n(field.decided.person)} by people)`}</span> : null}
+                  {field.ai_examples?.length ? (
+                    <p className="ml-4 text-task-text-muted">Left for the AI: {field.ai_examples.map((example) => `"${example.written ?? example.spelling}" (${n(example.customers)})`).join(", ")}</p>
+                  ) : null}
                   {field.examples.length ? (
                     <ul className="ml-4 text-task-text-muted">
                       {field.examples.map((example) => (
