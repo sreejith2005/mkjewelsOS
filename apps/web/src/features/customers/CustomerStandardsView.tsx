@@ -77,7 +77,7 @@ export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => 
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
       {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
 
-      {overview ? <CleanUpByRules can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
+      {overview ? <CleanUpByRules can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} onOpenField={(key) => { setField(key); setTab("fields"); }} /> : null}
       {overview ? <CleanAllWithAi can={overview.can} onChanged={() => { reload(); setRound((value) => value + 1); }} /> : null}
       {overview ? (
         <div className="mb-3 flex gap-2" role="tablist">
