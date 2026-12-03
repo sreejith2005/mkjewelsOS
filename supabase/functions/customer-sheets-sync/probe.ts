@@ -9,7 +9,7 @@
 //   * the values themselves only for a dropdown-like column: few distinct
 //     values, each repeated many times, none holding a long digit run. Names,
 //     phones, addresses and remarks never qualify.
-import { CHUNK_ROWS, headerNames, readChunk, type SheetReader } from "./worker.ts";
+import { CHUNK_ROWS, RATE_LIMIT_WAITS_MS, headerNames, readChunk, type SheetReader } from "./worker.ts";
 
 /** A column lists its values only when it has at most this many distinct ones... */
 export const VALUE_LIST_MAX_DISTINCT = 40;
@@ -56,15 +56,33 @@ function top(counts: Map<string, number>, limit: number): Array<[string, number]
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
 }
 
-export interface ProbeOptions { headerRow: number; keyColumns: string[]; deadline: number; now: () => number }
+export interface ProbeOptions {
+  headerRow: number; keyColumns: string[]; deadline: number; now: () => number;
+  /** Waits before a read refused with 429 is tried again, like the import does. Tests pass a stand-in. */
+  sleep?: (ms: number) => Promise<void>;
+}
 
 export async function probeTab(reader: SheetReader, options: ProbeOptions): Promise<ProbeResult> {
   const started = options.now();
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let reads = 0, slowest = 0;
   const timed: SheetReader = {
     async rows(from, to) {
       const begin = options.now();
-      try { return await reader.rows(from, to); } finally {
+      try {
+        // Google refuses reads above its per-minute limit (429), also when the
+        // import is reading at the same time: wait and try again, as the import does.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await reader.rows(from, to);
+          } catch (error) {
+            const wait = RATE_LIMIT_WAITS_MS[attempt];
+            if (!(error instanceof Error) || error.message !== "sheet_read_failed_429" || wait === undefined
+                || options.now() + wait >= options.deadline) throw error;
+            await sleep(wait);
+          }
+        }
+      } finally {
         reads++;
         slowest = Math.max(slowest, options.now() - begin);
       }

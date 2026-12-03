@@ -49,6 +49,26 @@ Deno.test("a repeated phone number is never listed as a value", async () => {
   assertEquals(result.columns[0].values, undefined);
 });
 
+Deno.test("probeTab waits and tries again when Google refuses a read (429)", async () => {
+  const inner = sheet([["PHONE"], ["9820000001"], ["9820000002"]]);
+  let refused = 0;
+  const waits: number[] = [];
+  const reader: SheetReader = { rows(from, to) {
+    if (refused < 2) { refused++; return Promise.reject(new Error("sheet_read_failed_429")); }
+    return inner.rows(from, to);
+  } };
+  const result = await probeTab(reader, { headerRow: 1, keyColumns: [], deadline: 1e9, now: clock(), sleep: (ms) => { waits.push(ms); return Promise.resolve(); } });
+  assertEquals(result.rows_filled, 2);
+  assertEquals(waits, [2_000, 5_000]);
+});
+
+Deno.test("probeTab gives up on 429 after its waits", async () => {
+  const reader: SheetReader = { rows() { return Promise.reject(new Error("sheet_read_failed_429")); } };
+  let message = "";
+  try { await probeTab(reader, { headerRow: 1, keyColumns: [], deadline: 1e9, now: clock(), sleep: () => Promise.resolve() }); } catch (error) { message = (error as Error).message; }
+  assertEquals(message, "sheet_read_failed_429");
+});
+
 Deno.test("probeTab stops early when time runs out and says so", async () => {
   const data = Array.from({ length: 2500 }, (_, i) => [`R${i}`]);
   let t = 0;
