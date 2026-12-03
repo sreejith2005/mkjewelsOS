@@ -17,7 +17,7 @@
 --    one-maintenance-job-at-a-time lock.
 -- 2. Applying fixes and the small recount also stop between steps, not only
 --    at their start, as soon as a request is running.
--- 3. One index on the parts of comma-separated answers (Beverage, categories,
+-- 3. One index on the parts of comma-separated answers holding a comma (Beverage, categories,
 --    Occupation ...): finding the answers of one spelling no longer reads the
 --    whole field, when applying a fix or recounting a spelling (0492 covered
 --    single-value fields only).
@@ -34,7 +34,15 @@ language sql immutable parallel safe set search_path = '' as $$
     select customer.std_key(p) as k from unnest(string_to_array(p_value, ',')) p
     union all select customer.std_key(p_value)) x where k is not null);
 $$;
-create index client_field_values_part_keys_idx on customer.client_field_values using gin (customer.std_part_keys(field_key, value));
+-- Only answers holding a comma: an answer without one is found by the existing
+-- index on (field_key, std_key(value)). The first push of this file (owner,
+-- 2026-12-03) indexed every answer and ran past the push's time limit; it
+-- rolled back, nothing was applied. This index reads the table once too, so
+-- the push may take a few minutes and briefly holds back new answers.
+set local statement_timeout = '15min';
+set local lock_timeout = '30s';
+create index client_field_values_part_keys_idx on customer.client_field_values using gin (customer.std_part_keys(field_key, value))
+  where value like '%,%';
 
 create function customer._patch_0493(p_function regprocedure, p_old text, p_new text, p_expected integer)
 returns void language plpgsql as $$
@@ -53,12 +61,15 @@ select customer._patch_0493('customer.run_std_job_batch(uuid,integer)'::regproce
   $o$       where v.field_key = j.field_key
          and exists (select 1 from unnest(string_to_array(v.value, ',')) p where customer.std_key(p) = j.input_key)$o$,
   $n$       where v.field_key = j.field_key
-         and customer.std_part_keys(v.field_key, v.value) @> array[j.field_key || ':' || j.input_key]
+         and (customer.std_key(v.value) = j.input_key
+              or (v.value like '%,%' and customer.std_part_keys(v.field_key, v.value) @> array[j.field_key || ':' || j.input_key]))
          and exists (select 1 from unnest(string_to_array(v.value, ',')) p where customer.std_key(p) = j.input_key)$n$, 1);
 -- ... and when recounting one of its spellings.
 select customer._patch_0493('customer.recount_std_value(text,text)'::regprocedure,
   $o$     where v.field_key = p_field and customer.std_key(coalesce(i.part, v.value)) = p_key;$o$,
-  $n$     where v.field_key = p_field and customer.std_part_keys(v.field_key, v.value) @> array[p_field || ':' || p_key]
+  $n$     where v.field_key = p_field
+       and (customer.std_key(v.value) = p_key
+            or (v.value like '%,%' and customer.std_part_keys(v.field_key, v.value) @> array[p_field || ':' || p_key]))
        and customer.std_key(coalesce(i.part, v.value)) = p_key;$n$, 1);
 
 -- 1. Every step checks whether people are using the app.
