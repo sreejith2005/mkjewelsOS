@@ -9535,6 +9535,7 @@ export type Database = {
           id: string
           preferences: Json
           record_version: number
+          task_pinned_assignee_id: string | null
           tenant_id: string
           updated_at: string
           updated_by: string | null
@@ -9545,6 +9546,7 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          task_pinned_assignee_id?: string | null
           tenant_id: string
           updated_at?: string
           updated_by?: string | null
@@ -9555,12 +9557,41 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          task_pinned_assignee_id?: string | null
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
           user_profile_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "user_preferences_task_pinned_assignee_id_fkey"
+            columns: ["task_pinned_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "leave_handover_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_preferences_task_pinned_assignee_id_fkey"
+            columns: ["task_pinned_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "leave_summary_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_preferences_task_pinned_assignee_id_fkey"
+            columns: ["task_pinned_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_preferences_task_pinned_assignee_id_fkey"
+            columns: ["task_pinned_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "user_preferences_tenant_id_fkey"
             columns: ["tenant_id"]
@@ -12195,6 +12226,13 @@ export type Database = {
         Returns: Json
       }
       get_section_availability: { Args: never; Returns: Json }
+      get_task_assignee_preferences: {
+        Args: never
+        Returns: {
+          is_director: boolean
+          pinned_user_id: string
+        }[]
+      }
       get_task_attachment_path: {
         Args: { p_attachment_id: string }
         Returns: string
@@ -13198,6 +13236,10 @@ export type Database = {
           p_section_availability: Json
         }
         Returns: Json
+      }
+      save_task_assignee_pin: {
+        Args: { p_user_id?: string }
+        Returns: undefined
       }
       save_task_import_identity_alias_with_audit: {
         Args: { p_source_label: string; p_user_profile_id: string }

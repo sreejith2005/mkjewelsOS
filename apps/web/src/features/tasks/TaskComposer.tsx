@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CalendarDays, Check, ChevronDown, FileText, Flag, Paperclip, Plus, Rocket, Users, UserRoundCheck, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronDown, FileText, Flag, Paperclip, Pin, Plus, Rocket, Users, UserRoundCheck, X } from "lucide-react";
+import { loadTaskAssigneePreferences, saveTaskAssigneePin } from "@jewelos/data/tasks/assigneePreferences";
 import { AS_NEEDED_TRIGGER_SUGGESTIONS, SCHEDULE_PRESETS, buildManualTaskCreateRequests, buildScheduledTaskPayload, canShareManualTask, kolkataDateKey, taskPriorityChoices, validateScheduledTaskDraft, voiceDraftGapMessage, voiceDraftGaps, type Enums, type Json, type ManualTaskAssignmentMode, type ManualTaskCreateRequest, type ScheduledTaskDraft, type VoiceDeadline, type VoiceDraftGap } from "@jewelos/core";
 import type { UserProfile } from "@/types";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -91,6 +92,9 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
   const [otherStorePeople, setOtherStorePeople] = useState<readonly OtherStorePerson[]>([]);
   const [otherStoreOpen, setOtherStoreOpen] = useState(false);
   const [allDepartments, setAllDepartments] = useState(false);
+  const [assigneePreferences, setAssigneePreferences] = useState<{ isDirector: boolean; pinnedUserId: string | null } | null>(null);
+  const [savingPin, setSavingPin] = useState(false);
+  const pinWritePending = useRef(false);
   const [assignmentMode, setAssignmentMode] = useState<ManualTaskAssignmentMode>("separate");
   const [watchers, setWatchers] = useState<string[]>([]);
   const [formTemplateId, setFormTemplateId] = useState("");
@@ -132,6 +136,52 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
   const priorityOptions = useMemo(() => taskPriorityChoices(data.priorities), [data.priorities]);
   // The assignment RPC resolves effective authority, overrides and scope.
   const eligiblePeople = useMemo(() => data.users.filter(user => user.id && user.tenant_id === profile.tenant_id), [data.users, profile.tenant_id]);
+  const isDirector = assigneePreferences?.isDirector === true;
+  const pinnedId = isDirector ? assigneePreferences.pinnedUserId : null;
+  const assignmentPeople = useMemo(() => eligiblePeople.flatMap((person) => {
+    if (!person.id) return [];
+    const visible = isDirector
+      ? person.working_status === "active" && (person.branch_id === profile.branch_id || person.id === pinnedId)
+      : allDepartments || person.department_id === profile.department_id;
+    return visible ? [{ ...person, id: person.id }] : [];
+  }), [allDepartments, eligiblePeople, isDirector, pinnedId, profile.branch_id, profile.department_id]);
+
+  useEffect(() => {
+    let active = true;
+    if (profile.id) {
+      void loadTaskAssigneePreferences().then((preferences) => {
+        if (active) setAssigneePreferences(preferences);
+      }).catch(() => {
+        // Keep the existing task picker available when preference loading fails.
+      });
+    }
+    return () => { active = false; };
+  }, [profile.id]);
+
+  const toggleAssigneePin = async (id: string) => {
+    if (!isDirector || pinWritePending.current) return;
+    const nextPin = pinnedId === id ? null : id;
+    pinWritePending.current = true;
+    setSavingPin(true);
+    try {
+      await saveTaskAssigneePin(nextPin);
+      setAssigneePreferences({ isDirector: true, pinnedUserId: nextPin });
+    } catch {
+      toast.error("Couldn't save the pinned user. Try again.");
+    } finally {
+      pinWritePending.current = false;
+      setSavingPin(false);
+    }
+  };
+
+  const pinButton = (id: string, name: string) => {
+    const pinned = id === pinnedId;
+    const label = `${pinned ? "Unpin" : "Pin"} ${name}`;
+    return <Button aria-label={label} className={cn("size-11 shrink-0 p-0", pinned && "bg-task-accent-soft text-task-text")} disabled={savingPin}
+      onClick={() => void toggleAssigneePin(id)} title={label} type="button" variant="ghost">
+      <Pin aria-hidden="true" className={cn("size-4", pinned && "fill-current")} />
+    </Button>;
+  };
   const priorityLabel = priorityOptions.find((option) => option.value === priority)?.label ?? priority;
   const pickablePeople = useMemo<readonly OtherStorePerson[]>(() => [
     ...eligiblePeople.flatMap((person) => person.id ? [{ id: person.id, employee_name: person.employee_name, branch_id: person.branch_id, department_id: person.department_id, storeName: null }] : []),
@@ -326,13 +376,16 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
   const assignmentChoice = (mode: ManualTaskAssignmentMode, label: string, hint: string, disabled = false) => <label className={cn("flex min-h-11 items-start gap-3 rounded-lg border px-3 py-2 text-sm", effectiveAssignmentMode === mode ? "border-task-accent bg-task-accent-soft" : "border-task-border bg-task-bg", disabled && "opacity-60")}><input checked={effectiveAssignmentMode === mode} className="mt-0.5 size-4 accent-task-accent" disabled={disabled} name="task-assignment-mode" onChange={() => setAssignmentMode(mode)} type="radio" /><span className="min-w-0"><span className="block font-medium text-task-text">{label}</span><span className="block text-xs text-task-text-muted">{hint}</span></span></label>;
   const usersPanel = <div className="space-y-3">
     {selectedDoers.length ? <div aria-label="Selected users" className="flex flex-wrap gap-2">{selectedDoers.map((person) => <button aria-label={`Remove ${person.employee_name ?? "user"}`} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-task-border bg-task-bg px-3 text-sm" key={person.id} onClick={() => updateDoers(doers.filter((id) => id !== person.id))} type="button"><span className="break-words">{person.employee_name}{person.storeName ? <span className="text-task-text-muted"> · {person.storeName}</span> : null}</span><X className="size-4 shrink-0" /></button>)}</div> : null}
-    <AssigneePicker branchNames={branchNames} departmentNames={departmentNames} label="Assign users" multiple onChange={updateDoers} people={eligiblePeople.filter((person) => allDepartments || person.department_id === profile.department_id).flatMap((person) => person.id ? [{ ...person, id: person.id }] : [])} selectedIds={doers} />
-    <div className="grid grid-cols-2 gap-2">
-      <Button aria-pressed={allDepartments} className="min-h-11 min-w-0 px-2" onClick={() => setAllDepartments((current) => !current)} type="button" variant="secondary">{allDepartments ? "My department" : "Someone outside my department"}</Button>
-      <Button className="min-h-11 min-w-0 px-2" onClick={() => setOtherStoreOpen((current) => !current)} type="button" variant="secondary">Someone at another store</Button>
+    <AssigneePicker branchNames={branchNames} departmentNames={departmentNames} label="Assign users" multiple onChange={updateDoers}
+      people={assignmentPeople} pinnedId={pinnedId} renderPersonAction={isDirector ? (person) => pinButton(person.id, person.employee_name ?? "Unnamed user") : undefined}
+      selectedIds={doers} />
+    <div className={cn("grid gap-2", !isDirector && "grid-cols-2")}>
+      {!isDirector ? <Button aria-pressed={allDepartments} className="min-h-11 min-w-0 px-2" onClick={() => setAllDepartments((current) => !current)} type="button" variant="secondary">{allDepartments ? "My department" : "Someone outside my department"}</Button> : null}
+      <Button aria-expanded={otherStoreOpen} className="min-h-11 min-w-0 px-2" onClick={() => setOtherStoreOpen((current) => !current)} type="button" variant="secondary">Someone at another store</Button>
     </div>
     {otherStoreOpen ? <div className="space-y-2" data-testid="task-other-store">
-      <CrossLocationEmployeePicker context={{ kind: "task" }} onChange={() => undefined} onPick={addOtherStorePerson} value="" />
+      <CrossLocationEmployeePicker context={{ kind: "task" }} onChange={() => undefined} onPick={addOtherStorePerson}
+        renderRecipientAction={isDirector ? (person) => pinButton(person.id, person.name) : undefined} value="" />
       <p className="text-xs text-task-text-muted">Franchise, then store, then employee. They get this task only, not your store&apos;s other work.</p>
     </div> : null}
     {scheduling && doers.length > 1 ? <p className="text-xs text-task-text-muted" data-testid="schedule-separate-note">Each selected user gets their own {scheduleType === "as_needed" ? "duty" : "schedule"}. A shared schedule is not available: a schedule has one owner.</p> : null}

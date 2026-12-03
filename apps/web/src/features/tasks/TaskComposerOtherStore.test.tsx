@@ -8,6 +8,8 @@ import { TaskComposer } from "./TaskComposer";
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 const api = vi.hoisted(() => ({ loadAssignmentLocations: vi.fn(), searchAssignmentRecipients: vi.fn() }));
 vi.mock("@jewelos/data/users/franchise", () => api);
+const pins = vi.hoisted(() => ({ loadTaskAssigneePreferences: vi.fn(), saveTaskAssigneePin: vi.fn() }));
+vi.mock("@jewelos/data/tasks/assigneePreferences", () => pins);
 
 const data = {
   branches: [{ id: "bandra", name: "Bandra" }],
@@ -37,6 +39,7 @@ function renderComposer(overrides: Partial<Parameters<typeof TaskComposer>[0]> =
 describe("TaskComposer: someone at another store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pins.loadTaskAssigneePreferences.mockResolvedValue({ isDirector: false, pinnedUserId: null });
     api.loadAssignmentLocations.mockResolvedValue(locations);
     api.searchAssignmentRecipients.mockImplementation(async (_context: unknown, storeId: string) => ({
       rows: storeId === "andheri"
@@ -47,11 +50,41 @@ describe("TaskComposer: someone at another store", () => {
   });
   afterEach(cleanup);
 
-  it("offers both assignment actions to every task author", () => {
+  it("offers both assignment actions to a non-director", () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Users/i }));
     expect(screen.getByRole("button", { name: "Someone at another store" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Someone outside my department" })).toBeTruthy();
+  });
+
+  it("opens the director's whole store and saves a personal pin without selecting the user", async () => {
+    const author = data.users[0]!;
+    let resolvePreferences!: (value: { isDirector: boolean; pinnedUserId: string | null }) => void;
+    pins.loadTaskAssigneePreferences.mockImplementationOnce(() => new Promise((resolve) => { resolvePreferences = resolve; }));
+    pins.saveTaskAssigneePin.mockResolvedValue(undefined);
+    const users = [
+      author,
+      { ...author, id: "ea", employee_name: "Zara Assistant", department_id: "director-office" },
+      { ...author, id: "inactive-ea", employee_name: "Former Assistant", working_status: "inactive" as const },
+      { ...author, id: "remote", employee_name: "Remote Employee", branch_id: "andheri" },
+    ];
+    renderComposer({ data: { ...data, users } });
+    fireEvent.click(screen.getByRole("button", { name: /Users/i }));
+    expect(screen.getByRole("checkbox", { name: "Author" })).toBeTruthy();
+    resolvePreferences({ isDirector: true, pinnedUserId: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Pin Zara Assistant" }));
+    await screen.findByRole("button", { name: "Unpin Zara Assistant" });
+    expect(pins.saveTaskAssigneePin).toHaveBeenCalledWith("ea");
+    const choices = screen.getAllByRole<HTMLInputElement>("checkbox");
+    expect(choices[0]?.getAttribute("aria-label")).toBe("Zara Assistant");
+    expect(choices[0]?.checked).toBe(false);
+    expect(screen.queryByRole("checkbox", { name: "Former Assistant" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Remote Employee" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Someone outside my department" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Someone at another store" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Unpin Zara Assistant" }));
+    await screen.findByRole("button", { name: "Pin Zara Assistant" });
+    expect(pins.saveTaskAssigneePin).toHaveBeenLastCalledWith(null);
   });
 
   it("starts with the department and expands to all users regardless of hierarchy", () => {

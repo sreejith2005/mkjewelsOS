@@ -31,5 +31,5 @@ export function GlobalVoiceTaskComposer({ onClose, onReady, profile }: {
   }, [onClose, onReady]);
 
   if (!references) return null;
-  return <TaskComposer canUseVoice data={references} onClose={onClose} onCreated={onClose} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} />;
+  return <TaskComposer key={profile.id} canUseVoice data={references} onClose={onClose} onCreated={onClose} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} />;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import {
   type AssignmentLocations,
@@ -19,6 +19,7 @@ type Props = Readonly<{
   onChange: (userId: string) => void;
   /** Called with the chosen person's name, store and department (task assignment needs them). */
   onPick?: ((recipient: AssignmentRecipient) => void) | undefined;
+  renderRecipientAction?: ((recipient: AssignmentRecipient) => ReactNode) | undefined;
   disabled?: boolean | undefined;
   labelledBy?: string | undefined;
   describedBy?: string | undefined;
@@ -33,7 +34,7 @@ type Props = Readonly<{
  * directory. The answer is only the employee's id, as for any Users question;
  * the server re-checks it against the saved question setting on submit.
  */
-export function CrossLocationEmployeePicker({ context, value, onChange, onPick, disabled = false, labelledBy, describedBy, registerRef, knownNames = [] }: Props) {
+export function CrossLocationEmployeePicker({ context, value, onChange, onPick, renderRecipientAction, disabled = false, labelledBy, describedBy, registerRef, knownNames = [] }: Props) {
   const uid = useId();
   const [locations, setLocations] = useState<AssignmentLocations | null>(null);
   const [locationKey, setLocationKey] = useState("");
@@ -137,12 +138,13 @@ export function CrossLocationEmployeePicker({ context, value, onChange, onPick, 
           <input aria-controls={listId} className="field pl-9" disabled={disabled} maxLength={80} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name" type="search" value={search} />
         </label>
         <ul aria-busy={loading} aria-label="Employees" className="divide-y divide-task-border overflow-hidden rounded-xl border border-task-border" id={listId}>
-          {rows.map((person) => <li key={person.id}>
-            <button aria-pressed={person.id === value} className={cn("flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-task-surface focus-visible:bg-task-surface", person.id === value && "bg-task-surface")} disabled={disabled}
+          {rows.map((person) => <li className="flex items-center" key={person.id}>
+            <button aria-pressed={person.id === value} className={cn("flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-task-surface focus-visible:bg-task-surface", person.id === value && "bg-task-surface")} disabled={disabled}
               onClick={() => { setPicked(person); onChange(person.id); onPick?.(person); setChanging(false); }} type="button">
               <span className="min-w-0"><span className="block truncate font-medium text-task-text">{person.name}</span>{person.designation ? <span className="block text-xs text-task-text-muted">{person.designation}</span> : null}</span>
               <span className="shrink-0 text-xs text-task-text-muted">{person.storeName}</span>
             </button>
+            {renderRecipientAction?.(person)}
           </li>)}
           {!loading && rows.length === 0 ? <li className="px-3 py-3 text-sm text-task-text-muted">{search ? "No employee matches this search." : "No eligible employees in this store."}</li> : null}
           {loading ? <li className="px-3 py-3 text-sm text-task-text-muted">Loading…</li> : null}
