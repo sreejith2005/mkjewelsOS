@@ -41,12 +41,12 @@ select is((select jsonb_object_agg(s, customer_ingest_apply(s, 100) - 'pending')
 
 select is((select client_id from customer.ingest_rows where source = 'master_no_number' and row_key = 'M300001'), pg_temp.client('9820030001'),
   'a row with no number finds its person by CLIENT ID');
-select is((select segment || '|' || coalesce(city, '-') from customer.clients where id = pg_temp.client('9820030001')), 'buyer|Pune',
-  'it adds what the main tab lacks: bought, and the city');
+select is((select segment || '|' || coalesce(city, '-') from customer.clients where id = pg_temp.client('9820030001')), 'lead|Pune',
+  'it adds what the main tab lacks: the city (bought is a mark (0501: only the billing data makes a buyer; this mark is shown, second))');
 select ok((select client_id from customer.ingest_rows where source = 'master_no_number' and row_key = 'M300002') is not null
   and (select client_id from customer.ingest_rows where source = 'master_no_number' and row_key = 'M300002') <> pg_temp.client('9820030001'),
   'an unknown CLIENT ID without a number is a customer of its own');
-select is((select segment from customer.clients where id = pg_temp.client('9820030004')), 'buyer', 'Bangalore buyers are clients');
+select is((select segment from customer.clients where id = pg_temp.client('9820030004')), 'lead', 'Bangalore buyers are a mark (0501: only the billing data makes a buyer; this mark is shown, second)');
 select is((select primary_name from customer.clients where id = pg_temp.client('9820030003')), null, 'NO NAME rows keep no invented name');
 
 select is((select string_agg(name, ',' order by name) from customer.client_names where client_id = pg_temp.client('9820030001')),

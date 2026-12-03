@@ -35,7 +35,7 @@ select is(customer_ingest_apply('customer_data', 100) - 'pending', '{"applied": 
 select customer_ingest_apply('customer_data_abroad', 100);
 
 select is((select segment || '|' || email || '|' || dob::text || '|' || address from customer.clients where id = pg_temp.client('9820026001')),
-  'buyer|asha@example.com|1990-04-12|Juhu', 'STATUS Bought makes a client; an email in STATE is the email');
+  'lead|asha@example.com|1990-04-12|Juhu', 'STATUS Bought is a mark (0501: only the billing data makes a buyer; this mark is shown, second); an email in STATE is the email');
 select is((select count(*)::int from customer.ingest_rows r join customer.clients c on c.id = r.client_id where r.source = 'customer_data' and c.primary_name = 'Bina'), 2,
   'two identical rows without a number are kept');
 select is((select count(distinct client_id)::int from customer.ingest_rows where source = 'customer_data' and row_key in ('row:4', 'row:5')), 1,

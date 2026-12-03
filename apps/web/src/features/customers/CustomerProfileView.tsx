@@ -32,7 +32,8 @@ const CARDS: readonly CardSpec[] = [
     { key: "client_category", label: "Ticket size" }, { key: "store", label: "Store" }, { key: "salesperson", label: "Salesperson" },
     { key: "acquisition_source", label: "How they found us" }, { key: "lead_source", label: "How they came (as written)" },
     { key: "first_interaction_source", label: "First contact through" }, { key: "buyer_status", label: "Buyer status (as written)" },
-    { key: "first_purchase_date", label: "First purchase" }, { key: "recent_purchase_date", label: "Latest purchase" },
+    // As a sheet wrote them; the purchases themselves come from the billing data (migration 0501).
+    { key: "first_purchase_date", label: "First purchase (as written)" }, { key: "recent_purchase_date", label: "Latest purchase (as written)" },
     { key: "last_interaction_date", label: "Last interaction (as written)" },
     { key: "client_bought_any_product", label: "Bought any product" }, { key: "not_bought_reasons", label: "Why not bought" },
   ] },
@@ -253,6 +254,7 @@ export function CustomerProfileView({ clientCode, onBack, onOpenClient, onOpenIn
   const name = text("primary_name") ?? "Unnamed customer";
   const primaryPhone = data.phones.find((item) => item.kind === "primary")?.phone ?? null;
   const otherPhones = data.phones.filter((item) => item.kind !== "primary");
+  const buyerMarks = Array.isArray(client.buyer_marks) ? client.buyer_marks.filter((item): item is string => typeof item === "string") : [];
   const otherNames = data.names.filter((item) => item.name !== text("primary_name"));
   const family = data.family?.members.filter((member) => member.client_id !== client.id) ?? [];
   const listed = new Set([...CARDS.flatMap((card) => card.fields.map((field) => field.key)), ...CONTACT_KEYS]);
@@ -283,8 +285,10 @@ export function CustomerProfileView({ clientCode, onBack, onOpenClient, onOpenIn
         <dl>
           <InfoRow empty={!text("first_seen_at")} label="First seen">{formatDate(text("first_seen_at"))}</InfoRow>
           <InfoRow empty={!firstSourceLabel} label="First source">{firstSourceLabel}</InfoRow>
-          <InfoRow empty={!text("first_purchase_at")} label="First purchase">{formatDate(text("first_purchase_at"))}</InfoRow>
-          <InfoRow empty={!text("last_purchase_at")} label="Last purchase">{formatDate(text("last_purchase_at"))}</InfoRow>
+          {/* A buyer is someone in the billing data; other marks are shown, second (owner 2026-12-03, migration 0501). */}
+          <InfoRow empty={!text("first_purchase_at")} label="First purchase (billing)">{formatDate(text("first_purchase_at"))}</InfoRow>
+          <InfoRow empty={!text("last_purchase_at")} label="Last purchase (billing)">{formatDate(text("last_purchase_at"))}</InfoRow>
+          {buyerMarks.length ? <InfoRow label="Marked as buyer in">{buyerMarks.join(", ")}</InfoRow> : null}
           <InfoRow label="Contacts">{`${count("interaction_count")} (${count("successful_interaction_count")} reached)`}</InfoRow>
           <InfoRow empty={!stage} label="Stage">{stage ? CUSTOMER_STAGE_LABELS[stage] : null}</InfoRow>
         </dl>

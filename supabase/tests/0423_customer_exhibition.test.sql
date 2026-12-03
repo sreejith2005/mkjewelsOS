@@ -28,7 +28,7 @@ select is((select outcome || '|' || result from customer.interactions i join cus
 select is((select string_agg(phone || ':' || kind, ',' order by kind desc) from customer.client_phones where client_id = pg_temp.client('9820023001')),
   '919820023001:primary,919820023002:other', 'PHONE 2 is kept as another number of the same visitor');
 select is((select marital_status || '|' || pincode || '|' || lifecycle_stage || '|' || segment from customer.clients where id = pg_temp.client('9820023001')),
-  'MARRIED|416001|visited|buyer', 'profile answers; an exhibition visit is a visit; BOUGHT makes a buyer');
+  'MARRIED|416001|visited|lead', 'profile answers; an exhibition visit is a visit; BOUGHT is a mark (0501: only the billing data makes a buyer; this mark is shown, second)');
 select is((select referred_by_client_id from customer.clients where id = pg_temp.client('9820023010')), pg_temp.client('9820023001'),
   'a reference the visitor gave is referred by them');
 select is((select source_rank from customer.sources where source = 'exhibition'), 3, 'exhibition answers rank 3');

@@ -25,6 +25,8 @@ const TAGS: Record<string, Omit<CustomerTag, "key">> = {
   referred: { label: "Referred", tone: "neutral" },
   // Two records share a name and appeared together on one sheet row (migration 0436).
   possible_duplicate: { label: "Possibly same person", tone: "warning" },
+  // A lead some sheet or JewelOS marked a buyer; only the billing data decides (owner, 2026-12-03; migration 0501).
+  marked_buyer: { label: "Marked buyer elsewhere", tone: "gold" },
 };
 
 /**

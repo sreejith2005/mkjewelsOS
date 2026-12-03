@@ -24,7 +24,7 @@ create function pg_temp.soft(p_phone text, p_status text, p_type text, p_first t
 select customer_ingest_store('master_buyer_list', jsonb_build_array(
   jsonb_build_object('row_key', '9820050002', 'sheet_row', 2, 'payload', '{"CONTACT NUMBER": "9820050002", "CLIENT NAME": "Ravi", "TYPE OF CLIENT": "GOLD"}'::jsonb)), '{"next_row": 3}');
 select customer_ingest_apply('master_buyer_list', 100);
-select is((pg_temp.client('9820050002')).segment, 'buyer', 'another tab made Ravi a buyer');
+select is((pg_temp.client('9820050002')).segment, 'lead', 'another tab''s mark does not make Ravi a buyer (0501: billing data only)');
 
 select customer_ingest_store('master_buyer_soft', jsonb_build_array(
   pg_temp.soft('9820050001', 'BUYER', 'SILVER', '05-Jan-2024', '18-Sep-2026'),
@@ -32,9 +32,9 @@ select customer_ingest_store('master_buyer_soft', jsonb_build_array(
   pg_temp.soft('9820050003', 'NON BUYER', 'LEAD', null, null)), '{"next_row": 5}');
 select is(customer_ingest_apply('master_buyer_soft', 100) - 'pending', '{"applied": 3, "rejected": 0}'::jsonb, 'every row applies');
 
-select is((pg_temp.client('9820050001')).segment, 'buyer', 'BUYER is a buyer');
-select is(((pg_temp.client('9820050001')).first_purchase_at at time zone 'UTC')::date, '2024-01-05'::date, '... with the first purchase date');
-select is(((pg_temp.client('9820050001')).last_purchase_at at time zone 'UTC')::date, '2026-09-18'::date, '... and the latest');
+select is((pg_temp.client('9820050001')).segment, 'lead', 'BUYER is a mark, not a buyer (0501: billing data only)');
+select is(customer.current_answer((pg_temp.client('9820050001')).id, 'first_purchase_date'), '2024-01-05', '... the first purchase date stays as written');
+select ok((pg_temp.client('9820050001')).buyer_marks @> array['BUYER / NON BUYER SOFT'], '... and the mark is shown');
 select is(customer.current_answer((pg_temp.client('9820050001')).id, 'client_category'), 'SILVER', 'TYPE OF CLIENT is the ticket size');
 select is((pg_temp.client('9820050002')).segment, 'lead', 'the tab''s NON BUYER wins over another tab''s mark');
 select is((select count(*) from customer.client_field_values where client_id = (pg_temp.client('9820050003')).id and field_key = 'client_category'), 0::bigint,
