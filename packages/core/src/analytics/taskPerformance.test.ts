@@ -121,3 +121,51 @@ describe("response validation", () => {
     expect(() => parsePerformancePayload({ version: 1, generatedAt: "x", timezone: "Asia/Kolkata", from: "a", to: "b", granularity: "day", summary: { assigned: 1 } })).toThrow();
   });
 });
+
+describe("EM report rates", () => {
+  // The reference EM sheet: 3,916 completed = 691 on time + 2,785 late + 440 without timing.
+  const reference = { assigned: 5000, on_time: 691, late: 2785, completed_untimed: 440, pending: 600, in_progress: 200, overdue: 284 };
+
+  it("splits completed work into on time, delayed and unknown timing over one denominator", async () => {
+    const { emRates } = await import("./taskPerformance");
+    const rates = emRates(reference);
+    expect(rates.onTimePct).toBeCloseTo(17.645, 2);
+    expect(rates.delayedRatePct).toBeCloseTo(71.118, 2);
+    expect(rates.unknownTimingPct).toBeCloseTo(11.236, 2);
+    expect((rates.onTimePct ?? 0) + (rates.delayedRatePct ?? 0) + (rates.unknownTimingPct ?? 0)).toBeCloseTo(100, 10);
+    expect(rates.delayedRateDisplay).toBeCloseTo(-71.118, 2);
+  });
+
+  it("uses total work for completion and Task Not Done %", async () => {
+    const { emRates } = await import("./taskPerformance");
+    const rates = emRates(reference);
+    expect(rates.completionPct).toBeCloseTo(78.32, 10);
+    expect(rates.pendingPct).toBeCloseTo(21.68, 10);
+    expect(rates.taskNotDonePct).toBeCloseTo(-21.68, 10);
+  });
+
+  it("keeps the Task Control score contract separate when timing is unknown", async () => {
+    const { emRates, performanceScores } = await import("./taskPerformance");
+    const row = { assigned: 10, on_time: 5, late: 2, completed_untimed: 3, pending: 0, in_progress: 0, overdue: 0 };
+    expect(performanceScores(row).delayedScore).toBe(-50); // on time ÷ completed × 100 − 100
+    expect(emRates(row).delayedRateDisplay).toBe(-20); // −(late ÷ completed × 100)
+  });
+
+  it("reports no data instead of 0 % or NaN for empty denominators", async () => {
+    const { emRates, formatEmRate } = await import("./taskPerformance");
+    const rates = emRates({ assigned: 0, on_time: 0, late: 0, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 });
+    expect(Object.values(rates).every((v) => v === null)).toBe(true);
+    expect(formatEmRate(rates.onTimePct)).toBe("No data");
+    const onlyOpen = emRates({ assigned: 3, on_time: 0, late: 0, completed_untimed: 0, pending: 3, in_progress: 0, overdue: 0 });
+    expect(onlyOpen.taskNotDonePct).toBe(-100);
+    expect(onlyOpen.onTimePct).toBeNull();
+    expect(emRates({ assigned: 2, on_time: 2, late: 0, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 }).taskNotDonePct).toBe(0);
+  });
+
+  it("computes company rates from summed counts, not averaged percentages", async () => {
+    const { emRates, sumPerformance } = await import("./taskPerformance");
+    const a = { assigned: 1, on_time: 1, late: 0, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 };
+    const b = { assigned: 9, on_time: 0, late: 9, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 };
+    expect(emRates(sumPerformance([a, b])).onTimePct).toBe(10); // not (100 + 0) / 2
+  });
+});

@@ -9,6 +9,7 @@ import { FmsWorkContext } from "@/features/fms/FmsWorkContext";
 import { TaskChecklist } from "./TaskChecklist";
 import { TaskDetails } from "./TaskDetails";
 import { TaskRemarks } from "./TaskRemarks";
+import { TaskSupervision } from "./TaskSupervision";
 
 export type TaskCardAction =
   | { kind: "review"; decision: "verified" | "rejected"; note: string }
@@ -206,6 +207,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
       {fmsFormAction && !blocked ? <Button disabled={busy || !task.form_template_id} onClick={() => void act({ kind: "fill_fms_form" })} type="button"><CheckCircle2 />Complete FMS form</Button> : fmsStageAction && !blocked ? <Button disabled={busy} onClick={() => void act({ kind: "open_fms_stage" })} type="button"><CheckCircle2 />Open FMS workflow</Button> : formOnlyAction && !readOnly && !blocked ? <Button disabled={busy || !task.form_template_id || checklistPending} onClick={() => void act({ kind: "fill_form" })} type="button"><CheckCircle2 />Complete form</Button> : null}
       {task.task_type === "fms" ? task.fms_instance_id && task.fms_instance_stage_id ? <FmsWorkContext instanceId={task.fms_instance_id} instanceStageId={task.fms_instance_stage_id} /> : <Notice tone="task">Complete the initial form to start this workflow.</Notice> : <TaskDetails task={taskInput} />}
       {task.task_type !== "fms" && task.id ? <TaskRemarks canComment={task.isWatchedByViewer} taskId={task.id} /> : null}
+      {task.task_type !== "fms" && task.id ? <TaskSupervision work={{ taskId: task.id }} /> : task.fms_instance_stage_id ? <TaskSupervision work={{ stageId: task.fms_instance_stage_id }} /> : null}
       {!formOnlyAction && capability.canUseElevatedActions && task.task_type === "delegation" && !completed && !blocked ? <form className="grid gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); void act({ kind: "revise", datetime: new Date(revision).toISOString(), reason: revisionReason }); }}><Field label="Revised date"><input className="task-field" onChange={(event) => setRevision(event.target.value)} required type="datetime-local" value={revision} /></Field><Field label="Reason"><input className="task-field" onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} /></Field><Button className="self-end bg-task-accent text-task-text hover:bg-task-accent/90" disabled={busy} type="submit">Revise</Button></form> : null}
       {management}
     </section> : null}

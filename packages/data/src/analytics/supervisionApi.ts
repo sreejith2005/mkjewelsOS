@@ -1,0 +1,46 @@
+import { getSupabase } from "@jewelos/api-client/client";
+import {
+  parseSupervisionOptions,
+  parseSupervisionPayload,
+  parseSupervisionRecordPage,
+  supervisionContext,
+  type SupervisionFilter,
+  type SupervisionOptions,
+  type SupervisionPayload,
+  type SupervisionRecordPage,
+  type SupervisionSelector,
+} from "@jewelos/core/analytics/supervision";
+
+/**
+ * Process Coordinator supervision reads (migration 0497). Aggregate first; records load only
+ * when a count is opened. Each call takes an AbortSignal so a superseded filter is cancelled.
+ */
+
+export async function fetchSupervision(filter: SupervisionFilter, signal?: AbortSignal): Promise<SupervisionPayload> {
+  const request = getSupabase().rpc("get_supervision_dashboard_v1", { p_context: supervisionContext(filter) });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseSupervisionPayload(data);
+}
+
+export async function fetchSupervisionRecords(
+  query: { filter: SupervisionFilter; selector: SupervisionSelector; offset?: number | undefined; limit?: number | undefined },
+  signal?: AbortSignal,
+): Promise<SupervisionRecordPage> {
+  const request = getSupabase().rpc("get_supervision_records_v1", {
+    p_context: supervisionContext(query.filter),
+    p_bucket: query.selector,
+    p_offset: query.offset ?? 0,
+    p_limit: query.limit ?? 25,
+  });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseSupervisionRecordPage(data);
+}
+
+export async function fetchSupervisionOptions(signal?: AbortSignal): Promise<SupervisionOptions> {
+  const request = getSupabase().rpc("get_supervision_options_v1");
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseSupervisionOptions(data);
+}

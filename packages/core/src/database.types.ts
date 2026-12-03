@@ -10543,6 +10543,90 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      get_supervision_dashboard_v1: {
+        Args: { p_context?: Json }
+        Returns: Json
+      }
+      get_supervision_options_v1: { Args: never; Returns: Json }
+      get_supervision_records_v1: {
+        Args: {
+          p_bucket: string
+          p_context: Json
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: Json
+      }
+      get_work_supervision_v1: {
+        Args: { p_stage_id?: string; p_task_id?: string }
+        Returns: Json
+      }
+      is_task_supervisor: { Args: { p_task_id: string }; Returns: boolean }
+      pc_add_responsibility_v1: { Args: { p_payload: Json }; Returns: string }
+      pc_assign_manual_v1: {
+        Args: { p_coordinator: string; p_supervision_id: string }
+        Returns: string
+      }
+      pc_end_coverage_v1: { Args: { p_id: string }; Returns: undefined }
+      pc_get_management_v1: { Args: never; Returns: Json }
+      pc_list_uncovered_v1: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      pc_preview_departments_v1: {
+        Args: { p_department_ids: string[] }
+        Returns: Json
+      }
+      pc_preview_supervisors_v1: {
+        Args: { p_doer_ids: string[] }
+        Returns: Json
+      }
+      pc_record_activity_v1: {
+        Args: {
+          p_action: string
+          p_doer_id: string
+          p_next_follow_up_at?: string
+          p_remark?: string
+          p_stage_id: string
+          p_task_id: string
+        }
+        Returns: number
+      }
+      pc_revoke_responsibility_v1: {
+        Args: { p_id: string; p_reason: string }
+        Returns: undefined
+      }
+      pc_save_coverage_v1: {
+        Args: {
+          p_absent: string
+          p_covering: string
+          p_department_id: string
+          p_ends_at: string
+          p_reason: string
+          p_starts_at: string
+        }
+        Returns: string
+      }
+      pc_save_department_responsibilities_v1: {
+        Args: {
+          p_assignments: Json
+          p_branch_id: string
+          p_coordinator: string
+          p_ends_on?: string
+          p_note?: string
+          p_starts_on?: string
+        }
+        Returns: Json
+      }
+      pc_save_settings_v1: {
+        Args: {
+          p_before_minutes: number
+          p_enabled: boolean
+          p_repeat_hours: number
+          p_when_overdue: boolean
+        }
+        Returns: undefined
+      }
       recording_analytics: { Args: { p_filters: Json }; Returns: Json }
       recording_analytics_options: { Args: never; Returns: Json }
       recording_analytics_sessions: {

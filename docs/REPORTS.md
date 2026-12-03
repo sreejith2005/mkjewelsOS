@@ -151,6 +151,53 @@ Delay = completed time − due. FMS steps without a deadline are not due work.
   `dashboard.view_team_performance` permission (default Super Admin and Admin); everyone else sees
   only their own work. Every count opens `get_task_performance_records_v1` with the same filter.
 
+### EM report rates
+
+Shown beside the scores above (Dashboard lifecycle panel and Supervision), never replacing them.
+`emRates` in `@jewelos/core` (`packages/core/src/analytics/taskPerformance.ts`):
+
+| Rate | Formula | Zero denominator |
+|---|---|---|
+| Completion % | completed ÷ assigned × 100 | No data |
+| Pending % | (pending + in progress + overdue) ÷ assigned × 100 | No data |
+| EM Task Not Done % | −Pending % | No data |
+| On Time % | on time ÷ completed × 100 | No data |
+| Delayed Rate % | late ÷ completed × 100, displayed negative | No data |
+| No completion time % | completed without a completion time ÷ completed × 100 | No data |
+
+Completed = on time + late + completed with no completion time, so On Time % + Delayed Rate % +
+No completion time % = 100. Rates are computed from the summed counts of the rows in view,
+never by averaging per-person percentages. `taskPendingScore`, `taskDelayedScore` and
+`performanceScores` are unchanged.
+
+### Process Coordinator supervision
+
+Dashboard › Supervision (`get_supervision_dashboard_v1`, `get_supervision_records_v1`,
+`get_supervision_options_v1`; design in `docs/architecture/process-coordinators.md`).
+
+- Rows are the same assignments as Employee Task Performance (`performance_work_rows_v1`, with
+  the 0478 statistics cutoff), limited to supervised ones. A bucket means the same thing in both.
+- **Attribution:** open work counts for the PCs supervising it now; completed work counts for the
+  PCs who supervised it when it was completed (frozen at completion), so a later mapping change
+  does not rewrite history.
+- Three totals are never mixed: **work items** (distinct tasks / FMS step visits), **assigned**
+  (supervised Doer assignments, the EM basis) and **supervision links** (PC × assignment; a
+  shared item with two PCs counts once per PC). The coordinator table therefore can add up to more
+  than the summary.
+- **Followed up** = at least one follow-up on that assignment. **Not followed up** / **overdue, no
+  follow-up** count open work only. **Completed after follow-up** = completed after the first
+  follow-up. **Escalated** = the latest escalation event is still open and the work is open.
+  **Covering / backup** = supervised through a takeover or as a backup.
+- **Older overdue backlog** = supervised work overdue with a deadline before the period, shown
+  beside the period figures, never inside them.
+- **Coverage required** (viewers of all supervision only) = open work in scope with no available
+  PC; not part of any rate.
+- **Called but stage not completed / actual pending:** no call log is linked to FMS steps, so the
+  payload reports `callEvidence: "unavailable"` and the screen shows **Attempt Status Unknown**,
+  never zero.
+- Scope: a PC sees only work they supervise or supervised; `supervision.view_all` sees every PC
+  in their branch / franchise scope. Every count opens the records for the same filter.
+
 ## Access
 
 - Report roles and row scope are enforced in the database (`report_allowed_for_role`,

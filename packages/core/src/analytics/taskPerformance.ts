@@ -259,6 +259,78 @@ export function performanceAttentionOrder<T extends PerformanceCounts & { employ
   });
 }
 
+// ------------------------------------------------------------------------------- EM report rates
+
+/**
+ * EM Report rates (docs/REPORTS.md "EM Report rates"). These sit BESIDE the Task Control scores
+ * above and never replace them: Task Not Done % and Delayed Rate % are the EM sheet's
+ * presentation, while Work Not Done % / Work Not Done On Time % stay the score contract for
+ * Task Control and Reports. They differ when completed work has no completion time:
+ *   Work Not Done On Time % = on time / completed x 100 - 100  (untimed counts against you)
+ *   Delayed Rate %          = late / completed x 100           (untimed is its own share)
+ * Every rate is computed from summed counts (never an average of percentages) at full
+ * precision; null means "no data" (zero denominator), never 0 %.
+ */
+export type EmRates = {
+  /** completed / total x 100 */
+  completionPct: number | null;
+  /** remaining / total x 100 */
+  pendingPct: number | null;
+  /** -(remaining / total x 100): the EM sheet's negative Task Not Done % */
+  taskNotDonePct: number | null;
+  /** on time / completed x 100 */
+  onTimePct: number | null;
+  /** late / completed x 100 */
+  delayedRatePct: number | null;
+  /** -(late / completed x 100): the EM sheet's negative Delayed % */
+  delayedRateDisplay: number | null;
+  /** completed with no completion time / completed x 100 */
+  unknownTimingPct: number | null;
+};
+
+export const EM_RATE_LABELS = {
+  completionPct: "Completion %",
+  pendingPct: "Pending %",
+  taskNotDonePct: "EM Task Not Done %",
+  onTimePct: "On Time %",
+  delayedRatePct: "Delayed Rate %",
+  unknownTimingPct: "No completion time %",
+} as const;
+
+export const EM_RATE_FORMULAS = {
+  completionPct: "Completed ÷ total × 100",
+  pendingPct: "Not completed ÷ total × 100",
+  taskNotDonePct: "−(Not completed ÷ total × 100)",
+  onTimePct: "On time ÷ completed × 100",
+  delayedRatePct: "Late ÷ completed × 100",
+  unknownTimingPct: "Completed without a completion time ÷ completed × 100",
+} as const;
+
+const share = (part: number, whole: number): number | null => (whole > 0 ? (part / whole) * 100 : null);
+const negate = (value: number | null): number | null => (value === null ? null : value === 0 ? 0 : -value);
+
+export function emRates(row: PerformanceCounts): EmRates {
+  const completed = completedCount(row);
+  const remaining = remainingCount(row);
+  const pendingPct = share(remaining, row.assigned);
+  const delayedRatePct = share(row.late, completed);
+  return {
+    completionPct: share(completed, row.assigned),
+    pendingPct,
+    taskNotDonePct: negate(pendingPct),
+    onTimePct: share(row.on_time, completed),
+    delayedRatePct,
+    delayedRateDisplay: negate(delayedRatePct),
+    unknownTimingPct: share(row.completed_untimed, completed),
+  };
+}
+
+/** Presentation only: rounds at the last step; null renders as "No data", never "0%". */
+export function formatEmRate(value: number | null, digits = 2): string {
+  if (value === null || !Number.isFinite(value)) return "No data";
+  return `${value.toFixed(digits)}%`;
+}
+
 // ------------------------------------------------------------------------------- donut segments
 
 export type DonutSegment = { key: PerformanceRecordSelector; label: string; value: number };

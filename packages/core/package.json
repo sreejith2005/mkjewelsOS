@@ -13,6 +13,14 @@
     "./salesScore/analytics": {
       "types": "./src/salesScore/analytics.ts",
       "import": "./src/salesScore/analytics.ts"
+    },
+    "./analytics/supervision": {
+      "types": "./src/analytics/supervision.ts",
+      "import": "./src/analytics/supervision.ts"
+    },
+    "./processCoordinators": {
+      "types": "./src/processCoordinators.ts",
+      "import": "./src/processCoordinators.ts"
     }
   },
   "scripts": {

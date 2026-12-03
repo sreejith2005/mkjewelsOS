@@ -13,6 +13,7 @@ import {
 } from "@jewelos/core";
 import { Panel } from "../components";
 import { Donut } from "./charts";
+import { EmRates } from "./EmRates";
 
 type Open = (selector: PerformanceRecordSelector, title: string, expected?: number, narrow?: Partial<PerformanceFilter>) => void;
 const number = (value: number) => value.toLocaleString("en-IN");
@@ -69,6 +70,7 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
           </tr></tbody>
         </table>
       </div>
+      <EmRates counts={s} onOpen={(key, title) => onOpen(key, title, selectorCount(s, key))} />
       {d.untimed ? <p className="mt-3 text-xs leading-relaxed text-task-text-muted"><button aria-label={`${number(d.untimed)} No completion time`} className="min-h-11 font-medium text-task-accent hover:underline" onClick={() => open("completed_untimed")} type="button">{number(d.untimed)} completed with no completion time →</button> Included in Completed; timing cannot be classified. The Delayed score includes all completions in its denominator.</p> : null}
       {!performanceReconciles(s) ? <p className="mt-3 rounded-lg bg-task-overdue/10 px-3 py-2 text-xs text-task-overdue" role="alert">These counts do not add up. Refresh; if it persists, report it.</p> : null}
       <details className="mt-3 text-xs text-task-text-muted">

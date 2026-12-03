@@ -71,6 +71,18 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 - [ ] A user granted `users.manage` (not Admin) cannot edit a Super Admin.
 - [ ] Unused-account deletion works for SA; denied for PC (`users.delete` deny) via UI and `delete-user`.
 
+### Process Coordinators (0497)
+
+- [ ] Users › Process Coordinators › **Manage**: an employee with the Process Coordinator designation appears; **Departments** saves CRM + Accounts for two coordinators (overlap allowed); the effect line shows employees / open tasks / open FMS steps; History shows the change.
+- [ ] A task assigned by anyone to a CRM employee shows both coordinators under **Process Coordinators** on the task card; the composer shows **Process Coordinator (set automatically)** before saving. In Loop is unchanged and review is not turned on by a coordinator.
+- [ ] The coordinator can open the task but cannot complete, start, edit, reassign or delete it; **Save follow-up** (reminder, remark, escalate) notifies the Doer.
+- [ ] Reassigning the task to an employee of another department moves supervision; a completed task keeps its coordinators.
+- [ ] A coordinator on approved leave: another coordinator of the department continues; with none, the backup takes over; **Temporary coverage** › **Save takeover** names the cover; **End now** removes the covering person's access.
+- [ ] An employee whose department has no coordinator: work appears under **Coverage required**; **Assign** names a coordinator for one item.
+- [ ] Dashboard › **Supervision**: a coordinator sees only their supervised work; Admin can pick any coordinator; every number opens matching records; **Attempt Status Unknown** note shows.
+- [ ] Dashboard › Employee performance shows **EM REPORT RATES**; the Task Not Done and Delayed scores are unchanged.
+- [ ] Phone width: Users panel tabs, the department editor (full screen) and the Supervision tables scroll without nested scroll traps.
+
 ### Permission management (`/settings/permissions`, SA only)
 
 - [ ] Roles tab lists every role from the database; saving a change writes one `role_permissions_saved` audit row.

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ChipSelector } from "./ChipSelector";
 import type { TaskReferenceData } from "./api";
 import { AssigneePicker } from "@/components/assignees/AssigneePicker";
+import { SupervisorPreview } from "./SupervisorPreview";
 import { CrossLocationEmployeePicker } from "@/features/users/CrossLocationEmployeePicker";
 import type { AssignmentRecipient } from "@jewelos/core";
 import { VoiceTaskCapture } from "./VoiceTaskCapture";
@@ -479,6 +480,7 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
             <TaskSelector id="form" open={panel === "form"} panel={formPanel}><ChipSelector active={panel === "form"} Icon={FileText} label="Attach Form" onClick={() => togglePanel("form")} summary={attachedForm?.name} /></TaskSelector>
             <TaskSelector id="watchers" open={panel === "watchers"} panel={watchersPanel}><ChipSelector active={panel === "watchers"} Icon={UserRoundCheck} label="In Loop" onClick={() => togglePanel("watchers")} summary={scheduling ? scheduleOptions.verifierId ? "1 in loop" : undefined : watchers.length ? `${watchers.length} in loop` : undefined} /></TaskSelector>
           </div>
+          <SupervisorPreview doerIds={doers} />
           {scheduling ? <p className="pt-2 text-xs text-task-text-muted" data-testid="schedule-unsupported-note">The In Loop person reviews completed occurrences. File attachments are for one-time tasks only.</p> : null}
 
 

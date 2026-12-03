@@ -1,0 +1,221 @@
+/**
+ * Process Coordinator management (Users › Process Coordinators, migration 0497).
+ * Pure types, response checks and the department × coordinator matrix. The database is the
+ * only place supervision is resolved; nothing here decides who supervises a task.
+ */
+
+export type PcCoordinator = {
+  id: string;
+  name: string;
+  branch_id: string | null;
+  branch_name: string | null;
+  department_name: string | null;
+  designated: boolean;
+  active: boolean;
+  available_now: boolean;
+  open_work: number;
+  overdue_work: number;
+  covering_work: number;
+  employees: number;
+};
+
+export type PcDepartment = { id: string; name: string; branch_id: string | null; branch_name: string | null; employees: number };
+
+export type PcResponsibilityKind = "primary" | "shared" | "backup";
+export type PcResponsibility = {
+  id: string;
+  coordinator_id: string;
+  scope_kind: "department" | "workflow" | "employee";
+  department_id: string | null;
+  flow_family_id: string | null;
+  employee_id: string | null;
+  employee_name: string | null;
+  branch_id: string | null;
+  responsibility: PcResponsibilityKind;
+  backup_rank: number | null;
+  starts_on: string;
+  ends_on: string | null;
+  note: string | null;
+  created_at: string;
+  created_by_name: string | null;
+  state: "active" | "upcoming" | "expired";
+};
+
+export type PcCoverage = {
+  id: string;
+  absent_coordinator_id: string;
+  absent_name: string;
+  covering_coordinator_id: string;
+  covering_name: string;
+  department_id: string | null;
+  department_name: string | null;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  state: "active" | "upcoming" | "ended";
+};
+
+export type PcReminderSettings = {
+  auto_reminders_enabled: boolean;
+  remind_before_minutes: number | null;
+  remind_when_overdue: boolean;
+  repeat_every_hours: number;
+};
+
+export type PcHistoryEntry = { id: string; action: string; actor_name: string | null; created_at: string; old_value: unknown; new_value: unknown };
+export type PcOption = { id: string; name: string };
+
+export type PcManagement = {
+  canManage: boolean;
+  generatedAt: string;
+  coordinators: PcCoordinator[];
+  departments: PcDepartment[];
+  branches: PcOption[];
+  flows: PcOption[];
+  employees: Array<PcOption & { department_id: string | null; branch_id: string | null }>;
+  responsibilities: PcResponsibility[];
+  coverages: PcCoverage[];
+  uncovered: number;
+  reconciling: number;
+  settings: PcReminderSettings;
+  history: PcHistoryEntry[];
+};
+
+export type PcUncoveredRow = {
+  supervision_id: string;
+  task_id: string | null;
+  stage_id: string | null;
+  instance_id: string | null;
+  title: string;
+  reference_number: string | null;
+  doer_id: string;
+  doer_name: string | null;
+  department_name: string | null;
+  branch_name: string | null;
+  due: string | null;
+  status: string;
+  gap_reason: string;
+  since: string;
+};
+
+export type WorkSupervisionRow = {
+  id: string;
+  doer_id: string;
+  doer_name: string;
+  coordinator_id: string | null;
+  coordinator_name: string | null;
+  origin: string;
+  on_behalf_of_name: string | null;
+  gap_reason: string | null;
+  department_name: string | null;
+  assigned_at: string;
+  ended_at: string | null;
+  end_reason: string | null;
+  active: boolean;
+};
+
+export type WorkSupervisionActivity = {
+  id: string;
+  action: string;
+  actor_name: string;
+  doer_name: string;
+  remark: string | null;
+  next_follow_up_at: string | null;
+  created_at: string;
+};
+
+export type WorkSupervision = {
+  canFollowUp: boolean;
+  isSupervisor: boolean;
+  escalationOpen: boolean;
+  supervisions: WorkSupervisionRow[];
+  activities: WorkSupervisionActivity[];
+};
+
+export type SupervisorPreview = {
+  doer_id: string;
+  doer_name: string;
+  gap_reason: string | null;
+  coordinators: Array<{ id: string; name: string; origin: string; on_behalf_of_name: string | null }>;
+};
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const listOf = (v: unknown, check: (x: Record<string, unknown>) => boolean) => Array.isArray(v) && v.every((x) => isObject(x) && check(x));
+const named = (x: Record<string, unknown>) => typeof x.id === "string" && typeof x.name === "string";
+
+export function parsePcManagement(v: unknown): PcManagement {
+  if (!isObject(v) || typeof v.canManage !== "boolean" || typeof v.generatedAt !== "string") throw new Error("Invalid Process Coordinator response");
+  if (!listOf(v.coordinators, (c) => named(c) && ["open_work", "overdue_work", "covering_work", "employees"].every((k) => isCount(c[k]))))
+    throw new Error("Invalid Process Coordinator list");
+  if (!listOf(v.departments, named) || !listOf(v.branches, named) || !listOf(v.flows, named) || !listOf(v.employees, named))
+    throw new Error("Invalid organisation list");
+  if (!listOf(v.responsibilities, (r) => typeof r.id === "string" && typeof r.coordinator_id === "string" && typeof r.scope_kind === "string"))
+    throw new Error("Invalid responsibility list");
+  if (!listOf(v.coverages, (k) => typeof k.id === "string" && typeof k.starts_at === "string" && typeof k.ends_at === "string"))
+    throw new Error("Invalid coverage list");
+  if (!isCount(v.uncovered) || !isCount(v.reconciling) || !isObject(v.settings) || !Array.isArray(v.history))
+    throw new Error("Invalid Process Coordinator response");
+  // Every rendered field has been checked above.
+  return v as unknown as PcManagement;
+}
+
+export function parsePcUncovered(v: unknown): { total: number; rows: PcUncoveredRow[] } {
+  if (!isObject(v) || !isCount(v.total) || !listOf(v.rows, (r) => typeof r.supervision_id === "string" && typeof r.doer_id === "string"))
+    throw new Error("Invalid coverage list");
+  return v as unknown as { total: number; rows: PcUncoveredRow[] };
+}
+
+export function parseWorkSupervision(v: unknown): WorkSupervision {
+  if (!isObject(v) || typeof v.canFollowUp !== "boolean" || typeof v.escalationOpen !== "boolean"
+    || !listOf(v.supervisions, (s) => typeof s.id === "string" && typeof s.origin === "string" && typeof s.active === "boolean")
+    || !listOf(v.activities, (a) => typeof a.id === "string" && typeof a.action === "string"))
+    throw new Error("Invalid supervision response");
+  return { ...(v as unknown as WorkSupervision), isSupervisor: v.isSupervisor === true };
+}
+
+export function parseSupervisorPreview(v: unknown): SupervisorPreview[] {
+  if (!listOf(v, (p) => typeof p.doer_id === "string" && Array.isArray(p.coordinators))) throw new Error("Invalid supervisor preview");
+  return v as unknown as SupervisorPreview[];
+}
+
+// ------------------------------------------------------------------------------- matrix
+
+export type MatrixCell = { responsibility: PcResponsibilityKind; backup_rank: number | null; state: PcResponsibility["state"]; branch_id: string | null } | null;
+export type MatrixCoverage = "covered" | "backup_only" | "not_covered";
+export type MatrixRow = { department: PcDepartment; cells: Record<string, MatrixCell>; coverage: MatrixCoverage; coordinators: number };
+
+/**
+ * Department × coordinator grid from the active department rules. A department is "covered"
+ * when at least one active primary/shared rule exists, "backup_only" when only backups do,
+ * otherwise "not_covered". Upcoming and expired rules show in the cell but do not cover.
+ */
+export function buildResponsibilityMatrix(departments: readonly PcDepartment[], coordinators: readonly Pick<PcCoordinator, "id">[], rules: readonly PcResponsibility[]): MatrixRow[] {
+  const ids = new Set(coordinators.map((c) => c.id));
+  return departments.map((department) => {
+    const cells: Record<string, MatrixCell> = {};
+    for (const c of coordinators) cells[c.id] = null;
+    let main = 0;
+    let backups = 0;
+    for (const rule of rules) {
+      if (rule.scope_kind !== "department" || rule.department_id !== department.id || !ids.has(rule.coordinator_id)) continue;
+      const existing = cells[rule.coordinator_id];
+      // One cell per coordinator: an active rule wins over upcoming/expired ones.
+      if (!existing || (existing.state !== "active" && rule.state === "active")) {
+        cells[rule.coordinator_id] = { responsibility: rule.responsibility, backup_rank: rule.backup_rank, state: rule.state, branch_id: rule.branch_id };
+      }
+      if (rule.state === "active") {
+        if (rule.responsibility === "backup") backups += 1;
+        else main += 1;
+      }
+    }
+    return { department, cells, coverage: main > 0 ? "covered" : backups > 0 ? "backup_only" : "not_covered", coordinators: main };
+  });
+}
+
+/** The department list (with responsibilities) to send when saving one coordinator's row. */
+export function coordinatorAssignments(rules: readonly PcResponsibility[], coordinatorId: string, branchId: string | null): Array<{ department_id: string; responsibility: PcResponsibilityKind; backup_rank: number | null }> {
+  return rules
+    .filter((r) => r.coordinator_id === coordinatorId && r.scope_kind === "department" && r.department_id && (r.branch_id ?? null) === branchId && r.state !== "expired")
+    .map((r) => ({ department_id: r.department_id as string, responsibility: r.responsibility, backup_rank: r.backup_rank }));
+}
