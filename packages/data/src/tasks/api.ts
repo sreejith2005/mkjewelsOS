@@ -4,6 +4,7 @@ import { loadFmsTaskContexts } from "../fms/work";
 import type { FmsWorkContext } from "@jewelos/core";
 import { decodeTaskPage, TASK_PAGE_SIZE, taskEvidenceContentType, taskFormSubmissionKey, taskAdminEditPayload, taskAdminInitialEdit, type TaskAdminEdit, type TaskPageScope, type TaskFeedStatusFilter, type TaskWorkspaceView } from "@jewelos/core";
 import { getSupabase as db } from "@jewelos/api-client/client";
+import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { groupTaskFeedRows, isTaskFeedItemInCurrentDayOrOverdue, taskFeedCurrentOrOverdueFilter as coreTaskFeedCurrentOrOverdueFilter, type Database, type Enums, type Json, type Tables } from "@jewelos/core";
 import { loadMasterOptions } from "../dropdowns/api";
 import { newRequestKey, uploadBody, type UploadSource } from "../runtime";
@@ -72,7 +73,7 @@ export async function ensureMyRecurringTasks(): Promise<RecurringTaskPreparation
 }
 
 function fail(message: string, error: { message: string } | null): asserts error is null {
-  if (error) throw new Error(`${message}: ${error.message}`);
+  if (error) throw new Error(`${message}: ${error.message}`, { cause: error });
 }
 
 export async function loadTaskCategoryOptions(): Promise<TaskReferenceData["categories"]> {
@@ -600,7 +601,9 @@ export async function loadTaskTabCounts(includeAll: boolean, calendarScope?: Tas
 }
 
 export async function loadTaskPage(viewerId: string, tenantId: string, view: TaskWorkspaceView, status: TaskFeedStatusFilter, offset = 0, calendarScope?: TaskDateScope): Promise<TaskPage> {
-  const { data, error } = calendarScope ? await db().rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope }, p_offset: offset, p_limit: TASK_PAGE_SIZE }) : await db().rpc("task_feed_page", { p_view: view, p_status: status, p_offset: offset, p_limit: TASK_PAGE_SIZE });
+  const { data, error } = await retryInterruptedRead(() => calendarScope
+    ? db().rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope }, p_offset: offset, p_limit: TASK_PAGE_SIZE })
+    : db().rpc("task_feed_page", { p_view: view, p_status: status, p_offset: offset, p_limit: TASK_PAGE_SIZE }));
   fail("Load task page", error);
   const scope = decodeTaskPage(data);
   const rows = await loadTaskFeed(viewerId, "", "", { tenantId, recordIds: scope.ids });
@@ -636,7 +639,8 @@ export async function adminDeleteTask(taskId: string, entireSeries: boolean, rea
 
 /** Search every authorized subsection/history, hydrating only the server's page. */
 export async function loadTaskSearchPage(viewerId: string, tenantId: string, filters: TaskSearchFilters, offset = 0) {
-  const { data, error } = await db().rpc("task_workspace_page", { p_filter: taskSearchPayload(filters), p_offset: offset, p_limit: TASK_PAGE_SIZE });
+  const payload = taskSearchPayload(filters);
+  const { data, error } = await retryInterruptedRead(() => db().rpc("task_workspace_page", { p_filter: payload, p_offset: offset, p_limit: TASK_PAGE_SIZE }));
   fail("Search tasks", error);
   const scope = decodeTaskSearchPage(data);
   const rows = await loadTaskFeed(viewerId, "", "", { tenantId, recordIds: scope.ids });

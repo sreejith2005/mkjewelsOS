@@ -50,12 +50,14 @@ describe("task workspace paging", () => {
     render(<TasksPage />);
     expect(mocks.page).toHaveBeenCalledTimes(1);
     expect(mocks.tabs).not.toHaveBeenCalled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
 
     await act(async () => { finishPage(page("Ready task", 80)); });
     expect(screen.getByText("Ready task")).toBeTruthy();
     expect(screen.getByRole("button", { name: "My Tasks (80)" })).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(false);
     expect(mocks.tabs).toHaveBeenCalledTimes(1);
+    expect(mocks.prepare).toHaveBeenCalledTimes(1);
 
     await act(async () => { finishTabs({ delegated: 2, fms: 9 }); });
     expect(screen.getByRole("button", { name: "FMS (9)" })).toBeTruthy();
@@ -211,6 +213,22 @@ describe("task workspace paging", () => {
     render(<TasksPage />);
     await screen.findByText("Available task");
     expect(await screen.findByText(/Unable to refresh subsection counts/)).toBeTruthy();
+  });
+  it("keeps the current list after an interrupted refresh and replaces it on retry", async () => {
+    mocks.page.mockResolvedValue(page("Available task"));
+    render(<TasksPage />);
+    await screen.findByText("Available task");
+    mocks.page.mockRejectedValueOnce(new Error("Load task page", {
+      cause: { code: "57014", message: "The request took too long. Please try again in a moment." },
+    }));
+    const refresh = mocks.realtime.mock.calls.at(-1)?.[0].refresh;
+    await act(async () => { await refresh(); });
+    expect(screen.getByText("Available task")).toBeTruthy();
+    expect(screen.getByText(/Showing the last loaded list/)).toBeTruthy();
+    mocks.page.mockResolvedValue(page("Current task"));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Current task");
+    expect(screen.queryByText("Available task")).toBeNull();
   });
   it("uses complete counts and fetches only the selected page", async () => {
     mocks.page.mockResolvedValue(page("First page"));

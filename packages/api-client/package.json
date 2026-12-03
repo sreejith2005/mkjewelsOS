@@ -13,6 +13,10 @@
     "./client": {
       "types": "./src/client.ts",
       "import": "./src/client.ts"
+    },
+    "./readRetry": {
+      "types": "./src/readRetry.ts",
+      "import": "./src/readRetry.ts"
     }
   },
   "scripts": {

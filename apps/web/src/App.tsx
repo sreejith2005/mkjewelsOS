@@ -241,15 +241,17 @@ function ResetPasswordPage() {
   </AuthLayout>;
 }
 
-function IncompleteAccount() {
-  const { logout, statusMessage } = useAuth();
+function IncompleteAccount({ unavailable = false }: { unavailable?: boolean }) {
+  const { logout, retrySession, statusMessage } = useAuth();
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-obsidian px-5">
       <section className="glass-card max-w-lg rounded-3xl p-8 text-center duration-500 animate-in fade-in slide-in-from-bottom-4">
         <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-gold-sheen text-on-gold shadow-gold"><Building2 className="size-7" /></span>
-        <h1 className="font-display text-3xl font-semibold text-gold-secondary">Account setup incomplete</h1>
+        <h1 className="font-display text-3xl font-semibold text-gold-secondary">{unavailable ? "Could not connect to JewelOS" : "Account setup incomplete"}</h1>
         <p className="mt-3 text-sm text-champagne">{statusMessage}</p>
-        <Button className="mt-6" onClick={() => void logout()} variant="secondary">Sign out</Button>
+        <Button className="mt-6" onClick={unavailable ? () => void retrySession() : () => void logout()} variant="secondary">
+          {unavailable ? "Retry" : "Sign out"}
+        </Button>
       </section>
     </main>
   );
@@ -410,6 +412,7 @@ function AuthenticatedApp() {
     return <BrandedLoading label="Loading JewelOS…" />;
   }
   if (status === "incomplete") return <IncompleteAccount />;
+  if (status === "unavailable") return <IncompleteAccount unavailable />;
   if (status !== "authenticated") return <LoginPage />;
   return <AppShell />;
 }

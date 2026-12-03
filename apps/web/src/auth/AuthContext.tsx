@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@jewelos/api-client";
+import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Branch, UserProfile } from "@/types";
 import { DEFAULT_USER_PREFERENCES, builtinAccessContext, validateAccessContext, type AccessContext, type UserPreferences } from "@jewelos/core";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { usernameLoginFunctionError } from "./functionError";
 import { invalidateMasterOptions } from "@/features/dropdowns/api";
 
-type AuthStatus = "loading" | "signed_out" | "authenticated" | "incomplete" | "blocked";
+type AuthStatus = "loading" | "unavailable" | "signed_out" | "authenticated" | "incomplete" | "blocked";
 
 type AuthContextValue = {
   /** Server-resolved permissions and dashboard authority for the signed-in user. */
@@ -23,6 +24,7 @@ type AuthContextValue = {
   preferences: UserPreferences;
   refreshAccess: () => Promise<void>;
   refreshPreferences: () => Promise<void>;
+  retrySession: () => Promise<void>;
   session: Session | null;
   signIn: (username: string, password: string) => Promise<string | null>;
   status: AuthStatus;
@@ -82,16 +84,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const generation = ++identityGeneration.current;
     profileUserId.current = nextSession.user.id;
     setSession(nextSession);
-    const { data: nextProfile, error } = await supabase
+    const { data: nextProfile, error } = await retryInterruptedRead(() => supabase
       .from("user_profiles")
       .select("*")
       .eq("auth_user_id", nextSession.user.id)
-      .maybeSingle();
+      .maybeSingle());
     if (generation !== identityGeneration.current) return;
     if (error) {
       profileUserId.current = null;
-      setStatus("blocked");
-      setStatusMessage("We could not load your account profile. Please try again or contact your admin.");
+      setStatus("unavailable");
+      setStatusMessage("Your account could not load. Try connecting again.");
       return;
     }
     if (!nextProfile) {
@@ -173,61 +175,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useTenantRealtimeRefresh({ tenantId: status === "authenticated" ? profile?.tenant_id : null, topics: ["settings", "organization"], refresh: async () => { await Promise.all([refreshAccess(), refreshPreferences()]); } });
 
+  const clearSession = useCallback(() => {
+    identityGeneration.current += 1;
+    profileUserId.current = null;
+    invalidateMasterOptions();
+    setPreferences(DEFAULT_USER_PREFERENCES);
+    setSession(null);
+    setProfile(null);
+    setAccess(null);
+    setBranch(null);
+    setStatusMessage(null);
+    setStatus("signed_out");
+  }, []);
+
+  const retrySession = useCallback(async () => {
+    const generation = ++identityGeneration.current;
+    setStatus("loading");
+    setStatusMessage(null);
+    // The SDK already refreshes an expiring session. Only the direct result
+    // distinguishes an unavailable auth service from a missing session.
+    const result = await supabase.auth.getSession().catch(() => null);
+    if (generation !== identityGeneration.current) return;
+    if (!result || result.error) {
+      const error = result?.error;
+      const terminalCodes = ["refresh_token_not_found", "refresh_token_already_used", "session_expired", "session_not_found"];
+      if (error?.name === "AuthSessionMissingError" || (error?.code && terminalCodes.includes(error.code))) {
+        clearSession();
+      } else {
+        setStatus("unavailable");
+        setStatusMessage("Your session could not be checked. Try connecting again.");
+      }
+      return;
+    }
+    if (!result.data.session) clearSession();
+    else await loadProfile(result.data.session);
+  }, [clearSession, loadProfile]);
+
   useEffect(() => {
     let active = true;
-    void supabase.auth.getSession().then(async ({ data, error }) => {
-      if (!active) return;
-      if (error || !data.session) {
-        setStatus("signed_out");
-        return;
-      }
-      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
-      if (!active) return;
-      if (refreshError || !refreshed.session) {
-        await supabase.auth.signOut({ scope: "local" });
-        if (!active) return;
-        identityGeneration.current += 1;
-        profileUserId.current = null;
-        invalidateMasterOptions();
-        setPreferences(DEFAULT_USER_PREFERENCES);
-        setSession(null);
-        setProfile(null);
-        setAccess(null);
-        setBranch(null);
-        setStatus("signed_out");
-        setStatusMessage("Your session has expired. Please sign in again.");
-        return;
-      }
-      // The stored session's INITIAL_SESSION event already started this
-      // user's profile load; only the token changed.
-      if (profileUserId.current === refreshed.session.user.id) setSession(refreshed.session);
-      else void loadProfile(refreshed.session);
-    });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (!active) return;
+      if (!active || event === "INITIAL_SESSION") return;
       if (nextSession) {
         if (event === "TOKEN_REFRESHED" && profileUserId.current === nextSession.user.id) setSession(nextSession);
         else void loadProfile(nextSession);
       } else if (event === "SIGNED_OUT" && forcedSignOut.current) {
         forcedSignOut.current = false;
-      } else {
-        identityGeneration.current += 1;
-        profileUserId.current = null;
-        invalidateMasterOptions();
-        setPreferences(DEFAULT_USER_PREFERENCES);
-        setSession(null);
-        setProfile(null);
-        setAccess(null);
-        setBranch(null);
-        setStatusMessage(null);
-        setStatus("signed_out");
-      }
+      } else if (event === "SIGNED_OUT") clearSession();
     });
+    void retrySession();
     return () => {
       active = false;
+      identityGeneration.current += 1;
       listener.subscription.unsubscribe();
     };
-  }, [loadProfile]);
+  }, [clearSession, loadProfile, retrySession]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     setStatusMessage(null);
@@ -252,7 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ access, branch, logout, preferences, profile, refreshAccess, refreshPreferences, session, signIn, status, statusMessage }}>
+    <AuthContext.Provider value={{ access, branch, logout, preferences, profile, refreshAccess, refreshPreferences, retrySession, session, signIn, status, statusMessage }}>
       {children}
     </AuthContext.Provider>
   );

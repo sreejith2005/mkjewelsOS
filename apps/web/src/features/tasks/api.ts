@@ -4,6 +4,7 @@ import type { FmsWorkContext } from "@jewelos/core";
 import { parseOnDemandDuties, type OnDemandDuty } from "@jewelos/core";
 import { decodeTaskPage, TASK_PAGE_SIZE, taskEvidenceContentType, taskFormSubmissionKey, taskAdminEditPayload, type TaskAdminEdit, type TaskPageScope, type TaskFeedStatusFilter, type TaskWorkspaceView } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
+import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { groupTaskFeedRows, isTaskFeedItemInCurrentDayOrOverdue, taskFeedCurrentOrOverdueFilter as coreTaskFeedCurrentOrOverdueFilter, type Database, type Enums, type Json, type Tables } from "@jewelos/core";
 import { loadMasterOptions } from "@/features/dropdowns/api";
 import { loadTaskAssignmentUsers } from "@jewelos/data/tasks/api";
@@ -66,7 +67,7 @@ export async function ensureMyRecurringTasks(): Promise<RecurringTaskPreparation
 }
 
 function fail(message: string, error: { message: string } | null): asserts error is null {
-  if (error) throw new Error(`${message}: ${error.message}`);
+  if (error) throw new Error(`${message}: ${error.message}`, { cause: error });
 }
 
 /** The viewer's own standing as-needed duties (As Required, Per Customer, ...). */
@@ -541,7 +542,9 @@ export async function recordAvailabilityRange(
 export type TaskPage = Omit<TaskPageScope, "ids"> & Readonly<{ tasks: TaskBundle[] }>;
 
 export async function loadTaskPage(viewerId: string, tenantId: string, view: TaskWorkspaceView, status: TaskFeedStatusFilter, offset = 0, calendarScope?: TaskDateScope): Promise<TaskPage> {
-  const { data, error } = calendarScope ? await supabase.rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope }, p_offset: offset, p_limit: TASK_PAGE_SIZE }) : await supabase.rpc("task_feed_page", { p_view: view, p_status: status, p_offset: offset, p_limit: TASK_PAGE_SIZE });
+  const { data, error } = await retryInterruptedRead(() => calendarScope
+    ? supabase.rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope }, p_offset: offset, p_limit: TASK_PAGE_SIZE })
+    : supabase.rpc("task_feed_page", { p_view: view, p_status: status, p_offset: offset, p_limit: TASK_PAGE_SIZE }));
   fail("Load task page", error);
   const scope = decodeTaskPage(data);
   const rows = await loadTaskFeed(viewerId, "", "", { tenantId, recordIds: scope.ids });

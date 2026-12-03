@@ -1,11 +1,13 @@
 import { getSupabase } from "@jewelos/api-client/client";
+import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { decodeFmsBoard, decodeFmsWorkspace, decodeFmsStages, decodeFmsRecords, fmsWorkspaceFilter, type FmsWorkspaceFilters } from "@jewelos/core";
 
 /** Cards per board column on first load; "Show more" pages the rest. */
 export const FMS_BOARD_PAGE_SIZE = 20;
 
 export async function loadFmsTaskWorkspace(filters: FmsWorkspaceFilters, offset = 0) {
- const result = await getSupabase().rpc("get_fms_task_workspace", { p_filter: fmsWorkspaceFilter(filters), p_offset: offset, p_limit: 50 });
+ const payload = fmsWorkspaceFilter(filters);
+ const result = await retryInterruptedRead(() => getSupabase().rpc("get_fms_task_workspace", { p_filter: payload, p_offset: offset, p_limit: 50 }));
  if (result.error) throw new Error(result.error.message); return decodeFmsWorkspace(result.data);
 }
 export async function loadFmsTaskStages(familyId: string, filters: FmsWorkspaceFilters) {

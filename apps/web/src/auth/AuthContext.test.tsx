@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 type Listener = (event: string, session: unknown) => void;
 
 const mocks = vi.hoisted(() => {
-  const state = { listener: null as Listener | null, profileReads: 0, hasStoredSession: true };
+  const state = {
+    listener: null as Listener | null, profileReads: 0, hasStoredSession: true,
+    profileError: null as { code: string; message: string } | null,
+    sessionError: null as { name: string; code?: string } | null,
+  };
   const session = { user: { id: "auth-1" }, access_token: "a", refresh_token: "r" };
   const refreshed = { ...session, access_token: "b" };
   const profile = { id: "p-1", auth_user_id: "auth-1", tenant_id: "t-1", branch_id: "b-1", user_role: "staff", account_status: "active", working_status: "active", is_login_enabled: true };
@@ -15,7 +19,10 @@ const mocks = vi.hoisted(() => {
       select: () => builder,
       eq: () => builder,
       maybeSingle: async () => {
-        if (table === "user_profiles") { state.profileReads += 1; return { data: profile, error: null }; }
+        if (table === "user_profiles") {
+          state.profileReads += 1;
+          return state.profileError ? { data: null, error: state.profileError } : { data: profile, error: null };
+        }
         if (table === "branches") return { data: { id: "b-1", name: "Main" }, error: null };
         return { data: null, error: null };
       },
@@ -30,6 +37,10 @@ const mocks = vi.hoisted(() => {
     removeChannel: vi.fn(),
     auth: {
       getSession: vi.fn(async () => {
+        if (state.sessionError) {
+          state.listener?.("INITIAL_SESSION", null);
+          return { data: { session: null }, error: state.sessionError };
+        }
         if (!state.hasStoredSession) return { data: { session: null }, error: null };
         // supabase-js reports the stored session as INITIAL_SESSION on subscribe.
         state.listener?.("INITIAL_SESSION", session);
@@ -60,12 +71,17 @@ vi.mock("@/features/dropdowns/api", () => ({ invalidateMasterOptions: () => unde
 import { AuthProvider, useAuth } from "./AuthContext";
 
 function Probe() {
-  const { status, branch, session, signIn } = useAuth();
+  const { status, branch, session, signIn, retrySession } = useAuth();
   return <><p>{status}|{branch?.name ?? "-"}|{session?.access_token ?? "-"}</p>
-    <button onClick={() => void signIn("synthetic", "password")}>Sign in</button></>;
+    <button onClick={() => void signIn("synthetic", "password")}>Sign in</button>
+    <button onClick={() => void retrySession()}>Retry</button></>;
 }
 
-afterEach(() => { cleanup(); mocks.state.profileReads = 0; mocks.state.listener = null; mocks.state.hasStoredSession = true; });
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  Object.assign(mocks.state, { profileReads: 0, listener: null, hasStoredSession: true, profileError: null, sessionError: null });
+});
 
 describe("AuthProvider boot", () => {
   it("shares one profile load between the sign-in event and the sign-in caller", async () => {
@@ -85,15 +101,52 @@ describe("AuthProvider boot", () => {
       return <Probe />;
     }
     render(<AuthProvider><Page /></AuthProvider>);
-    await screen.findByText(/^authenticated\|Main\|b$/);
+    await screen.findByText(/^authenticated\|Main\|a$/);
     const before = changed.mock.calls.length;
     await act(async () => { mocks.state.listener?.("SIGNED_IN", { user: { id: "auth-1" }, access_token: "b", refresh_token: "r" }); });
     expect(mocks.state.profileReads).toBe(2);
     expect(changed.mock.calls.length).toBe(before);
   });
-  it("opens with one profile load when only the token refreshed", async () => {
+  it("opens with the stored session without forcing a token refresh", async () => {
     await act(async () => { render(<AuthProvider><Probe /></AuthProvider>); });
-    await waitFor(() => expect(screen.getByText(/^authenticated\|Main\|b$/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^authenticated\|Main\|a$/)).toBeTruthy());
     expect(mocks.state.profileReads).toBe(1);
+    expect(mocks.supabase.auth.refreshSession).not.toHaveBeenCalled();
+    expect(mocks.supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("recovers a temporarily unavailable session without clearing it", async () => {
+    mocks.state.sessionError = { name: "AuthRetryableFetchError" };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("unavailable|-|-");
+    expect(mocks.supabase.auth.signOut).not.toHaveBeenCalled();
+    mocks.state.sessionError = null;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("authenticated|Main|a");
+  });
+
+  it("keeps the session through a profile database timeout", async () => {
+    mocks.state.profileError = { code: "57014", message: "canceling statement due to statement timeout" };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("unavailable|-|a", {}, { timeout: 3000 });
+    expect(mocks.state.profileReads).toBe(2);
+    expect(mocks.supabase.auth.signOut).not.toHaveBeenCalled();
+    mocks.state.profileError = null;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("authenticated|Main|a");
+  });
+
+  it("returns a genuinely expired session to sign-in", async () => {
+    mocks.state.sessionError = { name: "AuthApiError", code: "session_expired" };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("signed_out|-|-");
+    expect(mocks.state.profileReads).toBe(0);
+  });
+
+  it("clears the session when Supabase reports sign-out", async () => {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("authenticated|Main|a");
+    await act(async () => { mocks.state.listener?.("SIGNED_OUT", null); });
+    expect(screen.getByText("signed_out|-|-")).toBeTruthy();
   });
 });

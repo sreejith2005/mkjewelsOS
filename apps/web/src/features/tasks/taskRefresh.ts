@@ -4,12 +4,11 @@ export async function prepareRecurringTasksThenLoad<T>(
   onRecurringTasksCreated?: (tasks: T) => void | Promise<void>,
   isCurrent = () => true,
 ): Promise<T> {
-  // Render the persisted feed immediately, then reload only when the
-  // background catch-up actually creates a due occurrence. This does not
-  // rely on a realtime event reaching the open Tasks screen.
-  const preparation = prepare().catch(() => undefined);
   const initialTasks = await load();
-  void preparation.then(async (outcome) => {
+  // Finish the visible read before starting a write that can compete with it.
+  // Reload only when the catch-up creates a due occurrence.
+  if (!isCurrent()) return initialTasks;
+  void prepare().then(async (outcome) => {
     if (outcome?.created && onRecurringTasksCreated && isCurrent()) await onRecurringTasksCreated(await load());
   }).catch(() => undefined);
   return initialTasks;

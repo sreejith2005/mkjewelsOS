@@ -2,6 +2,7 @@ import { verifyRecurringTask } from "@/features/recurringTodo/api";
 import { readTaskViewState, saveTaskViewState } from "@/features/tasks/taskViewState";
 import { rememberFmsBoardReturn } from "@/features/tasks/fms/boardReturn";
 import { defaultTaskSearch, taskSearchActive, TASK_SUBSECTION_LABELS, type TaskSearchFilters, type TaskDateScope } from "@jewelos/core";
+import { isInterruptedRead } from "@jewelos/api-client/readRetry";
 import { TaskSearchControls } from "@/features/tasks/TaskSearchControls";
 import { FmsTaskWorkspace } from "@/features/tasks/fms/FmsTaskWorkspace";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -74,7 +75,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const [categoryOptions, setCategoryOptions] = useState<{ actor: string; categories: TaskReferenceData["categories"] }>();
   const [references, setReferences] = useState<TaskReferenceData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; interrupted?: boolean } | null>(null);
   const [countsError, setCountsError] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [formBundles, setFormBundles] = useState<FormBundle[]>([]);
@@ -174,7 +175,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       // after the cards so their queries cannot hold up the selected view.
       if (applyPage(page)) void refreshTabCounts(workspaceView);
     } catch (caught) {
-      if (generation === refreshGeneration.current) setError(caught instanceof Error ? caught.message : "Unable to load tasks");
+      if (generation === refreshGeneration.current) {
+        setError({ message: caught instanceof Error ? caught.message : "Unable to load tasks", interrupted: isInterruptedRead(caught) });
+      }
     } finally {
       if (generation === refreshGeneration.current) {
         hasCompletedInitialLoad.current = true;
@@ -196,13 +199,20 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
 
   const openComposer = useCallback(async () => {
     try { setError(null); setReferences(await loadTaskAuthoringReferenceData()); setComposerOpen(true); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load task authoring options"); }
+    catch (caught) { setError({ message: caught instanceof Error ? caught.message : "Unable to load task authoring options" }); }
   }, []);
 
   const categories = categoryOptions?.actor === categoryActor ? categoryOptions.categories : undefined;
   const categoryNames = useMemo(() => new Map(categories?.map((category) => [category.id, category.label])), [categories]);
   const counts = loadedIdentity === pageIdentity ? serverCounts : null;
   const scopedTasks = focusedTaskId ? focusedTasks : pageTasks;
+  const keepLoadedTasks = Boolean(error?.interrupted && loadedIdentity === pageIdentity);
+  const errorPanel = error ? (
+    <div className="mb-3 flex flex-col gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4">
+      <Notice tone="danger">{keepLoadedTasks ? "Tasks could not refresh. Showing the last loaded list." : error.message}</Notice>
+      <Button className="self-start border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={() => void refresh()} variant="secondary"><RefreshCw />Retry</Button>
+    </div>
+  ) : null;
   const showDuties = !focusedTaskId && !exploring && workspaceView === "mine" && statusFilter === "pending";
   // A started anytime duty is an ordinary task in the list; label it so the employee recognises it.
   const dutyLabels = useMemo(() => new Map(showDuties ? duties.map((duty) => [duty.templateId, duty.triggerLabel]) : []), [duties, showDuties]);
@@ -317,8 +327,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
 
       <div className="w-full p-3 sm:p-5">
         {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} /> : null}
+        {keepLoadedTasks ? errorPanel : null}
         {countsError ? <Notice tone="danger">Unable to refresh subsection counts. Reopen Tasks to retry.</Notice> : null}
-        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : error ? <div className="flex flex-col gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4"><Notice tone="danger">{error}</Notice><Button className="self-start border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={() => void refresh()} variant="secondary"><RefreshCw />Retry</Button></div> : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-semibold text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className="grid items-start gap-3 2xl:grid-cols-2">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}<TaskCard viewerId={profile.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} key={task.id} onAction={(action) => handleAction(task, action)} task={task} /></div>) : null}</div>}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-semibold text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className="grid items-start gap-3 2xl:grid-cols-2">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}<TaskCard viewerId={profile.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} key={task.id} onAction={(action) => handleAction(task, action)} task={task} /></div>) : null}</div>}
       </div>
 
       {!focusedTaskId && (workspaceView !== "fms" || exploring) && loadedIdentity === pageIdentity ? <nav aria-label="Task pages" className="flex items-center justify-center gap-3 px-4 pb-5">

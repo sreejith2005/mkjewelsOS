@@ -301,9 +301,18 @@ describe("server task page access", () => {
     expect((await loadTaskPage("admin-1", "tenant-1", "all", "pending")).tasks).toEqual([]);
     expect(selectedTables).toEqual([]);
   });
+  it("recovers a canceled statement with one retry of the same page", async () => {
+    const counts = { pending: 7, overdue: 0, completed: 0, open: 7 };
+    pageRpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "The request took too long. Please try again in a moment." } });
+    pageRpc.mockResolvedValueOnce({ data: { ids: [], total: 7, counts }, error: null });
+    expect((await loadTaskPage("viewer", "tenant", "mine", "pending", 0, "today")).total).toBe(7);
+    expect(pageRpc).toHaveBeenCalledTimes(2);
+    expect(pageRpc.mock.calls[0]).toEqual(pageRpc.mock.calls[1]);
+  });
   it("propagates page authorization failures without reading task details", async () => {
     pageRpc.mockResolvedValue({ data: null, error: new Error("All tasks access denied") });
     await expect(loadTaskPage("staff-1", "tenant-1", "all", "pending")).rejects.toThrow("All tasks access denied");
+    expect(pageRpc).toHaveBeenCalledTimes(1);
     expect(selectedTables).toEqual([]);
   });
 });
