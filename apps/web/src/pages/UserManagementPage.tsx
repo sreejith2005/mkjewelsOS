@@ -32,7 +32,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { refreshSessionForSensitiveAction } from "@/lib/edgeSession";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
-import { ProcessCoordinatorManager } from "@/features/users/ProcessCoordinatorManager";
 import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
 import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase } from "@/lib/format";
@@ -1114,7 +1113,6 @@ export function UserManagementPage() {
       </header>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {hasPermission(access, "organization.manage") ? <OrganizationManager data={{ branches: data.branches, departments: data.departments, people: data.profiles }} onChanged={load} /> : null}
-      {hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all") ? <ProcessCoordinatorManager /> : null}
       <div className="glass-card mb-4 grid gap-3 rounded-xl p-4 sm:grid-cols-2 lg:grid-cols-[1fr_160px_160px_160px_auto]">
         <label className="relative">
           <Search className="absolute left-3 top-3 h-4 w-4 text-soft-grey" />

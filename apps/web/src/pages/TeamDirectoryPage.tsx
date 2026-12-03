@@ -1,7 +1,7 @@
 import { UserSectionAccess } from "@/features/permissions/UserSectionAccess";
 import { SectionAccessMatrix } from "@/features/permissions/SectionAccessMatrix";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, KeyRound, Network, Pencil, Plus, Search, Users } from "lucide-react";
+import { ArrowLeft, Building2, KeyRound, Network, Pencil, Plus, Search, ShieldCheck, Users } from "lucide-react";
 import { hasPermission, isFormerEmployee, type MyOrgScope } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
 import { loadOrganization, type OrganizationData } from "@jewelos/data/users/organization";
@@ -14,6 +14,7 @@ import { Button, Notice } from "@/components/ui";
 import { initials, titleCase } from "@/lib/format";
 import { AddUserForm, EditUser, type Data as UserManagementData } from "@/pages/UserManagementPage";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
+import { ProcessCoordinatorManager } from "@/features/users/ProcessCoordinatorManager";
 import { FranchiseManager, LocationsManager } from "@/features/users/FranchiseManager";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
 
@@ -90,6 +91,9 @@ export function TeamDirectoryPage() {
   const showFranchise = data.franchises.length > 0;
   const franchiseLabel = (employee: Employee) => franchiseNames.get(franchiseOfBranch.get(employee.branch_id) ?? "");
   const [organizationOpen, setOrganizationOpen] = useState(false);
+  // Process Coordinators (migration 0497). Presentation only; every RPC checks these permissions.
+  const canSeeCoordinators = hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all");
+  const [coordinatorsOpen, setCoordinatorsOpen] = useState(() => new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
   const desktop = useMediaQuery("(min-width: 1024px)");
   // Edit is the one entry point. People who may edit or delete open the employee editor, which
   // carries Section access as a tab when they may also manage sections; people who may only
@@ -104,11 +108,12 @@ export function TeamDirectoryPage() {
   const empty = (value: string | null | undefined) => value ? value : <span className="text-task-text-muted/70">—</span>;
   return <section className="mx-auto w-full max-w-[110rem]">{sectionAccessEmployee && profile && access && canManageSections ? <UserSectionAccess key={sectionAccessEmployee.id} profileId={sectionAccessEmployee.id} selfId={access.profileId} tenantId={profile.tenant_id} onClose={() => setSectionAccessEmployee(null)} onSaved={load} /> : null}
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><Users className="size-5" /></span><div className="min-w-0"><h1 className="font-display text-[1.75rem] font-semibold leading-tight text-gold-secondary sm:text-[2rem]">Employee Directory</h1><p className="text-sm text-soft-grey tabular-nums">{data.employees.length - formerCount} employees{employees.length !== data.employees.length - formerCount ? ` · ${employees.length} shown` : ""}</p></div></div>
-      <div className="flex flex-wrap items-center gap-2">{canManageSections && profile && access ? <Button aria-pressed={sectionMatrixOpen} onClick={() => setSectionMatrixOpen((open) => !open)} type="button" variant="secondary">{sectionMatrixOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><KeyRound className="size-4" />Section access</>}</Button> : null}{canManageFranchises || canAddLocations ? <Button aria-expanded={franchisesOpen} onClick={() => setFranchisesOpen((open) => !open)} type="button" variant="secondary"><Network className="size-4" />Franchises</Button> : null}{canManageOrganization && organizationData ? <Button aria-expanded={organizationOpen} onClick={() => setOrganizationOpen((open) => !open)} type="button" variant="secondary"><Building2 className="size-4" />Branches &amp; departments</Button> : null}{canManage ? <Button onClick={() => setInviting(true)}><Plus className="size-4" />Add user</Button> : null}</div></header>
+      <div className="flex flex-wrap items-center gap-2">{canManageSections && profile && access ? <Button aria-pressed={sectionMatrixOpen} onClick={() => setSectionMatrixOpen((open) => !open)} type="button" variant="secondary">{sectionMatrixOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><KeyRound className="size-4" />Section access</>}</Button> : null}{canManageFranchises || canAddLocations ? <Button aria-expanded={franchisesOpen} onClick={() => setFranchisesOpen((open) => !open)} type="button" variant="secondary"><Network className="size-4" />Franchises</Button> : null}{canSeeCoordinators ? <Button aria-expanded={coordinatorsOpen} onClick={() => setCoordinatorsOpen((open) => !open)} type="button" variant="secondary"><ShieldCheck className="size-4" />Process Coordinators</Button> : null}{canManageOrganization && organizationData ? <Button aria-expanded={organizationOpen} onClick={() => setOrganizationOpen((open) => !open)} type="button" variant="secondary"><Building2 className="size-4" />Branches &amp; departments</Button> : null}{canManage ? <Button onClick={() => setInviting(true)}><Plus className="size-4" />Add user</Button> : null}</div></header>
     {error ? <div className="mb-4"><Notice tone="danger">{error}</Notice></div> : null}
     {canManageFranchises && franchisesOpen ? <FranchiseManager onChanged={load} people={data.employees} /> : null}
     {canAddLocations && franchisesOpen ? <LocationsManager onChanged={load} people={data.employees} /> : null}
     {canManageOrganization && organizationData && organizationOpen ? <OrganizationManager data={organizationData} onChanged={refreshOrganization} /> : null}
+    {canSeeCoordinators && coordinatorsOpen ? <ProcessCoordinatorManager onClose={() => setCoordinatorsOpen(false)} /> : null}
     {/* Section access replaces the employee list so it uses the whole page, with no inner scroll box. */}
     {canManageSections && profile && access && sectionMatrixOpen ? <SectionAccessMatrix branches={data.branches} departments={data.departments} onSaved={load} selfId={access.profileId} tenantId={profile.tenant_id} /> : <>
     <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center"><label className="relative block flex-1"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-soft-grey" /><input aria-label="Search employees" className="field pl-9" enterKeyHint="search" onChange={(event) => setSearch(event.target.value)} placeholder="Search employee, code, or email" type="search" value={search} /></label><div className={`grid gap-2 lg:flex ${showFranchise ? "grid-cols-3" : "grid-cols-2"}`}>{showFranchise ? <select aria-label="Filter franchise" className="field lg:w-48" onChange={(event) => { setFranchiseId(event.target.value); setBranchId(""); setDepartmentId(""); }} value={franchiseId}><option value="">All franchises</option>{data.franchises.map((franchise) => <option key={franchise.id} value={franchise.id}>{franchise.name}</option>)}</select> : null}<select aria-label="Filter branch" className="field lg:w-48" onChange={(event) => { setBranchId(event.target.value); setDepartmentId(""); }} value={branchId}><option value="">All branches</option>{filteredBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><select aria-label="Filter department" className="field lg:w-48" onChange={(event) => setDepartmentId(event.target.value)} value={departmentId}><option value="">All departments</option>{filteredDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></div>{formerCount > 0 ? <label className="flex min-h-11 shrink-0 items-center gap-2 text-sm text-soft-grey"><input checked={showFormer} onChange={(event) => setShowFormer(event.target.checked)} type="checkbox" />Show former employees ({formerCount})</label> : null}</div>

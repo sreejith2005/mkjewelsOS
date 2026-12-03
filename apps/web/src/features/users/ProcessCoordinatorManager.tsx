@@ -48,12 +48,12 @@ const TABS: ReadonlyArray<[Tab, string]> = [
 const dateTime = (value: string | null) => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—");
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong");
 
-export function ProcessCoordinatorManager() {
+export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () => void }> = {}) {
   const [data, setData] = useState<PcManagement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "process-coordinators" ? "gaps" : "matrix"));
   const [editing, setEditing] = useState<PcCoordinator | null>(null);
-  const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
+  const [open, setOpen] = useState(() => !!onClose || new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -79,7 +79,7 @@ export function ProcessCoordinatorManager() {
           <h2 className="flex items-center gap-2 font-semibold text-champagne"><ShieldCheck className="size-4" /> Process Coordinators</h2>
           <p className="text-xs text-soft-grey">Who supervises each department's work. The Doer still does the work; the Process Coordinator follows it up.</p>
         </div>
-        <Button onClick={() => setOpen((value) => !value)} type="button" variant="secondary">{open ? "Hide" : "Manage"}</Button>
+        <Button onClick={() => (onClose ? onClose() : setOpen((value) => !value))} type="button" variant="secondary">{open ? "Close" : "Manage"}</Button>
       </div>
       {open ? (
         <div className="mt-4 space-y-4">

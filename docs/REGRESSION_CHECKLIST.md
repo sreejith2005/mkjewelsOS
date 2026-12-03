@@ -73,7 +73,7 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 
 ### Process Coordinators (0497)
 
-- [ ] Users › Process Coordinators › **Manage**: an employee with the Process Coordinator designation appears; **Departments** saves CRM + Accounts for two coordinators (overlap allowed); the effect line shows employees / open tasks / open FMS steps; History shows the change.
+- [ ] Users › **Process Coordinators** (button at the top, next to Branches & departments): an employee with the Process Coordinator designation appears; **Departments** saves CRM + Accounts for two coordinators (overlap allowed); the effect line shows employees / open tasks / open FMS steps; History shows the change.
 - [ ] A task assigned by anyone to a CRM employee shows both coordinators under **Process Coordinators** on the task card; the composer shows **Process Coordinator (set automatically)** before saving. In Loop is unchanged and review is not turned on by a coordinator.
 - [ ] The coordinator can open the task but cannot complete, start, edit, reassign or delete it; **Save follow-up** (reminder, remark, escalate) notifies the Doer.
 - [ ] Reassigning the task to an employee of another department moves supervision; a completed task keeps its coordinators.
