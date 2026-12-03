@@ -105,6 +105,18 @@ const SHEETS = [
   { source: "ahd_walkin_family", idSecret: "AHMEDABAD_WALKIN_SHEET_ID", tabSecret: "AHMEDABAD_FAMILY_TAB", tab: "FAMILY DATA", keyColumns: ["CLIENT ID", "TIMESTAMP"], oneTime: false, headerRow: 1 },
   { source: "ahd_referral", idSecret: "AHMEDABAD_WALKIN_SHEET_ID", tabSecret: "AHMEDABAD_REFERRALS_TAB", tab: "REFERRALS", keyColumns: ["NUMBER", "REFERRAL NAME"], oneTime: false, headerRow: 1 },
   { source: "referral", idSecret: "WALKIN_SHEET_ID", tabSecret: "WALKIN_REFERRALS_TAB", tab: "REFERRALS", keyColumns: ["TIMESTAMP", "REFERRAL NUMBER", "REFERRAL NAME"], oneTime: false },
+  // "DATA FOR SREEJIT S DATA" (migration 0496): sales register and SCOT, Mumbai and (A- tabs) Ahmedabad.
+  // TAG NO. is not unique (probe 2026-12-03): rows are read by row number. Live: the 2026-27 tabs and both SCOT tabs.
+  { source: "sales_mumbai_2020_2024", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_MUMBAI_2020_2024_TAB", tab: "01-12-2020 TO 14-01-2024", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_mumbai_2024_2025", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_MUMBAI_2024_2025_TAB", tab: "15-01-2024 TO 31-03-2025", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_mumbai_2025_2026", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_MUMBAI_2025_2026_TAB", tab: "01-04-2025 TO 31-03-2026", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_mumbai_2026_2027", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_MUMBAI_2026_2027_TAB", tab: "01-04-2026 TO 31-03-2027", keyColumns: [], oneTime: false, headerRow: 1, applyBatch: 25 },
+  { source: "scot_mumbai", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SCOT_MUMBAI_TAB", tab: "SCOT", keyColumns: [], oneTime: false, headerRow: 1, applyBatch: 25 },
+  { source: "sales_ahd_2023_2024", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_AHD_2023_2024_TAB", tab: "A-01-04-2023 TO 31-03-2024", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_ahd_2024_2025", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_AHD_2024_2025_TAB", tab: "A-01-04-2024 TO 31-03-2025", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_ahd_2025_2026", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_AHD_2025_2026_TAB", tab: "A-01-04-2025 TO 31-03-2026", keyColumns: [], oneTime: true, headerRow: 1, applyBatch: 25 },
+  { source: "sales_ahd_2026_2027", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SALES_AHD_2026_2027_TAB", tab: "A-01-04-2026 TO 31-03-2027", keyColumns: [], oneTime: false, headerRow: 1, applyBatch: 25 },
+  { source: "scot_ahd", idSecret: "SREEJIT_DATA_SHEET_ID", tabSecret: "SCOT_AHD_TAB", tab: "A-SCOT", keyColumns: [], oneTime: false, headerRow: 1, applyBatch: 25 },
 ] as const;
 
 // Spreadsheet files a probe may look at: short name -> the secret holding the
