@@ -8662,6 +8662,7 @@ export type Database = {
           id: string
           preferences: Json
           record_version: number
+          task_director_picker_enabled: boolean
           tenant_id: string
           updated_at: string
           updated_by: string | null
@@ -8672,6 +8673,7 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          task_director_picker_enabled?: boolean
           tenant_id: string
           updated_at?: string
           updated_by?: string | null
@@ -8682,6 +8684,7 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          task_director_picker_enabled?: boolean
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -12162,6 +12165,7 @@ export type Database = {
           id: string
           preferences: Json
           record_version: number
+          task_director_picker_enabled: boolean
           tenant_id: string
           updated_at: string
           updated_by: string | null
@@ -12461,6 +12465,10 @@ export type Database = {
           p_context: Json
           p_task: Database["public"]["Tables"]["task_instances"]["Row"]
         }
+        Returns: boolean
+      }
+      task_uses_director_assignee_picker: {
+        Args: { p_actor: Database["public"]["Tables"]["user_profiles"]["Row"] }
         Returns: boolean
       }
       update_fms_checklist_item_with_audit: {

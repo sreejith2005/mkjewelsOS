@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(15);
+select plan(20);
 
 create temp table fixture (
   name text primary key,
@@ -9,7 +9,7 @@ create temp table fixture (
   auth_id uuid not null default gen_random_uuid()
 );
 insert into fixture (name)
-values ('Director'), ('Other Director'), ('Assistant'), ('Former Assistant'), ('Other Store'), ('Other Tenant');
+values ('Director'), ('Other Director'), ('Owner'), ('Other Owner'), ('Assistant'), ('Former Assistant'), ('Other Store'), ('Other Tenant');
 
 do $$
 declare
@@ -36,7 +36,8 @@ begin
     case name when 'Other Tenant' then outsider_store when 'Other Store' then other_store else main_store end,
     case when name = 'Other Tenant' then outsider_department else department end,
     name, 'PIN-' || replace(name, ' ', '-'), auth_id::text || '@example.invalid',
-    case when name like '%Director' then 'admin'::user_role else 'staff'::user_role end,
+    case when name like '%Director' then 'admin'::user_role
+      when name like '%Owner' then 'super_admin'::user_role else 'staff'::user_role end,
     case when name = 'Former Assistant' then 'inactive'::working_status else 'active'::working_status end,
     'active', true
   from fixture;
@@ -81,6 +82,19 @@ select is((select pinned_user_id from get_task_assignee_preferences()), null::uu
 select lives_ok($$ select save_task_assignee_pin() $$, 'Can clear a stale pin');
 reset role;
 select is((select count(*)::int from audit_logs where actor_user_id = pg_temp.fixture_id('Director') and action = 'task_assignee_pin_saved'), 3, 'Audits pin, replacement and removal');
+
+set local role authenticated;
+select pg_temp.login('Owner');
+select ok(not (select is_director from get_task_assignee_preferences()), 'Super Admin accounts use the regular picker by default');
+reset role;
+insert into user_preferences (tenant_id, user_profile_id, task_director_picker_enabled)
+select tenant_id, id, true from user_profiles where id = pg_temp.fixture_id('Owner');
+set local role authenticated;
+select ok((select is_director from get_task_assignee_preferences()), 'Enables the Director picker for the configured Super Admin');
+select lives_ok($$ select save_task_assignee_pin(pg_temp.fixture_id('Assistant')) $$, 'Configured Super Admin can save a pin');
+select is((select pinned_user_id from get_task_assignee_preferences()), pg_temp.fixture_id('Assistant'), 'The approved pin can be read by that Super Admin');
+select pg_temp.login('Other Owner');
+select throws_ok($$ select save_task_assignee_pin(pg_temp.fixture_id('Assistant')) $$, '42501', 'Active director is required to pin an assignee', 'Another Super Admin cannot pin by default');
 
 select * from finish();
 rollback;
