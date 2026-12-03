@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 type Listener = (event: string, session: unknown) => void;
 
 const mocks = vi.hoisted(() => {
-  const state = { listener: null as Listener | null, profileReads: 0 };
+  const state = { listener: null as Listener | null, profileReads: 0, hasStoredSession: true };
   const session = { user: { id: "auth-1" }, access_token: "a", refresh_token: "r" };
   const refreshed = { ...session, access_token: "b" };
   const profile = { id: "p-1", auth_user_id: "auth-1", tenant_id: "t-1", branch_id: "b-1", user_role: "staff", account_status: "active", working_status: "active", is_login_enabled: true };
@@ -25,12 +25,18 @@ const mocks = vi.hoisted(() => {
   const supabase = {
     from: vi.fn(query),
     rpc: vi.fn(async () => ({ data: null, error: { message: "not deployed" } })),
+    functions: { invoke: vi.fn(async () => ({ data: { access_token: "a", refresh_token: "r" }, error: null })) },
     channel: vi.fn(() => ({ on: () => ({ subscribe: () => ({}) }), subscribe: () => ({}) })),
     removeChannel: vi.fn(),
     auth: {
       getSession: vi.fn(async () => {
+        if (!state.hasStoredSession) return { data: { session: null }, error: null };
         // supabase-js reports the stored session as INITIAL_SESSION on subscribe.
         state.listener?.("INITIAL_SESSION", session);
+        return { data: { session }, error: null };
+      }),
+      setSession: vi.fn(async () => {
+        state.listener?.("SIGNED_IN", session);
         return { data: { session }, error: null };
       }),
       refreshSession: vi.fn(async () => {
@@ -54,13 +60,23 @@ vi.mock("@/features/dropdowns/api", () => ({ invalidateMasterOptions: () => unde
 import { AuthProvider, useAuth } from "./AuthContext";
 
 function Probe() {
-  const { status, branch, session } = useAuth();
-  return <p>{status}|{branch?.name ?? "-"}|{session?.access_token ?? "-"}</p>;
+  const { status, branch, session, signIn } = useAuth();
+  return <><p>{status}|{branch?.name ?? "-"}|{session?.access_token ?? "-"}</p>
+    <button onClick={() => void signIn("synthetic", "password")}>Sign in</button></>;
 }
 
-afterEach(() => { cleanup(); mocks.state.profileReads = 0; mocks.state.listener = null; });
+afterEach(() => { cleanup(); mocks.state.profileReads = 0; mocks.state.listener = null; mocks.state.hasStoredSession = true; });
 
 describe("AuthProvider boot", () => {
+  it("shares one profile load between the sign-in event and the sign-in caller", async () => {
+    mocks.state.hasStoredSession = false;
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("signed_out|-|-");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText("authenticated|Main|a");
+    expect(mocks.state.profileReads).toBe(1);
+  });
+
   it("revalidates a confirmed session without restarting every profile-dependent page", async () => {
     const changed = vi.fn();
     function Page() {

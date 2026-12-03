@@ -71,7 +71,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const [tabCounts, setTabCounts] = useState<Partial<Record<TaskWorkspaceView, number>>>({});
   const [loadedTabCountsIdentity, setLoadedTabCountsIdentity] = useState("");
   const [loadedIdentity, setLoadedIdentity] = useState("");
-  const [categories, setCategories] = useState<TaskReferenceData["categories"]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<{ actor: string; categories: TaskReferenceData["categories"] }>();
   const [references, setReferences] = useState<TaskReferenceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,8 +92,13 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   // The server re-checks both permissions and every doer's store on save.
 
   const tabCountsIdentity = `${profile?.id}|${selectedCalendarScope}|${statusFilter}|${exploring ? searchIdentity : "board"}|${canManage}|${hasAdminTaskView}`;
-  const visibleTabCounts = loadedTabCountsIdentity === tabCountsIdentity ? tabCounts : {};
   const pageIdentity = `${calendarScope}|${profile?.id}|${workspaceView}|${statusFilter}|${offset}|${focusedTaskId}|${searchIdentity}`;
+
+  const categoryActor = `${profile?.tenant_id}|${profile?.id}`;
+  const backgroundCounts = loadedTabCountsIdentity === tabCountsIdentity ? tabCounts : {};
+  const visibleTabCounts = !focusedTaskId && !exploring && workspaceView !== "fms" && loadedIdentity === pageIdentity
+    ? { ...backgroundCounts, [workspaceView]: total }
+    : backgroundCounts;
 
   const refresh = useCallback(async () => {
     if (!profile) return;
@@ -101,56 +106,73 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     setDutiesVersion((version) => version + 1);
     setLoading(true);
     setError(null);
+    const isCurrent = () => generation === refreshGeneration.current;
+    let countsGeneration = 0;
+    const refreshTabCounts = async (selectedView?: TaskWorkspaceView) => {
+      if (!isCurrent()) return;
+      const request = ++countsGeneration;
+      const tabs = await (exploring
+        ? loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, effectiveFilters)
+        : loadTaskTabCounts(hasAdminTaskView, selectedCalendarScope ?? "today", statusFilter, undefined, {
+          dateScope: selectedCalendarScope ?? "overall",
+          scope: canManage || hasAdminTaskView ? "all" : "mine",
+        }, selectedView)).catch(() => null);
+      if (!isCurrent() || request !== countsGeneration) return;
+      if (tabs) {
+        setCountsError(false);
+        setTabCounts(tabs);
+        setLoadedTabCountsIdentity(tabCountsIdentity);
+      } else if (exploring || workspaceView !== "fms") {
+        setCountsError(true);
+      }
+    };
+    const loadCategories = async () => {
+      const { categories } = await loadTaskFeedReferenceData().catch(() => ({ categories: [] }));
+      if (isCurrent()) setCategoryOptions({ actor: categoryActor, categories });
+    };
+    const applyPage = (page: Awaited<ReturnType<typeof loadTaskPage>>) => {
+      if (!isCurrent()) return false;
+      if (offset > 0 && offset >= page.total) {
+        setOffset(Math.max(0, Math.floor((page.total - 1) / TASK_PAGE_SIZE) * TASK_PAGE_SIZE));
+        return false;
+      }
+      setPageTasks(page.tasks);
+      setServerCounts(page.counts);
+      setTotal(page.total);
+      setLoadedIdentity(pageIdentity);
+      return true;
+    };
     try {
       if (focusedTaskId) {
-        const rows = await loadTaskFeed(profile.id, "", "", { tenantId: profile.tenant_id, recordId: focusedTaskId });
-        const referenceData = await loadTaskFeedReferenceData().catch(() => ({ categories: [] }));
-        if (generation === refreshGeneration.current) { setFocusedTasks(rows); setCategories(referenceData.categories); setLoadedIdentity(pageIdentity); }
+        const pendingTask = loadTaskFeed(profile.id, "", "", { tenantId: profile.tenant_id, recordId: focusedTaskId });
+        void loadCategories();
+        const rows = await pendingTask;
+        if (isCurrent()) { setFocusedTasks(rows); setLoadedIdentity(pageIdentity); }
         return;
       }
       if (workspaceView === "fms" && !exploring) {
-        const tabs = await loadTaskTabCounts(hasAdminTaskView, selectedCalendarScope ?? "today", statusFilter, undefined, { dateScope: selectedCalendarScope ?? "overall", scope: canManage || hasAdminTaskView ? "all" : "mine" });
-        if (generation === refreshGeneration.current) { setTabCounts(tabs); setLoadedTabCountsIdentity(tabCountsIdentity); setCountsError(false); setLoadedIdentity(pageIdentity); }
+        void refreshTabCounts();
         return;
       }
       if (exploring) {
-        const [result, referenceData, tabs] = await Promise.all([loadTaskSearchPage(profile.id, profile.tenant_id, effectiveFilters, offset), loadTaskFeedReferenceData().catch(() => ({ categories: [] })), loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, effectiveFilters).catch(() => null)]);
-        if (generation !== refreshGeneration.current) return;
-        if (offset > 0 && offset >= result.total) { setOffset(Math.max(0, Math.floor((result.total - 1) / TASK_PAGE_SIZE) * TASK_PAGE_SIZE)); return; }
-        setPageTasks(result.tasks); setServerCounts(result.counts); setTotal(result.total); setSections(result.sections); setLoadedIdentity(pageIdentity);
-        setCategories(referenceData.categories);
-        setCountsError(tabs === null);
-        setTabCounts(tabs ?? {}); setLoadedTabCountsIdentity(tabCountsIdentity);
+        const pendingPage = loadTaskSearchPage(profile.id, profile.tenant_id, effectiveFilters, offset);
+        void loadCategories();
+        const result = await pendingPage;
+        if (applyPage(result)) {
+          setSections(result.sections);
+          void refreshTabCounts();
+        }
         return;
       }
       const loadPage = () => loadTaskPage(profile.id, profile.tenant_id, workspaceView, statusFilter, offset, calendarScope);
-      let countsGeneration = 0;
-      const refreshTabCounts = async () => {
-        const request = ++countsGeneration;
-        const tabs = await loadTaskTabCounts(hasAdminTaskView, selectedCalendarScope ?? "today", statusFilter, undefined, { dateScope: selectedCalendarScope ?? "overall", scope: canManage || hasAdminTaskView ? "all" : "mine" }).catch(() => null);
-        if (generation !== refreshGeneration.current || request !== countsGeneration) return;
-        setCountsError(tabs === null);
-        if (tabs) { setTabCounts(tabs); setLoadedTabCountsIdentity(tabCountsIdentity); }
-      };
-      const applyPage = (page: Awaited<ReturnType<typeof loadPage>>) => {
-        if (generation !== refreshGeneration.current) return;
-        if (offset > 0 && offset >= page.total) { setOffset(Math.max(0, Math.floor((page.total - 1) / TASK_PAGE_SIZE) * TASK_PAGE_SIZE)); return; }
-        setPageTasks(page.tasks); setServerCounts(page.counts); setTotal(page.total);
-        setTabCounts((counts) => ({ ...counts, [workspaceView]: page.total }));
-        setLoadedIdentity(pageIdentity);
-      };
-      const [page, referenceData] = await Promise.all([
-        prepareRecurringTasksThenLoad(ensureMyRecurringTasks, loadPage, async (nextPage) => {
-          applyPage(nextPage);
-          await refreshTabCounts();
-        }),
-        loadTaskFeedReferenceData().catch(() => ({ categories: [] })),
-        refreshTabCounts(),
-      ]);
-      applyPage(page);
-      if (generation === refreshGeneration.current) {
-        setCategories(referenceData.categories);
-      }
+      const pendingPage = prepareRecurringTasksThenLoad(ensureMyRecurringTasks, loadPage, (nextPage) => {
+        if (applyPage(nextPage)) void refreshTabCounts(workspaceView);
+      }, isCurrent);
+      void loadCategories();
+      const page = await pendingPage;
+      // The active page already includes its total. Read the other badges
+      // after the cards so their queries cannot hold up the selected view.
+      if (applyPage(page)) void refreshTabCounts(workspaceView);
     } catch (caught) {
       if (generation === refreshGeneration.current) setError(caught instanceof Error ? caught.message : "Unable to load tasks");
     } finally {
@@ -159,7 +181,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         setLoading(false);
       }
     }
-  }, [profile, focusedTaskId, workspaceView, statusFilter, offset, pageIdentity, hasAdminTaskView, exploring, effectiveFilters, selectedCalendarScope, canManage, tabCountsIdentity]);
+  }, [profile, focusedTaskId, workspaceView, statusFilter, offset, pageIdentity, hasAdminTaskView, exploring, effectiveFilters, selectedCalendarScope, canManage, tabCountsIdentity, calendarScope, categoryActor]);
 
   useEffect(() => { hasCompletedInitialLoad.current = false; setTabCounts({}); setCountsError(false); if (!restored || restored.actorId !== profile?.id) { setFilters(defaultTaskSearch()); setQuery(""); setOffset(0); } setSections({}); }, [profile?.id]);
   const previousPath = useRef(path);
@@ -177,7 +199,8 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load task authoring options"); }
   }, []);
 
-  const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.label])), [categories]);
+  const categories = categoryOptions?.actor === categoryActor ? categoryOptions.categories : undefined;
+  const categoryNames = useMemo(() => new Map(categories?.map((category) => [category.id, category.label])), [categories]);
   const counts = loadedIdentity === pageIdentity ? serverCounts : null;
   const scopedTasks = focusedTaskId ? focusedTasks : pageTasks;
   const showDuties = !focusedTaskId && !exploring && workspaceView === "mine" && statusFilter === "pending";
@@ -295,7 +318,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       <div className="w-full p-3 sm:p-5">
         {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} /> : null}
         {countsError ? <Notice tone="danger">Unable to refresh subsection counts. Reopen Tasks to retry.</Notice> : null}
-        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : error ? <div className="flex flex-col gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4"><Notice tone="danger">{error}</Notice><Button className="self-start border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={() => void refresh()} variant="secondary"><RefreshCw />Retry</Button></div> : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-semibold text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className="grid items-start gap-3 2xl:grid-cols-2">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}<TaskCard viewerId={profile.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id ? categoryNames.get(task.category_id) ?? "Uncategorized" : "Uncategorized"} key={task.id} onAction={(action) => handleAction(task, action)} task={task} /></div>) : null}</div>}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : error ? <div className="flex flex-col gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4"><Notice tone="danger">{error}</Notice><Button className="self-start border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={() => void refresh()} variant="secondary"><RefreshCw />Retry</Button></div> : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-semibold text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className="grid items-start gap-3 2xl:grid-cols-2">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}<TaskCard viewerId={profile.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} key={task.id} onAction={(action) => handleAction(task, action)} task={task} /></div>) : null}</div>}
       </div>
 
       {!focusedTaskId && (workspaceView !== "fms" || exploring) && loadedIdentity === pageIdentity ? <nav aria-label="Task pages" className="flex items-center justify-center gap-3 px-4 pb-5">

@@ -19,44 +19,36 @@ export async function fetchHomeSummary():Promise<HomeSummary>{
   const runtimeStageIds=base.fms_stages.map((stage)=>stage.stage_id);
   const displayContextsPromise=loadFmsTaskContexts(runtimeStageIds.slice(0,Math.max(0,4-starterRows.length)))
     .catch(()=>new Map<string,FmsWorkContext>());
-  const runtime=runtimeStageIds.length
-    ? await db().from("fms_instance_stages").select("id,fms_stage_id").in("id",runtimeStageIds)
-    : {data:[],error:null};
-  if(runtime.error)throw runtime.error;
-  const definitionByRuntime=new Map((runtime.data??[]).map((row)=>[row.id,row.fms_stage_id]));
+  const starterFormIds = [...new Set(starterRows.map((starter) => starter.form_template_id))];
+  // Both relationships are many-to-one. Left embeds preserve the runtime
+  // assignment even if its stage definition or pinned form is not readable.
+  const [runtime, starterForms, displayContexts] = await Promise.all([
+    runtimeStageIds.length
+      ? db().from("fms_instance_stages").select(
+        "id,definition:fms_stages!fms_instance_stages_fms_stage_id_fkey(form_template_id,form:form_templates!fms_stages_form_template_id_fkey(name))",
+      ).in("id", runtimeStageIds)
+      : { data: [], error: null },
+    starterFormIds.length
+      ? db().from("form_templates").select("id,name").in("id", starterFormIds)
+      : { data: [], error: null },
+    displayContextsPromise,
+  ]);
+  if (runtime.error) throw runtime.error;
+  if (starterForms.error) throw starterForms.error;
+  const definitionByRuntime = new Map((runtime.data ?? []).map((row) => [row.id, row.definition]));
+  const starterNames = new Map((starterForms.data ?? []).map((form) => [form.id, form.name]));
 
-  const definitionIds=[...new Set(definitionByRuntime.values())];
-  const definitions=definitionIds.length
-    ? await db().from("fms_stages").select("id,form_template_id").in("id",definitionIds)
-    : {data:[],error:null};
-  if(definitions.error)throw definitions.error;
-  const formByDefinition=new Map((definitions.data??[]).map((row)=>[row.id,row.form_template_id]));
-
-  const formIds=[...new Set([
-    ...starterRows.map((starter)=>starter.form_template_id),
-    ...base.fms_stages.flatMap((stage)=>{
-      const form=formByDefinition.get(definitionByRuntime.get(stage.stage_id)??"");
-      return form?[form]:[];
-    }),
-  ])];
-  const forms=formIds.length
-    ? await db().from("form_templates").select("id,name").in("id",formIds)
-    : {data:[],error:null};
-  if(forms.error)throw forms.error;
-  const nameByForm=new Map((forms.data??[]).map((form)=>[form.id,form.name]));
-
-  const displayContexts=await displayContextsPromise;
   return {
     ...base,
     fms_stages:base.fms_stages.map((stage)=>{
-      const formTemplateId=formByDefinition.get(definitionByRuntime.get(stage.stage_id)??"")??null;
+      const definition = definitionByRuntime.get(stage.stage_id);
       const context=displayContexts.get(stage.stage_id);
       const work=context?.recordName?presentFmsWorkContext(context):null;
-      return {...stage,record_name:work?.title??null,record_name_generic:work?.generic??true,form_template_id:formTemplateId,form_name:formTemplateId?nameByForm.get(formTemplateId)??null:null};
+      return {...stage,record_name:work?.title??null,record_name_generic:work?.generic??true,form_template_id:definition?.form_template_id??null,form_name:definition?.form?.name??null};
     }),
     fms_starters:starterRows.map((starter)=>({
       ...starter,
-      form_name:nameByForm.get(starter.form_template_id)??"Pinned form unavailable",
+      form_name:starterNames.get(starter.form_template_id)??"Pinned form unavailable",
     })) as HomeSummary["fms_starters"],
   };
 }

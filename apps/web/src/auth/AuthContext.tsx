@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The auth user whose profile is loaded or loading. A token refresh for the
   // same user changes nothing a profile load reads, so it must not start one.
   const profileUserId = useRef<string | null>(null);
+  const pendingProfile = useRef<{ userId: string; generation: number; request: Promise<void> } | null>(null);
 
   const refreshPreferences = useCallback(async () => {
     const generation = identityGeneration.current;
@@ -76,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile((current) => JSON.stringify(current) === JSON.stringify(resolved) ? current : resolved);
   }, []);
 
-  const loadProfile = useCallback(async (nextSession: Session) => {
+  const fetchProfile = useCallback(async (nextSession: Session) => {
     invalidateMasterOptions();
     const generation = ++identityGeneration.current;
     profileUserId.current = nextSession.user.id;
@@ -134,6 +135,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatusMessage(null);
     setStatus("authenticated");
   }, [applyProfile, refreshPreferences]);
+
+  const loadProfile = useCallback((nextSession: Session) => {
+    const userId = nextSession.user.id;
+    const pending = pendingProfile.current;
+    // setSession emits SIGNED_IN before the username sign-in caller resumes.
+    // Share the pending bootstrap while still revalidating later sign-ins.
+    if (pending?.userId === userId && pending.generation === identityGeneration.current && profileUserId.current === userId) {
+      setSession(nextSession);
+      return pending.request;
+    }
+    const request = fetchProfile(nextSession);
+    pendingProfile.current = { userId, generation: identityGeneration.current, request };
+    const clear = () => {
+      if (pendingProfile.current?.request === request) pendingProfile.current = null;
+    };
+    void request.then(clear, clear);
+    return request;
+  }, [fetchProfile]);
 
   /**
    * Reloads the signed-in profile and access snapshot. Called when permission,

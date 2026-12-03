@@ -576,10 +576,10 @@ export async function recordAvailabilityRange(
 export type TaskPage = Omit<TaskPageScope, "ids"> & Readonly<{ tasks: TaskBundle[] }>;
 
 /** Count unopened tabs without fetching their cards or any caller-selected actor. */
-export async function loadTaskTabCounts(includeAll: boolean, calendarScope?: TaskDateScope, status: TaskFeedStatusFilter = "pending", filters?: TaskSearchFilters, fmsFilter?: Readonly<{ dateScope: TaskDateScope; scope: "mine" | "all" }>): Promise<Partial<Record<TaskWorkspaceView, number>>> {
+export async function loadTaskTabCounts(includeAll: boolean, calendarScope?: TaskDateScope, status: TaskFeedStatusFilter = "pending", filters?: TaskSearchFilters, fmsFilter?: Readonly<{ dateScope: TaskDateScope; scope: "mine" | "all" }>, selectedView?: TaskWorkspaceView): Promise<Partial<Record<TaskWorkspaceView, number>>> {
   if (filters) taskSearchPayload(filters);
   const views: TaskWorkspaceView[] = ["mine", "delegated", "inLoop", "fms", ...(includeAll ? ["all" as const] : [])];
-  const entries = await Promise.all(views.map(async (view) => {
+  const entries = await Promise.all(views.filter((view) => view !== selectedView).map(async (view) => {
     if (filters) {
       const { data, error } = await db().rpc("task_workspace_page", { p_filter: { ...filters, query: filters.query.trim(), subsection: view, mode: "explore" }, p_offset: 0, p_limit: 1 });
       fail("Load searched task subsection counts", error);

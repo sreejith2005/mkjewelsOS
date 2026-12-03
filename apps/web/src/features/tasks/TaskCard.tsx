@@ -33,7 +33,7 @@ const FACE_ACTION_CLASS = "min-h-11 w-full shrink-0 bg-task-accent text-task-tex
 export function TaskCard({ management, capability, categoryLabel, onAction, task: taskInput, viewerId }: {
   management?: ReactNode;
   capability: TaskMutationCapability;
-  categoryLabel: string;
+  categoryLabel: string | null;
   onAction: (action: TaskCardAction) => Promise<void>;
   task: TaskBundle;
   viewerId?: string;
@@ -179,7 +179,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
             {ownTask ? null : <span className="inline-flex min-w-0 items-center gap-1"><Users className="size-3" /><span className="truncate">{task.assigneeName}</span></span>}
             <span className={cn(due.tone === "overdue" ? "font-semibold text-task-overdue" : due.tone === "today" ? "font-medium text-task-text" : undefined)} title={dueAt ? new Date(dueAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : undefined}>{due.label}</span>
             {task.priority ? <span className={cn("rounded-full border px-2 py-0.5 capitalize", PRIORITY_CLASS[task.priority])}>{task.priority}</span> : null}
-            {task.category_id ? <span>{categoryLabel}</span> : null}
+            {task.category_id && categoryLabel ? <span>{categoryLabel}</span> : null}
           </span>
           {fmsWork ? <span className="mt-2 block space-y-1 text-xs text-task-text-muted"><span className="block text-gold">{task.fmsWorkContext?.workflowName} | {task.fmsWorkContext?.stageName}</span>{fmsWork.answers.slice(0, 3).map((answer, index) => <span className="block break-words" key={index}><b>{answer.label}:</b> {answer.display}</span>)}<span className="block">{fmsWork.shortDescription || fmsWork.instructions}</span></span> : task.fmsContextUnavailable ? <span className="mt-2 block text-xs text-task-text-muted">Work information is temporarily unavailable. Open the step to retry.</span> : null}
           {hasChecklist ? <span className="mt-3 flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-task-muted"><span className="block h-full rounded-full bg-task-accent" style={{ width: `${checklistProgress.displayPercent}%` }} /></span><span className="text-xs tabular-nums text-task-text-muted">{checklistProgress.completedItems}/{checklistProgress.totalItems}</span></span> : null}

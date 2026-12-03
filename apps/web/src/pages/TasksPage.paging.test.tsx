@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TasksPage } from "./TasksPage";
 
-const mocks = vi.hoisted(() => ({ page: vi.fn(), feed: vi.fn(), tabs: vi.fn(), search: vi.fn(), prepare: vi.fn(), duties: vi.fn(), realtime: vi.fn(), verify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ page: vi.fn(), feed: vi.fn(), tabs: vi.fn(), search: vi.fn(), categories: vi.fn(), prepare: vi.fn(), duties: vi.fn(), realtime: vi.fn(), verify: vi.fn() }));
 vi.mock("@/auth/AuthContext", async () => {
   const { builtinAccessContext } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
   const profile = { id: "admin", tenant_id: "tenant", user_role: "admin" as const };
@@ -13,7 +13,7 @@ vi.mock("@/features/tasks/api", () => ({
   loadTaskPage: mocks.page, loadTaskFeed: mocks.feed,
   loadTaskTabCounts: mocks.tabs, loadTaskSearchPage: mocks.search,
   ensureMyRecurringTasks: mocks.prepare,
-  loadTaskFeedReferenceData: async () => ({ categories: [] }),
+  loadTaskFeedReferenceData: mocks.categories,
   loadTaskAuthoringReferenceData: vi.fn(), createDelegationTask: vi.fn(),
   reviseTask: vi.fn(), updateTask: vi.fn(), uploadAndCompleteTask: vi.fn(),
   uploadTaskAttachment: vi.fn(), loadFmsTaskDeepLink: vi.fn(),
@@ -36,10 +36,56 @@ const page = (title: string, total = 12000) => ({
   tasks: [{ id: title, title, task_type: "delegation", assignees: [], isWatchedByViewer: false }],
   total, counts: { pending: total, overdue: 20, completed: 10, open: total + 20 },
 });
-beforeEach(() => { mocks.verify.mockReset(); mocks.verify.mockResolvedValue(undefined); mocks.search.mockReset(); mocks.page.mockReset(); mocks.feed.mockReset(); mocks.tabs.mockReset(); mocks.prepare.mockReset(); mocks.prepare.mockResolvedValue({ created: 0 }); mocks.duties.mockReset(); mocks.duties.mockResolvedValue([]); mocks.tabs.mockResolvedValue({ mine: 4, delegated: 7, inLoop: 2, all: 13 }); window.history.replaceState({}, "", "/tasks"); });
+beforeEach(() => { mocks.verify.mockReset(); mocks.verify.mockResolvedValue(undefined); mocks.search.mockReset(); mocks.page.mockReset(); mocks.feed.mockReset(); mocks.tabs.mockReset(); mocks.categories.mockReset(); mocks.categories.mockResolvedValue({ categories: [] }); mocks.prepare.mockReset(); mocks.prepare.mockResolvedValue({ created: 0 }); mocks.duties.mockReset(); mocks.duties.mockResolvedValue([]); mocks.tabs.mockResolvedValue({ mine: 4, delegated: 7, inLoop: 2, all: 13 }); window.history.replaceState({}, "", "/tasks"); });
 afterEach(cleanup);
 
 describe("task workspace paging", () => {
+  it("shows the active page and its total before requesting unopened totals or receiving categories", async () => {
+    let finishPage: (value: ReturnType<typeof page>) => void = () => undefined;
+    let finishTabs: (value: { delegated: number; fms: number }) => void = () => undefined;
+    mocks.page.mockReturnValue(new Promise(resolve => { finishPage = resolve; }));
+    mocks.tabs.mockReturnValue(new Promise(resolve => { finishTabs = resolve; }));
+    mocks.categories.mockReturnValue(new Promise(() => {}));
+    mocks.prepare.mockReturnValue(new Promise(() => {}));
+    render(<TasksPage />);
+    expect(mocks.page).toHaveBeenCalledTimes(1);
+    expect(mocks.tabs).not.toHaveBeenCalled();
+
+    await act(async () => { finishPage(page("Ready task", 80)); });
+    expect(screen.getByText("Ready task")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "My Tasks (80)" })).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(false);
+    expect(mocks.tabs).toHaveBeenCalledTimes(1);
+
+    await act(async () => { finishTabs({ delegated: 2, fms: 9 }); });
+    expect(screen.getByRole("button", { name: "FMS (9)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "My Tasks (80)" })).toBeTruthy();
+  });
+
+  it("opens a task deep link while category labels are still loading", async () => {
+    const taskId = "a2345678-1234-1234-1234-abcdef123456";
+    window.history.replaceState({}, "", `/tasks?task_id=${taskId}`);
+    mocks.feed.mockResolvedValue(page("Linked task").tasks);
+    mocks.categories.mockReturnValue(new Promise(() => {}));
+    render(<TasksPage />);
+    expect(await screen.findByText("Linked task")).toBeTruthy();
+    expect(mocks.feed).toHaveBeenCalledWith("admin", "", "", { tenantId: "tenant", recordId: taskId });
+    expect(mocks.tabs).not.toHaveBeenCalled();
+  });
+
+  it("shows search results while the matching subsection badges are pending", async () => {
+    mocks.page.mockResolvedValue(page("Board task"));
+    mocks.search.mockResolvedValue({ ...page("Search result", 1), sections: { "Search result": "inLoop" } });
+    mocks.tabs.mockImplementation((_all, _scope, _status, filters) => filters
+      ? new Promise(() => {})
+      : Promise.resolve({ mine: 4 }));
+    render(<TasksPage />);
+    await screen.findByText("Board task");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search all tasks" }), { target: { value: "held badge" } });
+    expect(await screen.findByText("Search result")).toBeTruthy();
+    expect(screen.getByText(/^1 results/)).toBeTruthy();
+  });
+
   it("routes In Loop review through the review contract without granting doer mutation", async () => {
     mocks.page.mockResolvedValue({ ...page("Review me", 1), tasks: [{ id: "review-task", title: "Review me", task_type: "delegation", status: "completed", verification_status: "pending", assignees: [], isWatchedByViewer: true }] });
     render(<TasksPage />);
@@ -72,7 +118,7 @@ describe("task workspace paging", () => {
     mocks.page.mockResolvedValue(page("Task", 4));
     render(<TasksPage />);
     await screen.findByText("Task");
-    expect(mocks.tabs).toHaveBeenCalledWith(true, "today", "pending", undefined, { dateScope: "overall", scope: "all" });
+    expect(mocks.tabs).toHaveBeenCalledWith(true, "today", "pending", undefined, { dateScope: "overall", scope: "all" }, "mine");
   });
   it("keeps searched counts and category drilldowns on the same filters including paged FMS results", async () => {
     mocks.page.mockResolvedValue(page("Board task"));
@@ -164,7 +210,7 @@ describe("task workspace paging", () => {
     mocks.tabs.mockRejectedValue(new Error("Counts temporarily unavailable"));
     render(<TasksPage />);
     await screen.findByText("Available task");
-    expect(screen.getByText(/Unable to refresh subsection counts/)).toBeTruthy();
+    expect(await screen.findByText(/Unable to refresh subsection counts/)).toBeTruthy();
   });
   it("uses complete counts and fetches only the selected page", async () => {
     mocks.page.mockResolvedValue(page("First page"));

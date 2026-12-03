@@ -50,6 +50,16 @@ beforeEach(() => {
 });
 
 describe("server-authorized task assignment roster", () => {
+  it("skips the active board total while preserving authorized counts for the other tabs", async () => {
+    pageRpc.mockImplementation(async (name: string) => name === "get_fms_task_workspace"
+      ? { data: { total: 12 }, error: null }
+      : { data: { ids: [], total: 2, counts: { pending: 2, overdue: 0, completed: 0, open: 2 } }, error: null });
+    expect(await loadTaskTabCounts(false, "today", "pending", undefined, { dateScope: "overall", scope: "mine" }, "mine"))
+      .toEqual({ delegated: 2, inLoop: 2, fms: 12 });
+    expect(pageRpc.mock.calls.filter(call => call[0] === "task_workspace_page").map(call => call[1].p_filter.subsection))
+      .toEqual(["delegated", "inLoop"]);
+  });
+
   it("counts FMS with its destination scope before the tab is opened", async () => {
     pageRpc.mockImplementation(async (name: string, args: { p_filter: { dateScope?: string } }) => name === "get_fms_task_workspace"
       ? { data: { total: args.p_filter.dateScope === "overall" ? 12 : 0 }, error: null }
