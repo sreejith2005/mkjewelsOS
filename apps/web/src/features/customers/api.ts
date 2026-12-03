@@ -8,7 +8,7 @@ export {
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,
   loadCustomerStdAiSuggestions, reviewCustomerStdAi, askCustomerStdAi, loadCustomerStdAiProgress, setCustomerStdAi, editCustomerStdAi, loadCustomerStdAiSuggestionIds,
   loadCustomerStdRulesOverview, setCustomerStdRulesAuto, loadCustomerNameReview, decideCustomerName,
-  loadCustomerStdBoard, applyCustomerStdRuleFix,
+  loadCustomerStdBoard, applyCustomerStdRuleFix, loadCustomerStdBoardKeys, applyCustomerStdRuleFixes,
 } from "@jewelos/data/customers/api";
 export type {
   CustomerAnswer, CustomerAppointment, CustomerClientPage, CustomerFollowUp, CustomerInteractionPage, CustomerProduct,
@@ -16,6 +16,6 @@ export type {
   CustomerReviewQueueItem, CustomerReviewQueueKind, CustomerReviewQueuePage, CustomerTablePage, CustomerTableValue, CustomerFieldStandard,
   CustomerStdOverview, CustomerStdField, CustomerStdQueue, CustomerStdQueueItem, CustomerStdDecision, CustomerStdRule, CustomerRefValue, CustomerRefOption,
   CustomerStdAiSuggestion, CustomerStdAiSuggestions, CustomerStdAiOutput, CustomerStdAiProgress, CustomerStdRulesOverview, CustomerStdRulesField, CustomerNameReason, CustomerNameReview, CustomerNameReviewItem,
-  CustomerStdBoard, CustomerStdBoardFilter, CustomerStdBoardItem, CustomerStdBoardStatus,
+  CustomerStdBoard, CustomerStdBoardFilter, CustomerStdBoardItem, CustomerStdBoardStatus, CustomerStdBoardKey,
   CustomerExportPick, CustomerExportStart, CustomerExportHistoryItem,
 } from "@jewelos/data/customers/api";

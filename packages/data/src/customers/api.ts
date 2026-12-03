@@ -594,8 +594,25 @@ export type CustomerStdBoard = Readonly<{
   done_by: Readonly<Partial<Record<"rule" | "ai" | "person" | "list", number>>>;
   fields: readonly Readonly<{ field: string; label: string; todo: number }>[];
   total: number;
+  /** Migration 0489: rows the filter shows that can be approved (rule fixes ready and suggestions waiting). */
+  approvable?: number;
   items: readonly CustomerStdBoardItem[];
 }>;
+export type CustomerStdBoardKey = Readonly<{ field: string; input_key: string; status: CustomerStdBoardStatus; draft_id: string | null; by: CustomerStdBoardItem["by"] }>;
+
+/** Every approvable row the filter shows (up to 5,000), for "Approve all N shown" (migration 0489). */
+export async function loadCustomerStdBoardKeys(status: CustomerStdBoardFilter, field: string | null, search: string): Promise<CustomerStdBoardKey[]> {
+  const { data, error } = await db().rpc("customer_std_board_keys", { p_status: status, p_field: field, p_q: search.trim() || null });
+  if (error) throw error;
+  return data as unknown as CustomerStdBoardKey[];
+}
+
+/** Apply up to 100 rule fixes at once (migration 0489). */
+export async function applyCustomerStdRuleFixes(items: readonly Readonly<{ field: string; input_key: string }>[]): Promise<{ done: number; skipped: number }> {
+  const { data, error } = await db().rpc("customer_std_rules_apply_many", { p_items: items.map((item) => ({ field: item.field, input_key: item.input_key })) });
+  if (error) throw error;
+  return data as unknown as { done: number; skipped: number };
+}
 
 export async function loadCustomerStdBoard(status: CustomerStdBoardFilter, field: string | null, search: string, offset = 0): Promise<CustomerStdBoard> {
   const { data, error } = await db().rpc("customer_std_board", { p_status: status, p_field: field, p_q: search.trim() || null, p_offset: offset });
