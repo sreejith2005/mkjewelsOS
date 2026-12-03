@@ -121,6 +121,8 @@ const PROBE_FILES: Record<string, string> = {
   zoho: "ZOHO_SHEET_ID",
   customer_data: "CUSTOMER_DATA_SHEET_ID",
   ahmedabad_walkin: "AHMEDABAD_WALKIN_SHEET_ID",
+  // "DATA FOR SREEJIT S DATA" (owner, 2026-12-03): sales register tabs and SCOT, probed before import.
+  sreejit_data: "SREEJIT_DATA_SHEET_ID",
 };
 
 function dependencies(): SyncDeps {
