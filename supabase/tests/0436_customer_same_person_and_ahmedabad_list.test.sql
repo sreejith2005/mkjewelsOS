@@ -101,8 +101,8 @@ select ok(exists (select 1 from customer.client_identifiers where client_id = pg
   'a number that is not valid is kept as written');
 select is((select first_origin || '|' || segment from customer.clients where id = pg_temp.owner('9820036010', 'ahmedabad')), 'KAJAL MOTWANI CONTACT|lead',
   'the real source; a contact is a lead');
-select is((select first_origin || '|' || segment from customer.clients where id = pg_temp.owner('9820036020', 'ahmedabad')), 'AHEMDABAD STORE ACCOUNT LIST|buyer',
-  'the store account list: a client, with its real source');
+select is((select first_origin || '|' || segment from customer.clients where id = pg_temp.owner('9820036020', 'ahmedabad')), 'AHEMDABAD STORE ACCOUNT LIST|lead',
+  'the store account list: a mark (0501: only the billing data makes a buyer; this mark is shown, second), with its real source');
 
 -- Running the check again changes nothing.
 select is(customer.reconcile_open_pairs((select id from fx where label = 'tenant')), '{}'::jsonb, 'nothing left open to decide');

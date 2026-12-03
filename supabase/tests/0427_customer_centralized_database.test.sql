@@ -27,16 +27,16 @@ select customer_ingest_store('master_sheet', jsonb_build_array(
   '{"headers": ["CLIENT ID", "FAMILY ID", "FIRST INTERACTION SOURCE", "BUYER / NON BUYER", "CLIENT NAME", "CONTACT NUMBER"], "next_row": 7}');
 select is(customer_ingest_apply('master_sheet', 100) - 'pending', '{"applied": 3, "rejected": 0}'::jsonb, 'every row applied, an invalid number too');
 
-select is((select segment || '|' || city || '|' || dob::text || '|' || community || '|' || (first_purchase_at at time zone 'Asia/Kolkata')::date::text
-             || '|' || (last_purchase_at at time zone 'Asia/Kolkata')::date::text from customer.clients where id = pg_temp.client('9820027001')),
-  'buyer|Mumbai|1990-04-12|GUJARATI|2025-03-14|2026-11-02', 'the existing customer gains the sheet''s facts; it outranks the call; purchases make a client');
+select is((select segment || '|' || city || '|' || dob::text || '|' || community || '|' || coalesce((first_purchase_at at time zone 'Asia/Kolkata')::date::text, '')
+             || '|' || coalesce((last_purchase_at at time zone 'Asia/Kolkata')::date::text, '') from customer.clients where id = pg_temp.client('9820027001')),
+  'lead|Mumbai|1990-04-12|GUJARATI||', 'the existing customer gains the sheet''s facts; it outranks the call; its purchases are marks (0501: only the billing data makes a buyer; this mark is shown, second)');
 select is((select string_agg(outcome || ':' || coalesce(origin, '-'), ',' order by occurred_at) from customer.interactions where source = 'master_sheet' and client_id = pg_temp.client('9820027001')),
   'FIRST PURCHASE DATE:GUPSHUP,RECENT PURCHASE DATE:GUPSHUP', 'two purchases on the timeline, with the real source');
 select is((select string_agg(distinct origin, ',') from customer.client_field_values where client_id = pg_temp.client('9820027001') and source = 'master_sheet'),
   'GUPSHUP', 'every answer carries the real source');
 select is((select count(*)::int from customer.interactions where source = 'master_sheet' and client_id = pg_temp.client('9820027002')), 1,
   'the same first and recent purchase day is one purchase');
-select is((select segment from customer.clients where id = pg_temp.client('9820027002')), 'buyer', 'a purchase makes a client even when the sheet says NON BUYER');
+select is((select segment from customer.clients where id = pg_temp.client('9820027002')), 'lead', 'a purchase in the sheet is a mark, not a client (0501: only the billing data makes a buyer)');
 select is((select household_id from customer.clients where id = pg_temp.client('9820027002')), (select household_id from customer.clients where id = pg_temp.client('9820027001')),
   'FAMILY ID puts the family together');
 select is((select value from customer.client_field_values where client_id = pg_temp.client('9820027002') and field_key = 'contact_type'),

@@ -63,7 +63,7 @@ select is(pg_temp.names('{"columns": ["name"], "filter": {"items": [{"field": "s
   'Asha Shah, Ravi Jain', 'contains on a sheet answer');
 select is(pg_temp.names('{"columns": ["name"], "filter": {"match": "any", "items": [{"field": "city", "op": "is_any_of", "value": ["Pune"]}, {"field": "store", "op": "is_any_of", "value": ["Bandra"]}]}, "sort": [{"field": "name"}]}'),
   'Asha Shah, Ravi Jain', 'any of several conditions');
-select is(pg_temp.names('{"columns": ["name"], "filter": {"items": [{"field": "segment", "op": "is_any_of", "value": ["Client"]}, {"match": "any", "items": [{"field": "recent_purchase_date", "op": "after", "value": "2026-01-01"}]}]}}'),
+select is(pg_temp.names('{"columns": ["name"], "filter": {"items": [{"field": "segment", "op": "is_any_of", "value": ["Lead"]}, {"match": "any", "items": [{"field": "recent_purchase_date", "op": "after", "value": "2026-01-01"}]}]}}'),
   'Ravi Jain', 'nested groups and dates from the sheet');
 select is(pg_temp.names('{"columns": ["name"], "filter": {"items": [{"field": "store", "op": "is_empty"}]}}'), 'Meena Rao', 'is empty');
 select is(pg_temp.names('{"columns": ["name"], "filter": {"items": [{"field": "data_problems", "op": "has_any_of", "value": ["wrong_number"]}]}}'), 'Wrong One',
