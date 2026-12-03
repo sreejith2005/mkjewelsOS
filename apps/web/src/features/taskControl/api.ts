@@ -3,7 +3,7 @@ import type { EmployeeProgress, ProgressCounts } from "@/features/analytics/type
 import { fetchTaskEvidenceWorkspace } from "@/features/taskEvidence/api";
 import type { EvidenceWorkspace, TaskView } from "@/features/taskEvidence/types";
 import type { TaskWorkKindFilter } from "@jewelos/core";
-import { evidenceFilter, progressContext, type TaskControlFilters } from "./filters";
+import { evidenceFilter, progressContext, type TaskControlFilters, type TaskControlTab } from "./filters";
 
 /**
  * `overdue` arrives from the progress RPC only once migration 0139 is applied.
@@ -14,28 +14,37 @@ function counts<T extends ProgressCounts>(rows: readonly T[]): T[] {
   return rows.map((row) => ({ ...row, overdue: Number.isFinite(row.overdue) ? row.overdue : 0 }));
 }
 
-export type TaskControlSnapshot = Readonly<{ progress: EmployeeProgress; evidence: EvidenceWorkspace }>;
+type SnapshotTab = Extract<TaskControlTab, "overview" | "people" | "tasks">;
 
-/**
- * One filter, two server contracts, one render. They are requested together so a
- * panel can never show numbers from a filter the neighbouring panel has moved on
- * from.
- */
+export type TaskControlSnapshot =
+  | Readonly<{ tab: "overview"; progress: EmployeeProgress; evidence: EvidenceWorkspace }>
+  | Readonly<{ tab: "people"; progress: EmployeeProgress }>
+  | Readonly<{ tab: "tasks"; evidence: EvidenceWorkspace }>;
+
+async function loadProgress(filters: TaskControlFilters): Promise<EmployeeProgress> {
+  const progress = await fetchEmployeeTaskProgress(progressContext(filters));
+  return { employees: counts(progress.employees), departments: counts(progress.departments), branches: counts(progress.branches) };
+}
+
+/** Overview combines both reads from the same filter. Each detail tab needs only one. */
 export async function fetchTaskControlSnapshot(
+  tab: SnapshotTab,
   filters: TaskControlFilters,
   view: TaskView,
   page: number,
   pageSize: number,
   kind: TaskWorkKindFilter = "all",
 ): Promise<TaskControlSnapshot> {
+  if (tab === "people") return { tab, progress: await loadProgress(filters) };
+
+  const evidenceRequest = fetchTaskEvidenceWorkspace(evidenceFilter(filters, view, page, pageSize, kind));
+  if (tab === "tasks") return { tab, evidence: await evidenceRequest };
+
   const [progress, evidence] = await Promise.all([
-    fetchEmployeeTaskProgress(progressContext(filters)),
-    fetchTaskEvidenceWorkspace(evidenceFilter(filters, view, page, pageSize, kind)),
+    loadProgress(filters),
+    evidenceRequest,
   ]);
-  return {
-    progress: { employees: counts(progress.employees), departments: counts(progress.departments), branches: counts(progress.branches) },
-    evidence,
-  };
+  return { tab, progress, evidence };
 }
 
 export type { ReportingOptions };

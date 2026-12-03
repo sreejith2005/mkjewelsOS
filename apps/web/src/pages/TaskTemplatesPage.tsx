@@ -141,7 +141,7 @@ export function TaskTemplatesPage() {
     setSnapshotError(null);
     const request = ++snapshotGeneration.current;
     try {
-      const next = await fetchTaskControlSnapshot(requestFilters, view, page, pageSize, kind);
+      const next = await fetchTaskControlSnapshot(tab, requestFilters, view, page, pageSize, kind);
       if (request === snapshotGeneration.current) setSnapshot(next);
     } catch (caught) {
       if (request === snapshotGeneration.current) setSnapshotError(errorMessage(caught));
@@ -382,15 +382,15 @@ export function TaskTemplatesPage() {
             />
           ) : tab === "review" ? (
             <ReviewTab filters={requestFilters} onOpenRecurringTasks={openRecurringTasks} reloadKey={reviewReload} />
-          ) : snapshot ? (
-            tab === "overview" ? (
+          ) : snapshot?.tab === tab ? (
+            snapshot.tab === "overview" ? (
               <OverviewTab
                 evidence={snapshot.evidence}
                 onOpenTab={changeTab}
                 onSelectUser={(row) => focusUser(row.user_profile_id, "tasks")}
                 progress={snapshot.progress}
               />
-            ) : tab === "people" ? (
+            ) : snapshot.tab === "people" ? (
               <PeopleTab onSelectUser={(row) => focusUser(row.user_profile_id, "tasks")} progress={snapshot.progress} />
             ) : (
               <TasksTab

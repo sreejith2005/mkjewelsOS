@@ -7,6 +7,7 @@ describe("insights requests",()=>{it("discards old scope responses after filters
 
 it("names a server timeout without echoing server text",()=>{
   expect(insightsErrorMessage({message:"canceling statement due to statement timeout"})).toContain("took too long");
+  expect(insightsErrorMessage({message:"The request took too long. Please try again in a moment."})).toContain("shorter period");
   expect(insightsErrorMessage({message:"Dashboard access denied"})).toBe("Your access does not include this view.");
   expect(insightsErrorMessage(new Error("network"))).toContain("Check your connection");
 });

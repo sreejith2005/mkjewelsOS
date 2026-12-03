@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
 import type { Database } from "@jewelos/core";
+import { databaseFetch } from "./databaseFetch";
 
 export type JewelosClient = SupabaseClient<Database>;
 
@@ -37,6 +38,7 @@ export function createJewelosClient(config: JewelosClientConfig): JewelosClient 
     throw new Error("A JewelOS Supabase client needs both a project URL and an anon key");
   }
   const options: SupabaseClientOptions<"public"> = {
+    global: { fetch: databaseFetch(config.url) },
     auth: {
       persistSession: true,
       autoRefreshToken: config.autoRefreshToken ?? true,
