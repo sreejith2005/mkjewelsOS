@@ -28,13 +28,28 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- The spellings of every comma-separated part of an answer, and of the whole answer, tagged with the field.
-create function customer.std_part_keys(p_field text, p_value text) returns text[]
+-- Build the index concurrently before applying this migration on production.
+-- Install this same helper with its restricted grants so the online build can
+-- use it. A fresh database can build the index as part of the migration.
+create or replace function customer.std_part_keys(p_field text, p_value text) returns text[]
 language sql immutable parallel safe set search_path = '' as $$
   select array(select distinct p_field || ':' || k from (
     select customer.std_key(p) as k from unnest(string_to_array(p_value, ',')) p
     union all select customer.std_key(p_value)) x where k is not null);
 $$;
-create index client_field_values_part_keys_idx on customer.client_field_values using gin (customer.std_part_keys(field_key, value));
+create index if not exists client_field_values_part_keys_idx on customer.client_field_values using gin (customer.std_part_keys(field_key, value));
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_index
+    where indexrelid = 'customer.client_field_values_part_keys_idx'::regclass
+      and indrelid = 'customer.client_field_values'::regclass
+      and indisvalid
+  ) then
+    raise exception '0493: client_field_values_part_keys_idx is not valid';
+  end if;
+end $$;
 
 create function customer._patch_0493(p_function regprocedure, p_old text, p_new text, p_expected integer)
 returns void language plpgsql as $$
