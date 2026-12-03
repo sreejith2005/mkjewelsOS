@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   applyCustomerStdRuleFix, applyCustomerStdRuleFixes, decideCustomerStd, editCustomerStdAi, endCustomerStdRule, loadCustomerStdAiProgress, loadCustomerStdBoard, loadCustomerStdBoardKeys,
-  loadCustomerStdRulesOverview, reviewCustomerStdAi, reviewCustomerStdDraft, setCustomerStdAi, setCustomerStdRulesAuto,
+  reviewCustomerStdAi, reviewCustomerStdDraft, setCustomerStdAi, setCustomerStdRulesAuto,
   type CustomerStdAiProgress, type CustomerStdBoard as Board, type CustomerStdBoardFilter, type CustomerStdBoardItem,
   type CustomerStdBoardKey, type CustomerStdDecision, type CustomerStdOverview,
 } from "./api";
@@ -19,10 +19,11 @@ const n = (value: number | undefined | null) => (value ?? 0).toLocaleString("en-
 const PAGE = 50;
 /** Suggestions are approved 25 at a time and rule fixes 100 at a time, within the request time limit. */
 const AI_GROUP = 25;
-const RULE_GROUP = 100;
+const RULE_GROUP = 25;
 type Approvable = Pick<CustomerStdBoardKey, "field" | "input_key" | "status" | "draft_id" | "by">;
 const canApprove = (item: Approvable) => item.status === "rule_ready" || (item.status === "check" && Boolean(item.draft_id));
-const POLL_MS = 20_000;
+/** Once a minute, and not while the tab is hidden (0490: the database was getting too many requests). */
+const POLL_MS = 60_000;
 
 const STATUS_TEXT: Record<CustomerStdBoardItem["status"], string> = {
   done: "Done", rule_ready: "Rule fix ready", check: "Needs you", ai: "Left for the AI", waiting: "Rules looking",
@@ -61,17 +62,15 @@ export function CustomerStdBoard({ can, picker, onChanged }: { can: Can; picker:
   }, [typed]);
   const load = useCallback(async () => {
     try {
-      const [nextBoard, rules, progress] = await Promise.all([
-        loadCustomerStdBoard(filter, field, search, offset), loadCustomerStdRulesOverview(), loadCustomerStdAiProgress(null),
-      ]);
-      setBoard(nextBoard); setRulesOn(rules.rules_auto); setAi(progress); setError(null);
+      const [nextBoard, progress] = await Promise.all([loadCustomerStdBoard(filter, field, search, offset), loadCustomerStdAiProgress(null)]);
+      setBoard(nextBoard); setRulesOn(nextBoard.rules_auto ?? false); setAi(progress); setError(null);
     } catch (reason) {
       setError(errorMessage(reason));
     }
   }, [filter, field, search, offset]);
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => { void load(); }, POLL_MS);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { setChosen(new Map()); }, [filter, field, search, offset]);

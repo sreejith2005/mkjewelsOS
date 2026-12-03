@@ -594,6 +594,8 @@ export type CustomerStdBoard = Readonly<{
   done_by: Readonly<Partial<Record<"rule" | "ai" | "person" | "list", number>>>;
   fields: readonly Readonly<{ field: string; label: string; todo: number }>[];
   total: number;
+  /** Migration 0490: whether rule fixes apply by themselves. */
+  rules_auto?: boolean;
   /** Migration 0489: rows the filter shows that can be approved (rule fixes ready and suggestions waiting). */
   approvable?: number;
   items: readonly CustomerStdBoardItem[];

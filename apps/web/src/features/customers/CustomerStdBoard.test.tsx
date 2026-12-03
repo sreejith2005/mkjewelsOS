@@ -23,7 +23,7 @@ const row = (over: Record<string, unknown>) => ({
 });
 const board = {
   counts: { rule_ready: 70, ai: 12, check: 5, done: 400, waiting: 0 }, customers: {}, done_by: { rule: 30, ai: 200, person: 20, list: 150 },
-  fields: [{ field: "beverage", label: "Beverage", todo: 87 }], total: 4, approvable: 75,
+  fields: [{ field: "beverage", label: "Beverage", todo: 87 }], total: 4, approvable: 75, rules_auto: false,
   items: [
     row({ input_key: "cofffee", written: "COFFFEE", customers: 40, status: "rule_ready", by: "rule", means: "Coffee" }),
     row({ input_key: "zzq lassi", written: "ZZQ Lassi", customers: 9, status: "check", by: "ai", draft_id: "d1", means: "Lassi (new)", note: "Suggested by the AI" }),
@@ -45,6 +45,12 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 const picker = () => <span>picker</span>;
 
+it("loads only the table and the AI progress (0490)", async () => {
+  render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
+  await screen.findByText('"COFFFEE"');
+  expect(mocks.rules).not.toHaveBeenCalled();
+});
+
 it("shows three steps over one table, with who fixed what", async () => {
   render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
   expect(await screen.findByText(/70 rule fixes ready · 30 applied · rules have looked at everything/)).toBeTruthy();
@@ -65,8 +71,7 @@ it("rules first: the AI can be asked only once the rule fixes are applied", asyn
   render(<CustomerStdBoard can={can} onChanged={() => undefined} picker={picker} />);
   expect((await screen.findByRole("button", { name: "Ask the AI for these 12" }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText("First apply the 70 rule fixes (step 1).")).toBeTruthy();
-  mocks.board.mockResolvedValue({ ...board, counts: { ...board.counts, rule_ready: 0 } });
-  mocks.rules.mockResolvedValue({ rules_auto: true, rules_auto_at: null, version: 2, waiting: 0, fields: [] });
+  mocks.board.mockResolvedValue({ ...board, rules_auto: true, counts: { ...board.counts, rule_ready: 0 } });
   fireEvent.click(screen.getByRole("button", { name: "Apply all 70 rule fixes" }));
   await waitFor(() => expect(mocks.rulesAuto).toHaveBeenCalledWith(true));
   await waitFor(() => expect((screen.getByRole("button", { name: "Ask the AI for these 12" }) as HTMLButtonElement).disabled).toBe(false));
