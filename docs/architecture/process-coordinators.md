@@ -78,6 +78,17 @@ A manually named PC survives reconciliation until that Doer leaves the work.
   section also required) and `supervision.view_all` (default Super Admin, Admin). A PC without
   `view_all` sees only work they supervise or supervised; the server forces this.
 
+## Tasks › Supervising (0500)
+
+`get_supervised_work_v1(p_filter, p_offset, p_limit)` lists the caller's supervised work: active
+`work_supervisions` links on open tasks/FMS steps, plus work completed in the last 30 days whose links
+were still in place. One row per work item, with doers, due bucket (overdue / today / upcoming /
+no date / completed, IST days), follow-up count, last action, open escalation and next follow-up.
+Read-only; a `coordinator_id` other than the caller needs `supervision.view_all` and a visible branch.
+The Tasks page shows the tab for viewers of all supervision, or after a deferred check
+(`isCoordinator`) so it never delays the task feed. A coordinator's own tasks are never in this list
+(nobody supervises their own work) and stay in My Tasks.
+
 ## Follow-ups and notifications
 
 `pc_record_activity_v1` (audited) is open to an active supervising PC and to holders of

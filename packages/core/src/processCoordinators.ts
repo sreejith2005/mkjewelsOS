@@ -3,6 +3,7 @@
  * Pure types, response checks and the department × coordinator matrix. The database is the
  * only place supervision is resolved; nothing here decides who supervises a task.
  */
+import { fmsAssignedWorkPath } from "./fms/assignedWork";
 
 export type PcCoordinator = {
   id: string;
@@ -218,4 +219,111 @@ export function coordinatorAssignments(rules: readonly PcResponsibility[], coord
   return rules
     .filter((r) => r.coordinator_id === coordinatorId && r.scope_kind === "department" && r.department_id && (r.branch_id ?? null) === branchId && r.state !== "expired")
     .map((r) => ({ department_id: r.department_id as string, responsibility: r.responsibility, backup_rank: r.backup_rank }));
+}
+
+// ---------------------------------------------------------------- Tasks › Supervising (migration 0500)
+
+/** Which slice of supervised work the Supervising tab shows. "open" is everything not finished. */
+export type SupervisedWorkView = "open" | "overdue" | "today" | "upcoming" | "no_date" | "completed";
+export type SupervisedFollowFilter = "all" | "needs" | "followed" | "escalated";
+export type SupervisedWorkFilter = {
+  view: SupervisedWorkView;
+  follow: SupervisedFollowFilter;
+  kind: "all" | "task" | "fms";
+  doerId: string | null;
+  query: string;
+  /** Only for viewers of all supervision; null means the caller's own list. */
+  coordinatorId: string | null;
+};
+
+export const SUPERVISED_VIEW_LABELS: Readonly<Record<SupervisedWorkView, string>> = {
+  open: "All open",
+  overdue: "Overdue",
+  today: "Due today",
+  upcoming: "Upcoming",
+  no_date: "No due date",
+  completed: "Completed (30 days)",
+};
+export const SUPERVISED_FOLLOW_LABELS: Readonly<Record<SupervisedFollowFilter, string>> = {
+  all: "Any follow-up",
+  needs: "Not followed up yet",
+  followed: "Followed up",
+  escalated: "Escalated",
+};
+
+export const defaultSupervisedWorkFilter = (): SupervisedWorkFilter =>
+  ({ view: "open", follow: "all", kind: "all", doerId: null, query: "", coordinatorId: null });
+
+/** The RPC filter: only set values are sent, so the server's defaults apply to the rest. */
+export function supervisedWorkPayload(filter: SupervisedWorkFilter): Record<string, string> {
+  const payload: Record<string, string> = { view: filter.view };
+  if (filter.follow !== "all") payload.follow = filter.follow;
+  if (filter.kind !== "all") payload.kind = filter.kind;
+  if (filter.doerId) payload.doer_id = filter.doerId;
+  const query = filter.query.trim();
+  if (query) payload.query = query.slice(0, 200);
+  if (filter.coordinatorId) payload.coordinator_id = filter.coordinatorId;
+  return payload;
+}
+
+export type SupervisedWorkBucket = Exclude<SupervisedWorkView, "open">;
+export type SupervisedWorkRow = {
+  work_id: string;
+  kind: "task" | "fms";
+  task_id: string | null;
+  stage_id: string | null;
+  instance_id: string | null;
+  title: string;
+  reference_number: string | null;
+  due: string | null;
+  status: string;
+  priority: string | null;
+  done_at: string | null;
+  bucket: SupervisedWorkBucket;
+  doer_ids: string[];
+  doer_names: string | null;
+  department_names: string | null;
+  temporary: boolean;
+  follow_ups: number;
+  last_follow_up_at: string | null;
+  last_action: string | null;
+  escalated: boolean;
+  next_follow_up_at: string | null;
+  supervised_since: string | null;
+};
+export type SupervisedWorkCounts = Record<SupervisedWorkView | "needs_follow_up" | "escalated", number>;
+export type SupervisedWorkPage = {
+  coordinatorId: string;
+  canAll: boolean;
+  isCoordinator: boolean;
+  total: number;
+  counts: SupervisedWorkCounts;
+  doers: PcOption[];
+  rows: SupervisedWorkRow[];
+};
+
+const COUNT_KEYS = ["open", "overdue", "today", "upcoming", "no_date", "completed", "needs_follow_up", "escalated"] as const;
+const BUCKETS: readonly string[] = ["overdue", "today", "upcoming", "no_date", "completed"];
+
+export function parseSupervisedWorkPage(v: unknown): SupervisedWorkPage {
+  const ok = isRecord(v) && typeof v.coordinatorId === "string" && typeof v.canAll === "boolean" && typeof v.isCoordinator === "boolean"
+    && typeof v.total === "number" && isRecord(v.counts) && COUNT_KEYS.every((k) => typeof (v.counts as Record<string, unknown>)[k] === "number")
+    && Array.isArray(v.doers) && v.doers.every((d) => isRecord(d) && typeof d.id === "string" && typeof d.name === "string")
+    && Array.isArray(v.rows) && v.rows.every((r) => isRecord(r) && typeof r.work_id === "string" && (r.kind === "task" || r.kind === "fms")
+      && typeof r.title === "string" && typeof r.status === "string" && typeof r.bucket === "string" && BUCKETS.includes(r.bucket)
+      && Array.isArray(r.doer_ids) && typeof r.follow_ups === "number" && typeof r.escalated === "boolean" && typeof r.temporary === "boolean");
+  if (!ok) throw new Error("Invalid supervised work");
+  // Every field the screen reads was checked above; the rest are nullable display text.
+  return v as unknown as SupervisedWorkPage;
+}
+
+/** Where "Open" goes: the task, or the FMS step through the one FMS work-link contract. */
+export function supervisedWorkPath(row: Pick<SupervisedWorkRow, "task_id" | "instance_id" | "stage_id">): string | null {
+  if (row.instance_id) return fmsAssignedWorkPath({ kind: "stage", instanceId: row.instance_id, instanceStageId: row.stage_id ?? null });
+  if (row.task_id) return `/tasks?task_id=${encodeURIComponent(row.task_id)}`;
+  return null;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }

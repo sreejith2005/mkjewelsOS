@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
+
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), options: vi.fn() }));
+vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.fetch }));
+vi.mock("@jewelos/data/analytics/supervisionApi", () => ({ fetchSupervisionOptions: mocks.options }));
+import { SupervisingPanel } from "./SupervisingPanel";
+
+const counts = { open: 2, overdue: 1, today: 0, upcoming: 1, no_date: 0, completed: 0, needs_follow_up: 1, escalated: 0 };
+const row = (id: string, title: string, bucket: "overdue" | "upcoming", follow_ups: number) => ({
+  work_id: id, kind: "task" as const, task_id: id, stage_id: null, instance_id: null, title, reference_number: null, due: "2026-12-01T10:00:00Z",
+  status: "pending", priority: "medium", done_at: null, bucket, doer_ids: ["d1"], doer_names: "Asha", department_names: "Sales", temporary: false,
+  follow_ups, last_follow_up_at: null, last_action: follow_ups ? "reminder" : null, escalated: false, next_follow_up_at: null, supervised_since: null });
+const page = (over: Partial<SupervisedWorkPage> = {}): SupervisedWorkPage => ({ coordinatorId: "me", canAll: false, isCoordinator: true, total: 2, counts,
+  doers: [{ id: "d1", name: "Asha" }], rows: [row("t1", "Call the client", "overdue", 0), row("t2", "Send quote", "upcoming", 1)], ...over });
+
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); });
+const settle = () => act(async () => {});
+
+it("lists supervised work with its doer, timing and follow-up state, and opens the task", async () => {
+  mocks.fetch.mockResolvedValue(page());
+  const navigate = vi.fn();
+  render(<SupervisingPanel canAll={false} onNavigate={navigate} />); await settle();
+  expect(screen.getByText("Call the client")).toBeTruthy();
+  expect(screen.getAllByText("Asha").length).toBeGreaterThan(0);
+  expect(screen.getByText("None yet")).toBeTruthy();
+  expect(screen.getByText(/Reminder sent/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Overdue (1)" })).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Coordinator" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open Call the client" }));
+  expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t1");
+});
+
+it("asks the server for the chosen view and follow-up filter", async () => {
+  mocks.fetch.mockResolvedValue(page());
+  render(<SupervisingPanel canAll={false} onNavigate={vi.fn()} />); await settle();
+  fireEvent.click(screen.getByRole("button", { name: "Overdue (1)" })); await settle();
+  expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ view: "overdue" }), { offset: 0, limit: 25 }, expect.any(AbortSignal));
+  fireEvent.change(screen.getByRole("combobox", { name: "Follow-up" }), { target: { value: "needs" } }); await settle();
+  expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ view: "overdue", follow: "needs" }), expect.anything(), expect.any(AbortSignal));
+});
+
+it("explains when the person supervises nothing", async () => {
+  mocks.fetch.mockResolvedValue(page({ isCoordinator: false, total: 0, rows: [], doers: [], counts: { ...counts, open: 0, overdue: 0, upcoming: 0, needs_follow_up: 0 } }));
+  render(<SupervisingPanel canAll={false} onNavigate={vi.fn()} />); await settle();
+  expect(screen.getByText(/You are not supervising anyone's work/)).toBeTruthy();
+});
+
+it("lets a viewer of all supervision pick a coordinator", async () => {
+  mocks.fetch.mockResolvedValue(page());
+  mocks.options.mockResolvedValue({ coordinators: [{ id: "c2", name: "Ravi" }] });
+  render(<SupervisingPanel canAll onNavigate={vi.fn()} />); await settle();
+  fireEvent.change(screen.getByRole("combobox", { name: "Coordinator" }), { target: { value: "c2" } }); await settle();
+  expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ coordinatorId: "c2" }), expect.anything(), expect.any(AbortSignal));
+});
+
+it("shows a failed read with a retry", async () => {
+  mocks.fetch.mockRejectedValueOnce(new Error("Network down")).mockResolvedValue(page());
+  render(<SupervisingPanel canAll={false} onNavigate={vi.fn()} />); await settle();
+  expect(screen.getByRole("alert").textContent).toContain("Network down");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" })); await settle();
+  expect(screen.getByText("Call the client")).toBeTruthy();
+});

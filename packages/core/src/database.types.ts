@@ -10546,6 +10546,10 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      get_supervised_work_v1: {
+        Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       get_supervision_dashboard_v1: {
         Args: { p_context?: Json }
         Returns: Json

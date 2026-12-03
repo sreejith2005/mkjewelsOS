@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, Search, ShieldCheck } from "lucide-react";
+import {
+  defaultSupervisedWorkFilter,
+  SUPERVISED_FOLLOW_LABELS,
+  SUPERVISED_VIEW_LABELS,
+  supervisedWorkPath,
+  type PcOption,
+  type SupervisedFollowFilter,
+  type SupervisedWorkFilter,
+  type SupervisedWorkPage,
+  type SupervisedWorkRow,
+  type SupervisedWorkView,
+} from "@jewelos/core/processCoordinators";
+import { SUPERVISION_ACTION_LABELS } from "@jewelos/core/analytics/supervision";
+import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
+import { fetchSupervisionOptions } from "@jewelos/data/analytics/supervisionApi";
+
+const PAGE = 25;
+const VIEWS: readonly SupervisedWorkView[] = ["open", "overdue", "today", "upcoming", "no_date", "completed"];
+const FOLLOWS: readonly SupervisedFollowFilter[] = ["all", "needs", "followed", "escalated"];
+const when = (value: string | null) =>
+  value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value)) : "No due date";
+const BUCKET_TONE: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
+  overdue: "bg-task-overdue/10 text-task-overdue",
+  today: "bg-warning/10 text-warning",
+  upcoming: "bg-task-muted text-task-text-muted",
+  no_date: "bg-task-muted text-task-text-muted",
+  completed: "bg-success/10 text-success",
+};
+const BUCKET_LABEL: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
+  overdue: "Overdue", today: "Due today", upcoming: "Upcoming", no_date: "No due date", completed: "Completed",
+};
+
+/**
+ * Tasks › Supervising: work done by others that this Process Coordinator supervises. Kept apart
+ * from My Tasks so a coordinator's own work and the work they follow up never mix. Read-only;
+ * follow-ups happen on the task itself.
+ */
+export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: boolean; onNavigate: (path: string) => void }>) {
+  const [filter, setFilter] = useState<SupervisedWorkFilter>(defaultSupervisedWorkFilter);
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState<SupervisedWorkPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  const [coordinators, setCoordinators] = useState<PcOption[]>([]);
+  const loadedKey = useRef("");
+
+  // Search waits for typing to pause.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilter((f) => (f.query === search ? f : { ...f, query: search })), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  useEffect(() => setOffset(0), [filter]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const key = JSON.stringify([filter, offset, reload]);
+    setLoading(true); setError(null);
+    fetchSupervisedWork(filter, { offset, limit: PAGE }, controller.signal)
+      .then((page) => { if (!controller.signal.aborted) { loadedKey.current = key; setData(page); } })
+      .catch((caught: unknown) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Unable to load supervised work"); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filter, offset, reload]);
+
+  // Viewers of all supervision may open any coordinator's list; the names load only for them.
+  useEffect(() => {
+    if (!canAll) return;
+    const controller = new AbortController();
+    fetchSupervisionOptions(controller.signal).then((o) => setCoordinators(o.coordinators)).catch(() => undefined);
+    return () => controller.abort();
+  }, [canAll]);
+
+  const set = (patch: Partial<SupervisedWorkFilter>) => setFilter((f) => ({ ...f, ...patch }));
+  const counts = data?.counts;
+  const notCoordinator = data && !data.isCoordinator && !filter.coordinatorId;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start gap-3 rounded-2xl border border-task-border bg-task-bg p-3.5">
+        <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-task-accent" />
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">Work you supervise</p>
+          <p className="text-task-text-muted">Tasks and FMS steps done by others in the departments you coordinate. Your own work stays in My Tasks and FMS. Open an item to remind, follow up or escalate.</p>
+        </div>
+      </div>
+
+      {canAll ? <label className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-task-text-muted">Coordinator</span>
+        <select aria-label="Coordinator" className="min-h-11 rounded-lg border border-task-border bg-task-bg px-3" onChange={(e) => set({ coordinatorId: e.target.value || null, doerId: null })} value={filter.coordinatorId ?? ""}>
+          <option value="">Me</option>
+          {coordinators.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label> : null}
+
+      <div aria-label="Supervised work" className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group">
+        {VIEWS.map((view) => <button
+          aria-pressed={filter.view === view}
+          className={`min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium ${filter.view === view ? "border-task-accent bg-task-accent-soft text-task-text font-semibold" : "border-task-border bg-task-bg text-task-text"} ${view === "overdue" && counts?.overdue ? "font-semibold" : ""}`}
+          key={view}
+          onClick={() => set({ view })}
+          type="button"
+        >{SUPERVISED_VIEW_LABELS[view]}{counts ? <span className="ml-1 tabular-nums">({counts[view]})</span> : null}</button>)}
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+        <label className="relative">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
+          <input aria-label="Search supervised work" className="min-h-11 w-full rounded-lg border border-task-border bg-task-bg pl-9 pr-3 text-sm" maxLength={200} onChange={(e) => setSearch(e.target.value)} placeholder="Search task, reference or doer" value={search} />
+        </label>
+        <select aria-label="Follow-up" className="min-h-11 rounded-lg border border-task-border bg-task-bg px-3 text-sm" onChange={(e) => set({ follow: e.target.value as SupervisedFollowFilter })} value={filter.follow}>
+          {FOLLOWS.map((f) => <option key={f} value={f}>{SUPERVISED_FOLLOW_LABELS[f]}{counts && f === "needs" ? ` (${counts.needs_follow_up})` : counts && f === "escalated" ? ` (${counts.escalated})` : ""}</option>)}
+        </select>
+        <select aria-label="Doer" className="min-h-11 rounded-lg border border-task-border bg-task-bg px-3 text-sm" onChange={(e) => set({ doerId: e.target.value || null })} value={filter.doerId ?? ""}>
+          <option value="">All doers</option>
+          {(data?.doers ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+        <select aria-label="Work type" className="min-h-11 rounded-lg border border-task-border bg-task-bg px-3 text-sm" onChange={(e) => set({ kind: e.target.value as SupervisedWorkFilter["kind"] })} value={filter.kind}>
+          <option value="all">Tasks and FMS</option>
+          <option value="task">Tasks only</option>
+          <option value="fms">FMS steps only</option>
+        </select>
+      </div>
+
+      {error ? <div className="rounded-xl border border-task-overdue/40 p-4" role="alert"><p className="text-sm">{error}</p><button className="mt-2 min-h-11 text-sm font-medium text-task-accent" onClick={() => setReload((n) => n + 1)} type="button">Retry</button></div> : null}
+      {loading && !data ? Array.from({ length: 4 }, (_, i) => <div className="skeleton h-24 rounded-xl" key={i} role="status" aria-label="Loading supervised work" />) : null}
+      {notCoordinator ? <p className="rounded-xl border border-task-border p-4 text-sm text-task-text-muted">You are not supervising anyone's work. A Super Admin or Admin sets this up in Users › Process Coordinators.</p> : null}
+      {data && !notCoordinator && !data.rows.length && !loading ? <p className="py-8 text-center text-sm text-task-text-muted">Nothing here. Try another view or clear the filters.</p> : null}
+
+      <ul className={`space-y-2 ${loading && data ? "opacity-60" : ""}`}>
+        {data?.rows.map((row) => <SupervisedRow key={row.work_id} onOpen={onNavigate} row={row} />)}
+      </ul>
+
+      {data && data.total > PAGE ? <nav aria-label="Supervised work pages" className="flex items-center justify-center gap-3 pt-2">
+        <button className="min-h-11 rounded-lg border border-task-border px-3 text-sm disabled:opacity-40" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} type="button">Previous</button>
+        <span className="text-sm tabular-nums text-task-text-muted">{offset + 1} - {Math.min(offset + PAGE, data.total)} of {data.total}</span>
+        <button className="min-h-11 rounded-lg border border-task-border px-3 text-sm disabled:opacity-40" disabled={loading || offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)} type="button">Next</button>
+      </nav> : null}
+    </div>
+  );
+}
+
+function SupervisedRow({ row, onOpen }: Readonly<{ row: SupervisedWorkRow; onOpen: (path: string) => void }>) {
+  const path = supervisedWorkPath(row);
+  return (
+    <li className="rounded-xl border border-task-border bg-task-bg p-3.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${BUCKET_TONE[row.bucket]}`}>{BUCKET_LABEL[row.bucket]}</span>
+            <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{row.kind === "fms" ? "FMS step" : "Task"}</span>
+            {row.temporary ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">Covering</span> : null}
+            {row.escalated ? <span className="inline-flex items-center gap-1 rounded-full bg-task-overdue/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-task-overdue"><AlertTriangle aria-hidden className="size-3" />Escalated</span> : null}
+          </div>
+          <h3 className="mt-1 break-words text-sm font-semibold">{row.title}{row.reference_number ? <span className="font-normal text-task-text-muted"> · {row.reference_number}</span> : null}</h3>
+          <p className="mt-0.5 text-xs text-task-text-muted">Doer: <span className="text-task-text">{row.doer_names ?? "—"}</span>{row.department_names ? ` (${row.department_names})` : ""}</p>
+        </div>
+        {path ? <button aria-label={`Open ${row.title}`} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-task-accent hover:bg-task-muted" onClick={() => onOpen(path)} type="button">Open<ArrowRight aria-hidden className="size-4" /></button> : null}
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+        <div><dt className="text-task-text-muted">{row.bucket === "completed" ? "Completed" : "Due"}</dt><dd className="tabular-nums">{when(row.bucket === "completed" ? row.done_at : row.due)}</dd></div>
+        <div><dt className="text-task-text-muted">Follow-ups</dt><dd className={row.follow_ups || row.bucket === "completed" ? "" : "font-semibold text-warning"}>{row.follow_ups ? row.follow_ups : "None yet"}</dd></div>
+        {row.last_action ? <div><dt className="text-task-text-muted">Last follow-up</dt><dd>{SUPERVISION_ACTION_LABELS[row.last_action] ?? row.last_action}{row.last_follow_up_at ? `, ${when(row.last_follow_up_at)}` : ""}</dd></div> : null}
+        {row.next_follow_up_at ? <div><dt className="text-task-text-muted">Next follow-up</dt><dd className="tabular-nums">{when(row.next_follow_up_at)}</dd></div> : null}
+      </dl>
+    </li>
+  );
+}

@@ -79,6 +79,7 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 - [ ] Reassigning the task to an employee of another department moves supervision; a completed task keeps its coordinators.
 - [ ] A coordinator on approved leave: another coordinator of the department continues; with none, the backup takes over; **Temporary coverage** › **Save takeover** names the cover; **End now** removes the covering person's access.
 - [ ] An employee whose department has no coordinator: work appears under **Coverage required**; **Assign** names a coordinator for one item.
+- [ ] Tasks › **Supervising** (0500): after mapping, the coordinator's account shows a **Supervising** tab next to In Loop/FMS listing tasks assigned to employees of their departments (not their own tasks, which stay in **My Tasks**); **Overdue** / **Not followed up yet** filters work; **Open** shows the task with **Save follow-up**; another staff account has no Supervising tab; Admin can pick a coordinator.
 - [ ] Dashboard › **Supervision**: a coordinator sees only their supervised work; Admin can pick any coordinator; every number opens matching records; **Attempt Status Unknown** note shows.
 - [ ] Dashboard › Employee performance shows **EM REPORT RATES**; the Task Not Done and Delayed scores are unchanged.
 - [ ] Phone width: Users panel tabs, the department editor (full screen) and the Supervision tables scroll without nested scroll traps.
