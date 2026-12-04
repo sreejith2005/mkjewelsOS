@@ -69,3 +69,11 @@ it("requires a reason before cancelling selected FMS work and counts each run on
   fireEvent.click(confirm);
   await waitFor(() => expect(api.execute).toHaveBeenCalledWith(expect.any(Array), false, "Duplicate runs", expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function)));
 });
+
+it("shows the all-time FMS cancellation without instructions about recurring tasks", async () => {
+  api.prepare.mockResolvedValue([{ id: "step", task_template_id: null, kind: "fms_step", fms_instance_id: "run" }]);
+  render(<BulkDeleteDialog request={{ filter: { range: "all_time", kind: "fms" }, selected: ["step"] }} onClose={vi.fn()} onFinished={vi.fn()} />);
+  await screen.findByText(/Each selected FMS step cancels its whole FMS run/);
+  expect(screen.getByText(/All time\. Only your selected tasks/)).toBeTruthy();
+  expect(screen.queryByText(/Recurring schedules continue|stops future generation/)).toBeNull();
+});

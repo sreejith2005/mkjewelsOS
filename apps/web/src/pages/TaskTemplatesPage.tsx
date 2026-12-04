@@ -78,9 +78,11 @@ export function TaskTemplatesPage() {
 
   const [tab, setTab] = useState<TaskControlTab>(() => initialTab(tabs));
   const [filters, setFilters] = useState<TaskControlFilters>(() => initialFiltersFromSearch(window.location.search));
+  const [allTimeTasks, setAllTimeTasks] = useState(false);
+  const activePreset = tab === "tasks" && allTimeTasks ? "all_time" : filters.preset;
   const [search, setSearch] = useState(filters.search);
   useEffect(() => { const timer = setTimeout(() => setSearch(filters.search), 250); return () => clearTimeout(timer); }, [filters.search]);
-  const requestFilters = useMemo(() => ({ ...filters, search }), [filters.preset, filters.from, filters.to, filters.branch_id, filters.department_id, filters.user_profile_id, search]);
+  const requestFilters = useMemo(() => ({ ...filters, preset: activePreset, search }), [activePreset, filters.from, filters.to, filters.branch_id, filters.department_id, filters.user_profile_id, search]);
   const snapshotGeneration = useRef(0);
   const templatesGeneration = useRef(0);
   const [view, setView] = useState<TaskView>("all");
@@ -122,7 +124,7 @@ export function TaskTemplatesPage() {
     departments: new Map(options.departments.map((item) => [item.id, item.name])),
   }), [options]);
   const [reviewReload, setReviewReload] = useState(0);
-  useEffect(() => { setSelectedTaskIds([]); }, [filters, view, kind, profile?.id, canAdministerTasks]);
+  useEffect(() => { setSelectedTaskIds([]); }, [filters, activePreset, view, kind, profile?.id, canAdministerTasks]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -132,7 +134,7 @@ export function TaskTemplatesPage() {
 
   const loadSnapshot = useCallback(async () => {
     if (!authorized || tab === "review" || tab === "templates") return;
-    if (!rangeIsValid(filters)) {
+    if (!rangeIsValid(requestFilters)) {
       setSnapshotError("Choose a date range that ends on or after it starts and spans at most 366 days.");
       setSnapshotLoading(false);
       return;
@@ -172,7 +174,11 @@ export function TaskTemplatesPage() {
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["tasks", "organization"], refresh });
 
   const changeTab = (next: TaskControlTab) => { setTab(next); rememberTab(next); };
-  const changeFilters = (next: TaskControlFilters) => { setFilters(next); setPage(1); };
+  const changeFilters = (next: TaskControlFilters) => {
+    if (tab === "tasks") setAllTimeTasks(next.preset === "all_time");
+    setFilters((previous) => next.preset === "all_time" ? { ...next, preset: previous.preset } : next);
+    setPage(1);
+  };
   const focusUser = (userProfileId: string, next: TaskControlTab) => {
     changeFilters({ ...filters, user_profile_id: userProfileId });
     changeTab(next);
@@ -358,8 +364,9 @@ export function TaskTemplatesPage() {
 
       <div className="space-y-4 p-4 sm:px-6 sm:py-5">
         <TaskControlFilterBar
+          allowAllTime={tab === "tasks"}
           canSelectBranch={canSelectTaskControlBranch(role)}
-          filters={filters}
+          filters={{ ...filters, preset: activePreset }}
           onChange={changeFilters}
           onReset={() => changeFilters(defaultFilters())}
           options={options}
@@ -395,7 +402,7 @@ export function TaskTemplatesPage() {
             ) : (
               <TasksTab
                 selection={canAdministerTasks ? { ids: selectedTaskIds, onChange: setSelectedTaskIds } : undefined}
-                onBulkDelete={canAdministerTasks && canDeleteTasks ? (selected) => setBulkDelete({ filter: evidenceFilter(filters, view, 1, 100, kind), selected, scopeLabel: filters.user_profile_id ? (users.find((user) => user.id === filters.user_profile_id)?.employee_name ?? "Selected employee") : "All employees matching these filters" }) : undefined}
+                onBulkDelete={canAdministerTasks && canDeleteTasks ? (selected) => setBulkDelete({ filter: evidenceFilter(requestFilters, view, 1, 100, kind), selected, scopeLabel: filters.user_profile_id ? (users.find((user) => user.id === filters.user_profile_id)?.employee_name ?? "Selected employee") : "All employees matching these filters" }) : undefined}
                 onReassign={canAdministerTasks ? (selected) => setReassign({ selectedIds: selected, fromUserId: filters.user_profile_id }) : undefined}
                 onManage={canAdministerTasks ? setManagedTaskId : undefined}
                 onDelete={canAdministerTasks && canDeleteTasks ? setDeletingRow : undefined}
@@ -448,7 +455,7 @@ export function TaskTemplatesPage() {
       }} /> : null}
 
       {bulkDelete && canAdministerTasks ? <BulkDeleteDialog request={bulkDelete} onClose={() => setBulkDelete(null)}
-        onOpenCompanyReset={canResetCompanyTasks && bulkDelete.selected === null ? () => {
+        onOpenCompanyReset={canResetCompanyTasks && bulkDelete.selected === null && bulkDelete.filter.kind !== "fms" ? () => {
           setBulkDelete(null);
           setCompanyResetOpen(true);
         } : undefined}

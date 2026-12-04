@@ -130,7 +130,7 @@ export const TASK_WORK_KIND_FILTERS: ReadonlyArray<readonly [TaskWorkKindFilter,
   ["all", "All types"],
   ["one_time", "One-time"],
   ["recurring", "Recurring"],
-  ["fms", "FMS"],
+  ["fms", "FMS tasks"],
   ["crm", "CRM"],
 ];
 

@@ -18,6 +18,7 @@ export function TaskControlFilterBar({
   users,
   canSelectBranch,
   showSearch,
+  allowAllTime,
 }: {
   filters: TaskControlFilters;
   onChange: (next: TaskControlFilters) => void;
@@ -26,6 +27,7 @@ export function TaskControlFilterBar({
   users: readonly TaskUser[];
   canSelectBranch: boolean;
   showSearch: boolean;
+  allowAllTime?: boolean;
 }) {
   const departments = useMemo(
     () => options.departments.filter((item) => !filters.branch_id || item.branch_id === null || item.branch_id === filters.branch_id),
@@ -42,7 +44,7 @@ export function TaskControlFilterBar({
   return (
     <div className="space-y-3 rounded-2xl border border-task-border bg-charcoal p-4">
       <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Date range">
-        {RANGE_PRESETS.map((preset) => (
+        {RANGE_PRESETS.filter((preset) => preset !== "all_time" || allowAllTime).map((preset) => (
           <button
             aria-pressed={filters.preset === preset}
             className={
@@ -101,10 +103,10 @@ export function TaskControlFilterBar({
       </div>
 
       <p className="text-xs text-task-text-muted">
-        {filters.from} → {filters.to}
+        {filters.preset === "all_time" ? RANGE_LABELS.all_time : `${filters.from} → ${filters.to}`}
         {filters.branch_id ? " · selected branch" : " · all authorized branches"}
         {filters.department_id ? " · selected department" : ""}
-        {filters.user_profile_id ? " · one user" : ""}. Maximum range 366 days; manager scope stays fixed to your own branch.
+        {filters.user_profile_id ? " · one user" : ""}. Custom ranges cover up to 366 days. Manager scope stays fixed to your own branch.
       </p>
     </div>
   );

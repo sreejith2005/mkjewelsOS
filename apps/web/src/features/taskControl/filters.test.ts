@@ -4,6 +4,16 @@ import {
   presetRange, progressContext, rangeIsValid, totals,
 } from "./filters";
 
+it("sends an explicit all-time task range without widening the retained dates", () => {
+  const base = defaultFilters("2026-12-04");
+  const filters = applyPreset(base, "all_time");
+  expect(filters.from).toBe(base.from);
+  expect(filters.to).toBe(base.to);
+  expect(evidenceFilter(filters, "all", 2, 25, "fms")).toEqual({
+    range: "all_time", view: "all", page: 2, page_size: 25, kind: "fms",
+  });
+});
+
 const base = { ...defaultFilters("2026-03-18"), from: "2026-03-01", to: "2026-03-18" };
 const person = (employee_name: string, assigned: number, completed: number, remaining: number, overdue: number) =>
   ({ employee_name, assigned, completed, remaining, overdue, on_time_completed: 0 });

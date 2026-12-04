@@ -71,8 +71,8 @@ it("filters by work type and shows each type's count", () => {
   const onKind = vi.fn();
   render(<TasksTab {...props} kind="all" onKind={onKind} evidence={{ ...evidence, kind_counts: { all: 9, one_time: 3, recurring: 2, crm: 1, fms: 3 } }} />);
   const group = screen.getByRole("group", { name: "Work type" });
-  expect(group.textContent).toContain("FMS · 3");
-  fireEvent.click(screen.getByRole("button", { name: "FMS · 3" }));
+  expect(group.textContent).toContain("FMS tasks · 3");
+  fireEvent.click(screen.getByRole("button", { name: "FMS tasks · 3" }));
   expect(onKind).toHaveBeenCalledWith("fms");
   expect(screen.getByText(/of 9 in scope/)).toBeTruthy();
 });

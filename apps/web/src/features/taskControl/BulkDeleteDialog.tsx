@@ -48,18 +48,18 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
   return <Modal title={request.selected === null ? "Delete all matching tasks" : "Delete selected tasks"} onClose={() => { if (!busy) onClose(); }}>
     <div className="space-y-4">
       {request.scopeLabel ? <p className="font-semibold">{request.scopeLabel}</p> : null}
-      <p className="text-sm">{request.filter.from} to {request.filter.to}. {request.selected === null ? "All tasks matching the employee, scope, search and view filters, across every page." : "Only your selected tasks."}</p>
+      <p className="text-sm">{request.filter.range === "all_time" ? "All time" : `${request.filter.from} to ${request.filter.to}`}. {request.selected === null ? "All tasks matching the employee, scope, search and view filters, across every page." : "Only your selected tasks."}</p>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {result ? <Notice tone={result.failed.length ? "danger" : "task"}>
         {result.succeeded.length} of {chosen?.length ?? 0} work selections processed.
         {result.failed.length ? ` ${result.failed.length} remain for retry. ${result.failed[0]?.message ?? ""}` : ""}
-        {result.failed.length && !onOpenCompanyReset ? " Tasks remain selected. Use Delete all matching to include remaining schedules." : ""}
+        {result.failed.length && !onOpenCompanyReset && request.filter.kind !== "fms" ? " Tasks remain selected. Use Delete all matching to include remaining schedules." : ""}
         {series && chosen?.some((row) => row.task_template_id) ? " Completed history and evidence were preserved." : ""}
       </Notice> : targets ? <>
         <p className="font-semibold">{[tasks ? `${tasks} task(s)` : "", schedules ? `${schedules} schedule(s)` : "", fmsRuns ? `${fmsRuns} FMS run(s)` : "", startForms ? `${startForms} FMS start form(s)` : ""].filter(Boolean).join(", ") || "Nothing"} selected for deletion.</p>
         {needsReason ? <Notice>Each selected FMS step cancels its whole FMS run (completed steps and history are kept); start forms are removed for that person only. A reason is required.</Notice> : null}
         {targets.some((row) => row.task_template_id) ? <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={busy} checked={series} onChange={(event) => setSeries(event.target.checked)} />Delete entire recurring series</label> : null}
-        <Notice>{series ? "Also removes unfinished occurrences outside the date/status view and stops future generation. Delete all includes matching inactive and not-yet-generated schedules; schedule scope follows employee, branch, department, search and work type. Completed history and evidence are preserved." : "Deletes the selected occurrences only. Recurring schedules continue creating future tasks."}</Notice>
+        {tasks + schedules > 0 ? <Notice>{series ? "For recurring tasks, this also removes unfinished occurrences outside the date/status view and stops future generation. Delete all includes matching inactive and not-yet-generated schedules; schedule scope follows employee, branch, department, search and work type. Completed history and evidence are preserved." : "Regular tasks are deleted as selected occurrences. Recurring schedules continue creating future tasks."}</Notice> : null}
         <Field label={needsReason ? "Reason (required)" : "Reason (optional)"}><textarea disabled={busy} maxLength={1000} className="task-field" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       </> : !error ? <p role="status">Preparing all matching tasks…</p> : null}
       {busy ? <p role="status">Processing {progress} of {chosen?.length ?? 0} selections…</p> : null}

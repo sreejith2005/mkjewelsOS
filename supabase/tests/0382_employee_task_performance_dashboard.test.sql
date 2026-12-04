@@ -220,6 +220,18 @@ select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000002'
 select throws_ok($$select reset_task_statistics_with_audit('RESET TASK STATISTICS','Synthetic reset')$$,'42501',null,'team dashboard authority cannot reset statistics');
 select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000001',true);
 select throws_ok($$select reset_task_statistics_with_audit('RESET','Synthetic reset')$$,'22023',null,'the reset requires the exact confirmation');
+select ok((task_workspace_page('{"scope":"overall","subsection":"all","status":"all","mode":"explore"}')->'ids') @>
+  '["93820000-0000-0000-0000-000000000002"]'::jsonb,'All Tasks keeps open work from active FMS runs');
+select ok(not ((task_workspace_page('{"scope":"overall","subsection":"all","status":"all","mode":"explore"}')->'ids') @>
+  '["93820000-0000-0000-0000-000000000005"]'::jsonb),'All Tasks omits unfinished steps from cancelled FMS runs');
+select ok(not exists(select 1 from jsonb_array_elements(get_task_evidence_workspace('{"kind":"fms","from":"2020-01-01","to":"2020-01-01"}')->'tasks') row
+  where row->>'task_id'='93820000-0000-0000-0000-000000000001'),'a finished FMS step follows the selected date range');
+select ok(exists(select 1 from jsonb_array_elements(get_task_evidence_workspace('{"kind":"fms","range":"all_time","from":"2020-01-01","to":"2020-01-01"}')->'tasks') row
+  where row->>'task_id'='93820000-0000-0000-0000-000000000001'),'All time includes historical FMS steps subject to the reset');
+select ok(exists(select 1 from jsonb_array_elements(get_task_evidence_workspace('{"kind":"one_time","range":"all_time","from":"2020-01-01","to":"2020-01-01"}')->'tasks') row
+  where row->>'task_id'='53820000-0000-0000-0000-000000000001'),'All time includes regular tasks outside the retained dates');
+select throws_ok($$select get_task_evidence_workspace('{"from":"2020-01-01","to":"2026-01-01"}')$$,
+  '22023','Date range is invalid','a custom date range retains its limit');
 select lives_ok($$select reset_task_statistics_with_audit('RESET TASK STATISTICS','Synthetic reset')$$,'Super Admin can start task statistics from now');
 select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","kind":"fms"}','late')->>'total')::int,0,'historical FMS completion is gone from the dashboard drilldown');
 select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","kind":"fms"}','overdue')->>'total')::int,2,'the existing open FMS step still counts for both assignees');

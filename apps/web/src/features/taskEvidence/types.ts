@@ -2,8 +2,9 @@ export const TASK_VIEWS = ["all", "checklist", "upload", "awaiting_evidence", "o
 export type TaskView = (typeof TASK_VIEWS)[number];
 
 export type EvidenceFilters = Readonly<{
-  from: string;
-  to: string;
+  from: string | null;
+  to: string | null;
+  range?: "all_time" | null;
   branch_id?: string;
   department_id?: string;
   user_profile_id?: string;

@@ -11,7 +11,7 @@ import type { TaskView } from "@/features/taskEvidence/types";
 export const TASK_CONTROL_TABS = ["overview", "people", "tasks", "review", "templates"] as const;
 export type TaskControlTab = (typeof TASK_CONTROL_TABS)[number];
 
-export const RANGE_PRESETS = ["today", "last_7_days", "last_30_days", "this_month", "custom"] as const;
+export const RANGE_PRESETS = ["today", "last_7_days", "last_30_days", "this_month", "all_time", "custom"] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 
 export const RANGE_LABELS: Readonly<Record<RangePreset, string>> = {
@@ -19,6 +19,7 @@ export const RANGE_LABELS: Readonly<Record<RangePreset, string>> = {
   last_7_days: "Last 7 days",
   last_30_days: "Last 30 days",
   this_month: "This month",
+  all_time: "All time",
   custom: "Custom",
 };
 
@@ -69,7 +70,7 @@ export function initialFiltersFromSearch(search: string, today: string = tenantT
 
 /** Switching preset rewrites the dates; `custom` keeps whatever dates are set. */
 export function applyPreset(filters: TaskControlFilters, preset: RangePreset, today: string = tenantToday()): TaskControlFilters {
-  return preset === "custom" ? { ...filters, preset } : { ...filters, preset, ...presetRange(preset, today) };
+  return preset === "custom" || preset === "all_time" ? { ...filters, preset } : { ...filters, preset, ...presetRange(preset, today) };
 }
 
 /** A branch change invalidates the department chosen under the previous branch. */
@@ -97,6 +98,11 @@ export function evidenceFilter(
   kind: TaskWorkKindFilter = "all",
 ): Record<string, string | number> {
   const filter: Record<string, string | number> = { ...scopeKeys(filters), view, page, page_size: pageSize };
+  if (filters.preset === "all_time") {
+    delete filter.from;
+    delete filter.to;
+    filter.range = "all_time";
+  }
   if (filters.search.trim()) filter.search = filters.search.trim();
   // Sent only when narrowed, so the request is unchanged for the default list.
   if (kind !== "all") filter.kind = kind;
@@ -104,6 +110,7 @@ export function evidenceFilter(
 }
 
 export function rangeIsValid(filters: TaskControlFilters): boolean {
+  if (filters.preset === "all_time") return true;
   if (!filters.from || !filters.to || filters.to < filters.from) return false;
   const days = (Date.parse(`${filters.to}T00:00:00Z`) - Date.parse(`${filters.from}T00:00:00Z`)) / 86_400_000;
   return days <= 366;

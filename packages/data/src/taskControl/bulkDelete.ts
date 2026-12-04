@@ -15,6 +15,7 @@ export const isFmsDeleteTarget = (row: TaskDeleteTarget): boolean => row.kind ==
 type Filter = Record<string, string | number | undefined>;
 
 export async function readTaskDeleteSchedules(client: JewelosClient, filter: Filter): Promise<TaskDeleteTarget[]> {
+  if (filter.kind === "fms") return [];
   const { data, error } = await client.rpc("get_task_template_directory", { p_filter: { search: typeof filter.search === "string" ? filter.search : "" } });
   if (error) throw new Error(error.message);
   return parseTaskTemplateDirectory(data).templates.filter((row) => taskControlScheduleMatchesBulkScope(row, filter))
