@@ -26,6 +26,7 @@ export type TaskBundle = TaskFeedRow & {
   fmsContextUnavailable?: boolean | undefined;
   assignees: Array<{ id: string; name: string }>;
   assigneeName: string;
+  assignerName: string | null;
   coverageOriginalAssigneeName: string | null;
   checklists: TaskChecklist[];
   hasAttachment: boolean;
@@ -390,6 +391,7 @@ export async function loadTaskFeed(
       ...(row.fms_instance_stage_id ? { fmsWorkContext: fmsContexts.contexts.get(row.fms_instance_stage_id), fmsContextUnavailable: fmsContexts.unavailable } : {}),
       assignees,
       assigneeName: assignees.length ? assignees.map((assignee) => assignee.name).join(", ") : "Unassigned",
+      assignerName: row.created_by ? userNames.get(row.created_by) ?? null : null,
       coverageOriginalAssigneeName: row.coverage_original_assignee_id
         ? userNames.get(row.coverage_original_assignee_id) ?? "Assigned colleague"
         : null,

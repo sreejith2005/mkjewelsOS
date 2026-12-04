@@ -200,7 +200,7 @@ describe("task feed effective-deadline scope", () => {
     expect(result[0]?.id).toBe("task-50");
   });
 
-  it("resolves the designated verifier from the existing bounded roster load", async () => {
+  it("resolves the assigner and designated verifier from the authorized roster", async () => {
     taskScopeRows.push({ id: "task-1" });
     taskRows.push({
       actual_datetime: null,
@@ -212,16 +212,19 @@ describe("task feed effective-deadline scope", () => {
       revised_datetime: null,
       status: "pending",
       task_type: "checklist",
+      created_by: "author-1",
       verifier_user_profile_id: "verifier-1",
     });
     taskUsers.push(
       { employee_name: "Ashwini Kamble", id: "doer-1" },
+      { employee_name: "Anita Shah", id: "author-1" },
       { employee_name: "Nikita Patil", id: "verifier-1" },
     );
 
     const [result] = await loadTaskFeed("admin-1", "2026-08-28T00:00:00.000+05:30", "2026-08-28T23:59:59.999+05:30", { tenantId: "tenant-1", delegated: true });
 
     expect(result?.assigneeName).toBe("Ashwini Kamble");
+    expect(result?.assignerName).toBe("Anita Shah");
     expect(result?.verifierName).toBe("Nikita Patil");
   });
 

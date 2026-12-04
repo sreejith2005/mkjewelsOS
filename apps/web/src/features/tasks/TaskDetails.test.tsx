@@ -22,6 +22,7 @@ const fullTask = {
   actual_datetime: null,
   assignee_id: "doer-1",
   assigneeName: "Ashwini Kamble",
+  assignerName: "Anita Shah",
   assignees: [{ id: "doer-1", name: "Ashwini Kamble" }],
   assignment_status: "assigned",
   branch_id: "branch-1",
@@ -105,11 +106,27 @@ describe("TaskDetails", () => {
     expect(screen.queryByText("template-1")).toBeNull();
   });
 
-  it("puts the checklist first, ahead of the details", () => {
+  it("shows who assigned the task and previews the description on a collapsed card", () => {
+    const description = "Inspect every showcase before opening.\nReport any damage to the manager.";
+    render(<TaskCard capability={capability} categoryLabel="Opening" onAction={vi.fn()} task={{
+      ...fullTask, description,
+    }} />);
+    const toggle = screen.getByRole("button", { name: /View details/i });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Assigned by Anita Shah")).toBeTruthy();
+    expect(screen.getByText("Ashwini Kamble")).toBeTruthy();
+    expect(within(toggle).getByText(/Inspect every showcase/)).toBeTruthy();
+    fireEvent.click(toggle);
+    const details = screen.getByRole("region", { name: "Details for Open the showroom" });
+    expect(within(details).getByText(/Report any damage/).textContent).toBe(description);
+  });
+
+  it("puts the description ahead of the checklist and the remaining details after it", () => {
     const details = renderExpanded();
     const checklist = details.getByRole("region", { name: "Checklist" });
     const description = details.getByText("Inspect every showcase before opening.");
-    expect(checklist.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(description.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(checklist.compareDocumentPosition(details.getByText("Repeats")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("adds nothing when a task has no description and no special requirements", () => {

@@ -148,6 +148,42 @@ select ok(not ((task_workspace_page('{"mode":"board","subsection":"inLoop","stat
 
 reset role;
 select ok(exists(select 1 from audit_logs where record_id=(select id from task_test_ids where kind='manual') and action='recurring_task_verified'),'review writes audit');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);
+insert into task_test_ids values ('self-available', pg_temp.assign_to('43840000-0000-4000-8000-000000000004'));
+select ok((task_feed_page('mine','pending')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='self-available')]),
+  'a staff member assigning work to themselves finds it in My Tasks');
+select ok(not ((task_feed_page('delegated','pending')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='self-available')])),
+  'staff self-assignment does not duplicate in Delegated');
+reset role;
+-- Simulate creating one-time work for a date recorded as a weekly day off.
+update user_profiles set week_off=array[btrim(to_char((now() at time zone 'Asia/Kolkata')::date + 3,'Day'))]
+  where id in ('43840000-0000-4000-8000-000000000004','43840000-0000-4000-8000-000000000005');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);
+insert into task_test_ids values ('self', pg_temp.assign_to('43840000-0000-4000-8000-000000000004'));
+insert into task_test_ids values ('colleague-off', pg_temp.assign_to('43840000-0000-4000-8000-000000000005'));
+select ok(exists(select 1 from v_all_tasks where id=(select id from task_test_ids where kind='self')
+  and assignee_id='43840000-0000-4000-8000-000000000004'),'a staff self-assignment keeps the chosen doer on the feed');
+select ok((task_feed_page('mine','pending')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='self')]),
+  'staff self-assignment appears under My Tasks');
+select ok((get_home_summary()->'tasks') @> jsonb_build_array(jsonb_build_object('id',(select id from task_test_ids where kind='self'))),
+  'staff sees the same self-assigned task on Home');
+select is((select coverage_status::text from task_instances where id=(select id from task_test_ids where kind='colleague-off')),
+  'coverage_required','a colleague unavailable on the same day still needs coverage');
+insert into task_test_ids values ('legacy-self', create_delegation_task_with_audit(
+  jsonb_build_object('title','Synthetic legacy assignment','planned_datetime',now()+interval '3 days',
+    'branch_id','43820000-0000-4000-8000-000000000001','department_id','43830000-0000-4000-8000-000000000001'),
+  array['43840000-0000-4000-8000-000000000004'::uuid], '{}', '[]'));
+select is((select coverage_status::text from task_instances where id=(select id from task_test_ids where kind='legacy-self')),
+  'coverage_required','the legacy writer used by imports keeps coverage for the same recipient');
+select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000001',true);
+select ok((task_feed_page('all','pending')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='self')]),
+  'super admin sees the same task under All Tasks');
+select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000010',true);
+select ok(not exists(select 1 from v_all_tasks where id=(select id from task_test_ids where kind='self')),
+  'a different tenant cannot hydrate the self-assigned task by ID');
+reset role;
 update user_profiles set is_login_enabled=false where id='43840000-0000-4000-8000-000000000007';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);

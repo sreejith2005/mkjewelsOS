@@ -153,6 +153,8 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
   const dueAt = task.planned_datetime ? task.revised_datetime ?? task.planned_datetime : null;
   const due = describeDue(dueAt, undefined, { completed });
   const titleText = task.title ?? "task";
+  const description = task.task_type !== "fms" ? task.description?.trim() : null;
+  const descriptionPreview = description?.replace(/\s+/g, " ");
   // Your own task does not need your own name on it.
   const ownTask = task.assignees.length === 1 && task.assignees[0]?.id === viewerId;
   // Work that needs a form or the workflow runner gets its action on the card itself, not hidden in the details.
@@ -176,8 +178,10 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
             {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-gold-secondary">FMS</span> : null}
             {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-task-accent-soft px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
           </span>
+          {!expanded && descriptionPreview ? <span className="mt-1 block truncate text-sm text-task-text">{descriptionPreview}</span> : null}
           <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-task-text-muted">
             {ownTask ? null : <span className="inline-flex min-w-0 items-center gap-1"><Users className="size-3" /><span className="truncate">{task.assigneeName}</span></span>}
+            {task.task_type !== "fms" && task.created_by ? <span className="min-w-0 break-words">Assigned by {task.assignerName ?? "Unavailable"}</span> : null}
             <span className={cn(due.tone === "overdue" ? "font-semibold text-task-overdue" : due.tone === "today" ? "font-medium text-task-text" : undefined)} title={dueAt ? new Date(dueAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : undefined}>{due.label}</span>
             {task.priority ? <span className={cn("rounded-full border px-2 py-0.5 capitalize", PRIORITY_CLASS[task.priority])}>{task.priority}</span> : null}
             {task.category_id && categoryLabel ? <span>{categoryLabel}</span> : null}
@@ -192,6 +196,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
         : faceAction ? <Button aria-label={faceAction.name} className={FACE_ACTION_CLASS} disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button> : null}
     </div>
     {expanded ? <section aria-label={detailsLabel} className="flex flex-col gap-4 border-t border-task-border bg-task-muted p-4" id={detailsId}>
+      {description ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-task-text">{description}</p> : null}
       {canReviewTask(task, viewerId) ? <div className="mt-3 space-y-2 rounded-xl border border-task-border bg-task-muted p-3">
       <Field label="Review note"><input className="task-field" maxLength={2000} onChange={(event) => setReviewNote(event.target.value)} placeholder="Required when returning work" value={reviewNote} /></Field>
       <div className="flex flex-wrap gap-2">

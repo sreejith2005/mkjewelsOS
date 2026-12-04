@@ -46,6 +46,7 @@ const task = {
   actual_datetime: null,
   assignee_id: "doer-1",
   assigneeName: "Ashwini Kamble",
+  assignerName: "Anita Shah",
   assignees: [{ id: "doer-1", name: "Ashwini Kamble" }],
   assignment_status: "assigned",
   branch_id: "branch-1",
@@ -210,7 +211,8 @@ describe("TaskCard direct completion", () => {
     const disclosure = screen.getByRole("button", { name: /View details/i });
     expect(disclosure.getAttribute("aria-expanded")).toBe("false");
     expect(disclosure.getAttribute("aria-controls")).toBe("task-details-task-1");
-    expect(screen.queryByText("Inspect every showcase before opening.")).toBeNull();
+    expect(screen.getByText("Inspect every showcase before opening.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Details for Direct completion task" })).toBeNull();
 
     fireEvent.click(disclosure);
 
