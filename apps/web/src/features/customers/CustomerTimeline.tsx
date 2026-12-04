@@ -85,7 +85,7 @@ export function TimelineEntry({ entry, onOpen }: { entry: CustomerTimelineEntry;
 }
 
 /**
- * A customer's Timeline (migration 0506): filter by kind, grouped by month,
+ * A customer's Timeline (migration 0508): filter by kind, grouped by month,
  * contacts whose sheet gave no date in their own group at the end. Loaded
  * when the tab is first opened.
  */

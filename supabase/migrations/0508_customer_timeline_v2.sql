@@ -1,7 +1,9 @@
--- 0506: The customer Timeline: rows without a date, and a clearer layout.
+-- 0508: The customer Timeline: rows without a date, and a clearer layout.
 --
--- (Merged first as 0504_customer_timeline_v2, never applied: production's
--- 0504 is self_assigned_tasks from a parallel branch, so this takes 0506.)
+-- (Merged first as 0504, then 0506; neither number was free on production,
+-- where a parallel session also applied 0506 reconcile_customer_timeline_v2.
+-- This version replaces whatever that created, so the database matches the
+-- web app on main: the functions are dropped if present and created again.)
 --
 -- Several sheets give no date for a row (old customer data, master sheet rows
 -- without LAST INTERACTION DATE, Ahmedabad lists, account lists ...). Their
@@ -19,6 +21,10 @@
 -- * source_label: the sheet the contact came from (customer.sources).
 -- * Paged by position (offset), as dated and undated contacts are ordered
 --   apart; the same access rules as customer_get_timeline.
+
+-- Whatever an earlier attempt created under these names is replaced.
+drop function if exists public.customer_get_timeline_v2(uuid, text, integer, integer);
+drop function if exists customer.interaction_kind(text, text);
 
 create function customer.interaction_kind(p_channel text, p_purpose text) returns text
 language sql immutable set search_path = '' as $$

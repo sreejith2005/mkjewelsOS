@@ -1,4 +1,4 @@
--- 0506 (first 0504): Timeline - contacts without a date come last, in their own group; kinds and counts (synthetic customers only).
+-- 0508 (first 0504, 0506): Timeline - contacts without a date come last, in their own group; kinds and counts (synthetic customers only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
