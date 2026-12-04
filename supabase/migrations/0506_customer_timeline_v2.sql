@@ -1,4 +1,7 @@
--- 0504: The customer Timeline: rows without a date, and a clearer layout.
+-- 0506: The customer Timeline: rows without a date, and a clearer layout.
+--
+-- (Merged first as 0504_customer_timeline_v2, never applied: production's
+-- 0504 is self_assigned_tasks from a parallel branch, so this takes 0506.)
 --
 -- Several sheets give no date for a row (old customer data, master sheet rows
 -- without LAST INTERACTION DATE, Ahmedabad lists, account lists ...). Their
