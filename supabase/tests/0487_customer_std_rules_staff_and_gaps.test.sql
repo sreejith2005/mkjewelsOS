@@ -40,7 +40,7 @@ select is(pg_temp.outcome('salesperson', 'ZZQMITU'), 'resolved', 'a Sales first 
 select is(pg_temp.label('salesperson', 'ZZQMITU'), 'Zzqmitu Sharma', '... as the person in Users');
 select is(pg_temp.label('salesperson', 'zzqkarishma patel'), 'Zzqkarishma Patel', 'a CRM full name is known');
 select is(pg_temp.label('do_not_contact_noted_by', 'Zzqkarishma'), 'Zzqkarishma Patel', '... also for "Do not contact, noted by"');
-select isnt(pg_temp.outcome('salesperson', 'Zzqanya'), 'resolved', 'someone outside Sales and CRM is not added');
+select isnt(pg_temp.label('salesperson', 'Zzqanya'), 'Zzqanya Rao', 'someone outside Sales and CRM is not added (0502: the name as written becomes its own value)');
 select isnt(pg_temp.label('salesperson', 'Zzqpriya'), 'Zzqpriya Shah', 'a first name two people share is not guessed');
 select is(pg_temp.label('salesperson', 'Zzqtehreen Khan'), 'Zzqtehreen', 'an existing value of the same first name gains the full name');
 
@@ -51,7 +51,7 @@ update user_profiles set employee_name = 'Zzqmitu Sharma Jain' where employee_na
 select is(pg_temp.label('salesperson', 'Zzqmitu Sharma Jain'), 'Zzqmitu Sharma', 'a renamed user: the new name is a spelling of the same person');
 
 -- Rule engine version 2.
-select is(customer.std_engine_version(), 2, 'engine version 2: every spelling is looked at again');
+select ok(customer.std_engine_version() >= 2, 'engine version 2 or later: every spelling is looked at again');
 select is(pg_temp.out('beverage', '2COLD COFFEE'), 'beverage=beverage:cold-coffee + std_details=Quantity 2', 'a number stuck to a word is a quantity');
 select is(pg_temp.out('beverage', 'Coffee QTY:2'), 'beverage=beverage:coffee + std_details=Quantity 2', '"QTY:2" is a quantity');
 select isnt(pg_temp.outcome('lead_source', '1'), 'resolved', 'a quantity alone is never a value');
