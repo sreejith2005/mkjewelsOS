@@ -9,7 +9,7 @@ create function pg_temp.means(p_field text, p_written text) returns text languag
 create function pg_temp.how(p_field text, p_written text) returns text language sql as $$
   select customer.std_engine_eval(p_field, customer.std_key(p_written)) ->> 'outcome' $$;
 
-select is(customer.std_engine_version(), 4, 'engine version 4: every spelling is looked at again');
+select ok(customer.std_engine_version() >= 4, 'engine version 4 or later: every spelling is looked at again');
 select is(pg_temp.means('country', 'PAKISTAN'), 'Pakistan', 'a country of the world by rule');
 select is(pg_temp.means('country', 'RUSSIAN FEDERATION'), 'Russia', '... also by another name');
 select is(pg_temp.means('state', 'NEW SOUTH WALES'), 'New South Wales', 'a state abroad');

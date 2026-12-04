@@ -234,7 +234,7 @@ Places: country > state > district > city > locality. Use the most specific plac
 
 Sensitive fields (community, gender): only clean what was written in that field itself. Never decide anyone's community, religion, caste or gender from a name, a place or anything else, and never output to a sensitive field other than the one being cleaned.
 
-Status: "missing" for words meaning not given ("NA", "-", "no", "nil"). "invalid" only for text that cannot be a value of any field (test entries, single letters, a person's name typed by mistake). "ambiguous" when a careful person could not tell.
+Status: "missing" for words meaning not given ("NA", "-", "no", "nil"). "invalid" only for text that cannot be a value of any field (test entries, single letters, a person's name typed by mistake). Never "invalid" for a real value that belongs to another field: a community, religion or caste ("Catholic", "Jain"), a gender, an occupation or a place written in the wrong field is moved by the database rules; when it is not in your lists, answer "ambiguous" so a person moves it. "ambiguous" when a careful person could not tell.
 
 Never choose a listed value whose name holds a comma ("Tea,Coffee"): it is a mistake in the list.
 Some spellings carry "earlier_problem": your last answer lost those words. Keep every one of them this time.
