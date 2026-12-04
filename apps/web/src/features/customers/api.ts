@@ -1,7 +1,7 @@
 /** The customer master reads the audited customer RPCs through the shared data layer. */
 export {
   CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
-  loadCustomerProfile, loadCustomerTimeline, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
+  loadCustomerProfile, loadCustomerTimeline, loadCustomerTimelinePage, CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
   loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
@@ -12,7 +12,7 @@ export {
 } from "@jewelos/data/customers/api";
 export type {
   CustomerAnswer, CustomerAppointment, CustomerClientPage, CustomerFollowUp, CustomerInteractionPage, CustomerProduct,
-  CustomerProfile, CustomerTimelineEntry, CustomerReviewItem, CustomerReviewResult, CustomerReviewSide,
+  CustomerProfile, CustomerTimelineEntry, CustomerTimelineFilter, CustomerTimelineKind, CustomerTimelinePage, CustomerReviewItem, CustomerReviewResult, CustomerReviewSide,
   CustomerReviewQueueItem, CustomerReviewQueueKind, CustomerReviewQueuePage, CustomerTablePage, CustomerTableValue, CustomerFieldStandard,
   CustomerStdOverview, CustomerStdField, CustomerStdQueue, CustomerStdQueueItem, CustomerStdDecision, CustomerStdRule, CustomerRefValue, CustomerRefOption,
   CustomerStdAiSuggestion, CustomerStdAiSuggestions, CustomerStdAiOutput, CustomerStdAiProgress, CustomerStdRulesOverview, CustomerStdRulesField, CustomerNameReason, CustomerNameReview, CustomerNameReviewItem,

@@ -16,6 +16,7 @@ export type CustomerMasterFunctions = {
   };
   customer_get_profile: { Args: { p_client_id: string }; Returns: Json };
   customer_get_timeline: { Args: { p_client_id: string; p_limit?: number; p_before?: string | null }; Returns: Json };
+  customer_get_timeline_v2: { Args: { p_client_id: string; p_kind?: string; p_offset?: number; p_limit?: number }; Returns: Json };
   customer_calls_by_staff: {
     Args: { p_day?: string | null };
     Returns: { staff_user_id: string | null; staff_name: string | null; calls: number; reached: number; positive: number; negative: number; not_connected: number }[];
