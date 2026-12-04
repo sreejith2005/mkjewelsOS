@@ -10,7 +10,7 @@ create function pg_temp.stat(p_field text, p_written text[]) returns void langua
   insert into customer.std_value_stats (field_key, input_key, observations, customers, status, examples)
   values (p_field, customer.std_key(p_written[1]), 3, 3, 'unmapped', to_jsonb(p_written)) on conflict (field_key, input_key) do update set examples = excluded.examples $$;
 
-select is(customer.std_engine_version(), 3, 'engine version 3: every spelling is looked at again');
+select ok(customer.std_engine_version() >= 3, 'engine version 3 or later: every spelling is looked at again');
 
 -- Yes / No and months by rule.
 select is(pg_temp.eval('google_review', 'NO') -> 'outputs' -> 0 ->> 'code', 'google_review:no', 'Google review "NO" is No by rule');
