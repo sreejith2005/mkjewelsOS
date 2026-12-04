@@ -3,13 +3,15 @@ import { ArrowLeft, CalendarClock, MessageCircle, Phone } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { callPartsLabel, callSummary, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, daysAgoLabel, formatPhone, type CustomerDataProblem, type CustomerLifecycleStage } from "@jewelos/core";
-import { loadCustomerClientPage, loadCustomerTimeline, setCustomerDataReview, type CustomerAnswer, type CustomerFieldStandard, type CustomerClientPage, type CustomerTimelineEntry } from "./api";
-import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime, formatProfileDate, RESULT_LABEL, RESULT_TONE } from "./format";
+import { CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, daysAgoLabel, formatPhone, type CustomerDataProblem, type CustomerLifecycleStage } from "@jewelos/core";
+import { loadCustomerClientPage, setCustomerDataReview, type CustomerAnswer, type CustomerFieldStandard, type CustomerClientPage } from "./api";
+import { CustomerTimeline } from "./CustomerTimeline";
+
+export { TimelineEntry } from "./CustomerTimeline";
+import { appointmentLabel, followUpLabel, formatDate, formatDateTime, formatProfileDate } from "./format";
 import { InfoCard, InfoRow, Tags, type EarlierValue } from "./parts";
 
 type Tab = "details" | "timeline" | "follow_ups";
-const TIMELINE_PAGE = 50;
 
 /**
  * The customer page groups every answer into fixed cards, so each customer's
@@ -171,35 +173,6 @@ export function CodeLink({ code, onOpen, label }: { code: string; onOpen: (code:
   return <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onOpen(code)} type="button">{label ?? code}</button>;
 }
 
-export function TimelineEntry({ entry, onOpen }: { entry: CustomerTimelineEntry; onOpen: (code: string) => void }) {
-  const led = [...entry.follow_ups.map((item) => `${followUpLabel(item.kind)} on ${formatDate(item.due_at)}`), ...entry.appointments.map((item) => `${appointmentLabel(item.type)} on ${formatDate(item.scheduled_at)}`)];
-  const who = [entry.staff ? `By ${entry.staff}` : null, entry.attended_by ? `Attended by ${entry.attended_by}` : null, entry.branch].filter(Boolean).join(", ");
-  return (
-    <li className="relative pl-6">
-      <span aria-hidden className={cn("absolute left-0 top-5 h-3 w-3 rounded-full border-2 border-task-bg", entry.result === "positive" ? "bg-success" : entry.result === "negative" ? "bg-danger" : "bg-gold")} />
-      <button aria-label={`Open interaction ${entry.interaction_code}`} className="w-full rounded-xl border border-task-border bg-task-bg p-3 text-left shadow-card hover:border-gold/50" onClick={() => onOpen(entry.interaction_code)} type="button">
-        <span className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-task-text">{formatDateTime(entry.occurred_at)}</span>
-          <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", RESULT_TONE[entry.result])}>{RESULT_LABEL[entry.result]}</span>
-        </span>
-        <span className="mt-1 block text-[15px] font-medium text-task-text">
-          {entry.outcome ?? (entry.successful ? "Reached" : "Not reached")}{entry.non_contact_reason ? ` (${entry.non_contact_reason})` : ""}
-        </span>
-        <span className="mt-0.5 block text-sm text-task-text-muted">{channelLabel(entry.channel)}{who ? `, ${who}` : ""}</span>
-        {callPartsLabel(entry) ? (
-          <span className="mt-1 block text-sm text-task-text-muted">
-            <span className="mr-2 rounded-full border border-task-border px-2 py-0.5 text-xs font-semibold text-task-text">{callPartsLabel(entry)}</span>
-            {callSummary(entry.call)}
-          </span>
-        ) : null}
-        {entry.notes ? <span className="mt-2 block whitespace-pre-wrap break-words rounded-lg bg-task-muted p-2 text-sm text-task-text">{entry.notes}</span> : null}
-        {led.length > 0 ? <span className="mt-2 block text-sm text-task-text-muted">Led to: {led.join(", ")}</span> : null}
-        {entry.sheets && entry.sheets.length > 1 ? <span className="mt-1 block text-xs text-task-text-muted">In {entry.sheets.length} sheets: {entry.sheets.join(", ")}</span> : null}
-      </button>
-    </li>
-  );
-}
-
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0 rounded-lg bg-task-muted px-3 py-2">
@@ -214,35 +187,20 @@ export function CustomerProfileView({ clientCode, onBack, onOpenClient, onOpenIn
   clientCode: string; onBack: () => void; onOpenClient: (code: string) => void; onOpenInteraction: (code: string) => void;
 }) {
   const [data, setData] = useState<CustomerClientPage | null>(null);
-  const [timeline, setTimeline] = useState<CustomerTimelineEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [reachedEnd, setReachedEnd] = useState(false);
   const [tab, setTab] = useState<Tab>("details");
+  // The Timeline loads when it is first opened, and stays loaded while the customer is open.
+  const [timelineOpened, setTimelineOpened] = useState(false);
 
   useEffect(() => {
     let current = true;
-    setData(null); setTimeline(null); setError(null); setReachedEnd(false);
-    loadCustomerClientPage(clientCode).then(async (value) => {
-      if (!current) return;
-      setData(value);
-      // The timeline is addressed by the client's id, which only the page read returns.
-      const entries = await loadCustomerTimeline(String(value.client.id));
-      if (current) { setTimeline(entries); setReachedEnd(entries.length < TIMELINE_PAGE); }
+    setData(null); setError(null); setTimelineOpened(false);
+    loadCustomerClientPage(clientCode).then((value) => {
+      if (current) setData(value);
     }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
   }, [clientCode]);
-
-  const loadMore = async () => {
-    const last = timeline?.at(-1);
-    if (!last || !data) return;
-    setLoadingMore(true);
-    try {
-      const more = await loadCustomerTimeline(String(data.client.id), last.occurred_at);
-      setTimeline((existing) => [...(existing ?? []), ...more]);
-      setReachedEnd(more.length < TIMELINE_PAGE);
-    } catch (reason) { setError(errorMessage(reason)); } finally { setLoadingMore(false); }
-  };
+  useEffect(() => { if (tab === "timeline") setTimelineOpened(true); }, [tab]);
 
   const back = <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />All customers</Button>;
   if (error && !data) return <section className="w-full">{back}<div className="mt-3"><Notice tone="danger">{error}</Notice></div></section>;
@@ -379,17 +337,6 @@ export function CustomerProfileView({ clientCode, onBack, onOpenClient, onOpenIn
     </div>
   );
 
-  const timelineBlock = (
-    <div className="max-w-3xl">
-      {timeline === null ? <p className="text-sm text-task-text-muted">Loading timeline…</p> : null}
-      {timeline?.length === 0 ? <p className="rounded-xl border border-task-border p-6 text-center text-sm text-task-text-muted">No contacts recorded yet.</p> : null}
-      <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-0.5 before:bg-task-border">
-        {timeline?.map((entry) => <TimelineEntry entry={entry} key={entry.interaction_id} onOpen={onOpenInteraction} />)}
-      </ol>
-      {timeline && timeline.length > 0 && !reachedEnd ? <Button className="mt-3" disabled={loadingMore} onClick={() => void loadMore()} variant="secondary">{loadingMore ? "Loading…" : "Show older"}</Button> : null}
-    </div>
-  );
-
   const tabs: { key: Tab; label: string }[] = [
     { key: "details", label: "Details" },
     { key: "timeline", label: `Timeline (${count("interaction_count")})` },
@@ -443,7 +390,9 @@ export function CustomerProfileView({ clientCode, onBack, onOpenClient, onOpenIn
           </button>
         ))}
       </div>
-      {tab === "details" ? details : tab === "timeline" ? timelineBlock : followUps}
+      {tab === "details" ? details : tab === "follow_ups" ? followUps : null}
+      {/* The timeline is addressed by the client's id, which only the page read returns. */}
+      {timelineOpened ? <div hidden={tab !== "timeline"}><CustomerTimeline clientId={String(data.client.id)} onOpen={onOpenInteraction} /></div> : null}
     </section>
   );
 }

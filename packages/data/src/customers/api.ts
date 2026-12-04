@@ -30,6 +30,22 @@ export type CustomerTimelineEntry = Readonly<{
   call?: CustomerCallLog | null;
   has_interaction_form?: boolean;
   sheets?: readonly string[];
+  /** Migration 0504 (customer_get_timeline_v2): false when the sheet gave no date and the contact is dated when the row was read. */
+  date_given?: boolean;
+  kind?: CustomerTimelineKind;
+  source_label?: string | null;
+}>;
+
+/** What a contact was (migration 0504): a purchase, a store or exhibition visit, a call, a message, or other. */
+export type CustomerTimelineKind = "purchase" | "visit" | "call" | "message" | "other";
+export type CustomerTimelineFilter = "all" | CustomerTimelineKind;
+
+/** One page of a customer's Timeline (public.customer_get_timeline_v2): dated contacts first, newest first, then those without a date. */
+export type CustomerTimelinePage = Readonly<{
+  total: number;
+  undated: number;
+  counts: Readonly<Record<CustomerTimelineFilter, number>>;
+  entries: readonly CustomerTimelineEntry[];
 }>;
 
 /** The identity card of one customer (public.customer_get_profile). */
@@ -68,6 +84,15 @@ export async function loadCustomerProfile(clientId: string): Promise<CustomerPro
   if (error) throw error;
   // Shape fixed by migration 0405.
   return data as unknown as CustomerProfile;
+}
+
+export const CUSTOMER_TIMELINE_PAGE_SIZE = 50;
+
+export async function loadCustomerTimelinePage(clientId: string, kind: CustomerTimelineFilter = "all", offset = 0): Promise<CustomerTimelinePage> {
+  const { data, error } = await db().rpc("customer_get_timeline_v2", { p_client_id: clientId, p_kind: kind, p_offset: offset, p_limit: CUSTOMER_TIMELINE_PAGE_SIZE });
+  if (error) throw error;
+  // Shape fixed by migration 0504.
+  return data as unknown as CustomerTimelinePage;
 }
 
 export async function loadCustomerTimeline(clientId: string, before: string | null = null): Promise<CustomerTimelineEntry[]> {

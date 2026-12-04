@@ -2,10 +2,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { formatPhone } from "@jewelos/core";
-import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry } from "./api";
+import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const mocks = vi.hoisted(() => ({ clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn(), wide: true }));
-vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimeline: mocks.timeline }));
+vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50 }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => mocks.wide }));
 
 import { CustomerInteractionView } from "./CustomerInteractionView";
@@ -29,6 +29,8 @@ const client: CustomerClientPage = {
 const entry: CustomerTimelineEntry = { interaction_id: "i2", interaction_code: "MKI-1000002", occurred_at: "2026-11-02T11:00:00Z", channel: "call", direction: "outbound", purpose: "other",
   outcome: "Invited to Store", result: "positive", successful: true, non_contact_reason: null, notes: "Wants a bridal set", source: "runo", staff: "Priya Nair", attended_by: "Rahul", branch: "MK Bandra",
   products: [], follow_ups: [{ code: "MKFU-100002", kind: "hot", due_at: "2026-11-06T00:00:00Z", status: "pending" }], appointments: [] };
+const timelinePage = (entries: CustomerTimelineEntry[], total = entries.length, undated = 0): CustomerTimelinePage =>
+  ({ total, undated, counts: { all: total, purchase: 0, visit: 0, call: total, message: 0, other: 0 }, entries });
 const interaction: CustomerInteractionPage = {
   interaction: { interaction_id: "i2", interaction_code: "MKI-1000002", occurred_at: "2026-11-02T11:00:00Z", channel: "call", direction: "outbound", purpose: "other", outcome: "Invited to Store",
     result: "positive", successful: true, non_contact_reason: null, notes: "Wants a bridal set before December", source: "runo", source_label: "Runo calling", staff: "Priya Nair", staff_as_written: "Priya",
@@ -45,14 +47,15 @@ const interaction: CustomerInteractionPage = {
 };
 const handlers = () => ({ onBack: vi.fn(), onOpenClient: vi.fn(), onOpenInteraction: vi.fn() });
 
-beforeEach(() => { mocks.wide = true; mocks.clientPage.mockResolvedValue(client); mocks.timeline.mockResolvedValue([entry]); mocks.interactionPage.mockResolvedValue(interaction); });
+beforeEach(() => { mocks.wide = true; mocks.clientPage.mockResolvedValue(client); mocks.timeline.mockResolvedValue(timelinePage([entry])); mocks.interactionPage.mockResolvedValue(interaction); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("shows every detail of a customer on one page", async () => {
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
   expect(await screen.findByRole("heading", { name: "Asha Jain" })).toBeTruthy();
   expect(mocks.clientPage).toHaveBeenCalledWith("MKC-100001");
-  expect(mocks.timeline).toHaveBeenCalledWith("c1");
+  // The Timeline is read only when it is opened.
+  expect(mocks.timeline).not.toHaveBeenCalled();
   for (const text of ["MKREF-100001", "RUNO-77", "12 April"]) expect(screen.getByText(text)).toBeTruthy();
   expect(screen.getAllByText("MKF-100001").length).toBeGreaterThan(0);
   expect(screen.getByText(formatPhone("919820008002"))).toBeTruthy();
@@ -70,6 +73,7 @@ it("shows every detail of a customer on one page", async () => {
   expect(screen.getByRole("link", { name: /Call/ }).getAttribute("href")).toBe("tel:+919820008001");
   fireEvent.click(screen.getByRole("tab", { name: /Timeline/ }));
   expect(await screen.findByText("Wants a bridal set")).toBeTruthy();
+  expect(mocks.timeline).toHaveBeenCalledWith("c1", "all", 0);
   expect(screen.getByText(/Led to: Hot follow-up on/)).toBeTruthy();
 });
 
@@ -98,13 +102,13 @@ it("splits the page into three tabs", async () => {
 });
 
 it("loads older interactions on request", async () => {
-  mocks.timeline.mockResolvedValueOnce(Array.from({ length: 50 }, (_, index) => ({ ...entry, interaction_id: `i${index}`, interaction_code: `MKI-10000${String(index).padStart(2, "0")}` })));
-  mocks.timeline.mockResolvedValueOnce([{ ...entry, interaction_id: "old", interaction_code: "MKI-999" }]);
+  mocks.timeline.mockResolvedValueOnce(timelinePage(Array.from({ length: 50 }, (_, index) => ({ ...entry, interaction_id: `i${index}`, interaction_code: `MKI-10000${String(index).padStart(2, "0")}` })), 51));
+  mocks.timeline.mockResolvedValueOnce(timelinePage([{ ...entry, interaction_id: "old", interaction_code: "MKI-999" }], 51));
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
   fireEvent.click(await screen.findByRole("tab", { name: /Timeline/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
   expect(await screen.findByRole("button", { name: "Open interaction MKI-999" })).toBeTruthy();
-  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "2026-11-02T11:00:00Z");
+  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "all", 50);
   expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
 });
 
@@ -145,4 +149,27 @@ it("shows a Runo call's call log and interaction form as one timeline entry", ()
   expect(screen.getByText("Call log + interaction form")).toBeTruthy();
   expect(screen.getByText(/Outgoing · 1 min 35 s · Connected/)).toBeTruthy();
   expect(screen.getByText(/In 2 sheets:/)).toBeTruthy();
+});
+
+it("keeps contacts whose sheet gave no date apart, at the end, and filters by kind", async () => {
+  const sale = { ...entry, interaction_id: "s1", interaction_code: "MKI-2000001", occurred_at: "2026-10-04T18:30:00Z", kind: "purchase" as const, channel: "software", purpose: "purchase",
+    outcome: null, notes: null, follow_ups: [], products: [{ code: "T123", category: "DIAMOND RING", interest: "bought" }], source_label: "Sales register" };
+  const old = { ...entry, interaction_id: "u1", interaction_code: "MKI-3000001", occurred_at: "2026-12-01T03:30:00Z", date_given: false, notes: null, follow_ups: [] };
+  mocks.timeline.mockResolvedValueOnce({ total: 3, undated: 1, counts: { all: 3, purchase: 1, visit: 0, call: 2, message: 0, other: 0 }, entries: [{ ...entry, kind: "call" as const }, sale, old] });
+  mocks.timeline.mockResolvedValueOnce({ total: 1, undated: 0, counts: { all: 3, purchase: 1, visit: 0, call: 2, message: 0, other: 0 }, entries: [sale] });
+  render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Timeline/ }));
+  expect(await screen.findByRole("region", { name: "November 2026" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "October 2026" })).toBeTruthy();
+  const undated = within(screen.getByRole("region", { name: "Date not given in the sheet" }));
+  expect(undated.getByText(/No date \(sheet read/)).toBeTruthy();
+  expect(screen.getByText("Bought: DIAMOND RING, Tag T123")).toBeTruthy();
+  expect(screen.getByText("From: Sales register")).toBeTruthy();
+  // A sale stored at midnight shows its day only.
+  expect(screen.getByText("Mon, 5 Oct 2026")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Store visits/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Purchases (1)" }));
+  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "purchase", 0);
+  expect(await screen.findByRole("button", { name: "Open interaction MKI-2000001" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open interaction MKI-3000001" })).toBeNull();
 });
