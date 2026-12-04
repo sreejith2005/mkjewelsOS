@@ -7,6 +7,7 @@ import { DEFAULT_USER_PREFERENCES, builtinAccessContext, validateAccessContext, 
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { usernameLoginFunctionError } from "./functionError";
 import { invalidateMasterOptions } from "@/features/dropdowns/api";
+import { resetCrmSessionState } from "@/features/customers/crmSessionReset";
 
 type AuthStatus = "loading" | "unavailable" | "signed_out" | "authenticated" | "incomplete" | "blocked";
 
@@ -81,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchProfile = useCallback(async (nextSession: Session) => {
     invalidateMasterOptions();
+    // A different person: forget what the CRM remembered for the one before.
+    if (profileUserId.current !== nextSession.user.id) resetCrmSessionState();
     const generation = ++identityGeneration.current;
     profileUserId.current = nextSession.user.id;
     setSession(nextSession);
@@ -179,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     identityGeneration.current += 1;
     profileUserId.current = null;
     invalidateMasterOptions();
+    resetCrmSessionState();
     setPreferences(DEFAULT_USER_PREFERENCES);
     setSession(null);
     setProfile(null);

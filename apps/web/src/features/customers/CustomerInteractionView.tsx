@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
-import { callDurationLabel, callPartsLabel, formatPhone } from "@jewelos/core";
+import { cn } from "@/lib/utils";
+import { callDurationLabel, callPartsLabel, customerProfilePath, formatPhone } from "@jewelos/core";
 import { loadCustomerInteractionPage, type CustomerInteractionPage } from "./api";
 import { CodeLink, Fact, Section } from "./CustomerProfileView";
+import { BackButton, Disclosure, ErrorPanel, KeyFact, SkeletonRows } from "./crmUi";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime, RESULT_LABEL, RESULT_TONE } from "./format";
 
 const DIRECTION_LABEL: Record<string, string> = { inbound: "Customer contacted us", outbound: "We contacted the customer", in_person: "In person", not_recorded: "Not recorded in the sheet" };
 
-/** One interaction on a full page: who, when, how it ended, what it led to, and its whole sheet row (/crm/master/i/MKI-...). */
-export function CustomerInteractionView({ interactionCode, onBack, onOpenClient, onOpenInteraction }: {
-  interactionCode: string; onBack: () => void; onOpenClient: (code: string) => void; onOpenInteraction: (code: string) => void;
+/**
+ * One interaction on a full page (/crm/master/i/MKI-...): what happened, when,
+ * who handled it and how it ended first; what it led to; then the sheet row
+ * it came from, column by column. Back returns to where it was opened, or to
+ * its customer when it was opened directly.
+ */
+export function CustomerInteractionView({ interactionCode, onBack, backLabel, onOpenClient, onOpenInteraction }: {
+  interactionCode: string; onBack: (fallback?: string) => void; backLabel?: string | undefined; onOpenClient: (code: string) => void; onOpenInteraction: (code: string) => void;
 }) {
   const [data, setData] = useState<CustomerInteractionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [showEmpty, setShowEmpty] = useState(false);
 
   useEffect(() => {
@@ -22,11 +29,13 @@ export function CustomerInteractionView({ interactionCode, onBack, onOpenClient,
     setData(null); setError(null);
     loadCustomerInteractionPage(interactionCode).then((value) => { if (current) setData(value); }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, [interactionCode]);
+  }, [interactionCode, attempt]);
 
-  const back = <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />All customers</Button>;
-  if (error) return <section className="w-full">{back}<div className="mt-3"><Notice tone="danger">{error}</Notice></div></section>;
-  if (!data) return <section className="w-full">{back}<p className="mt-6 text-center text-task-text-muted">Loading interaction…</p></section>;
+  // Opened directly (no CRM page before it): Back goes to the interaction's customer once known.
+  const fallbackCode = data?.client.client_code ?? null;
+  const back = <BackButton label={`Back to ${backLabel ?? fallbackCode ?? "Client database"}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
+  if (error) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
+  if (!data) return <section className="w-full">{back}<div className="mt-2 overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading interaction" rows={6} /></div></section>;
 
   const item = data.interaction;
   const columns = data.sheet_row?.columns ?? [];
@@ -47,7 +56,8 @@ export function CustomerInteractionView({ interactionCode, onBack, onOpenClient,
     ["Old or new customer", item.customer_type_stated],
     ["Process", item.process_name],
     ["Stage", item.fms_stage],
-    ["Source", item.source_label ?? titleCase(item.source)],
+  ];
+  const callFacts: [string, string | null][] = [
     ["Call", callPartsLabel(item)],
     ["Call started", item.call?.started_at ? formatDateTime(item.call.started_at) : null],
     ["Call length", callDurationLabel(item.call?.duration_seconds)],
@@ -55,44 +65,57 @@ export function CustomerInteractionView({ interactionCode, onBack, onOpenClient,
     ["Call tag", item.call?.tag ?? null],
     ["Call status", item.call?.status ?? null],
     ["Caller", item.call?.caller ?? null],
+  ];
+  const provenance: [string, string | null][] = [
+    ["Source", item.source_label ?? titleCase(item.source)],
     ["In sheets", item.sheets && item.sheets.length ? item.sheets.join(", ") : null],
     ["Recorded", formatDateTime(item.created_at)],
     ["Last changed", item.updated_at !== item.created_at ? formatDateTime(item.updated_at) : null],
   ];
+  const hasCall = callFacts.some(([, value]) => value);
   const led = data.follow_ups_created.length + data.appointments_created.length + data.follow_ups_closed.length + data.appointments_completed.length;
 
   return (
     <section className="w-full">
-      <div className="flex flex-wrap gap-2">{back}<Button onClick={() => onOpenClient(data.client.client_code)} variant="secondary">Open customer</Button></div>
-      <header className="mb-4 mt-1 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {back}
+      <header className="mb-3 rounded-xl border border-task-border bg-task-bg">
+        <div className="flex flex-wrap items-start justify-between gap-3 p-3 sm:p-4">
           <div className="min-w-0">
-            <h1 className="break-words font-display text-[1.7rem] font-semibold leading-tight text-task-text sm:text-[2rem]">
+            <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">
               {channelLabel(item.channel)} with {data.client.name ?? "Unnamed customer"}
             </h1>
-            <p className="mt-1 text-sm text-task-text-muted">
-              {formatDateTime(item.occurred_at)}, <span className="font-semibold text-task-text">{item.interaction_code}</span>
-              {data.client.phone ? `, ${formatPhone(data.client.phone)}` : ""}{data.client.city ? `, ${data.client.city}` : ""}
+            <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-task-text-muted">
+              <span className="font-semibold text-task-text">{item.interaction_code}</span>
+              <span>{formatDateTime(item.occurred_at)}</span>
+              {data.client.phone ? <span className="tabular-nums">{formatPhone(data.client.phone)}</span> : null}
+              {data.client.city ? <span>{data.client.city}</span> : null}
             </p>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${RESULT_TONE[item.result]}`}>{RESULT_LABEL[item.result]}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("rounded-md border px-2 py-1 text-xs font-semibold", RESULT_TONE[item.result])}>{RESULT_LABEL[item.result]}</span>
+            <Button className="min-h-9" onClick={() => onOpenClient(data.client.client_code)} variant="secondary">Open customer</Button>
+          </div>
         </div>
-        {item.archived ? <div className="mt-3"><Notice>This interaction is archived{item.archive_reason ? ` (${titleCase(item.archive_reason)})` : ""}. It is not counted.</Notice></div> : null}
+        <dl className="grid grid-cols-2 border-t border-task-border sm:grid-cols-4">
+          <KeyFact label="Outcome" value={item.outcome ?? (item.successful ? "Reached" : "Not reached")} hint={item.non_contact_reason ?? undefined} />
+          <KeyFact label="Handled by" value={item.staff ?? "Not recorded"} hint={item.attended_by ? `Attended by ${item.attended_by}` : undefined} />
+          <KeyFact label="Branch" value={item.branch ?? "Not recorded"} />
+          <KeyFact label="Led to" value={led ? `${led} item${led === 1 ? "" : "s"}` : "Nothing"} />
+        </dl>
+        {item.archived ? <div className="border-t border-task-border p-3"><Notice>This interaction is archived{item.archive_reason ? ` (${titleCase(item.archive_reason)})` : ""}. It is not counted.</Notice></div> : null}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+        <div className="space-y-3">
           <Section title="What happened">
-            <dl>
-              {facts.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}
-            </dl>
+            <dl>{facts.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}</dl>
           </Section>
           <Section title="Remark">
-            {item.notes ? <p className="whitespace-pre-wrap break-words py-3 text-[15px] text-task-text">{item.notes}</p> : <p className="py-3 text-sm text-task-text-muted">No remark was written.</p>}
+            {item.notes ? <p className="whitespace-pre-wrap break-words py-2 text-sm text-task-text">{item.notes}</p> : <p className="py-2 text-sm text-task-text-muted">No remark was written.</p>}
           </Section>
           <Section count={led} title="What it led to">
-            {led === 0 ? <p className="py-3 text-sm text-task-text-muted">Nothing was scheduled or closed by this interaction.</p> : (
-              <ul className="space-y-2 py-3 text-sm text-task-text">
+            {led === 0 ? <p className="py-2 text-sm text-task-text-muted">Nothing was scheduled or closed by this interaction.</p> : (
+              <ul className="space-y-1.5 py-2 text-[13px] text-task-text">
                 {data.follow_ups_created.map((followUp) => (
                   <li key={followUp.code}>Created: {followUpLabel(followUp.kind)}, due {formatDate(followUp.due_at)} ({titleCase(followUp.status)}){followUp.assigned_to ? `, for ${followUp.assigned_to}` : ""}{followUp.reason ? `. ${followUp.reason}` : ""}
                     {followUp.closed_by_interaction_code ? <> · Closed by <CodeLink code={followUp.closed_by_interaction_code} onOpen={onOpenInteraction} /></> : null}</li>
@@ -108,7 +131,7 @@ export function CustomerInteractionView({ interactionCode, onBack, onOpenClient,
           </Section>
           {data.products.length ? (
             <Section count={data.products.length} title="Products">
-              <ul className="space-y-1 py-3 text-sm text-task-text">{data.products.map((product, index) => <li key={index}>{[product.code, product.category].filter(Boolean).join(" · ")} <span className="text-task-text-muted">({titleCase(product.interest)})</span></li>)}</ul>
+              <ul className="space-y-1 py-2 text-[13px] text-task-text">{data.products.map((product, index) => <li key={index}>{[product.code, product.category].filter(Boolean).join(" · ")} <span className="text-task-text-muted">({titleCase(product.interest)})</span></li>)}</ul>
             </Section>
           ) : null}
           {data.answers.length ? (
@@ -116,35 +139,47 @@ export function CustomerInteractionView({ interactionCode, onBack, onOpenClient,
               <dl>{data.answers.map((answer, index) => <Fact key={`${answer.label}:${index}`} label={answer.label}>{answer.value}</Fact>)}</dl>
             </Section>
           ) : null}
+          {hasCall ? (
+            <Section title="Call details">
+              <dl>{callFacts.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}</dl>
+            </Section>
+          ) : null}
         </div>
 
-        <Section count={filled.length} title="Sheet row">
-          {data.sheet_row === null ? <p className="py-3 text-sm text-task-text-muted">This interaction did not come from a sheet.</p> : (
-            <>
-              <p className="mb-1 pt-3 text-sm text-task-text-muted">
-                {data.sheet_row.label ?? titleCase(data.sheet_row.source)}{data.sheet_row.sheet_row ? `, row ${data.sheet_row.sheet_row}` : ""} · {titleCase(data.sheet_row.status)} · First read {formatDateTime(data.sheet_row.first_seen_at)}
-              </p>
-              {data.other_sheet_rows && data.other_sheet_rows.length ? (
-                <p className="mb-1 text-sm text-task-text-muted">
-                  Same call also in: {data.other_sheet_rows.map((row) => `${row.label}${row.sheet_row ? `, row ${row.sheet_row}` : ""}`).join("; ")}
+        <div className="space-y-3">
+          <Section title="Where this comes from">
+            <dl>{provenance.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}</dl>
+          </Section>
+          <Section count={filled.length} title="Sheet row">
+            {data.sheet_row === null ? <p className="py-2 text-sm text-task-text-muted">This interaction did not come from a sheet.</p> : (
+              <>
+                <p className="pt-2 text-[13px] text-task-text-muted">
+                  {data.sheet_row.label ?? titleCase(data.sheet_row.source)}{data.sheet_row.sheet_row ? `, row ${data.sheet_row.sheet_row}` : ""} · {titleCase(data.sheet_row.status)} · First read {formatDateTime(data.sheet_row.first_seen_at)}
                 </p>
-              ) : null}
-              <dl className="divide-y divide-dashed divide-task-border">
-                {shown.map((column) => (
-                  <div className="grid grid-cols-1 gap-x-4 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" key={column.header}>
-                    <dt className="text-sm text-task-text-muted">{column.header}{column.in_sheet ? "" : " (no longer in the sheet)"}</dt>
-                    <dd className="whitespace-pre-wrap break-words text-[15px] font-medium text-task-text">{column.value === null || column.value === "" ? <span className="text-task-text-muted">Empty</span> : column.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {columns.length > filled.length ? (
-                <Button className="my-3" onClick={() => setShowEmpty((value) => !value)} variant="secondary">
-                  {showEmpty ? "Hide empty columns" : `Show ${columns.length - filled.length} empty columns`}
-                </Button>
-              ) : null}
-            </>
-          )}
-        </Section>
+                {data.other_sheet_rows && data.other_sheet_rows.length ? (
+                  <p className="text-[13px] text-task-text-muted">
+                    Same call also in: {data.other_sheet_rows.map((row) => `${row.label}${row.sheet_row ? `, row ${row.sheet_row}` : ""}`).join("; ")}
+                  </p>
+                ) : null}
+                <Disclosure count={shown.length} defaultOpen title="Original columns">
+                  <dl className="divide-y divide-task-border/70">
+                    {shown.map((column) => (
+                      <div className="grid grid-cols-1 gap-x-4 py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" key={column.header}>
+                        <dt className="text-[13px] text-task-text-muted">{column.header}{column.in_sheet ? "" : " (no longer in the sheet)"}</dt>
+                        <dd className="whitespace-pre-wrap break-words text-sm font-medium text-task-text">{column.value === null || column.value === "" ? <span className="text-task-text-muted">Empty</span> : column.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {columns.length > filled.length ? (
+                    <Button className="my-2 min-h-9" onClick={() => setShowEmpty((value) => !value)} variant="secondary">
+                      {showEmpty ? "Hide empty columns" : `Show ${columns.length - filled.length} empty columns`}
+                    </Button>
+                  ) : null}
+                </Disclosure>
+              </>
+            )}
+          </Section>
+        </div>
       </div>
     </section>
   );

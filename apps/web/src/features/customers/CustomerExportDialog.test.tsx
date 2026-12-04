@@ -52,14 +52,14 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 
 it("hides Export and the ticks without the permission", async () => {
   mocks.access.permissions = {};
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: "Tick MKC-100001" })).toBeNull();
 });
 
 it("exports the ticked rows as a WhatsApp list", async () => {
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick MKC-100001" }));
   expect(screen.getByText("1 ticked.")).toBeTruthy();
@@ -81,7 +81,7 @@ it("exports the ticked rows as a WhatsApp list", async () => {
 });
 
 it("ticks every match with unticked exceptions and exports chosen columns as CSV", async () => {
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick every customer on this page" }));
   fireEvent.click(screen.getByRole("button", { name: "Tick all 120 that match" }));
@@ -101,7 +101,7 @@ it("ticks every match with unticked exceptions and exports chosen columns as CSV
 });
 
 it("clears ticks when the filter changes", async () => {
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick MKC-100001" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Include data problems" }));

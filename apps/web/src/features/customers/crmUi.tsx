@@ -1,0 +1,241 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Button } from "@/components/ui";
+import { cn } from "@/lib/utils";
+
+/**
+ * The CRM's own presentation pieces, built only on the JewelOS semantic
+ * tokens, so every CRM screen has one type scale, one density and one way of
+ * showing loading, empty and failed states. No data is read here.
+ */
+
+/** Page title row: a compact title, one line of context, and the page's own actions. */
+export function CrmPageHeader({ title, meta, actions, back, children }: {
+  title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: ReactNode; children?: ReactNode;
+}) {
+  return (
+    <header className="mb-3">
+      {back}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">{title}</h1>
+          {meta ? <div className="mt-0.5 text-[13px] text-task-text-muted">{meta}</div> : null}
+        </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/** The way back to where a page was opened from. */
+export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="-ml-1 mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-[13px] font-semibold text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onClick} type="button">
+      <ArrowLeft aria-hidden className="h-4 w-4" />{label}
+    </button>
+  );
+}
+
+export type PillTone = "neutral" | "muted" | "gold" | "success" | "warning" | "danger";
+const PILL: Record<PillTone, string> = {
+  neutral: "border-task-border bg-task-muted text-task-text",
+  muted: "border-transparent bg-transparent text-task-text-muted",
+  gold: "border-gold/45 bg-gold/10 text-task-text",
+  success: "border-success/40 bg-success/10 text-success",
+  warning: "border-warning/45 bg-warning/10 text-task-text",
+  danger: "border-danger/40 bg-danger/10 text-danger",
+};
+
+/** A short status word. Its meaning is always in the text, never only in the colour. */
+export function Pill({ tone = "neutral", children, title, className }: { tone?: PillTone; children: ReactNode; title?: string; className?: string }) {
+  return (
+    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs font-semibold", PILL[tone], className)} title={title}>
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
+/** A titled region of a page. */
+export function Panel({ title, count, action, children, className, bodyClassName, id }: {
+  title: ReactNode; count?: number | string | undefined; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string;
+}) {
+  return (
+    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg", className)} id={id}>
+      <header className="flex min-h-10 items-center gap-2 border-b border-task-border px-3">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-task-text" id={id ? `${id}-title` : undefined}>
+          <span className="truncate">{title}</span>
+          {count !== undefined ? <span className="rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}
+        </h2>
+        {action}
+      </header>
+      <div className={cn("px-3 py-1", bodyClassName)}>{children}</div>
+    </section>
+  );
+}
+
+/** A group that opens and closes, with the open state owned by the caller when given. */
+export function Disclosure({ title, count, children, defaultOpen = false, open: controlled, onToggle, className, meta }: {
+  title: ReactNode; count?: number | undefined; children: ReactNode; defaultOpen?: boolean; open?: boolean; onToggle?: (open: boolean) => void; className?: string; meta?: ReactNode;
+}) {
+  const [own, setOwn] = useState(defaultOpen);
+  const open = controlled ?? own;
+  const bodyId = useId();
+  const toggle = () => { const next = !open; if (controlled === undefined) setOwn(next); onToggle?.(next); };
+  return (
+    <div className={cn("min-w-0", className)}>
+      <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-10 w-full items-center gap-2 text-left text-[13px] font-semibold text-task-text hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={toggle} type="button">
+        <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {count !== undefined ? <span className="text-xs font-normal tabular-nums text-task-text-muted">{count}</span> : null}
+        {meta}
+      </button>
+      {open ? <div id={bodyId}>{children}</div> : null}
+    </div>
+  );
+}
+
+/** One headline fact: a short label above a value. */
+export function KeyFact({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "danger" | "gold" | undefined }) {
+  return (
+    <div className="min-w-0 px-3 py-2">
+      <dt className="truncate text-xs text-task-text-muted">{label}</dt>
+      <dd className={cn("truncate text-sm font-semibold text-task-text", tone === "danger" && "text-danger")}>{value}</dd>
+      {hint ? <dd className="truncate text-xs text-task-text-muted">{hint}</dd> : null}
+    </div>
+  );
+}
+
+/** Layout-matched placeholder rows while the first page loads. */
+export function SkeletonRows({ rows = 6, label = "Loading" }: { rows?: number; label?: string }) {
+  return (
+    <div aria-busy="true" aria-label={label} role="status">
+      {Array.from({ length: rows }, (_, index) => (
+        <div className="flex items-center gap-4 border-b border-task-border px-3 py-3 last:border-b-0" key={index}>
+          <span className="h-3.5 w-1/3 animate-pulse rounded bg-task-muted motion-reduce:animate-none" />
+          <span className="h-3.5 w-1/6 animate-pulse rounded bg-task-muted motion-reduce:animate-none" />
+          <span className="hidden h-3.5 w-1/5 animate-pulse rounded bg-task-muted motion-reduce:animate-none sm:block" />
+        </div>
+      ))}
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
+
+/** A request that failed: what the server said, and a way to try again. */
+export function ErrorPanel({ message, onRetry, retrying = false }: { message: string; onRetry?: (() => void) | undefined; retrying?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger" role="alert">
+      <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 flex-1">{message}</span>
+      {onRetry ? <Button className="min-h-9" disabled={retrying} onClick={onRetry} variant="secondary">{retrying ? "Trying again…" : "Retry"}</Button> : null}
+    </div>
+  );
+}
+
+/** Nothing to show, said plainly, with the next step when there is one. */
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="px-4 py-8 text-center">
+      <p className="text-sm font-semibold text-task-text">{title}</p>
+      {children ? <p className="mx-auto mt-1 max-w-md text-[13px] text-task-text-muted">{children}</p> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Previous / page n of m / Next, for server pages. */
+export function Pager({ page, total, size, loading, onPage, label = "Pages" }: {
+  page: number; total: number; size: number; loading?: boolean; onPage: (page: number) => void; label?: string;
+}) {
+  if (total <= size) return null;
+  const pages = Math.ceil(total / size);
+  return (
+    <nav aria-label={label} className="flex items-center justify-between gap-2 py-2">
+      <Button className="min-h-9 px-3" disabled={page === 0 || loading} onClick={() => onPage(page - 1)} variant="secondary"><ChevronLeft aria-hidden className="h-4 w-4" />Previous</Button>
+      <span className="text-[13px] tabular-nums text-task-text-muted">Page {(page + 1).toLocaleString("en-IN")} of {pages.toLocaleString("en-IN")}</span>
+      <Button className="min-h-9 px-3" disabled={page + 1 >= pages || loading} onClick={() => onPage(page + 1)} variant="secondary">Next<ChevronRight aria-hidden className="h-4 w-4" /></Button>
+    </nav>
+  );
+}
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const openDrawers: HTMLElement[] = [];
+
+/**
+ * A side panel on a computer and a full-screen sheet on a phone. It keeps
+ * focus inside while open, closes on Escape, and gives focus back to the
+ * control that opened it.
+ */
+export function Drawer({ title, onClose, children, footer, width = "md", description }: {
+  title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: "md" | "lg" | "xl"; description?: ReactNode;
+}) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    if (panel) openDrawers.push(panel);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = window.requestAnimationFrame(() => (panel?.querySelector<HTMLElement>("[data-autofocus]") ?? panel)?.focus());
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && openDrawers.at(-1) === panel) { event.preventDefault(); onCloseRef.current(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      if (panel) openDrawers.splice(openDrawers.indexOf(panel), 1);
+      document.body.style.overflow = previousOverflow;
+      restore?.focus();
+    };
+  }, []);
+  const trap = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab" || !panelRef.current) return;
+    const items = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const first = items[0]; const last = items.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-obsidian/60" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section aria-labelledby={titleId} aria-modal="true" className={cn(
+        "flex h-full w-full flex-col border-l border-task-border bg-task-bg pt-[env(safe-area-inset-top)] text-task-text shadow-2xl outline-none",
+        width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
+      )} onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
+        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-task-border px-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-semibold" id={titleId}>{title}</h2>
+            {description ? <p className="truncate text-xs text-task-text-muted">{description}</p> : null}
+          </div>
+          <Button aria-label="Close" className="size-11 shrink-0 p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
+        {footer ? <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-task-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer> : null}
+      </section>
+    </div>
+  );
+}
+
+/** A segmented choice (All / Clients / Leads), with counts when known. */
+export function Segmented<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: readonly Readonly<{ value: T; label: string; count?: number | undefined }>[]; onChange: (value: T) => void;
+}) {
+  return (
+    <div aria-label={label} className="scroll-x no-scrollbar inline-flex max-w-full shrink-0 rounded-lg border border-task-border bg-task-bg p-0.5" role="group">
+      {options.map((option) => (
+        <button aria-pressed={value === option.value} className={cn(
+          "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+          value === option.value ? "bg-task-text text-task-bg" : "text-task-text-muted hover:text-task-text",
+        )} key={option.value} onClick={() => onChange(option.value)} type="button">
+          {option.label}
+          {option.count !== undefined ? <span className="font-normal tabular-nums opacity-80">{option.count.toLocaleString("en-IN")}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}

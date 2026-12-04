@@ -12,6 +12,7 @@ vi.mock("@/features/customers/api", () => ({
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
 
 import { CustomerMasterPage as RoutedPage, resetCustomerMasterListState } from "./CustomerMasterPage";
+import { resetCrmSessionState } from "@/features/customers/crmSessionReset";
 
 const navigate = vi.fn();
 /** The list address; the old prop is ignored so the earlier cases read unchanged. */
@@ -31,6 +32,7 @@ const options: CustomerListFilterOptions = {
 
 beforeEach(() => {
   resetCustomerMasterListState();
+  resetCrmSessionState();
   mocks.list.mockResolvedValue(pageOf([row("Asha Jain", "MKC-100001")], 120));
   mocks.filters.mockResolvedValue(options);
 });
@@ -154,17 +156,43 @@ it("shows a failed list load with a retry", async () => {
   expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
 });
 
-it("opens the CRM overview at /crm, with the section bar, and a card opens the Client database filtered", async () => {
+it("opens the CRM overview at /crm, with the section bar, and a row opens the Client database filtered", async () => {
   mocks.list.mockResolvedValue(pageOf([], 7));
   render(<RoutedPage navigate={navigate} path="/crm" />);
-  expect(await screen.findByRole("heading", { name: "CRM" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "CRM" });
-  expect(bar.textContent).toContain("Client database");
-  expect(bar.textContent).not.toContain("Clean up data");
+  // Client database first, Overview last; nothing a person may not open.
+  expect([...bar.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Client database", "Table view", "Overview"]);
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
-  fireEvent.click(await screen.findByRole("button", { name: /Follow-ups due/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Follow-ups due/ }));
   expect(navigate).toHaveBeenLastCalledWith("/crm/master");
   cleanup();
   render(<RoutedPage navigate={navigate} path="/crm/master" />);
   await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ followUpDue: true }), 0));
+});
+
+it("shows Review duplicates to someone allowed even with nothing waiting, and Clean up data by permission", async () => {
+  mocks.filters.mockResolvedValue({ ...options, duplicates_to_review: 0, same_name_to_review: 0, shared_phone_to_review: 0, can_view_data_quality: true });
+  render(<CustomerMasterPage />);
+  const bar = await screen.findByRole("navigation", { name: "CRM" });
+  await waitFor(() => expect(bar.textContent).toContain("Review duplicates"));
+  expect(bar.textContent).toContain("Clean up data");
+  // The list itself no longer repeats the bar's buttons.
+  expect(screen.queryByRole("button", { name: /Review duplicates/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Table view" })).toBeNull();
+});
+
+it("reads the filter counts once when the bar and the list need the same franchise", async () => {
+  render(<CustomerMasterPage />);
+  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await waitFor(() => expect(mocks.filters).toHaveBeenCalled());
+  expect(mocks.filters).toHaveBeenCalledTimes(1);
+});
+
+it("tells a try that did not reach the customer apart from a reached contact", async () => {
+  mocks.list.mockResolvedValue(pageOf([{ ...row("Asha Jain", "MKC-100001"), last_contacted_at: "2026-10-01T05:30:00Z", last_attempt_at: "2026-11-02T06:30:00Z", next_follow_up_at: "2020-01-01T05:30:00Z" }]));
+  render(<CustomerMasterPage />);
+  await screen.findByRole("button", { name: "Open Asha Jain" });
+  expect(screen.getAllByText(/^Tried /).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/^Overdue · /).length).toBeGreaterThan(0);
 });

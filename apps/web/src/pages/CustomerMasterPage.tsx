@@ -1,34 +1,44 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
-import { Button, Notice } from "@/components/ui";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
-import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters } from "@/features/customers/api";
+import { cn } from "@/lib/utils";
+import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
-import { SheetReadProblems } from "@/features/customers/SheetReadProblems";
+import { DataHealth } from "@/features/customers/SheetReadProblems";
 import { CrmHomeView, CrmSectionNav, useCrmSectionInfo } from "@/features/customers/CrmSection";
-import { formatDate, formatDateTime } from "@/features/customers/format";
-import { Tags } from "@/features/customers/parts";
+import { clearCrmSession, crmReturnFor, goCrmBack, loadSharedListFilters, openFromCrm, takePendingScroll } from "@/features/customers/crmSession";
+import { onCrmSessionReset } from "@/features/customers/crmSessionReset";
+import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import { formatDate } from "@/features/customers/format";
+import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
   activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
-  CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
+  CUSTOMER_MASTER_PATH, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   parseCustomerMasterPath,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
-  type CustomerListPage, type CustomerListSort, type CustomerSegment,
+  type CustomerListPage, type CustomerListRow, type CustomerListSort, type CustomerSegment,
 } from "@jewelos/core";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
 /**
  * The list a person left is the list they come back to: filters, search text
- * and page are kept in memory while the app is open (never stored).
+ * and page are kept in memory while the app is open (never stored), and
+ * forgotten on sign-out.
  */
 let remembered: { filters: CustomerListFilters; searchText: string; page: number } | null = null;
-/** Test hook: forget the remembered list state. */
-export function resetCustomerMasterListState(): void { remembered = null; }
+onCrmSessionReset(() => { remembered = null; });
+/** Test hook: forget the remembered list state and everything the CRM session holds. */
+export function resetCustomerMasterListState(): void { remembered = null; clearCrmSession(); }
+
+const SECTION_LABEL: Record<"home" | "list" | "review" | "table" | "standards", string> = {
+  home: "Overview", list: "Client database", review: "Review duplicates", table: "Table view", standards: "Clean up data",
+};
 
 function sourceLabel(options: CustomerListFilterOptions | null, source: string | null): string {
   if (!source) return "";
@@ -38,7 +48,7 @@ function sourceLabel(options: CustomerListFilterOptions | null, source: string |
 function SelectFilter<T extends string>({ label, value, onChange, children }: { label: string; value: T; onChange: (value: T) => void; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-sm font-medium text-task-text">{label}</span>
+      <span className="mb-1 block text-[13px] font-medium text-task-text">{label}</span>
       {/* The option values are exactly the T members rendered by the caller. */}
       <select className="field" onChange={(event) => onChange(event.target.value as T)} value={value}>{children}</select>
     </label>
@@ -46,43 +56,78 @@ function SelectFilter<T extends string>({ label, value, onChange, children }: { 
 }
 
 /**
- * The CRM section (owner 2026-11-28): Overview (/crm), Client database
- * (/crm/master), Table view, Clean up data and Review duplicates share one
- * bar; a customer's and an interaction's page open full width.
+ * The CRM section (owner brief 2026-12-04): CRM opens on the Client database
+ * (/crm/master); Table view, Clean up data, Review duplicates and Overview
+ * (/crm) share one bar. A customer's and an interaction's page open full
+ * width, and Back returns to the exact page they were opened from.
  */
 export function CustomerMasterPage({ path, navigate }: { path: string; navigate: (to: string) => void }) {
   const route = parseCustomerMasterPath(path) ?? { view: "list" as const };
-  const openClient = (code: string) => navigate(customerProfilePath(code));
-  const openInteraction = (code: string) => navigate(customerInteractionPath(code));
-  const backToList = () => navigate(CUSTOMER_MASTER_PATH);
-  if (route.view === "client") return <CustomerProfileView clientCode={route.code} key={route.code} onBack={backToList} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
-  if (route.view === "interaction") return <CustomerInteractionView interactionCode={route.code} key={route.code} onBack={backToList} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
+  const from = route.view === "client" || route.view === "interaction" ? route.code : SECTION_LABEL[route.view];
+  const openClient = (code: string) => openFromCrm(navigate, customerProfilePath(code), from);
+  const openInteraction = (code: string) => openFromCrm(navigate, customerInteractionPath(code), from);
+  const back = (fallback: string) => goCrmBack(navigate, path, fallback);
+  const backLabel = crmReturnFor(path)?.label;
+  if (route.view === "client") {
+    return <CustomerProfileView backLabel={backLabel ?? "Client database"} clientCode={route.code} key={route.code} onBack={() => back(CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
+  }
+  if (route.view === "interaction") {
+    return <CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
+  }
   return <CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} />;
 }
 
 function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
   const info = useCrmSectionInfo();
-  const backToList = () => navigate(CUSTOMER_MASTER_PATH);
   const openListWith = (preset: Partial<CustomerListFilters>) => {
     remembered = { filters: { ...EMPTY_CUSTOMER_LIST_FILTERS, ...preset }, searchText: "", page: 0 };
     navigate(CUSTOMER_MASTER_PATH);
   };
   return (
     <>
-      <CrmSectionNav canClean={info.canClean} current={view} navigate={navigate} toReview={info.toReview} />
-      {view === "home" ? <CrmHomeView navigate={navigate} onOpenList={openListWith} options={info.options} />
-        : view === "review" ? <CustomerReviewView onBack={backToList} onOpenClient={onOpenClient} />
-        : view === "table" ? <CustomerTableView onBack={backToList} onOpenClient={onOpenClient} />
-        : view === "standards" ? <CustomerStandardsView onBack={backToList} onOpenClient={onOpenClient} />
-        : <CustomerMasterList onOpenClient={onOpenClient} onOpenReview={() => navigate(CUSTOMER_REVIEW_PATH)} onOpenStandards={() => navigate(CUSTOMER_STANDARDS_PATH)} onOpenTable={() => navigate(CUSTOMER_TABLE_PATH)} />}
+      <CrmSectionNav current={view} info={info} navigate={navigate} />
+      {view === "home" ? <CrmHomeView info={info} navigate={navigate} onOpenList={openListWith} />
+        : view === "review" ? <CustomerReviewView onOpenClient={onOpenClient} />
+        : view === "table" ? <CustomerTableView onOpenClient={onOpenClient} />
+        : view === "standards" ? <CustomerStandardsView onOpenClient={onOpenClient} />
+        : <CustomerMasterList onOpenClient={onOpenClient} />}
     </>
   );
 }
 
+/** Today in India, as YYYY-MM-DD: follow-up dates are compared by the business day. */
+function indiaDay(iso: string | number | Date): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+/** The grid of the list: one template per width, the same for the header and every row. */
+const GRID = "lg:grid lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1.45fr)_minmax(0,1.1fr)_minmax(0,1.15fr)_minmax(0,1fr)_4rem] lg:items-center lg:gap-4";
+
+function ContactCell({ row, compact = false }: { row: CustomerListRow; compact?: boolean }) {
+  // A reached contact and a try that did not reach them are never confused.
+  const reached = row.last_contacted_at ? daysAgoLabel(row.last_contacted_at) : null;
+  const tried = row.last_attempt_at && (!row.last_contacted_at || row.last_attempt_at > row.last_contacted_at) ? daysAgoLabel(row.last_attempt_at) : null;
+  return (
+    <span className={cn("block min-w-0", compact && "text-right")}>
+      <span className={cn("block truncate text-sm", reached ? "font-medium text-task-text" : "text-task-text-muted")}>{reached ?? (row.last_attempt_at ? "Not reached" : "Never")}</span>
+      {tried ? <span className="block truncate text-xs text-task-text-muted">Tried {tried === "Today" || tried === "Yesterday" ? tried.toLowerCase() : tried}</span> : null}
+    </span>
+  );
+}
+
+function FollowUpCell({ iso, today }: { iso: string | null; today: string }) {
+  if (!iso) return <span className="text-sm text-task-text-muted">—</span>;
+  const day = indiaDay(iso);
+  const overdue = day < today;
+  return (
+    <span className={cn("block truncate text-sm", overdue ? "font-semibold text-danger" : day === today ? "font-semibold text-task-text" : "text-task-text")}>
+      {overdue ? "Overdue · " : day === today ? "Today · " : ""}{formatDate(iso)}
+    </span>
+  );
+}
+
 /** Every client and lead in one filtered list (/crm/master). */
-function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpenTable }: {
-  onOpenClient: (clientCode: string) => void; onOpenReview: () => void; onOpenStandards: () => void; onOpenTable: () => void;
-}) {
+function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: string) => void }) {
   const [filters, setFilters] = useState<CustomerListFilters>(() => ({ ...EMPTY_CUSTOMER_LIST_FILTERS, ...remembered?.filters, franchise: remembered?.filters?.franchise || "all" }));
   const [searchText, setSearchText] = useState(() => remembered?.searchText ?? "");
   const [page, setPage] = useState(() => remembered?.page ?? 0);
@@ -93,6 +138,7 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const requestRef = useRef(0);
+  const restored = useRef(false);
 
   const load = useCallback(async () => {
     // A newer filter or page makes this response obsolete; it is then dropped.
@@ -110,10 +156,19 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
 
   useEffect(() => { void load(); }, [load]);
 
-  // Filter values are optional detail: the list works without them. They follow the franchise shown.
+  // Back from a customer: the list returns to where it was scrolled, once its rows are there.
+  useEffect(() => {
+    if (restored.current || !result) return;
+    restored.current = true;
+    const y = takePendingScroll(CUSTOMER_MASTER_PATH);
+    if (y) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
+  }, [result]);
+
+  // Filter values are optional detail: the list works without them. They follow the franchise shown,
+  // and the read is shared with the section bar's (same franchise, same moment).
   useEffect(() => {
     let current = true;
-    loadCustomerListFilters(filters.franchise).then((value) => { if (current) setOptions(value); }).catch(() => undefined);
+    loadSharedListFilters(filters.franchise).then((value) => { if (current) setOptions(value); }).catch(() => undefined);
     return () => { current = false; };
   }, [filters.franchise]);
 
@@ -133,14 +188,14 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
   const first = total === 0 ? 0 : page * CUSTOMER_LIST_PAGE_SIZE + 1;
   const last = Math.min(total, (page + 1) * CUSTOMER_LIST_PAGE_SIZE);
   const activeFilters = activeCustomerFilterCount({ ...filters, query: searchText });
-  const lastImport = options?.import.map((item) => item.last_run_at).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
+  const today = indiaDay(Date.now());
 
   const franchises = options?.franchises ?? [];
   // The franchise buttons: only for people who may read more than one franchise.
   const activeFranchise = filters.franchise || (options?.franchise_view?.length === 1 ? options.franchise_view[0] : "all");
   const showingSeveralFranchises = franchises.length > 1 && activeFranchise === "all";
-  const segmentCount = (key: CustomerSegment) => options?.segments[key];
   const leadCount = options ? (options.segments.lead ?? 0) + (options.segments["non-buyer"] ?? 0) : undefined;
+  const mainTotal = options ? options.total - (options.with_data_problems ?? 0) : undefined;
   type Chip = { label: string; clear: Partial<CustomerListFilters> };
   const chips: Chip[] = [];
   if (filters.lifecycleStage) chips.push({ label: CUSTOMER_STAGE_LABELS[filters.lifecycleStage], clear: { lifecycleStage: "" } });
@@ -151,64 +206,132 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
   if (filters.followUpDue) chips.push({ label: "Follow-up due", clear: { followUpDue: false } });
   if (filters.dataProblem) chips.push({ label: filters.dataProblem === "any" ? "All data problems" : CUSTOMER_DATA_PROBLEM_LABELS[filters.dataProblem], clear: { dataProblem: "" } });
   const panelFilters = chips.length;
-  const reviewCount = (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
 
   return (
     <section className="w-full">
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Client database</h1>
-          <p className="text-sm text-task-text-muted">
-            {options ? `${(options.total - (options.with_data_problems ?? 0)).toLocaleString("en-IN")} people` : "Every client and lead"}
-            {lastImport ? `, sheets read ${formatDateTime(lastImport)}` : ""}
-            {options?.with_data_problems ? `. ${options.with_data_problems.toLocaleString("en-IN")} with data problems are set aside (Filters, Data problems).` : ""}
-          </p>
-          {options ? <SheetReadProblems items={options.import} /> : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={onOpenTable} variant="secondary">Table view</Button>
-          {options?.can_view_data_quality ? <Button onClick={onOpenStandards} variant="secondary">Clean up data</Button> : null}
-          {reviewCount ? <Button onClick={onOpenReview} variant="secondary">Review duplicates ({reviewCount.toLocaleString("en-IN")})</Button> : null}
-        </div>
-      </header>
+      <CrmPageHeader
+        actions={options ? <DataHealth items={options.import} /> : null}
+        meta={<>
+          {mainTotal !== undefined ? `${mainTotal.toLocaleString("en-IN")} clients and leads` : "Every client and lead"}
+          {options?.with_data_problems ? ` · ${options.with_data_problems.toLocaleString("en-IN")} set aside for data problems (Filters, Data problems)` : ""}
+        </>}
+        title="Client database"
+      />
 
-      <div className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-20 -mx-1 md:top-16 mb-3 space-y-2 bg-obsidian/95 px-1 py-2 backdrop-blur">
-        <div className="flex gap-2">
-          <label className="relative block min-w-0 flex-1">
-            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-task-text-muted" />
-            <input aria-label="Search customers" className="field min-h-12 pl-10 text-base" onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Name, phone or MKC number" type="search" value={searchText} />
-          </label>
-          <button aria-controls="customer-filters" aria-expanded={filtersOpen} className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${filtersOpen || panelFilters ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text"}`} onClick={() => setFiltersOpen((value) => !value)} type="button">
-            <SlidersHorizontal aria-hidden className="h-5 w-5" /><span className="hidden sm:inline">Filters</span>
-            {panelFilters ? <span className="rounded-full bg-gold px-1.5 text-xs text-on-gold">{panelFilters}</span> : null}
-          </button>
-        </div>
+      <div className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 bg-obsidian/95 px-1 py-2 backdrop-blur md:top-16">
+        <label className="relative block min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-sm">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
+          <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
+            placeholder="Name, phone, MKC, MKF or MKREF" type="search" value={searchText} />
+        </label>
+        <Segmented<CustomerSegment | ""> label="Type" onChange={(segment) => change({ segment })} options={[
+          { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: options?.segments.buyer }, { value: "lead", label: "Leads", count: leadCount },
+        ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
         {franchises.length > 1 ? (
-          <div aria-label="Franchise" className="flex gap-1.5 overflow-x-auto" role="group">
-            {[["all", "All franchises"] as const, ...franchises.map((item) => [item.id, item.name] as const)].map(([key, label]) => (
-              <button aria-pressed={activeFranchise === key} className={`min-h-10 shrink-0 rounded-lg border px-3 text-sm font-semibold ${activeFranchise === key ? "border-gold bg-gold text-on-gold" : "border-task-border bg-task-bg text-task-text hover:border-gold/60"}`} key={key} onClick={() => change({ franchise: key, city: "", community: "", firstSource: "" })} type="button">
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented<string> label="Franchise" onChange={(franchise) => change({ franchise, city: "", community: "", firstSource: "" })} options={[
+            { value: "all", label: "All franchises" }, ...franchises.map((item) => ({ value: item.id, label: item.name })),
+          ]} value={activeFranchise ?? "all"} />
         ) : null}
-        <div aria-label="Type" className="flex gap-1.5 overflow-x-auto" role="group">
-          {([["", "All", options ? options.total - (options.with_data_problems ?? 0) : undefined], ["buyer", "Clients", segmentCount("buyer")], ["lead", "Leads", leadCount]] as const).map(([key, label, n]) => (
-            <button aria-pressed={filters.segment === key} className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filters.segment === key ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text-muted hover:text-task-text"}`} key={label} onClick={() => change({ segment: key })} type="button">
-              {label}{n !== undefined ? <span className="ml-1.5 font-normal">{n.toLocaleString("en-IN")}</span> : null}
-            </button>
-          ))}
-        </div>
+        <span className="hidden flex-1 lg:block" />
+        <button aria-expanded={filtersOpen} aria-haspopup="dialog" className={cn("inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-semibold",
+          panelFilters ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} onClick={() => setFiltersOpen(true)} type="button">
+          <SlidersHorizontal aria-hidden className="h-4 w-4" />Filters
+          {panelFilters ? <span className="rounded-full bg-gold px-1.5 text-xs text-on-gold">{panelFilters}</span> : null}
+        </button>
+        <label className="flex shrink-0 items-center gap-2 text-[13px] text-task-text-muted">
+          <span className="hidden sm:inline">Sort</span>
+          {/* The option values are exactly the CustomerListSort keys rendered below. */}
+          <select aria-label="Sort by" className="min-h-10 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
+            {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
+          </select>
+        </label>
       </div>
 
+      <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
+        <p aria-live="polite" className="mr-2 text-[13px] font-medium tabular-nums text-task-text">
+          {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
+          {loading && result ? <span className="ml-2 font-normal text-task-text-muted">Updating…</span> : null}
+        </p>
+        {chips.map((chip) => (
+          <button aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-gold/50 bg-gold/10 pl-2 pr-1.5 text-xs font-medium text-task-text hover:border-gold" key={chip.label} onClick={() => change(chip.clear)} type="button">
+            {chip.label}<X aria-hidden className="h-3.5 w-3.5" />
+          </button>
+        ))}
+        {activeFilters > 0 ? <Button className="min-h-8 px-2 text-xs" onClick={clear} variant="ghost">Clear all</Button> : null}
+      </div>
+
+      {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => void load()} retrying={loading} /></div> : null}
+
+      <ul aria-busy={loading} className={cn("overflow-hidden rounded-xl border border-task-border bg-task-bg transition-opacity motion-reduce:transition-none", loading && result && "opacity-70")}>
+        <li aria-hidden className={cn("hidden border-b border-task-border bg-task-muted px-3 py-2 text-xs font-semibold text-task-text-muted", GRID)}>
+          <span>Customer</span><span>Type</span><span className="hidden xl:block">Stage</span><span>Location</span><span className="hidden xl:block">First source</span>
+          <span>Last contact</span><span>Next follow-up</span><span className="hidden text-right xl:block">Contacts</span>
+        </li>
+        {result?.rows.map((row) => {
+          const { stores, other } = splitTags(row.tags);
+          const place = row.place ?? row.city;
+          const where = [stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean);
+          return (
+            <li className="border-b border-task-border last:border-b-0" key={row.client_id}>
+              <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 text-left hover:bg-gold/5 focus-visible:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold lg:min-h-12 lg:py-2", GRID)} onClick={() => onOpenClient(row.client_code)} type="button">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">
+                    <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
+                    {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
+                  </span>
+                </span>
+                {/* Phone layout: the contact sits top right, the type and place under the name. */}
+                <span className="lg:hidden"><ContactCell compact row={row} /></span>
+                <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:col-span-1">
+                  <SegmentTags keys={row.tags} segment={row.segment} />
+                  <span className="min-w-0 truncate text-xs text-task-text-muted lg:hidden">{[place, ...where].filter(Boolean).join(" · ")}</span>
+                  {row.next_follow_up_at ? <span className="lg:hidden"><FollowUpCell iso={row.next_follow_up_at} today={today} /></span> : null}
+                </span>
+                <span className="hidden truncate text-[13px] text-task-text xl:block">{CUSTOMER_STAGE_LABELS[row.lifecycle_stage] ?? titleCase(row.lifecycle_stage)}</span>
+                <span className="hidden min-w-0 lg:block">
+                  <span className="block truncate text-sm text-task-text">{place ?? <span className="text-task-text-muted">—</span>}</span>
+                  {where.length ? <span className="block truncate text-xs text-task-text-muted"><span>{where.join(" · ")}</span></span> : null}
+                </span>
+                <span className="hidden truncate text-[13px] text-task-text xl:block">{row.first_origin ?? sourceLabel(options, row.first_source) ?? ""}</span>
+                <span className="hidden lg:block"><ContactCell row={row} /></span>
+                <span className="hidden lg:block"><FollowUpCell iso={row.next_follow_up_at} today={today} /></span>
+                <span className="hidden text-right text-[13px] tabular-nums text-task-text xl:block" title={`${row.interaction_count} contacts, ${row.successful_interaction_count} reached`}>
+                  {row.interaction_count}<span className="text-task-text-muted"> / {row.successful_interaction_count}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {result && result.rows.length === 0 && !loading ? (
+          <li>{activeFilters > 0
+            ? <EmptyState action={<Button onClick={clear} variant="secondary">Clear all filters</Button>} title="No customers match these filters.">Remove a filter or change the search to see more.</EmptyState>
+            : <EmptyState title="No customers yet.">They appear here as the sheets are read.</EmptyState>}</li>
+        ) : null}
+        {result === null && loading ? <li><SkeletonRows label="Loading customers" rows={8} /></li> : null}
+        {result === null && !loading && error ? <li><EmptyState title="The list could not be loaded.">Retry above; nothing is shown until it loads.</EmptyState></li> : null}
+      </ul>
+      <p className="mt-1 hidden text-right text-xs text-task-text-muted xl:block">Contacts: all / reached</p>
+
+      <Pager loading={loading} onPage={(next) => { setPage(next); window.scrollTo?.({ top: 0 }); }} page={page} size={CUSTOMER_LIST_PAGE_SIZE} total={total} />
+
       {filtersOpen ? (
-        <div className="mb-3 rounded-xl border border-task-border bg-task-bg p-4 shadow-card" id="customer-filters">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Drawer description="Results update as you choose." footer={<>
+          {panelFilters ? <Button onClick={() => change({ lifecycleStage: "", city: "", community: "", firstSource: "", contact: "any", followUpDue: false, dataProblem: "" })} variant="ghost">Clear filters</Button> : null}
+          <Button onClick={() => setFiltersOpen(false)}>Done</Button>
+        </>} onClose={() => setFiltersOpen(false)} title={`Filters${panelFilters ? ` (${panelFilters})` : ""}`}>
+          <div className="grid gap-3" id="customer-filters">
             <SelectFilter<CustomerLifecycleStage | ""> label="Stage" onChange={(lifecycleStage) => change({ lifecycleStage })} value={filters.lifecycleStage}>
               <option value="">All stages</option>
               {(Object.keys(CUSTOMER_STAGE_LABELS) as CustomerLifecycleStage[]).map((key) => <option key={key} value={key}>{CUSTOMER_STAGE_LABELS[key]}</option>)}
             </SelectFilter>
+            <SelectFilter<CustomerContactWindow> label="Last contact" onChange={(contact) => change({ contact })} value={filters.contact}>
+              {(Object.keys(CUSTOMER_CONTACT_LABELS) as CustomerContactWindow[]).map((key) => <option key={key} value={key}>{CUSTOMER_CONTACT_LABELS[key]}</option>)}
+            </SelectFilter>
+            <label className="flex min-h-11 items-center gap-3 rounded-lg border border-task-border px-3 text-sm font-medium text-task-text">
+              <input checked={filters.followUpDue} className="h-5 w-5" onChange={(event) => change({ followUpDue: event.target.checked })} type="checkbox" />
+              Follow-up due (today or overdue)
+            </label>
             <SelectFilter<string> label="City" onChange={(city) => change({ city })} value={filters.city}>
               <option value="">All cities</option>
               {options?.cities.map((item) => <option key={item.value} value={item.value}>{item.value} ({item.count})</option>)}
@@ -221,88 +344,14 @@ function CustomerMasterList({ onOpenClient, onOpenReview, onOpenStandards, onOpe
               <option value="">All sources</option>
               {options?.first_sources.map((item) => <option key={item.value} value={item.value}>{item.label ?? item.value} ({item.count})</option>)}
             </SelectFilter>
-            <SelectFilter<CustomerContactWindow> label="Last contact" onChange={(contact) => change({ contact })} value={filters.contact}>
-              {(Object.keys(CUSTOMER_CONTACT_LABELS) as CustomerContactWindow[]).map((key) => <option key={key} value={key}>{CUSTOMER_CONTACT_LABELS[key]}</option>)}
-            </SelectFilter>
             <SelectFilter<CustomerDataProblem | "any" | ""> label="Data problems" onChange={(dataProblem) => change({ dataProblem })} value={filters.dataProblem}>
               <option value="">Hidden (not in the list)</option>
               <option value="any">All data problems{options?.with_data_problems !== undefined ? ` (${options.with_data_problems})` : ""}</option>
               {CUSTOMER_DATA_PROBLEMS.map((key) => <option key={key} value={key}>{CUSTOMER_DATA_PROBLEM_LABELS[key]}{options?.data_problems ? ` (${options.data_problems[key] ?? 0})` : ""}</option>)}
             </SelectFilter>
-            <label className="flex min-h-11 items-center gap-3 self-end rounded-lg border border-task-border px-3 text-[15px] font-medium text-task-text">
-              <input checked={filters.followUpDue} className="h-5 w-5" onChange={(event) => change({ followUpDue: event.target.checked })} type="checkbox" />
-              Follow-up due
-            </label>
+            {!options ? <p className="text-xs text-task-text-muted">City, community and source choices are still loading.</p> : null}
           </div>
-          <div className="mt-3 flex justify-end"><Button onClick={() => setFiltersOpen(false)} variant="secondary">Done</Button></div>
-        </div>
-      ) : null}
-
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p aria-live="polite" className="text-sm font-medium text-task-text">
-          {loading ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
-        </p>
-        <label className="flex items-center gap-2 text-sm text-task-text-muted">
-          Sort
-          {/* The option values are exactly the CustomerListSort keys rendered below. */}
-          <select aria-label="Sort by" className="min-h-10 rounded-lg border border-task-border bg-task-bg px-2 text-sm font-medium text-task-text" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
-            {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
-          </select>
-        </label>
-      </div>
-      {chips.length || activeFilters ? (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {chips.map((chip) => (
-            <button aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-gold/50 bg-gold/10 pl-3 pr-2 text-sm font-medium text-task-text" key={chip.label} onClick={() => change(chip.clear)} type="button">
-              {chip.label}<X aria-hidden className="h-4 w-4" />
-            </button>
-          ))}
-          {activeFilters > 0 ? <Button className="min-h-9" onClick={clear} variant="ghost">Clear all</Button> : null}
-        </div>
-      ) : null}
-
-      {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice><Button className="mt-3" onClick={() => void load()} variant="secondary">Retry</Button></div> : null}
-
-      <ul className="overflow-hidden rounded-xl border border-task-border bg-task-bg shadow-card">
-        <li aria-hidden className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] gap-4 border-b border-task-border bg-task-muted px-4 py-2 text-[13px] font-semibold text-task-text-muted lg:grid">
-          <span>Name</span><span>Type</span><span>Place</span><span>Last contact</span>
-        </li>
-        {result?.rows.map((row) => {
-          const contact = row.last_contacted_at ? daysAgoLabel(row.last_contacted_at) : row.last_attempt_at ? "Not reached" : "Never";
-          return (
-            <li className="border-b border-task-border last:border-b-0" key={row.client_id}>
-              <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3 text-left hover:bg-gold/5 focus-visible:bg-gold/5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-4" onClick={() => onOpenClient(row.client_code)} type="button">
-                <span className="min-w-0">
-                  <span className="block truncate text-base font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
-                  <span className="block truncate text-sm text-task-text-muted">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
-                </span>
-                <span className="text-right text-sm text-task-text lg:hidden">
-                  <span className="block font-medium">{contact}</span>
-                  {row.next_follow_up_at ? <span className="block text-[13px] text-task-text-muted">Follow-up {formatDate(row.next_follow_up_at)}</span> : null}
-                </span>
-                <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-1">
-                  <Tags keys={showingSeveralFranchises && row.franchise ? [...(row.tags ?? []), `franchise:${row.franchise}`] : row.tags} segment={row.segment} />
-                  {row.place ?? row.city ? <span className="inline-flex items-center gap-1 text-sm text-task-text lg:hidden"><MapPin aria-hidden className="h-3.5 w-3.5 text-task-text-muted" />{row.place ?? row.city}</span> : null}
-                </span>
-                <span className="hidden truncate text-sm text-task-text lg:block">{row.place ?? row.city ?? ""}</span>
-                <span className="hidden text-sm text-task-text lg:block">
-                  <span className="block font-medium">{contact}</span>
-                  {row.next_follow_up_at ? <span className="block text-[13px] text-task-text-muted">Follow-up {formatDate(row.next_follow_up_at)}</span> : null}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-        {result && result.rows.length === 0 && !loading ? <li className="p-6 text-center text-[15px] text-task-text-muted">{activeFilters > 0 ? "No customers match these filters. Remove a filter to see more." : "No customers yet. They appear here as the sheets are read."}</li> : null}
-        {result === null && loading ? <li className="p-6 text-center text-[15px] text-task-text-muted">Loading customers…</li> : null}
-      </ul>
-
-      {total > CUSTOMER_LIST_PAGE_SIZE ? (
-        <nav aria-label="Pages" className="mt-3 flex items-center justify-between gap-2">
-          <Button disabled={page === 0 || loading} onClick={() => setPage((value) => Math.max(0, value - 1))} variant="secondary"><ChevronLeft className="h-4 w-4" />Previous</Button>
-          <span className="text-sm text-task-text-muted">Page {page + 1} of {Math.ceil(total / CUSTOMER_LIST_PAGE_SIZE).toLocaleString("en-IN")}</span>
-          <Button disabled={last >= total || loading} onClick={() => setPage((value) => value + 1)} variant="secondary">Next<ChevronRight className="h-4 w-4" /></Button>
-        </nav>
+        </Drawer>
       ) : null}
     </section>
   );

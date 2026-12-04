@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { CalendarOff } from "lucide-react";
-import { Button, Notice } from "@/components/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, CalendarOff, ChevronDown, ExternalLink, MessageCircle, Package, Phone, ShoppingBag, Store, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { callPartsLabel, callSummary } from "@jewelos/core";
+import { callPartsLabel, callSummary, customerActivityTier, type CustomerActivityTier } from "@jewelos/core";
 import { CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerTimelinePage, type CustomerTimelineEntry, type CustomerTimelineFilter, type CustomerTimelinePage } from "./api";
-import { appointmentLabel, channelLabel, followUpLabel, formatDate, RESULT_LABEL, RESULT_TONE } from "./format";
+import { onCrmSessionReset } from "./crmSessionReset";
+import { EmptyState, ErrorPanel, SkeletonRows } from "./crmUi";
+import { appointmentLabel, channelLabel, followUpLabel, formatDate, RESULT_LABEL } from "./format";
 
 const ZONE = "Asia/Kolkata";
 const FILTERS: readonly { key: CustomerTimelineFilter; label: string }[] = [
@@ -17,6 +19,9 @@ const PURPOSE_LABEL: Record<string, string> = {
   enquiry: "Enquiry", offer: "Offer", exhibition: "Exhibition", kit: "Keep in touch", birthday: "Birthday", anniversary: "Anniversary",
   follow_up: "Follow-up", not_bought: "Not bought", referral: "Referral", order: "Order", repair: "Repair", visit: "Visit", purchase: "Purchase", other: "",
 };
+const RESULT_TEXT: Record<CustomerTimelineEntry["result"], string> = {
+  positive: "text-success", negative: "text-danger", not_connected: "text-task-text-muted", neutral: "text-task-text-muted",
+};
 
 /** The time of day in India; sheets that give only a day are stored at midnight, and then only the day is shown. */
 function when(iso: string): string {
@@ -26,6 +31,7 @@ function when(iso: string): string {
   return time === "00:00" ? day : `${day}, ${date.toLocaleTimeString("en-IN", { timeZone: ZONE, hour: "numeric", minute: "2-digit" })}`;
 }
 const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: ZONE, month: "long", year: "numeric" });
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: ZONE, day: "numeric", month: "short", year: "numeric" });
 
 type Group = { key: string; title: string; undated: boolean; entries: CustomerTimelineEntry[] };
 /** Dated contacts by month, newest first; contacts whose sheet gave no date in a group of their own, last. */
@@ -41,8 +47,34 @@ function groups(entries: readonly CustomerTimelineEntry[]): Group[] {
   return out;
 }
 
-/** One contact on the Timeline; press it to open the interaction. */
-export function TimelineEntry({ entry, onOpen }: { entry: CustomerTimelineEntry; onOpen: (code: string) => void }) {
+function iconOf(entry: CustomerTimelineEntry): LucideIcon {
+  if (entry.kind === "purchase" || entry.purpose === "purchase") return ShoppingBag;
+  if (entry.kind === "visit") return Store;
+  if (entry.purpose === "order") return Package;
+  if (entry.kind === "message") return MessageCircle;
+  return Phone;
+}
+
+function titleOf(entry: CustomerTimelineEntry, tier: CustomerActivityTier): string {
+  const purpose = PURPOSE_LABEL[entry.purpose] ?? titleCase(entry.purpose);
+  if (tier === 1) return entry.kind === "purchase" || entry.purpose === "purchase" ? "Purchase" : entry.kind === "visit" ? "Store visit" : purpose || "Order";
+  return entry.outcome ?? (purpose || (entry.successful ? "Reached" : "Not reached"));
+}
+
+/**
+ * One contact on the Timeline. Milestones (purchases, visits, orders) stand
+ * out; conversations that went somewhere are a normal row; tries that did
+ * not reach the customer are one quiet line. Everything else about the
+ * contact opens under it, and the interaction's own page holds the rest.
+ */
+export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }: {
+  entry: CustomerTimelineEntry; onOpen: (code: string) => void; expanded?: boolean; onToggle?: () => void;
+}) {
+  const [own, setOwn] = useState(false);
+  const expanded = controlled ?? own;
+  const toggle = onToggle ?? (() => setOwn((value) => !value));
+  const tier = customerActivityTier(entry);
+  const Icon = iconOf(entry);
   const led = [...entry.follow_ups.map((item) => `${followUpLabel(item.kind)} on ${formatDate(item.due_at)}`), ...entry.appointments.map((item) => `${appointmentLabel(item.type)} on ${formatDate(item.scheduled_at)}`)];
   const who = [entry.staff ? `By ${entry.staff}` : null, entry.attended_by ? `Attended by ${entry.attended_by}` : null, entry.branch].filter(Boolean).join(" · ");
   const purpose = PURPOSE_LABEL[entry.purpose] ?? titleCase(entry.purpose);
@@ -50,97 +82,271 @@ export function TimelineEntry({ entry, onOpen }: { entry: CustomerTimelineEntry;
   const purchase = entry.kind === "purchase" || entry.purpose === "purchase";
   const products = entry.products.map((item) => [item.category, item.code ? `Tag ${item.code}` : null].filter(Boolean).join(", ")).filter(Boolean);
   const undated = entry.date_given === false;
+  const parts = callPartsLabel(entry);
+  const date = undated ? <span className="inline-flex items-center gap-1"><CalendarOff aria-hidden className="h-3.5 w-3.5" />No date (sheet read {formatDate(entry.occurred_at)})</span> : when(entry.occurred_at);
+  const source = entry.sheets && entry.sheets.length > 1 ? `In ${entry.sheets.length} sheets: ${entry.sheets.join(", ")}` : entry.source_label ? `From: ${entry.source_label}` : null;
+  const hasMore = Boolean(entry.notes || led.length || (products.length && tier !== 1) || parts || source || who);
+  const detailsId = `timeline-${entry.interaction_id}`;
   return (
-    <li className="relative pl-6">
-      <span aria-hidden className={cn("absolute left-0 top-5 h-3 w-3 rounded-full border-2 border-task-bg", undated ? "bg-task-border" : entry.result === "positive" ? "bg-success" : entry.result === "negative" ? "bg-danger" : "bg-gold")} />
-      <button aria-label={`Open interaction ${entry.interaction_code}`} className="w-full rounded-xl border border-task-border bg-task-bg p-3 text-left shadow-card hover:border-gold/50" onClick={() => onOpen(entry.interaction_code)} type="button">
-        <span className="flex flex-wrap items-center gap-2">
-          {kind ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-task-text">{kind}</span> : null}
-          <span className="text-sm font-semibold text-task-text">
-            {undated ? <span className="inline-flex items-center gap-1"><CalendarOff aria-hidden className="h-4 w-4" />No date (sheet read {formatDate(entry.occurred_at)})</span> : when(entry.occurred_at)}
+    <li className={cn("relative pl-8", tier === 3 ? "py-0.5" : "py-1")} id={`entry-${entry.interaction_code}`}>
+      <span aria-hidden className={cn("absolute left-0 top-2.5 flex items-center justify-center rounded-full border",
+        tier === 1 ? "h-6 w-6 border-gold bg-gold/15 text-gold-secondary" : tier === 2 ? "left-0.5 h-5 w-5 border-task-border bg-task-bg text-task-text" : "left-1 h-4 w-4 border-task-border bg-task-muted text-task-text-muted")}>
+        <Icon className={tier === 3 ? "h-2.5 w-2.5" : "h-3 w-3"} />
+      </span>
+      <div className={cn("min-w-0 rounded-lg", tier === 1 ? "border border-gold/40 bg-gold/5 px-3 py-2" : tier === 2 ? "border border-task-border bg-task-bg px-3 py-2" : "px-1 py-1")}>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className={cn("min-w-0 truncate", tier === 1 ? "text-sm font-semibold text-task-text" : tier === 2 ? "text-sm font-medium text-task-text" : "text-[13px] text-task-text")}>
+            {tier !== 1 && kind ? <span className="text-task-text-muted">{kind} · </span> : null}
+            {titleOf(entry, tier)}{entry.non_contact_reason ? ` (${entry.non_contact_reason})` : ""}
+            {tier !== 1 && purpose && entry.outcome && purpose !== kind ? <span className="font-normal text-task-text-muted"> · {purpose}</span> : null}
           </span>
+          <span className={cn("text-xs font-semibold", RESULT_TEXT[entry.result])}>{RESULT_LABEL[entry.result]}</span>
           <span className="flex-1" />
-          <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", RESULT_TONE[entry.result])}>{RESULT_LABEL[entry.result]}</span>
-        </span>
-        <span className="mt-1 block text-[15px] font-medium text-task-text">
-          {entry.outcome ?? (purpose || (entry.successful ? "Reached" : "Not reached"))}{entry.non_contact_reason ? ` (${entry.non_contact_reason})` : ""}
-          {purpose && entry.outcome && purpose !== kind ? <span className="font-normal text-task-text-muted"> · {purpose}</span> : null}
-        </span>
-        <span className="mt-0.5 block text-sm text-task-text-muted">{channelLabel(entry.channel)}{who ? ` · ${who}` : ""}</span>
-        {products.length ? <span className="mt-1 block text-sm text-task-text">{purchase ? "Bought" : "Looked at"}: {products.join("; ")}</span> : null}
-        {callPartsLabel(entry) ? (
-          <span className="mt-1 block text-sm text-task-text-muted">
-            <span className="mr-2 rounded-full border border-task-border px-2 py-0.5 text-xs font-semibold text-task-text">{callPartsLabel(entry)}</span>
-            {callSummary(entry.call)}
-          </span>
+          <span className="whitespace-nowrap text-xs text-task-text-muted">{date}</span>
+        </div>
+        {tier !== 3 ? (
+          <p className="truncate text-xs text-task-text-muted">{channelLabel(entry.channel)}{who ? ` · ${who}` : ""}</p>
         ) : null}
-        {entry.notes ? <span className="mt-2 block whitespace-pre-wrap break-words rounded-lg bg-task-muted p-2 text-sm text-task-text">{entry.notes}</span> : null}
-        {led.length > 0 ? <span className="mt-2 block text-sm text-task-text-muted">Led to: {led.join(", ")}</span> : null}
-        {entry.sheets && entry.sheets.length > 1
-          ? <span className="mt-1 block text-xs text-task-text-muted">In {entry.sheets.length} sheets: {entry.sheets.join(", ")}</span>
-          : entry.source_label ? <span className="mt-1 block text-xs text-task-text-muted">From: {entry.source_label}</span> : null}
-      </button>
+        {tier === 1 && products.length ? <p className="mt-0.5 text-[13px] text-task-text">{purchase ? "Bought" : "Looked at"}: {products.join("; ")}</p> : null}
+        {tier === 1 && source && !expanded ? <p className="text-xs text-task-text-muted">{source}</p> : null}
+        {tier === 2 && entry.notes && !expanded ? <p className="mt-0.5 line-clamp-1 text-[13px] text-task-text">{entry.notes}</p> : null}
+        {parts && !expanded ? <p className="mt-0.5 text-xs text-task-text-muted">{parts} · {callSummary(entry.call)}</p> : null}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
+          {hasMore ? (
+            <button aria-controls={detailsId} aria-expanded={expanded} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={toggle} type="button">
+              <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} />{expanded ? "Less" : "More"}
+            </button>
+          ) : null}
+          <button aria-label={`Open interaction ${entry.interaction_code}`} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => onOpen(entry.interaction_code)} type="button">
+            <ExternalLink aria-hidden className="h-3.5 w-3.5" />{entry.interaction_code}
+          </button>
+        </div>
+        {expanded ? (
+          <div className="mb-1 space-y-1 border-t border-task-border/70 pt-1.5 text-[13px]" id={detailsId}>
+            {tier === 3 && who ? <p className="text-task-text-muted">{channelLabel(entry.channel)} · {who}</p> : null}
+            {tier !== 1 && products.length ? <p className="text-task-text">{purchase ? "Bought" : "Looked at"}: {products.join("; ")}</p> : null}
+            {parts ? (
+              <p className="text-task-text-muted">
+                <span className="mr-2 rounded border border-task-border px-1.5 py-0.5 text-xs font-semibold text-task-text">{parts}</span>
+                {callSummary(entry.call)}
+              </p>
+            ) : null}
+            {entry.notes ? <p className="whitespace-pre-wrap break-words rounded-md bg-task-muted p-2 text-task-text">{entry.notes}</p> : null}
+            {led.length ? <p className="text-task-text-muted">Led to: {led.join(", ")}</p> : null}
+            {source ? <p className="text-xs text-task-text-muted">{source}</p> : null}
+          </div>
+        ) : null}
+      </div>
     </li>
   );
 }
 
-/**
- * A customer's Timeline (migration 0508): filter by kind, grouped by month,
- * contacts whose sheet gave no date in their own group at the end. Loaded
- * when the tab is first opened.
- */
-export function CustomerTimeline({ clientId, onOpen }: { clientId: string; onOpen: (code: string) => void }) {
-  const [kind, setKind] = useState<CustomerTimelineFilter>("all");
-  const [page, setPage] = useState<CustomerTimelinePage | null>(null);
+/* ---------------------------------------------------------------------------
+ * Loading. One customer and one kind is one scope: a page read for another
+ * scope is dropped, "Show older" runs one at a time and appends only to the
+ * scope it was asked for, and entries are kept once by their id. A loaded
+ * Timeline is kept in memory for a few minutes (never stored, forgotten on
+ * sign-out), so Back from an interaction shows it as it was.
+ * ------------------------------------------------------------------------- */
+
+type Loaded = Readonly<{ scope: string; total: number; undated: number; counts: CustomerTimelinePage["counts"]; entries: readonly CustomerTimelineEntry[]; lastFull: boolean }>;
+const KEEP_MS = 5 * 60_000;
+const kept = new Map<string, { at: number; loaded: Loaded }>();
+const kinds = new Map<string, CustomerTimelineFilter>();
+onCrmSessionReset(() => { kept.clear(); kinds.clear(); });
+
+function keep(loaded: Loaded) {
+  kept.delete(loaded.scope);
+  kept.set(loaded.scope, { at: Date.now(), loaded });
+  // A few customers at most.
+  while (kept.size > 6) kept.delete(kept.keys().next().value!);
+}
+function keptFor(scope: string): Loaded | null {
+  const hit = kept.get(scope);
+  return hit && Date.now() - hit.at < KEEP_MS ? hit.loaded : null;
+}
+
+function mergeEntries(existing: readonly CustomerTimelineEntry[], more: readonly CustomerTimelineEntry[]): CustomerTimelineEntry[] {
+  const seen = new Set(existing.map((item) => item.interaction_id));
+  return [...existing, ...more.filter((item) => !seen.has(item.interaction_id))];
+}
+
+export type CustomerTimelineState = Readonly<{
+  kind: CustomerTimelineFilter; setKind: (kind: CustomerTimelineFilter) => void;
+  data: Loaded | null; error: string | null; loadingMore: boolean; moreError: string | null;
+  hasMore: boolean; loadMore: () => void; retry: () => void;
+}>;
+
+/** A customer's Timeline (migration 0508), read only while `enabled`. */
+export function useCustomerTimeline(clientId: string | null, enabled: boolean): CustomerTimelineState {
+  const [kind, setKindState] = useState<CustomerTimelineFilter>(() => (clientId ? kinds.get(clientId) : undefined) ?? "all");
+  const scope = clientId ? `${clientId}:${kind}` : "";
+  const [data, setData] = useState<Loaded | null>(() => (scope ? keptFor(scope) : null));
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const scopeRef = useRef(scope);
+  const moreRunning = useRef(false);
+  scopeRef.current = scope;
 
   useEffect(() => {
+    if (!clientId || !enabled) return;
+    const hit = keptFor(scope);
+    setError(null); setMoreError(null);
+    if (hit) { setData(hit); return; }
+    setData(null);
     let current = true;
-    setPage(null); setError(null);
     loadCustomerTimelinePage(clientId, kind, 0)
-      .then((value) => { if (current) setPage(value); })
-      .catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
+      .then((page) => {
+        if (!current || scopeRef.current !== scope) return;
+        const loaded: Loaded = { scope, total: page.total, undated: page.undated, counts: page.counts, entries: mergeEntries([], page.entries), lastFull: page.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
+        keep(loaded); setData(loaded);
+      })
+      .catch((reason: unknown) => { if (current && scopeRef.current === scope) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, [clientId, kind]);
+  }, [clientId, kind, enabled, scope, attempt]);
 
-  const loadMore = async () => {
-    if (!page) return;
-    setLoadingMore(true);
-    try {
-      const more = await loadCustomerTimelinePage(clientId, kind, page.entries.length);
-      setPage((existing) => existing ? { ...more, entries: [...existing.entries, ...more.entries] } : more);
-    } catch (reason) { setError(errorMessage(reason)); } finally { setLoadingMore(false); }
+  const setKind = useCallback((next: CustomerTimelineFilter) => {
+    if (clientId) kinds.set(clientId, next);
+    setKindState(next);
+  }, [clientId]);
+
+  const loadMore = useCallback(() => {
+    if (!clientId || !data || moreRunning.current || data.scope !== scopeRef.current) return;
+    const asked = data.scope;
+    moreRunning.current = true;
+    setLoadingMore(true); setMoreError(null);
+    loadCustomerTimelinePage(clientId, kind, data.entries.length)
+      .then((more) => {
+        // A different customer or kind by now: this page belongs to neither.
+        if (scopeRef.current !== asked) return;
+        setData((existing) => {
+          if (!existing || existing.scope !== asked) return existing;
+          const loaded: Loaded = { ...existing, total: more.total, undated: more.undated, counts: more.counts, entries: mergeEntries(existing.entries, more.entries), lastFull: more.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
+          keep(loaded);
+          return loaded;
+        });
+      })
+      .catch((reason: unknown) => { if (scopeRef.current === asked) setMoreError(errorMessage(reason)); })
+      .finally(() => { moreRunning.current = false; setLoadingMore(false); });
+  }, [clientId, data, kind]);
+
+  const retry = useCallback(() => { if (scope) kept.delete(scope); setAttempt((value) => value + 1); }, [scope]);
+  const live = data && data.scope === scope ? data : null;
+  // A short last page means the end, whatever the total says.
+  const hasMore = live ? live.total > live.entries.length && live.lastFull : false;
+  return { kind, setKind, data: live, error, loadingMore, moreError, hasMore, loadMore, retry };
+}
+
+/** The latest contacts, for the customer's Overview. */
+export function RecentActivity({ state, onOpen, onShowAll, limit = 5 }: {
+  state: CustomerTimelineState; onOpen: (code: string) => void; onShowAll: () => void; limit?: number;
+}) {
+  if (state.error) return <div className="py-2"><ErrorPanel message={state.error} onRetry={state.retry} /></div>;
+  if (!state.data) return <SkeletonRows label="Loading recent activity" rows={3} />;
+  if (state.data.total === 0) return <EmptyState title="No contacts recorded yet." />;
+  // The Overview always shows the latest of every kind, whatever the Activity tab is filtered to.
+  const entries = state.data.entries.filter((entry) => entry.date_given !== false).slice(0, limit);
+  return (
+    <div className="py-1">
+      {state.kind !== "all" ? <p className="py-1 text-xs text-task-text-muted">Showing {FILTERS.find((item) => item.key === state.kind)?.label.toLowerCase()} only (as filtered in Activity).</p> : null}
+      <ol className="relative">{entries.map((entry) => <TimelineEntry entry={entry} key={entry.interaction_id} onOpen={onOpen} />)}</ol>
+      <Button className="mt-1 min-h-9 px-3" onClick={onShowAll} variant="ghost">View all activity ({state.data.counts.all.toLocaleString("en-IN")})</Button>
+    </div>
+  );
+}
+
+/**
+ * A customer's whole Timeline (migration 0508): filter by kind with counts,
+ * an optional strip of the milestones loaded so far, contacts grouped by
+ * month (each month folds away), and contacts whose sheet gave no date in
+ * their own group at the end. Older contacts load 50 at a time.
+ */
+export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineState; onOpen: (code: string) => void }) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const { data, kind } = state;
+  const counts = data?.counts;
+  const shown = data?.entries ?? [];
+  const all = groups(shown);
+  // Many months loaded: the older ones start folded so the page stays short.
+  const folded = (key: string, index: number) => collapsed.has(key) !== (shown.length > 150 && index >= 6);
+  const toggleMonth = (key: string) => setCollapsed((set) => { const next = new Set(set); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  const toggleEntry = (id: string) => setExpanded((set) => { const next = new Set(set); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const milestones = kind === "all" ? shown.filter((entry) => entry.date_given !== false && customerActivityTier(entry) === 1) : [];
+  const jump = (code: string) => {
+    const target = document.getElementById(`entry-${code}`);
+    target?.scrollIntoView?.({ block: "center" });
+    target?.querySelector<HTMLElement>("button[aria-label^='Open interaction']")?.focus({ preventScroll: true });
   };
 
-  const counts = page?.counts;
-  const shown = page?.entries ?? [];
-  const more = page ? page.total > shown.length && page.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE : false;
   return (
-    <div className="max-w-3xl">
-      <div aria-label="Kind of contact" className="mb-3 flex flex-wrap gap-2" role="group">
+    <div className="max-w-4xl">
+      <div aria-label="Kind of contact" className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 -mx-1 mb-2 flex gap-1.5 overflow-x-auto bg-obsidian/95 px-1 py-2 backdrop-blur md:top-16" role="group">
         {FILTERS.filter((item) => item.key === "all" || item.key === kind || (counts?.[item.key] ?? 0) > 0).map((item) => (
-          <button aria-pressed={kind === item.key} className={cn("min-h-9 rounded-full border px-3 text-sm", kind === item.key ? "border-gold bg-gold/15 text-task-text" : "border-task-border text-task-text-muted hover:border-gold/50")}
-            key={item.key} onClick={() => setKind(item.key)} type="button">
+          <button aria-pressed={kind === item.key} className={cn("min-h-9 shrink-0 rounded-md border px-3 text-[13px] font-medium", kind === item.key ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text-muted hover:border-gold/50")}
+            key={item.key} onClick={() => state.setKind(item.key)} type="button">
             {item.label}{counts ? ` (${counts[item.key] ?? 0})` : ""}
           </button>
         ))}
       </div>
-      {error ? <Notice tone="danger">{error}</Notice> : null}
-      {!page && !error ? <p className="text-sm text-task-text-muted">Loading timeline…</p> : null}
-      {page && page.total === 0 ? <p className="rounded-xl border border-task-border p-6 text-center text-sm text-task-text-muted">{kind === "all" ? "No contacts recorded yet." : "None of this kind."}</p> : null}
-      {groups(shown).map((group) => (
-        <section aria-label={group.title} className="mb-4" key={group.key}>
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">
-            {group.title}{group.undated && page ? ` (${page.undated})` : ""}
-          </h3>
-          {group.undated ? <p className="mb-2 text-sm text-task-text-muted">These sheets have no date for the row, so the date the sheet was read is all that is known. They are kept apart, not mixed in with dated contacts.</p> : null}
-          <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-0.5 before:bg-task-border">
-            {group.entries.map((entry) => <TimelineEntry entry={entry} key={entry.interaction_id} onOpen={onOpen} />)}
+
+      {milestones.length ? (
+        <div className="mb-3 rounded-xl border border-task-border bg-task-bg px-3 py-2">
+          <p className="text-xs text-task-text-muted">
+            Milestones in the {shown.length.toLocaleString("en-IN")} contacts loaded{data && data.total > shown.length ? ` of ${data.total.toLocaleString("en-IN")}` : ""}
+          </p>
+          <ol className="scroll-x no-scrollbar mt-1 flex gap-1.5 pb-0.5">
+            {milestones.slice(0, 24).map((entry) => {
+              const Icon = iconOf(entry);
+              return (
+                <li className="shrink-0" key={entry.interaction_id}>
+                  <button className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-gold/40 bg-gold/5 px-2 text-xs font-medium text-task-text hover:border-gold" onClick={() => jump(entry.interaction_code)} type="button">
+                    <Icon aria-hidden className="h-3.5 w-3.5 text-gold-secondary" />{titleOf(entry, 1)} · {shortDay(entry.occurred_at)}
+                  </button>
+                </li>
+              );
+            })}
           </ol>
-        </section>
-      ))}
-      {more ? <Button disabled={loadingMore} onClick={() => void loadMore()} variant="secondary">{loadingMore ? "Loading…" : "Show older"}</Button> : null}
+        </div>
+      ) : null}
+
+      {state.error ? <ErrorPanel message={state.error} onRetry={state.retry} /> : null}
+      {!data && !state.error ? <SkeletonRows label="Loading timeline" rows={5} /> : null}
+      {data && data.total === 0 ? <EmptyState title={kind === "all" ? "No contacts recorded yet." : "None of this kind."} /> : null}
+      {all.map((group, index) => {
+        const isFolded = folded(group.key, index);
+        return (
+          <section aria-label={group.title} className="mb-3" key={group.key}>
+            <h3 className="mb-1">
+              <button aria-expanded={!isFolded} className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-task-text-muted hover:text-task-text" onClick={() => toggleMonth(group.key)} type="button">
+                <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", isFolded && "-rotate-90")} />
+                {group.title}
+                <span className="font-normal normal-case tracking-normal">{group.undated && data ? data.undated : group.entries.length}</span>
+              </button>
+            </h3>
+            {!isFolded ? (
+              <>
+                {group.undated ? <p className="mb-1 text-xs text-task-text-muted">These sheets give no date for the row; only the day the sheet was read is known, so they are kept apart.</p> : null}
+                <ol className="relative before:absolute before:bottom-2 before:left-[11px] before:top-2 before:w-px before:bg-task-border">
+                  {group.entries.map((entry) => (
+                    <TimelineEntry entry={entry} expanded={expanded.has(entry.interaction_id)} key={entry.interaction_id} onOpen={onOpen} onToggle={() => toggleEntry(entry.interaction_id)} />
+                  ))}
+                </ol>
+              </>
+            ) : null}
+          </section>
+        );
+      })}
+      {state.moreError ? <div className="mb-2"><ErrorPanel message={state.moreError} onRetry={state.loadMore} /></div> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {state.hasMore ? <Button disabled={state.loadingMore} onClick={state.loadMore} variant="secondary">{state.loadingMore ? "Loading…" : "Show older"}</Button> : null}
+        {data && shown.length > 20 ? (
+          <Button onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })} variant="ghost"><ArrowUp aria-hidden className="h-4 w-4" />Back to latest</Button>
+        ) : null}
+        {data && shown.length ? <span className="text-xs text-task-text-muted">{shown.length.toLocaleString("en-IN")} of {data.total.toLocaleString("en-IN")} shown</span> : null}
+      </div>
     </div>
   );
 }

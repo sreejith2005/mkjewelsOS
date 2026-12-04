@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { formatPhone } from "@jewelos/core";
 import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
@@ -10,6 +10,7 @@ vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => mocks.wide }));
 
 import { CustomerInteractionView } from "./CustomerInteractionView";
 import { CustomerProfileView, TimelineEntry } from "./CustomerProfileView";
+import { resetCrmSessionState } from "./crmSessionReset";
 
 const answer = (field_key: string, label: string, value: string, is_current = true, has_column = true) =>
   ({ field_key, label, value, source: "runo", source_label: "Runo calling", observed_at: "2026-11-02T11:00:00Z", is_current, needs_review: false, has_column });
@@ -46,17 +47,21 @@ const interaction: CustomerInteractionPage = {
     columns: [{ header: "callId", value: "p-2", in_sheet: true }, { header: "Notes", value: "Wants a bridal set before December", in_sheet: true }, { header: "Email", value: null, in_sheet: true }, { header: "Old Column", value: "kept", in_sheet: false }] },
 };
 const handlers = () => ({ onBack: vi.fn(), onOpenClient: vi.fn(), onOpenInteraction: vi.fn() });
+function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((yes) => { resolve = yes; }); return { promise, resolve }; }
 
-beforeEach(() => { mocks.wide = true; mocks.clientPage.mockResolvedValue(client); mocks.timeline.mockResolvedValue(timelinePage([entry])); mocks.interactionPage.mockResolvedValue(interaction); });
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+beforeEach(() => {
+  resetCrmSessionState();
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-07T06:00:00Z"));
+  mocks.wide = true; mocks.clientPage.mockResolvedValue(client); mocks.timeline.mockResolvedValue(timelinePage([entry])); mocks.interactionPage.mockResolvedValue(interaction);
+});
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); });
 
-it("shows every detail of a customer on one page", async () => {
+it("shows every detail of a customer on one page, with what matters first", async () => {
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
   expect(await screen.findByRole("heading", { name: "Asha Jain" })).toBeTruthy();
   expect(mocks.clientPage).toHaveBeenCalledWith("MKC-100001");
-  // The Timeline is read only when it is opened.
-  expect(mocks.timeline).not.toHaveBeenCalled();
-  for (const text of ["MKREF-100001", "RUNO-77", "12 April"]) expect(screen.getByText(text)).toBeTruthy();
+  for (const text of ["12 April"]) expect(screen.getByText(text)).toBeTruthy();
   expect(screen.getAllByText("MKF-100001").length).toBeGreaterThan(0);
   expect(screen.getByText(formatPhone("919820008002"))).toBeTruthy();
   expect(screen.getByText("Billing phone")).toBeTruthy();
@@ -64,59 +69,118 @@ it("shows every detail of a customer on one page", async () => {
   expect(screen.queryByText("Thane")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "1 earlier value" }));
   expect(screen.getByText("Thane")).toBeTruthy();
-  // Answers without a card of their own fold into Other details.
+  // Identifiers, answers without a group of their own, and provenance fold away.
+  expect(screen.queryByText("RUNO-77")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Identifiers/ }));
+  for (const text of ["MKREF-100001", "RUNO-77"]) expect(screen.getByText(text)).toBeTruthy();
   expect(screen.queryByText("Calendar")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Other details/ }));
   expect(screen.getByText("Calendar")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Where this comes from/ }));
   expect(screen.getByText("2 rows")).toBeTruthy();
+  // Empty fields are one press away, not hidden for good.
+  expect(screen.queryByText("Occupation")).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: /Show \d+ empty fields/ })[0]!);
+  expect(screen.getByText("Occupation")).toBeTruthy();
   expect(screen.getByRole("link", { name: /Call/ }).getAttribute("href")).toBe("tel:+919820008001");
-  fireEvent.click(screen.getByRole("tab", { name: /Timeline/ }));
+  // The latest contacts are on the Overview; the whole Timeline is its own tab.
   expect(await screen.findByText("Wants a bridal set")).toBeTruthy();
+  expect(mocks.timeline).toHaveBeenCalledTimes(1);
   expect(mocks.timeline).toHaveBeenCalledWith("c1", "all", 0);
+  fireEvent.click(screen.getByRole("tab", { name: /Activity/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "More" }));
   expect(screen.getByText(/Led to: Hot follow-up on/)).toBeTruthy();
+  // Switching tabs reuses the Timeline already read.
+  expect(mocks.timeline).toHaveBeenCalledTimes(1);
 });
 
-it("opens an interaction, a family member and the referrer from the customer page", async () => {
+it("puts overdue follow-ups first and the next appointment on top, without changing their status", async () => {
+  mocks.clientPage.mockResolvedValue({ ...client, follow_ups: [
+    ...client.follow_ups,
+    { code: "MKFU-100003", kind: "cold", due_at: "2026-11-20T00:00:00Z", status: "pending", reason: "After Diwali", assigned_to: null, origin_interaction_code: null, closed_at: null, closed_by_interaction_code: null },
+    { code: "MKFU-100001", kind: "retry", due_at: "2026-10-01T00:00:00Z", status: "done", reason: null, assigned_to: null, origin_interaction_code: null, closed_at: "2026-10-02T00:00:00Z", closed_by_interaction_code: "MKI-1000002" },
+  ] });
+  render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  const panel = within((await screen.findByRole("heading", { name: /^Follow-ups/ })).closest("section") as HTMLElement);
+  const overdue = within(panel.getByRole("region", { name: "Overdue" }));
+  expect(overdue.getByText("Hot follow-up")).toBeTruthy();
+  expect(overdue.getByText("Pending · Overdue")).toBeTruthy();
+  expect(within(panel.getByRole("region", { name: "Upcoming" })).getByText("Cold follow-up")).toBeTruthy();
+  // Completed history is folded.
+  expect(panel.queryByText("Try again")).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: /Completed/ }));
+  expect(panel.getByText("Try again")).toBeTruthy();
+  expect(screen.getByText("Next: Store appointment")).toBeTruthy();
+  expect(screen.getByText("1 overdue")).toBeTruthy();
+});
+
+it("opens an interaction, a family member and the referrer from the customer page, and goes back", async () => {
   const on = handlers();
-  render(<CustomerProfileView clientCode="MKC-100001" {...on} />);
+  render(<CustomerProfileView backLabel="Table view" clientCode="MKC-100001" {...on} />);
   fireEvent.click(await screen.findByRole("button", { name: "MKC-100002" }));
   fireEvent.click(screen.getByRole("button", { name: "MKC-100009" }));
   expect(on.onOpenClient.mock.calls).toEqual([["MKC-100002"], ["MKC-100009"]]);
-  fireEvent.click(screen.getByRole("tab", { name: /Timeline/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Open interaction MKI-1000002" }));
   expect(on.onOpenInteraction).toHaveBeenCalledWith("MKI-1000002");
-  fireEvent.click(screen.getByRole("button", { name: /All customers/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to Table view" }));
   expect(on.onBack).toHaveBeenCalled();
 });
 
-it("splits the page into three tabs", async () => {
+it("splits the page into Overview and Activity, and remembers the tab for this customer", async () => {
+  const first = render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  await screen.findByRole("heading", { name: "Asha Jain" });
+  expect(screen.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Activity (2)" }));
+  expect(await screen.findByRole("region", { name: "November 2026" })).toBeTruthy();
+  first.unmount();
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
   await screen.findByRole("heading", { name: "Asha Jain" });
-  expect(screen.getByRole("tab", { name: "Details" }).getAttribute("aria-selected")).toBe("true");
-  expect(screen.queryByRole("button", { name: "Open interaction MKI-1000002" })).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Timeline (2)" }));
-  expect(await screen.findByRole("button", { name: "Open interaction MKI-1000002" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "Follow-ups (1)" }));
-  expect(screen.getByText("Store appointment")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Activity (2)" }).getAttribute("aria-selected")).toBe("true");
+  // Back from an interaction: the Timeline read moments ago is shown again, not read again.
+  expect(mocks.timeline).toHaveBeenCalledTimes(1);
 });
 
 it("loads older interactions on request", async () => {
   mocks.timeline.mockResolvedValueOnce(timelinePage(Array.from({ length: 50 }, (_, index) => ({ ...entry, interaction_id: `i${index}`, interaction_code: `MKI-10000${String(index).padStart(2, "0")}` })), 51));
   mocks.timeline.mockResolvedValueOnce(timelinePage([{ ...entry, interaction_id: "old", interaction_code: "MKI-999" }], 51));
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Timeline/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /Activity/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
   expect(await screen.findByRole("button", { name: "Open interaction MKI-999" })).toBeTruthy();
   expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "all", 50);
   expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
-});
+}, 20_000);
 
-it("says so when a customer cannot be opened", async () => {
-  mocks.clientPage.mockRejectedValue(new Error("Client not found"));
+it("never adds an older page to another kind's Timeline", async () => {
+  const full = timelinePage(Array.from({ length: 50 }, (_, index) => ({ ...entry, interaction_id: `i${index}`, interaction_code: `MKI-10000${String(index).padStart(2, "0")}` })), 60);
+  const older = deferred<ReturnType<typeof timelinePage>>();
+  mocks.timeline.mockResolvedValueOnce({ ...full, counts: { ...full.counts, purchase: 1 } });
+  mocks.timeline.mockReturnValueOnce(older.promise);
+  mocks.timeline.mockResolvedValueOnce({ total: 1, undated: 0, counts: { ...full.counts, purchase: 1 }, entries: [{ ...entry, interaction_id: "p1", interaction_code: "MKI-5000001", kind: "purchase" as const }] });
+  render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Activity/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+  // While the older page is on its way, the person switches to Purchases.
+  fireEvent.click(screen.getByRole("button", { name: /^Purchases/ }));
+  expect(await screen.findByRole("button", { name: "Open interaction MKI-5000001" })).toBeTruthy();
+  await act(async () => older.resolve(timelinePage([{ ...entry, interaction_id: "late", interaction_code: "MKI-LATE" }], 60)));
+  expect(screen.queryByRole("button", { name: "Open interaction MKI-LATE" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Open interaction MKI-5000001" })).toBeTruthy();
+}, 20_000);
+
+it("says so when a customer cannot be opened, with a retry and the way back", async () => {
+  mocks.clientPage.mockRejectedValueOnce(new Error("Client not found"));
   render(<CustomerProfileView clientCode="MKC-1" {...handlers()} />);
   expect(await screen.findByText("Client not found")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /All customers/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Back to Client database" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Asha Jain" })).toBeTruthy();
+});
+
+it("keeps a do-not-contact customer's restriction above the contact buttons", async () => {
+  mocks.clientPage.mockResolvedValue({ ...client, archived: true, archive_reason: "do_not_contact" });
+  render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  expect(await screen.findByText(/Do not contact this customer/)).toBeTruthy();
 });
 
 it("shows every detail of an interaction and its whole sheet row", async () => {
@@ -141,35 +205,46 @@ it("shows every detail of an interaction and its whole sheet row", async () => {
   expect(on.onOpenInteraction).toHaveBeenCalledWith("MKI-1000001");
   fireEvent.click(screen.getByRole("button", { name: "Open customer" }));
   expect(on.onOpenClient).toHaveBeenCalledWith("MKC-100001");
+  // Opened directly: Back goes to its customer.
+  fireEvent.click(screen.getByRole("button", { name: "Back to MKC-100001" }));
+  expect(on.onBack).toHaveBeenCalledWith("/crm/master/c/MKC-100001");
 });
 
 it("shows a Runo call's call log and interaction form as one timeline entry", () => {
   render(<TimelineEntry entry={{ ...entry, has_interaction_form: true, sheets: ["Runo interactions (LIVE RUNO 26-11-2026)", "Runo call log (LIVE RUNO 26-11-2026)"],
     call: { duration_seconds: 95, type: "Outgoing", tag: "Connected" } }} onOpen={() => undefined} />);
+  expect(screen.getByText(/Call log \+ interaction form · Outgoing · 1 min 35 s · Connected/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(screen.getByText("Call log + interaction form")).toBeTruthy();
-  expect(screen.getByText(/Outgoing · 1 min 35 s · Connected/)).toBeTruthy();
   expect(screen.getByText(/In 2 sheets:/)).toBeTruthy();
 });
 
-it("keeps contacts whose sheet gave no date apart, at the end, and filters by kind", async () => {
+it("keeps contacts whose sheet gave no date apart, at the end, marks purchases as milestones, and filters by kind", async () => {
   const sale = { ...entry, interaction_id: "s1", interaction_code: "MKI-2000001", occurred_at: "2026-10-04T18:30:00Z", kind: "purchase" as const, channel: "software", purpose: "purchase",
     outcome: null, notes: null, follow_ups: [], products: [{ code: "T123", category: "DIAMOND RING", interest: "bought" }], source_label: "Sales register" };
   const old = { ...entry, interaction_id: "u1", interaction_code: "MKI-3000001", occurred_at: "2026-12-01T03:30:00Z", date_given: false, notes: null, follow_ups: [] };
   mocks.timeline.mockResolvedValueOnce({ total: 3, undated: 1, counts: { all: 3, purchase: 1, visit: 0, call: 2, message: 0, other: 0 }, entries: [{ ...entry, kind: "call" as const }, sale, old] });
   mocks.timeline.mockResolvedValueOnce({ total: 1, undated: 0, counts: { all: 3, purchase: 1, visit: 0, call: 2, message: 0, other: 0 }, entries: [sale] });
   render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Timeline/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /Activity/ }));
   expect(await screen.findByRole("region", { name: "November 2026" })).toBeTruthy();
   expect(screen.getByRole("region", { name: "October 2026" })).toBeTruthy();
   const undated = within(screen.getByRole("region", { name: "Date not given in the sheet" }));
   expect(undated.getByText(/No date \(sheet read/)).toBeTruthy();
   expect(screen.getByText("Bought: DIAMOND RING, Tag T123")).toBeTruthy();
   expect(screen.getByText("From: Sales register")).toBeTruthy();
+  // The milestone strip says it covers what is loaded, and jumps to the purchase.
+  expect(screen.getByText(/Milestones in the 3 contacts loaded/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Purchase · 5 Oct 2026/ })).toBeTruthy();
   // A sale stored at midnight shows its day only.
   expect(screen.getByText("Mon, 5 Oct 2026")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Store visits/ })).toBeNull();
+  // A month folds away and opens again.
+  fireEvent.click(screen.getByRole("button", { name: /October 2026/ }));
+  expect(screen.queryByText("Bought: DIAMOND RING, Tag T123")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /October 2026/ }));
   fireEvent.click(screen.getByRole("button", { name: "Purchases (1)" }));
   expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "purchase", 0);
   expect(await screen.findByRole("button", { name: "Open interaction MKI-2000001" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Open interaction MKI-3000001" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Open interaction MKI-3000001" })).toBeNull());
 });

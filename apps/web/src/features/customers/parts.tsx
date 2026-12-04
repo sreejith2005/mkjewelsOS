@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, History } from "lucide-react";
-import { customerTags, type CustomerTag, type CustomerTagTone } from "@jewelos/core";
+import { customerTag, customerTags, type CustomerTag, type CustomerTagTone } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,9 +23,9 @@ const TONE: Record<CustomerTagTone, string> = {
   tier_base: "border-task-border bg-task-bg text-task-text",
 };
 
-export function Tag({ tag }: { tag: CustomerTag }) {
+export function Tag({ tag, className }: { tag: CustomerTag; className?: string }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold leading-5", TONE[tag.tone])}>
+    <span className={cn("inline-flex h-5 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold", TONE[tag.tone], className)} title={tag.label}>
       <span className="truncate">{tag.label}</span>
     </span>
   );
@@ -33,28 +33,51 @@ export function Tag({ tag }: { tag: CustomerTag }) {
 
 /** Client or lead, then the customer's categories. */
 export function Tags({ segment, keys, className }: { segment: string | null | undefined; keys: readonly string[] | null | undefined; className?: string }) {
-  return <span className={cn("flex min-w-0 flex-wrap gap-1.5", className)}>{customerTags(segment, keys).map((tag) => <Tag key={tag.key} tag={tag} />)}</span>;
+  return <span className={cn("flex min-w-0 flex-wrap gap-1", className)}>{customerTags(segment, keys).map((tag) => <Tag key={tag.key} tag={tag} />)}</span>;
+}
+
+/**
+ * A customer's tags split by meaning, so a list can give each its own column:
+ * the ticket size, the stores, the franchise, and every other category
+ * (data problems, Do not call, Referred…) in the order the database gives.
+ */
+export function splitTags(keys: readonly string[] | null | undefined) {
+  const tier: CustomerTag[] = []; const stores: string[] = []; const other: CustomerTag[] = []; let franchise: string | null = null;
+  for (const key of keys ?? []) {
+    if (key.startsWith("tier:")) tier.push(customerTag(key));
+    else if (key.startsWith("store:")) stores.push(key.slice("store:".length));
+    else if (key.startsWith("franchise:")) franchise = key.slice("franchise:".length);
+    else other.push(customerTag(key));
+  }
+  return { tier, stores, franchise, other };
+}
+
+/** Client or Lead, with the ticket size beside it. */
+export function SegmentTags({ segment, keys, className }: { segment: string | null | undefined; keys: readonly string[] | null | undefined; className?: string }) {
+  const [type] = customerTags(segment, []);
+  const { tier } = splitTags(keys);
+  return <span className={cn("flex min-w-0 flex-wrap gap-1", className)}>{type ? <Tag tag={type} /> : null}{tier.map((tag) => <Tag key={tag.key} tag={tag} />)}</span>;
 }
 
 /** A titled card holding rows of facts. Cards with `collapsible` fold away. */
-export function InfoCard({ title, count, children, collapsible = false, defaultOpen = true, action }: {
-  title: string; count?: number | undefined; children: ReactNode; collapsible?: boolean; defaultOpen?: boolean; action?: ReactNode;
+export function InfoCard({ title, count, children, collapsible = false, defaultOpen = true, action, className }: {
+  title: string; count?: number | undefined; children: ReactNode; collapsible?: boolean; defaultOpen?: boolean; action?: ReactNode; className?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
-  const heading = <>{title}{count !== undefined ? <span className="ml-2 rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold text-task-text-muted">{count}</span> : null}</>;
+  const heading = <>{title}{count !== undefined ? <span className="ml-2 rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}</>;
   return (
-    <section className="mb-4 break-inside-avoid rounded-xl border border-task-border bg-task-bg shadow-card">
-      <header className="flex min-h-12 items-center gap-2 border-b border-task-border px-4">
+    <section className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg", className)}>
+      <header className="flex min-h-10 items-center gap-2 border-b border-task-border px-3">
         {collapsible ? (
-          <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-12 flex-1 items-center justify-between gap-2 text-left text-base font-semibold text-task-text" onClick={() => setOpen((value) => !value)} type="button">
+          <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-10 flex-1 items-center justify-between gap-2 text-left text-sm font-semibold text-task-text" onClick={() => setOpen((value) => !value)} type="button">
             <span>{heading}</span>
-            <ChevronDown aria-hidden className={cn("h-5 w-5 text-task-text-muted transition-transform", open && "rotate-180")} />
+            <ChevronDown aria-hidden className={cn("h-4 w-4 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </button>
-        ) : <h2 className="flex-1 text-base font-semibold text-task-text">{heading}</h2>}
+        ) : <h2 className="flex-1 text-sm font-semibold text-task-text">{heading}</h2>}
         {action}
       </header>
-      {open ? <div className="px-4 py-1" id={bodyId}>{children}</div> : null}
+      {open ? <div className="px-3 py-0.5" id={bodyId}>{children}</div> : null}
     </section>
   );
 }
@@ -74,25 +97,25 @@ export function InfoRow({ label, children, empty = false, earlier = [], current,
   const [showHistory, setShowHistory] = useState(false);
   const long = !empty && (stacked || (typeof children === "string" && children.length > 28));
   return (
-    <div className="border-b border-dashed border-task-border py-3 last:border-b-0">
+    <div className="border-b border-task-border/70 py-2 last:border-b-0">
       <div className={cn("gap-x-4", long ? "block" : "flex items-baseline justify-between")}>
-        <dt className="shrink-0 text-sm text-task-text-muted">{label}</dt>
-        <dd className={cn("min-w-0 break-words text-[15px] font-medium text-task-text", long ? "mt-1" : "text-right")}>
+        <dt className="shrink-0 text-[13px] text-task-text-muted">{label}</dt>
+        <dd className={cn("min-w-0 break-words text-sm font-medium text-task-text", long ? "mt-0.5" : "text-right")}>
           {empty ? <span aria-label="Not recorded" className="font-normal text-task-text-muted">—</span> : children}
         </dd>
       </div>
       {earlier.length > 0 ? (
-        <div className="mt-1">
-          <button aria-expanded={showHistory} className="inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-gold-secondary" onClick={() => setShowHistory((value) => !value)} type="button">
+        <div className="mt-0.5">
+          <button aria-expanded={showHistory} className="inline-flex min-h-7 items-center gap-1 text-xs font-semibold text-gold-secondary" onClick={() => setShowHistory((value) => !value)} type="button">
             <History aria-hidden className="h-3.5 w-3.5" />{showHistory ? "Hide history" : `${earlier.length} earlier ${earlier.length === 1 ? "value" : "values"}`}
           </button>
           {showHistory ? (
-            <ul className="mt-1 space-y-1.5 rounded-lg bg-task-muted p-2.5 text-sm">
+            <ul className="mt-1 space-y-1.5 rounded-lg bg-task-muted p-2.5 text-[13px]">
               {current ? <li className="text-task-text-muted">Now from {current}</li> : null}
               {earlier.map((item, index) => (
                 <li className="text-task-text" key={`${item.value}:${index}`}>
                   <span className="break-words">{item.value}</span>
-                  <span className="block text-[13px] text-task-text-muted">{item.source}{item.date ? `, ${item.date}` : ""}</span>
+                  <span className="block text-xs text-task-text-muted">{item.source}{item.date ? `, ${item.date}` : ""}</span>
                 </li>
               ))}
             </ul>

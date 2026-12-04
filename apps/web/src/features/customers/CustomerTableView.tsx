@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Plus, Search, SlidersHorizontal, X } from "lucide-react";
-import { Button, Notice } from "@/components/ui";
+import { ArrowDown, ArrowUp, Columns3, Download, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Button } from "@/components/ui";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -11,11 +11,14 @@ import {
 } from "@jewelos/core";
 import { loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, type CustomerTablePage, type CustomerTableValue } from "./api";
 import { CustomerExportDialog, type CustomerTick } from "./CustomerExportDialog";
+import { onCrmSessionReset } from "./crmSessionReset";
+import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, SkeletonRows } from "./crmUi";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
 /** The table a person left is the one they come back to while the app is open (never stored). */
 let remembered: { state: CustomerTableState; page: number } | null = null;
+onCrmSessionReset(() => { remembered = null; });
 /** Test hook: forget the remembered table. */
 export function resetCustomerTableState(): void { remembered = null; }
 
@@ -44,7 +47,7 @@ function updateTree(group: CustomerFilterGroup, id: string, change: (item: Item)
  * columns, a filter tree of groups and conditions, sort by a column, 50 rows
  * a page. Everything is checked again by public.customer_table.
  */
-export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void; onOpenClient: (clientCode: string) => void }) {
+export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode: string) => void }) {
   const [fields, setFields] = useState<CustomerTableField[] | null>(null);
   const [state, setState] = useState<CustomerTableState>(() => remembered?.state ?? EMPTY_CUSTOMER_TABLE_STATE);
   const [page, setPage] = useState(() => remembered?.page ?? 0);
@@ -113,17 +116,13 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
 
   return (
     <section className="w-full">
-      <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />Customer list</Button>
-      <header className="mb-3 mt-1">
-        <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Customer table</h1>
-        <p className="text-sm text-task-text-muted">Choose any fields as columns and filter on any of them. Customers with data problems stay out unless you include them or filter on Data problems.</p>
-      </header>
+      <CrmPageHeader meta="Any fields as columns, any filters. Customers with data problems stay out unless you include them or filter on Data problems." title="Customer table" />
 
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <label className="relative min-w-[14rem] flex-1">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <label className="relative min-w-[14rem] flex-1 sm:max-w-sm">
           <span className="sr-only">Search customers</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
-          <input className="field pl-9" onChange={(event) => setSearchText(event.target.value)} placeholder="Search by name, phone or MKC code" value={searchText} />
+          <input className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)} placeholder="Search by name, phone or MKC code" value={searchText} />
         </label>
         <Button aria-expanded={panel === "columns"} onClick={() => setPanel(panel === "columns" ? null : "columns")} variant="secondary">
           <Columns3 className="h-4 w-4" />Columns ({state.columns.length})
@@ -131,7 +130,7 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
         <Button aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")} variant="secondary">
           <SlidersHorizontal className="h-4 w-4" />Filters{filterCount ? ` (${filterCount})` : ""}
         </Button>
-        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-task-border px-3 text-sm font-medium text-task-text">
+        <label className="flex min-h-10 items-center gap-2 rounded-lg border border-task-border px-3 text-[13px] font-medium text-task-text">
           <input checked={state.includeDataProblems} className="h-5 w-5" onChange={(event) => change({ includeDataProblems: event.target.checked })} type="checkbox" />
           Include data problems
         </label>
@@ -144,20 +143,21 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
       </div>
 
       {panel === "columns" && fields ? (
-        <ColumnPicker columns={state.columns} fields={fields} onChange={(columns) => change({ columns })} onClose={() => setPanel(null)} />
+        <Drawer description={`Up to ${CUSTOMER_TABLE_MAX_COLUMNS} columns. Exports can still choose their own columns.`} onClose={() => setPanel(null)} title={`Columns (${state.columns.length})`} width="xl">
+          <ColumnPicker columns={state.columns} fields={fields} onChange={(columns) => change({ columns })} onClose={() => setPanel(null)} />
+        </Drawer>
       ) : null}
       {panel === "filters" && fields ? (
-        <div className="mb-3 rounded-2xl border border-task-border bg-task-bg p-3 shadow-card">
+        <Drawer description="Results update as you build the conditions." footer={<>
+          {filterCount ? <Button onClick={() => change({ filter: { id: "root", match: "all", items: [] } })} variant="ghost">Clear filters</Button> : null}
+          <Button onClick={() => setPanel(null)}>Done</Button>
+        </>} onClose={() => setPanel(null)} title={`Filters${filterCount ? ` (${filterCount})` : ""}`} width="xl">
           <GroupEditor depth={0} fields={fields} franchise={state.franchise} group={state.filter} onChange={(filter) => change({ filter })} />
-          <div className="mt-3 flex justify-end gap-2">
-            {filterCount ? <Button onClick={() => change({ filter: { id: "root", match: "all", items: [] } })} variant="ghost">Clear filters</Button> : null}
-            <Button onClick={() => setPanel(null)} variant="secondary">Done</Button>
-          </div>
-        </div>
+        </Drawer>
       ) : null}
 
-      {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      <p aria-live="polite" className="mb-2 text-sm text-task-text-muted">
+      {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => setState((value) => ({ ...value }))} retrying={loading} /></div> : null}
+      <p aria-live="polite" className="mb-2 text-[13px] text-task-text-muted">
         {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
       </p>
 
@@ -175,21 +175,21 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
         </div>
       ) : null}
 
-      <div className={cn("overflow-x-auto rounded-2xl border border-task-border bg-task-bg shadow-card", loading && "opacity-70")}>
-        <table className="w-full min-w-max border-collapse text-left text-sm">
-          <thead className="bg-obsidian/60">
+      <div aria-busy={loading} className={cn("max-h-[calc(100dvh-14rem)] min-h-48 overflow-auto rounded-xl border border-task-border bg-task-bg", loading && result && "opacity-70")} role="region" aria-label="Customer table" tabIndex={0}>
+        <table className="w-full min-w-max border-collapse text-left text-[13px]">
+          <thead className="sticky top-0 z-20 bg-task-muted">
             <tr>
               {canExport ? (
-                <th className="w-10 border-b border-task-border bg-task-bg px-3 py-2" scope="col">
+                <th className="w-10 border-b border-task-border bg-task-muted px-3 py-2" scope="col">
                   <input aria-label="Tick every customer on this page" checked={pageTicked} className="h-5 w-5" disabled={!pageCodes.length} onChange={togglePage} type="checkbox" />
                 </th>
               ) : null}
-              <th className="sticky left-0 z-10 border-b border-task-border bg-task-bg px-3 py-2 font-semibold text-task-text" scope="col">Code</th>
+              <th className={cn("sticky z-10 border-b border-r border-task-border bg-task-muted px-3 py-2 font-semibold text-task-text", canExport ? "left-10" : "left-0")} scope="col">Code</th>
               {state.columns.map((key) => {
                 const field = byKey.get(key);
                 const sorted = state.sort[0]?.field === key ? state.sort[0].dir : null;
                 return (
-                  <th aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="border-b border-task-border px-3 py-2 font-semibold text-task-text" key={key} scope="col">
+                  <th aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="whitespace-nowrap border-b border-task-border px-3 py-2 font-semibold text-task-text" key={key} scope="col">
                     {field?.sortable ? (
                       <button className="inline-flex items-center gap-1 hover:text-gold-secondary" onClick={() => sortBy(key)} type="button">
                         {field.label}{sorted === "asc" ? <ArrowUp aria-hidden className="h-3.5 w-3.5" /> : sorted === "desc" ? <ArrowDown aria-hidden className="h-3.5 w-3.5" /> : null}
@@ -204,11 +204,11 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
             {(result?.rows ?? []).map((row) => (
               <tr className={cn("border-b border-task-border/60 last:border-0 hover:bg-gold/5", isTicked(row.client_code) && "bg-gold/5")} key={row.client_code}>
                 {canExport ? (
-                  <td className="w-10 px-3 py-2">
+                  <td className={cn("sticky left-0 z-10 w-10 px-3 py-2", isTicked(row.client_code) ? "bg-gold/10" : "bg-task-bg")}>
                     <input aria-label={`Tick ${row.client_code}`} checked={isTicked(row.client_code)} className="h-5 w-5" onChange={() => toggleRow(row.client_code)} type="checkbox" />
                   </td>
                 ) : null}
-                <td className="sticky left-0 z-10 bg-task-bg px-3 py-2">
+                <td className={cn("sticky z-10 border-r border-task-border bg-task-bg px-3 py-2", canExport ? "left-10" : "left-0")}>
                   <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onOpenClient(row.client_code)} type="button">{row.client_code}</button>
                 </td>
                 {state.columns.map((key) => {
@@ -217,21 +217,17 @@ export function CustomerTableView({ onBack, onOpenClient }: { onBack: () => void
                   const text = key === "phone" && typeof raw === "string" ? formatPhone(raw)
                     : key === "data_problems" && Array.isArray(raw) ? raw.map((item) => CUSTOMER_DATA_PROBLEM_LABELS[String(item) as CustomerDataProblem] ?? String(item)).join(", ")
                     : customerCellText(field?.type, raw);
-                  return <td className="max-w-[18rem] truncate px-3 py-2 text-task-text" key={key} title={text}>{text || <span className="text-task-text-muted">–</span>}</td>;
+                  return <td className="max-w-[18rem] truncate px-3 py-1.5 text-task-text" key={key} title={text}>{text || <span className="text-task-text-muted">–</span>}</td>;
                 })}
               </tr>
             ))}
           </tbody>
         </table>
+        {!result && loading ? <SkeletonRows label="Loading the table" rows={8} /> : null}
+        {result && result.rows.length === 0 && !loading ? <EmptyState title="No customers match.">Change the search or filters, or include customers with data problems.</EmptyState> : null}
       </div>
 
-      {total > CUSTOMER_TABLE_PAGE_SIZE ? (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <Button disabled={page === 0 || loading} onClick={() => setPage(page - 1)} variant="secondary"><ChevronLeft className="h-4 w-4" />Previous</Button>
-          <span className="text-sm text-task-text-muted">Page {page + 1} of {Math.ceil(total / CUSTOMER_TABLE_PAGE_SIZE).toLocaleString("en-IN")}</span>
-          <Button disabled={last >= total || loading} onClick={() => setPage(page + 1)} variant="secondary">Next<ChevronRight className="h-4 w-4" /></Button>
-        </div>
-      ) : null}
+      <Pager loading={loading} onPage={setPage} page={page} size={CUSTOMER_TABLE_PAGE_SIZE} total={total} />
       {exporting && fields ? <CustomerExportDialog fields={fields} onClose={() => setExporting(false)} state={state} tick={tick} total={total} /> : null}
     </section>
   );
@@ -253,10 +249,10 @@ function ColumnPicker({ fields, columns, onChange, onClose }: {
     onChange(next);
   };
   return (
-    <div className="mb-3 grid gap-3 rounded-2xl border border-task-border bg-task-bg p-3 shadow-card md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2">
       <div className="min-w-0">
         <input aria-label="Find a field" className="field mb-2" onChange={(event) => setQuery(event.target.value)} placeholder="Find a field" value={query} />
-        <div className="max-h-80 overflow-y-auto pr-1">
+        <div className="max-h-[60dvh] overflow-y-auto pr-1">
           {cards.map((card) => (
             <fieldset className="mb-2" key={card}>
               <legend className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{card}</legend>
@@ -271,7 +267,7 @@ function ColumnPicker({ fields, columns, onChange, onClose }: {
       </div>
       <div className="min-w-0">
         <p className="mb-2 text-sm font-semibold text-task-text">Shown, in order ({columns.length})</p>
-        <ol className="max-h-80 overflow-y-auto">
+        <ol className="max-h-[60dvh] overflow-y-auto">
           {columns.map((key, index) => (
             <li className="flex min-h-9 items-center gap-1 text-sm text-task-text" key={key}>
               <span className="flex-1 truncate">{byKey.get(key)?.label ?? key}</span>

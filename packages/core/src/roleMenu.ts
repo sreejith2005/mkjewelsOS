@@ -52,7 +52,8 @@ export type LauncherMenuItem = MenuItem & Readonly<{ description: string }>;
 export const ALL_MENU_ITEMS: readonly MenuItem[] = [
   { id: "home", label: "Home", path: "/" },
   { id: "dashboard", label: "Dashboard", path: "/dashboard" },
-  { id: "crm", label: "CRM", path: "/crm" },
+  // The CRM opens on its Client database; /crm stays the Overview (owner brief 2026-12-04).
+  { id: "crm", label: "CRM", path: "/crm/master" },
   { id: "checklist_tasks", label: "Tasks", path: "/tasks" },
   { id: "task_templates", label: "Task Control", path: "/task-templates" },
   { id: "fms_builder", label: "FMS", path: "/fms" },

@@ -31,7 +31,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("shows the chosen columns and opens a customer", async () => {
   const onOpenClient = vi.fn();
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={onOpenClient} />);
+  render(<CustomerTableView onOpenClient={onOpenClient} />);
   expect(await screen.findByText("Asha Shah")).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Ticket size" })).toBeTruthy();
   expect(screen.getByText("1–1 of 1")).toBeTruthy();
@@ -40,14 +40,14 @@ it("shows the chosen columns and opens a customer", async () => {
 });
 
 it("sorts by a column header", async () => {
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(within(screen.getByRole("columnheader", { name: "City" })).getByRole("button"));
   await waitFor(() => expect(mocks.table).toHaveBeenLastCalledWith(expect.objectContaining({ sort: [{ field: "city", dir: "asc" }] }), 0));
 });
 
 it("filters on a picked value", async () => {
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
   fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
@@ -65,7 +65,7 @@ it("offers every value ever written, standard ones first, and filters on any of 
     { value: "engeneer", count: 2, code: "@engeneer", written: true },
     { value: "Kite Flyer", count: 1, code: "@kite flyer", written: true },
   ]);
-  render(<CustomerTableView onBack={vi.fn()} onOpenClient={vi.fn()} />);
+  render(<CustomerTableView onOpenClient={vi.fn()} />);
   await screen.findByText("Asha Shah");
   fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
   fireEvent.click(screen.getByRole("button", { name: "Add condition" }));

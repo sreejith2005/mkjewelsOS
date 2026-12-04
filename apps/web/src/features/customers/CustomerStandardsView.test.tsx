@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("lists values to review and applies a suggestion to every customer with that value", async () => {
-  render(<CustomerStandardsView onBack={vi.fn()} />);
+  render(<CustomerStandardsView />);
   // One page first (owner 2026-12-02): steps over one table; manual lists under "Lists and settings".
   expect(await screen.findByRole("button", { name: /Ask the AI for these 3/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Clean up" }).getAttribute("aria-selected")).toBe("true");
@@ -47,7 +47,7 @@ it("lists values to review and applies a suggestion to every customer with that 
 });
 
 it("marks a value as blank", async () => {
-  render(<CustomerStandardsView onBack={vi.fn()} />);
+  render(<CustomerStandardsView />);
   // One page first (owner 2026-12-02): steps over one table; manual lists under "Lists and settings".
   expect(await screen.findByRole("button", { name: /Ask the AI for these 3/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Clean up" }).getAttribute("aria-selected")).toBe("true");

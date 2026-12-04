@@ -1,4 +1,5 @@
 export * from "./list";
+export * from "./activity";
 export * from "./calls";
 export * from "./paths";
 export * from "./sheetErrors";

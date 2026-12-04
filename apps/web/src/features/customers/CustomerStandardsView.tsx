@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
@@ -14,6 +14,7 @@ import { formatDate } from "./format";
 import { CustomerStdAiPanel } from "./CustomerStdAiPanel";
 import { CustomerStdBoard } from "./CustomerStdBoard";
 import { CustomerNameReview } from "./CustomerNameReview";
+import { CrmPageHeader, ErrorPanel, SkeletonRows } from "./crmUi";
 import { hasPermission } from "@jewelos/core";
 
 type Can = CustomerStdOverview["can"];
@@ -33,7 +34,7 @@ function fieldProgress(field: CustomerStdField) {
 }
 
 function tabClass(active: boolean): string {
-  return cn("min-h-10 rounded-lg border px-4 text-sm font-semibold", active ? "border-gold bg-gold/15 text-task-text" : "border-task-border text-task-text-muted hover:border-gold/50");
+  return cn("min-h-10 shrink-0 rounded-md px-3 text-[13px] font-semibold", active ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text");
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -47,7 +48,7 @@ function noun(field: CustomerStdField): string {
  * first; a person says once what each means and every customer with it (and
  * every future import) follows. What was written is never deleted.
  */
-export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => void; onOpenClient?: ((code: string) => void) | undefined }) {
+export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code: string) => void) | undefined }) {
   const [overview, setOverview] = useState<CustomerStdOverview | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,18 +66,12 @@ export function CustomerStandardsView({ onBack, onOpenClient }: { onBack: () => 
 
   return (
     <section className="w-full">
-      <Button className="-ml-2" onClick={onBack} variant="ghost"><ArrowLeft className="h-4 w-4" />Customer list</Button>
-      <header className="mb-4 mt-1">
-        <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">Clean up customer data</h1>
-        <p className="mt-1 text-sm text-task-text-muted">
-          Step by step: rules fix what they can, the AI tries what is left when you ask it, and you decide the rest, all in one table. Nothing written is ever deleted.
-        </p>
-      </header>
-      {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      {!overview && !error ? <p className="mt-6 text-center text-task-text-muted">Loading…</p> : null}
+      <CrmPageHeader meta="1 Rules fix what they can · 2 The AI tries what is left, only when you start it · 3 You decide the rest. Nothing written is ever deleted." title="Clean up customer data" />
+      {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => { setError(null); reload(); }} /></div> : null}
+      {!overview && !error ? <div className="overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
 
       {overview ? (
-        <div className="mb-3 flex flex-wrap gap-2" role="tablist">
+        <div aria-label="Clean-up workspace" className="scroll-x no-scrollbar mb-3 flex gap-1 border-b border-task-border pb-1" role="tablist">
           <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
           {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
           <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>

@@ -1,110 +1,199 @@
-import { useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, Database, PhoneOff, Sparkles, Table2, Users } from "lucide-react";
-import { Notice } from "@/components/ui";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { errorMessage } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { TabBar } from "@/features/storeIntelligence/ui";
-import { loadCustomerList, loadCustomerListFilters } from "./api";
-import { SheetReadProblems } from "./SheetReadProblems";
+import { loadCustomerList } from "./api";
+import { loadSharedListFilters } from "./crmSession";
+import { CrmPageHeader, ErrorPanel, KeyFact, Panel } from "./crmUi";
+import { DataHealth, dataHealthOf } from "./SheetReadProblems";
+import { formatDateTime } from "./format";
 import {
-  CRM_HOME_PATH, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH, EMPTY_CUSTOMER_LIST_FILTERS,
-  type CustomerListFilterOptions, type CustomerListFilters,
+  CRM_HOME_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH,
+  EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
 } from "@jewelos/core";
 
 export type CrmSubsection = "home" | "list" | "table" | "standards" | "review";
 
+/** What the section bar and Overview know about the person's access and the queues. */
+export type CrmSectionInfo = Readonly<{
+  canClean: boolean;
+  /** The person may review duplicates: the server returns the counts only to them (null otherwise). */
+  canReview: boolean;
+  toReview: number;
+  options: CustomerListFilterOptions | null;
+}>;
+
+/** Pairs waiting across the three duplicate reviews; null counts (no permission) add nothing. */
+export function reviewCount(options: CustomerListFilterOptions | null): number {
+  return (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
+}
+
 /**
- * The CRM section's bar (owner 2026-11-28): Overview, Client database, Table
- * view, and for people allowed to, Clean up data and Review duplicates.
- * Permission is checked again by every RPC behind these pages.
+ * The CRM's one bar (owner brief 2026-12-04): Client database first (where
+ * CRM opens), Table view, Clean up data and Review duplicates for people
+ * allowed, and Overview last. Every RPC behind these pages checks permission
+ * again; this bar only hides what a person cannot open.
  */
-export function CrmSectionNav({ current, navigate, canClean, toReview }: {
-  current: CrmSubsection; navigate: (to: string) => void; canClean: boolean; toReview: number;
-}) {
+export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
   const items: { id: CrmSubsection; label: string; href: string; badge?: number | null }[] = [
-    { id: "home", label: "Overview", href: CRM_HOME_PATH },
     { id: "list", label: "Client database", href: CUSTOMER_MASTER_PATH },
     { id: "table", label: "Table view", href: CUSTOMER_TABLE_PATH },
   ];
-  if (canClean) items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
-  if (toReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: toReview || null });
+  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
+  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview || null });
+  items.push({ id: "home", label: "Overview", href: CRM_HOME_PATH });
   return (
-    <div className="mb-3">
-      <TabBar current={current} items={items} label="CRM" onSelect={(id) => navigate(items.find((item) => item.id === id)?.href ?? CRM_HOME_PATH)} />
+    <div className="mb-3 border-b border-task-border">
+      <TabBar current={current} items={items} label="CRM" onSelect={(id) => navigate(items.find((item) => item.id === id)?.href ?? CUSTOMER_MASTER_PATH)} />
     </div>
   );
 }
 
-/** What the bar needs: loaded once per visit, optional (the pages work without it). */
-export function useCrmSectionInfo(): { canClean: boolean; toReview: number; options: CustomerListFilterOptions | null } {
+/** Loaded once per visit and shared with the Client database's own read of the same counts. */
+export function useCrmSectionInfo(): CrmSectionInfo {
   const [options, setOptions] = useState<CustomerListFilterOptions | null>(null);
   useEffect(() => {
     let current = true;
-    loadCustomerListFilters("all").then((value) => { if (current) setOptions(value); }).catch(() => undefined);
+    loadSharedListFilters("all").then((value) => { if (current) setOptions(value); }).catch(() => undefined);
     return () => { current = false; };
   }, []);
-  return {
-    canClean: Boolean(options?.can_view_data_quality),
-    toReview: (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0),
-    options,
-  };
+  const canReview = [options?.duplicates_to_review, options?.same_name_to_review, options?.shared_phone_to_review].some((value) => typeof value === "number");
+  return { canClean: Boolean(options?.can_view_data_quality), canReview, toReview: reviewCount(options), options };
 }
 
 const count = (value: number | null | undefined) => (value ?? 0).toLocaleString("en-IN");
 
-/** /crm: the CRM at a glance; every card opens the Client database already filtered. */
-export function CrmHomeView({ options, onOpenList, navigate }: {
-  options: CustomerListFilterOptions | null; onOpenList: (filters: Partial<CustomerListFilters>) => void; navigate: (to: string) => void;
+/** A row that opens a filtered list or another CRM page. */
+function DrillRow({ label, value, note, onOpen }: { label: string; value?: ReactNode; note?: string; onOpen: () => void }) {
+  return (
+    <li className="border-b border-task-border last:border-b-0">
+      <button className="flex min-h-11 w-full items-center gap-3 py-2 text-left hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-task-text">{label}</span>
+          {note ? <span className="block truncate text-xs text-task-text-muted">{note}</span> : null}
+        </span>
+        {value !== undefined ? <span className="shrink-0 text-sm font-semibold tabular-nums text-task-text">{value}</span> : null}
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-task-text-muted" />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * /crm, the Overview: what needs attention and how the data stands, from the
+ * counts the section already reads plus one count of follow-ups due. Every
+ * row opens the Client database with exactly that filter.
+ */
+export function CrmHomeView({ info, onOpenList, navigate }: {
+  info: CrmSectionInfo; onOpenList: (filters: Partial<CustomerListFilters>) => void; navigate: (to: string) => void;
 }) {
+  const { options } = info;
   const [followUps, setFollowUps] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
+    setError(null);
     loadCustomerList({ ...EMPTY_CUSTOMER_LIST_FILTERS, followUpDue: true }, 0)
       .then((value) => { if (current) setFollowUps(value.total); })
       .catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, []);
-  const set = options?.with_data_problems ?? 0;
+  }, [attempt]);
+  const setAside = options?.with_data_problems ?? 0;
   const clients = options?.segments.buyer ?? 0;
   const leads = (options?.segments.lead ?? 0) + (options?.segments["non-buyer"] ?? 0);
-  const toReview = (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
-  const cards: { key: string; icon: typeof Users; title: string; value: string; note: string; open: () => void }[] = [
-    { key: "all", icon: Users, title: "Client database", value: options ? count(options.total - set) : "…", note: "Every client and lead", open: () => onOpenList({}) },
-    { key: "clients", icon: Sparkles, title: "Clients", value: options ? count(clients) : "…", note: "People who have bought", open: () => onOpenList({ segment: "buyer" }) },
-    { key: "leads", icon: Users, title: "Leads", value: options ? count(leads) : "…", note: "Not bought yet", open: () => onOpenList({ segment: "lead" }) },
-    { key: "follow", icon: CalendarClock, title: "Follow-ups due", value: followUps === null ? "…" : count(followUps), note: "Due today or overdue", open: () => onOpenList({ followUpDue: true }) },
-    { key: "quiet", icon: PhoneOff, title: "No contact in 90 days", value: "", note: "People nobody has reached lately", open: () => onOpenList({ contact: "not_90" }) },
-    { key: "problems", icon: AlertTriangle, title: "Set aside", value: options ? count(set) : "…", note: "Wrong or invalid numbers, staff, wrong data", open: () => onOpenList({ dataProblem: "any" }) },
+  const people = options ? options.total - setAside : null;
+  const health = options ? dataHealthOf(options.import) : null;
+  const clientShare = clients + leads > 0 ? Math.round((clients / (clients + leads)) * 1000) / 10 : 0;
+  const reviews: { key: string; label: string; value: number | null | undefined }[] = [
+    { key: "possible", label: "Possibly same person", value: options?.duplicates_to_review },
+    { key: "same_name", label: "Same name, different numbers", value: options?.same_name_to_review },
+    { key: "shared_phone", label: "One number, different names", value: options?.shared_phone_to_review },
   ];
+  const franchises = options?.franchises ?? [];
+  const pending = <span className="text-task-text-muted">…</span>;
+
   return (
     <section className="w-full">
-      <header className="mb-3">
-        <h1 className="font-display text-[1.9rem] font-semibold leading-tight text-task-text sm:text-[2.2rem]">CRM</h1>
-        <p className="text-sm text-task-text-muted">Your customers at a glance. Press a card to open that list.</p>
-        {options ? <SheetReadProblems items={options.import} /> : null}
-      </header>
-      {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ key, icon: Icon, title, value, note, open }) => (
-          <button className="flex min-h-24 items-center gap-3 rounded-2xl border border-task-border bg-task-bg p-4 text-left hover:border-gold/60" key={key} onClick={open} type="button">
-            <Icon aria-hidden className="h-6 w-6 shrink-0 text-gold" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-task-text">{title}</span>
-              {value ? <span className="block font-display text-2xl font-semibold tabular-nums text-task-text">{value}</span> : null}
-              <span className="block text-xs text-task-text-muted">{note}</span>
-            </span>
-            <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-task-text-muted" />
-          </button>
-        ))}
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <button className="flex min-h-14 items-center gap-3 rounded-2xl border border-task-border bg-task-bg px-4 text-left text-sm font-semibold text-task-text hover:border-gold/60" onClick={() => navigate(CUSTOMER_TABLE_PATH)} type="button">
-          <Table2 aria-hidden className="h-5 w-5 text-gold" />Table view: any columns, any filters
-        </button>
-        {options?.can_view_data_quality ? (
-          <button className="flex min-h-14 items-center gap-3 rounded-2xl border border-task-border bg-task-bg px-4 text-left text-sm font-semibold text-task-text hover:border-gold/60" onClick={() => navigate(CUSTOMER_STANDARDS_PATH)} type="button">
-            <Database aria-hidden className="h-5 w-5 text-gold" />Clean up data{toReview ? ` · ${count(toReview)} duplicates to review` : ""}
-          </button>
+      <CrmPageHeader actions={options ? <DataHealth items={options.import} /> : null} meta={
+        options ? <>{count(people)} people in the database{health?.lastRead ? ` · sheets last read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
+      } title="CRM overview" />
+
+      <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-xl border border-task-border bg-task-bg sm:grid-cols-3 lg:grid-cols-5 [&>div]:border-task-border sm:[&>div:not(:first-child)]:border-l">
+        <KeyFact hint="Clients and leads" label="People" value={options ? count(people) : pending} />
+        <KeyFact hint="Bought (billing data)" label="Clients" value={options ? count(clients) : pending} />
+        <KeyFact hint="Not bought yet" label="Leads" value={options ? count(leads) : pending} />
+        <KeyFact hint="Today or overdue" label="Follow-ups due" tone={followUps ? "danger" : undefined} value={followUps === null ? (error ? "Unavailable" : pending) : count(followUps)} />
+        <KeyFact hint="Data problems" label="Set aside" value={options ? count(setAside) : pending} />
+      </dl>
+      {error ? <div className="mb-3"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Panel title="Needs attention">
+          <ul>
+            <DrillRow label="Follow-ups due" note="Due today or overdue" onOpen={() => onOpenList({ followUpDue: true })} value={followUps === null ? undefined : count(followUps)} />
+            <DrillRow label="No contact in 90 days" note="Nobody has reached them lately" onOpen={() => onOpenList({ contact: "not_90" })} />
+            <DrillRow label="Not spoken to yet" note="Leads no one has reached" onOpen={() => onOpenList({ lifecycleStage: "lead" })} />
+            {info.canReview ? <DrillRow label="Duplicates to review" onOpen={() => navigate(CUSTOMER_REVIEW_PATH)} value={count(info.toReview)} /> : null}
+            {info.canClean ? <DrillRow label="Clean up data" note="Spellings and values to standardize" onOpen={() => navigate(CUSTOMER_STANDARDS_PATH)} /> : null}
+          </ul>
+        </Panel>
+
+        <Panel title="Clients and leads">
+          {options ? (
+            <div className="py-2">
+              <div aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-task-muted">
+                <span className="block h-full bg-success" style={{ width: `${clientShare}%` }} />
+                <span className="block h-full flex-1 bg-gold/60" />
+              </div>
+              <ul className="mt-2">
+                <DrillRow label="Clients" note={`${clientShare.toLocaleString("en-IN")}% of the main list`} onOpen={() => onOpenList({ segment: "buyer" })} value={count(clients)} />
+                <DrillRow label="Leads" note={`${(Math.round((100 - clientShare) * 10) / 10).toLocaleString("en-IN")}% of the main list`} onOpen={() => onOpenList({ segment: "lead" })} value={count(leads)} />
+                <DrillRow label="Everyone" onOpen={() => onOpenList({})} value={count(people)} />
+              </ul>
+            </div>
+          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
+        </Panel>
+
+        <Panel title="Duplicate reviews">
+          {info.canReview ? (
+            <ul>{reviews.map((item) => (
+              <DrillRow key={item.key} label={item.label} onOpen={() => navigate(CUSTOMER_REVIEW_PATH)} value={typeof item.value === "number" ? count(item.value) : "–"} />
+            ))}</ul>
+          ) : <p className="py-3 text-sm text-task-text-muted">{options ? "Reviewing duplicates needs the permission Review duplicate customers." : "Loading…"}</p>}
+        </Panel>
+
+        <Panel className="lg:col-span-2" title="Data quality">
+          {options ? (
+            <ul className="grid gap-x-6 sm:grid-cols-2">
+              <DrillRow label="All data problems" note="Set aside from the main list" onOpen={() => onOpenList({ dataProblem: "any" })} value={count(setAside)} />
+              {CUSTOMER_DATA_PROBLEMS.filter((key) => (options.data_problems?.[key] ?? 0) > 0).map((key) => (
+                <DrillRow key={key} label={CUSTOMER_DATA_PROBLEM_LABELS[key]} onOpen={() => onOpenList({ dataProblem: key })} value={count(options.data_problems?.[key])} />
+              ))}
+            </ul>
+          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
+        </Panel>
+
+        <Panel title="Data sources">
+          {health ? (
+            <div className="py-2 text-sm">
+              <p className={cn("font-semibold", health.attention ? "text-danger" : health.known ? "text-success" : "text-task-text-muted")}>{health.summary}</p>
+              <p className="mt-1 text-xs text-task-text-muted">
+                {health.total} sheet{health.total === 1 ? "" : "s"} read
+                {health.lastOk ? ` · last good read ${formatDateTime(health.lastOk)}` : ""}
+              </p>
+              {health.attention ? <div className="mt-2"><DataHealth items={options?.import ?? []} /></div> : null}
+            </div>
+          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
+        </Panel>
+
+        {franchises.length > 1 ? (
+          <Panel className="lg:col-span-3" title="Franchises">
+            <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+              {franchises.map((item) => <DrillRow key={item.id} label={item.name} note="Open this franchise's clients and leads" onOpen={() => onOpenList({ franchise: item.id })} />)}
+            </ul>
+          </Panel>
         ) : null}
       </div>
     </section>
