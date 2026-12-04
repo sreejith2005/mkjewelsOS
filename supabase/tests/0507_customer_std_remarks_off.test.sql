@@ -1,4 +1,4 @@
--- 0505: remarks (Do not contact why, Why not bought, Wrong number why) are not cleaned up (synthetic values only).
+-- 0507 (first 0505): remarks (Do not contact why, Why not bought, Wrong number why) are not cleaned up (synthetic values only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;

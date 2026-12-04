@@ -1,4 +1,4 @@
--- 0505: Remarks are not cleaned up (owner, 2026-12-04: "'Do not contact,
+-- 0507: Remarks are not cleaned up (owner, 2026-12-04: "'Do not contact,
 -- why', 'Why not bought', 'Wrong number, why' ... these are type of remarks
 -- only. so remove these from the clean up data as well. and remove any such
 -- remarks type of fields").
@@ -15,6 +15,9 @@
 -- every minute, about 40 seconds at a time, waits while the app is busy, one
 -- customer at a time, removes itself when done), so the migration itself is
 -- quick and nothing times out.
+--
+-- (Merged first as 0505, never applied: production's 0505 and 0506 were
+-- taken by a parallel session, so this is 0507.)
 
 create table customer.std_off_fields (
   field_key text primary key,
@@ -22,7 +25,7 @@ create table customer.std_off_fields (
   last_value_id uuid,
   values_done boolean not null default false
 );
-comment on table customer.std_off_fields is 'Migration 0505: fields taken out of the clean-up; the background job removes their cleaned values customer by customer (last_value_id is how far it got).';
+comment on table customer.std_off_fields is 'Migration 0507: fields taken out of the clean-up; the background job removes their cleaned values customer by customer (last_value_id is how far it got).';
 alter table customer.std_off_fields enable row level security;
 revoke all on customer.std_off_fields from public, anon, authenticated;
 grant all on customer.std_off_fields to service_role;
