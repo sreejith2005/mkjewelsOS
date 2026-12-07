@@ -118,8 +118,8 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
     <section className="w-full">
       <CrmPageHeader meta="Any fields as columns, any filters. Customers with data problems stay out unless you include them or filter on Data problems." title="Customer table" />
 
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+      <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-task-border bg-task-bg p-2 sm:flex sm:flex-wrap sm:items-center">
+        <label className="relative col-span-2 min-w-0 sm:min-w-[14rem] sm:max-w-sm sm:flex-1">
           <span className="sr-only">Search customers</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)} placeholder="Search by name, phone or MKC code" value={searchText} />
@@ -130,7 +130,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
         <Button aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")} variant="secondary">
           <SlidersHorizontal className="h-4 w-4" />Filters{filterCount ? ` (${filterCount})` : ""}
         </Button>
-        <label className="flex min-h-10 items-center gap-2 rounded-lg border border-task-border px-3 text-[13px] font-medium text-task-text">
+        <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-task-border px-3 text-[13px] font-medium text-task-text">
           <input checked={state.includeDataProblems} className="h-5 w-5" onChange={(event) => change({ includeDataProblems: event.target.checked })} type="checkbox" />
           Include data problems
         </label>

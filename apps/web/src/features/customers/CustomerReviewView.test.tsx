@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerClientPage, CustomerReviewItem, CustomerReviewSide } from "./api";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn(), queue: vi.fn(), clientPage: vi.fn() }));
-vi.mock("./api", () => ({ loadCustomerReviewList: mocks.list, decideCustomerReview: mocks.decide, loadCustomerReviewQueue: mocks.queue, loadCustomerClientPage: mocks.clientPage }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn(), queue: vi.fn(), clientPage: vi.fn(), filters: vi.fn() }));
+vi.mock("./api", () => ({ loadCustomerReviewList: mocks.list, decideCustomerReview: mocks.decide, loadCustomerReviewQueue: mocks.queue, loadCustomerClientPage: mocks.clientPage, loadCustomerListFilters: mocks.filters }));
 
 import { CustomerReviewView } from "./CustomerReviewView";
 import { resetCrmSessionState } from "./crmSessionReset";
@@ -34,6 +34,8 @@ function deferred<T>() { let resolve!: (value: T) => void; let reject!: (reason:
 beforeEach(() => {
   resetCrmSessionState();
   mocks.list.mockResolvedValue([joined, possible]);
+  // The kinds switch shows counts from the shared list options; a failure there only hides them.
+  mocks.filters.mockRejectedValue(new Error("not needed here"));
   mocks.clientPage.mockImplementation((code: string) => Promise.resolve(page(code, code === "MKC-100020" ? "Mohan Das" : "Someone")));
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
@@ -66,9 +68,13 @@ it("shows a record joined automatically as historical, never as an active custom
   render(<CustomerReviewView {...handlers()} />);
   const pair = within(await screen.findByRole("article", { name: "MKC-100010 and MKC-100011" }));
   expect(pair.getByText("Historical")).toBeTruthy();
-  expect(pair.getByText(/MKC-100011, merged into MKC-100010/)).toBeTruthy();
-  expect(pair.getAllByRole("button", { name: "View profile" })).toHaveLength(1);
-  expect(pair.getByRole("button", { name: "View MKC-100010" })).toBeTruthy();
+  expect(pair.getByText(/Merged into MKC-100010; a snapshot from when it was joined/)).toBeTruthy();
+  // Both records offer the same "View profile"; the historical one opens the customer it is part of now.
+  const views = pair.getAllByRole("button", { name: "View profile" });
+  expect(views).toHaveLength(2);
+  fireEvent.click(views[1]!);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/MKC-100011 was merged into MKC-100010 and has no profile of its own/)).toBeTruthy();
   await waitFor(() => expect(mocks.clientPage).toHaveBeenCalledWith("MKC-100010"));
   // The merged record's own profile is never asked for.
   expect(mocks.clientPage).not.toHaveBeenCalledWith("MKC-100011");
@@ -146,7 +152,8 @@ it("one number, different names: shows the other name as no separate record, and
   const item = within(await screen.findByRole("article", { name: "MKC-100040 and Kiran Mehta" }));
   expect(item.getByText(/is written on 2 sheet rows with this number/)).toBeTruthy();
   expect(item.getByText(/not a separate record/)).toBeTruthy();
-  expect(item.getAllByRole("button", { name: "View profile" })).toHaveLength(1);
+  expect(item.getByText("Other name")).toBeTruthy();
+  expect(item.getAllByRole("button", { name: "View profile" })).toHaveLength(2);
   fireEvent.click(item.getByRole("button", { name: "Different people (split off)" }));
   expect(await screen.findByText("MKC-100040 and Kiran Mehta: Split off as its own customer in the same family.")).toBeTruthy();
   expect(mocks.decide).toHaveBeenCalledWith("q2", false);

@@ -166,27 +166,27 @@ export function CustomerStdBoard({ can, picker, onChanged }: { can: Can; picker:
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Field" className="field max-w-[14rem]" onChange={(event) => { setField(event.target.value || null); setOffset(0); }} value={field ?? ""}>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <select aria-label="Field" className="field sm:max-w-[14rem]" onChange={(event) => { setField(event.target.value || null); setOffset(0); }} value={field ?? ""}>
           <option value="">All fields</option>
           {(board?.fields ?? []).map((item) => <option key={item.field} value={item.field}>{item.label}{item.todo ? ` (${n(item.todo)} to do)` : ""}</option>)}
         </select>
-        <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-task-border px-3 sm:max-w-xs">
+        <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-task-border px-3 sm:max-w-xs sm:flex-1">
           <Search aria-hidden className="h-4 w-4 text-task-text-muted" />
           <input aria-label="Find a spelling" className="min-w-0 flex-1 bg-transparent text-sm text-task-text outline-none" onChange={(event) => setTyped(event.target.value)} placeholder="Find a spelling" value={typed} />
         </label>
       </div>
       {can.approve && board?.approvable ? (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-task-border bg-task-bg p-2">
-          <label className="flex min-h-9 items-center gap-2 px-1 text-sm text-task-text">
+        <div className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 grid grid-cols-2 items-center gap-2 rounded-lg border border-task-border bg-task-bg p-2 sm:flex sm:flex-wrap md:top-16">
+          <label className="col-span-2 flex min-h-9 items-center gap-2 px-1 text-sm text-task-text">
             <input aria-label="Choose every row on this page" checked={allOnPage} className="h-4 w-4" disabled={!pageApprovable.length || Boolean(busy)}
               onChange={() => setChosen(allOnPage ? new Map() : new Map(pageApprovable.map((item) => [key(item), item])))} type="checkbox" />
             {chosen.size ? `${n(chosen.size)} chosen` : "Choose"}
           </label>
           <Button className="px-3" disabled={!chosen.size || Boolean(busy)} onClick={() => void many([...chosen.values()], true)}><Check aria-hidden className="h-4 w-4" />Approve chosen</Button>
           <Button className="px-3" disabled={!chosen.size || Boolean(busy)} onClick={() => void many([...chosen.values()], false)} variant="secondary"><X aria-hidden className="h-4 w-4" />Reject chosen</Button>
-          <span className="flex-1" />
-          <Button className="px-3" disabled={Boolean(busy)} onClick={() => void approveAllShown()} variant="secondary"><Check aria-hidden className="h-4 w-4" />Approve all {n(board.approvable)} shown</Button>
+          <span className="hidden flex-1 sm:block" />
+          <Button className="col-span-2 px-3" disabled={Boolean(busy)} onClick={() => void approveAllShown()} variant="secondary"><Check aria-hidden className="h-4 w-4" />Approve all {n(board.approvable)} shown</Button>
         </div>
       ) : null}
       {busy ? <p aria-live="polite" className="text-sm text-task-text">{busy}</p> : null}

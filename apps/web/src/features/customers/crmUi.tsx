@@ -14,14 +14,14 @@ export function CrmPageHeader({ title, meta, actions, back, children }: {
   title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <header className="mb-3">
+    <header className="mb-4">
       {back}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">{title}</h1>
-          {meta ? <div className="mt-0.5 text-[13px] text-task-text-muted">{meta}</div> : null}
+          <h1 className="break-words text-2xl font-semibold leading-tight text-task-text sm:text-[1.75rem]">{title}</h1>
+          {meta ? <div className="mt-1 max-w-3xl text-sm text-task-text-muted">{meta}</div> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}
       </div>
       {children}
     </header>
@@ -48,10 +48,11 @@ const PILL: Record<PillTone, string> = {
 };
 
 /** A short status word. Its meaning is always in the text, never only in the colour. */
-export function Pill({ tone = "neutral", children, title, className }: { tone?: PillTone; children: ReactNode; title?: string; className?: string }) {
+export function Pill({ tone = "neutral", children, title, className, icon }: { tone?: PillTone; children: ReactNode; title?: string; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs font-semibold", PILL[tone], className)} title={title}>
-      <span className="truncate">{children}</span>
+    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs font-semibold leading-none", PILL[tone], className)} title={title}>
+      {icon ? <span aria-hidden className="inline-flex shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }
@@ -61,15 +62,15 @@ export function Panel({ title, count, action, children, className, bodyClassName
   title: ReactNode; count?: number | string | undefined; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string;
 }) {
   return (
-    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg", className)} id={id}>
-      <header className="flex min-h-10 items-center gap-2 border-b border-task-border px-3">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-task-text" id={id ? `${id}-title` : undefined}>
+    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("flex min-w-0 flex-col rounded-xl border border-task-border bg-task-bg", className)} id={id}>
+      <header className="flex min-h-12 items-center gap-2 border-b border-task-border px-4">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-task-text" id={id ? `${id}-title` : undefined}>
           <span className="truncate">{title}</span>
           {count !== undefined ? <span className="rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}
         </h2>
         {action}
       </header>
-      <div className={cn("px-3 py-1", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1 px-4 py-2", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -222,14 +223,21 @@ export function Drawer({ title, onClose, children, footer, width = "md", descrip
 }
 
 /** A segmented choice (All / Clients / Leads), with counts when known. */
-export function Segmented<T extends string>({ label, value, options, onChange }: {
+export function Segmented<T extends string>({ label, value, options, onChange, fill = false, className }: {
   label: string; value: T; options: readonly Readonly<{ value: T; label: string; count?: number | undefined }>[]; onChange: (value: T) => void;
+  /** Share the full width equally (a page-level switch); otherwise as wide as its labels. */
+  fill?: boolean; className?: string;
 }) {
   return (
-    <div aria-label={label} className="scroll-x no-scrollbar inline-flex max-w-full shrink-0 rounded-lg border border-task-border bg-task-bg p-0.5" role="group">
+    <div aria-label={label} className={cn(
+      "rounded-lg border border-task-border bg-task-bg p-0.5",
+      fill ? "grid w-full auto-cols-fr grid-flow-col" : "scroll-x no-scrollbar inline-flex max-w-full shrink-0",
+      className,
+    )} role="group">
       {options.map((option) => (
         <button aria-pressed={value === option.value} className={cn(
-          "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+          "inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+          fill ? "min-w-0 flex-col justify-center gap-0 px-1.5 py-1 text-center leading-tight sm:flex-row sm:gap-1.5" : "shrink-0",
           value === option.value ? "bg-task-text text-task-bg" : "text-task-text-muted hover:text-task-text",
         )} key={option.value} onClick={() => onChange(option.value)} type="button">
           {option.label}
@@ -238,4 +246,9 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
       ))}
     </div>
   );
+}
+
+/** A count in a small space: 60,549 → "60.5K", 1,027 → "1,027". */
+export function compactCount(value: number): string {
+  return value >= 10_000 ? new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(value) : value.toLocaleString("en-IN");
 }

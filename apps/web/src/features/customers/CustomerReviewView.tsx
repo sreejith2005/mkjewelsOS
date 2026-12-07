@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, History, ListChecks, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Eye, History, ListChecks, Phone, RefreshCw, UserCheck } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -8,9 +8,10 @@ import {
   decideCustomerReview, loadCustomerClientPage, loadCustomerReviewList, loadCustomerReviewQueue,
   type CustomerClientPage, type CustomerReviewItem, type CustomerReviewQueueItem, type CustomerReviewQueueKind, type CustomerReviewSide,
 } from "./api";
-import { invalidateSharedListFilters, recallView, rememberView } from "./crmSession";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { invalidateSharedListFilters, loadSharedListFilters, recallView, rememberView } from "./crmSession";
 import { onCrmSessionReset } from "./crmSessionReset";
-import { CrmPageHeader, Disclosure, Drawer, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } from "./crmUi";
+import { compactCount, CrmPageHeader, Disclosure, Drawer, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } from "./crmUi";
 import { formatDate } from "./format";
 import { InfoRow, Tags } from "./parts";
 import { clientText, PROFILE_GROUPS, profileFact, summaryFacts } from "./profileModel";
@@ -150,27 +151,28 @@ function useReviewQueue(tab: ReviewTab) {
  * The comparison: one row per fact, Record A and Record B side by side.
  * ------------------------------------------------------------------------- */
 type SideKind = "active" | "historical" | "alternate";
-type Cell = Readonly<{ text: string | null; note?: string }>;
+/** A value, or a note saying why there is none; `kept: false` marks a field the record never had (a snapshot, an other name). */
+type Cell = Readonly<{ text: string | null; note?: string; kept?: false }>;
 type Row = Readonly<{ key: string; label: string; group: string; a: Cell; b: Cell; key_field?: boolean }>;
-type Match = "same" | "different" | "missing" | "unavailable";
+type Match = "same" | "different" | "missing" | "empty" | "unavailable";
 
 const norm = (value: string | null) => (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 function matchOf(row: Row): Match {
-  if (row.a.note || row.b.note) return "unavailable";
-  if (!row.a.text && !row.b.text) return "missing";
+  if (row.a.note || row.b.note || row.a.kept === false || row.b.kept === false) return "unavailable";
+  if (!row.a.text && !row.b.text) return "empty";
   if (!row.a.text || !row.b.text) return "missing";
   return norm(row.a.text) === norm(row.b.text) ? "same" : "different";
 }
-const MATCH_TEXT: Record<Match, string> = { same: "Same", different: "Differs", missing: "Missing", unavailable: "—" };
-const MATCH_CLASS: Record<Match, string> = { same: "text-success", different: "text-gold-secondary", missing: "text-task-text-muted", unavailable: "text-task-text-muted" };
+const MATCH_TEXT: Record<Match, string> = { same: "Same", different: "Differs", missing: "One missing", empty: "Not recorded", unavailable: "—" };
+const MATCH_CLASS: Record<Match, string> = { same: "text-success", different: "text-gold-secondary", missing: "text-task-text-muted", empty: "text-task-text-muted", unavailable: "text-task-text-muted" };
 
 function sideRows(item: Item, kindB: SideKind, pageA: CustomerClientPage | null, pageB: CustomerClientPage | null): Row[] {
   const a = item.a; const b = item.b;
-  const alt = (text: string | null): Cell => kindB === "alternate" ? { text: null, note: "Not a separate record" } : { text };
-  const cell = (side: CustomerReviewSide | null, value: (side: CustomerReviewSide) => string | null): Cell => side ? { text: value(side) } : { text: null, note: "Not a separate record" };
+  // A snapshot or an other name has no fuller details: shown as not kept, never as missing.
+  const notKept: Cell = { text: null, kept: false };
+  const cell = (side: CustomerReviewSide | null, value: (side: CustomerReviewSide) => string | null): Cell => side ? { text: value(side) } : { text: null, kept: false };
   const rows: Row[] = [
-    { key: "name", group: "Identity", label: "Name", key_field: true, a: { text: a.name }, b: kindB === "alternate" ? { text: item.otherName } : { text: b?.name ?? null } },
-    { key: "code", group: "Identity", label: "Client ID", key_field: true, a: { text: a.client_code }, b: kindB === "alternate" ? { text: null, note: "No client ID: an other name on the same number" } : { text: b?.client_code ?? null } },
+    // Name and client ID are on the record cards above, once each.
     { key: "other_names", group: "Identity", label: "Other names", a: { text: a.other_names.join(", ") || null }, b: cell(b, (side) => side.other_names.join(", ") || null) },
     { key: "phones", group: "Contact", label: "Numbers", key_field: true, a: { text: a.phones.map((phone) => formatPhone(phone)).join(", ") || null },
       b: kindB === "alternate" ? { text: a.phones.map((phone) => formatPhone(phone)).join(", ") || null } : cell(b, (side) => side.phones.map((phone) => formatPhone(phone)).join(", ") || null) },
@@ -190,7 +192,7 @@ function sideRows(item: Item, kindB: SideKind, pageA: CustomerClientPage | null,
   const detail = (group: string, key: string, label: string, key_field = false): Row => ({
     key, group, label, key_field,
     a: fullA ? { text: fullA[key] ?? null } : { text: null, note: "Loading…" },
-    b: kindB !== "active" ? alt(null) : fullB ? { text: fullB[key] ?? null } : { text: null, note: "Loading…" },
+    b: kindB !== "active" ? notKept : fullB ? { text: fullB[key] ?? null } : { text: null, note: "Loading…" },
   });
   rows.push(
     detail("Contact", "other_phones", "Other phones"), detail("Contact", "email", "Email", true),
@@ -208,8 +210,8 @@ function sideRows(item: Item, kindB: SideKind, pageA: CustomerClientPage | null,
 
 const GROUP_ORDER = ["Identity", "Contact", "Personal", "Address", "Location", "Classification", "Purchases and visits", "Interactions", "Family", "Source"];
 
-/** A quick look at an active customer without leaving the review. */
-function ProfilePreview({ code, onClose, onOpenClient }: { code: string; onClose: () => void; onOpenClient: (code: string) => void }) {
+/** A quick look at a customer without leaving the review. */
+function ProfilePreview({ code, note, onClose, onOpenClient }: { code: string; note: string | null; onClose: () => void; onOpenClient: (code: string) => void }) {
   const [page, setPage] = useState<CustomerClientPage | null>(() => profiles.get(code) ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -223,6 +225,7 @@ function ProfilePreview({ code, onClose, onOpenClient }: { code: string; onClose
       <Button onClick={onClose} variant="ghost">Back to the comparison</Button>
       <Button onClick={() => onOpenClient(code)}><ExternalLink aria-hidden className="h-4 w-4" />Open full profile</Button>
     </>} onClose={onClose} title={page ? clientText(page, "primary_name") ?? code : code} width="lg">
+      {note ? <div className="mb-3"><Notice>{note}</Notice></div> : null}
       {error ? <ErrorPanel message={error} /> : !page ? <SkeletonRows label="Loading customer" rows={6} /> : (
         <div className="space-y-3">
           <Tags keys={page.tags} segment={clientText(page, "segment")} />
@@ -247,32 +250,53 @@ function ProfilePreview({ code, onClose, onOpenClient }: { code: string; onClose
   );
 }
 
-function SideHeader({ label, side, kind, onPreview, survivor, otherName }: {
-  label: string; side: CustomerReviewSide | null; kind: SideKind; onPreview: ((code: string) => void) | null; survivor: string | null; otherName?: string | null;
+type Preview = Readonly<{ code: string; note: string | null }>;
+
+/**
+ * One side of a pair. Both sides have exactly the same parts in the same
+ * places: which record, its status, the name, its client ID (once), and
+ * "View profile".
+ */
+function RecordCard({ label, name, code, kind, detail, onView }: {
+  label: string; name: string; code: string | null; kind: SideKind; detail: string | null; onView: () => void;
 }) {
   return (
-    <div className="min-w-0 px-2 py-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">{label}</p>
-      <p className="truncate text-sm font-semibold text-task-text">{kind === "alternate" ? otherName ?? "Unnamed" : side?.name ?? "Unnamed"}</p>
-      {kind === "active" && side ? (
-        <p className="flex flex-wrap items-center gap-x-2 text-xs">
-          <span className="text-task-text-muted">{side.client_code}</span>
-          {onPreview ? <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onPreview(side.client_code)} type="button">View profile</button> : null}
-        </p>
-      ) : kind === "historical" && side ? (
-        <p className="text-xs text-task-text-muted">
-          <Pill className="mr-1 h-5" tone="warning"><History aria-hidden className="h-3 w-3" />Historical</Pill>
-          {side.client_code}, merged into {survivor}
-          {onPreview && survivor ? <> · <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onPreview(survivor)} type="button">View {survivor}</button></> : null}
-        </p>
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-task-border bg-task-bg p-2.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{label}</span>
+        {kind === "active" ? <Pill icon={<UserCheck />} tone="success">Active</Pill>
+          : kind === "historical" ? <Pill icon={<History />} tone="warning">Historical</Pill>
+          : <Pill icon={<Phone />} tone="neutral">Other name</Pill>}
+      </div>
+      <p className="break-words text-[15px] font-semibold leading-snug text-task-text sm:text-lg">{name}</p>
+      <p className="text-sm tabular-nums text-task-text-muted">{code ?? "No client ID"}</p>
+      {detail ? <p className="text-xs text-task-text-muted">{detail}</p> : null}
+      <Button className="mt-auto min-h-9 w-full px-2 text-[13px] sm:w-auto sm:self-start sm:px-3" onClick={onView} variant="secondary"><Eye aria-hidden className="h-4 w-4" />View profile</Button>
+    </div>
+  );
+}
+
+function PairCards({ item, onPreview }: { item: Item; onPreview: (preview: Preview) => void }) {
+  const kindB: SideKind = !item.b ? "alternate" : item.group === "joined" ? "historical" : "active";
+  const a = item.a;
+  const view = (code: string, note: string | null = null) => () => onPreview({ code, note });
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <RecordCard code={a.client_code} detail={null} kind="active" label="Record A" name={a.name ?? "Unnamed"} onView={view(a.client_code)} />
+      {kindB === "alternate" ? (
+        <RecordCard code={null} detail={`Written with ${a.client_code}'s number; not a separate record.`} kind="alternate" label="Record B" name={item.otherName ?? "Unnamed"}
+          onView={view(a.client_code, `"${item.otherName ?? "This name"}" is not a customer of its own: it is written with ${a.client_code}'s number. This is ${a.client_code}.`)} />
+      ) : kindB === "historical" ? (
+        <RecordCard code={item.b!.client_code} detail={`Merged into ${a.client_code}; a snapshot from when it was joined.`} kind="historical" label="Record B" name={item.b!.name ?? "Unnamed"}
+          onView={view(a.client_code, `${item.b!.client_code} was merged into ${a.client_code} and has no profile of its own. This is ${a.client_code}, the customer it is part of now.`)} />
       ) : (
-        <p className="text-xs text-task-text-muted"><Pill className="mr-1 h-5" tone="neutral">Other name</Pill>on the same number, not a separate record</p>
+        <RecordCard code={item.b!.client_code} detail={null} kind="active" label="Record B" name={item.b!.name ?? "Unnamed"} onView={view(item.b!.client_code)} />
       )}
     </div>
   );
 }
 
-function Comparison({ item, onPreview }: { item: Item; onPreview: (code: string) => void }) {
+function Comparison({ item }: { item: Item }) {
   const kindB: SideKind = !item.b ? "alternate" : item.group === "joined" ? "historical" : "active";
   const [mode, setMode] = useState<"all" | "differences" | "key">(() => recallView<"all" | "differences" | "key">("review-mode") ?? "all");
   const [pageA, setPageA] = useState<CustomerClientPage | null>(() => profiles.get(item.a.client_code) ?? null);
@@ -299,38 +323,41 @@ function Comparison({ item, onPreview }: { item: Item; onPreview: (code: string)
   const visible = rows.filter((row) => mode === "all" || (mode === "key" ? row.key_field : matchOf(row) === "different" || matchOf(row) === "missing"));
   const groups = GROUP_ORDER.map((group) => ({ group, rows: visible.filter((row) => row.group === group) })).filter((entry) => entry.rows.length);
   const differing = rows.filter((row) => matchOf(row) === "different").length;
-  const survivor = kindB === "historical" ? item.a.client_code : null;
+  const COLS = "grid grid-cols-2 gap-x-3 sm:grid-cols-[minmax(7rem,11rem)_minmax(0,1fr)_minmax(0,1fr)_4.5rem]";
 
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+    <section aria-label="Comparison">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-task-text">Compare the fields</h3>
         <Segmented label="Fields to compare" onChange={(next) => { rememberView("review-mode", next); setMode(next); }} options={[
           { value: "all", label: "All fields" }, { value: "differences", label: "Differences", count: differing }, { value: "key", label: "Key fields" },
         ]} value={mode} />
-        {kindB === "historical" ? <span className="text-xs text-task-text-muted">Record B is a snapshot from when it was joined; it is no longer an active customer.</span> : null}
       </div>
       {detailError ? <div className="mb-2"><Notice tone="danger">Fuller details could not be read: {detailError}. The fields from the review itself are shown.</Notice></div> : null}
-      <div className="overflow-hidden rounded-xl border border-task-border">
-        <div className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border-b border-task-border bg-task-muted sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_4.5rem] md:top-16">
-          <span className="hidden px-2 py-2 text-xs font-semibold text-task-text-muted sm:block">Field</span>
-          <SideHeader kind="active" label="Record A" onPreview={onPreview} side={item.a} survivor={null} />
-          <SideHeader kind={kindB} label="Record B" onPreview={kindB === "alternate" ? null : onPreview} otherName={item.otherName} side={item.b} survivor={survivor} />
-          <span className="hidden px-2 py-2 text-right text-xs font-semibold text-task-text-muted sm:block">Match</span>
+      {/* overflow-clip, not hidden: the column header can then stay in view as the page scrolls. */}
+      <div className="overflow-clip rounded-xl border border-task-border bg-task-bg">
+        <div className={cn(COLS, "sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 border-b border-task-border bg-task-muted px-3 py-2 text-xs font-semibold text-task-text-muted md:top-16")}>
+          <span className="hidden sm:block">Field</span>
+          <span>Record A</span>
+          <span>Record B</span>
+          <span className="hidden text-right sm:block">Match</span>
         </div>
         {groups.length === 0 ? <EmptyState title={mode === "differences" ? "No differences in these fields." : "No fields to show."} /> : groups.map(({ group, rows: list }) => (
           <section aria-label={group} key={group}>
-            <h3 className="border-b border-task-border bg-task-bg px-2 pt-2 text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">{group}</h3>
+            <h4 className="border-b border-task-border/70 bg-task-muted/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">{group}</h4>
             <dl>
               {list.map((row) => {
                 const match = matchOf(row);
                 return (
-                  <div className={cn("grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 border-b border-task-border/70 bg-task-bg px-2 py-1.5 last:border-b-0 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_4.5rem]", match === "different" && "bg-gold/5")} key={row.key}>
-                    <dt className="col-span-2 text-xs text-task-text-muted sm:col-span-1 sm:text-[13px]">
-                      {row.label}<span className={cn("ml-2 text-[11px] font-semibold sm:hidden", MATCH_CLASS[match])}>{MATCH_TEXT[match]}</span>
+                  <div className={cn(COLS, "items-baseline gap-y-0.5 border-b border-task-border/60 px-3 py-2 last:border-b-0", match === "different" && "bg-gold/5")} key={row.key}>
+                    <dt className="col-span-2 flex items-baseline gap-2 text-xs text-task-text-muted sm:col-span-1 sm:text-[13px]">
+                      {row.label}<span className={cn("text-[11px] font-semibold sm:hidden", MATCH_CLASS[match])}>{MATCH_TEXT[match]}</span>
                     </dt>
                     {[row.a, row.b].map((value, index) => (
                       <dd className="min-w-0 break-words text-sm text-task-text" key={index}>
-                        {value.note ? <span className="text-xs italic text-task-text-muted">{value.note}</span> : value.text ?? <span aria-label="Not recorded" className="text-task-text-muted">—</span>}
+                        {value.note ? <span className="text-xs italic text-task-text-muted">{value.note}</span>
+                          : value.kept === false ? <span aria-label="Not kept for this record" className="text-task-text-muted/70">·</span>
+                          : value.text ?? <span aria-label="Not recorded" className="text-task-text-muted">—</span>}
                       </dd>
                     ))}
                     <dd className={cn("hidden text-right text-xs font-semibold sm:block", MATCH_CLASS[match])}>{MATCH_TEXT[match]}</dd>
@@ -341,8 +368,11 @@ function Comparison({ item, onPreview }: { item: Item; onPreview: (code: string)
           </section>
         ))}
       </div>
-      <p className="mt-1 text-xs text-task-text-muted">Matching values are evidence, not proof that two records are one person.</p>
-    </div>
+      <p className="mt-1.5 text-xs text-task-text-muted">
+        {kindB === "historical" ? "Record B is a snapshot from when it was joined: only the fields kept then are shown (· means not kept). " : kindB === "alternate" ? "Record B is an other name on Record A's number, not a record: · means it has no such field. " : ""}
+        Matching values are evidence, not proof that two records are one person.
+      </p>
+    </section>
   );
 }
 
@@ -355,11 +385,39 @@ function Evidence({ item }: { item: Item }) {
   if (item.tab === "same_name") parts.push(<li key="same">Both records have the same full name and numbers of their own.</li>);
   if (item.note && item.group !== "joined") parts.push(<li key="note">{item.note}</li>);
   return parts.length ? (
-    <section className="mt-3 rounded-xl border border-task-border bg-task-bg px-3 py-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">Evidence</h3>
-      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px] text-task-text">{parts}</ul>
+    <section className="rounded-xl border border-task-border bg-task-muted/40 px-4 py-3">
+      <h3 className="text-sm font-semibold text-task-text">Evidence</h3>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-task-text">{parts}</ul>
     </section>
   ) : null;
+}
+
+/** The two decisions, each with what it does, and Skip. */
+function DecisionPanel({ decisions, busy, onDecide, onSkip, canSkip, rail }: {
+  decisions: ReturnType<typeof decisionsOf>; busy: boolean; onDecide: (same: boolean) => void; onSkip: () => void; canSkip: boolean; rail: boolean;
+}) {
+  return (
+    <section aria-label="Decision" className="rounded-xl border border-task-border bg-task-bg p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-task-text">Your decision</h3>
+        {busy ? <span className="text-xs text-task-text-muted" role="status">Saving…</span> : null}
+      </div>
+      <div className={cn("grid gap-3", !rail && "sm:grid-cols-2")}>
+        <div className="min-w-0">
+          <Button className="w-full" disabled={busy} onClick={() => onDecide(true)}>{decisions.same}</Button>
+          <p className="mt-1.5 text-xs leading-relaxed text-task-text-muted">{decisions.sameMeans}</p>
+        </div>
+        <div className="min-w-0">
+          <Button className="w-full" disabled={busy} onClick={() => onDecide(false)} variant="secondary">{decisions.different}</Button>
+          <p className="mt-1.5 text-xs leading-relaxed text-task-text-muted">{decisions.differentMeans}</p>
+        </div>
+      </div>
+      <div className={cn("mt-3 flex gap-2 border-t border-task-border pt-2", rail ? "flex-col" : "items-center justify-between")}>
+        <span className="text-xs text-task-text-muted">Takes effect at once; no undo here.</span>
+        <Button className={cn("min-h-9 shrink-0 px-3 text-[13px]", rail && "w-full")} disabled={busy || !canSkip} onClick={onSkip} variant="ghost">Skip for now<ChevronRight aria-hidden className="h-4 w-4" /></Button>
+      </div>
+    </section>
+  );
 }
 
 function QueueList({ items, selectedId, onSelect, tab }: { items: readonly Item[]; selectedId: string | null; onSelect: (id: string) => void; tab: ReviewTab }) {
@@ -372,7 +430,7 @@ function QueueList({ items, selectedId, onSelect, tab }: { items: readonly Item[
     <nav aria-label="Review queue">
       {sections.filter((section) => section.list.length).map((section) => (
         <section key={section.title}>
-          <h3 className="sticky top-0 bg-task-muted px-3 py-1.5 text-xs font-semibold text-task-text-muted">{section.title} ({section.list.length})</h3>
+          <h3 className="sticky top-0 z-[1] border-b border-task-border bg-task-muted px-3 py-2 text-xs font-semibold text-task-text-muted">{section.title} ({section.list.length})</h3>
           <ul>
             {section.list.map((item) => {
               if (shown >= limit) return null;
@@ -380,9 +438,9 @@ function QueueList({ items, selectedId, onSelect, tab }: { items: readonly Item[
               const active = item.id === selectedId;
               return (
                 <li key={item.id}>
-                  <button aria-current={active ? "true" : undefined} className={cn("block w-full border-b border-task-border/70 px-3 py-2 text-left", active ? "bg-gold/10" : "hover:bg-task-muted")} onClick={() => onSelect(item.id)} type="button">
+                  <button aria-current={active ? "true" : undefined} className={cn("block w-full border-b border-l-2 border-b-task-border/60 px-3 py-2.5 text-left", active ? "border-l-gold bg-gold/10" : "border-l-transparent hover:bg-task-muted")} onClick={() => onSelect(item.id)} type="button">
                     <span className="block truncate text-[13px] font-semibold text-task-text">{item.a.name ?? "Unnamed"}{item.b ? ` · ${item.b.name ?? "Unnamed"}` : ` · ${item.otherName ?? "Unnamed"}`}</span>
-                    <span className="block truncate text-xs text-task-text-muted">{item.a.client_code}{item.b ? ` · ${item.b.client_code}` : " · other name"}</span>
+                    <span className="block truncate text-xs tabular-nums text-task-text-muted">{item.a.client_code}{item.b ? ` · ${item.b.client_code}` : " · other name"}</span>
                   </button>
                 </li>
               );
@@ -403,17 +461,35 @@ function QueueList({ items, selectedId, onSelect, tab }: { items: readonly Item[
  */
 export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode: string) => void }) {
   const [tab, setTabState] = useState<ReviewTab>(() => recallView<ReviewTab>("review-tab") ?? "possible");
+  const [counts, setCounts] = useState<Partial<Record<ReviewTab, number | undefined>>>({});
   const setTab = (next: ReviewTab) => { rememberView("review-tab", next); setTabState(next); };
   const current = TABS.find((item) => item.key === tab)!;
+  useEffect(() => {
+    // The counts the CRM bar already read (shared, not asked again).
+    let live = true;
+    loadSharedListFilters("all").then((options) => {
+      if (!live) return;
+      const known = (value: number | null | undefined) => typeof value === "number" ? value : undefined;
+      setCounts({ possible: known(options.duplicates_to_review), same_name: known(options.same_name_to_review), shared_phone: known(options.shared_phone_to_review) });
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
   return (
     <section className="w-full">
       <CrmPageHeader meta={current.help} title="Review duplicates" />
-      <div aria-label="Kinds of duplicates" className="scroll-x no-scrollbar mb-3 flex gap-1" role="tablist">
-        {TABS.map((item) => (
-          <button aria-selected={tab === item.key} className={cn("min-h-10 shrink-0 rounded-md px-3 text-[13px] font-semibold", tab === item.key ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
-            {item.label}
-          </button>
-        ))}
+      <div aria-label="Kinds of duplicates" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1" role="tablist">
+        {TABS.map((item) => {
+          const count = counts[item.key];
+          return (
+            <button aria-selected={tab === item.key} className={cn(
+              "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold sm:flex-row sm:gap-2 sm:text-sm",
+              tab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text",
+            )} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+              <span>{item.label}</span>
+              {count !== undefined ? <span className="rounded-full bg-task-muted px-1.5 text-[11px] font-semibold tabular-nums text-task-text-muted">{compactCount(count)}</span> : null}
+            </button>
+          );
+        })}
       </div>
       <Workbench key={tab} onOpenClient={onOpenClient} tab={tab} />
     </section>
@@ -422,12 +498,13 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
 
 function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code: string) => void }) {
   const queue = useReviewQueue(tab);
+  const rail = useMediaQuery("(min-width: 1536px)");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [done, setDone] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [decided, setDecided] = useState(0);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const items = queue.state?.items ?? [];
   const index = items.findIndex((item) => item.id === queue.selectedId);
@@ -458,7 +535,7 @@ function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code:
   };
 
   const total = queue.state?.total ?? 0;
-  const position = item ? `${(index + 1).toLocaleString("en-IN")} of ${items.length.toLocaleString("en-IN")}${total > items.length ? ` loaded (${total.toLocaleString("en-IN")} waiting)` : ""}` : "";
+  const position = item ? `${(index + 1).toLocaleString("en-IN")} of ${items.length.toLocaleString("en-IN")}` : "";
   const queuePanel = queue.state ? (
     <>
       <QueueList items={items} onSelect={select} selectedId={queue.selectedId} tab={tab} />
@@ -468,13 +545,18 @@ function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code:
       ) : null}
     </>
   ) : null;
+  const decisionPanel = item && decisions
+    ? <DecisionPanel busy={busy} canSkip={index < items.length - 1} decisions={decisions} onDecide={(same) => void decide(same)} onSkip={() => step(1)} rail={rail} />
+    : null;
 
   return (
     <>
-      <div className="mb-2 flex min-h-9 flex-wrap items-center gap-2 text-[13px]">
-        {queue.state ? <span className="font-medium text-task-text">{total.toLocaleString("en-IN")} to decide{decided ? `, ${decided} decided now` : ""}</span> : null}
-        {queue.state ? <span className="text-xs text-task-text-muted">Read {new Date(queue.state.loadedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span> : null}
-        <Button className="min-h-8 px-2 text-xs" disabled={queue.loading || busy} onClick={() => void queue.load()} variant="ghost"><RefreshCw aria-hidden className={cn("h-3.5 w-3.5", queue.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
+      <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-xl border border-task-border bg-task-bg px-3 py-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          {queue.state ? <span className="text-sm font-semibold text-task-text">{total.toLocaleString("en-IN")} to decide{decided ? <span className="font-normal text-task-text-muted"> · {decided} decided now</span> : null}</span> : <span className="text-sm text-task-text-muted">Reading the queue…</span>}
+          {queue.state ? <span className="text-xs text-task-text-muted">Read {new Date(queue.state.loadedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span> : null}
+        </div>
+        <Button className="min-h-9 px-3 text-[13px]" disabled={queue.loading || busy} onClick={() => void queue.load()} variant="ghost"><RefreshCw aria-hidden className={cn("h-4 w-4", queue.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
       </div>
       {queue.error ? <div className="mb-3"><ErrorPanel message={queue.error} onRetry={() => void queue.load()} retrying={queue.loading} /></div> : null}
       {done ? <div className="mb-3"><Notice tone="success">{done}</Notice></div> : null}
@@ -483,46 +565,33 @@ function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code:
       {queue.state && items.length === 0 ? <div className="rounded-xl border border-task-border bg-task-bg"><EmptyState title="Nothing to review.">{total > 0 ? "Press Show more or Refresh to read the next ones." : "New possible duplicates appear here as they are found."}</EmptyState>{tab !== "possible" && total > 0 ? <div className="pb-4 text-center"><Button onClick={() => void queue.more()} variant="secondary">Show more</Button></div> : null}</div> : null}
 
       {queue.state && items.length > 0 ? (
-        <div className="grid items-start gap-3 xl:grid-cols-[17rem_minmax(0,1fr)]">
-          <aside className="hidden max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-xl border border-task-border bg-task-bg xl:sticky xl:top-20 xl:block">{queuePanel}</aside>
-          <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <Button aria-label="Previous pair" className="min-h-9 px-2" disabled={index <= 0 || busy} onClick={() => step(-1)} variant="secondary"><ChevronLeft aria-hidden className="h-4 w-4" /></Button>
-              <span aria-live="polite" className="text-[13px] tabular-nums text-task-text">{position}</span>
-              <Button aria-label="Next pair" className="min-h-9 px-2" disabled={index >= items.length - 1 || busy} onClick={() => step(1)} variant="secondary"><ChevronRight aria-hidden className="h-4 w-4" /></Button>
-              <Button className="min-h-9 px-3 xl:hidden" onClick={() => setQueueOpen(true)} variant="ghost"><ListChecks aria-hidden className="h-4 w-4" />Queue</Button>
-            </div>
-            {item && decisions ? (
-              <article aria-label={pairName(item)} className="rounded-xl border border-task-border bg-task-bg p-2 sm:p-3">
-                {item.group === "joined" ? <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Joined automatically</p> : null}
-                <Comparison item={item} key={item.id} onPreview={setPreview} />
-                <Evidence item={item} />
-                <div className="sticky bottom-[calc(4rem_+_env(safe-area-inset-bottom))] z-10 mt-3 rounded-xl border border-task-border bg-task-bg/95 p-2 shadow-card backdrop-blur md:bottom-2">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="min-w-0">
-                      <Button className="w-full" disabled={busy} onClick={() => void decide(false)} variant="secondary">{decisions.different}</Button>
-                      <p className="mt-1 text-xs text-task-text-muted">{decisions.differentMeans}</p>
-                    </div>
-                    <div className="min-w-0">
-                      <Button className="w-full" disabled={busy} onClick={() => void decide(true)}>{decisions.same}</Button>
-                      <p className="mt-1 text-xs text-task-text-muted">{decisions.sameMeans}</p>
-                    </div>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    {busy ? <span className="text-xs text-task-text-muted" role="status">Saving…</span> : <span />}
-                    <Button className="min-h-8 px-2 text-xs" disabled={busy || index >= items.length - 1} onClick={() => step(1)} variant="ghost">Skip for now</Button>
-                  </div>
+        <div className="grid items-start gap-4 xl:grid-cols-[18rem_minmax(0,1fr)] 2xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+          <aside aria-label="Queue" className="hidden max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-task-border bg-task-bg xl:sticky xl:top-20 xl:block">{queuePanel}</aside>
+          {item ? (
+            <article aria-label={pairName(item)} className="min-w-0 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-lg border border-task-border bg-task-bg p-0.5">
+                  <Button aria-label="Previous pair" className="min-h-9 px-2" disabled={index <= 0 || busy} onClick={() => step(-1)} variant="ghost"><ChevronLeft aria-hidden className="h-4 w-4" /></Button>
+                  <span aria-live="polite" className="min-w-16 text-center text-sm tabular-nums text-task-text">{position}</span>
+                  <Button aria-label="Next pair" className="min-h-9 px-2" disabled={index >= items.length - 1 || busy} onClick={() => step(1)} variant="ghost"><ChevronRight aria-hidden className="h-4 w-4" /></Button>
                 </div>
-              </article>
-            ) : null}
-          </div>
+                <Button className="min-h-10 px-3 xl:hidden" onClick={() => setQueueOpen(true)} variant="secondary"><ListChecks aria-hidden className="h-4 w-4" />Queue</Button>
+                {item.group === "joined" ? <Pill className="ml-auto" tone="neutral">Joined automatically</Pill> : null}
+              </div>
+              <PairCards item={item} onPreview={setPreview} />
+              {rail ? null : decisionPanel}
+              <Evidence item={item} />
+              <Comparison item={item} key={item.id} />
+            </article>
+          ) : null}
+          {rail && decisionPanel ? <aside aria-label="Decide" className="sticky top-20">{decisionPanel}</aside> : null}
         </div>
       ) : null}
 
       {queueOpen ? <Drawer onClose={() => setQueueOpen(false)} title="Review queue">{queuePanel}</Drawer> : null}
-      {preview ? <ProfilePreview code={preview} onClose={() => setPreview(null)} onOpenClient={(code) => { setPreview(null); onOpenClient(code); }} /> : null}
+      {preview ? <ProfilePreview code={preview.code} note={preview.note} onClose={() => setPreview(null)} onOpenClient={(code) => { setPreview(null); onOpenClient(code); }} /> : null}
       <Disclosure className="mt-4" title="How these decisions work">
-        <p className="pb-2 text-[13px] text-task-text-muted">
+        <p className="pb-2 text-sm text-task-text-muted">
           Records are joined automatically only when their main names are the same and their numbers appear together on at least 2 sheet rows. A pair decided once is not asked again.
           Merging keeps every number and name; nothing written in the sheets is deleted. A decision takes effect at once; this page has no undo.
         </p>

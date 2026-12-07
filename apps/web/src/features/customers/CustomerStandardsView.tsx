@@ -34,7 +34,7 @@ function fieldProgress(field: CustomerStdField) {
 }
 
 function tabClass(active: boolean): string {
-  return cn("min-h-10 shrink-0 rounded-md px-3 text-[13px] font-semibold", active ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text");
+  return cn("flex min-h-10 min-w-0 items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", active ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text");
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -71,7 +71,7 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
       {!overview && !error ? <div className="overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
 
       {overview ? (
-        <div aria-label="Clean-up workspace" className="scroll-x no-scrollbar mb-3 flex gap-1 border-b border-task-border pb-1" role="tablist">
+        <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1" role="tablist">
           <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
           {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
           <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>

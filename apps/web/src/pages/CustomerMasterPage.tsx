@@ -3,6 +3,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
@@ -69,12 +70,17 @@ export function CustomerMasterPage({ path, navigate }: { path: string; navigate:
   const back = (fallback: string) => goCrmBack(navigate, path, fallback);
   const backLabel = crmReturnFor(path)?.label;
   if (route.view === "client") {
-    return <CustomerProfileView backLabel={backLabel ?? "Client database"} clientCode={route.code} key={route.code} onBack={() => back(CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
+    return <CrmFrame><CustomerProfileView backLabel={backLabel ?? "Client database"} clientCode={route.code} key={route.code} onBack={() => back(CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
   }
   if (route.view === "interaction") {
-    return <CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} />;
+    return <CrmFrame><CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
   }
-  return <CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} />;
+  return <CrmFrame><CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} /></CrmFrame>;
+}
+
+/** Every CRM page: full width up to a comfortable reading limit, centred on very wide screens. */
+function CrmFrame({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-[1680px]">{children}</div>;
 }
 
 function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
@@ -188,6 +194,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   const first = total === 0 ? 0 : page * CUSTOMER_LIST_PAGE_SIZE + 1;
   const last = Math.min(total, (page + 1) * CUSTOMER_LIST_PAGE_SIZE);
   const activeFilters = activeCustomerFilterCount({ ...filters, query: searchText });
+  const wide = useMediaQuery("(min-width: 640px)");
   const today = indiaDay(Date.now());
 
   const franchises = options?.franchises ?? [];
@@ -213,35 +220,42 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         actions={options ? <DataHealth items={options.import} /> : null}
         meta={<>
           {mainTotal !== undefined ? `${mainTotal.toLocaleString("en-IN")} clients and leads` : "Every client and lead"}
-          {options?.with_data_problems ? ` · ${options.with_data_problems.toLocaleString("en-IN")} set aside for data problems (Filters, Data problems)` : ""}
+          {options?.with_data_problems ? ` · ${options.with_data_problems.toLocaleString("en-IN")} set aside for data problems` : ""}
         </>}
         title="Client database"
       />
 
-      <div className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 bg-obsidian/95 px-1 py-2 backdrop-blur md:top-16">
-        <label className="relative block min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-sm">
+      {/* One row on a computer (kept in view while scrolling); three tidy rows on a phone. */}
+      <div className="z-20 mb-3 grid grid-cols-3 gap-2 rounded-xl border border-task-border bg-task-bg/95 p-2 backdrop-blur sm:flex sm:flex-wrap sm:items-center md:sticky md:top-16">
+        <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
             placeholder="Name, phone, MKC, MKF or MKREF" type="search" value={searchText} />
         </label>
-        <Segmented<CustomerSegment | ""> label="Type" onChange={(segment) => change({ segment })} options={[
+        <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
           { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: options?.segments.buyer }, { value: "lead", label: "Leads", count: leadCount },
         ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
-        {franchises.length > 1 ? (
+        {franchises.length > 1 ? wide ? (
           <Segmented<string> label="Franchise" onChange={(franchise) => change({ franchise, city: "", community: "", firstSource: "" })} options={[
             { value: "all", label: "All franchises" }, ...franchises.map((item) => ({ value: item.id, label: item.name })),
           ]} value={activeFranchise ?? "all"} />
+        ) : (
+          <select aria-label="Franchise" className="min-h-10 min-w-0 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text" onChange={(event) => change({ franchise: event.target.value, city: "", community: "", firstSource: "" })} value={activeFranchise ?? "all"}>
+            <option value="all">All franchises</option>
+            {franchises.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
         ) : null}
         <span className="hidden flex-1 lg:block" />
-        <button aria-expanded={filtersOpen} aria-haspopup="dialog" className={cn("inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-semibold",
+        <button aria-expanded={filtersOpen} aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-semibold",
+          franchises.length > 1 ? "" : "col-span-1",
           panelFilters ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} onClick={() => setFiltersOpen(true)} type="button">
-          <SlidersHorizontal aria-hidden className="h-4 w-4" />Filters
+          <SlidersHorizontal aria-hidden className="h-4 w-4 shrink-0" />Filters
           {panelFilters ? <span className="rounded-full bg-gold px-1.5 text-xs text-on-gold">{panelFilters}</span> : null}
         </button>
-        <label className="flex shrink-0 items-center gap-2 text-[13px] text-task-text-muted">
+        <label className={cn("flex min-w-0 items-center gap-2 text-[13px] text-task-text-muted", franchises.length > 1 ? "" : "col-span-2")}>
           <span className="hidden sm:inline">Sort</span>
           {/* The option values are exactly the CustomerListSort keys rendered below. */}
-          <select aria-label="Sort by" className="min-h-10 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
+          <select aria-label="Sort by" className="min-h-10 w-full min-w-0 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text sm:w-auto" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
             {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
           </select>
         </label>

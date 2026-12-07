@@ -372,9 +372,9 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
 
-      <div aria-label="Customer sections" className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-20 -mx-1 mb-3 flex gap-1 overflow-x-auto bg-obsidian/95 px-1 py-1.5 backdrop-blur md:top-16" role="tablist">
+      <div aria-label="Customer sections" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1" role="tablist">
         {tabs.map((item) => (
-          <button aria-controls={`customer-${item.key}`} aria-selected={tab === item.key} className={cn("min-h-10 shrink-0 rounded-md px-4 text-[13px] font-semibold", tab === item.key ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+          <button aria-controls={`customer-${item.key}`} aria-selected={tab === item.key} className={cn("min-h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", tab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
             {item.label}
           </button>
         ))}

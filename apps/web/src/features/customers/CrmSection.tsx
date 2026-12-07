@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CopyCheck, Gem, LayoutDashboard, PhoneOff, ShieldAlert, Sparkles, Store, Table2, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { TabBar } from "@/features/storeIntelligence/ui";
 import { loadCustomerList } from "./api";
 import { loadSharedListFilters } from "./crmSession";
-import { CrmPageHeader, ErrorPanel, KeyFact, Panel } from "./crmUi";
+import { compactCount, CrmPageHeader, ErrorPanel, Panel, SkeletonRows } from "./crmUi";
 import { DataHealth, dataHealthOf } from "./SheetReadProblems";
 import { formatDateTime } from "./format";
 import {
@@ -30,23 +29,45 @@ export function reviewCount(options: CustomerListFilterOptions | null): number {
 }
 
 /**
- * The CRM's one bar (owner brief 2026-12-04): Client database first (where
- * CRM opens), Table view, Clean up data and Review duplicates for people
- * allowed, and Overview last. Every RPC behind these pages checks permission
- * again; this bar only hides what a person cannot open.
+ * The CRM's one bar (owner brief 2026-12-04, order revised 2026-12-07):
+ * Overview first, then the Client database (where the menu opens), Table
+ * view, and Clean up data and Review duplicates for people allowed. The
+ * items share the full width equally, with a short label on a phone. Every
+ * RPC behind these pages checks permission again; this bar only hides what
+ * a person cannot open.
  */
 export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
-  const items: { id: CrmSubsection; label: string; href: string; badge?: number | null }[] = [
-    { id: "list", label: "Client database", href: CUSTOMER_MASTER_PATH },
-    { id: "table", label: "Table view", href: CUSTOMER_TABLE_PATH },
+  const items: { id: CrmSubsection; label: string; short: string; href: string; Icon: LucideIcon; badge?: number | null }[] = [
+    { id: "home", label: "Overview", short: "Overview", href: CRM_HOME_PATH, Icon: LayoutDashboard },
+    { id: "list", label: "Client database", short: "Clients", href: CUSTOMER_MASTER_PATH, Icon: Users },
+    { id: "table", label: "Table view", short: "Table", href: CUSTOMER_TABLE_PATH, Icon: Table2 },
   ];
-  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
-  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview || null });
-  items.push({ id: "home", label: "Overview", href: CRM_HOME_PATH });
+  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", short: "Clean up", href: CUSTOMER_STANDARDS_PATH, Icon: Sparkles });
+  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", short: "Duplicates", href: CUSTOMER_REVIEW_PATH, Icon: CopyCheck, badge: info.toReview || null });
   return (
-    <div className="mb-3 border-b border-task-border">
-      <TabBar current={current} items={items} label="CRM" onSelect={(id) => navigate(items.find((item) => item.id === id)?.href ?? CUSTOMER_MASTER_PATH)} />
-    </div>
+    <nav aria-label="CRM" className="mb-5">
+      <ul className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1">
+        {items.map(({ id, label, short, href, Icon, badge }) => {
+          const active = id === current;
+          return (
+            <li className="min-w-0" key={id}>
+              <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : label} className={cn(
+                "relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3",
+                active ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text",
+              )} href={href} onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                if (!active) navigate(href);
+              }}>
+                <Icon aria-hidden className={cn("h-5 w-5 shrink-0 sm:h-[18px] sm:w-[18px]", active && "text-gold-secondary")} />
+                <span className="max-w-full truncate text-[11px] font-semibold sm:text-sm"><span className="lg:hidden">{short}</span><span className="hidden lg:inline">{label}</span></span>
+                {badge ? <span className="absolute right-1 top-1 rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-on-gold sm:static sm:text-[11px]">{compactCount(badge)}</span> : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -63,17 +84,53 @@ export function useCrmSectionInfo(): CrmSectionInfo {
 }
 
 const count = (value: number | null | undefined) => (value ?? 0).toLocaleString("en-IN");
+const percent = (part: number, whole: number) => whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0;
 
-/** A row that opens a filtered list or another CRM page. */
-function DrillRow({ label, value, note, onOpen }: { label: string; value?: ReactNode; note?: string; onOpen: () => void }) {
+/** A headline number that opens the list behind it. */
+function StatTile({ label, value, caption, Icon, tone, onOpen }: {
+  label: string; value: ReactNode; caption?: string | undefined; Icon: LucideIcon; tone?: "danger" | undefined; onOpen: () => void;
+}) {
   return (
-    <li className="border-b border-task-border last:border-b-0">
-      <button className="flex min-h-11 w-full items-center gap-3 py-2 text-left hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-task-text">{label}</span>
-          {note ? <span className="block truncate text-xs text-task-text-muted">{note}</span> : null}
+    <button className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-task-border bg-task-bg p-4 text-left shadow-card transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-5" onClick={onOpen} type="button">
+      <span className="flex items-center justify-between gap-2">
+        <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-danger/10 text-danger" : "bg-gold/15 text-gold-secondary")}><Icon aria-hidden className="h-5 w-5" /></span>
+        <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+      </span>
+      <span className="min-w-0">
+        <span className={cn("block truncate text-2xl font-semibold tabular-nums leading-tight sm:text-3xl", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span>
+        <span className="mt-0.5 block truncate text-sm font-medium text-task-text">{label}</span>
+        {caption ? <span className="block truncate text-xs text-task-text-muted">{caption}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+/** A labelled value with a bar for its size against the largest in its group. */
+function BarRow({ label, value, max, onOpen }: { label: string; value: number; max: number; onOpen: () => void }) {
+  const width = max > 0 ? Math.max(2, (value / max) * 100) : 0;
+  return (
+    <li>
+      <button className="group block w-full rounded-lg px-2 py-2 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} title={`${label}: ${count(value)}`} type="button">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate text-sm font-medium text-task-text">{label}</span>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-task-text">{count(value)}</span>
         </span>
-        {value !== undefined ? <span className="shrink-0 text-sm font-semibold tabular-nums text-task-text">{value}</span> : null}
+        <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-task-muted">
+          <span className="block h-full rounded-full bg-gold" style={{ width: `${width}%` }} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** A thing to act on: icon, label, its count, and where it leads. */
+function ActionRow({ label, value, Icon, onOpen, tone }: { label: string; value?: ReactNode; Icon: LucideIcon; onOpen: () => void; tone?: "danger" | undefined }) {
+  return (
+    <li>
+      <button className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone === "danger" ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-task-text">{label}</span>
+        {value !== undefined ? <span className={cn("shrink-0 text-sm font-semibold tabular-nums", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span> : null}
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-task-text-muted" />
       </button>
     </li>
@@ -81,9 +138,9 @@ function DrillRow({ label, value, note, onOpen }: { label: string; value?: React
 }
 
 /**
- * /crm, the Overview: what needs attention and how the data stands, from the
- * counts the section already reads plus one count of follow-ups due. Every
- * row opens the Client database with exactly that filter.
+ * /crm, the Overview: the numbers that matter at a glance, each opening the
+ * Client database with exactly that filter, from the counts the section
+ * already reads plus one count of follow-ups due.
  */
 export function CrmHomeView({ info, onOpenList, navigate }: {
   info: CrmSectionInfo; onOpenList: (filters: Partial<CustomerListFilters>) => void; navigate: (to: string) => void;
@@ -105,93 +162,104 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
   const leads = (options?.segments.lead ?? 0) + (options?.segments["non-buyer"] ?? 0);
   const people = options ? options.total - setAside : null;
   const health = options ? dataHealthOf(options.import) : null;
-  const clientShare = clients + leads > 0 ? Math.round((clients / (clients + leads)) * 1000) / 10 : 0;
-  const reviews: { key: string; label: string; value: number | null | undefined }[] = [
+  const clientShare = percent(clients, clients + leads);
+  const reviews = [
     { key: "possible", label: "Possibly same person", value: options?.duplicates_to_review },
     { key: "same_name", label: "Same name, different numbers", value: options?.same_name_to_review },
     { key: "shared_phone", label: "One number, different names", value: options?.shared_phone_to_review },
-  ];
+  ].filter((item): item is { key: string; label: string; value: number } => typeof item.value === "number");
+  const problems = options ? CUSTOMER_DATA_PROBLEMS.map((key) => ({ key, label: CUSTOMER_DATA_PROBLEM_LABELS[key], value: options.data_problems?.[key] ?? 0 })).filter((item) => item.value > 0).sort((a, b) => b.value - a.value) : [];
   const franchises = options?.franchises ?? [];
-  const pending = <span className="text-task-text-muted">…</span>;
+  const pending = <span className="inline-block h-7 w-20 animate-pulse rounded bg-task-muted align-middle motion-reduce:animate-none" />;
 
   return (
     <section className="w-full">
       <CrmPageHeader actions={options ? <DataHealth items={options.import} /> : null} meta={
-        options ? <>{count(people)} people in the database{health?.lastRead ? ` · sheets last read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
+        options ? <>{count(people)} people{health?.lastRead ? ` · sheets read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
       } title="CRM overview" />
 
-      <dl className="mb-3 grid grid-cols-2 overflow-hidden rounded-xl border border-task-border bg-task-bg sm:grid-cols-3 lg:grid-cols-5 [&>div]:border-task-border sm:[&>div:not(:first-child)]:border-l">
-        <KeyFact hint="Clients and leads" label="People" value={options ? count(people) : pending} />
-        <KeyFact hint="Bought (billing data)" label="Clients" value={options ? count(clients) : pending} />
-        <KeyFact hint="Not bought yet" label="Leads" value={options ? count(leads) : pending} />
-        <KeyFact hint="Today or overdue" label="Follow-ups due" tone={followUps ? "danger" : undefined} value={followUps === null ? (error ? "Unavailable" : pending) : count(followUps)} />
-        <KeyFact hint="Data problems" label="Set aside" value={options ? count(setAside) : pending} />
-      </dl>
-      {error ? <div className="mb-3"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />
+        <StatTile Icon={Gem} caption={options ? `${clientShare.toLocaleString("en-IN")}% have bought` : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
+        <StatTile Icon={UserPlus} caption="Not bought yet" label="Leads" onOpen={() => onOpenList({ segment: "lead" })} value={options ? count(leads) : pending} />
+        <StatTile Icon={CalendarClock} caption="Today or overdue" label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined}
+          value={followUps === null ? (error ? "—" : pending) : count(followUps)} />
+      </div>
+      {error ? <div className="mb-4"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel bodyClassName="flex flex-col justify-center" title="Clients and leads">
+          {options ? (
+            <div className="py-2">
+              <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+                <span className="block h-full rounded-l-full bg-gold" style={{ width: `${clientShare}%` }} />
+                <span className="block h-full flex-1 rounded-r-full bg-task-text-muted/30" />
+              </div>
+              <ul className="mt-4 grid grid-cols-2 gap-3">
+                <li><button className="w-full rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ segment: "buyer" })} type="button">
+                  <span className="flex items-center gap-2 text-sm text-task-text-muted"><span aria-hidden className="size-2.5 rounded-full bg-gold" />Clients</span>
+                  <span className="mt-1 block text-xl font-semibold tabular-nums text-task-text">{clientShare.toLocaleString("en-IN")}%</span>
+                  <span className="block text-xs tabular-nums text-task-text-muted">{count(clients)}</span>
+                </button></li>
+                <li><button className="w-full rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ segment: "lead" })} type="button">
+                  <span className="flex items-center gap-2 text-sm text-task-text-muted"><span aria-hidden className="size-2.5 rounded-full bg-task-text-muted/30" />Leads</span>
+                  <span className="mt-1 block text-xl font-semibold tabular-nums text-task-text">{(Math.round((100 - clientShare) * 10) / 10).toLocaleString("en-IN")}%</span>
+                  <span className="block text-xs tabular-nums text-task-text-muted">{count(leads)}</span>
+                </button></li>
+              </ul>
+            </div>
+          ) : <SkeletonRows label="Loading" rows={3} />}
+        </Panel>
+
         <Panel title="Needs attention">
-          <ul>
-            <DrillRow label="Follow-ups due" note="Due today or overdue" onOpen={() => onOpenList({ followUpDue: true })} value={followUps === null ? undefined : count(followUps)} />
-            <DrillRow label="No contact in 90 days" note="Nobody has reached them lately" onOpen={() => onOpenList({ contact: "not_90" })} />
-            <DrillRow label="Not spoken to yet" note="Leads no one has reached" onOpen={() => onOpenList({ lifecycleStage: "lead" })} />
-            {info.canReview ? <DrillRow label="Duplicates to review" onOpen={() => navigate(CUSTOMER_REVIEW_PATH)} value={count(info.toReview)} /> : null}
-            {info.canClean ? <DrillRow label="Clean up data" note="Spellings and values to standardize" onOpen={() => navigate(CUSTOMER_STANDARDS_PATH)} /> : null}
+          <ul className="-mx-2">
+            <ActionRow Icon={CalendarClock} label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined} value={followUps === null ? undefined : count(followUps)} />
+            <ActionRow Icon={PhoneOff} label="No contact in 90 days" onOpen={() => onOpenList({ contact: "not_90" })} />
+            <ActionRow Icon={UserPlus} label="Not spoken to yet" onOpen={() => onOpenList({ lifecycleStage: "lead" })} />
+            <ActionRow Icon={ShieldAlert} label="Set aside (data problems)" onOpen={() => onOpenList({ dataProblem: "any" })} value={options ? count(setAside) : undefined} />
+            {info.canClean ? <ActionRow Icon={Sparkles} label="Clean up data" onOpen={() => navigate(CUSTOMER_STANDARDS_PATH)} /> : null}
           </ul>
         </Panel>
 
-        <Panel title="Clients and leads">
-          {options ? (
-            <div className="py-2">
-              <div aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-task-muted">
-                <span className="block h-full bg-success" style={{ width: `${clientShare}%` }} />
-                <span className="block h-full flex-1 bg-gold/60" />
-              </div>
-              <ul className="mt-2">
-                <DrillRow label="Clients" note={`${clientShare.toLocaleString("en-IN")}% of the main list`} onOpen={() => onOpenList({ segment: "buyer" })} value={count(clients)} />
-                <DrillRow label="Leads" note={`${(Math.round((100 - clientShare) * 10) / 10).toLocaleString("en-IN")}% of the main list`} onOpen={() => onOpenList({ segment: "lead" })} value={count(leads)} />
-                <DrillRow label="Everyone" onOpen={() => onOpenList({})} value={count(people)} />
-              </ul>
-            </div>
-          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
-        </Panel>
-
-        <Panel title="Duplicate reviews">
+        <Panel action={info.canReview ? <button className="text-sm font-semibold text-gold-secondary hover:underline" onClick={() => navigate(CUSTOMER_REVIEW_PATH)} type="button">Open</button> : undefined} count={info.canReview ? compactCount(info.toReview) : undefined} title="Duplicates to review">
           {info.canReview ? (
-            <ul>{reviews.map((item) => (
-              <DrillRow key={item.key} label={item.label} onOpen={() => navigate(CUSTOMER_REVIEW_PATH)} value={typeof item.value === "number" ? count(item.value) : "–"} />
-            ))}</ul>
-          ) : <p className="py-3 text-sm text-task-text-muted">{options ? "Reviewing duplicates needs the permission Review duplicate customers." : "Loading…"}</p>}
+            <ul className="-mx-2">{reviews.map((item) => <BarRow key={item.key} label={item.label} max={Math.max(...reviews.map((row) => row.value))} onOpen={() => navigate(CUSTOMER_REVIEW_PATH)} value={item.value} />)}</ul>
+          ) : <p className="py-3 text-sm text-task-text-muted">{options ? "Needs the permission Review duplicate customers." : "Loading…"}</p>}
         </Panel>
 
-        <Panel className="lg:col-span-2" title="Data quality">
-          {options ? (
-            <ul className="grid gap-x-6 sm:grid-cols-2">
-              <DrillRow label="All data problems" note="Set aside from the main list" onOpen={() => onOpenList({ dataProblem: "any" })} value={count(setAside)} />
-              {CUSTOMER_DATA_PROBLEMS.filter((key) => (options.data_problems?.[key] ?? 0) > 0).map((key) => (
-                <DrillRow key={key} label={CUSTOMER_DATA_PROBLEM_LABELS[key]} onOpen={() => onOpenList({ dataProblem: key })} value={count(options.data_problems?.[key])} />
-              ))}
-            </ul>
-          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
+        <Panel className="lg:col-span-2" count={options ? count(setAside) : undefined} title="Data problems">
+          {options ? problems.length ? (
+            <ul className="-mx-2 grid gap-x-6 sm:grid-cols-2">{problems.map((item) => <BarRow key={item.key} label={item.label} max={problems[0]!.value} onOpen={() => onOpenList({ dataProblem: item.key })} value={item.value} />)}</ul>
+          ) : <p className="py-3 text-sm text-task-text-muted">No data problems.</p> : <SkeletonRows label="Loading" rows={3} />}
         </Panel>
 
-        <Panel title="Data sources">
+        <Panel title="Sheets">
           {health ? (
-            <div className="py-2 text-sm">
-              <p className={cn("font-semibold", health.attention ? "text-danger" : health.known ? "text-success" : "text-task-text-muted")}>{health.summary}</p>
-              <p className="mt-1 text-xs text-task-text-muted">
-                {health.total} sheet{health.total === 1 ? "" : "s"} read
-                {health.lastOk ? ` · last good read ${formatDateTime(health.lastOk)}` : ""}
-              </p>
-              {health.attention ? <div className="mt-2"><DataHealth items={options?.import ?? []} /></div> : null}
+            <div className="flex items-start gap-3 py-2">
+              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", health.attention ? "bg-danger/10 text-danger" : "bg-success/10 text-success")}>
+                {health.attention ? <AlertTriangle aria-hidden className="h-5 w-5" /> : <CheckCircle2 aria-hidden className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold text-task-text">{health.summary}</p>
+                <p className="mt-0.5 text-xs text-task-text-muted">{health.total} sheet{health.total === 1 ? "" : "s"}{health.lastOk ? ` · last good read ${formatDateTime(health.lastOk)}` : ""}</p>
+                {health.attention ? <div className="mt-2"><DataHealth items={options?.import ?? []} /></div> : null}
+              </div>
             </div>
-          ) : <p className="py-3 text-sm text-task-text-muted">Loading…</p>}
+          ) : <SkeletonRows label="Loading" rows={2} />}
         </Panel>
 
         {franchises.length > 1 ? (
           <Panel className="lg:col-span-3" title="Franchises">
-            <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-              {franchises.map((item) => <DrillRow key={item.id} label={item.name} note="Open this franchise's clients and leads" onOpen={() => onOpenList({ franchise: item.id })} />)}
+            <ul className="grid gap-3 py-1 sm:grid-cols-2 lg:grid-cols-4">
+              {franchises.map((item) => (
+                <li key={item.id}>
+                  <button className="flex w-full items-center gap-3 rounded-xl border border-task-border p-3 text-left hover:border-gold/60" onClick={() => onOpenList({ franchise: item.id })} type="button">
+                    <span className="grid size-9 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-task-text">{item.name}</span>
+                    <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted" />
+                  </button>
+                </li>
+              ))}
             </ul>
           </Panel>
         ) : null}

@@ -161,8 +161,9 @@ it("opens the CRM overview at /crm, with the section bar, and a row opens the Cl
   render(<RoutedPage navigate={navigate} path="/crm" />);
   expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "CRM" });
-  // Client database first, Overview last; nothing a person may not open.
-  expect([...bar.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Client database", "Table view", "Overview"]);
+  // Overview first, then the Client database; nothing a person may not open.
+  expect([...bar.querySelectorAll("a")].map((link) => link.getAttribute("aria-label"))).toEqual(["Overview", "Client database", "Table view"]);
+  expect(bar.querySelector('[aria-current="page"]')?.getAttribute("aria-label")).toBe("Overview");
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
   fireEvent.click(await screen.findByRole("button", { name: /^Follow-ups due/ }));
   expect(navigate).toHaveBeenLastCalledWith("/crm/master");
