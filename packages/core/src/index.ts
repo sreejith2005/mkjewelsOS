@@ -127,8 +127,8 @@ export * from "./forms";
 export * from "./fms";
 export * from "./notifications";
 export * from "./crmEmbed";
-export * from "./crmForms";
-export * from "./crmWalkinFormCopy";
+// CRM form linking (crmForms, crmWalkinFormCopy) is imported from "@jewelos/core/crmForms",
+// so only the CRM pages carry it, not the startup bundle.
 export * from "./analytics";
 export * from "./reports";
 export * from "./settings";

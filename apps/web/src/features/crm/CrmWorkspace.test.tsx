@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  access: { permissions: {} as Record<string, boolean> },
+  workspace: vi.fn(), dashboard: vi.fn(), drill: vi.fn(), register: vi.fn(), queue: vi.fn(),
+}));
+vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
+vi.mock("@/features/crm/api", () => ({
+  CRM_PAGE_SIZE: 50,
+  loadCrmWorkspace: mocks.workspace, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
+  registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue,
+  requestKey: (() => { let n = 0; return () => `key-${++n}`; })(),
+}));
+
+import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
+import { resetCrmWorkspaceCache } from "./CrmShared";
+
+const BANDRA = "11111111-1111-4111-8111-111111111111";
+const info = {
+  today: "2026-12-07", home_branch_id: BANDRA, not_bought_from: "2026-09-09",
+  register_branches: [{ id: BANDRA, name: "Bandra" }], branches: [{ id: BANDRA, name: "Bandra" }], staff: [],
+  walkin_form: { purpose: "walkin", configured: false },
+};
+const entry = {
+  id: "22222222-2222-4222-8222-222222222222", token: "BAN-001", branch_id: BANDRA, branch: "Bandra", business_day: "2026-12-07",
+  client_name: "Asha", phone: "919820012345", client_code: null, is_existing_client: false, assigned_user_id: "u1", assigned_name: "Riya",
+  status: "pending", registered_at: "2026-12-07T05:00:00Z", registered_by: null, has_draft: false, draft_version: 0, draft_saved_at: null,
+  completed_at: null, interaction_code: null, cancel_reason: null, origin_interaction_code: null,
+};
+const dashboard = {
+  period: { from: "2026-12-07", to: "2026-12-07", today: "2026-12-07" },
+  totals: { walkins: 5, bought: 3, not_bought: 2, unique_clients: 4, new_clients: 1, repeat_clients: 3 },
+  branches: [], crms: [], salespeople: [], trend: { by: "day", rows: [] }, recent: [], lifecycle: null, options: { branches: [] },
+};
+
+const navigate = vi.fn();
+beforeEach(() => {
+  resetCrmWorkspaceCache();
+  mocks.access.permissions = { "crm.view": true, "crm.walkin": true };
+  mocks.workspace.mockResolvedValue(info);
+  mocks.dashboard.mockResolvedValue(dashboard);
+  mocks.drill.mockResolvedValue({ total: 0, rows: [] });
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("shows only the CRM sections the person may open", async () => {
+  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  const bar = screen.getByRole("navigation", { name: "CRM sections" });
+  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Client walk-in", "Purchase shifted", "Not bought", "Client database"]);
+  expect(await screen.findByRole("heading", { name: "CRM dashboard" })).toBeTruthy();
+});
+
+it("refuses a section opened by address without its permission", async () => {
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/offer-gifts" search="" />);
+  expect(await screen.findByText("You cannot open this CRM section")).toBeTruthy();
+});
+
+it("opens the visits behind a dashboard figure with the same filters", async () => {
+  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Bought: 3. Show the list" }));
+  await waitFor(() => expect(mocks.drill).toHaveBeenCalledWith({ period: "today" }, "bought", 0));
+  expect(mocks.dashboard).toHaveBeenCalledWith({ period: "today" });
+});
+
+it("asks before registering a number already registered today, and resends a failed request with the same key", async () => {
+  mocks.register
+    .mockRejectedValueOnce(new Error("Network down"))
+    .mockResolvedValueOnce({ result: "needs_confirmation", confirmation_key: "confirm-1", entries: [{ id: "x", token: "BAN-000", branch: "Bandra", client_name: "Asha", assigned_name: null, status: "pending", registered_at: "2026-12-07T04:00:00Z" }] })
+    .mockResolvedValueOnce({ result: "registered", repeated_request: false, entry });
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/walk-in" search="" />);
+  fireEvent.change(await screen.findByLabelText("Client name"), { target: { value: "Asha" } });
+  fireEvent.change(screen.getByLabelText("Mobile"), { target: { value: "98200 12345" } });
+  fireEvent.click(screen.getByRole("button", { name: "Register walk-in" }));
+  expect(await screen.findByText("Network down")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Register walk-in" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Register a separate visit" }));
+  expect(await screen.findByText("BAN-001")).toBeTruthy();
+  const [first, retry, confirmed] = mocks.register.mock.calls.map((call) => call[0]);
+  expect(retry.idempotency_key).toBe(first.idempotency_key);
+  expect(retry.confirmation_key).toBeNull();
+  expect(confirmed).toEqual(expect.objectContaining({ confirmation_key: "confirm-1", branch_id: BANDRA, client_name: "Asha", phone: "98200 12345" }));
+  expect(confirmed.idempotency_key).not.toBe(first.idempotency_key);
+  expect(screen.getByText(/Given to Riya/)).toBeTruthy();
+});
+
+it("prefills a Purchase Shifted walk-in from the address", async () => {
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/walk-in" search={`?name=Leena&phone=9820099999&branch=${BANDRA}&origin=33333333-3333-4333-8333-333333333333`} />);
+  expect(((await screen.findByLabelText("Client name")) as HTMLInputElement).value).toBe("Leena");
+  expect((screen.getByLabelText("Mobile") as HTMLInputElement).value).toBe("9820099999");
+  expect(screen.getByText("This visit is linked to the earlier Purchase Shifted visit.")).toBeTruthy();
+});

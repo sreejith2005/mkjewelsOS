@@ -8,7 +8,7 @@ import { compactCount, CrmPageHeader, ErrorPanel, Panel, SkeletonRows } from "./
 import { DataHealth, dataHealthOf } from "./SheetReadProblems";
 import { formatDateTime } from "./format";
 import {
-  CRM_HOME_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH,
+  CRM_OVERVIEW_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH,
   EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
 } from "@jewelos/core";
 
@@ -38,7 +38,7 @@ export function reviewCount(options: CustomerListFilterOptions | null): number {
  */
 export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
   const items: { id: CrmSubsection; label: string; short: string; href: string; Icon: LucideIcon; badge?: number | null }[] = [
-    { id: "home", label: "Overview", short: "Overview", href: CRM_HOME_PATH, Icon: LayoutDashboard },
+    { id: "home", label: "Overview", short: "Overview", href: CRM_OVERVIEW_PATH, Icon: LayoutDashboard },
     { id: "list", label: "Client database", short: "Clients", href: CUSTOMER_MASTER_PATH, Icon: Users },
     { id: "table", label: "Table view", short: "Table", href: CUSTOMER_TABLE_PATH, Icon: Table2 },
   ];

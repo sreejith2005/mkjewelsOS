@@ -156,9 +156,9 @@ it("shows a failed list load with a retry", async () => {
   expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
 });
 
-it("opens the CRM overview at /crm, with the section bar, and a row opens the Client database filtered", async () => {
+it("opens the CRM overview at /crm/master/overview, with the section bar, and a row opens the Client database filtered", async () => {
   mocks.list.mockResolvedValue(pageOf([], 7));
-  render(<RoutedPage navigate={navigate} path="/crm" />);
+  render(<RoutedPage navigate={navigate} path="/crm/master/overview" />);
   expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "CRM" });
   // Overview first, then the Client database; nothing a person may not open.
