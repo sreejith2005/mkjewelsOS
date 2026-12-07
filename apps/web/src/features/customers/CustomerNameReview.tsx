@@ -70,7 +70,7 @@ function NameRow({ item, busy, onDecide, onOpenClient }: {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.suggestion ?? item.name);
   return (
-    <li className="rounded-xl border border-task-border bg-task-bg p-3">
+    <li className="border-b border-task-border py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold text-task-text">{item.name}</span>
         <span className="text-sm text-task-text-muted">{NAME_REASON_TEXT[item.reason]}</span>

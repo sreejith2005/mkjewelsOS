@@ -34,7 +34,7 @@ function fieldProgress(field: CustomerStdField) {
 }
 
 function tabClass(active: boolean): string {
-  return cn("flex min-h-10 min-w-0 items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", active ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text");
+  return cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", active ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text");
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -68,10 +68,10 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
     <section className="w-full">
       <CrmPageHeader meta="1 Rules fix what they can · 2 The AI tries what is left, only when you start it · 3 You decide the rest. Nothing written is ever deleted." title="Clean up customer data" />
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => { setError(null); reload(); }} /></div> : null}
-      {!overview && !error ? <div className="overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
+      {!overview && !error ? <div><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
 
       {overview ? (
-        <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1" role="tablist">
+        <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col border-b border-task-border" role="tablist">
           <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
           {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
           <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>
@@ -140,7 +140,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
       try { await setCustomerStdPolicy(field.key, "reference", multi); onChanged(); } catch (reason) { setFailure(errorMessage(reason)); } finally { setBusy(false); }
     };
     return (
-      <div className="rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+      <div className="border-b border-task-border py-4">
         <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
         <p className="mt-1 text-sm text-task-text">
           {field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers. They are shown exactly as written.
@@ -161,7 +161,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
   const afterAi = () => { setRound((value) => value + 1); onChanged(); };
   return (
     <div>
-      <div className="mb-3 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+      <div className="mb-3 border-b border-task-border py-4">
         <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
         {field.meaning ? <p className="text-sm text-task-text-muted">{field.meaning}</p> : null}
         <p className="mt-2 text-sm text-task-text">
@@ -189,7 +189,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="mt-3 rounded-2xl border border-task-border bg-task-bg">
+    <div className="mt-3 border-t border-task-border">
       <button aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-semibold text-task-text" onClick={() => setOpen(!open)} type="button">
         {open ? <ChevronDown aria-hidden className="h-4 w-4" /> : <ChevronRight aria-hidden className="h-4 w-4" />}{title}
       </button>
@@ -271,7 +271,7 @@ function Spelling({ field, item, allowed, canCreate, onDecide }: {
     ? `${option.label}${option.kind === "locality" && option.parent ? ` (area of ${option.parent})` : option.parent ? `, ${option.parent}` : ""}`
     : option.label;
   return (
-    <article aria-label={item.examples[0] ?? item.input_key} className="mb-3 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+    <article aria-label={item.examples[0] ?? item.input_key} className="mb-3 border-b border-task-border py-4">
       <p className="text-lg font-semibold text-task-text">{item.examples.map((example) => `"${example}"`).join("  ·  ") || item.input_key}</p>
       <p className="text-sm text-task-text-muted">
         {item.customers.toLocaleString("en-IN")} customers{item.sources.length ? ` · written in ${item.sources.join(", ")}` : ""}

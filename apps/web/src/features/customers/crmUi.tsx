@@ -62,15 +62,16 @@ export function Panel({ title, count, action, children, className, bodyClassName
   title: ReactNode; count?: number | string | undefined; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string;
 }) {
   return (
-    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("flex min-w-0 flex-col rounded-xl border border-task-border bg-task-bg", className)} id={id}>
-      <header className="flex min-h-12 items-center gap-2 border-b border-task-border px-4">
+    // Flat, not a card: a title over a rule, and the content using the full width under it.
+    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("flex min-w-0 flex-col", className)} id={id}>
+      <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border">
         <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-task-text" id={id ? `${id}-title` : undefined}>
           <span className="truncate">{title}</span>
           {count !== undefined ? <span className="rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}
         </h2>
         {action}
       </header>
-      <div className={cn("flex-1 px-4 py-2", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1 py-2", bodyClassName)}>{children}</div>
     </section>
   );
 }

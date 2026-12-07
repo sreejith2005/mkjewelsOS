@@ -67,8 +67,8 @@ export function InfoCard({ title, count, children, collapsible = false, defaultO
   const bodyId = useId();
   const heading = <>{title}{count !== undefined ? <span className="ml-2 rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}</>;
   return (
-    <section className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg", className)}>
-      <header className="flex min-h-10 items-center gap-2 border-b border-task-border px-3">
+    <section className={cn("min-w-0", className)}>
+      <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border">
         {collapsible ? (
           <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-10 flex-1 items-center justify-between gap-2 text-left text-sm font-semibold text-task-text" onClick={() => setOpen((value) => !value)} type="button">
             <span>{heading}</span>

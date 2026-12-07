@@ -45,15 +45,15 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
   if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", short: "Clean up", href: CUSTOMER_STANDARDS_PATH, Icon: Sparkles });
   if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", short: "Duplicates", href: CUSTOMER_REVIEW_PATH, Icon: CopyCheck, badge: info.toReview || null });
   return (
-    <nav aria-label="CRM" className="mb-5">
-      <ul className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1">
+    <nav aria-label="CRM" className="-mx-4 mb-5 border-b border-task-border px-4 sm:-mx-6 sm:px-6">
+      <ul className="grid auto-cols-fr grid-flow-col">
         {items.map(({ id, label, short, href, Icon, badge }) => {
           const active = id === current;
           return (
             <li className="min-w-0" key={id}>
               <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : label} className={cn(
-                "relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3",
-                active ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text",
+                "relative -mb-px flex min-h-14 w-full flex-col items-center justify-center gap-0.5 border-b-2 px-1 py-1.5 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none sm:min-h-12 sm:flex-row sm:gap-2 sm:px-3",
+                active ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:border-task-border hover:text-task-text",
               )} href={href} onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 event.preventDefault();
@@ -91,7 +91,7 @@ function StatTile({ label, value, caption, Icon, tone, onOpen }: {
   label: string; value: ReactNode; caption?: string | undefined; Icon: LucideIcon; tone?: "danger" | undefined; onOpen: () => void;
 }) {
   return (
-    <button className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-task-border bg-task-bg p-4 text-left shadow-card transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-5" onClick={onOpen} type="button">
+    <button className="group flex min-w-0 flex-col gap-3 p-4 text-left transition-colors hover:bg-task-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-5" onClick={onOpen} type="button">
       <span className="flex items-center justify-between gap-2">
         <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-danger/10 text-danger" : "bg-gold/15 text-gold-secondary")}><Icon aria-hidden className="h-5 w-5" /></span>
         <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
@@ -178,7 +178,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
         options ? <>{count(people)} people{health?.lastRead ? ` · sheets read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
       } title="CRM overview" />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="mb-6 grid grid-cols-2 divide-task-border border-y border-task-border max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*:nth-child(odd)]:border-r lg:grid-cols-4 lg:divide-x">
         <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />
         <StatTile Icon={Gem} caption={options ? `${clientShare.toLocaleString("en-IN")}% have bought` : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
         <StatTile Icon={UserPlus} caption="Not bought yet" label="Leads" onOpen={() => onOpenList({ segment: "lead" })} value={options ? count(leads) : pending} />
@@ -187,8 +187,8 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
       </div>
       {error ? <div className="mb-4"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel bodyClassName="flex flex-col justify-center" title="Clients and leads">
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-3">
+        <Panel title="Clients and leads">
           {options ? (
             <div className="py-2">
               <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-full">
@@ -253,7 +253,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
             <ul className="grid gap-3 py-1 sm:grid-cols-2 lg:grid-cols-4">
               {franchises.map((item) => (
                 <li key={item.id}>
-                  <button className="flex w-full items-center gap-3 rounded-xl border border-task-border p-3 text-left hover:border-gold/60" onClick={() => onOpenList({ franchise: item.id })} type="button">
+                  <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ franchise: item.id })} type="button">
                     <span className="grid size-9 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-task-text">{item.name}</span>
                     <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted" />

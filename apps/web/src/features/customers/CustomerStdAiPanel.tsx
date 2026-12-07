@@ -144,7 +144,7 @@ export function CustomerStdAiPanel({ field, can, onChanged, editor }: {
   });
 
   return (
-    <section aria-label={`Clean up ${field.label} with AI`} className="mb-3 rounded-2xl border border-gold/50 bg-gold/5 p-4">
+    <section aria-label={`Clean up ${field.label} with AI`} className="mb-3 border-l-4 border-gold bg-gold/5 px-4 py-3">
       <h3 className="flex items-center gap-2 text-[15px] font-semibold text-task-text"><Sparkles aria-hidden className="h-4 w-4 text-gold" />{field.label}: what the AI did</h3>
       <p className="text-sm text-task-text-muted">
         {progress
@@ -185,7 +185,7 @@ function Suggestion({ item, ownField, canApprove, busy, onReview, onEdit, editor
   const [editing, setEditing] = useState(false);
   const percent = Math.round(item.confidence * 100);
   return (
-    <li className="rounded-xl border border-task-border bg-task-bg p-3">
+    <li className="border-b border-task-border py-3">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-semibold text-task-text">

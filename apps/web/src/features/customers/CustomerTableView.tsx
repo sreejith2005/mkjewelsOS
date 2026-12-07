@@ -118,7 +118,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
     <section className="w-full">
       <CrmPageHeader meta="Any fields as columns, any filters. Customers with data problems stay out unless you include them or filter on Data problems." title="Customer table" />
 
-      <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-task-border bg-task-bg p-2 sm:flex sm:flex-wrap sm:items-center">
+      <div className="mb-3 grid grid-cols-2 gap-2 border-b border-task-border pb-3 sm:flex sm:flex-wrap sm:items-center">
         <label className="relative col-span-2 min-w-0 sm:min-w-[14rem] sm:max-w-sm sm:flex-1">
           <span className="sr-only">Search customers</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
@@ -175,7 +175,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
         </div>
       ) : null}
 
-      <div aria-busy={loading} className={cn("max-h-[calc(100dvh-14rem)] min-h-48 overflow-auto rounded-xl border border-task-border bg-task-bg", loading && result && "opacity-70")} role="region" aria-label="Customer table" tabIndex={0}>
+      <div aria-busy={loading} className={cn("max-h-[calc(100dvh-14rem)] min-h-48 overflow-auto border-y border-task-border bg-task-bg", loading && result && "opacity-70")} role="region" aria-label="Customer table" tabIndex={0}>
         <table className="w-full min-w-max border-collapse text-left text-[13px]">
           <thead className="sticky top-0 z-20 bg-task-muted">
             <tr>

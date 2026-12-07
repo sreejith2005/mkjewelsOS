@@ -80,7 +80,7 @@ export function CustomerMasterPage({ path, navigate }: { path: string; navigate:
 
 /** Every CRM page: full width up to a comfortable reading limit, centred on very wide screens. */
 function CrmFrame({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-[1680px]">{children}</div>;
+  return <div className="w-full">{children}</div>;
 }
 
 function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
@@ -226,7 +226,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
       />
 
       {/* One row on a computer (kept in view while scrolling); three tidy rows on a phone. */}
-      <div className="z-20 mb-3 grid grid-cols-3 gap-2 rounded-xl border border-task-border bg-task-bg/95 p-2 backdrop-blur sm:flex sm:flex-wrap sm:items-center md:sticky md:top-16">
+      <div className="z-20 -mx-4 mb-3 grid grid-cols-3 gap-2 border-b border-task-border bg-task-bg px-4 pb-3 sm:-mx-6 sm:flex sm:flex-wrap sm:items-center sm:px-6 md:sticky md:top-16 md:pt-3">
         <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
@@ -276,7 +276,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
 
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => void load()} retrying={loading} /></div> : null}
 
-      <ul aria-busy={loading} className={cn("overflow-hidden rounded-xl border border-task-border bg-task-bg transition-opacity motion-reduce:transition-none", loading && result && "opacity-70")}>
+      <ul aria-busy={loading} className={cn("border-y border-task-border bg-task-bg transition-opacity motion-reduce:transition-none", loading && result && "opacity-70")}>
         <li aria-hidden className={cn("hidden border-b border-task-border bg-task-muted px-3 py-2 text-xs font-semibold text-task-text-muted", GRID)}>
           <span>Customer</span><span>Type</span><span className="hidden xl:block">Stage</span><span>Location</span><span className="hidden xl:block">First source</span>
           <span>Last contact</span><span>Next follow-up</span><span className="hidden text-right xl:block">Contacts</span>

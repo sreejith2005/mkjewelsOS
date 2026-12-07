@@ -62,6 +62,10 @@ it("lists joins first, then flags, in one queue, and compares the selected pair 
   expect(mocks.clientPage).not.toHaveBeenCalledWith("MKC-100011");
   fireEvent.click(pair.getByRole("button", { name: /^Differences/ }));
   expect(pair.queryByText("Franchise")).toBeNull();
+  // Similarities shows only what is the same: the franchise, not the city that differs.
+  fireEvent.click(pair.getByRole("button", { name: /^Similarities/ }));
+  expect(pair.getByText((_, element) => element?.tagName === "DT" && (element.textContent ?? "").startsWith("Franchise"))).toBeTruthy();
+  expect(pair.queryByText((_, element) => element?.tagName === "DT" && (element.textContent ?? "").startsWith("City"))).toBeNull();
 });
 
 it("shows a record joined automatically as historical, never as an active customer", async () => {

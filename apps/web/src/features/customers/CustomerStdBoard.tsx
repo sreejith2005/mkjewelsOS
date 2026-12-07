@@ -260,7 +260,7 @@ function chip(active: boolean): string {
 
 function Step({ number, title, line, children }: { number: number; title: string; line: string; children?: ReactNode }) {
   return (
-    <li className="rounded-xl border border-task-border bg-task-bg p-3">
+    <li className="border-b border-task-border py-3">
       <p className="text-sm font-semibold text-task-text"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-gold/20 text-xs">{number}</span>{title}</p>
       <p aria-live="polite" className="mt-1 text-sm text-task-text-muted">{line}</p>
       {children ? <div className="mt-2">{children}</div> : null}

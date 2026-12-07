@@ -293,7 +293,7 @@ export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineSta
       </div>
 
       {milestones.length ? (
-        <div className="mb-3 rounded-xl border border-task-border bg-task-bg px-3 py-2">
+        <div className="mb-3 border-b border-task-border pb-2">
           <p className="text-xs text-task-text-muted">
             Milestones in the {shown.length.toLocaleString("en-IN")} contacts loaded{data && data.total > shown.length ? ` of ${data.total.toLocaleString("en-IN")}` : ""}
           </p>

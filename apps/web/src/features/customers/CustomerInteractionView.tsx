@@ -35,7 +35,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
   const fallbackCode = data?.client.client_code ?? null;
   const back = <BackButton label={`Back to ${backLabel ?? fallbackCode ?? "Client database"}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
   if (error) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
-  if (!data) return <section className="w-full">{back}<div className="mt-2 overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading interaction" rows={6} /></div></section>;
+  if (!data) return <section className="w-full">{back}<div className="mt-2"><SkeletonRows label="Loading interaction" rows={6} /></div></section>;
 
   const item = data.interaction;
   const columns = data.sheet_row?.columns ?? [];
@@ -78,8 +78,8 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
   return (
     <section className="w-full">
       {back}
-      <header className="mb-3 rounded-xl border border-task-border bg-task-bg">
-        <div className="flex flex-wrap items-start justify-between gap-3 p-3 sm:p-4">
+      <header className="mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 py-2">
           <div className="min-w-0">
             <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">
               {channelLabel(item.channel)} with {data.client.name ?? "Unnamed customer"}
@@ -105,7 +105,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
         {item.archived ? <div className="border-t border-task-border p-3"><Notice>This interaction is archived{item.archive_reason ? ` (${titleCase(item.archive_reason)})` : ""}. It is not counted.</Notice></div> : null}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-6 lg:grid-cols-2">
         <div className="space-y-3">
           <Section title="What happened">
             <dl>{facts.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}</dl>

@@ -211,7 +211,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
   const back = <BackButton label={`Back to ${backLabel}`} onClick={onBack} />;
   if (error && !data) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
-  if (!data) return <section className="w-full">{back}<div className="mt-2 overflow-hidden rounded-xl border border-task-border bg-task-bg"><SkeletonRows label="Loading customer" rows={6} /></div></section>;
+  if (!data) return <section className="w-full">{back}<div className="mt-2"><SkeletonRows label="Loading customer" rows={6} /></div></section>;
 
   const client = data.client;
   const name = clientText(data, "primary_name") ?? "Unnamed customer";
@@ -252,8 +252,8 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   );
 
   const detailsPanel = (
-    <section aria-label="Customer details" className="min-w-0 overflow-hidden rounded-xl border border-task-border bg-task-bg">
-      <header className="flex min-h-10 items-center border-b border-task-border px-3"><h2 className="text-sm font-semibold text-task-text">Details</h2></header>
+    <section aria-label="Customer details" className="min-w-0">
+      <header className="flex min-h-11 items-center border-b-2 border-task-border"><h2 className="text-base font-semibold text-task-text">Details</h2></header>
       {PROFILE_GROUPS.map((group) => (
         <FactGroup defaultOpen={Boolean(group.open)} facts={group.fields.map((field) => profileFact(data, field))} key={group.id} title={group.title} />
       ))}
@@ -326,8 +326,8 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   return (
     <section className="w-full">
       {back}
-      <header className="mb-3 rounded-xl border border-task-border bg-task-bg">
-        <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between sm:p-4">
+      <header className="mb-2">
+        <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">{name}</h1>
             <Tags className="mt-1.5" keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />
@@ -372,30 +372,30 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
 
-      <div aria-label="Customer sections" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-task-border bg-task-muted/60 p-1" role="tablist">
+      <div aria-label="Customer sections" className="mb-4 grid auto-cols-fr grid-flow-col border-b border-task-border" role="tablist">
         {tabs.map((item) => (
-          <button aria-controls={`customer-${item.key}`} aria-selected={tab === item.key} className={cn("min-h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", tab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:bg-task-bg/60 hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+          <button aria-controls={`customer-${item.key}`} aria-selected={tab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", tab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
             {item.label}
           </button>
         ))}
       </div>
 
       {tab === "overview" ? (
-        <div aria-labelledby="customer-tab-overview" className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
+        <div aria-labelledby="customer-tab-overview" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
           {/* What needs doing first (right on a wide screen, first on a phone), then activity, then every detail. */}
-          <div className="order-1 space-y-3 xl:order-3">
+          <div className="order-1 space-y-6 xl:order-3">
             <FollowUpsPanel items={data.follow_ups} onOpenInteraction={onOpenInteraction} today={today} />
             <AppointmentsPanel items={data.appointments} onOpenInteraction={onOpenInteraction} />
             {familyPanel}
           </div>
-          <div className="order-2 space-y-3">
+          <div className="order-2 space-y-6">
             {visitsPanel}
             <Panel count={timeline.data ? timeline.data.counts.all : undefined} title="Recent activity">
               <RecentActivity onOpen={onOpenInteraction} onShowAll={() => { setTab("activity"); window.scrollTo?.({ top: 0 }); }} state={timeline} />
             </Panel>
             {productsPanel}
           </div>
-          <div className="order-3 space-y-3 lg:col-span-2 xl:order-1 xl:col-span-1">
+          <div className="order-3 space-y-6 lg:col-span-2 xl:order-1 xl:col-span-1">
             {contactPanel}
             {detailsPanel}
           </div>
