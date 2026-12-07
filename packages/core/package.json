@@ -21,6 +21,14 @@
     "./processCoordinators": {
       "types": "./src/processCoordinators.ts",
       "import": "./src/processCoordinators.ts"
+    },
+    "./crmWorkspace": {
+      "types": "./src/customerMaster/crmWorkspace.ts",
+      "import": "./src/customerMaster/crmWorkspace.ts"
+    },
+    "./crmForms": {
+      "types": "./src/crmForms.ts",
+      "import": "./src/crmForms.ts"
     }
   },
   "scripts": {

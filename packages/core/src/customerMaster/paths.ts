@@ -5,8 +5,11 @@
  */
 export const CUSTOMER_MASTER_PATH = "/crm/master";
 
-/** The CRM section's overview (owner 2026-11-28: CRM is a section again, the list is its "Client database"). */
+/** The CRM workspace's Dashboard, where the CRM menu opens (owner brief 2026-12-07). */
 export const CRM_HOME_PATH = "/crm";
+
+/** The Client database's Overview (it was /crm until the workspace took that address). */
+export const CRM_OVERVIEW_PATH = `${CUSTOMER_MASTER_PATH}/overview`;
 
 export type CustomerMasterRoute =
   | Readonly<{ view: "home" }>
@@ -40,15 +43,77 @@ export function customerInteractionPath(interactionCode: string): string {
 
 /** Null when the path is not a customer master address. An unknown sub-path is the list. */
 export function parseCustomerMasterPath(path: string): CustomerMasterRoute | null {
-  if (path === CRM_HOME_PATH || path === `${CRM_HOME_PATH}/`) return { view: "home" };
   if (path !== CUSTOMER_MASTER_PATH && !path.startsWith(`${CUSTOMER_MASTER_PATH}/`)) return null;
   const [kind, raw] = path.slice(CUSTOMER_MASTER_PATH.length + 1).split("/");
   let code = "";
   try { code = clean(decodeURIComponent(raw ?? "")); } catch { code = ""; }
   if (kind === "c" && /^MKC-\d+$/.test(code)) return { view: "client", code };
   if (kind === "i" && /^MKI-\d+$/.test(code)) return { view: "interaction", code };
+  if (kind === "overview") return { view: "home" };
   if (kind === "review") return { view: "review" };
   if (kind === "table") return { view: "table" };
   if (kind === "standards") return { view: "standards" };
   return { view: "list" };
+}
+
+// ---------------------------------------------------------------------------
+// The CRM workspace (owner brief 2026-12-07): Dashboard, Client walk-in,
+// Purchase shifted, Not bought, Add referrals and Offer gift data beside the
+// Client database (/crm/master, unchanged).
+// ---------------------------------------------------------------------------
+export const CRM_WALKIN_PATH = `${CRM_HOME_PATH}/walk-in`;
+export const CRM_QUEUE_PATH = `${CRM_WALKIN_PATH}/queue`;
+export const CRM_AVAILABILITY_PATH = `${CRM_WALKIN_PATH}/availability`;
+export const CRM_PURCHASE_SHIFTED_PATH = `${CRM_HOME_PATH}/purchase-shifted`;
+export const CRM_NOT_BOUGHT_PATH = `${CRM_HOME_PATH}/not-bought`;
+export const CRM_ADD_REFERRALS_PATH = `${CRM_HOME_PATH}/referrals`;
+export const CRM_GIFTS_PATH = `${CRM_HOME_PATH}/offer-gifts`;
+
+/** The walk-in visit form of one queue entry. */
+export function crmWalkinVisitPath(queueId: string): string {
+  return `${CRM_WALKIN_PATH}/visit/${encodeURIComponent(queueId)}`;
+}
+
+/** Purchase shifted to one destination store. */
+export function crmPurchaseShiftedPath(branchId?: string | null): string {
+  return branchId ? `${CRM_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_PURCHASE_SHIFTED_PATH;
+}
+
+export type CrmWorkspaceSection = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database";
+
+export type CrmWorkspaceRoute =
+  | Readonly<{ section: "dashboard" }>
+  | Readonly<{ section: "walkin"; view: "register" | "queue" | "availability" }>
+  | Readonly<{ section: "walkin"; view: "visit"; queueId: string }>
+  | Readonly<{ section: "purchase_shifted"; branchId: string | null }>
+  | Readonly<{ section: "not_bought" }>
+  | Readonly<{ section: "referrals" }>
+  | Readonly<{ section: "gifts" }>
+  | Readonly<{ section: "database" }>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Null when the path is not a CRM address. /crm/master and everything under it
+ * is the Client database (parseCustomerMasterPath reads it); an unknown CRM
+ * sub-path opens the Dashboard.
+ */
+export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
+  const trimmed = path.replace(/\/+$/, "") || "/";
+  if (trimmed !== CRM_HOME_PATH && !trimmed.startsWith(`${CRM_HOME_PATH}/`)) return null;
+  if (trimmed === CUSTOMER_MASTER_PATH || trimmed.startsWith(`${CUSTOMER_MASTER_PATH}/`)) return { section: "database" };
+  const [part, sub, id] = trimmed.slice(CRM_HOME_PATH.length + 1).split("/");
+  let decoded = "";
+  try { decoded = decodeURIComponent(id ?? sub ?? ""); } catch { decoded = ""; }
+  if (part === "walk-in") {
+    if (sub === "queue") return { section: "walkin", view: "queue" };
+    if (sub === "availability") return { section: "walkin", view: "availability" };
+    if (sub === "visit" && UUID.test(decoded)) return { section: "walkin", view: "visit", queueId: decoded.toLowerCase() };
+    return { section: "walkin", view: "register" };
+  }
+  if (part === "purchase-shifted") return { section: "purchase_shifted", branchId: sub && UUID.test(decoded) ? decoded.toLowerCase() : null };
+  if (part === "not-bought") return { section: "not_bought" };
+  if (part === "referrals") return { section: "referrals" };
+  if (part === "offer-gifts") return { section: "gifts" };
+  return { section: "dashboard" };
 }

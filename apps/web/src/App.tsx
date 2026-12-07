@@ -66,7 +66,7 @@ const FMSBuilderPage = lazyPage("fms", () => import("@/pages/FMSBuilderPage").th
 const NotificationsPage = lazyPage("notifications", () => import("@/pages/NotificationsPage").then((module) => ({ default: module.NotificationsPage })));
 // The CRM section is the customer master database (customer schema in this project). The ported
 // original CRM (@jewelos/crm-ui) and its separate project were retired on 2026-11-20 (owner).
-const CustomerMasterPage = lazyPage("customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterPage })));
+const CrmWorkspacePage = lazyPage("crm-workspace", () => import("@/pages/CrmWorkspacePage").then((module) => ({ default: module.CrmWorkspacePage })));
 const TasksPage = lazyPage("tasks", () => import("@/pages/TasksPage").then((module) => ({ default: module.TasksPage })));
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
@@ -94,7 +94,7 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   dropdown_master: [DropdownMasterPage.preload],
   settings: [SettingsPage.preload],
   ask_kiara: [AskKiaraPage.preload],
-  crm: [CustomerMasterPage.preload],
+  crm: [CrmWorkspacePage.preload],
   sales_recording: [StoreIntelligencePage.preload],
 };
 
@@ -369,7 +369,7 @@ function AppShell() {
               : currentPage === "fms_builder" ? <FMSBuilderPage />
                 : currentPage === "notifications" ? <NotificationsPage onNavigate={navigate} />
                 : currentPage === "ask_kiara" ? <AskKiaraPage onNavigate={navigate} search={search} />
-                : currentPage === "crm" ? <CustomerMasterPage navigate={navigate} path={path === "/crm/master" || path.startsWith("/crm/master/") ? path : "/crm"} />
+                : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
   return (

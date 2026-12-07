@@ -87,7 +87,7 @@ export const PERMISSION_CATALOG = [
   modulePermission("forms.view", "forms_library", "Forms", "Open Forms Library", "Browse and fill published forms."),
   { key: "forms.manage", kind: "action", category: "Forms", label: "Author forms", description: "Create, edit, publish, and archive form templates.", defaultRoles: ["super_admin", "manager"], pageId: null },
   modulePermission("crm.view", "crm", "CRM", "Use CRM", "Clients, walk-ins, interactions, follow-ups, and documents."),
-  { key: "crm.manage_forms", kind: "action", category: "CRM", label: "Manage CRM forms", description: "Choose which Form Builder forms CRM uses to register queue clients and leads, and link their questions to CRM answers.", defaultRoles: ["super_admin"], pageId: null },
+  { key: "crm.manage_forms", kind: "action", category: "CRM", label: "Manage CRM forms", description: "Choose the Forms Library walk-in form CRM uses, link its questions to CRM answers, and set the Not Bought start date.", defaultRoles: ["super_admin"], pageId: null },
   { key: "customers.review_duplicates", kind: "action", category: "CRM", label: "Review duplicate customers", description: "Decide whether two customer records flagged \"Possibly same person\" are one person (merge them) or different people (keep or separate them).", defaultRoles: ["super_admin"], pageId: null },
   { key: "customers.review_data", kind: "action", category: "CRM", label: "Review customer data", description: "Move a customer set aside for a data problem (wrong number, wrong data and so on) back into the main customer list, or set them aside again.", defaultRoles: ["super_admin"], pageId: null },
   { key: "customers.export", kind: "action", category: "CRM", label: "Export customers", description: "Download customers from the Customer table as Excel, CSV, a WhatsApp list or phone contacts, with any filter and columns. Every export is recorded with who made it.", defaultRoles: ["super_admin"], pageId: null },
@@ -139,6 +139,11 @@ export const PERMISSION_CATALOG = [
   { key: "customers.manage_field_policies", kind: "action", category: "CRM", label: "Manage field standards", description: "Turn standardization on or off for a customer field.", defaultRoles: ["super_admin"], pageId: null },
   { key: "customers.reprocess_data", kind: "action", category: "CRM", label: "Reprocess customer data", description: "Read every answer of a field again with the current rules.", defaultRoles: ["super_admin"], pageId: null },
   { key: "customers.rollback_standards", kind: "action", category: "CRM", label: "Roll back data rules", description: "End an approved rule, so its values are read again without it.", defaultRoles: ["super_admin"], pageId: null },
+  // Migration 0513: the CRM workspace.
+  { key: "crm.walkin", kind: "action", category: "CRM", label: "Register walk-ins and fill walk-in forms", description: "Register clients arriving at their own store, work the CRM queue and submit the walk-in form, which records the visit on the customer.", defaultRoles: ["super_admin", "admin", "manager", "crm"], pageId: null },
+  { key: "crm.manage_queue", kind: "action", category: "CRM", label: "Manage CRM queues and CRM on duty", description: "See every walk-in queue of the stores the person manages, reassign or cancel entries, choose today's CRM on duty and each store's CRM list.", defaultRoles: ["super_admin", "admin", "manager"], pageId: null },
+  { key: "crm.referrals", kind: "action", category: "CRM", label: "Add referrals", description: "Add up to 20 referrals a customer gave and see the referrals added.", defaultRoles: ["super_admin", "admin", "manager", "crm"], pageId: null },
+  { key: "crm.gift_entries", kind: "action", category: "CRM", label: "Offer gift data", description: "Record gift certificates given to clients (Accounts), see gift history and link an entry to its client later. Needs CRM access too.", defaultRoles: ["super_admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];

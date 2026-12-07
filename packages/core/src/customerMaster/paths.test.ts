@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerInteractionPath, customerProfilePath, parseCustomerMasterPath } from "./paths";
+import { CRM_OVERVIEW_PATH, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath, parseCrmWorkspacePath, parseCustomerMasterPath } from "./paths";
 
 describe("customer master links", () => {
   it("builds and reads a customer page address", () => {
@@ -18,7 +18,9 @@ describe("customer master links", () => {
 
   it("treats the root and anything malformed as the list", () => {
     expect(parseCustomerMasterPath("/crm/master")).toEqual({ view: "list" });
-    expect(parseCustomerMasterPath("/crm")).toEqual({ view: "home" });
+    expect(parseCustomerMasterPath(CRM_OVERVIEW_PATH)).toEqual({ view: "home" });
+    // /crm is the CRM workspace Dashboard (2026-12-07), not a Client database page.
+    expect(parseCustomerMasterPath("/crm")).toBeNull();
     expect(parseCustomerMasterPath("/crm/master/c/not-a-code")).toEqual({ view: "list" });
     expect(parseCustomerMasterPath("/crm/master/c/MKI-1000001")).toEqual({ view: "list" });
     expect(parseCustomerMasterPath("/crm/master/c/%E0%A4%A")).toEqual({ view: "list" });
@@ -28,5 +30,26 @@ describe("customer master links", () => {
   it("ignores addresses outside the customer master", () => {
     expect(parseCustomerMasterPath("/crm/masterplan")).toBeNull();
     expect(parseCustomerMasterPath("/tasks")).toBeNull();
+  });
+
+  it("reads the CRM workspace addresses", () => {
+    const id = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
+    expect(parseCrmWorkspacePath("/crm")).toEqual({ section: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm/")).toEqual({ section: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm/unknown")).toEqual({ section: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm/walk-in")).toEqual({ section: "walkin", view: "register" });
+    expect(parseCrmWorkspacePath("/crm/walk-in/queue")).toEqual({ section: "walkin", view: "queue" });
+    expect(parseCrmWorkspacePath("/crm/walk-in/availability")).toEqual({ section: "walkin", view: "availability" });
+    expect(parseCrmWorkspacePath(crmWalkinVisitPath(id.toUpperCase()))).toEqual({ section: "walkin", view: "visit", queueId: id });
+    expect(parseCrmWorkspacePath("/crm/walk-in/visit/not-an-id")).toEqual({ section: "walkin", view: "register" });
+    expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(id))).toEqual({ section: "purchase_shifted", branchId: id });
+    expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(null))).toEqual({ section: "purchase_shifted", branchId: null });
+    expect(parseCrmWorkspacePath("/crm/not-bought")).toEqual({ section: "not_bought" });
+    expect(parseCrmWorkspacePath("/crm/referrals")).toEqual({ section: "referrals" });
+    expect(parseCrmWorkspacePath("/crm/offer-gifts")).toEqual({ section: "gifts" });
+    expect(parseCrmWorkspacePath("/crm/master")).toEqual({ section: "database" });
+    expect(parseCrmWorkspacePath("/crm/master/c/MKC-1")).toEqual({ section: "database" });
+    expect(parseCrmWorkspacePath("/crmx")).toBeNull();
+    expect(parseCrmWorkspacePath("/tasks")).toBeNull();
   });
 });
