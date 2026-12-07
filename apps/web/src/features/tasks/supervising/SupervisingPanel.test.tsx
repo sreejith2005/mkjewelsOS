@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 
@@ -40,6 +40,30 @@ it("asks the server for the chosen view and follow-up filter", async () => {
   expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ view: "overdue" }), { offset: 0, limit: 25 }, expect.any(AbortSignal));
   fireEvent.change(screen.getByRole("combobox", { name: "Follow-up" }), { target: { value: "needs" } }); await settle();
   expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ view: "overdue", follow: "needs" }), expect.anything(), expect.any(AbortSignal));
+});
+
+it("shows the assigner, directions and completion requirements without opening the task", async () => {
+  const description = "Count every display tray.\nPhotograph the trays after counting.";
+  mocks.fetch.mockResolvedValue(page({ rows: [{ ...row("t1", "Count trays", "upcoming", 0), details: {
+    assignedBy: "Anita Shah", description, checklistCompleted: 1, checklistTotal: 3,
+    requiresUpload: true, requiresForm: true,
+  } }] }));
+  const navigate = vi.fn();
+  render(<SupervisingPanel canAll={false} onNavigate={navigate} />); await settle();
+  const card = screen.getByRole("heading", { name: "Count trays" }).closest("li")!;
+  const content = within(card);
+  expect(content.getByText("Anita Shah")).toBeTruthy();
+  expect(content.getByText("Asha")).toBeTruthy();
+  expect(content.getByText("Medium priority")).toBeTruthy();
+  expect(content.getByText("Checklist 1/3")).toBeTruthy();
+  expect(content.getByText("Evidence required")).toBeTruthy();
+  expect(content.getByText("Form required")).toBeTruthy();
+  const preview = content.getByText("Count every display tray.");
+  expect(preview.closest("details")?.open).toBe(false);
+  fireEvent.click(preview);
+  expect(preview.closest("details")?.open).toBe(true);
+  expect(content.getByText(/Photograph the trays/).textContent).toBe(description);
+  expect(navigate).not.toHaveBeenCalled();
 });
 
 it("explains when the person supervises nothing", async () => {

@@ -267,6 +267,15 @@ export function supervisedWorkPayload(filter: SupervisedWorkFilter): Record<stri
 }
 
 export type SupervisedWorkBucket = Exclude<SupervisedWorkView, "open">;
+type SupervisedWorkDetails = {
+  assignedBy: string | null;
+  description: string | null;
+  checklistCompleted: number;
+  checklistTotal: number;
+  requiresUpload: boolean;
+  requiresForm: boolean;
+};
+
 export type SupervisedWorkRow = {
   work_id: string;
   kind: "task" | "fms";
@@ -290,6 +299,7 @@ export type SupervisedWorkRow = {
   escalated: boolean;
   next_follow_up_at: string | null;
   supervised_since: string | null;
+  details?: SupervisedWorkDetails;
 };
 export type SupervisedWorkCounts = Record<SupervisedWorkView | "needs_follow_up" | "escalated", number>;
 export type SupervisedWorkPage = {
@@ -311,10 +321,19 @@ export function parseSupervisedWorkPage(v: unknown): SupervisedWorkPage {
     && Array.isArray(v.doers) && v.doers.every((d) => isRecord(d) && typeof d.id === "string" && typeof d.name === "string")
     && Array.isArray(v.rows) && v.rows.every((r) => isRecord(r) && typeof r.work_id === "string" && (r.kind === "task" || r.kind === "fms")
       && typeof r.title === "string" && typeof r.status === "string" && typeof r.bucket === "string" && BUCKETS.includes(r.bucket)
-      && Array.isArray(r.doer_ids) && typeof r.follow_ups === "number" && typeof r.escalated === "boolean" && typeof r.temporary === "boolean");
+      && Array.isArray(r.doer_ids) && typeof r.follow_ups === "number" && typeof r.escalated === "boolean" && typeof r.temporary === "boolean"
+      && (r.details === undefined || isSupervisedWorkDetails(r.details)));
   if (!ok) throw new Error("Invalid supervised work");
   // Every field the screen reads was checked above; the rest are nullable display text.
   return v as unknown as SupervisedWorkPage;
+}
+
+function isSupervisedWorkDetails(value: unknown): value is SupervisedWorkDetails {
+  return isRecord(value)
+    && (value.assignedBy === null || typeof value.assignedBy === "string")
+    && (value.description === null || typeof value.description === "string")
+    && typeof value.checklistCompleted === "number" && typeof value.checklistTotal === "number"
+    && typeof value.requiresUpload === "boolean" && typeof value.requiresForm === "boolean";
 }
 
 /** Where "Open" goes: the task, or the FMS step through the one FMS work-link contract. */

@@ -71,6 +71,12 @@ reset role;
 update task_instances set planned_datetime = now() - interval '1 day', due_datetime = now() - interval '1 day', revised_datetime = null
   where id = (select id from ids where kind = 'late');
 update task_instances set status = 'completed', actual_datetime = now() where id = (select id from ids where kind = 'finance');
+update task_instances set description = E'Count the trays.\nPhotograph them.'
+  where id = (select id from ids where kind = 'late');
+insert into task_checklists(task_instance_id, item_text, is_required, is_completed, sort_order)
+select id, 'Count trays', true, true, 0 from ids where kind = 'late'
+union all
+select id, 'Review the photo', true, false, 1 from ids where kind = 'late';
 set local role authenticated;
 
 -- ---------------------------------------------------------------- the coordinator's own list
@@ -80,6 +86,10 @@ select is(pg_temp.titles(get_supervised_work_v1()), 'Sales call, Sales late',
 select is((get_supervised_work_v1()->>'isCoordinator')::boolean, true, 'the caller is recognised as a coordinator');
 select is(get_supervised_work_v1()->'rows'->0->>'title', 'SWL Sales late', 'overdue work is listed first');
 select is(get_supervised_work_v1()->'rows'->0->>'doer_names', 'SWL Sales Staff', 'each row names the doer');
+select is(get_supervised_work_v1()->'rows'->0->'details',
+  jsonb_build_object('assignedBy','SWL Super Admin','description',E'Count the trays.\nPhotograph them.',
+    'checklistCompleted',1,'checklistTotal',2,'requiresUpload',true,'requiresForm',false),
+  'supervision retains the recorded assigner, description and task requirements');
 select is(get_supervised_work_v1()->'counts', '{"open": 2, "today": 0, "overdue": 1, "no_date": 0, "upcoming": 1, "completed": 1, "escalated": 0, "needs_follow_up": 2}'::jsonb,
   'counts split open work by when it is due and keep finished work apart');
 select is(pg_temp.titles(get_supervised_work_v1('{"view":"overdue"}')), 'Sales late', 'Overdue view');
