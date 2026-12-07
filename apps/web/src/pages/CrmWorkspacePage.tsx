@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { hasPermission, parseCrmWorkspacePath, type CrmWorkspaceRoute } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
-import { CrmWorkspaceNav } from "@/features/crm/CrmWorkspaceNav";
+import { CrmSidebar } from "@/features/crm/CrmSidebar";
 
 // Each section loads when it is opened, so the Dashboard does not carry the
 // walk-in form engine or the Client database.
@@ -29,18 +29,17 @@ export function CrmWorkspacePage({ path, search, navigate }: { path: string; sea
   const needed = route.section in SECTION_PERMISSION ? SECTION_PERMISSION[route.section as keyof typeof SECTION_PERMISSION] : null;
   const allowed = !needed || (!!auth?.access && hasPermission(auth.access, needed));
   return (
-    <div>
-      <CrmWorkspaceNav current={route.section} navigate={navigate} />
+    <CrmSidebar current={route.section} navigate={navigate} path={path}>
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {!allowed ? <EmptyState title="You cannot open this CRM section">Ask an admin if you need it.</EmptyState> : renderSection(route, path, search, navigate)}
       </Suspense>
-    </div>
+    </CrmSidebar>
   );
 }
 
 function renderSection(route: CrmWorkspaceRoute, path: string, search: string, navigate: (to: string) => void) {
   switch (route.section) {
-    case "database": return <CustomerMasterPage navigate={navigate} path={path} />;
+    case "database": return <CustomerMasterPage embedded navigate={navigate} path={path} />;
     case "walkin": return route.view === "visit"
       ? <CrmWalkinVisit key={route.queueId} navigate={navigate} queueId={route.queueId} />
       : <CrmWalkinView navigate={navigate} search={search} view={route.view} />;

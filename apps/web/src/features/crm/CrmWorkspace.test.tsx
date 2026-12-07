@@ -49,7 +49,40 @@ it("shows only the CRM sections the person may open", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
   const bar = screen.getByRole("navigation", { name: "CRM sections" });
   expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Client walk-in", "Purchase shifted", "Not bought", "Client database"]);
-  expect(await screen.findByRole("heading", { name: "CRM dashboard" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
+});
+
+it("folds the CRM menu to icons, remembers it, and opens it again", async () => {
+  window.localStorage.clear();
+  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  expect(screen.getByRole("note").textContent).toMatch(/The CRM has its own menu/);
+  fireEvent.click(screen.getByRole("button", { name: "Fold the CRM menu" }));
+  const bar = screen.getByRole("navigation", { name: "CRM sections" });
+  expect(within(bar).getByRole("link", { name: "Not bought" }).textContent).toBe("");
+  expect(window.localStorage.getItem("jewelos.crm.sidebar")).toBe("collapsed");
+  expect(screen.queryByRole("note")).toBeNull();
+  cleanup();
+  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  fireEvent.click(screen.getByRole("button", { name: "Open the CRM menu" }));
+  expect(within(screen.getByRole("navigation", { name: "CRM sections" })).getByRole("link", { name: "Not bought" }).textContent).toBe("Not bought");
+  await screen.findByRole("heading", { name: "Today" });
+});
+
+it("narrows the dashboard to a store, a day, and back", async () => {
+  mocks.dashboard.mockResolvedValue({
+    ...dashboard,
+    branches: [{ key: BANDRA, label: "Bandra", walkins: 5, bought: 3, not_bought: 2 }],
+    trend: { by: "day", rows: [{ day: "2026-12-06", walkins: 2, bought: 1, not_bought: 1 }, { day: "2026-12-07", walkins: 3, bought: 2, not_bought: 1 }] },
+  });
+  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Bandra/ }));
+  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "today", branches: [BANDRA] }));
+  fireEvent.click(await screen.findByRole("button", { name: /6 Dec.*2026: 2 walk-ins/ }));
+  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "custom", from: "2026-12-06", to: "2026-12-06", branches: [BANDRA] }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Store: Bandra" }));
+  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "custom", from: "2026-12-06", to: "2026-12-06" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Clear all" }));
+  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "today" }));
 });
 
 it("refuses a section opened by address without its permission", async () => {
