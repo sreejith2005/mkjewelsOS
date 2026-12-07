@@ -243,9 +243,9 @@ select is(pg_temp.sup((select id from ids where kind='hr')), 'HR Staff>Coordinat
 -- ---------------------------------------------------------------- FMS stage visits
 insert into fms_flows(id, tenant_id, name, status, family_id, version, is_active, created_by)
 values ('49560000-0000-4000-8000-000000000001','49510000-0000-4000-8000-000000000001','PCS Flow','draft','49560000-0000-4000-8000-000000000001',1,true,'49540000-0000-4000-8000-000000000001');
-insert into fms_stages(id, fms_flow_id, name, step_type, sort_order, stage_key)
-values ('49570000-0000-4000-8000-000000000001','49560000-0000-4000-8000-000000000001','Call client','task',1,'call_client'),
-       ('49570000-0000-4000-8000-000000000002','49560000-0000-4000-8000-000000000001','Notify','notification',2,'notify');
+insert into fms_stages(id, fms_flow_id, name, step_type, sort_order, stage_key, method)
+values ('49570000-0000-4000-8000-000000000001','49560000-0000-4000-8000-000000000001','Call client','task',1,'call_client','Confirm the preferred callback time.'),
+       ('49570000-0000-4000-8000-000000000002','49560000-0000-4000-8000-000000000001','Notify','notification',2,'notify',null);
 update fms_flows set status='published' where id='49560000-0000-4000-8000-000000000001';
 insert into fms_instances(id, tenant_id, branch_id, fms_flow_id, flow_family_id, reference_number, title, started_by)
 values ('49580000-0000-4000-8000-000000000001','49510000-0000-4000-8000-000000000001','49520000-0000-4000-8000-000000000001',
@@ -259,11 +259,18 @@ select is(pg_temp.sup('49590000-0000-4000-8000-000000000001'), 'CRM Staff>Coordi
 select is(pg_temp.sup('49590000-0000-4000-8000-000000000002'), '', 'notification nodes are not supervised work');
 update fms_instance_stages set assigned_to=array['49540000-0000-4000-8000-000000000005'::uuid] where id='49590000-0000-4000-8000-000000000001';
 select is(pg_temp.sup('49590000-0000-4000-8000-000000000001'), 'Finance Staff>Coordinator Three:backup', 'FMS handoff re-resolves for the new doer');
+insert into fms_instance_stage_assignees(tenant_id, fms_instance_stage_id, user_profile_id, assigned_by)
+values ('49510000-0000-4000-8000-000000000001','49590000-0000-4000-8000-000000000001',
+  '49540000-0000-4000-8000-000000000005','49540000-0000-4000-8000-000000000003');
 update fms_instance_stages set status='completed', actual_datetime=now() where id='49590000-0000-4000-8000-000000000001';
 select is(pg_temp.sup('49590000-0000-4000-8000-000000000001'), 'Finance Staff>Coordinator Three:backup', 'a completed visit keeps its supervisor');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','49500000-0000-4000-8000-000000000004',true);
 select ok(can_read_fms_instance('49580000-0000-4000-8000-000000000001'), 'supervising PC reads the workflow run');
+select is(get_supervised_work_v1('{"kind":"fms","view":"completed"}')->'rows'->0->'details'->>'assignedBy',
+  'PCS Coordinator Two','supervision names the FMS visit assigner rather than the workflow starter');
+select is(get_supervised_work_v1('{"kind":"fms","view":"completed"}')->'rows'->0->'details'->>'description',
+  'Confirm the preferred callback time.','supervision includes the authorized FMS stage instructions');
 select set_config('request.jwt.claim.sub','49500000-0000-4000-8000-000000000009',true);
 select ok(not can_read_fms_instance('49580000-0000-4000-8000-000000000001'), 'unrelated staff still cannot read the run');
 

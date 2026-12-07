@@ -22,6 +22,15 @@ describe("Tasks › Supervising", () => {
     expect(() => parseSupervisedWorkPage(null)).toThrow("Invalid supervised work");
   });
 
+  it("accepts pages before and after the server adds task details", () => {
+    const details = { assignedBy: "Anita", description: "Check the tray", checklistCompleted: 1,
+      checklistTotal: 2, requiresUpload: true, requiresForm: false };
+    expect(parseSupervisedWorkPage(page).rows[0]?.details).toBeUndefined();
+    expect(parseSupervisedWorkPage({ ...page, rows: [{ ...row, details }] }).rows[0]?.details).toEqual(details);
+    expect(() => parseSupervisedWorkPage({ ...page, rows: [{ ...row, details: { ...details, requiresForm: "false" } }] }))
+      .toThrow("Invalid supervised work");
+  });
+
   it("opens a task or an FMS step through the shared links", () => {
     expect(supervisedWorkPath({ task_id: "t 1", instance_id: null, stage_id: null })).toBe("/tasks?task_id=t%201");
     expect(supervisedWorkPath({ task_id: null, instance_id: "i1", stage_id: "s1" })).toContain("i1");

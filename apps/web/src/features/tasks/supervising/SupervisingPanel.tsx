@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Search, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Search, ShieldCheck } from "lucide-react";
 import {
   defaultSupervisedWorkFilter,
   SUPERVISED_FOLLOW_LABELS,
@@ -30,6 +30,12 @@ const BUCKET_TONE: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
 };
 const BUCKET_LABEL: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
   overdue: "Overdue", today: "Due today", upcoming: "Upcoming", no_date: "No due date", completed: "Completed",
+};
+const PRIORITY_LABEL: Readonly<Record<string, string>> = {
+  high: "High priority", medium: "Medium priority", low: "Low priority",
+};
+const ACTIVE_STATUS_LABEL: Readonly<Record<string, string>> = {
+  in_progress: "In progress", in_review: "In review", blocked: "Blocked",
 };
 
 /**
@@ -145,6 +151,11 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
 
 function SupervisedRow({ row, onOpen }: Readonly<{ row: SupervisedWorkRow; onOpen: (path: string) => void }>) {
   const path = supervisedWorkPath(row);
+  const details = row.details;
+  const description = details?.description?.trim();
+  const descriptionPreview = description?.split(/\r?\n/, 1)[0];
+  const priority = row.priority ? PRIORITY_LABEL[row.priority] : undefined;
+  const status = ACTIVE_STATUS_LABEL[row.status];
   return (
     <li className="rounded-xl border border-task-border bg-task-bg p-3.5">
       <div className="flex items-start gap-2">
@@ -152,14 +163,36 @@ function SupervisedRow({ row, onOpen }: Readonly<{ row: SupervisedWorkRow; onOpe
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${BUCKET_TONE[row.bucket]}`}>{BUCKET_LABEL[row.bucket]}</span>
             <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{row.kind === "fms" ? "FMS step" : "Task"}</span>
+            {priority ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{priority}</span> : null}
+            {status ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{status}</span> : null}
             {row.temporary ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">Covering</span> : null}
             {row.escalated ? <span className="inline-flex items-center gap-1 rounded-full bg-task-overdue/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-task-overdue"><AlertTriangle aria-hidden className="size-3" />Escalated</span> : null}
           </div>
           <h3 className="mt-1 break-words text-sm font-semibold">{row.title}{row.reference_number ? <span className="font-normal text-task-text-muted"> · {row.reference_number}</span> : null}</h3>
-          <p className="mt-0.5 text-xs text-task-text-muted">Doer: <span className="text-task-text">{row.doer_names ?? "—"}</span>{row.department_names ? ` (${row.department_names})` : ""}</p>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 break-words text-xs text-task-text-muted">
+            <p>Doer <span className="font-medium text-task-text">{row.doer_names ?? "Unassigned"}</span>{row.department_names ? ` (${row.department_names})` : ""}</p>
+            {details?.assignedBy ? <p>Assigned by <span className="font-medium text-task-text">{details.assignedBy}</span></p> : null}
+          </div>
         </div>
         {path ? <button aria-label={`Open ${row.title}`} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-task-accent hover:bg-task-muted" onClick={() => onOpen(path)} type="button">Open<ArrowRight aria-hidden className="size-4" /></button> : null}
       </div>
+      {description ? (
+        <details className="group mt-2 min-w-0">
+          <summary aria-label={`Description for ${row.title}`} className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-task-text">
+            <ChevronDown aria-hidden className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+            <span className="min-w-0 truncate group-open:hidden">{descriptionPreview}</span>
+            <span className="hidden group-open:inline">Description</span>
+          </summary>
+          <p className="whitespace-pre-wrap break-words pb-2 text-sm leading-relaxed text-task-text">{description}</p>
+        </details>
+      ) : null}
+      {details && (details.checklistTotal > 0 || details.requiresUpload || details.requiresForm) ? (
+        <ul aria-label="Completion requirements" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-task-text-muted">
+          {details.checklistTotal > 0 ? <li>Checklist {details.checklistCompleted}/{details.checklistTotal}</li> : null}
+          {details.requiresUpload ? <li>Evidence required</li> : null}
+          {details.requiresForm ? <li>Form required</li> : null}
+        </ul>
+      ) : null}
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
         <div><dt className="text-task-text-muted">{row.bucket === "completed" ? "Completed" : "Due"}</dt><dd className="tabular-nums">{when(row.bucket === "completed" ? row.done_at : row.due)}</dd></div>
         <div><dt className="text-task-text-muted">Follow-ups</dt><dd className={row.follow_ups || row.bucket === "completed" ? "" : "font-semibold text-warning"}>{row.follow_ups ? row.follow_ups : "None yet"}</dd></div>
