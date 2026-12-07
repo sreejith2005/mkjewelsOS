@@ -62,7 +62,8 @@ function SelectFilter<T extends string>({ label, value, onChange, children }: { 
  * (/crm) share one bar. A customer's and an interaction's page open full
  * width, and Back returns to the exact page they were opened from.
  */
-export function CustomerMasterPage({ path, navigate }: { path: string; navigate: (to: string) => void }) {
+/** `embedded`: inside the CRM workspace, whose sidebar lists the Client database pages, so this page leaves out its own bar. */
+export function CustomerMasterPage({ path, navigate, embedded = false }: { path: string; navigate: (to: string) => void; embedded?: boolean }) {
   const route = parseCustomerMasterPath(path) ?? { view: "list" as const };
   const from = route.view === "client" || route.view === "interaction" ? route.code : SECTION_LABEL[route.view];
   const openClient = (code: string) => openFromCrm(navigate, customerProfilePath(code), from);
@@ -75,7 +76,7 @@ export function CustomerMasterPage({ path, navigate }: { path: string; navigate:
   if (route.view === "interaction") {
     return <CrmFrame><CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
   }
-  return <CrmFrame><CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} /></CrmFrame>;
+  return <CrmFrame><CrmSectionPage embedded={embedded} navigate={navigate} onOpenClient={openClient} view={route.view} /></CrmFrame>;
 }
 
 /** Every CRM page: full width up to a comfortable reading limit, centred on very wide screens. */
@@ -83,7 +84,7 @@ function CrmFrame({ children }: { children: ReactNode }) {
   return <div className="w-full">{children}</div>;
 }
 
-function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
+function CrmSectionPage({ view, navigate, onOpenClient, embedded }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void; embedded: boolean }) {
   const info = useCrmSectionInfo();
   const openListWith = (preset: Partial<CustomerListFilters>) => {
     remembered = { filters: { ...EMPTY_CUSTOMER_LIST_FILTERS, ...preset }, searchText: "", page: 0 };
@@ -91,7 +92,7 @@ function CrmSectionPage({ view, navigate, onOpenClient }: { view: "home" | "list
   };
   return (
     <>
-      <CrmSectionNav current={view} info={info} navigate={navigate} />
+      {embedded ? null : <CrmSectionNav current={view} info={info} navigate={navigate} />}
       {view === "home" ? <CrmHomeView info={info} navigate={navigate} onOpenList={openListWith} />
         : view === "review" ? <CustomerReviewView onOpenClient={onOpenClient} />
         : view === "table" ? <CustomerTableView onOpenClient={onOpenClient} />
