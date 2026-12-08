@@ -263,5 +263,55 @@ select ok(pg_temp.b('AHD1') = any(pg_temp.reads('adm2')) and (select id from bra
 select is(current_setting('jewelos.location_create', true), '', 'the store-creation setting does not outlive the call');
 select ok(exists (select 1 from audit_logs where action = 'branch_saved' and record_id = (select id from branches where code = 'AHD395')), 'the new store is audited');
 
+-- The same Super Admin can promote another employee and restore their Director scope.
+set local role authenticated;
+select pg_temp.login('adm');
+select throws_ok($$select update_user_profile_with_audit(pg_temp.p('dir_mum2'), '{"user_role":"super_admin"}')$$, '42501', null, 'Admin cannot promote a Director to Super Admin');
+select pg_temp.login('sa');
+select lives_ok($$select update_user_profile_with_audit(pg_temp.p('dir_mum2'), '{"user_role":"super_admin"}')$$, 'Super Admin can promote a Director');
+select throws_ok($$select save_director_with_audit(pg_temp.p('sa'), array[pg_temp.b('MUM')], '{}', null, 'Self')$$, '42501', null, 'Super Admin cannot demote themselves to Director');
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), array[pg_temp.b('MUM'),pg_temp.b('OTHF')], '{}', null, 'Invalid scope')$$, '23503', null, 'a cross-tenant scope rolls back the demotion');
+reset role;
+select is((select user_role::text from user_profiles where id = pg_temp.p('dir_mum2')), 'super_admin', 'failed demotion preserves the Super Admin role');
+select ok(not org_is_director(pg_temp.p('dir_mum2')), 'promotion ends Director scope');
+set local role authenticated;
+select pg_temp.login('sa');
+select lives_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), array[pg_temp.b('MUM')], '{}', null, 'Restore Director')$$, 'Super Admin can demote another Super Admin to Director in one save');
+reset role;
+select ok(org_is_director(pg_temp.p('dir_mum2')) and not permission_effective_for(pg_temp.p('dir_mum2'), 'permissions.manage'), 'demoted account is a Director and loses permission management');
+select is(pg_temp.reads('dir_mum2'), array(
+  select id from branches where franchise_group_id = pg_temp.b('MUM') and is_active order by id
+), 'demotion applies only the selected franchise');
+select ok(exists (
+  select 1 from audit_logs where record_id = pg_temp.p('dir_mum2') and actor_user_id = pg_temp.p('sa')
+    and action = 'user_updated' and old_value->>'user_role' = 'super_admin' and new_value->>'user_role' = 'admin'
+), 'the demotion is audited');
+select ok(exists (
+  select 1 from audit_logs where record_id = pg_temp.p('dir_mum2') and actor_user_id = pg_temp.p('sa')
+    and action = 'director_scope_saved' and new_value->>'reason' = 'Restore Director'
+), 'the restored scope is audited');
+
+-- A dashboard override stays independently managed and cannot be silently removed.
+insert into user_access_profiles(user_profile_id, tenant_id, dashboard_authority)
+values (pg_temp.p('dir_mum2'), pg_temp.b('tenant'), 'super_admin');
+set local role authenticated;
+select pg_temp.login('sa');
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), array[pg_temp.b('MUM')], '{}', null, 'Override')$$, '42501', null,
+  'a Super Admin dashboard override blocks conversion');
+select throws_ok($$select save_director_with_audit(pg_temp.p('ot_admin'), array[pg_temp.b('MUM')], '{}', null, 'Other tenant')$$, '42501', null,
+  'Super Admin cannot set up a Director in another tenant');
+reset role;
+select is((select dashboard_authority::text from user_access_profiles where user_profile_id = pg_temp.p('dir_mum2')), 'super_admin', 'the override was preserved');
+update user_profiles set is_login_enabled = false where id = pg_temp.p('sa');
+set local role authenticated;
+select pg_temp.login('sa');
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), array[pg_temp.b('MUM')], '{}', null, 'Inactive actor')$$, '42501', null,
+  'an inactive Super Admin cannot change Director access');
+reset role;
+set local role anon;
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), array[pg_temp.b('MUM')], '{}', null, 'Anonymous')$$, '42501', null,
+  'anonymous callers cannot change Director access');
+reset role;
+
 select * from finish();
 rollback;
