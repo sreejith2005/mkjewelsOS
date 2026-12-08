@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, Users, User } from "lucide-react";
 import {
+  DEFAULT_TASK_PENALTY_SETTINGS,
   decodePerformanceSearch,
   encodePerformanceSearch,
   formatTaskPerformanceScore,
   hasPermission,
   performanceScores,
   selectorCount,
+  taskPenaltyPoints,
   TASK_DELAYED_SCORE_LABEL,
   TASK_PENDING_SCORE_LABEL,
   type PerformanceCounts,
@@ -15,7 +17,9 @@ import {
   type PerformancePayload,
   type PerformanceRecordSelector,
   type PerformanceTrendPoint,
+  type TaskPenaltySettings,
 } from "@jewelos/core";
+import { loadTaskPenaltySettings } from "@jewelos/data/tasks/delegation";
 import { fetchTaskPerformance, fetchTaskPerformanceOptions, fetchTaskPerformanceRecords } from "@jewelos/data/analytics/index";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -27,6 +31,10 @@ import { EmployeeTable } from "./EmployeeTable";
 import { FmsPerformance } from "./FmsPerformance";
 import { RecordsDrawer, performanceRecordPath, type RecordsSelection } from "./RecordsDrawer";
 import { PerformanceOverview } from "./PerformanceOverview";
+import { TeamDelaySummary } from "./TeamDelaySummary";
+
+// Quick delegation is a granted extra; it loads only for people who have it.
+const HomeDelegationSection = lazy(() => import("@/features/home/HomeDelegation").then((module) => ({ default: module.HomeDelegationSection })));
 
 const REALTIME_TOPICS = ["tasks", "fms"] as const;
 const time = (date: Date) => date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -45,7 +53,7 @@ function useFilterState(canTeam: boolean) {
   return { filter, update };
 }
 
-export function PerformanceDashboard({ onOpenInsights }: { onOpenInsights: () => void }) {
+export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true, onNavigate, onOpenInsights }: { canQuickDelegate?: boolean; canVoice?: boolean; onNavigate?: ((path: string) => void) | undefined; onOpenInsights: () => void }) {
   const { profile, access } = useAuth();
   // Presentation only: the server decides team access on every read.
   const canTeam = !!access && hasPermission(access, "dashboard.view_team_performance");
@@ -58,9 +66,14 @@ export function PerformanceDashboard({ onOpenInsights }: { onOpenInsights: () =>
   const main = usePerformanceRequest(key, load);
   const loadOptions = useCallback((signal: AbortSignal) => fetchTaskPerformanceOptions(signal), []);
   const options = usePerformanceRequest("options", loadOptions);
+  // Points per delayed task; the defaults (1 and 1) stand in if the read fails.
+  const penaltyRequest = usePerformanceRequest("penalty", loadTaskPenaltySettings);
+  const penalty = penaltyRequest.data ?? DEFAULT_TASK_PENALTY_SETTINGS;
+  const [delegationSignal, setDelegationSignal] = useState(0);
   // Realtime only nudges a quiet background refresh, at most every few seconds; the last good
   // numbers stay on screen while it runs.
-  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: main.refresh, debounceMs: 5000 });
+  const refreshAll = useCallback(() => { setDelegationSignal((value) => value + 1); return main.refresh(); }, [main.refresh]);
+  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: refreshAll, debounceMs: 5000 });
   useEffect(() => setEmployee(null), [key]);
 
   const open = useCallback((selector: PerformanceRecordSelector, title: string, expected?: number, narrow?: Partial<PerformanceFilter>, stageKey?: string) => {
@@ -69,6 +82,10 @@ export function PerformanceDashboard({ onOpenInsights }: { onOpenInsights: () =>
 
   const data = main.data;
   const team = filter.scope === "team";
+  const showEmployee = useCallback((row: PerformanceEmployee) => {
+    setEmployee(row);
+    window.setTimeout(() => document.getElementById("employee-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }, []);
   const setScope = (scope: PerformanceFilter["scope"]) => {
     const { branch_id: _b, department_id: _d, user_profile_id: _u, ...rest } = filter;
     update(scope === "team" ? { ...filter, scope } : { ...rest, scope });
@@ -116,20 +133,37 @@ export function PerformanceDashboard({ onOpenInsights }: { onOpenInsights: () =>
       {main.loading && !data ? <Skeleton /> : null}
       {data ? (
         <div className={`space-y-4 transition-opacity ${main.refreshing ? "opacity-90" : ""}`}>
+          {team ? <TeamDelaySummary employees={data.employees} onOpenEmployee={showEmployee} penalty={penalty} /> : null}
+          {team && canQuickDelegate && profile ? (
+            <Suspense fallback={<div aria-label="Loading quick delegation" className="skeleton h-40 rounded-2xl" role="status" />}>
+              <HomeDelegationSection
+                canVoice={canVoice}
+                onNavigate={(path) => { if (onNavigate) onNavigate(path); else window.location.assign(path); }}
+                onOpenPerson={(person) => {
+                  const row = data.employees.find((candidate) => candidate.user_profile_id === person.id);
+                  if (row) showEmployee(row);
+                  else update({ ...filter, scope: "team", user_profile_id: person.id });
+                }}
+                profile={profile}
+                refreshSignal={delegationSignal}
+              />
+            </Suspense>
+          ) : null}
           <PerformanceOverview data={data} onOpen={open} />
           {team ? (
-            <Panel description="Every employee in scope, worst first: overdue work, then unfinished work. Click a name for their detail, or any number for the matching records." title="Employee task performance">
+            <Panel description="Every employee in scope, worst first: overdue work, then unfinished work. Red rows have delayed or overdue work. Click a name for their full report, or any number for the matching records." title="Employee task performance">
               <EmployeeTable
                 employees={data.employees}
                 onOpenCell={(row, selector, count) => open(selector, row.employee_name, count, { user_profile_id: row.user_profile_id })}
-                onOpenEmployee={(row) => { setEmployee(row); window.setTimeout(() => document.getElementById("employee-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+                onOpenEmployee={showEmployee}
+                penalty={penalty}
               />
               <a className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-task-accent" href={`/reports?report=employee_task_performance&from=${filter.from}&to=${filter.to}${filter.branch_id ? `&branch_id=${filter.branch_id}` : ""}${filter.department_id ? `&department_id=${filter.department_id}` : ""}`}>
                 Export this report (Reports › Employee Task Performance) &rarr;
               </a>
             </Panel>
           ) : <PersonalWork filter={filter} onOpen={open} />}
-          {employee ? <EmployeeDetail employee={employee} onClose={() => setEmployee(null)} onOpen={open} /> : null}
+          {employee ? <EmployeeDetail employee={employee} filter={filter} onClose={() => setEmployee(null)} onOpen={open} penalty={penalty} /> : null}
           <Panel description="Every configured FMS workflow. Click a workflow for stage-wise performance and who is responsible." id="fms-performance" title="FMS performance">
             <FmsPerformance filter={filter} flows={data.flows} onOpen={(selector, title, count, flowId, stageKey) => open(selector, title, count, { flow_id: flowId, kind: "fms" }, stageKey)} />
           </Panel>
@@ -230,19 +264,22 @@ function RecordPreview({ filter, selector, title, empty, onOpen }: { filter: Per
 
 // ------------------------------------------------------------------------------------ one employee
 
-function EmployeeDetail({ employee, onClose, onOpen }: { employee: PerformanceEmployee; onClose: () => void; onOpen: Open }) {
+function EmployeeDetail({ employee, filter, onClose, onOpen, penalty }: { employee: PerformanceEmployee; filter: PerformanceFilter; onClose: () => void; onOpen: Open; penalty: TaskPenaltySettings }) {
   const d = performanceScores(employee);
   const narrow = { user_profile_id: employee.user_profile_id };
+  const personFilter: PerformanceFilter = { ...filter, scope: "team", user_profile_id: employee.user_profile_id };
+  const points = taskPenaltyPoints(employee, penalty);
+  const delayed = employee.late > 0 || employee.overdue > 0;
   const chips: Array<[PerformanceRecordSelector, string, number]> = [
     ["assigned", "All", d.assigned], ["pending", "Pending", d.pending], ["in_progress", "In progress", d.inProgress], ["overdue", "Overdue", d.overdue],
     ["completed", "Completed", d.completed], ["on_time", "On time", d.onTime], ["late", "Delayed", d.late],
   ];
   return (
-    <section aria-label={`${employee.employee_name} performance`} className="scroll-mt-24 rounded-2xl border border-task-accent/40 bg-task-bg p-4 shadow-card duration-200 animate-in fade-in" id="employee-detail">
+    <section aria-label={`${employee.employee_name} performance`} className={`scroll-mt-24 rounded-2xl border bg-task-bg p-4 shadow-card duration-200 animate-in fade-in ${delayed ? "border-task-overdue/50" : "border-task-accent/40"}`} id="employee-detail">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee detail</p>
-          <h2 className="text-lg font-semibold">{employee.employee_name}</h2>
+          <h2 className={`text-lg font-semibold ${delayed ? "text-task-overdue" : ""}`}>{employee.employee_name}</h2>
           <p className="text-xs text-task-text-muted">{[employee.branch_name, employee.department_name].filter(Boolean).join(" · ")}</p>
         </div>
         <button className="min-h-10 rounded-lg border border-task-border px-3 text-sm" onClick={onClose} type="button">Close</button>
@@ -252,6 +289,10 @@ function EmployeeDetail({ employee, onClose, onOpen }: { employee: PerformanceEm
         <Kpi hint="Pending, in progress, overdue" label="Not done" value={String(d.remaining)} />
         <Kpi hint="Completed ÷ assigned × 100 − 100" label={TASK_PENDING_SCORE_LABEL} tone={d.pendingScore === null ? undefined : "score"} value={formatTaskPerformanceScore(d.pendingScore)} />
         <Kpi hint="On time ÷ completed × 100 − 100" label={TASK_DELAYED_SCORE_LABEL} tone={d.delayedScore === null ? undefined : "score"} value={formatTaskPerformanceScore(d.delayedScore)} />
+        <Kpi hint="Completed by the deadline" label="Done on time" tone={d.onTime ? "good" : undefined} value={String(d.onTime)} />
+        <Kpi hint="Completed after the deadline" label="Delayed" tone={d.late ? "warn" : undefined} value={String(d.late)} />
+        <Kpi hint="Not done and past the deadline" label="Overdue" tone={d.overdue ? "bad" : undefined} value={String(d.overdue)} />
+        <Kpi hint={`Delayed × ${penalty.pointsPerLateTask} + overdue × ${penalty.pointsPerOverdueTask}`} label="Penalty points" tone={points ? "bad" : undefined} value={String(points)} />
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {chips.map(([selector, label, count]) => (
@@ -262,6 +303,10 @@ function EmployeeDetail({ employee, onClose, onOpen }: { employee: PerformanceEm
         ))}
       </div>
       <p className="mt-2 text-xs text-task-text-muted">Each list shows the task or FMS step, its status, deadline, completion time, how long it is overdue or how late it was, and opens the work itself.</p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <RecordPreview empty="Nothing left to do in this period." filter={personFilter} onOpen={(selector, title, expected) => onOpen(selector, `${employee.employee_name} · ${title}`, expected, narrow)} selector="remaining" title="Not done yet" />
+        <RecordPreview empty="Nothing completed in this period yet." filter={personFilter} onOpen={(selector, title, expected) => onOpen(selector, `${employee.employee_name} · ${title}`, expected, narrow)} selector="completed" title="Completed" />
+      </div>
     </section>
   );
 }

@@ -12,7 +12,9 @@ import type { VoiceTaskInterpretation } from "./voiceApi";
  * attachment upload as the Tasks page, so a task assigned from here is
  * indistinguishable from one assigned there.
  */
-export function GlobalVoiceTaskComposer({ initialVoice, onClose, onCreated, onReady, presetAssigneeId, profile }: {
+export function GlobalVoiceTaskComposer({ canUseVoice = true, initialVoice, onClose, onCreated, onReady, presetAssigneeId, profile }: {
+  /** False for Quick delegation users without tasks.voice_assign; the server checks it again. */
+  canUseVoice?: boolean;
   /** Home quick delegation: the interpreted note, shown as the task preview. */
   initialVoice?: VoiceTaskInterpretation | undefined;
   onClose: () => void;
@@ -39,5 +41,5 @@ export function GlobalVoiceTaskComposer({ initialVoice, onClose, onCreated, onRe
   }, [onClose, onReady]);
 
   if (!references) return null;
-  return <TaskComposer key={profile.id} canUseVoice data={references} initialVoice={initialVoice} onClose={onClose} onCreated={onCreated ?? onClose} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} presetAssigneeId={presetAssigneeId} profile={profile} />;
+  return <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} initialVoice={initialVoice} onClose={onClose} onCreated={onCreated ?? onClose} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} presetAssigneeId={presetAssigneeId} profile={profile} />;
 }

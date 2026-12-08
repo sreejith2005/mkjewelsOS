@@ -52,9 +52,12 @@ export function effectiveRoleFor(subject: Pick<AccessSubject, "role" | "dashboar
   return subject.dashboardAuthority ?? subject.role;
 }
 
+/** Granted only by an explicit user override, never by role (Super Admin included): 0181, 0517. */
+const EXPLICIT_GRANT_ONLY: ReadonlySet<string> = new Set(["availability.apply_leave_exception", "tasks.quick_delegation"]);
+
 /**
  * Mirrors `permission_effective_for()` as evolved through migrations 0156, 0171,
- * 0181, 0199 and 0385. The database is the
+ * 0181, 0199, 0385 and 0517. The database is the
  * authority; this copy exists for live previews and must stay in parity.
  */
 export function explainPermission(subject: AccessSubject, key: PermissionKey): PermissionExplanation {
@@ -62,7 +65,7 @@ export function explainPermission(subject: AccessSubject, key: PermissionKey): P
   if (!definition) throw new Error(`Unknown permission: ${key}`);
   const effectiveRole = effectiveRoleFor(subject);
   const builtin = definition.defaultRoles.includes(effectiveRole);
-  if (key === "availability.apply_leave_exception") {
+  if (EXPLICIT_GRANT_ONLY.has(key)) {
     const user = subject.userOverrides?.[key] ?? null;
     return { key, effectiveRole, roleDefault: false, roleConfigured: false, department: null, designation: null, user, effective: user === "grant", decidedBy: user ? "user" : "role" };
   }

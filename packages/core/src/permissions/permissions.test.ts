@@ -63,6 +63,13 @@ describe("permission catalog", () => {
     expect(explainPermission({ ...base, userOverrides: { "availability.apply_leave_exception": "grant" } }, "availability.apply_leave_exception").effective).toBe(true);
   });
 
+  it("requires an explicit user grant for Quick delegation, even for Super Admin", () => {
+    const base = { role: "super_admin" as const, dashboardAuthority: null };
+    expect(explainPermission(base, "tasks.quick_delegation").effective).toBe(false);
+    expect(explainPermission({ role: "manager", dashboardAuthority: null }, "tasks.quick_delegation").effective).toBe(false);
+    expect(explainPermission({ ...base, userOverrides: { "tasks.quick_delegation": "grant" } }, "tasks.quick_delegation").effective).toBe(true);
+  });
+
   it("has unique keys", () => {
     expect(new Set(PERMISSION_KEYS).size).toBe(PERMISSION_KEYS.length);
   });
@@ -175,7 +182,7 @@ describe("permission resolution", () => {
   it("effective Super Admin keeps capabilities while leave application still requires an explicit grant", () => {
     const denied = Object.fromEntries(PERMISSION_CATALOG.map(({ key }) => [key, "deny"])) as AccessSubject["userOverrides"];
     const subject: AccessSubject = { role: "staff", dashboardAuthority: "super_admin", userOverrides: denied };
-    for (const item of PERMISSION_CATALOG) expect(explainPermission(subject, item.key).effective, item.key).toBe(item.key !== "availability.apply_leave_exception");
+    for (const item of PERMISSION_CATALOG) expect(explainPermission(subject, item.key).effective, item.key).toBe(item.key !== "availability.apply_leave_exception" && item.key !== "tasks.quick_delegation");
     expect(explainPermission({ role: "admin", dashboardAuthority: null, userOverrides: { "users.manage": "deny" } }, "users.manage").effective).toBe(false);
   });
 

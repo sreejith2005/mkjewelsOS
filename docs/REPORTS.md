@@ -170,6 +170,18 @@ No completion time % = 100. Rates are computed from the summed counts of the row
 never by averaging per-person percentages. `taskPendingScore`, `taskDelayedScore` and
 `performanceScores` are unchanged.
 
+### Delay penalty points (migration 0517)
+
+A display score beside the Dashboard's employee figures; no salary or payroll is calculated.
+`taskPenaltyPoints` / `teamDelaySummary` in `@jewelos/core` (`packages/core/src/taskPenalty.ts`):
+
+- **Penalty points** = late × points per delayed task + overdue × points per overdue task, using
+  the same `late` and `overdue` buckets as the table. Points come from
+  `get_task_penalty_settings()` (default 1 and 1); organization admins change them in Settings ›
+  Task penalty points (`save_task_penalty_settings`, audited).
+- **People with delays** = people with any late or overdue assignment in the period; **People on
+  track** = the rest of those with work due. People with nothing due are not counted.
+
 ### Process Coordinator supervision
 
 Dashboard › Supervision (`get_supervision_dashboard_v1`, `get_supervision_records_v1`,

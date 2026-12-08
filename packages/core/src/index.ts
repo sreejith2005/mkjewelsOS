@@ -173,3 +173,4 @@ export * from "./phone";
 export * from "./customerMaster";
 export * from "./navigationGroups";
 export * from "./homeDelegation";
+export * from "./taskPenalty";
