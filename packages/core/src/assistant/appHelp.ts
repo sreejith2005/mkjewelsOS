@@ -44,7 +44,7 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
     section: "home",
     title: "Home",
     path: "/",
-    summary: "Home shows the user's own work for today: open and overdue tasks, assigned FMS stages and forms to fill, with overdue and high-priority work under \"Needs attention now\". Managers, HR, Admins and Super Admins also see \"Team today\": today's team tasks, who needs follow-up, and progress by department.",
+    summary: "Home shows the user's own work for today: open and overdue tasks, assigned FMS stages and forms to fill, with overdue and high-priority work under \"Needs attention now\". Managers, HR, Admins and Super Admins also see \"Team today\": today's team tasks, who needs follow-up, and progress by department. People who can assign tasks by voice also see \"Quick delegation\": their own pinned people, each with task counts and a mic to record a task for that person.",
     recipes: [
       "Move between sections on a computer: the left menu lists every section you can open. Press the menu button at the top left (\"Toggle sidebar\") to open it; choosing a section opens it and the menu closes by itself, so the page uses the full width. Click outside the menu or press Escape to close it without choosing. On a phone use the menu button or the bar at the bottom.",
       "See today's work: open Home from the menu. \"Needs attention now\" at the top lists overdue and high-priority tasks; tap one to open it. Overdue items are listed first.",
@@ -52,6 +52,8 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
       "See your work by type: under \"Your work\" Home shows three cards, Daily Checklist (routine duties), My Tasks (work assigned to you) and FMS Tasks (workflow steps and start forms), each with a count and how many are overdue. On a phone, swipe between the cards or tap Checklist, My Tasks or FMS at the top; a red dot means that card has overdue work. Tap a task to open it directly, or press \"Open all tasks\" / \"Open FMS tasks\" at the bottom of a card for the full list. All three cards have the same fixed height and preview up to five items; scroll inside a card to see its preview. Use the link at the bottom for the full list in Tasks. On a computer the three cards sit side by side.",
       "Open your account: on any page, press the top-right Account menu (your initials) to see your name, role and branch. Choose Settings if available, or Sign out. Press Escape or tap outside to close it.",
       "Fill a form linked to a task: use the form item on Home; it opens the exact form for that task.",
+      "Assign a task by voice to one person (leaders who can assign by voice): in \"Quick delegation\" on Home, press the mic beside the person's name. Recording starts at once and shows \"Recording for\" their name with a timer; use Pause, Resume, Done or Cancel. Say what to do and by when. After Done the task opens already assigned to that person: check the title, description, priority and due date, then press Assign Task. Nothing is assigned until you press it. If the mic is blocked, press \"Type instead\".",
+      "Choose your Quick delegation people: press \"Manage people\" in \"Quick delegation\", then Pin up to 20 people, move them up or down, or Unpin them, and press \"Save list\". Only you see your list. Press a person's name to open their tasks in Task Control. The counts beside each name follow Today, This week or This month; people outside your Task Control scope show no counts.",
     ],
   },
   dashboard: {
