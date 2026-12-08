@@ -42,6 +42,7 @@ beforeEach(() => {
   mocks.workspace.mockResolvedValue(info);
   mocks.dashboard.mockResolvedValue(dashboard);
   mocks.drill.mockResolvedValue({ total: 0, rows: [] });
+  mocks.queue.mockResolvedValue({ total: 0, rows: [], counts: { pending: 0, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -109,7 +110,9 @@ it("asks before registering a number already registered today, and resends a fai
   expect(await screen.findByText("Network down")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Register walk-in" }));
   fireEvent.click(await screen.findByRole("button", { name: "Register a separate visit" }));
-  expect(await screen.findByText("BAN-001")).toBeTruthy();
+  expect(await screen.findByText(/Registered Asha/)).toBeTruthy();
+  // The queue beside the form reads again after the registration.
+  await waitFor(() => expect(mocks.queue.mock.calls.length).toBeGreaterThanOrEqual(2));
   const [first, retry, confirmed] = mocks.register.mock.calls.map((call) => call[0]);
   expect(retry.idempotency_key).toBe(first.idempotency_key);
   expect(retry.confirmation_key).toBeNull();
@@ -123,4 +126,18 @@ it("prefills a Purchase Shifted walk-in from the address", async () => {
   expect(((await screen.findByLabelText("Client name")) as HTMLInputElement).value).toBe("Leena");
   expect((screen.getByLabelText("Mobile") as HTMLInputElement).value).toBe("9820099999");
   expect(screen.getByText("This visit is linked to the earlier Purchase Shifted visit.")).toBeTruthy();
+});
+
+it("shows the register form and the day's queue on one page, by name and phone without tokens", async () => {
+  mocks.queue.mockResolvedValue({ total: 1, rows: [{ ...entry, has_draft: true, client_code: "MKC-000123", is_existing_client: true }], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/walk-in" search="" />);
+  expect(await screen.findByLabelText("Client name")).toBeTruthy();
+  const queue = screen.getByRole("region", { name: "Today's walk-ins" });
+  expect(await within(queue).findByText("Asha")).toBeTruthy();
+  expect(within(queue).getByText(/MKC-000123/)).toBeTruthy();
+  expect(within(queue).getByText("Draft saved")).toBeTruthy();
+  expect(screen.queryByText(/BAN-001/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Queue" })).toBeNull();
+  fireEvent.click(within(queue).getByRole("button", { name: "Continue" }));
+  expect(navigate).toHaveBeenCalledWith(expect.stringContaining(entry.id));
 });
