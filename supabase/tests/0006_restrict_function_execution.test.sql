@@ -332,9 +332,9 @@ select is((
 -- Exact service-role allowlist and preservation of recurrence table reads.
 select ok(has_function_privilege('service_role', 'invite_profile_with_audit(uuid,uuid,text,text,uuid,uuid,uuid,text,text,text[],user_role,text,uuid)', 'EXECUTE'), 'service_role executes invite_profile_with_audit');
 select ok(has_function_privilege('service_role', 'create_recurring_task_instance(uuid,date,jsonb)', 'EXECUTE'), 'service_role executes create_recurring_task_instance');
-select ok(has_function_privilege('service_role', 'process_notification_events(integer)', 'EXECUTE'), 'service_role processes notification events');
-select ok(has_function_privilege('service_role', 'claim_notification_deliveries(integer,uuid,integer)', 'EXECUTE'), 'service_role claims notification deliveries');
-select ok(has_function_privilege('service_role', 'finish_notification_delivery(uuid,text,text,text,boolean)', 'EXECUTE'), 'service_role finishes notification deliveries');
+select ok(has_function_privilege('service_role', 'process_notification_events(integer,timestamptz)', 'EXECUTE'), 'service_role processes notification events');
+select ok(has_function_privilege('service_role', 'claim_notification_deliveries(integer,uuid,integer,text[])', 'EXECUTE'), 'service_role claims notification deliveries');
+select ok(has_function_privilege('service_role', 'finish_notification_delivery(uuid,text,text,text,boolean,uuid)', 'EXECUTE'), 'service_role finishes notification deliveries');
 select ok(has_function_privilege('service_role', 'detect_scheduled_notification_events(integer,timestamp with time zone)', 'EXECUTE'), 'service_role detects scheduled notification events');
 select ok(has_function_privilege('service_role', 'claim_report_exports(integer,uuid,integer)', 'EXECUTE'), 'service_role claims report exports');
 select ok(has_function_privilege('service_role', 'get_report_export_batch(uuid,integer,integer)', 'EXECUTE'), 'service_role reads bounded export batches');
@@ -352,9 +352,9 @@ select is((
     and p.oid::regprocedure::text not in (
       'invite_profile_with_audit(uuid,uuid,text,text,uuid,uuid,uuid,text,text,text[],user_role,text,uuid)',
       'create_recurring_task_instance(uuid,date,jsonb)',
-      'process_notification_events(integer)',
-      'claim_notification_deliveries(integer,uuid,integer)',
-      'finish_notification_delivery(uuid,text,text,text,boolean)',
+      'process_notification_events(integer,timestamptz)',
+      'claim_notification_deliveries(integer,uuid,integer,text[])',
+      'finish_notification_delivery(uuid,text,text,text,boolean,uuid)',
       'detect_scheduled_notification_events(integer,timestamp with time zone)'
       ,'claim_report_exports(integer,uuid,integer)'
       ,'get_report_export_batch(uuid,integer,integer)'

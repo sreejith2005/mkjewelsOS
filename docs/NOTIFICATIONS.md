@@ -1,0 +1,199 @@
+# Notifications and task reminders
+
+Status, design and runbook for the notification pipeline. Phase 1 (migration 0514, provisional number)
+covers Tasks: one canonical assignment alert, backend task reminders, and outbox reliability fixes.
+Native Android push, browser push and other modules are later phases (section 6). Nothing in this
+document is live until the steps in section 4 are carried out on production.
+
+## 1. How it works
+
+```text
+task / FMS / form / PC change ──trigger──► notification_events ──process_notification_events──► notification_deliveries
+                                                 ▲                                                       │ in_app: deliver_in_app_notifications (SQL)
+pg_cron "notification-minute" ──► notification_minute_job()                                               │ push/email/...: Edge worker (later phase)
+      recover leases → detect_task_reminders → process events → deliver in-app                           ▼
+                                                                                                    notifications (inbox, one row per event + person)
+```
+
+- **One pipeline.** Every alert is a `notification_events` row with a stable `idempotency_key`; rules and
+  templates turn it into per-channel deliveries; the inbox (`notifications`) holds one row per event and
+  person (`idx_notifications_event_recipient`), however many rules match or the worker runs.
+- **Assignment alerts stay immediate.** `emit_task_notification_event` writes the inbox row in the
+  assigning transaction and records a *processed* canonical event, so the outbox never adds a second row.
+- **Reminders are backend-only.** `detect_task_reminders` runs in the minute job. No browser, WebView or
+  employee activity is involved; nobody has to be logged in.
+- **No network call in a task transaction.** In-app delivery is SQL. Provider calls (push) happen only in
+  the Edge worker, after commit.
+
+### Task reminder rules (`detect_task_reminders`)
+
+| Reminder | When | Recipient | Once per |
+|---|---|---|---|
+| Morning summary (`task_due_today`) | At/after `due_today_local_time` IST (default 09:00) | Each doer with open tasks due today | person + IST date |
+| Due soon (`task_due_soon`) | Deadline within `due_soon_minutes` (default 30); text says the real time left | Each doer still holding the work | task + deadline revision + doer |
+| Overdue (`task_overdue`) | Deadline passed; late runs catch up for `overdue_catch_up_hours` (default 24) only | Each doer still holding the work | task + deadline revision + doer |
+| Escalation to PC (`task_overdue_escalation`, opt-in) | Overdue ≥ 30 min | The doer's current Process Coordinator (`work_supervisions`) | task + revision + doer + PC |
+| Escalation to creator (opt-in) | Overdue ≥ 2 h | Task creator (if not the doer) | task + revision + doer + creator |
+
+- Deadline = `coalesce(revised_datetime, due_datetime, planned_datetime)` (same as `task_effective_due_datetime`).
+- Open work = status `pending`, `in_progress` or `overdue`, not deleted, not an FMS mirror (`task_type <> 'fms'`;
+  FMS keeps `fms_sla_breached`). `in_review`, `blocked`, `rejected`, `completed` get no doer reminder.
+- Per doer: an inactive assignment, or `task_assignees.completed_at` set, stops that doer's reminders;
+  other doers continue.
+- Deadline lifecycle: `task_deadline_revisions` counts every change of the deadline, so a deadline moved
+  and later moved back gets new reminders, and anything queued for an older revision is cancelled.
+- A due-soon reminder is skipped if the person got the assignment alert inside the window; that alert
+  already says "New task due in N minutes" or "New task (already overdue)".
+- Activation: deadlines before `reminders_active_from` are never reminded one by one (they appear in the
+  morning summary only).
+- Every delivery is re-checked just before it is written (`notification_delivery_still_relevant`):
+  task still open, same deadline revision, recipient still the doer and still active, tenant not paused.
+
+### Policies and switches (`notification_policies`, per tenant, default all off)
+
+Saved only through `save_notification_policy_v1` (needs `notifications.manage`, audited as
+`notification_policy_updated`). UI: Notifications › **Reminders**.
+
+| Switch | Effect |
+|---|---|
+| `task_reminders_enabled` | Master switch for task reminders; turning it on sets `reminders_active_from = now()` |
+| `due_today_enabled`, `due_soon_enabled`, `overdue_enabled` | Individual reminders |
+| `escalations_enabled` | PC then creator escalations (default off, matches PC auto-reminder opt-in) |
+| `delivery_paused` | **Emergency stop**: no new reminders, queued reminders are cancelled at delivery. Tasks untouched |
+| `native_push_enabled`, `browser_push_enabled` | Reserved for the push phases; the RPC refuses them today |
+
+Where task reminders are on, the Process Coordinator automatic reminders (`pc_send_auto_reminders`) skip
+Tasks and keep only FMS steps, so a doer is never reminded twice for the same task.
+
+## 2. Defects fixed in 0514 (root causes)
+
+1. **Duplicate assignment alerts.** `trg_notify_task_assignment` (0058/0084) and
+   `task_assignment_notification_event` (0011/0067/0084/0293/0369) both inserted an inbox row for the same
+   assignment. The legacy trigger also ignored the 0293 on-demand self-assignment suppression. Now one
+   trigger handles insert and reactivation, re-reads the persisted row after coverage, and keeps bulk and
+   on-demand suppression. `notify_task_assignment()` stays defined but is no longer attached.
+2. **Scheduled-event starvation.** 0100's `detect_scheduled_notification_events` took the oldest N overdue
+   rows *before* deduplication, so the same alerted rows filled every batch. Task reminders now anti-join
+   `notification_reminder_occurrences` before the limit, inside a bounded time window; FMS SLA rows anti-join
+   their existing event key before the limit.
+3. **Cross-department recipients dropped.** `resolve_notification_recipients` applied the event's branch
+   and department filter to people the event names (doers, creator, reviewer). Named participants are now
+   accepted within the tenant; role audiences (manager, branch manager, department head, role) stay scoped.
+   Inactive, resigned, login-disabled and non-active accounts are always excluded.
+4. **Non-in-app success treated as failure.** `finish_notification_delivery` handled success only for
+   `in_app`; any other channel fell into retry/failure. Success is now recorded for every channel, with
+   `provider_accepted_at` kept apart from `provider_receipt_at` (acceptance ≠ seen).
+5. **Stuck work.** A delivery whose lease expired on its last attempt was never claimable again and stayed
+   `processing` forever. `recover_notification_work` fails it (`lease_expired`) and re-queues stalled events.
+   `finish_notification_delivery` now takes `p_worker_id` (fencing): a worker whose lease was taken over
+   cannot finish the newer claim. Retries use exponential backoff with jitter.
+6. **Bell unread count.** The bell sliced five rows before counting unread. It now asks the server for the
+   full unread count.
+7. **Outbox never scheduled.** No migration schedules `process-notification-outbox`, and 0067 calls it
+   optional. Events produced by `enqueue_notification_event` (PC reminders, task overdue, forms, FMS) may
+   never have reached anyone. The new minute job is pure SQL and is scheduled explicitly by the owner.
+
+Known gaps (not in phase 1): reviewer reminders for `in_review` work; "deadline revised", "reassigned",
+"approved/rejected", "reopened" task events; inbox categories, search and mark-unread UI; notification
+settings per employee; push (section 6).
+
+## 3. Local validation
+
+```powershell
+supabase.cmd test db supabase/tests/0514_notification_reliability.test.sql
+supabase.cmd test db   # full suite; compare failures with the baseline in the PR
+pnpm.cmd --filter @jewelos/core test
+pnpm.cmd --filter web test
+```
+
+The 0514 suite drives the reminder engine with a simulated clock (`detect_task_reminders(p_now, ...)`), so
+boundaries are tested without waiting.
+
+Local volume check (synthetic, one tenant, 200 doers, 34,000 tasks of which 9,000 are open, Docker
+Postgres on a desktop; figures are indicative, not production timings):
+
+| Step | Time |
+|---|---|
+| `detect_task_reminders`, first run that creates 360 overdue, 168 morning and 330 escalation reminders | about 0.3-1.4 s |
+| `detect_task_reminders`, steady state with every kind switched on (nothing new to send: the every-minute cost) | about 45-70 ms |
+| Overdue candidate scan | range scan on `idx_task_instances_effective_due`, about 19 ms |
+| 2,000 assignments, all triggers (inbox row plus processed event) vs. notification trigger disabled | 23-37 s vs. 8.5-13 s, about 5-12 ms extra per assignment |
+
+The reminder queries write the deadline as `coalesce(revised_datetime,due_datetime,planned_datetime)`
+rather than calling `task_effective_due_datetime()`. The function pins `search_path`, so Postgres never
+inlines it and the index could not be used. The escalation query materializes the late work first. Without
+that, the planner re-ran the task/assignee join once per profile, which took 30 s at this volume. The
+morning summary records `due_today_swept_on`, so it runs once a day rather than every minute.
+
+## 4. Production activation runbook (owner, in this order)
+
+Follow `PRODUCTION_SWITCH_PLAYBOOK.md` for every step. Hosted project: `jewelos-prod` (`yimafxhuwgfhvzczqqdd`).
+
+1. **Read-only check.** Run `scripts/notifications/production-readiness-check.sql` in the SQL editor and
+   share the counts. It decides the migration number (ledger), whether an outbox job already exists, the
+   size of the event backlog, and whether `notifications` is in the realtime publication.
+2. **Renumber if needed**, review the dry-run, apply the migration (`supabase.cmd db push --linked`).
+   Effect on apply: assignment alerts become single and link to the exact task; nothing else changes for
+   employees (policies off, job not scheduled).
+3. **Deploy the web app** (Vercel) so administrators see Notifications › Reminders and the bell count fix.
+4. **Start the job** (SQL editor, runs as `postgres`): `select public.schedule_notification_jobs();`
+   It records `processing_from = now()`: events older than that are never processed by the job.
+5. Notifications › Reminders › **Reminder service** must show "Running every minute" within two minutes.
+   If it shows a backlog, press **Close old events** (audited) after reviewing the count.
+6. **Dry run**, then **Switch reminders on** for the pilot. Watch the inbox of two pilot employees for a
+   day: one morning summary, one due-soon and one overdue per task, nothing for completed work.
+7. Escalations only after management approves: tick **Overdue escalation**.
+
+### Emergency stop and rollback
+
+| Situation | Action | Effect |
+|---|---|---|
+| Too many / wrong reminders | Notifications › Reminders › **Pause all reminders** | Nothing new is created or delivered; tasks and history untouched |
+| Reminders not wanted | **Switch reminders off** | Same, and the activation moment resets on the next switch-on |
+| Job misbehaving | `select public.unschedule_notification_jobs();` (SQL editor) | The minute job stops; assignment alerts still work (they are transactional) |
+
+No rollback step deletes notifications, events or tasks. The migration is forward-only; reverting
+behaviour is done with the switches above, or with a new forward migration.
+
+## 5. Monitoring
+
+`get_notification_health_v1()` (Reminders tab): scheduled or not, last successful run, **Stopped** when no
+successful run for 5 minutes, pending events and oldest age, backlog before the scheduler, failed events,
+delivery counts by channel and state. Heartbeats are in `notification_worker_runs` (7 days kept).
+A stopped scheduler cannot alert about itself: add an external uptime check that calls a read-only
+endpoint, or check the Reminders tab daily during the pilot.
+
+## 6. Later phases (not built yet)
+
+Each phase is a separate change with its own tests and owner approval.
+
+### Phase 3: native Android push
+
+- Mobile: `expo-notifications` (SDK 57 line) in `apps/mobile`, Android channels *Task reminders* (high),
+  *Overdue tasks* (high), *General* (default), *Daily summaries* (default); notification icon; tap handler
+  that opens `/tasks?task_id=...` through the existing `incomingWebPath` allowlist; cold-start handling.
+- Registration bridge: the page (already signed in) asks the shell for its device token over the existing
+  namespaced, origin-checked bridge (`jewelos-shell/1`) with a per-session nonce; the page calls a
+  `register_push_endpoint_v1` RPC as the signed-in user. The shell never holds a Supabase session. The
+  server derives tenant and profile from `current_profile()`; one installation id maps to one active
+  profile, so a new sign-in on the same phone replaces the previous employee; sign-out revokes it.
+- Provider: FCM HTTP v1 direct from the Edge worker (service-account JSON in Supabase secrets only), or
+  Expo Push Service if the owner prefers an Expo account. FCM `UNREGISTERED`/`INVALID_ARGUMENT` deactivates
+  the endpoint; 429/5xx retry with backoff. Payload: notification id, event type, safe `/tasks?...` path only.
+- Owner steps: create a Firebase project, add Android app `com.jewelos.mobile`, download
+  `google-services.json` (goes into the APK build, not a secret), create a service account with the
+  *Firebase Cloud Messaging API Admin* role, store its JSON with `supabase secrets set` (never in Git),
+  then schedule the Edge worker with a Vault secret like `schedule_kiara_jobs`.
+- Release: `scripts/release-mobile.ps1` after real-device tests (Samsung, Redmi, OnePlus); `-Mandatory`
+  only after the pilot and explicit owner approval.
+
+### Phase 6: browser push
+
+Service worker limited to `push` and `notificationclick` (no fetch caching, so deploys are never served
+stale), VAPID keys in Supabase secrets, subscription per browser through an RPC, not inside the Android
+shell. iPhone needs the site added to the Home Screen (iOS 16.4+).
+
+### Phase 7: other modules
+
+FMS stage reminders through the same occurrence ledger, forms, leave, customers. Each behind its own policy
+switch.

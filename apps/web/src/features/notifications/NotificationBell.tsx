@@ -2,23 +2,27 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { Bell, Check, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui";
-import { loadInbox, markNotification, subscribeToInbox } from "./api";
+import { countUnread, loadInbox, markNotification, subscribeToInbox, type InboxRealtimeRow } from "./api";
 import type { InboxNotification } from "./types";
-import { notificationDestination, unreadBadge } from "./viewModel";
+import { notificationDestination, unreadBadge } from "@jewelos/core";
 
 export function NotificationBell({ profileId, onNavigate }: { profileId: string; onNavigate: (path: string) => void }) {
   const [items, setItems] = useState<InboxNotification[]>([]);
+  // The badge counts every unread notification on the server, not only the five shown below.
+  const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   // Phone panel offset: the header's real bottom edge (it grows when Developer Mode adds a row).
   const [panelTop, setPanelTop] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const refresh = useCallback(async (payload?: any) => {
-    try { 
-      setItems((await loadInbox(profileId, 20)).slice(0, 5)); 
-      setError(false); 
-      if (payload && payload.title) {
-        toast.info(payload.title, { description: payload.message });
+  const refresh = useCallback(async (payload?: InboxRealtimeRow) => {
+    try {
+      const [recent, unreadCount] = await Promise.all([loadInbox(profileId, 5), countUnread(profileId)]);
+      setItems(recent);
+      setUnread(unreadCount);
+      setError(false);
+      if (payload && typeof payload.title === "string" && payload.title) {
+        toast.info(payload.title, { description: typeof payload.message === "string" ? payload.message : undefined });
       }
     }
     catch { setError(true); }
@@ -36,7 +40,6 @@ export function NotificationBell({ profileId, onNavigate }: { profileId: string;
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const unread = items.filter((item) => !item.is_read).length;
   const openItem = async (item: InboxNotification) => {
     if (!item.is_read) { try { await markNotification(item.id, true); await refresh(); } catch { setError(true); return; } }
     const destination = notificationDestination(item.link_url);

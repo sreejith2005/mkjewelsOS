@@ -205,7 +205,9 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
     summary: "Notifications is the user's inbox of alerts about their work, such as new assignments.",
     recipes: [
       "Open the work behind an alert: tap the notification.",
-      "See unread alerts: the bell shows how many are unread.",
+      "See unread alerts: the bell shows how many are unread (all of them, not only the latest five it lists).",
+      "Task reminders, once an administrator switches them on: a morning summary (\"You have N task(s) due today\"), \"Task due in ...\" shortly before a deadline, and \"Overdue task\" when it passes. Each is sent once per deadline; finishing the task stops them, and a moved deadline gets new reminders. Reminders tap through to the exact task.",
+      "Switch task reminders on or off (administrators): open Notifications, tab \"Reminders\". Press \"Dry run\" to see how many tasks and employees would be reminded, then \"Switch reminders on\". Deadlines before that moment are never replayed one by one. Tick \"Morning summary\", \"Due soon\", \"Overdue\" or \"Overdue escalation\" (Process Coordinator first, then the task creator). \"Pause all reminders\" stops every reminder at once without touching tasks; \"Resume\" restarts them. \"Reminder service\" shows whether the service is running and its last successful run.",
     ],
   },
   users: {

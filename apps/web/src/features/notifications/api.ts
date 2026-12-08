@@ -10,20 +10,23 @@ import type {
   RuleDraft,
 } from "./types";
 
+/** The inserted inbox row a realtime INSERT carries; read defensively, it is untyped on the wire. */
+export type InboxRealtimeRow = Readonly<{ title?: unknown; message?: unknown }>;
+
 type InboxRealtimeSubscription = {
   channel: RealtimeChannel;
-  listeners: Set<(payload?: any) => void>;
+  listeners: Set<(payload?: InboxRealtimeRow) => void>;
   removalTimer: ReturnType<typeof setTimeout> | null;
 };
 
 const inboxRealtimeSubscriptions = new Map<string, InboxRealtimeSubscription>();
 
 function createInboxRealtimeSubscription(profileId: string): InboxRealtimeSubscription {
-  const listeners = new Set<(payload?: any) => void>();
+  const listeners = new Set<(payload?: InboxRealtimeRow) => void>();
   const channel = supabase.channel(`notifications:${profileId}`).on(
     "postgres_changes",
     { event: "*", schema: "public", table: "notifications", filter: `user_profile_id=eq.${profileId}` },
-    (payload) => { listeners.forEach((listener) => listener(payload?.eventType === "INSERT" ? payload.new : undefined)); },
+    (payload) => { listeners.forEach((listener) => listener(payload?.eventType === "INSERT" ? payload.new as InboxRealtimeRow : undefined)); },
   ).subscribe((status) => {
     if (status === "SUBSCRIBED") listeners.forEach((listener) => listener());
   });
@@ -34,6 +37,13 @@ export async function loadInbox(profileId: string, limit = 200): Promise<InboxNo
   const { data, error } = await supabase.from("notifications").select("id,event_type,title,message,link_url,is_read,read_at,priority,created_at").eq("user_profile_id", profileId).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []) as InboxNotification[];
+}
+
+/** Every unread notification of the signed-in person (not only the loaded page). RLS limits it to their own rows. */
+export async function countUnread(profileId: string): Promise<number> {
+  const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_profile_id", profileId).eq("is_read", false);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function markNotification(notificationId: string, isRead: boolean): Promise<void> {
@@ -47,7 +57,7 @@ export async function markAllNotifications(): Promise<number> {
   return Number(data ?? 0);
 }
 
-export function subscribeToInbox(profileId: string, refresh: (payload?: any) => void): () => void {
+export function subscribeToInbox(profileId: string, refresh: (payload?: InboxRealtimeRow) => void): () => void {
   let subscription = inboxRealtimeSubscriptions.get(profileId);
   if (!subscription) {
     subscription = createInboxRealtimeSubscription(profileId);

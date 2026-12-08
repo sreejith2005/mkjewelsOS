@@ -11,7 +11,7 @@ select has_function('public', 'task_effective_due_datetime', array['public.task_
 select has_function('public', 'verify_recurring_task_with_audit', array['uuid','text','text'], 'verification stays behind an audited RPC');
 select function_privs_are('public', 'get_recurring_todo_workspace', array['jsonb'], 'anon', array[]::text[], 'anonymous users cannot load schedules');
 select function_privs_are('public', 'get_recurring_todo_workspace', array['jsonb'], 'authenticated', array['EXECUTE'], 'authenticated admin callers use the protected workspace RPC');
-select ok(position('task_effective_due_datetime' in pg_get_functiondef('public.detect_scheduled_notification_events(integer,timestamp with time zone)'::regprocedure))>0,'overdue notification detection uses the effective due deadline');
+select ok(position('coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)' in pg_get_functiondef('public.detect_task_reminders(timestamp with time zone,integer)'::regprocedure))>0,'overdue notification detection uses the effective due deadline (reminder engine since 0514; the indexed expression of task_effective_due_datetime)');
 
 select * from finish();
 rollback;

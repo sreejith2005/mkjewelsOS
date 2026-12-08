@@ -7354,6 +7354,7 @@ export type Database = {
           delivered_status: string | null
           delivery_id: string | null
           department_id: string | null
+          event_id: string | null
           event_type: string
           id: string
           is_read: boolean | null
@@ -7376,6 +7377,7 @@ export type Database = {
           delivered_status?: string | null
           delivery_id?: string | null
           department_id?: string | null
+          event_id?: string | null
           event_type: string
           id?: string
           is_read?: boolean | null
@@ -7398,6 +7400,7 @@ export type Database = {
           delivered_status?: string | null
           delivery_id?: string | null
           department_id?: string | null
+          event_id?: string | null
           event_type?: string
           id?: string
           is_read?: boolean | null
@@ -10546,6 +10549,12 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      expire_notification_backlog_v1: {
+        Args: { p_before: string }
+        Returns: number
+      }
+      get_notification_health_v1: { Args: never; Returns: Json }
+      get_notification_policy_v1: { Args: never; Returns: Json }
       get_supervised_work_v1: {
         Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
         Returns: Json
@@ -10634,6 +10643,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       recording_analytics: { Args: { p_filters: Json }; Returns: Json }
       recording_analytics_options: { Args: never; Returns: Json }
       recording_analytics_sessions: {
@@ -10715,6 +10725,11 @@ export type Database = {
       }
       get_franchise_admin_context: { Args: never; Returns: Json }
       get_section_access_matrix: { Args: never; Returns: Json }
+      retry_notification_event_v1: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      save_notification_policy_v1: { Args: { p_policy: Json }; Returns: Json }
       save_section_access_bulk_with_audit: { Args: { p_changes: Json }; Returns: Json }
       get_franchise_audit_history: { Args: { p_limit: number }; Returns: Json }
       get_franchise_branch_counts: { Args: never; Returns: Json }
@@ -11736,6 +11751,7 @@ export type Database = {
       }
       claim_notification_deliveries: {
         Args: {
+          p_channels?: string[]
           p_lease_minutes?: number
           p_limit?: number
           p_worker_id?: string
@@ -12115,6 +12131,7 @@ export type Database = {
           p_outcome: string
           p_provider_identifier?: string
           p_retryable?: boolean
+          p_worker_id?: string
         }
         Returns: string
       }
@@ -12679,7 +12696,7 @@ export type Database = {
         Returns: Json
       }
       process_notification_events: {
-        Args: { p_limit?: number }
+        Args: { p_limit?: number; p_not_before?: string }
         Returns: {
           deliveries_created: number
           events_failed: number

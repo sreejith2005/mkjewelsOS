@@ -158,7 +158,9 @@ who build workflows, the designs.
 ## Notifications
 **What it is:** your inbox of alerts about your work, such as new tasks.
 - [ ] Open the work behind an alert: tap the notification.
-- [ ] See unread alerts: the bell shows how many are unread.
+- [ ] See unread alerts: the bell shows how many are unread (the full count since 0514, not only the five it lists).
+- [ ] Task reminders (2026-12-07, 0514): morning summary **You have N task(s) due today**, **Task due in ...** before the deadline, **Overdue task** after it; once per deadline, stopped by completion, renewed when the deadline moves; each opens the exact task.
+- [ ] Administrators: Notifications > **Reminders**: **Reminder service** (status, last successful run, waiting, failed, **Close old events**), **Dry run**, **Switch reminders on** / **Switch reminders off**, **Pause all reminders** / **Resume**, ticks **Morning summary**, **Due soon**, **Overdue**, **Overdue escalation**. Kiara: no new read tool (reminders arrive as ordinary inbox notifications, which Kiara already reads through the user's inbox).
 
 ## UI v2 (2026-11-04)
 - [ ] Ask Kiara: chat list on the left (drawer on phones) with **Kiara tools** at its bottom for **Chat**, **Questions for you**, **Knowledge base**, **Insights**, **Limits** (permission-filtered). Kiara: no new read tool.

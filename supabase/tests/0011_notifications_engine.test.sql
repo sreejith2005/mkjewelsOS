@@ -56,13 +56,13 @@ select has_index('public','notification_deliveries','idx_notification_deliveries
 select has_index('public','notification_events','notification_events_tenant_id_idempotency_key_key','event idempotency is unique');
 
 select function_owner_is('public','save_notification_template',array['uuid','text','text','text','text','text','text','boolean'],'postgres','template save owner is postgres');
-select function_owner_is('public','claim_notification_deliveries',array['integer','uuid','integer'],'postgres','claim owner is postgres');
+select function_owner_is('public','claim_notification_deliveries',array['integer','uuid','integer','text[]'],'postgres','claim owner is postgres');
 select is((select prosecdef from pg_proc where oid='save_notification_rule(uuid,text,text,jsonb,jsonb,jsonb,integer,integer,integer,integer,task_priority,boolean)'::regprocedure),true,'rule save is security definer');
 select is((select proconfig from pg_proc where oid='mark_notification_read(uuid,boolean)'::regprocedure),array['search_path=public']::text[],'mark one pins search path');
 select ok(has_function_privilege('authenticated','save_notification_template(uuid,text,text,text,text,text,text,boolean)','EXECUTE'),'authenticated may execute template RPC');
 select ok(has_function_privilege('authenticated','mark_notification_read(uuid,boolean)','EXECUTE'),'authenticated may execute own-read RPC');
-select ok(has_function_privilege('service_role','claim_notification_deliveries(integer,uuid,integer)','EXECUTE'),'service role may claim outbox');
-select ok(not has_function_privilege('authenticated','claim_notification_deliveries(integer,uuid,integer)','EXECUTE'),'ordinary users cannot claim outbox');
+select ok(has_function_privilege('service_role','claim_notification_deliveries(integer,uuid,integer,text[])','EXECUTE'),'service role may claim outbox');
+select ok(not has_function_privilege('authenticated','claim_notification_deliveries(integer,uuid,integer,text[])','EXECUTE'),'ordinary users cannot claim outbox');
 select ok(not has_function_privilege('authenticated','enqueue_notification_event(uuid,uuid,uuid,text,text,uuid,uuid,jsonb,text,timestamptz)','EXECUTE'),'ordinary users cannot emit events');
 select ok(not has_table_privilege('authenticated','notifications','INSERT,UPDATE,DELETE'),'direct inbox writes are denied');
 select ok(not has_table_privilege('authenticated','notification_templates','INSERT,UPDATE,DELETE'),'direct template writes are denied');
@@ -171,6 +171,8 @@ select is((select count(*)::int from notifications where source_record_id='9b110
 update task_instances set status='completed',actual_datetime=now(),updated_by='4b110000-0000-0000-0000-000000000003' where id='9b110000-0000-0000-0000-000000000010';
 select is((select count(*)::int from notification_events where source_record_id='9b110000-0000-0000-0000-000000000010' and event_type='task_completed'),1,'task completion emits canonical event transactionally');
 update task_instances set status='pending',actual_datetime=null where id='9b110000-0000-0000-0000-000000000010';
+-- Since 0514 task overdue alerts come from the policy-gated reminder engine (off until an administrator switches it on).
+insert into notification_policies(tenant_id,task_reminders_enabled,reminders_active_from) values('1b110000-0000-0000-0000-000000000001',true,now()-interval '2 hours');
 select lives_ok($$select detect_scheduled_notification_events(100,now())$$,'scheduled detector finds overdue tasks');
 select lives_ok($$select detect_scheduled_notification_events(100,now())$$,'scheduled detector replay is safe');
 select is((select count(*)::int from notification_events where source_record_id='9b110000-0000-0000-0000-000000000010' and event_type='task_overdue'),1,'overdue task occurrence is idempotent');
