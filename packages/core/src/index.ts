@@ -171,3 +171,4 @@ export {
 } from "./taskReassignment";
 export * from "./phone";
 export * from "./customerMaster";
+export * from "./homeDelegation";
