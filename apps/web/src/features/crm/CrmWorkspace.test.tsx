@@ -46,26 +46,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("shows only the CRM sections the person may open", async () => {
+it("shows only the CRM sections the person may open, from the hamburger menu", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open the CRM menu (now on Dashboard)" }));
   const bar = screen.getByRole("navigation", { name: "CRM sections" });
   expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Client walk-in", "Purchase shifted", "Not bought", "Client database"]);
   expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
 });
 
-it("folds the CRM menu to icons, remembers it, and opens it again", async () => {
-  window.localStorage.clear();
+it("opens the CRM menu as a labelled panel and closes it after choosing a page", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  expect(screen.getByRole("note").textContent).toMatch(/The CRM has its own menu/);
-  fireEvent.click(screen.getByRole("button", { name: "Fold the CRM menu" }));
-  const bar = screen.getByRole("navigation", { name: "CRM sections" });
-  expect(within(bar).getByRole("link", { name: "Not bought" }).textContent).toBe("");
-  expect(window.localStorage.getItem("jewelos.crm.sidebar")).toBe("collapsed");
-  expect(screen.queryByRole("note")).toBeNull();
-  cleanup();
-  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  fireEvent.click(screen.getByRole("button", { name: "Open the CRM menu" }));
-  expect(within(screen.getByRole("navigation", { name: "CRM sections" })).getByRole("link", { name: "Not bought" }).textContent).toBe("Not bought");
+  fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
+  const panel = screen.getByRole("dialog", { name: "CRM menu" });
+  fireEvent.click(within(panel).getByRole("link", { name: "Not bought" }));
+  expect(navigate).toHaveBeenCalledWith("/crm/not-bought");
+  expect(screen.queryByRole("dialog", { name: "CRM menu" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Close the CRM menu" }));
+  expect(screen.queryByRole("dialog", { name: "CRM menu" })).toBeNull();
   await screen.findByRole("heading", { name: "Today" });
 });
 

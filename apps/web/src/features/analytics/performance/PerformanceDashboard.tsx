@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from
 import { RefreshCw, Users, User } from "lucide-react";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
+  PERFORMANCE_PERIOD_LABELS,
   decodePerformanceSearch,
   encodePerformanceSearch,
   formatTaskPerformanceScore,
@@ -32,6 +33,8 @@ import { FmsPerformance } from "./FmsPerformance";
 import { RecordsDrawer, performanceRecordPath, type RecordsSelection } from "./RecordsDrawer";
 import { PerformanceOverview } from "./PerformanceOverview";
 import { TeamDelaySummary } from "./TeamDelaySummary";
+import { QuickDelegationAccess } from "./QuickDelegationAccess";
+import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 
 // Quick delegation is a granted extra; it loads only for people who have it.
 const HomeDelegationSection = lazy(() => import("@/features/home/HomeDelegation").then((module) => ({ default: module.HomeDelegationSection })));
@@ -54,7 +57,9 @@ function useFilterState(canTeam: boolean) {
 }
 
 export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true, onNavigate, onOpenInsights }: { canQuickDelegate?: boolean; canVoice?: boolean; onNavigate?: ((path: string) => void) | undefined; onOpenInsights: () => void }) {
-  const { profile, access } = useAuth();
+  const { profile, access, refreshAccess } = useAuth();
+  // Presentation only: the server checks permission management on every read and save.
+  const canManageAccess = !!access && hasPermission(access, "permissions.manage");
   // Presentation only: the server decides team access on every read.
   const canTeam = !!access && hasPermission(access, "dashboard.view_team_performance");
   const { filter, update } = useFilterState(canTeam);
@@ -114,7 +119,33 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
         </div>
       </header>
 
-      <PerformanceFilters filter={filter} onChange={(next) => { setSelection(null); update(next); }} options={options.data} />
+      {canQuickDelegate && profile ? (
+        <Suspense fallback={<div aria-label="Loading quick delegation" className="skeleton h-40 rounded-2xl" role="status" />}>
+          <HomeDelegationSection
+            canVoice={canVoice}
+            onNavigate={(path) => { if (onNavigate) onNavigate(path); else window.location.assign(path); }}
+            onOpenPerson={(person) => {
+              const row = team ? data?.employees.find((candidate) => candidate.user_profile_id === person.id) : undefined;
+              if (row) showEmployee(row);
+              else if (canTeam) update({ ...filter, scope: "team", user_profile_id: person.id });
+              else if (onNavigate) onNavigate(`/task-templates?tab=tasks&user=${encodeURIComponent(person.id)}`);
+            }}
+            profile={profile}
+            refreshSignal={delegationSignal}
+          />
+        </Suspense>
+      ) : null}
+      {canManageAccess && profile ? <QuickDelegationAccess onSelfChanged={() => void refreshAccess()} selfId={profile.id} /> : null}
+
+      <CollapsibleFilters id="dashboard-performance" summary={[
+        `${PERFORMANCE_PERIOD_LABELS[filter.period]} · ${filter.from} → ${filter.to}`,
+        filter.branch_id ? options.data?.branches.find((item) => item.id === filter.branch_id)?.name ?? "One branch" : null,
+        filter.department_id ? options.data?.departments.find((item) => item.id === filter.department_id)?.name ?? "One department" : null,
+        filter.user_profile_id ? options.data?.employees.find((item) => item.id === filter.user_profile_id)?.name ?? "One person" : null,
+        filter.flow_id ? options.data?.flows.find((item) => item.id === filter.flow_id)?.name ?? "One workflow" : null,
+      ].filter(Boolean).join(" · ")}>
+        <PerformanceFilters filter={filter} onChange={(next) => { setSelection(null); update(next); }} options={options.data} />
+      </CollapsibleFilters>
       {options.error ? <p className="text-xs text-task-text-muted">Filter choices could not load; the dashboard still works. <button className="text-task-accent" onClick={() => void options.refresh()} type="button">Retry</button></p> : null}
 
       {main.error && !data ? (
@@ -134,21 +165,6 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
       {data ? (
         <div className={`space-y-4 transition-opacity ${main.refreshing ? "opacity-90" : ""}`}>
           {team ? <TeamDelaySummary employees={data.employees} onOpenEmployee={showEmployee} penalty={penalty} /> : null}
-          {team && canQuickDelegate && profile ? (
-            <Suspense fallback={<div aria-label="Loading quick delegation" className="skeleton h-40 rounded-2xl" role="status" />}>
-              <HomeDelegationSection
-                canVoice={canVoice}
-                onNavigate={(path) => { if (onNavigate) onNavigate(path); else window.location.assign(path); }}
-                onOpenPerson={(person) => {
-                  const row = data.employees.find((candidate) => candidate.user_profile_id === person.id);
-                  if (row) showEmployee(row);
-                  else update({ ...filter, scope: "team", user_profile_id: person.id });
-                }}
-                profile={profile}
-                refreshSignal={delegationSignal}
-              />
-            </Suspense>
-          ) : null}
           <PerformanceOverview data={data} onOpen={open} />
           {team ? (
             <Panel description="Every employee in scope, worst first: overdue work, then unfinished work. Red rows have delayed or overdue work. Click a name for their full report, or any number for the matching records." title="Employee task performance">

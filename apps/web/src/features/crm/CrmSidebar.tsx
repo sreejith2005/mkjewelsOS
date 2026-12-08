@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowRightLeft, ChevronDown, ClipboardList, CopyCheck, Database, Gauge, Gift, LayoutGrid, AlignJustify, PanelLeftClose, Sparkles, Table2, UserPlus, Users, UserX, X,
+  ArrowRightLeft, ChevronDown, ClipboardList, CopyCheck, Database, Gauge, Gift, LayoutGrid, Menu, Sparkles, Table2, UserPlus, Users, UserX, X,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -33,16 +33,6 @@ export function useCrmSections(): readonly Item[] {
   return ITEMS.filter((item) => !item.permission || (access ? hasPermission(access, item.permission) : false));
 }
 
-// Only a layout preference (open or narrow) is kept in the browser, never data.
-const STORE_KEY = "jewelos.crm.sidebar";
-const HINT_KEY = "jewelos.crm.sidebar.hint";
-function readStored(key: string): string | null {
-  try { return window.localStorage.getItem(key); } catch { return null; }
-}
-function writeStored(key: string, value: string): void {
-  try { window.localStorage.setItem(key, value); } catch { /* private mode: the choice lasts this visit */ }
-}
-
 function go(event: React.MouseEvent, href: string, navigate: (to: string) => void, after?: () => void) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
   event.preventDefault();
@@ -51,75 +41,34 @@ function go(event: React.MouseEvent, href: string, navigate: (to: string) => voi
 }
 
 /**
- * The CRM's own menu (owner request 2026-12-07): one collapsible sidebar in
- * place of the two bars across the top. On a computer it stays on the left of
- * every CRM page, labelled "CRM", and folds to an icon rail with the menu
- * button; the Client database's pages sit under it. On a phone a labelled
- * "CRM menu" bar opens the same list from the left. It is separate from the
- * app menu in the header, and says so the first time it is seen.
+ * The CRM's own menu, hamburger style (owner request 2026-12-08): no second
+ * icon column beside the app sidebar. A "CRM menu" bar at the top of every CRM
+ * page names the page you are on; the hamburger opens every CRM page, with
+ * labels, in a panel from the left, on a computer and on a phone alike.
  */
 export function CrmSidebar({ current, path, navigate, children }: {
   current: CrmWorkspaceSection; path: string; navigate: (to: string) => void; children: ReactNode;
 }) {
   const items = useCrmSections();
-  const [collapsed, setCollapsed] = useState(() => {
-    const stored = readStored(STORE_KEY);
-    if (stored) return stored === "collapsed";
-    return typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1280px)").matches;
-  });
-  const [hint, setHint] = useState(() => readStored(HINT_KEY) !== "seen");
   const [sheet, setSheet] = useState(false);
-  const toggle = () => {
-    setCollapsed((value) => { writeStored(STORE_KEY, value ? "open" : "collapsed"); return !value; });
-    dismissHint();
-  };
-  const dismissHint = () => { setHint(false); writeStored(HINT_KEY, "seen"); };
   const currentItem = items.find((item) => item.id === current) ?? items[0];
+  const CurrentIcon = currentItem?.Icon;
 
   return (
-    <div className="-m-4 min-h-[calc(100dvh-4rem)] sm:-m-6 md:flex">
-      {/* Computer: the rail. */}
-      <aside aria-label="CRM menu" className={cn(
-        "sticky top-16 z-20 hidden h-[calc(100dvh-4rem)] shrink-0 flex-col border-r border-task-border bg-task-bg transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex",
-        collapsed ? "w-16" : "w-60",
-      )}>
-        <div className={cn("flex h-14 shrink-0 items-center gap-2 border-b border-task-border", collapsed ? "justify-center px-2" : "px-3")}>
-          <button aria-controls="crm-sidebar-list" aria-expanded={!collapsed} aria-label={collapsed ? "Open the CRM menu" : "Fold the CRM menu"}
-            className="grid size-10 shrink-0 place-items-center rounded-lg text-task-text hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
-            onClick={toggle} title={collapsed ? "Open the CRM menu" : "Fold the CRM menu"} type="button">
-            {collapsed ? <AlignJustify aria-hidden className="h-5 w-5" /> : <PanelLeftClose aria-hidden className="h-5 w-5" />}
-          </button>
-          {!collapsed ? (
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-tight text-task-text">CRM</span>
-              <span className="block text-[11px] leading-tight text-task-text-muted">Customer workspace</span>
-            </span>
-          ) : null}
-        </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain py-2" id="crm-sidebar-list">
-          <SidebarList collapsed={collapsed} current={current} items={items} navigate={navigate} path={path} />
-        </div>
-        {hint && !collapsed ? (
-          <div className="m-2 rounded-lg border border-gold/40 bg-gold/10 p-3 text-xs text-task-text" role="note">
-            <p className="font-semibold">The CRM has its own menu</p>
-            <p className="mt-1 text-task-text-muted">Every CRM page is listed here. Fold it with the button at the top; the app menu stays in the header.</p>
-            <button className="mt-2 font-semibold text-gold-secondary hover:underline" onClick={dismissHint} type="button">Got it</button>
-          </div>
-        ) : null}
-      </aside>
-
-      <div className="min-w-0 flex-1">
-        {/* Phone: a labelled bar that opens the same list. */}
-        <div className="border-b border-task-border bg-task-bg px-4 py-2 md:hidden">
-          <button aria-expanded={sheet} aria-haspopup="dialog" className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-task-border px-3 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
-            onClick={() => { setSheet(true); dismissHint(); }} type="button">
-            <AlignJustify aria-hidden className="h-5 w-5 shrink-0 text-task-text" />
-            <span className="min-w-0 flex-1 truncate"><span className="text-task-text-muted">CRM menu · </span><span className="font-semibold text-task-text">{currentItem?.label}</span></span>
-            <ChevronDown aria-hidden className="h-4 w-4 text-task-text-muted" />
-          </button>
-        </div>
-        <div className="p-4 sm:p-6">{children}</div>
+    <div className="-m-4 min-h-[calc(100dvh-4rem)] sm:-m-6">
+      <div className="sticky top-16 z-20 border-b border-task-border bg-task-bg/95 px-4 py-2 supports-[backdrop-filter]:backdrop-blur sm:px-6">
+        <button aria-controls="crm-menu-panel" aria-expanded={sheet} aria-haspopup="dialog" aria-label={`Open the CRM menu (now on ${currentItem?.label ?? "CRM"})`}
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-task-border bg-task-bg px-3 text-left text-sm transition-colors hover:border-gold/40 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold sm:w-auto sm:min-w-[18rem]"
+          onClick={() => setSheet(true)} type="button">
+          <Menu aria-hidden className="h-5 w-5 shrink-0 text-task-text" />
+          <span className="min-w-0 flex-1 truncate">
+            <span className="text-task-text-muted">CRM menu · </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-task-text">{CurrentIcon ? <CurrentIcon aria-hidden className="h-4 w-4 text-gold-secondary" /> : null}{currentItem?.label}</span>
+          </span>
+          <ChevronDown aria-hidden className="h-4 w-4 text-task-text-muted" />
+        </button>
       </div>
+      <div className="p-4 sm:p-6">{children}</div>
 
       {sheet ? <SidebarSheet onClose={() => setSheet(false)}><SidebarList current={current} items={items} navigate={navigate} onPick={() => setSheet(false)} path={path} /></SidebarSheet> : null}
     </div>
@@ -198,9 +147,9 @@ function SidebarSheet({ onClose, children }: { onClose: () => void; children: Re
     return () => { document.removeEventListener("keydown", onKey); previous?.focus?.(); };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[70] md:hidden">
+    <div className="fixed inset-0 z-[70]">
       <div aria-hidden className="absolute inset-0 bg-obsidian/50" onMouseDown={onClose} />
-      <div aria-label="CRM menu" aria-modal="true" className="absolute inset-y-0 left-0 flex w-72 max-w-full flex-col bg-task-bg shadow-2xl duration-200 animate-in slide-in-from-left motion-reduce:animate-none" ref={panel} role="dialog">
+      <div aria-label="CRM menu" aria-modal="true" className="absolute inset-y-0 left-0 flex w-80 max-w-full flex-col bg-task-bg shadow-2xl duration-200 animate-in slide-in-from-left motion-reduce:animate-none" id="crm-menu-panel" ref={panel} role="dialog">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-task-border px-4 pt-[env(safe-area-inset-top)]">
           <span>
             <span className="block text-sm font-semibold text-task-text">CRM menu</span>

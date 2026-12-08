@@ -29,3 +29,38 @@ export async function saveTaskPenaltySettings(settings: TaskPenaltySettings): Pr
   });
   if (error) throw error;
 }
+
+export type QuickDelegationAccessRow = Readonly<{
+  id: string;
+  name: string;
+  code: string | null;
+  role: string;
+  branchName: string | null;
+  departmentName: string | null;
+  designation: string | null;
+  enabled: boolean;
+}>;
+
+/** Everyone active in the company with Quick delegation on or off (permission managers only; migration 0518). */
+export async function loadQuickDelegationAccess(signal?: AbortSignal): Promise<QuickDelegationAccessRow[]> {
+  let request = getSupabase().rpc("get_quick_delegation_access");
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.user_profile_id,
+    name: row.employee_name,
+    code: row.employee_code ?? null,
+    role: row.user_role,
+    branchName: row.branch_name ?? null,
+    departmentName: row.department_name ?? null,
+    designation: row.designation ?? null,
+    enabled: row.enabled === true,
+  }));
+}
+
+/** Turns Quick delegation on or off for one person; the server checks permission management and audits it. */
+export async function saveQuickDelegationAccess(profileId: string, enabled: boolean): Promise<void> {
+  const { error } = await getSupabase().rpc("save_quick_delegation_access", { p_profile_id: profileId, p_enabled: enabled });
+  if (error) throw error;
+}
