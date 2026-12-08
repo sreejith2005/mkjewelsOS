@@ -23,7 +23,7 @@ export const VOICE_NOTE_MIN_MILLISECONDS = 1_000;
 const DEAD_MIC_LEVEL = 0.003;
 const LEVEL_SAMPLE_MILLISECONDS = 100;
 
-export type VoiceRecorderState = "idle" | "starting" | "recording" | "processing";
+export type VoiceRecorderState = "idle" | "starting" | "recording" | "paused" | "processing";
 
 export type VoiceRecorderMessages = Readonly<{
   /** No MediaRecorder or getUserMedia in this browser. */
@@ -115,6 +115,11 @@ export type UseVoiceRecorderOptions<T> = Readonly<{
   onResult: (result: T) => void;
   /** Runs when a new recording is started, before anything else. */
   onStart?: () => void;
+  /**
+   * A microphone chosen by the speaker (an external USB or Bluetooth one). When
+   * it is no longer connected the browser default is used instead.
+   */
+  deviceId?: string | null | undefined;
 }>;
 
 export type VoiceRecorder = Readonly<{
@@ -124,6 +129,11 @@ export type VoiceRecorder = Readonly<{
   error: string | null;
   start: () => Promise<void>;
   stop: () => void;
+  /** Pauses a recording; the time limit stops counting while paused. */
+  pause: () => void;
+  resume: () => void;
+  /** Stops and throws the recording away: nothing is uploaded. */
+  cancel: () => void;
 }>;
 
 export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceRecorder {
@@ -136,6 +146,7 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
   const meterRef = useRef<LevelMeter | null>(null);
   const stopTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
+  const discardRef = useRef(false);
   // Callers re-create their callbacks as their fields change; the latest ones
   // must receive a result that arrives after those changes.
   const optionsRef = useRef(options);
@@ -176,19 +187,30 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
       return;
     }
     moveTo("starting");
+    discardRef.current = false;
     const meterContext = createMeterContext();
     let stream: MediaStream;
+    const audio: MediaTrackConstraints = { autoGainControl: true, echoCancellation: true, noiseSuppression: true };
+    const { deviceId } = optionsRef.current;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: true, echoCancellation: true, noiseSuppression: true } });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { ...audio, deviceId: { exact: deviceId } } : audio });
+      } catch (caught) {
+        // A chosen microphone that was unplugged: fall back to the default one.
+        if (!deviceId || (caught instanceof DOMException && caught.name === "NotAllowedError")) throw caught;
+        stream = await navigator.mediaDevices.getUserMedia({ audio });
+      }
     } catch {
       void meterContext?.close().catch(() => undefined);
       moveTo("idle");
       if (mountedRef.current) setError(MIC_BLOCKED_MESSAGE);
       return;
     }
-    if (!mountedRef.current) {
+    if (!mountedRef.current || discardRef.current) {
       stream.getTracks().forEach((track) => track.stop());
       void meterContext?.close().catch(() => undefined);
+      discardRef.current = false;
+      moveTo("idle");
       return;
     }
     let recorder: MediaRecorder;
@@ -210,6 +232,11 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
       releaseRecorder();
       if (mountedRef.current) setLevel(0);
       if (!mountedRef.current) return;
+      if (discardRef.current) {
+        discardRef.current = false;
+        moveTo("idle");
+        return;
+      }
       const recording = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
       if (recording.size === 0) {
         moveTo("idle");
@@ -243,12 +270,20 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     });
 
     recorderRef.current = recorder;
+    // A microphone unplugged mid-recording ends its track: finish with what was
+    // heard so far rather than leaving the recorder waiting forever.
+    // (Guarded: a test double or an old WebView may offer only getTracks.)
+    const audioTracks = typeof stream.getAudioTracks === "function" ? stream.getAudioTracks() : [];
+    audioTracks.forEach((track) => track.addEventListener("ended", () => {
+      if (recorderRef.current === recorder && recorder.state !== "inactive") recorder.stop();
+    }));
     meterRef.current = meterContext ? startLevelMeter(meterContext, stream, (next) => { if (mountedRef.current) setLevel(next); }) : null;
     recorder.start();
     moveTo("recording");
     setSecondsLeft(VOICE_NOTE_MAX_SECONDS);
     let remaining = VOICE_NOTE_MAX_SECONDS;
     stopTimerRef.current = window.setInterval(() => {
+      if (recorderRef.current?.state === "paused") return;
       remaining -= 1;
       setSecondsLeft(Math.max(remaining, 0));
       if (remaining <= 0 && recorderRef.current?.state === "recording") recorderRef.current.stop();
@@ -256,8 +291,37 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
   }, [moveTo, releaseRecorder]);
 
   const stop = useCallback(() => {
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    const state = recorderRef.current?.state;
+    if (state === "recording" || state === "paused") recorderRef.current?.stop();
   }, []);
 
-  return { state, secondsLeft, level, error, start, stop };
+  const pause = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (recorder?.state !== "recording" || typeof recorder.pause !== "function") return;
+    recorder.pause();
+    moveTo("paused");
+  }, [moveTo]);
+
+  const resume = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (recorder?.state !== "paused") return;
+    recorder.resume();
+    moveTo("recording");
+  }, [moveTo]);
+
+  const cancel = useCallback(() => {
+    const recorder = recorderRef.current;
+    setError(null);
+    if (recorder && recorder.state !== "inactive") {
+      discardRef.current = true;
+      recorder.stop();
+      return;
+    }
+    // Still waiting on the permission prompt: the mounted check after it closes the stream.
+    if (stateRef.current === "starting") {
+      discardRef.current = true;
+    }
+  }, []);
+
+  return { state, secondsLeft, level, error, start, stop, pause, resume, cancel };
 }
