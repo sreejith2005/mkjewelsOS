@@ -1,0 +1,83 @@
+# MK Jewels OS design system
+
+The reference for colours, type, surfaces and the application shell. The source of truth is
+code: `apps/web/src/index.css` (CSS variables, both themes), `apps/web/tailwind.config.ts`
+(Tailwind names, radius, shadows) and `packages/ui-tokens` (`themes`, kept equal to the CSS by
+`apps/web/src/theme/tokens.test.ts`). Update this page when those change.
+
+Layout and interaction take inspiration from CodeXr "Dashboard v63" (owner brief 2026-12-08):
+a floating dock sidebar, a compact top bar, generous cards and restrained motion. Its burgundy
+colours are **not** used: every colour below is MK Jewels' own.
+
+## Colours
+
+Use the Tailwind names (`bg-gold`, `text-task-text-muted`, …), never a raw value. Several names
+are roles, not colours: in the light theme `obsidian` is the near-white page and `white` is the
+dark text colour.
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `gold` | `#D4AF37` | `#D6B673` | Brand gold: primary actions, active navigation, highlights |
+| `gold-secondary` | `#B8860B` | `#E6CC98` | Gold text and icons on neutral surfaces |
+| `on-gold` | `#17130F` | `#1E180E` | Text and icons on gold |
+| `obsidian` | `#F8FAFC` | `#171615` | Page background |
+| `charcoal` | `#FFFFFF` | `#252321` | Raised surfaces: sidebar, top bar, menus |
+| `task-bg` | `#FFFFFF` | `#292725` | Cards and dialogs |
+| `task-muted` | `#F8FAFC` | `#1E1D1C` | Insets, tracks, quiet fills |
+| `task-border` | `#E2E8F0` | `#3E3B37` | Hairlines and card borders |
+| `task-text` / `white` | `#1E293B` | `#ECE9E4` / `#F0EDE8` | Body text |
+| `task-text-muted` / `soft-grey` | `#64748B` | `#A8A299` / `#A09A92` | Secondary text |
+| `champagne` | `#1E293B` | `#DCD5C8` | Navigation text |
+| `task-accent` | `#F59E0B` | `#D6B673` | Counts and task emphasis |
+| `task-accent-soft` | `#FFFBEB` | `#463B26` | Soft accent fill |
+| `success` | `#22C55E` | `#81C796` | Done, on time, positive change |
+| `warning` / `task-warning` | `#F59E0B` | `#E8BC68` | High priority, attention |
+| `danger` / `task-overdue` | `#F43F5E` | `#EF837D` / `#EF807A` | Overdue, errors, negative change |
+| `shadow` | `#0F172A` | `#000000` | Elevation ink (used at low opacity) |
+
+Brand utilities: `bg-gold-sheen` (metallic gold sweep for primary buttons and the active nav
+item), `gold-rule` (fading gold hairline), `shadow-gold`, `shadow-card`, `shadow-lift`,
+`.surface-dark` (the gold-on-black Home hero band in either theme).
+
+Note: `packages/ui-tokens` still exports a legacy `colors` object (it includes a green
+`taskAccent`). The web app does not use it; use `themes` or the CSS variables.
+
+## Type
+
+- Sans: Inter (`font-sans`), with tabular figures for numbers (`tabular-nums`).
+- Display: Cormorant Garamond (`font-display`) for greetings and brand moments only.
+- Section labels: 10–11 px, semibold, uppercase, `tracking-[0.18em]`, `text-soft-grey`.
+
+## Shape, depth, motion
+
+- Radius roles: controls `rounded-lg`/`rounded-xl`, cards `rounded-2xl`, shell panels
+  `rounded-3xl`, chips and pill buttons `rounded-full`.
+- Glass: shell panels use `bg-charcoal/85` (or `/70` where `backdrop-filter` is supported) with
+  `backdrop-blur-xl`, a `task-border` hairline and `shadow-lift`. Content cards stay solid
+  (`bg-task-bg`) for legibility.
+- Motion: 150–300 ms ease-out; every transition is off under `prefers-reduced-motion`
+  (global rule in `index.css`, plus `motion-reduce:transition-none` on the shell).
+
+## Application shell
+
+`apps/web/src/components/shell/`
+
+- **Desktop (≥ 768 px):** `DesktopSidebar` is a floating dock fixed on the left. Expanded
+  (16 rem) it shows icons, labels and business-function groups; collapsed (5 rem) it is an
+  icon rail with tooltips. The choice is stored per device (`localStorage` key
+  `jewelos:sidebar`); without one it starts expanded from 1280 px. Groups come from
+  `groupNavigation` in `@jewelos/core` (`navigationGroups.ts`); items come only from the
+  accessible menu.
+- **Top bar:** a floating bar whose bottom edge is 4 rem from the top (pages' own sticky bars
+  use `top-16`): breadcrumb (MK Jewels › group › section), Search (Ctrl K / Cmd K), **New
+  task** (only for people who may assign tasks; opens the existing task composer), branch,
+  Developer Mode (Super Admin), theme, notifications, account menu.
+- **Section switcher** (`SectionSwitcher`, loaded on first use): searches section names and
+  descriptions and shell actions. It never searches records.
+- **Phones:** unchanged pattern: compact header, bottom bar (Home, Tasks, More) and the
+  section drawer (loaded in the background after start-up).
+
+## Budgets
+
+The shell is part of the startup bundle (CI budget: 300 KiB gzip). Anything opened on demand
+(switcher, drawer, dialogs) is lazy-loaded with `lazyPage`.

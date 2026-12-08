@@ -29,6 +29,7 @@ maintained documents:
 | `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence pilot rules, AWS processing build, secrets, device matrix and activation |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
+| `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |
