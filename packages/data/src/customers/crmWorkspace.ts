@@ -4,6 +4,7 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import type { CrmDashboardPeriod } from "@jewelos/core/crmWorkspace";
+import type { CustomerClientPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const asJson = (value: unknown): Json => value as Json;
 
@@ -295,4 +296,22 @@ export async function loadCrmGifts(filters: CrmGiftFilters, page: number): Promi
 export async function saveCrmSettings(notBoughtFrom: string): Promise<void> {
   const { error } = await db().rpc("crm_settings_save", { p_not_bought_from: notBoughtFrom });
   if (error) throw error;
+}
+
+/**
+ * Background on a known client for the walk-in form (owner brief 2026-12-07):
+ * the client page and the latest contacts, read through the same customer
+ * RPCs as the Client database (crm.view, as the signed-in person). Kept here so
+ * the walk-in form does not load the Client database screens' code.
+ */
+export type CrmClientContext = Readonly<{ page: CustomerClientPage; latest: readonly CustomerTimelineEntry[] }>;
+
+export async function loadCrmClientContext(clientCode: string, latest = 3): Promise<CrmClientContext> {
+  const pageRead = await db().rpc("customer_get_client_page", { p_client_code: clientCode });
+  if (pageRead.error) throw pageRead.error;
+  // Shapes fixed by migrations 0413 and 0508 (see ./api).
+  const page = pageRead.data as unknown as CustomerClientPage;
+  const timeline = await db().rpc("customer_get_timeline_v2", { p_client_id: String(page.client.id), p_kind: "all", p_offset: 0, p_limit: latest });
+  if (timeline.error) throw timeline.error;
+  return { page, latest: (timeline.data as unknown as CustomerTimelinePage).entries.slice(0, latest) };
 }

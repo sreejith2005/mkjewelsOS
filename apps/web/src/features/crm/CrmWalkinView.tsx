@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
-  CRM_AVAILABILITY_PATH, CRM_QUEUE_PATH, CRM_WALKIN_PATH, crmWalkinVisitPath, customerProfilePath, hasPermission, type FormTemplateDefinition,
+  CRM_AVAILABILITY_PATH, CRM_WALKIN_PATH, crmWalkinVisitPath, customerProfilePath, hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -16,7 +16,7 @@ import {
 } from "./api";
 import { AppLink, ReadState, formatPhone, indiaToday, resetCrmWorkspaceCache, useCrmWorkspace, useServerRead } from "./CrmShared";
 
-type WalkinTab = "register" | "queue" | "availability" | "setup";
+type WalkinTab = "walkins" | "availability" | "setup";
 
 /**
  * Client walk-in (owner brief 2026-12-07): register a client at the door, the
@@ -28,17 +28,17 @@ export function CrmWalkinView({ view, search, navigate }: { view: "register" | "
   const canManageForms = !!auth?.access && hasPermission(auth.access, "crm.manage_forms");
   const workspace = useCrmWorkspace();
   const [setupOpen, setSetupOpen] = useState(false);
-  const tab: WalkinTab = setupOpen ? "setup" : view;
+  // Register and the day's queue are one page (owner 2026-12-07); /crm/walk-in/queue opens it too.
+  const tab: WalkinTab = setupOpen ? "setup" : view === "availability" ? "availability" : "walkins";
   const tabs = [
-    { value: "register" as const, label: "Register" },
-    { value: "queue" as const, label: "Queue" },
+    { value: "walkins" as const, label: "Walk-ins" },
     { value: "availability" as const, label: "CRM on duty" },
     ...(canManageForms ? [{ value: "setup" as const, label: "Form setup" }] : []),
   ];
   const open = (next: WalkinTab) => {
     if (next === "setup") { setSetupOpen(true); return; }
     setSetupOpen(false);
-    navigate(next === "register" ? CRM_WALKIN_PATH : next === "queue" ? CRM_QUEUE_PATH : CRM_AVAILABILITY_PATH);
+    navigate(next === "walkins" ? CRM_WALKIN_PATH : CRM_AVAILABILITY_PATH);
   };
   const info = workspace.info;
   return (
@@ -47,8 +47,7 @@ export function CrmWalkinView({ view, search, navigate }: { view: "register" | "
       <Segmented className="mb-4" label="Walk-in views" onChange={open} options={tabs} value={tab} />
       <ReadState error={workspace.error} hasData={!!info} label="Loading" loading={!info && !workspace.error} onRetry={workspace.reload}>
         {info ? (
-          tab === "register" ? <RegisterPanel info={info} navigate={navigate} search={search} />
-            : tab === "queue" ? <QueuePanel info={info} navigate={navigate} />
+          tab === "walkins" ? <WalkinsPage info={info} navigate={navigate} search={search} />
             : tab === "availability" ? <AvailabilityPanel info={info} />
             : <FormSetupPanel info={info} onSaved={workspace.reload} />
         ) : null}
@@ -61,7 +60,21 @@ function defaultBranch(info: CrmWorkspaceInfo): string {
   return info.register_branches.find((item) => item.id === info.home_branch_id)?.id ?? info.register_branches[0]?.id ?? "";
 }
 
-function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; search: string; navigate: (to: string) => void }) {
+/** The register form on the left and the day's queue on the right (stacked on a phone). */
+function WalkinsPage({ info, search, navigate }: { info: CrmWorkspaceInfo; search: string; navigate: (to: string) => void }) {
+  const [registered, setRegistered] = useState(0);
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+      <RegisterPanel info={info} navigate={navigate} onRegistered={() => setRegistered((count) => count + 1)} search={search} />
+      <section aria-label="Today's walk-ins" className="min-w-0">
+        <h2 className="mb-2 text-base font-semibold text-task-text">Walk-in queue</h2>
+        <QueuePanel info={info} navigate={navigate} refresh={registered} />
+      </section>
+    </div>
+  );
+}
+
+function RegisterPanel({ info, search, navigate, onRegistered }: { info: CrmWorkspaceInfo; search: string; navigate: (to: string) => void; onRegistered: () => void }) {
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const [branch, setBranch] = useState(() => {
     const wanted = params.get("branch");
@@ -88,8 +101,8 @@ function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; sea
         confirmation_key: confirmationKey, origin_interaction_id: origin,
       });
       if (result.result === "registered") {
-        setDone(result.entry); setPending(null); setName(""); setPhone(""); setKey(requestKey());
-        toast.success(`${result.entry.token} registered${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
+        setDone(result.entry); setPending(null); setName(""); setPhone(""); setKey(requestKey()); onRegistered();
+        toast.success(`${result.entry.client_name} registered${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
       } else {
         setPending(result);
       }
@@ -107,7 +120,7 @@ function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; sea
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div className="space-y-4">
       <form className="space-y-3" noValidate onSubmit={submit}>
         {info.register_branches.length > 1 ? (
           <label className="block"><span className="label">Store</span>
@@ -128,7 +141,7 @@ function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; sea
         <p className="text-xs text-task-text-muted">The next CRM on duty at the store is given the client. With nobody on duty the entry waits as Unassigned.</p>
       </form>
 
-      <div className="space-y-4">
+      <div aria-live="polite" className="space-y-4">
         {pending ? (
           <Panel title="Already registered today">
             <p className="mb-2 text-sm text-task-text">
@@ -138,7 +151,7 @@ function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; sea
             <ul className="mb-3 divide-y divide-task-border text-sm">
               {pending.entries.map((item) => (
                 <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
-                  <span><span className="font-semibold">{item.token}</span> · {item.client_name} · {item.branch}</span>
+                  <span><span className="font-semibold">{item.client_name}</span> · {item.branch}</span>
                   <span className="text-task-text-muted">{item.assigned_name ?? "Unassigned"} · {formatDateTime(item.registered_at)} · {item.status}</span>
                 </li>
               ))}
@@ -150,27 +163,25 @@ function RegisterPanel({ info, search, navigate }: { info: CrmWorkspaceInfo; sea
           </Panel>
         ) : null}
         {done ? (
-          <Panel title="Registered">
-            <p className="text-2xl font-semibold text-task-text">{done.token}</p>
-            <p className="text-sm text-task-text">{done.client_name} · {formatPhone(done.phone)}</p>
-            <p className="mt-1 text-sm text-task-text-muted">
+          <div className="rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm">
+            <p className="font-semibold text-task-text">Registered {done.client_name} · {formatPhone(done.phone)}</p>
+            <p className="mt-0.5 text-task-text-muted">
               {done.assigned_name ? `Given to ${done.assigned_name}` : "Unassigned: a manager gives it to a CRM from the queue."}
-              {done.is_existing_client && done.client_code ? <> · Known client <AppLink href={customerProfilePath(done.client_code)} navigate={navigate}>{done.client_code}</AppLink></> : " · New number"}
+              {done.is_existing_client && done.client_code ? <> · Known client <AppLink href={customerProfilePath(done.client_code)} navigate={navigate}>{done.client_code}</AppLink></> : " · New client"}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button className="min-h-10" onClick={() => navigate(crmWalkinVisitPath(done.id))}>Open the visit form</Button>
-              <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)} variant="secondary">Today's queue</Button>
-            </div>
-          </Panel>
+            <Button className="mt-2 min-h-10" onClick={() => navigate(crmWalkinVisitPath(done.id))}>Open the visit form</Button>
+          </div>
         ) : null}
       </div>
     </div>
   );
 }
 
+const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+
 const STATUS_TONE = { pending: "warning", completed: "success", cancelled: "muted" } as const;
 
-function QueuePanel({ info, navigate }: { info: CrmWorkspaceInfo; navigate: (to: string) => void }) {
+function QueuePanel({ info, navigate, refresh }: { info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number }) {
   const auth = useOptionalAuth();
   const canManage = !!auth?.access && hasPermission(auth.access, "crm.manage_queue");
   const [scope, setScope] = useState<CrmQueueFilters["scope"]>(canManage ? "all" : "mine");
@@ -180,12 +191,12 @@ function QueuePanel({ info, navigate }: { info: CrmWorkspaceInfo; navigate: (to:
   const [page, setPage] = useState(0);
   const [acting, setActing] = useState<CrmQueueEntry | null>(null);
   const filters: CrmQueueFilters = { scope, status, branch_id: branch || null, day };
-  const read = useServerRead(() => loadCrmQueue(filters, page), [scope, status, branch, day, page]);
+  const read = useServerRead(() => loadCrmQueue(filters, page), [scope, status, branch, day, page, refresh]);
   useEffect(() => { setPage(0); }, [scope, status, branch, day]);
   const counts = read.data?.counts;
   return (
     <div>
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-3 grid gap-2 sm:grid-cols-2">
         <Segmented label="Whose entries" onChange={setScope} options={[{ value: "mine", label: "Mine" }, { value: "all", label: "All I can see" }]} value={scope} />
         <label className="block"><span className="sr-only">Status</span>
           <select aria-label="Status" className="field" onChange={(event) => setStatus(event.target.value as CrmQueueFilters["status"])} value={status}>
@@ -210,19 +221,19 @@ function QueuePanel({ info, navigate }: { info: CrmWorkspaceInfo; navigate: (to:
         {read.data && read.data.rows.length ? (
           <ul className="divide-y divide-task-border">
             {read.data.rows.map((entry) => (
-              <li className="grid gap-1 py-2.5 text-sm sm:grid-cols-[6rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-3" key={entry.id}>
-                <span className="font-semibold tabular-nums text-task-text">{entry.token}</span>
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-task-text">{entry.client_name}</span>
-                  <span className="block truncate text-xs text-task-text-muted">{formatPhone(entry.phone)} · {entry.branch} · {formatDateTime(entry.registered_at)}</span>
+              <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm" key={entry.id}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="truncate font-semibold text-task-text">{entry.client_name}</span>
+                    <Pill tone={STATUS_TONE[entry.status]}>{entry.status === "pending" ? (entry.has_draft ? "Draft saved" : "Waiting") : entry.status === "completed" ? "Completed" : "Cancelled"}</Pill>
+                    {entry.is_existing_client ? null : <Pill tone="gold">New</Pill>}
+                  </span>
+                  <span className="block truncate text-xs text-task-text-muted">
+                    {[formatPhone(entry.phone), entry.client_code, entry.branch, formatTime(entry.registered_at), entry.assigned_name ?? "Unassigned"].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
-                <span className="truncate text-task-text-muted">{entry.assigned_name ?? <Pill tone="warning">Unassigned</Pill>}</span>
-                <span className="flex flex-wrap gap-1">
-                  <Pill tone={STATUS_TONE[entry.status]}>{entry.status === "pending" ? (entry.has_draft ? "Draft saved" : "Waiting") : entry.status === "completed" ? "Completed" : "Cancelled"}</Pill>
-                  {entry.is_existing_client ? <Pill tone="muted">Known client</Pill> : <Pill tone="gold">New</Pill>}
-                </span>
-                <span className="flex flex-wrap gap-2 sm:justify-end">
-                  {entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(crmWalkinVisitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? "Open" : "View"}</Button> : null}
+                <span className="flex flex-wrap gap-2">
+                  {entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(crmWalkinVisitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? (entry.has_draft ? "Continue" : "Open") : "View"}</Button> : null}
                   {read.data?.can_manage && entry.status === "pending" ? <Button className="min-h-9" onClick={() => setActing(entry)} variant="secondary">Manage</Button> : null}
                 </span>
               </li>
@@ -247,7 +258,7 @@ function ManageEntry({ entry, info, onClose, onDone }: { entry: CrmQueueEntry; i
     try { await action(); toast.success(done); onDone(); } catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
   };
   return (
-    <Drawer description={`${entry.client_name} · ${entry.branch}`} onClose={onClose} title={`Manage ${entry.token}`}>
+    <Drawer description={`${entry.client_name} · ${entry.branch}`} onClose={onClose} title={`Manage ${entry.client_name}`}>
       <div className="space-y-5">
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <section className="space-y-2">

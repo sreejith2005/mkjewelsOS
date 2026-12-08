@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import {
   CRM_QUEUE_PATH, customerInteractionPath, customerProfilePath, type FormTemplateDefinition,
 } from "@jewelos/core";
+import { formCompletionProgress, resolveFormOptions } from "@jewelos/core";
 import { crmLinkedQuestions } from "@jewelos/core/crmForms";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/customers/format";
 import { BackButton, CrmPageHeader, EmptyState, Panel, Pill } from "@/features/customers/crmUi";
 import { FormRenderer } from "@/features/forms/FormRenderer";
@@ -16,9 +18,10 @@ import {
   type CrmSubmitResult, type CrmWalkinEntryDetail,
 } from "./api";
 import { AppLink, ReadState, formatPhone, useServerRead } from "./CrmShared";
+import { CrmClientContext } from "./CrmClientContext";
 
 type Answers = Record<string, unknown>;
-type DraftState = "idle" | "saving" | "saved" | "conflict" | "failed";
+type DraftState = "idle" | "restored" | "saving" | "saved" | "conflict" | "failed";
 type FormOptions = Awaited<ReturnType<typeof loadFormDynamicOptions>>;
 
 const DRAFT_DELAY_MS = 1500;
@@ -37,10 +40,10 @@ export function CrmWalkinVisit({ queueId, navigate }: { queueId: string; navigat
     () => templateId && entry?.status === "pending" ? Promise.all([loadFormVersion(templateId), loadFormDynamicOptions()]) : Promise.resolve(null),
     [templateId, entry?.status],
   );
-  const back = <BackButton label="Queue" onClick={() => navigate(CRM_QUEUE_PATH)} />;
+  const back = <BackButton label="Walk-ins" onClick={() => navigate(CRM_QUEUE_PATH)} />;
   return (
     <div>
-      <CrmPageHeader back={back} meta={entry ? `${entry.client_name} · ${formatPhone(entry.phone)} · ${entry.branch}` : undefined} title={entry ? `Walk-in ${entry.token}` : "Walk-in"} />
+      <CrmPageHeader back={back} meta={entry ? [formatPhone(entry.phone), entry.branch, entry.client_code].filter(Boolean).join(" · ") : undefined} title={entry ? entry.client_name : "Walk-in"} />
       <ReadState error={entryRead.error} hasData={!!entry} label="Loading the walk-in" loading={entryRead.loading} onRetry={entryRead.reload}>
         {entry ? (
           entry.status === "completed" ? <Completed entry={entry} navigate={navigate} />
@@ -85,7 +88,11 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
   const timer = useRef<number | null>(null);
   const submitting = useRef(false);
   const submitKey = useRef(requestKey());
-  const [draft, setDraft] = useState<DraftState>("idle");
+  const [draft, setDraft] = useState<DraftState>(entry.draft ? "restored" : "idle");
+  const [answersNow, setAnswersNow] = useState<Answers>(initial);
+  const resolved = useMemo(() => resolveFormOptions(definition, options.masters), [definition, options.masters]);
+  const progress = useMemo(() => formCompletionProgress(resolved, answersNow as never), [resolved, answersNow]);
+  const percent = progress.questionTotal ? Math.round((progress.questionAnswered / progress.questionTotal) * 100) : 0;
   const [savedAt, setSavedAt] = useState<string | null>(entry.draft?.saved_at ?? null);
   const [result, setResult] = useState<CrmSubmitResult | null>(null);
 
@@ -107,11 +114,26 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
     }
   }, [entry.id, templateId]);
 
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  // Leaving the page or switching apps saves what is typed at once, so nothing waits on the timer.
+  const saveNow = useCallback(() => {
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+    void saveDraft();
+  }, [saveDraft]);
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") saveNow(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", saveNow);
+      saveNow();
+    };
+  }, [saveNow]);
 
   const onChange = (answers: Answers) => {
     if (draft === "conflict") return;
     pendingAnswers.current = answers;
+    setAnswersNow(answers);
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { void saveDraft(); }, DRAFT_DELAY_MS);
   };
@@ -122,7 +144,7 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
     try {
       const done = await submitCrmWalkin(entry.id, templateId, answers, submitKey.current);
       setResult(done);
-      toast.success(`${entry.token} completed.`);
+      toast.success(`Visit of ${entry.client_name} recorded.`);
     } catch (caught) {
       submitting.current = false;
       const code = (caught as { code?: string } | null)?.code;
@@ -137,32 +159,41 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
         <p className="text-sm text-task-text">{entry.client_name} is saved{result.client_code ? <> as <AppLink href={customerProfilePath(result.client_code)} navigate={navigate}>{result.client_code}</AppLink></> : null}.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {result.interaction_code ? <Button className="min-h-10" onClick={() => navigate(customerInteractionPath(result.interaction_code!))} variant="secondary">Open the visit</Button> : null}
-          <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}>Back to the queue</Button>
+          <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}>Back to walk-ins</Button>
           <Button className="min-h-10" onClick={onCompleted} variant="ghost">Done</Button>
         </div>
       </Panel>
     );
   }
 
+  const status = draft === "saving" ? "Saving…" : draft === "failed" ? "Not saved: check the connection" : draft === "restored" ? "Draft restored"
+    : draft === "saved" ? "Draft saved" : draft === "conflict" ? "Saved by someone else" : "New visit";
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {entry.is_existing_client && entry.client_code ? (
-          <Pill tone="muted">Known client <AppLink className="ml-1" href={customerProfilePath(entry.client_code)} navigate={navigate}>{entry.client_code}</AppLink></Pill>
-        ) : <Pill tone="gold">New number</Pill>}
-        <Pill tone="neutral">{entry.assigned_name ? `CRM ${entry.assigned_name}` : "Unassigned"}</Pill>
-        {entry.origin_interaction_code ? <Pill tone="muted">Shifted from <AppLink className="ml-1" href={customerInteractionPath(entry.origin_interaction_code)} navigate={navigate}>{entry.origin_interaction_code}</AppLink></Pill> : null}
-        <span aria-live="polite" className="text-xs text-task-text-muted">
-          {draft === "saving" ? "Saving draft…" : draft === "failed" ? "Draft not saved: check the connection." : savedAt ? `Draft saved ${formatDateTime(savedAt)}` : ""}
-        </span>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {entry.is_existing_client && entry.client_code ? <Pill tone="muted">Known client</Pill> : <Pill tone="gold">New client</Pill>}
+          <Pill tone="neutral">{entry.assigned_name ? `CRM ${entry.assigned_name}` : "Unassigned"}</Pill>
+          {entry.origin_interaction_code ? <Pill tone="muted">Shifted from <AppLink className="ml-1" href={customerInteractionPath(entry.origin_interaction_code)} navigate={navigate}>{entry.origin_interaction_code}</AppLink></Pill> : null}
+        </div>
+        <div aria-label="Draft" className="rounded-lg border border-task-border bg-task-bg px-3 py-2" role="status">
+          <p aria-live="polite" className="flex flex-wrap gap-x-2 text-xs font-semibold uppercase tracking-wide text-task-text-muted">
+            <span className={cn(draft === "failed" || draft === "conflict" ? "text-danger" : draft === "restored" || draft === "saved" ? "text-gold" : undefined)}>{status}</span>
+            <span aria-hidden>·</span><span>{percent}% complete</span>
+            {savedAt ? <><span aria-hidden>·</span><span>Last saved {formatDateTime(savedAt)}</span></> : null}
+          </p>
+          <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-task-muted"><div className="h-full rounded-full bg-gold transition-all motion-reduce:transition-none" style={{ width: `${percent}%` }} /></div>
+          <p className="mt-1 text-xs text-task-text-muted">Every answer is saved as you type. Leave and come back any time from the walk-in queue; submit when the client leaves.</p>
+        </div>
+        {formChanged ? <Notice tone="task">The walk-in form changed after this draft was saved. Answers to questions still in the form are kept; check them before submitting.</Notice> : null}
+        {draft === "conflict" ? <Notice tone="danger">Someone else saved this draft. Reload the page to see their answers before you continue.</Notice> : null}
+        <FormRenderer
+          definition={definition} dynamicOptions={options} initialAnswers={initial as never}
+          onAnswersChange={(answers) => onChange(answers as Answers)} onSubmit={(answers) => onSubmit(answers as Answers)}
+          submitLabel="Complete visit" templateId={templateId}
+        />
       </div>
-      {formChanged ? <Notice tone="task">The walk-in form changed after this draft was saved. Answers to questions still in the form are kept; check them before submitting.</Notice> : null}
-      {draft === "conflict" ? <Notice tone="danger">Someone else saved this draft. Reload the page to see their answers before you continue.</Notice> : null}
-      <FormRenderer
-        definition={definition} dynamicOptions={options} initialAnswers={initial as never}
-        onAnswersChange={(answers) => onChange(answers as Answers)} onSubmit={(answers) => onSubmit(answers as Answers)}
-        submitLabel="Complete visit" templateId={templateId}
-      />
+      {entry.is_existing_client && entry.client_code ? <div className="order-first lg:sticky lg:top-20 lg:order-none"><CrmClientContext clientCode={entry.client_code} /></div> : null}
     </div>
   );
 }
@@ -174,7 +205,7 @@ function Completed({ entry, navigate }: { entry: CrmWalkinEntryDetail; navigate:
       <div className="mt-3 flex flex-wrap gap-2">
         {entry.client_code ? <Button className="min-h-10" onClick={() => navigate(customerProfilePath(entry.client_code!))} variant="secondary">Client profile</Button> : null}
         {entry.interaction_code ? <Button className="min-h-10" onClick={() => navigate(customerInteractionPath(entry.interaction_code!))} variant="secondary">The visit</Button> : null}
-        <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}><ArrowLeft aria-hidden className="h-4 w-4" />Queue</Button>
+        <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}><ArrowLeft aria-hidden className="h-4 w-4" />Walk-ins</Button>
       </div>
     </Panel>
   );
