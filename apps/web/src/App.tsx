@@ -36,12 +36,12 @@ import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
+import { initialSidebarExpanded, saveSidebarExpanded } from "@/components/shell/DesktopSidebar";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
 import { customerFormServices } from "@/features/customers/formLookup";
 import { FormCrmServicesContext } from "@/features/forms/crmServicesContext";
 import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
-import { DailyChecklistManager } from "@/features/daily-checklists/DailyChecklistManager";
 import { useKiaraEscalationBadge } from "@/features/assistant/useKiaraEscalationBadge";
 import { DailyChecklistGate } from "@/features/daily-checklists/DailyChecklistGate";
 import { GlobalVoiceTaskButton } from "@/features/tasks/GlobalVoiceTaskButton";
@@ -76,6 +76,10 @@ const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamD
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 const SettingsPage = lazyPage("settings", () => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
+// Settings only: kept off the startup bundle (enterprise shell, 2026-12-08).
+const DailyChecklistManager = lazyPage("daily-checklist-manager", () => import("@/features/daily-checklists/DailyChecklistManager").then((module) => ({ default: module.DailyChecklistManager })));
+// The topbar's "New task": the same composer the voice button opens, loaded on first use.
+const QuickTaskComposer = lazyPage("quick-task", () => import("@/features/tasks/GlobalVoiceTaskComposer").then((module) => ({ default: module.GlobalVoiceTaskComposer })));
 const PermissionManagementPage = lazyPage("permission-management", () => import("@/features/permissions/PermissionManagementPage").then((module) => ({ default: module.PermissionManagementPage })));
 
 // The code each menu section opens with, downloaded in the background after
@@ -257,12 +261,17 @@ function IncompleteAccount({ unavailable = false }: { unavailable?: boolean }) {
   );
 }
 
+const noop = () => undefined;
+
 function AppShell() {
   const { access, branch, logout, preferences, profile } = useAuth();
   const { theme, setTheme } = useTheme();
   const { navigate, path, search } = usePathname();
-  // The desktop menu floats over the page (owner request 2026-11-11), so it always starts closed.
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Desktop dock (enterprise shell, 2026-12-08): expanded or collapsed, remembered on this device.
+  const [sidebarOpen, setSidebarOpenState] = useState(initialSidebarExpanded);
+  const setSidebarOpen = useCallback((expanded: boolean) => { setSidebarOpenState(expanded); saveSidebarExpanded(expanded); }, []);
+  const [quickTaskOpen, setQuickTaskOpen] = useState(false);
+  const closeQuickTask = useCallback(() => setQuickTaskOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sectionControls, setSectionControls] = useState(DEFAULT_SECTION_CONTROLS);
   const [savingSectionControls, setSavingSectionControls] = useState(false);
@@ -389,6 +398,7 @@ function AppShell() {
       navigate={navigate}
       onDrawerOpenChange={setDrawerOpen}
       onLogout={logout}
+      onQuickCreateTask={canUseGlobalVoice ? () => setQuickTaskOpen(true) : undefined}
       path={path}
       profile={profile}
       setSidebarOpen={setSidebarOpen}
@@ -401,6 +411,7 @@ function AppShell() {
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
     {canUseGlobalVoice ? <GlobalVoiceTaskButton profile={profile} raised={currentPage === "checklist_tasks"} /> : null}
+    {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>
   );
