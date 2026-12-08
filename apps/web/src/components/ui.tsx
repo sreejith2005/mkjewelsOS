@@ -17,7 +17,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
   return (
     <button
       className={cn(
-        "inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:active:scale-100 [&_svg]:shrink-0",
+        "inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:active:scale-100 [&_svg]:shrink-0",
         variants[variant],
         className,
       )}
@@ -143,12 +143,12 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={trapFocus}
         className={cn(
-          "max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl duration-300 ease-out animate-in slide-in-from-bottom-8 sm:max-h-[90dvh] sm:rounded-2xl sm:duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95",
+          "max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl duration-300 ease-out animate-in slide-in-from-bottom-8 sm:max-h-[90dvh] sm:rounded-3xl sm:duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95",
           tone === "light" ? "border border-task-border bg-task-bg text-task-text" : "glass-card",
           wide ? "sm:max-w-4xl" : "sm:max-w-lg",
           // Duration utilities otherwise transition every property, including
           // height: that delay hides the focused field during keyboard resize.
-          mobileFullscreen && "h-full max-h-full rounded-none pt-0 scroll-pb-24 scroll-pt-20 transition-none sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl",
+          mobileFullscreen && "h-full max-h-full rounded-none pt-0 scroll-pb-24 scroll-pt-20 transition-none sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl",
         )}
       >
         {/* Filling forms can let the title scroll with the questions. */}

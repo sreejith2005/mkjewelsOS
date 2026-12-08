@@ -112,7 +112,8 @@ export function ApplicationShell({
     // rule it cannot be bypassed by mobile Chrome zooming out to fit, or by
     // panning, when a page still has something wider than the screen. It does
     // not create a scroll container, so the sticky header keeps working.
-    <div className="min-h-screen overflow-x-clip bg-obsidian">
+    <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
+      <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
       <DesktopSidebar
         badges={badges}
         branchName={branchName}

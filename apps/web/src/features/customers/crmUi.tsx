@@ -18,7 +18,7 @@ export function CrmPageHeader({ title, meta, actions, back, children }: {
       {back}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold leading-tight text-task-text sm:text-[1.75rem]">{title}</h1>
+          <h1 className="page-title">{title}</h1>
           {meta ? <div className="mt-1 max-w-3xl text-sm text-task-text-muted">{meta}</div> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}

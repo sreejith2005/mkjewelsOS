@@ -274,7 +274,7 @@ export function FMSBuilderPage() {
         <div className="flex min-w-0 items-center gap-3">
           <span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><GitBranch className="size-5" /></span>
           <div className="min-w-0">
-            <h1 className="font-display text-[1.75rem] font-semibold leading-tight text-gold-secondary sm:text-[2rem]">FMS</h1>
+            <h1 className="page-title">FMS</h1>
             <p className="text-sm text-soft-grey">Start a workflow, run its tasks, edit, pause, or remove it.</p>
           </div>
         </div>
@@ -315,7 +315,7 @@ export function FMSBuilderPage() {
       {!data ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>
         : filter === "mine" && !countsAvailable ? outcomesPending ? <p role="status" className="p-4 text-soft-grey">Loading assigned workflow counts...</p> : <Notice>Workflow counts are unavailable. <button className="underline" onClick={() => void refresh()} type="button">Retry</button></Notice>
         : visible.length === 0 ? <Notice>No workflows match this view.{canManage ? " Create one with New workflow." : ""}</Notice>
-        : <div className="min-h-[calc(100dvh-17rem)] rounded-2xl border border-task-border bg-task-bg p-4">
+        : <div className="min-h-[calc(100dvh-17rem)] ds-card p-4">
           <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {visible.map((family) => {
             const flow = family.primary;

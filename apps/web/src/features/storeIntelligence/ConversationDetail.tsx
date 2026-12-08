@@ -97,7 +97,7 @@ export function ConversationDetail({ sessionId, tab, navigate }: { sessionId: st
     <Panel>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-xl font-semibold text-task-text">{c.is_own ? "Your conversation" : `${c.employee_name ?? "Salesperson"}'s conversation`}</h1>
+          <h1 className="page-title">{c.is_own ? "Your conversation" : `${c.employee_name ?? "Salesperson"}'s conversation`}</h1>
           <p className="text-sm text-task-text-muted">{new Date(c.created_at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}, {istTime(c.created_at)} · {c.duration_ms ? formatDuration(c.duration_ms) : "no audio"}{c.branch_name ? ` · ${c.branch_name}` : ""}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <StatusPill status={status} />

@@ -50,13 +50,35 @@ Note: `packages/ui-tokens` still exports a legacy `colors` object (it includes a
 
 ## Shape, depth, motion
 
-- Radius roles: controls `rounded-lg`/`rounded-xl`, cards `rounded-2xl`, shell panels
-  `rounded-3xl`, chips and pill buttons `rounded-full`.
+- Radius roles: inputs `rounded-xl`, cards 22 px (`.ds-card`, `rounded-[1.375rem]`), hero and shell
+  panels `rounded-[1.75rem]`/`rounded-3xl`, buttons and chips `rounded-full`.
+- Background: `.app-backdrop` paints two soft gold glows behind everything (tokens only).
 - Glass: shell panels use `bg-charcoal/85` (or `/70` where `backdrop-filter` is supported) with
   `backdrop-blur-xl`, a `task-border` hairline and `shadow-lift`. Content cards stay solid
   (`bg-task-bg`) for legibility.
 - Motion: 150–300 ms ease-out; every transition is off under `prefers-reduced-motion`
   (global rule in `index.css`, plus `motion-reduce:transition-none` on the shell).
+
+## Components
+
+`apps/web/src/components/ds.tsx` and the shared classes in `index.css`. Use these before
+writing new card or header markup.
+
+| Piece | Use |
+|---|---|
+| `.page-title` | Every section's `<h1>`: 24 px, 30 px from `sm` |
+| `PageHeader` | Title, one line of context, actions on the right; optional eyebrow, icon and a slot for tabs or filters (`PageHeading` in analytics renders it) |
+| `.ds-card` | The standard card: 22 px radius, `task-border` hairline, `task-bg`, `shadow-card` |
+| `SectionCard` | A card with a heading row and an optional action |
+| `KpiCard` | Icon, optional change chip, large value (rolls up once with `CountUp`), label, one line of context, optional `Sparkline`; one card per row may be `featured` (gold). Pass `delta` and `trend` only from real comparison data |
+| `ProgressRing` | A percentage ring, sized by the caller's classes |
+| `ActionTile` | Icon, title, context, chevron; for navigation shortcuts |
+| `Button` | Pills (`rounded-full`): primary gold sheen, secondary outline, ghost, danger |
+| `Modal` | 24 px radius on larger screens; full-screen sheets on phones as before |
+| `.field`, `.task-field` | Inputs with 12 px radius |
+
+Motion in these pieces (roll-up numbers, ring fill, card lift on hover) is off when the
+person prefers reduced motion.
 
 ## Application shell
 

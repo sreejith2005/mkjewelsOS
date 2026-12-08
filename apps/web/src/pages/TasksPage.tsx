@@ -321,7 +321,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
 
       {/* One toolbar: the title, the date scope and search share a row on wide screens. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-task-border px-3 py-2.5 sm:px-5">
-        <h1 className="font-display text-xl font-semibold leading-tight text-task-text md:text-2xl">Tasks</h1>
+        <h1 className="page-title">Tasks</h1>
         {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["today", "overall", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Scheduled for today in Asia/Kolkata" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
         {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) ? <div className="order-2 ml-auto min-w-0 flex-1 basis-56 md:order-none md:max-w-xl"><TaskSearchControls canViewAll={hasAdminTaskView} inline onChange={changeSearch} value={filters} /></div> : null}
       </div>

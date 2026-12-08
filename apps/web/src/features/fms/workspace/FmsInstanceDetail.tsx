@@ -81,7 +81,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
       <div className="flex flex-wrap justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-gold-secondary">{instance.reference_number}</p>
-          <h1 className="break-words font-display text-[1.85rem] font-semibold leading-tight text-white">{journey.instance.name}</h1>
+          <h1 className="page-title">{journey.instance.name}</h1>
           <p className="text-sm text-soft-grey">{flow?.name ?? journey.instance.workflowName ?? "Workflow"} · version {instance.flow_version} · started {formatKolkataDateTime(instance.started_at ?? "")}</p>
         </div>
         <div className="flex flex-wrap items-start gap-2">

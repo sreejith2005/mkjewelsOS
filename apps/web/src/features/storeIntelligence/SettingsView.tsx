@@ -17,7 +17,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
   if (!s) return <SkeletonRows label="Loading settings" rows={4} />;
   const h = s.health;
   return <div className="space-y-5">
-    <header><h1 className="text-2xl font-semibold text-task-text">Settings</h1><p className="mt-0.5 text-sm text-task-text-muted">Recording access, privacy, scoring and system health.</p></header>
+    <header><h1 className="page-title">Settings</h1><p className="mt-0.5 text-sm text-task-text-muted">Recording access, privacy, scoring and system health.</p></header>
     {flash ? <Notice tone="success">{flash}</Notice> : null}
 
     <Panel action={s.can_configure ? <Button onClick={() => setEditing(true)} type="button" variant="secondary">Change</Button> : null}

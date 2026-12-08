@@ -103,7 +103,7 @@ export function FmsHandoffConfirmation({ request, preview, actor, onConfirm, onC
         const keptWithActor = isActor && defaults[stageId] === actor?.id && choiceId === actor?.id;
         const canChange = destination.allowHandoff && !destination.locked;
         const open = picking === stageId;
-        return <article className="space-y-3 rounded-2xl border border-task-border bg-task-bg p-4" key={stageId}>
+        return <article className="space-y-3 ds-card p-4" key={stageId}>
           <div><p className="text-xs font-semibold uppercase tracking-wider text-task-text-muted">Next step</p><p className="break-words text-lg font-semibold text-task-text">{destination.stageName}</p></div>
           <div className="flex items-center gap-3 rounded-xl bg-task-muted p-3">
             <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15"><UserRound className="size-5 text-gold-secondary" /></span>

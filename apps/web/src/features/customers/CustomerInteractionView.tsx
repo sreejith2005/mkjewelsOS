@@ -81,7 +81,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
       <header className="mb-4">
         <div className="flex flex-wrap items-start justify-between gap-3 py-2">
           <div className="min-w-0">
-            <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">
+            <h1 className="page-title">
               {channelLabel(item.channel)} with {data.client.name ?? "Unnamed customer"}
             </h1>
             <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-task-text-muted">

@@ -1,9 +1,14 @@
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock3, Hourglass, TimerOff } from "lucide-react";
 import {
+  formatTaskPerformanceScore,
   performanceAttentionOrder,
+  performanceScores,
+  selectorCount,
   type PerformanceFilter,
   type PerformancePayload,
   type PerformanceRecordSelector,
 } from "@jewelos/core";
+import { KpiCard } from "@/components/ds";
 import { Panel } from "../components";
 import { LifecycleMatrix } from "./LifecycleMatrix";
 
@@ -11,7 +16,29 @@ type Open = (selector: PerformanceRecordSelector, title: string, expected?: numb
 const number = (value: number) => value.toLocaleString("en-IN");
 
 export function PerformanceOverview({ data, onOpen }: { data: PerformancePayload; onOpen: Open }) {
-  return <div className="min-w-0 space-y-4"><LifecycleMatrix data={data} onOpen={onOpen} /><Attention data={data} onOpen={onOpen} /></div>;
+  return <div className="min-w-0 space-y-4"><KpiRow data={data} onOpen={onOpen} /><LifecycleMatrix data={data} onOpen={onOpen} /><Attention data={data} onOpen={onOpen} /></div>;
+}
+
+/**
+ * The period at a glance, in the reference's KPI cards. Same counts and the same score
+ * functions as the matrix below; trends are the period's own buckets. No comparison chip:
+ * the payload carries no previous period, and none is invented.
+ */
+function KpiRow({ data, onOpen }: { data: PerformancePayload; onOpen: Open }) {
+  const s = data.summary;
+  const d = performanceScores(s);
+  const trend = data.trend.length > 1 ? data.trend : null;
+  const open = (key: PerformanceRecordSelector, title: string) => onOpen(key, title, selectorCount(s, key));
+  return (
+    <section aria-label="Period at a glance" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+      <KpiCard featured icon={ClipboardList} label="Assigned" onClick={() => open("assigned", "All assigned work")} sub={`${data.from} to ${data.to}`} trend={trend?.map((point) => point.due)} value={d.assigned} />
+      <KpiCard icon={CheckCircle2} label="Completed" onClick={() => open("completed", "Completed")} sub={`${number(d.onTime)} on time`} trend={trend?.map((point) => point.on_time + point.late + point.completed_untimed)} value={d.completed} />
+      <KpiCard icon={Hourglass} label="Not completed" onClick={() => open("remaining", "Not completed")} sub={`${number(d.inProgress)} in progress`} trend={trend?.map((point) => point.remaining)} value={d.remaining} />
+      <KpiCard icon={AlertTriangle} label="Overdue" onClick={() => open("overdue", "Overdue")} sub="Past deadline, still open" value={d.overdue} />
+      <KpiCard icon={Clock3} label="Work not done" sub="Task Control score" value={formatTaskPerformanceScore(d.pendingScore)} />
+      <KpiCard icon={TimerOff} label="Not done on time" sub="Task Control score" value={formatTaskPerformanceScore(d.delayedScore)} />
+    </section>
+  );
 }
 
 function Attention({ data, onOpen }: { data: PerformancePayload; onOpen: Open }) {

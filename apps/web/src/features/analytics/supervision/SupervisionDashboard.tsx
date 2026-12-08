@@ -131,7 +131,7 @@ function Filters({ filter, options, onChange }: { filter: SupervisionFilter; opt
     </label>
   );
   return (
-    <section aria-label="Supervision filters" className="rounded-2xl border border-task-border bg-task-bg p-3 shadow-card">
+    <section aria-label="Supervision filters" className="ds-card p-3 shadow-card">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
         <label><span className="mb-1 block text-xs text-task-text-muted">Period</span><select className={field} onChange={(event) => choosePeriod(event.target.value as PerformancePeriod)} value={filter.period}>{PERFORMANCE_PERIODS.map((p) => <option key={p} value={p}>{PERFORMANCE_PERIOD_LABELS[p]}</option>)}</select></label>
         {filter.period === "custom" ? (
@@ -156,7 +156,7 @@ function Filters({ filter, options, onChange }: { filter: SupervisionFilter; opt
 function Card({ label, value, hint, tone, onClick }: { label: string; value: string; hint: string; tone?: "bad" | "good" | "warn" | undefined; onClick?: (() => void) | undefined }) {
   const color = value === "0" ? "text-task-text-muted" : tone === "bad" ? "text-task-overdue" : tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : "text-task-text";
   const body: ReactNode = <><span className="block text-xs text-task-text-muted">{label}</span><span className={`mt-1.5 block text-2xl font-semibold tabular-nums ${color}`}>{value}</span><span className="mt-1 block text-[0.6875rem] leading-snug text-task-text-muted">{hint}</span></>;
-  const className = "flex min-w-0 flex-col rounded-2xl border border-task-border bg-task-bg p-3.5 text-left shadow-card";
+  const className = "flex min-w-0 flex-col ds-card p-3.5 text-left shadow-card";
   return onClick ? <button aria-label={`${value} ${label}`} className={`${className} hover:border-task-accent`} onClick={onClick} type="button">{body}</button> : <div className={className}>{body}</div>;
 }
 

@@ -73,7 +73,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-obsidian/50 px-4 pt-[12vh] backdrop-blur-sm duration-150 animate-in fade-in" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div aria-labelledby={titleId} aria-modal="true" className="w-full max-w-xl overflow-hidden rounded-2xl border border-task-border bg-task-bg text-task-text shadow-lift duration-200 animate-in fade-in zoom-in-95" onKeyDown={onKeyDown} role="dialog">
+      <div aria-labelledby={titleId} aria-modal="true" className="w-full max-w-xl overflow-hidden ds-card text-task-text shadow-lift duration-200 animate-in fade-in zoom-in-95" onKeyDown={onKeyDown} role="dialog">
         <h2 className="sr-only" id={titleId}>Find a section</h2>
         <div className="flex items-center gap-3 border-b border-task-border px-4">
           <Search aria-hidden className="size-5 text-task-text-muted" />

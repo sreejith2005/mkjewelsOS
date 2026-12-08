@@ -41,7 +41,7 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
   const years = Array.from({ length: 5 }, (_, index) => String(Number(today.slice(0, 4)) - index));
 
   return (
-    <div className="rounded-2xl border border-task-border bg-task-bg p-3 shadow-card">
+    <div className="ds-card p-3 shadow-card">
       <div className="flex flex-wrap items-center gap-2">
         <div aria-label="Period" className="flex flex-wrap gap-1 rounded-xl bg-task-muted p-1" role="group">
           {PERFORMANCE_PERIODS.map((period) => (

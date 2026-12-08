@@ -278,7 +278,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     const helper = field.helperText ? <span className="mb-2 block text-sm text-task-text-muted" id={helpId}>{field.helperText}</span> : null;
     const errorText = invalid ? <span className="mt-1.5 block text-sm font-medium text-danger" id={errorId}>{invalid}</span> : null;
     // Each question is its own card, so a long form reads as one clear question at a time on a phone.
-    const shell = (content: ReactNode) => <div className={cn("scroll-mt-24 rounded-2xl border border-task-border bg-task-bg p-4 transition-colors sm:p-5", invalid && "border-danger/60 bg-danger/5")} key={field.key}>{content}</div>;
+    const shell = (content: ReactNode) => <div className={cn("scroll-mt-24 ds-card p-4 transition-colors sm:p-5", invalid && "border-danger/60 bg-danger/5")} key={field.key}>{content}</div>;
 
     if (field.type === "repeat") return shell(<fieldset aria-describedby={describedBy} className="space-y-2"><legend className="mb-1"><QuestionText field={field} id={labelId} /></legend>{helper}
       <RepeatField disabled={disabled} field={field} labelId={labelId} onChange={(next) => set(field.key, next)} registerRef={register(field.key)} value={value} />{errorText}

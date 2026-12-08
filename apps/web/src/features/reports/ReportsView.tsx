@@ -113,15 +113,15 @@ export function ReportsView(){
   const pendingExports=(history?.rows??[]).filter((row)=>row.status==="queued"||row.status==="processing").length;
   const exportDisabled=exporting||loading||!data?.total;
 
-  // A data-first workspace: one compact bar to pick the report and its filters,
-  // then the report itself across the full width. Nothing sits in a card.
+  // A data-first workspace: one compact card to pick the report and its filters,
+  // then the report itself across the full width, in the design system's cards.
   return <PageSurface>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><h1 className="font-display text-[1.6rem] font-semibold leading-tight sm:text-[1.85rem]">Reports</h1></div>
+      <div className="min-w-0"><h1 className="page-title">Reports</h1><p className="mt-1 text-sm text-task-text-muted">Pick a report and set its filters. Export CSV prepares the report with the same filters.</p></div>
       <div className="flex flex-wrap items-center gap-2"><Button className="border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>{setExportsOpen(true);void loadHistory();}} variant="secondary"><History/>Your exports{pendingExports?<span className="rounded-full bg-gold/20 px-1.5 text-xs text-gold-secondary tabular-nums">{pendingExports}</span>:null}</Button>{canExport?<Button disabled={exportDisabled} onClick={()=>void doExport()}><FileSpreadsheet/>{exporting?"Preparing…":"Export CSV"}</Button>:null}</div>
     </header>
 
-    <div className="-mx-4 border-y border-task-border bg-task-bg px-4 py-2.5 sm:-mx-6 sm:px-6">
+    <div className="rounded-[1.375rem] border border-task-border bg-task-bg/90 px-4 py-3 shadow-card supports-[backdrop-filter]:backdrop-blur-sm sm:px-5">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <nav aria-label="Report categories" className="scroll-x no-scrollbar flex gap-1.5">
       {REPORT_CATEGORIES.filter((item)=>catalog.some((report)=>report.category===item.id)).map((item)=><button aria-pressed={item.id===category} className={cn("min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold",item.id===category?"bg-gold text-on-gold":"bg-task-bg text-task-text hover:bg-gold/10")} key={item.id} onClick={()=>changeReport(catalog.find((report)=>report.category===item.id))} title={item.description} type="button">{item.name}</button>)}

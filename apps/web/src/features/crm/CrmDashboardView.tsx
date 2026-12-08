@@ -92,14 +92,14 @@ export function CrmDashboardView({ navigate }: { navigate: (to: string) => void 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-secondary">CRM dashboard</p>
-          <h1 className="text-2xl font-semibold text-task-text sm:text-3xl">{periodLabel}</h1>
+          <h1 className="page-title">{periodLabel}</h1>
           <p className="text-sm text-task-text-muted">{data ? periodText(data) : "Walk-ins, purchases and Not Bought clients"}</p>
         </div>
         <Button className="min-h-10" disabled={read.loading} onClick={read.reload} variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
       </header>
 
       {/* Filters: applied as they change, each active one a removable chip. */}
-      <section aria-label="Filters" className="space-y-3 rounded-2xl border border-task-border bg-task-bg p-3 sm:p-4">
+      <section aria-label="Filters" className="space-y-3 ds-card p-3 sm:p-4">
         <div aria-label="Period" className="scroll-x no-scrollbar -mx-1 flex gap-1 px-1" role="group">
           {QUICK_PERIODS.map((value) => (
             <button aria-pressed={period === value} className={cn(
@@ -198,7 +198,7 @@ function DashboardBody({ data, navigate, onOpen, onPick, onPickPeriod, breakdown
         <>
           {/* The headline: how many came and how many bought. */}
           <section aria-label="Walk-ins and purchases" className="grid gap-4 lg:grid-cols-2">
-            <div className="relative overflow-hidden rounded-2xl border border-task-border bg-task-bg p-5 sm:p-6">
+            <div className="relative overflow-hidden ds-card p-5 sm:p-6">
               <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
                 <button className="group min-w-0 flex-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("walkins", "Walk-ins")} type="button">
                   <span className="flex items-center gap-2 text-sm font-semibold text-task-text-muted"><Store aria-hidden className="h-4 w-4 text-gold-secondary" />Walk-ins</span>
@@ -216,7 +216,7 @@ function DashboardBody({ data, navigate, onOpen, onPick, onPickPeriod, breakdown
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
               <ClientsCard newClients={t.new_clients ?? 0} onOpen={onOpen} repeatClients={t.repeat_clients ?? 0} />
-              <section aria-label="What else happened" className="rounded-2xl border border-task-border bg-task-bg p-5">
+              <section aria-label="What else happened" className="ds-card p-5">
                 <h2 className="text-sm font-semibold text-task-text">What else happened</h2>
                 <ul className="mt-3 grid grid-cols-2 gap-1">
                   {VISIT_KINDS.map(({ key, label, Icon, hint }) => (
@@ -332,7 +332,7 @@ function DashboardBody({ data, navigate, onOpen, onPick, onPickPeriod, breakdown
 function ClientsCard({ newClients, repeatClients, onOpen }: { newClients: number; repeatClients: number; onOpen: (key: string, label: string) => void }) {
   const total = newClients + repeatClients;
   return (
-    <section aria-label="New and returning clients" className="rounded-2xl border border-task-border bg-task-bg p-5">
+    <section aria-label="New and returning clients" className="ds-card p-5">
       <h2 className="text-sm font-semibold text-task-text">New and returning clients</h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button className="rounded-xl bg-gold/10 px-3 py-2.5 text-left hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("new_clients", "New clients")} type="button">
@@ -367,7 +367,7 @@ function Fact({ Icon, label, value, onOpen }: { Icon: LucideIcon; label: string;
 
 function Card({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-task-border bg-task-bg p-5 sm:p-6">
+    <section className="ds-card p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-task-text">{title}</h2>
