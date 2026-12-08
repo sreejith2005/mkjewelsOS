@@ -15,8 +15,12 @@ export { VOICE_NOTE_MAX_SECONDS, VOICE_NOTE_MIN_MILLISECONDS } from "@/features/
  * composer. Nothing is stored: the clip lives in memory for one request and the
  * transcript is display-only.
  */
-export function VoiceTaskCapture({ onInterpreted }: { onInterpreted: (interpretation: VoiceTaskInterpretation) => void }) {
-  const [transcript, setTranscript] = useState<string | null>(null);
+export function VoiceTaskCapture({ initialTranscript = null, onInterpreted }: {
+  /** A note already recorded on Home quick delegation, shown with Record again. */
+  initialTranscript?: string | null;
+  onInterpreted: (interpretation: VoiceTaskInterpretation) => void;
+}) {
+  const [transcript, setTranscript] = useState<string | null>(initialTranscript);
   const recorder = useVoiceRecorder<VoiceTaskInterpretation>({
     filenameStem: "voice-note",
     messages: {
