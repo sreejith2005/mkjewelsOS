@@ -70,12 +70,20 @@ function TaskSelector({ children, id, open, panel }: { children: ReactNode; id: 
   </div>;
 }
 
-export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, onSave, onSaveSchedule, onUploadAttachment, profile }: {
+export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose, onCreated, onSave, onSaveSchedule, onUploadAttachment, presetAssigneeId, profile }: {
   /** Saves one schedule template (and creates a due first occurrence); returns its id. */
   onSaveSchedule?: (payload: Json) => Promise<string>;
   /** Voice capture is offered only to authors the database grants `tasks.voice_assign`. */
   canUseVoice?: boolean;
   data: TaskReferenceData;
+  /**
+   * Home quick delegation: the person whose microphone was tapped. The task is
+   * for them unless the author changes the user by hand, even when the note
+   * names somebody else or nobody.
+   */
+  presetAssigneeId?: string | undefined;
+  /** A note already recorded and interpreted on Home; the composer opens as its preview. */
+  initialVoice?: VoiceTaskInterpretation | undefined;
   onClose: () => void;
   onCreated: () => void;
   onSave: (payload: Json, doers: string[], watchers: string[], checklist: Json) => Promise<string>;
@@ -246,11 +254,14 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
     if (nextPlanned) setPlanned(nextPlanned);
     else if (spokeUnresolvedDeadline) setPlanned("");
     setDeadlineNote(deadline?.note ? { text: deadline.note, resolved: deadline.status === "resolved" } : null);
-    const assigneeApplies = Boolean(draft.assigneeId) && eligiblePeople.some((person) => person.id === draft.assigneeId);
-    if (assigneeApplies && draft.assigneeId) {
-      setDoers([draft.assigneeId]);
-      setWatchers((current) => current.filter((id) => id !== draft.assigneeId));
-      setAssignmentReason(draft.assignmentReason);
+    // A note recorded from a person's microphone on Home is for that person.
+    const presetApplies = Boolean(presetAssigneeId) && eligiblePeople.some((person) => person.id === presetAssigneeId);
+    const voiceAssignee = presetApplies ? presetAssigneeId ?? null : draft.assigneeId;
+    const assigneeApplies = Boolean(voiceAssignee) && eligiblePeople.some((person) => person.id === voiceAssignee);
+    if (assigneeApplies && voiceAssignee) {
+      setDoers([voiceAssignee]);
+      setWatchers((current) => current.filter((id) => id !== voiceAssignee));
+      setAssignmentReason(presetApplies ? null : draft.assignmentReason);
     } else {
       setAssignmentReason(null);
     }
@@ -261,12 +272,23 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
     const gaps = voiceDraftGaps({
       ...draft,
       title: draft.title || title.trim(),
-      assigneeId: assigneeApplies ? draft.assigneeId : doers[0] ?? null,
+      assigneeId: assigneeApplies ? voiceAssignee : doers[0] ?? null,
       plannedDatetime: nextPlanned || (spokeUnresolvedDeadline ? "" : planned) || null,
     });
     setVoiceGaps(gaps);
     setGapAlertOpen(gaps.length > 0);
-  }, [doers, eligiblePeople, planned, title]);
+  }, [doers, eligiblePeople, planned, presetAssigneeId, title]);
+
+  // Home quick delegation opens the composer already holding the chosen person,
+  // and, when the note was recorded there, its interpreted draft. Applied once.
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (presetApplied.current) return;
+    presetApplied.current = true;
+    if (initialVoice) applyVoiceDraft(initialVoice);
+    else if (presetAssigneeId && eligiblePeople.some((person) => person.id === presetAssigneeId)) setDoers([presetAssigneeId]);
+  }, [applyVoiceDraft, eligiblePeople, initialVoice, presetAssigneeId]);
+  const presetPerson = presetAssigneeId ? eligiblePeople.find((person) => person.id === presetAssigneeId) : undefined;
 
   const dismissGapAlert = () => {
     setGapAlertOpen(false);
@@ -416,7 +438,8 @@ export function TaskComposer({ canUseVoice = false, data, onClose, onCreated, on
         : `${submission.taskIds.length} of ${submission.requests.length} tasks are saved. Assign again to create the rest; saved tasks are not created twice.`}</Notice></div> : null}
       {savedScheduleFor ? <div className="mb-4"><Notice>{`${savedScheduleFor.length} of ${doers.length} schedules are saved. Press Create again to save the rest; saved schedules are not created twice.`}</Notice></div> : null}
 
-      {canUseVoice && !submission ? <VoiceTaskCapture onInterpreted={applyVoiceDraft} /> : null}
+      {presetPerson && doers.length === 1 && doers[0] === presetPerson.id ? <p className="mb-3 rounded-lg border border-task-border bg-task-muted px-3 py-2 text-sm text-task-text" data-testid="preset-assignee-notice">Assigning to <span className="font-semibold">{presetPerson.employee_name}</span>. Check the details, then press Assign.</p> : null}
+      {canUseVoice && !submission ? <VoiceTaskCapture initialTranscript={initialVoice?.transcript ?? null} onInterpreted={applyVoiceDraft} /> : null}
 
       {gapAlertOpen ? <div className="mb-4 rounded-xl border border-danger/40 bg-danger/10 p-4" data-testid="voice-gap-alert" role="alertdialog" aria-labelledby="voice-gap-alert-title">
         <div className="flex items-start gap-3">

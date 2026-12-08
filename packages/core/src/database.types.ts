@@ -5525,6 +5525,69 @@ export type Database = {
           },
         ]
       }
+      home_pinned_employees: {
+        Row: {
+          created_at: string
+          id: string
+          owner_profile_id: string
+          pinned_profile_id: string
+          position: number
+          tenant_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_profile_id: string
+          pinned_profile_id: string
+          position: number
+          tenant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_profile_id?: string
+          pinned_profile_id?: string
+          position?: number
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "home_pinned_employees_owner_profile_id_fkey"
+            columns: ["owner_profile_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "home_pinned_employees_owner_profile_id_fkey"
+            columns: ["owner_profile_id"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "home_pinned_employees_pinned_profile_id_fkey"
+            columns: ["pinned_profile_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "home_pinned_employees_pinned_profile_id_fkey"
+            columns: ["pinned_profile_id"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "home_pinned_employees_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kiara_conversations: {
         Row: {
           archived_at: string | null
@@ -12334,6 +12397,20 @@ export type Database = {
         Returns: Json
       }
       get_section_availability: { Args: never; Returns: Json }
+      get_home_pinned_employees: {
+        Args: never
+        Returns: {
+          branch_id: string
+          branch_name: string
+          department_id: string
+          department_name: string
+          designation: string
+          employee_name: string
+          in_progress_scope: boolean
+          position: number
+          user_profile_id: string
+        }[]
+      }
       get_task_assignee_preferences: {
         Args: never
         Returns: {
@@ -13344,6 +13421,10 @@ export type Database = {
           p_section_availability: Json
         }
         Returns: Json
+      }
+      save_home_pinned_employees: {
+        Args: { p_user_ids: string[] }
+        Returns: undefined
       }
       save_task_assignee_pin: {
         Args: { p_user_id?: string }

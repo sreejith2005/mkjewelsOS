@@ -1,5 +1,5 @@
 import {AlertTriangle,ArrowRight,Bell,ClipboardList,Flag,Workflow} from "lucide-react";
-import {useEffect} from "react";
+import {useEffect,useState} from "react";
 import {FMS_TASKS_BOARD_BASE} from "@jewelos/core";
 import {useAuth} from "@/auth/AuthContext";
 import {titleCase} from "@/lib/format";
@@ -13,6 +13,7 @@ import {KpiCard,ProgressRing} from "@/components/ds";
 import type {HomeSummary,HomeTask} from "@/features/analytics/types";
 import {HomeTeamSection,useTeamToday} from "./HomeTeam";
 import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
+import {HomeDelegationSection} from "./HomeDelegation";
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
 function completion(summary:HomeSummary){const tasks=summary.tasks;return tasks.length?Math.round(tasks.filter((task)=>task.status==="completed").length/tasks.length*100):0;}
@@ -26,11 +27,14 @@ const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
  * this week and what is due today, four attention figures, then the work cards
  * and, for leaders, the team's day. Every figure comes from get_home_summary
  * (and get_employee_task_progress for leaders); nothing is estimated.
+ *
+ * `canQuickDelegate` is App's voice-assignment decision (tasks.voice_assign with
+ * the Tasks section open); the pinned-people RPCs check the same permission.
  */
-export function HomeView({notificationsPath,onNavigate}:{notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
-  const {branch,profile}=useAuth(); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
+export function HomeView({canQuickDelegate=false,notificationsPath,onNavigate}:{canQuickDelegate?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
+  const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{void retry();}) : undefined,[profile?.id,retry]);
-  useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();return retry();}});
+  useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();setRefreshSignal((value)=>value+1);return retry();}});
   if(loading)return <section className="min-h-[calc(100dvh-7.875rem)]"><LoadingPanels count={6}/></section>;
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
   if(!data)return null;
@@ -71,6 +75,7 @@ export function HomeView({notificationsPath,onNavigate}:{notificationsPath?:stri
 
     <div className="mt-6 space-y-6">
       {attention.length?<section aria-labelledby="home-attention-heading" className="rounded-[1.375rem] border border-task-overdue/25 bg-task-bg/90 p-3 shadow-card sm:p-4"><div className="mb-2 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-sm font-semibold" id="home-attention-heading"><AlertTriangle aria-hidden className="size-4 text-task-overdue"/>Needs attention now</h2><button className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">View all<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5"/></button></div><ul className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">{attention.map((task)=>{const path=taskPath(task);return <li className="min-w-0" key={task.id}><a className="flex min-h-14 items-start gap-2.5 rounded-xl border border-task-border px-3 py-2 transition-colors hover:border-gold/40 hover:bg-gold/5" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span className="mt-1.5"><StatusDot tone={task.overdue?"danger":"warning"}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{task.title}</span><span className="block truncate text-xs text-task-text-muted">{task.overdue?"Overdue":"High priority"} · Due {when(task.due_at)}</span></span></a></li>;})}</ul></section>:null}
+      {canQuickDelegate&&profile?<HomeDelegationSection onNavigate={onNavigate} profile={profile} refreshSignal={refreshSignal}/>:null}
       <section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>
       {team?<HomeTeamSection onNavigate={onNavigate} team={team}/>:null}
     </div>
