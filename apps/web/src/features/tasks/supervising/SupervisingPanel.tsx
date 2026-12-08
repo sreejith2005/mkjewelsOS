@@ -86,7 +86,7 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-3 rounded-2xl border border-task-border bg-task-bg p-3.5">
+      <div className="flex items-start gap-3 ds-card p-3.5">
         <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-task-accent" />
         <div className="min-w-0 text-sm">
           <p className="font-semibold">Work you supervise</p>

@@ -84,7 +84,7 @@ export function FMSTasksPage({ familyId, workflowName, initialInstanceId, people
   const stageOptions = report?.stages ?? [];
   return <section className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0"><p className="text-xs uppercase tracking-wider text-champagne">Workflow</p><h1 className="break-words font-display text-2xl font-semibold text-white">{workflowName ?? "Workflow"}</h1></div>
+      <div className="min-w-0"><p className="text-xs uppercase tracking-wider text-champagne">Workflow</p><h1 className="page-title">{workflowName ?? "Workflow"}</h1></div>
       <label className="w-full sm:w-48"><span className="sr-only">Reporting period</span><select aria-label="Reporting period" className="field" onChange={(event) => { setPeriod(event.target.value as FmsReportPeriod); setOffset(0); }} value={period}>{PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
     </header>
     {period === "custom" ? <div className="grid grid-cols-2 gap-2 sm:max-w-md"><Field label="From"><input className="field" onChange={(event) => setCustom((value) => ({ ...value, from: event.target.value }))} type="date" value={custom.from} /></Field><Field label="To"><input className="field" onChange={(event) => setCustom((value) => ({ ...value, to: event.target.value }))} type="date" value={custom.to} /></Field></div> : null}

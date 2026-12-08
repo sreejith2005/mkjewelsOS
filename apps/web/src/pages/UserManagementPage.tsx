@@ -1096,7 +1096,7 @@ export function UserManagementPage() {
             <UserCog className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="font-display text-[1.85rem] font-semibold leading-tight sm:text-[2.1rem] text-gold-secondary">Team</h1>
+            <h1 className="page-title">Team</h1>
             <p className="text-sm text-soft-grey">
               {users.length} authorized profiles ·{" "}
               {users.filter((user) => user.account_status === "active").length}{" "}

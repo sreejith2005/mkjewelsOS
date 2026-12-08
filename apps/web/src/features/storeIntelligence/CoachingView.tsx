@@ -34,7 +34,7 @@ export function CoachingView({ navigate, range }: { navigate: (path: string) => 
   const error = insights.error ?? lists.error;
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold text-task-text">Coaching</h1><p className="mt-0.5 text-sm text-task-text-muted">Your branch, last {range} days.</p></div>
+      <div><h1 className="page-title">Coaching</h1><p className="mt-0.5 text-sm text-task-text-muted">Your branch, last {range} days.</p></div>
       <RangePicker onChange={(days) => navigate(siPath.coaching(days))} value={range} />
     </header>
     {error && !insights.data ? <ErrorState message={error} onRetry={() => { insights.reload(); lists.reload(); }} />

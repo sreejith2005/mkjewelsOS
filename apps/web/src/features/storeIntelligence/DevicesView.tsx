@@ -25,7 +25,7 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
   const data = page.data;
   const choose = (next: DeviceStatus | null) => { setStatus(next); setOffset(0); };
   return <div className="space-y-4">
-    <header><h1 className="text-2xl font-semibold text-task-text">Devices</h1>
+    <header><h1 className="page-title">Devices</h1>
       <p className="mt-0.5 text-sm text-task-text-muted">Recorders in your branch. Refreshes every 20 seconds. No location or personal tracking.</p></header>
     {data?.counts.interrupted ? <Notice tone="danger">{data.counts.interrupted} {data.counts.interrupted === 1 ? "phone has" : "phones have"} an open recording that stopped sending audio. Ask the salesperson to open JewelOS and check the recorder.</Notice> : null}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

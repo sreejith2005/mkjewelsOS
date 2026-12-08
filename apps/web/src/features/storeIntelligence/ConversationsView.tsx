@@ -63,7 +63,7 @@ export function ConversationsView({ navigate, search, isReviewer }: { navigate: 
 
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold text-task-text">Conversations</h1>
+      <div><h1 className="page-title">Conversations</h1>
         <p className="mt-0.5 text-sm text-task-text-muted">{isReviewer ? "Recorded in your branch." : "Your recorded conversations."}</p></div>
     </header>
     <div className="flex gap-2">
@@ -90,7 +90,7 @@ export function ConversationsView({ navigate, search, isReviewer }: { navigate: 
       : <div className="space-y-5">
         {groups.map((group) => <section aria-labelledby={`day-${group.key}`} key={group.key}>
           <h2 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-1 bg-task-muted/95 px-1 py-1.5 text-xs font-semibold uppercase tracking-wider text-task-text-muted backdrop-blur md:top-16" id={`day-${group.key}`}>{group.label}</h2>
-          <ul className="divide-y divide-task-border rounded-2xl border border-task-border bg-task-bg shadow-card">
+          <ul className="divide-y divide-task-border ds-card">
             {group.items.map((card) => <li key={card.id}><ConversationRow card={card} onOpen={(id) => navigate(siPath.conversation(id))} showEmployee={isReviewer} /></li>)}
           </ul>
         </section>)}

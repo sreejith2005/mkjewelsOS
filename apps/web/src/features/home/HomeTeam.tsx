@@ -58,10 +58,10 @@ export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday
         <TeamTile label="Overdue" value={summary.overdue} tone={summary.overdue ? "danger" : undefined} />
       </div>
       {summary.assigned === 0 ? (
-        <p className="mt-3 rounded-2xl border border-task-border bg-task-bg p-4 text-sm text-task-text-muted">No team tasks are scheduled for today.</p>
+        <p className="mt-3 ds-card p-4 text-sm text-task-text-muted">No team tasks are scheduled for today.</p>
       ) : (
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
-          <div className="min-w-0 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+          <div className="min-w-0 ds-card p-4 shadow-card">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-task-text-muted">Needs follow-up</h3>
             {people.length ? (
               <ul aria-label="People with pending work" className="mt-2 divide-y divide-task-border">
@@ -82,7 +82,7 @@ export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday
               </ul>
             ) : <p className="mt-2 text-sm text-task-text-muted">Everyone has finished today&apos;s tasks.</p>}
           </div>
-          <div className="min-w-0 rounded-2xl border border-task-border bg-task-bg p-4 shadow-card">
+          <div className="min-w-0 ds-card p-4 shadow-card">
             <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted"><Users aria-hidden className="size-4" />By department</h3>
             <ul className="mt-3 space-y-3">
               {departments.map((row) => (
@@ -106,7 +106,7 @@ export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday
 
 function TeamTile({ label, value, tone }: Readonly<{ label: string; value: number; tone?: "success" | "danger" | undefined }>) {
   return (
-    <div className="rounded-2xl border border-task-border bg-task-bg p-3 shadow-card">
+    <div className="ds-card p-3 shadow-card">
       <p className={`text-2xl font-semibold tabular-nums ${tone === "danger" ? "text-task-overdue" : tone === "success" ? "text-success" : ""}`}>{value.toLocaleString("en-IN")}</p>
       <p className="text-xs font-medium uppercase tracking-wide text-task-text-muted">{label}</p>
     </div>

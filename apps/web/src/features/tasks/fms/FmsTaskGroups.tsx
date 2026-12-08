@@ -25,7 +25,7 @@ export function FmsWorkflowGroup({ family, filters, epoch, onNavigate, open, onT
  const versions = new Set(stages.map(stage => stage.flowId)).size;
  const loaded = useRef(onStagesLoaded); loaded.current = onStagesLoaded;
  useEffect(() => { if (result.data) loaded.current?.(visibleFmsWorkspaceStages(result.data)); }, [result.data]);
- return <section className="rounded-2xl border border-task-border bg-task-bg">
+ return <section className="ds-card">
   <Disclosure name={family.name} count={family.count} open={open} onClick={onToggle} controls={id} level="workflow" />
   {open ? <div id={id} className="space-y-1 border-t border-task-border p-2 sm:px-4">
    <FmsReadState {...result} />

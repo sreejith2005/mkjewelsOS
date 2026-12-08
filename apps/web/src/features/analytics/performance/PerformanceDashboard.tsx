@@ -79,7 +79,7 @@ export function PerformanceDashboard({ onOpenInsights }: { onOpenInsights: () =>
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee task performance</p>
-          <h1 className="mt-1 font-display text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">
+          <h1 className="page-title mt-1">
             {team ? (filter.user_profile_id ? options.data?.employees.find((e) => e.id === filter.user_profile_id)?.name ?? "Selected employee" : "All employees") : "My performance"}
           </h1>
           <StatusLine refreshing={main.refreshing} stale={main.stale} updatedAt={main.updatedAt} />
@@ -177,7 +177,7 @@ function Kpi({ label, value, hint, tone, onClick, icon }: { label: string; value
       <span className="mt-1 block text-[0.6875rem] leading-snug text-task-text-muted">{hint}</span>
     </>
   );
-  const className = "flex min-w-0 flex-col rounded-2xl border border-task-border bg-task-bg p-3.5 text-left shadow-card";
+  const className = "flex min-w-0 flex-col ds-card p-3.5 text-left shadow-card";
   return onClick ? (
     <button className={`${className} transition-colors hover:border-task-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-task-accent`} onClick={onClick} type="button">{body}</button>
   ) : <div className={className}>{body}</div>;

@@ -58,7 +58,7 @@ export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navi
     <button aria-label="Account menu" aria-expanded={open} aria-controls={open ? panelId : undefined} className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold" onClick={() => setOpen(!open)} ref={trigger} type="button">
       <span className="flex size-9 items-center justify-center rounded-full bg-gold-sheen text-xs font-bold tracking-wide text-on-gold shadow-gold ring-2 ring-task-bg md:size-10 md:text-sm">{initials(profile.employee_name)}</span>
     </button>
-    {open ? <section aria-label="Your account" className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-task-border bg-task-bg text-task-text shadow-lift" id={panelId}>
+    {open ? <section aria-label="Your account" className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden ds-card text-task-text shadow-lift" id={panelId}>
       <div className="border-b border-task-border p-4">
         <p className="break-words font-semibold">{profile.employee_name}</p>
         <p className="mt-1 text-xs text-task-text-muted">{roleLabel ?? titleCase(profile.user_role)} · {branchName}</p>

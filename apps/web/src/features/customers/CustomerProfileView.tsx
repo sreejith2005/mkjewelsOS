@@ -329,7 +329,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       <header className="mb-2">
         <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="break-words text-[22px] font-semibold leading-tight text-task-text sm:text-2xl">{name}</h1>
+            <h1 className="page-title">{name}</h1>
             <Tags className="mt-1.5" keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-task-text-muted">
               <span>Client ID <span className="font-semibold text-task-text">{clientText(data, "client_code")}</span></span>

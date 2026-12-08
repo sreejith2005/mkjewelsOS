@@ -245,7 +245,7 @@ export function DropdownMasterPage() {
   return (
     <section className="w-full">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold"><ListFilter className="h-5 w-5" /></span><div className="min-w-0"><h1 className="font-display text-[1.6rem] font-semibold leading-tight text-gold-secondary sm:text-[1.85rem]">Dropdown Master</h1>{statLine}</div></div>
+        <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold"><ListFilter className="h-5 w-5" /></span><div className="min-w-0"><h1 className="page-title">Dropdown Master</h1>{statLine}</div></div>
         {wide || category === null ? <Button className="w-full sm:w-auto" onClick={() => { setNewList(true); setEditing(null); }}><Plus className="h-4 w-4" />New list</Button> : null}
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice><Button className="mt-3" onClick={() => void load()} variant="secondary">Retry</Button></div> : null}

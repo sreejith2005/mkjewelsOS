@@ -62,7 +62,7 @@ export function TodayView({ navigate, canRecordUi }: { navigate: (path: string) 
   return <div className="space-y-5">
     <header>
       <p className="text-sm text-task-text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}</p>
-      <h1 className="text-2xl font-semibold text-task-text">Today</h1>
+      <h1 className="page-title">Today</h1>
     </header>
 
     {live ? <Panel className="border-danger/30">

@@ -25,6 +25,6 @@ describe("mobile document and shell contract", () => {
     // Without this, a table inside `overflow-x-auto` in a single-column grid
     // widens the grid track and the whole page pans or zooms out.
     expect(globalCss).toMatch(/\.grid > \*\s*\{\s*min-width: 0;/);
-    expect(shellSource).toContain('"min-h-screen overflow-x-clip bg-obsidian"');
+    expect(shellSource).toMatch(/"[^"]*min-h-screen overflow-x-clip bg-obsidian"/);
   });
 });

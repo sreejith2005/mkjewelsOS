@@ -60,13 +60,13 @@ export function ReportTable({columns,rows}:{columns:readonly ReportColumn[];rows
   const [lead,...rest]=columns;
   const viewAnswers=(row:ReportRow)=>{const list=answers(row);if(list)setOpen({title:String(row.form_name??"Form answers"),answers:list});};
   return <>
-    <div className="-mx-4 hidden overflow-x-auto border-y border-task-border sm:-mx-6 sm:block"><table className="w-full min-w-[48rem] border-separate border-spacing-0 text-left text-sm">
+    <div className="hidden overflow-x-auto rounded-[1.375rem] border border-task-border bg-task-bg/90 shadow-card sm:block"><table className="w-full min-w-[48rem] border-separate border-spacing-0 text-left text-sm">
       <thead className="text-xs uppercase tracking-wide text-task-text-muted"><tr>{columns.map((column)=><th className="whitespace-nowrap border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold first:pl-4 sm:first:pl-6" key={column.key} scope="col">{column.label}</th>)}</tr></thead>
       <tbody>{rows.map((row,index)=><tr className="hover:bg-gold/5 even:bg-task-muted/30" key={rowKey(row,index)}>{columns.map((column)=><td className="max-w-80 truncate border-b border-task-border px-3 py-2 first:pl-4 sm:first:pl-6" key={column.key}>
         {column.key==="answers"&&answers(row)?.length?<button className="max-w-72 truncate text-left underline-offset-2 hover:underline" onClick={()=>viewAnswers(row)} type="button"><Cell column={column} value={row[column.key]}/></button>:<Cell column={column} value={row[column.key]}/>}
       </td>)}</tr>)}</tbody>
     </table></div>
-    <ul className="-mx-4 divide-y divide-task-border border-y border-task-border sm:hidden">{rows.map((row,index)=><li key={rowKey(row,index)}><button className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-task-muted" onClick={()=>setRecord(row)} type="button">
+    <ul className="divide-y divide-task-border overflow-hidden rounded-[1.375rem] border border-task-border bg-task-bg/90 shadow-card sm:hidden">{rows.map((row,index)=><li key={rowKey(row,index)}><button className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-task-muted" onClick={()=>setRecord(row)} type="button">
       <span className="min-w-0 flex-1">{lead?<span className="block truncate text-[15px] font-semibold"><Cell column={lead} value={row[lead.key]}/></span>:null}
         <span className="mt-0.5 block truncate text-xs text-task-text-muted">{rest.slice(0,3).map((column)=>reportCellText(row[column.key],column.format)).filter((text)=>text!=="—").join(" · ")||"Open for details"}</span></span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted"/>

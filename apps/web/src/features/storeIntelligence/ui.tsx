@@ -9,7 +9,7 @@ export function Panel({ title, action, children, className, titleId, description
   title?: string; action?: ReactNode; children: ReactNode; className?: string; titleId?: string; description?: ReactNode;
 }) {
   const generated = useId(); const id = titleId ?? generated;
-  return <section aria-labelledby={title ? id : undefined} className={cn("rounded-2xl border border-task-border bg-task-bg p-4 shadow-card sm:p-5", className)}>
+  return <section aria-labelledby={title ? id : undefined} className={cn("ds-card p-4 shadow-card sm:p-5", className)}>
     {title ? <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><h2 className="text-base font-semibold text-task-text" id={id}>{title}</h2>{description ? <p className="mt-0.5 text-sm text-task-text-muted">{description}</p> : null}</div>
       {action}

@@ -32,7 +32,7 @@ export function ScoreSettings() {
     finally { setBusy(false); }
   };
 
-  return <section aria-label="Sales score settings" className="space-y-4 rounded-2xl border border-task-border bg-task-bg p-4 md:p-6">
+  return <section aria-label="Sales score settings" className="space-y-4 ds-card p-4 md:p-6">
     <h2 className="text-lg font-semibold text-task-text">Sales score settings</h2>
     {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
     <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-task-text">Conversation analysis is <strong>{settings.analysis_enabled ? "on" : "off"}</strong>.</p>

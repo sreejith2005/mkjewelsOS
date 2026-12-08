@@ -322,7 +322,7 @@ export function TaskTemplatesPage() {
               <ListChecks className="size-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-xl font-semibold leading-tight text-gold-secondary md:text-2xl">Task Control</h1>
+              <h1 className="page-title">Task Control</h1>
               <p className="truncate text-xs text-soft-grey sm:text-sm">{TASK_CONTROL_TAB_DESCRIPTIONS[tab]}</p>
             </div>
           </div>

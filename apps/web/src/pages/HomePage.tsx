@@ -1,2 +1,2 @@
 import {HomeView} from "@/features/home/HomeView";
-export function HomePage({canQuickDelegate=false,onNavigate}: {canQuickDelegate?:boolean;onNavigate:(path:string)=>void}){return <HomeView canQuickDelegate={canQuickDelegate} onNavigate={onNavigate}/>;}
+export function HomePage({canQuickDelegate=false,notificationsPath,onNavigate}: {canQuickDelegate?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){return <HomeView canQuickDelegate={canQuickDelegate} notificationsPath={notificationsPath} onNavigate={onNavigate}/>;}

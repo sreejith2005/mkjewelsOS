@@ -33,7 +33,7 @@ export function InsightsView({ navigate, view, search }: { navigate: (path: stri
   return <DrillContext.Provider value={api}>
     <div className="space-y-4">
       <header className="space-y-3">
-        <div><h1 className="text-2xl font-semibold text-task-text">Insights</h1>
+        <div><h1 className="page-title">Insights</h1>
           <p className="mt-0.5 text-sm text-task-text-muted">{scopeText(filters, options.data)} · {periodText(filters.from, filters.to)}</p></div>
         <FilterBar filters={filters} key={key} onChange={go} options={options.data} />
       </header>

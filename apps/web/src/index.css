@@ -179,7 +179,7 @@
   }
 
   .field {
-    @apply min-h-11 w-full rounded-lg border border-task-border bg-task-bg px-3 py-2 text-base text-task-text shadow-[inset_0_1px_1px_rgb(var(--color-shadow)/0.03)] transition-[border-color,box-shadow] duration-150 placeholder:text-task-text-muted/80 hover:border-gold/45 focus-visible:border-gold/70 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm;
+    @apply min-h-11 w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-base text-task-text shadow-[inset_0_1px_1px_rgb(var(--color-shadow)/0.03)] transition-[border-color,box-shadow] duration-150 placeholder:text-task-text-muted/80 hover:border-gold/45 focus-visible:border-gold/70 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm;
   }
 
   .label {
@@ -239,13 +239,31 @@
   }
 
   .task-field {
-    @apply min-h-11 w-full rounded-lg border border-task-border bg-task-bg px-3 py-2 text-base text-task-text transition-[border-color,box-shadow] duration-150 placeholder:text-task-text-muted/80 hover:border-task-accent/45 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-task-accent focus-visible:ring-offset-task-bg md:text-sm;
+    @apply min-h-11 w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-base text-task-text transition-[border-color,box-shadow] duration-150 placeholder:text-task-text-muted/80 hover:border-task-accent/45 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-task-accent focus-visible:ring-offset-task-bg md:text-sm;
   }
 
   /* The MK Jewels gold: a soft metallic sweep built only from the theme's gold tokens. */
   .bg-gold-sheen {
     background-image: linear-gradient(135deg, rgb(var(--color-gold-secondary) / 0.35) 0%, rgb(var(--color-gold)) 38%, rgb(var(--color-gold)) 62%, rgb(var(--color-gold-secondary) / 0.45) 100%);
     background-color: rgb(var(--color-gold));
+  }
+
+  /* The design system's card: the reference's softer radius, a hairline and a light lift. */
+  .ds-card {
+    @apply rounded-[1.375rem] border border-task-border bg-task-bg shadow-card;
+  }
+
+  /* One page title style for every section (enterprise UI, 2026-12-08). */
+  .page-title {
+    @apply break-words text-[1.5rem] font-semibold leading-tight tracking-tight text-task-text sm:text-[1.875rem];
+  }
+
+  /* The page's ambient light: two soft glows in the brand golds behind the floating
+     sidebar and cards (enterprise shell, 2026-12-08). Tokens only; no new colour. */
+  .app-backdrop {
+    background-image:
+      radial-gradient(56rem 36rem at 88% -12%, rgb(var(--color-gold) / 0.11), transparent 62%),
+      radial-gradient(44rem 30rem at -8% 108%, rgb(var(--color-gold-secondary) / 0.08), transparent 60%);
   }
 
   /* A hairline that fades in and out, used under headers and between hero and content. */
