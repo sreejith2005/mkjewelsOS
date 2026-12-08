@@ -39,7 +39,8 @@ describe("Home for leaders", () => {
     render(<HomeView onNavigate={navigate} />);
     expect(await screen.findByText("Team completion today")).toBeTruthy();
     expect(screen.getByText("Team tasks")).toBeTruthy();
-    expect(screen.getByText("50%")).toBeTruthy();
+    // The ring counts up over 650 ms; wait for it rather than racing the animation.
+    expect(await screen.findByText("50%", undefined, { timeout: 2000 })).toBeTruthy();
     expect(mocks.progress).toHaveBeenCalledWith({});
     const people = screen.getByRole("list", { name: "People with pending work" });
     expect(people.textContent).toContain("Asha Rao");

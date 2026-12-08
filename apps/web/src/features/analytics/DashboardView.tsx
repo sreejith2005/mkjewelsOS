@@ -41,7 +41,7 @@ function useSupervisionTab(section:DashboardSection):boolean{
  * Dashboard opens on Employee Task Performance. Management insights and Supervision load only
  * when their tab is chosen, so their requests can never hold up the first screen.
  */
-export function DashboardView(){
+export function DashboardView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQuickDelegate?:boolean;canVoice?:boolean;onNavigate?:((path:string)=>void)|undefined}={}){
  const [section,setSection]=useState<DashboardSection>(()=>dashboardSectionFromSearch(window.location.search));
  useEffect(()=>{const restore=()=>setSection(dashboardSectionFromSearch(window.location.search));window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
  const showSupervision=useSupervisionTab(section);
@@ -51,7 +51,7 @@ export function DashboardView(){
   <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-b border-task-border">
    {tabs.map(([id,label])=><button aria-current={section===id?"page":undefined} className={`-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm transition-colors ${section===id?"border-task-accent font-semibold text-task-text":"border-transparent text-task-text-muted hover:text-task-text"}`} key={id} onClick={()=>choose(id)} type="button">{label}</button>)}
   </nav>
-  {section==="performance"?<PerformanceDashboard onOpenInsights={()=>choose("insights")}/>
+  {section==="performance"?<PerformanceDashboard canQuickDelegate={canQuickDelegate} canVoice={canVoice} onNavigate={onNavigate} onOpenInsights={()=>choose("insights")}/>
    :section==="supervision"?<Suspense fallback={<div className="skeleton h-64 rounded-2xl" role="status" aria-label="Loading supervision"/>}><SupervisionDashboard/></Suspense>
    :<Suspense fallback={<div className="skeleton h-64 rounded-2xl" role="status" aria-label="Loading management insights"/>}><div className="[&>section]:m-0 [&>section]:min-h-0 [&>section]:bg-transparent [&>section]:p-0 sm:[&>section]:m-0 sm:[&>section]:p-0"><ManagementDashboard/></div></Suspense>}
  </div></section>;

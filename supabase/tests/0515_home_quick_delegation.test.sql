@@ -46,6 +46,11 @@ begin
 end;
 $$;
 
+-- Since 0517 Quick delegation needs an explicit user grant (Settings > Permissions).
+insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+select u.id, u.tenant_id, 'tasks.quick_delegation', 'grant'
+from user_profiles u join fixture f on f.profile_id = u.id where f.name in ('Manager', 'Admin');
+
 grant select on fixture to authenticated;
 create function pg_temp.fixture_id(p_name text) returns uuid
 language sql stable as $$ select profile_id from fixture where name = p_name $$;
@@ -93,8 +98,8 @@ select throws_ok($$ select save_home_pinned_employees(array[pg_temp.fixture_id('
 select pg_temp.login('Admin');
 select is((select count(*)::int from get_home_pinned_employees()), 0, 'Another leader has their own list');
 select pg_temp.login('Staff');
-select throws_ok($$ select * from get_home_pinned_employees() $$, '42501', 'Quick delegation is not authorized', 'Staff without voice assignment cannot read a list');
-select throws_ok($$ select save_home_pinned_employees(array[pg_temp.fixture_id('Assistant')]) $$, '42501', 'Quick delegation is not authorized', 'Staff without voice assignment cannot save a list');
+select throws_ok($$ select * from get_home_pinned_employees() $$, '42501', 'Quick delegation is not authorized', 'Staff without the Quick delegation grant cannot read a list');
+select throws_ok($$ select save_home_pinned_employees(array[pg_temp.fixture_id('Assistant')]) $$, '42501', 'Quick delegation is not authorized', 'Staff without the Quick delegation grant cannot save a list');
 
 reset role;
 select is((select count(*)::int from audit_logs where actor_user_id = pg_temp.fixture_id('Manager') and action = 'home_pinned_employees_saved'), 2, 'Audits each change, not unchanged saves or refused ones');

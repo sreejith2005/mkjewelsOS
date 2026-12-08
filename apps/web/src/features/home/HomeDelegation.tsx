@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Loader2, Mic, Pause, Play, Settings2, Square, UserPlus, X } from "lucide-react";
+import { ChevronRight, Loader2, Mic, Pause, PenLine, Play, Settings2, Square, UserPlus, X } from "lucide-react";
 import {
   HOME_DELEGATION_RANGES,
   formatTaskPerformanceScore,
@@ -71,8 +71,12 @@ type Preview = Readonly<{ personId: string; interpretation?: VoiceTaskInterpreta
  * are the existing Task Control scores; a person outside the caller's Task
  * Control scope shows no counts rather than zeros.
  */
-export function HomeDelegationSection({ onNavigate, profile, refreshSignal }: Readonly<{
+export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerson, profile, refreshSignal }: Readonly<{
+  /** tasks.voice_assign: without it each person gets a Type button instead of a mic. */
+  canVoice?: boolean;
   onNavigate: (path: string) => void;
+  /** Where a name leads; Home opens the person's tasks in Task Control, the Dashboard their report. */
+  onOpenPerson?: ((person: HomePinnedEmployee) => void) | undefined;
   profile: UserProfile;
   /** Changes when Home's realtime refresh fires. */
   refreshSignal: number;
@@ -153,7 +157,7 @@ export function HomeDelegationSection({ onNavigate, profile, refreshSignal }: Re
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-task-border px-4 py-3.5">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold" id="home-delegation-heading">Quick delegation</h2>
-          <p className="mt-0.5 text-sm text-task-text-muted">Tap a mic and say the task. You check it before it is assigned.</p>
+          <p className="mt-0.5 text-sm text-task-text-muted">{canVoice ? "Tap a mic and say the task. You check it before it is assigned." : "Tap Type to write a task for that person. You check it before it is assigned."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div aria-label="Count period" className="flex rounded-full border border-task-border bg-task-muted p-0.5" role="group">
@@ -161,7 +165,7 @@ export function HomeDelegationSection({ onNavigate, profile, refreshSignal }: Re
               <button aria-pressed={range === option.id} className={cn("min-h-9 rounded-full px-3 text-xs font-semibold transition-colors", range === option.id ? "bg-gold-sheen text-on-gold" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => setRange(option.id)} type="button">{option.label}</button>
             ))}
           </div>
-          {microphones.length > 1 ? (
+          {canVoice && microphones.length > 1 ? (
             <label className="flex min-h-9 items-center gap-1.5 rounded-full border border-task-border px-2 text-xs text-task-text-muted">
               <Mic aria-hidden className="size-3.5" />
               <span className="sr-only">Microphone</span>
@@ -193,11 +197,12 @@ export function HomeDelegationSection({ onNavigate, profile, refreshSignal }: Re
             {pins.map((person) => (
               <DelegationRow
                 active={recordingFor === person.id}
+                canVoice={canVoice}
                 disabled={busy && recordingFor !== person.id}
                 key={person.id}
                 onCancel={() => { recorder.cancel(); recordingForRef.current = null; setRecordingFor(null); }}
                 onMic={() => startFor(person.id)}
-                onOpen={() => onNavigate(`/task-templates?tab=tasks&user=${encodeURIComponent(person.id)}`)}
+                onOpen={() => onOpenPerson ? onOpenPerson(person) : onNavigate(`/task-templates?tab=tasks&user=${encodeURIComponent(person.id)}`)}
                 onPause={recorder.pause}
                 onResume={recorder.resume}
                 onStop={recorder.stop}
@@ -214,7 +219,7 @@ export function HomeDelegationSection({ onNavigate, profile, refreshSignal }: Re
       {composerLoading ? <div className="fixed inset-0 z-40 flex items-center justify-center bg-obsidian/30" role="status"><span className="flex items-center gap-2 rounded-full bg-task-bg px-4 py-2 text-sm font-semibold shadow-lift"><Loader2 aria-hidden className="size-4 animate-spin" />Opening the task preview…</span></div> : null}
       {preview ? (
         <Suspense fallback={null}>
-          <GlobalVoiceTaskComposer initialVoice={preview.interpretation} onClose={closePreview} onCreated={created} onReady={composerReady} presetAssigneeId={preview.personId} profile={profile} />
+          <GlobalVoiceTaskComposer canUseVoice={canVoice} initialVoice={preview.interpretation} onClose={closePreview} onCreated={created} onReady={composerReady} presetAssigneeId={preview.personId} profile={profile} />
         </Suspense>
       ) : null}
       {managing ? (
@@ -237,8 +242,9 @@ function formatClock(seconds: number) {
 
 type RecorderView = VoiceRecorder;
 
-function DelegationRow({ active, disabled, onCancel, onMic, onOpen, onPause, onResume, onStop, onType, person, progress, recorder }: Readonly<{
+function DelegationRow({ active, canVoice, disabled, onCancel, onMic, onOpen, onPause, onResume, onStop, onType, person, progress, recorder }: Readonly<{
   active: boolean;
+  canVoice: boolean;
   disabled: boolean;
   onCancel: () => void;
   onMic: () => void;
@@ -278,7 +284,7 @@ function DelegationRow({ active, disabled, onCancel, onMic, onOpen, onPause, onR
           <span className="block font-semibold tabular-nums">{stats ? formatTaskPerformanceScore(stats.pendingScore) : "—"}</span>
           <span className="text-task-text-muted">Work not done</span>
         </span>
-        <button
+        {canVoice ? <button
           aria-label={`Record a task for ${person.name}`}
           className={cn("flex size-11 shrink-0 items-center justify-center rounded-full transition", recording ? "bg-danger/15 text-danger" : "bg-gold-sheen text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")}
           disabled={disabled || (active && state !== "idle")}
@@ -287,7 +293,11 @@ function DelegationRow({ active, disabled, onCancel, onMic, onOpen, onPause, onR
           type="button"
         >
           {active && (state === "starting" || state === "processing") ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Mic aria-hidden className="size-5" />}
-        </button>
+        </button> : (
+          <button aria-label={`Type a task for ${person.name}`} className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")} disabled={disabled} onClick={onType} type="button">
+            <PenLine aria-hidden className="size-4" />Type
+          </button>
+        )}
       </div>
       <p className="mt-1 pl-[3.25rem] text-xs text-task-text-muted md:hidden">
         {stats ? `${stats.assigned} tasks · ${stats.pending} pending · ${stats.completed} done${stats.overdue ? ` · ${stats.overdue} overdue` : ""}` : "Counts are shown only for people in your Task Control scope"}

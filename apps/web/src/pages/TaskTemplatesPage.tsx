@@ -27,6 +27,7 @@ import { FmsWorkCancelDialog } from "@/features/taskControl/FmsWorkCancelDialog"
 import { BulkDeleteDialog, type BulkDeleteRequest } from "@/features/taskControl/BulkDeleteDialog";
 import { CompanyTaskResetDialog } from "@/features/taskControl/CompanyTaskResetDialog";
 import { TaskStatisticsResetDialog } from "@/features/taskControl/TaskStatisticsResetDialog";
+import { TaskControlAdminMenu, TaskControlGuide } from "@/features/taskControl/TaskControlGuide";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
@@ -337,10 +338,7 @@ export function TaskTemplatesPage() {
               <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
               Refresh
             </Button>
-            {tab === "tasks" && canResetCompanyTasks ? <>
-              <Button variant="secondary" onClick={() => setStatisticsResetOpen(true)}>Reset task statistics</Button>
-              <Button variant="danger" onClick={() => setCompanyResetOpen(true)}>Delete all tasks</Button>
-            </> : null}
+            {tab === "tasks" && canResetCompanyTasks ? <TaskControlAdminMenu onDeleteAll={() => setCompanyResetOpen(true)} onResetStatistics={() => setStatisticsResetOpen(true)} /> : null}
           </div>
         </div>
         <nav aria-label="Task Control sections" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
@@ -354,6 +352,7 @@ export function TaskTemplatesPage() {
               }
               key={item}
               onClick={() => changeTab(item)}
+              title={TASK_CONTROL_TAB_DESCRIPTIONS[item]}
               type="button"
             >
               {TAB_LABELS[item]}
@@ -363,6 +362,7 @@ export function TaskTemplatesPage() {
       </header>
 
       <div className="space-y-4 p-4 sm:px-6 sm:py-5">
+        <TaskControlGuide />
         <TaskControlFilterBar
           allowAllTime={tab === "tasks"}
           canSelectBranch={canSelectTaskControlBranch(role)}

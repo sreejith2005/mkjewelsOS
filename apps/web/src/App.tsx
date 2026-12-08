@@ -362,10 +362,15 @@ function AppShell() {
   const canUseGlobalVoice = (access ? hasPermission(access, "tasks.voice_assign") : false)
     && resolvePageAccess(effectiveAccess, sectionControls, "checklist_tasks") === "allowed"
     && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
+  // Quick delegation (Home and Dashboard) is an explicit per-person grant (0517);
+  // the pinned-people RPCs check it again. The mic inside it still needs voice assignment.
+  const canQuickDelegate = (access ? hasPermission(access, "tasks.quick_delegation") : false)
+    && resolvePageAccess(effectiveAccess, sectionControls, "checklist_tasks") === "allowed";
+  const canVoiceDelegate = access ? hasPermission(access, "tasks.voice_assign") : false;
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : currentPage === "home" ? <HomePage canQuickDelegate={canUseGlobalVoice} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
-    : currentPage === "dashboard" ? <DashboardPage />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : currentPage === "home" ? <HomePage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "settings" ? <><SettingsPage /><div className="pb-8 pt-4"><DailyChecklistManager /></div></>

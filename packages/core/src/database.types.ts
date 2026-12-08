@@ -8714,6 +8714,30 @@ export type Database = {
           },
         ]
       }
+      task_penalty_settings: {
+        Row: {
+          points_per_late_task: number
+          points_per_overdue_task: number
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          points_per_late_task?: number
+          points_per_overdue_task?: number
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          points_per_late_task?: number
+          points_per_overdue_task?: number
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       task_revisions: {
         Row: {
           changed_by: string
@@ -12397,6 +12421,18 @@ export type Database = {
         Returns: Json
       }
       get_section_availability: { Args: never; Returns: Json }
+      get_my_delegated_work: {
+        Args: { p_completed_days?: number; p_limit?: number }
+        Returns: Json
+      }
+      get_task_penalty_settings: {
+        Args: never
+        Returns: {
+          points_per_late_task: number
+          points_per_overdue_task: number
+          updated_at: string | null
+        }[]
+      }
       get_home_pinned_employees: {
         Args: never
         Returns: {
@@ -13421,6 +13457,10 @@ export type Database = {
           p_section_availability: Json
         }
         Returns: Json
+      }
+      save_task_penalty_settings: {
+        Args: { p_points_per_late_task: number; p_points_per_overdue_task: number }
+        Returns: undefined
       }
       save_home_pinned_employees: {
         Args: { p_user_ids: string[] }
