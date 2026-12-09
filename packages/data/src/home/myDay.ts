@@ -1,25 +1,36 @@
 import { getSupabase } from "@jewelos/api-client/client";
-import { isMissingRpc, markRpcMissing, rpcKnownMissing } from "./missingRpc";
+import { decodeTaskPage, defaultTaskSearch } from "@jewelos/core";
 
-export type HomeMyDay = Readonly<{ assigned: number; done: number; onTime: number; late: number; overdue: number; open: number }>;
+export type HomeMyWorkRange = "overall" | "today";
 
 /**
- * The caller's own day (migration 0522): work due today, still open from an
- * earlier day, or finished today, with how much is done. Null while the
- * server does not have the function yet.
+ * The signed-in person's own figures for Home's dark card (owner, 2026-12-09),
+ * from the same reads the Tasks page shows, so the two always agree:
+ * - tasks: My Tasks for the range (task_workspace_page, board): Overall is
+ *   every task given to the person; Today is due today plus unfinished work
+ *   from earlier days. `done` is the completed ones among them.
+ * - fms: the person's FMS steps and start forms for the range
+ *   (get_fms_task_workspace, scope "mine"): open, waiting and completed.
  */
-export async function loadHomeMyDay(signal?: AbortSignal): Promise<HomeMyDay | null> {
-  // Null before 0522 is applied: Home then counts from its own open-task list.
-  if (rpcKnownMissing("get_home_my_day")) return null;
-  let request = getSupabase().rpc("get_home_my_day");
-  if (signal) request = request.abortSignal(signal);
-  const { data, error } = await request;
-  if (error) {
-    if (!isMissingRpc(error)) throw error;
-    markRpcMissing("get_home_my_day");
-    return null;
-  }
-  const value = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
-  const count = (key: string) => typeof value[key] === "number" ? value[key] as number : 0;
-  return { assigned: count("assigned"), done: count("done"), onTime: count("on_time"), late: count("late"), overdue: count("overdue"), open: count("open") };
+export type HomeMyWork = Readonly<{ tasks: number; done: number; open: number; overdue: number; fms: number; fmsOpen: number }>;
+
+export async function loadHomeMyWork(range: HomeMyWorkRange, signal?: AbortSignal): Promise<HomeMyWork> {
+  let taskRequest = getSupabase().rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: "mine", status: "pending", scope: range }, p_offset: 0, p_limit: 1 });
+  let fmsRequest = getSupabase().rpc("get_fms_task_workspace", { p_filter: { dateScope: range, status: "active", scope: "mine" }, p_offset: 0, p_limit: 1 });
+  if (signal) { taskRequest = taskRequest.abortSignal(signal); fmsRequest = fmsRequest.abortSignal(signal); }
+  const [tasks, fms] = await Promise.all([taskRequest, fmsRequest]);
+  if (tasks.error) throw tasks.error;
+  const { counts } = decodeTaskPage(tasks.data);
+  // FMS is optional on this card: without FMS access the count is left at 0.
+  const fmsCounts = !fms.error && fms.data && typeof fms.data === "object" && !Array.isArray(fms.data)
+    ? (fms.data as Record<string, unknown>).counts as Record<string, unknown> | undefined : undefined;
+  const fmsCount = (key: string) => typeof fmsCounts?.[key] === "number" ? fmsCounts[key] as number : 0;
+  return {
+    tasks: counts.open + counts.completed,
+    done: counts.completed,
+    open: counts.open,
+    overdue: counts.overdue,
+    fms: fmsCount("active") + fmsCount("waiting") + fmsCount("completed"),
+    fmsOpen: fmsCount("active"),
+  };
 }

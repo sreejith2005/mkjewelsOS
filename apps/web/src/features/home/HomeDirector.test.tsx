@@ -41,7 +41,7 @@ vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mock
 vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: ({ embedded }: { embedded?: boolean }) => <p>Reports body {embedded ? "embedded" : "page"}</p> }));
 vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.calStatus, loadGoogleCalendarEvents: mocks.calEvents, syncGoogleCalendars: mocks.calSync }));
 vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayoutV2: mocks.layout, saveHomeLayoutV2: mocks.saveLayout }));
-vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyDay: mocks.myDay }));
+vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyWork: mocks.myDay }));
 
 beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue({ orderSaved: true }); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
@@ -55,18 +55,27 @@ describe("Home reporting and follow-ups", () => {
     expect(screen.queryByText("Forms to fill")).toBeNull();
     expect(screen.queryByText("Unread notifications")).toBeNull();
     expect(screen.getAllByText("Due today").length).toBeGreaterThan(0);
-    expect(screen.getByText("Of your 2 for today")).toBeTruthy();
+    expect(screen.getByText("Of your 2 tasks")).toBeTruthy();
     expect(screen.getAllByText("Delegated by you").length).toBeGreaterThan(0);
   });
 
-  it("counts the person's own day, including work already finished", async () => {
+  it("shows the person's overall tasks, done and FMS work, and today's when Today is chosen", async () => {
     mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
     mocks.supervised.mockResolvedValue(supervised(false));
-    mocks.myDay.mockResolvedValue({ assigned: 1, done: 1, onTime: 1, late: 0, overdue: 0, open: 0 });
+    mocks.myDay.mockImplementation((range: string) => Promise.resolve(range === "today"
+      ? { tasks: 2, done: 1, open: 1, overdue: 0, fms: 1, fmsOpen: 1 }
+      : { tasks: 8, done: 6, open: 2, overdue: 1, fms: 4, fmsOpen: 1 }));
     render(<HomeView onNavigate={vi.fn()} />);
-    expect(await screen.findByText("1 of your 1 tasks for today are done.")).toBeTruthy();
-    expect(screen.getByText("Of your 1 for today")).toBeTruthy();
-    expect(await screen.findByText("100%", undefined, { timeout: 2000 })).toBeTruthy();
+    expect(await screen.findByText("6 of your 8 tasks are done.")).toBeTruthy();
+    expect(screen.getByText("Your Completion")).toBeTruthy();
+    const hero = screen.getByRole("region", { name: "Your Completion" });
+    expect(within(hero).getByText("FMS", { selector: "dt" }).nextElementSibling?.textContent).toBe("4");
+    expect(screen.getByText("Of your 8 tasks")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(await screen.findByText("1 of your 2 tasks for today are done.")).toBeTruthy();
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(screen.getByText("Of your 2 for today")).toBeTruthy();
+    expect(mocks.myDay).toHaveBeenCalledWith("today", expect.anything());
   });
 
   it("lets any day of the week be chosen to see what is due then", async () => {

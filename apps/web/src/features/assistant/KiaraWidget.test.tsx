@@ -35,4 +35,16 @@ describe("Ask Kiara chat button", () => {
     render(<KiaraWidget badge={3} onNavigate={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Ask Kiara, 3 questions waiting for you" }).textContent).toContain("3");
   });
+  it("places the panel above the button on a computer and full screen on a phone", async () => {
+    render(<KiaraWidget onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ask Kiara" }));
+    const panel = await screen.findByRole("dialog", { name: "Ask Kiara" });
+    const classes = panel.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["max-md:inset-0", "md:bottom-28", "md:right-8", "md:w-[25rem]"]));
+    expect(classes).not.toContain("md:inset-auto");
+    cleanup();
+    render(<KiaraWidget onNavigate={vi.fn()} raised />);
+    fireEvent.click(screen.getByRole("button", { name: "Ask Kiara" }));
+    expect((await screen.findByRole("dialog", { name: "Ask Kiara" })).className).toContain("md:bottom-48");
+  });
 });

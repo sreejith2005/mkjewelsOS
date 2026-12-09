@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@jewelos/api-client/client", () => ({ getSupabase: () => ({ rpc: (name: string, args: unknown) => ({ abortSignal: () => mocks.rpc(name, args), then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mocks.rpc(name, args).then(resolve, reject) }) }) }));
 import { loadHomeLayoutV2, saveHomeLayoutV2 } from "./layout";
-import { loadHomeMyDay } from "./myDay";
+import { loadHomeMyWork } from "./myDay";
 import { resetMissingRpcsForTests } from "./missingRpc";
 
 const missing = { data: null, error: { code: "PGRST202", message: "Could not find the function", status: 404 } };
@@ -32,9 +32,20 @@ it("passes a real refusal through instead of falling back", async () => {
   expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });
 
-it("returns no day before 0522 is applied, once", async () => {
-  mocks.rpc.mockResolvedValue(missing);
-  expect(await loadHomeMyDay()).toBeNull();
-  expect(await loadHomeMyDay()).toBeNull();
-  expect(mocks.rpc).toHaveBeenCalledTimes(1);
+it("counts the person's tasks and FMS work with the same reads as the Tasks page", async () => {
+  mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "task_workspace_page"
+    ? { data: { ids: [], total: 5, counts: { pending: 2, overdue: 1, completed: 4, open: 3 } }, error: null }
+    : { data: { total: 2, counts: { active: 2, pending: 1, overdue: 1, waiting: 1, completed: 3, dueToday: 0 } }, error: null }));
+  expect(await loadHomeMyWork("overall")).toEqual({ tasks: 7, done: 4, open: 3, overdue: 1, fms: 6, fmsOpen: 2 });
+  expect(mocks.rpc).toHaveBeenCalledWith("task_workspace_page", expect.objectContaining({ p_filter: expect.objectContaining({ subsection: "mine", scope: "overall", mode: "board" }) }));
+  expect(mocks.rpc).toHaveBeenCalledWith("get_fms_task_workspace", expect.objectContaining({ p_filter: { dateScope: "overall", status: "active", scope: "mine" } }));
+  await loadHomeMyWork("today");
+  expect(mocks.rpc).toHaveBeenCalledWith("task_workspace_page", expect.objectContaining({ p_filter: expect.objectContaining({ scope: "today" }) }));
+});
+
+it("still counts tasks when FMS cannot be read", async () => {
+  mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "task_workspace_page"
+    ? { data: { ids: [], total: 1, counts: { pending: 0, overdue: 0, completed: 1, open: 0 } }, error: null }
+    : { data: null, error: { code: "42501", message: "FMS is not available" } }));
+  expect(await loadHomeMyWork("today")).toEqual({ tasks: 1, done: 1, open: 0, overdue: 0, fms: 0, fmsOpen: 0 });
 });

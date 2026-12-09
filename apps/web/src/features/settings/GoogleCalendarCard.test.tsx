@@ -54,18 +54,18 @@ describe("Settings › Google Calendar", () => {
     mocks.status.mockResolvedValue(off);
     mocks.people.mockResolvedValue([]);
     render(<GoogleCalendarCard canManageOthers />);
-    expect(await screen.findByText("Google Calendar is not set up on the server yet")).toBeTruthy();
-    expect(screen.getByText(/GOOGLE_CALENDAR_CLIENT_ID/)).toBeTruthy();
+    expect(await screen.findByText("Google Calendar is not set up yet")).toBeTruthy();
+    expect(screen.getByText(/one-time setup by the owner/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Connect Google Calendar/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(mocks.link).not.toHaveBeenCalled();
   });
 
-  it("tells other people to ask their Super Admin, without the setup details", async () => {
+  it("tells other people their Super Admin is finishing it, without the setup details", async () => {
     mocks.setup.mockImplementation(() => Promise.resolve("unavailable"));
     mocks.status.mockResolvedValue(off);
     render(<GoogleCalendarCard canManageOthers={false} />);
-    expect(await screen.findByText("Google Calendar is not switched on yet")).toBeTruthy();
-    expect(screen.getByText(/Ask your Super Admin/)).toBeTruthy();
-    expect(screen.queryByText(/GOOGLE_CALENDAR_CLIENT_ID/)).toBeNull();
+    expect(await screen.findByText("Google Calendar is not set up yet")).toBeTruthy();
+    expect(screen.getByText(/Your Super Admin is finishing the setup/)).toBeTruthy();
+    expect(screen.queryByText(/one-time setup by the owner/)).toBeNull();
   });
 });
