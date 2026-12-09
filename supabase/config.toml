@@ -47,3 +47,8 @@ verify_jwt = false
 # CUSTOMER_STD_AI_CRON_SECRET is verified before any database or AI call.
 [functions.customer-std-ai-worker]
 verify_jwt = false
+
+[functions.google-calendar]
+# The Google consent screen returns to /callback without a JWT; every other
+# action checks the caller's token in the function.
+verify_jwt = false

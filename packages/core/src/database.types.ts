@@ -35,6 +35,93 @@ export type Database = {
   }
   public: {
     Tables: {
+      google_calendar_connections: {
+        Row: {
+          connected_at: string
+          connected_by: string | null
+          google_email: string
+          last_error: string | null
+          last_synced_at: string | null
+          refresh_token_enc: string
+          tenant_id: string
+          user_profile_id: string
+        }
+        Insert: {
+          connected_at?: string
+          connected_by?: string | null
+          google_email: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          refresh_token_enc: string
+          tenant_id: string
+          user_profile_id: string
+        }
+        Update: {
+          connected_at?: string
+          connected_by?: string | null
+          google_email?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          refresh_token_enc?: string
+          tenant_id?: string
+          user_profile_id?: string
+        }
+        Relationships: []
+      }
+      google_calendar_link_states: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          state: string
+          target_profile_id: string
+          tenant_id: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          state: string
+          target_profile_id: string
+          tenant_id: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          state?: string
+          target_profile_id?: string
+          tenant_id?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      home_layout_preferences: {
+        Row: {
+          hidden_sections: string[]
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+          user_profile_id: string
+        }
+        Insert: {
+          hidden_sections?: string[]
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+          user_profile_id: string
+        }
+        Update: {
+          hidden_sections?: string[]
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_profile_id?: string
+        }
+        Relationships: []
+      }
       recorder_device_days: {
         Row: {
           branch_id: string
@@ -8045,6 +8132,30 @@ export type Database = {
           },
         ]
       }
+      task_calendar_events: {
+        Row: {
+          fingerprint: string
+          google_event_id: string
+          synced_at: string
+          task_instance_id: string
+          user_profile_id: string
+        }
+        Insert: {
+          fingerprint: string
+          google_event_id: string
+          synced_at?: string
+          task_instance_id: string
+          user_profile_id: string
+        }
+        Update: {
+          fingerprint?: string
+          google_event_id?: string
+          synced_at?: string
+          task_instance_id?: string
+          user_profile_id?: string
+        }
+        Relationships: []
+      }
       task_checklists: {
         Row: {
           deleted_at: string | null
@@ -10636,12 +10747,65 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      consume_google_calendar_link: {
+        Args: { p_state: string }
+        Returns: {
+          created_by: string
+          target_profile_id: string
+          tenant_id: string
+        }[]
+      }
+      create_google_calendar_link: {
+        Args: { p_profile?: string }
+        Returns: string
+      }
+      disconnect_google_calendar: {
+        Args: { p_profile?: string }
+        Returns: undefined
+      }
       expire_notification_backlog_v1: {
         Args: { p_before: string }
         Returns: number
       }
       get_notification_health_v1: { Args: never; Returns: Json }
       get_notification_policy_v1: { Args: never; Returns: Json }
+      finish_google_calendar_sync: {
+        Args: { p_error: string | null; p_profile: string }
+        Returns: undefined
+      }
+      get_google_calendar_people: {
+        Args: never
+        Returns: {
+          branch_name: string | null
+          connected: boolean
+          connected_at: string | null
+          department_name: string | null
+          employee_name: string
+          google_email: string | null
+          last_error: string | null
+          user_profile_id: string
+        }[]
+      }
+      get_google_calendar_status: {
+        Args: never
+        Returns: Json
+      }
+      get_home_delegation_counts: {
+        Args: { p_range?: string }
+        Returns: {
+          assigned: number
+          completed: number
+          late: number
+          on_time: number
+          overdue: number
+          pending: number
+          user_profile_id: string
+        }[]
+      }
+      get_home_layout: {
+        Args: { p_profile?: string }
+        Returns: string[]
+      }
       get_supervised_work_v1: {
         Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
         Returns: Json
@@ -10666,6 +10830,28 @@ export type Database = {
       }
       is_task_supervisor: { Args: { p_task_id: string }; Returns: boolean }
       pc_add_responsibility_v1: { Args: { p_payload: Json }; Returns: string }
+      google_calendar_sync_targets: {
+        Args: never
+        Returns: {
+          user_profile_id: string
+        }[]
+      }
+      google_calendar_sync_work: {
+        Args: { p_limit?: number; p_profile: string }
+        Returns: {
+          assignees: string | null
+          created_by_name: string | null
+          delegated: boolean
+          description: string | null
+          due: string
+          fingerprint: string
+          google_event_id: string | null
+          priority: string | null
+          status: string
+          task_instance_id: string
+          title: string
+        }[]
+      }
       pc_assign_manual_v1: {
         Args: { p_coordinator: string; p_supervision_id: string }
         Returns: string
@@ -10733,6 +10919,10 @@ export type Database = {
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       recording_analytics: { Args: { p_filters: Json }; Returns: Json }
       recording_analytics_options: { Args: never; Returns: Json }
+      record_task_calendar_event: {
+        Args: { p_event_id: string; p_fingerprint: string; p_profile: string; p_task: string }
+        Returns: undefined
+      }
       recording_analytics_sessions: {
         Args: {
           p_before?: string
@@ -10849,6 +11039,14 @@ export type Database = {
       list_form_user_options: {
         Args: { p_template_id: string; p_field_key: string; p_expanded?: boolean; p_selected_user_id?: string }
         Returns: { id: string; label: string }[]
+      }
+      save_google_calendar_connection: {
+        Args: { p_connected_by: string; p_email: string; p_profile: string; p_token_enc: string }
+        Returns: undefined
+      }
+      save_home_layout: {
+        Args: { p_hidden: string[]; p_profile: string | null }
+        Returns: undefined
       }
       search_assignment_recipients: {
         Args: {

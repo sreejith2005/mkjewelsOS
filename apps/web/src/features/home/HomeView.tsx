@@ -1,5 +1,5 @@
 import {AlertTriangle,ArrowRight,CalendarClock,CheckCircle2,Send,Timer,UserX,Workflow} from "lucide-react";
-import {useEffect,useState} from "react";
+import {Suspense,useEffect,useState} from "react";
 import {FMS_TASKS_BOARD_BASE} from "@jewelos/core";
 import {useAuth} from "@/auth/AuthContext";
 import {titleCase} from "@/lib/format";
@@ -15,7 +15,12 @@ import {HomeTeamSection,useTeamToday} from "./HomeTeam";
 import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
 import {HomeDelegationSection} from "./HomeDelegation";
 import {HomeDelegatedSection,HomeFollowUpsSection,useDelegatedWork,useSupervisedFollowUps} from "./HomeFollowUps";
-import {HOME_OPTIONAL_SECTIONS,HomeCustomise,readHiddenSections,storeHiddenSections,type HomeOptionalSection} from "./HomeCustomise";
+import {HOME_SECTIONS,HomeCustomise,useHomeLayout,type HomeSection} from "./HomeCustomise";
+import {lazyPage} from "@/lib/lazyPage";
+import {useGoogleCalendarWeek} from "./useGoogleCalendarWeek";
+
+// The reports (former Dashboard) load only when Home shows them, after the personal sections.
+const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
 function completion(summary:HomeSummary){const tasks=summary.tasks;return tasks.length?Math.round(tasks.filter((task)=>task.status==="completed").length/tasks.length*100):0;}
@@ -42,10 +47,11 @@ const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
  * grant, 0517) with the Tasks section open; the pinned-people RPCs check the
  * same permission. `canVoice` (tasks.voice_assign) decides mic or Type.
  */
-export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQuickDelegate?:boolean;canVoice?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
+export function HomeView({canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,focusReports=false,onNavigate}:{canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
   const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
-  const [hidden,setHidden]=useState<readonly HomeOptionalSection[]>(readHiddenSections); const changeHidden=(next:readonly HomeOptionalSection[])=>{setHidden(next);storeHiddenSections(next);};
+  const [hidden,changeHidden]=useHomeLayout(profile?.id);
+  useEffect(()=>{if(!focusReports||!data)return;const timer=window.setTimeout(()=>document.getElementById("home-reports")?.scrollIntoView({behavior:"smooth",block:"start"}),300);return()=>window.clearTimeout(timer);},[focusReports,data]);
   useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{void retry();}) : undefined,[profile?.id,retry]);
   useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();setRefreshSignal((value)=>value+1);return retry();}});
   if(loading)return <section className="min-h-[calc(100dvh-7.875rem)]"><LoadingPanels count={6}/></section>;
@@ -67,7 +73,9 @@ export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQ
   const peopleBehind=peopleWithWork.filter((row)=>row.overdue>0).length;
   const delegatedCard=<KpiCard icon={Send} label="Delegated by you" onClick={()=>{const target=delegated?.rows.length?document.getElementById("home-delegated-heading"):null;if(target)target.scrollIntoView({behavior:"smooth",block:"start"});else onNavigate("/tasks");}} sub={delegated?(delegated.overdue?<span className="font-semibold text-task-overdue">{delegated.overdue} overdue</span>:`${delegated.completed_recent} done this week`):"Work you gave others"} value={delegated?delegated.open:"—"}/>;
   const dateLine=today.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:tz});
-  const show=(id:HomeOptionalSection)=>!hidden.includes(id);
+  const show=(id:HomeSection)=>!hidden.includes(id);
+  // Team figures live in the reports when the person can see them; otherwise Home keeps its own.
+  const teamOnHome=team&&!canReports?team:null;
   const attentionPanel=<section aria-labelledby="home-attention-heading" className={`flex flex-col rounded-[1.375rem] border bg-task-bg/90 p-4 shadow-card ${attention.length?"border-task-overdue/25":"border-task-border"}`}>
     <div className="mb-3 flex items-center justify-between gap-3">
       <div className="min-w-0"><h2 className="flex items-center gap-2 text-base font-semibold" id="home-attention-heading"><AlertTriangle aria-hidden className={`size-4 ${attention.length?"text-task-overdue":"text-task-text-muted"}`}/>Needs attention now</h2><p className="mt-0.5 text-xs text-task-text-muted">Overdue first, then high priority</p></div>
@@ -85,37 +93,41 @@ export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQ
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-semibold text-gold-secondary">{titleCase(profile?.user_role??data.profile.role)}</span>
         <span className="rounded-full border border-task-border bg-task-bg/80 px-3 py-1 font-medium text-task-text-muted">{data.profile.branch_name??branch?.name??"Branch unavailable"}</span>
-        <HomeCustomise hidden={hidden} onChange={changeHidden} options={HOME_OPTIONAL_SECTIONS.filter((option)=>option.id!=="team"||team)}/>
+        {profile?<HomeCustomise canManageOthers={canManageOthers} hidden={hidden} onChange={changeHidden} options={HOME_SECTIONS.filter((option)=>(option.id!=="quick_delegation"||canQuickDelegate)&&(option.id!=="reports"||canReports))} selfId={profile.id}/>:null}
       </div>
     </header>
 
     <div className="space-y-6">
-      {canQuickDelegate&&profile?<HomeDelegationSection canVoice={canVoice} onNavigate={onNavigate} profile={profile} refreshSignal={refreshSignal}/>:null}
+      {canQuickDelegate&&profile&&show("quick_delegation")?<HomeDelegationSection canVoice={canVoice} onNavigate={onNavigate} profile={profile} refreshSignal={refreshSignal}/>:null}
 
-      <section aria-label="My tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      {show("my_tasks")?<section aria-label="My tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <HeroCard fmsWaiting={fmsWaiting} completed={completed} onNavigate={onNavigate} pct={pct} tasks={data.tasks.length} team={teamHero}/>
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <KpiCard featured icon={AlertTriangle} label="Your overdue" onClick={()=>onNavigate("/tasks")} sub={overdue?"Tasks and FMS steps past due":"Nothing is past due"} value={overdue}/>
-          {team?<>
-            <KpiCard icon={Timer} label="Team done on time" onClick={()=>onNavigate("/dashboard")} sub={`${team.summary.completed} of ${team.summary.assigned} done today`} value={team.summary.on_time_completed??0}/>
-            <KpiCard icon={UserX} label="People behind" onClick={()=>onNavigate("/dashboard")} sub={peopleBehind?<span className="font-semibold text-task-overdue">{peopleBehind} of {peopleWithWork.length} have overdue work</span>:`All ${peopleWithWork.length} on track`} value={peopleBehind}/>
+          {teamOnHome?<>
+            <KpiCard icon={Timer} label="Team done on time" onClick={()=>onNavigate("/task-templates?tab=overview")} sub={`${teamOnHome.summary.completed} of ${teamOnHome.summary.assigned} done today`} value={teamOnHome.summary.on_time_completed??0}/>
+            <KpiCard icon={UserX} label="People behind" onClick={()=>onNavigate("/task-templates?tab=people")} sub={peopleBehind?<span className="font-semibold text-task-overdue">{peopleBehind} of {peopleWithWork.length} have overdue work</span>:`All ${peopleWithWork.length} on track`} value={peopleBehind}/>
           </>:<>
             <KpiCard icon={CalendarClock} label="Due today" onClick={()=>onNavigate("/tasks")} sub="Still open" value={dueTodayCount}/>
             <KpiCard icon={CheckCircle2} label="Done" onClick={()=>onNavigate("/tasks")} sub={`Of your ${data.tasks.length} current tasks`} value={completed}/>
           </>}
           {delegatedCard}
         </div>
-      </section>
+      </section>:null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]">
-        {attentionPanel}
-        <DateCard onNavigate={onNavigate} summary={data} today={today}/>
+      <div className={show("attention")?"grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]":"grid gap-4 lg:grid-cols-[minmax(18rem,28rem)]"}>
+        {show("attention")?attentionPanel:null}
+        <DateCard onNavigate={onNavigate} profileId={profile?.id} summary={data} today={today}/>
       </div>
 
       {followUps&&show("follow_ups")?<HomeFollowUpsSection onNavigate={onNavigate} page={followUps} timezone={tz}/>:null}
       {delegated&&show("delegated")?<HomeDelegatedSection onNavigate={onNavigate} timezone={tz} work={delegated}/>:null}
       {show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>:null}
-      {team&&show("team")?<HomeTeamSection onNavigate={onNavigate} team={team}/>:null}
+      {teamOnHome?<HomeTeamSection onNavigate={onNavigate} team={teamOnHome}/>:null}
+      {canReports&&show("reports")?<section aria-labelledby="home-reports-heading" className="scroll-mt-24 space-y-3" id="home-reports">
+        <div><h2 className="text-lg font-semibold" id="home-reports-heading">Reports</h2><p className="mt-0.5 text-sm text-task-text-muted">Employee performance, Management insights and Supervision, formerly the Dashboard.</p></div>
+        <Suspense fallback={<div aria-label="Loading reports" className="skeleton h-64 rounded-2xl" role="status"/>}><DashboardView embedded onNavigate={onNavigate}/></Suspense>
+      </section>:null}
     </div>
   </section>;
 }
@@ -148,15 +160,22 @@ function HeroStat({label,value}:{label:string;value:number}){return <div classNa
  * Today's date and this week. Each day is a button: choosing it lists the open
  * work due that day (dots mark days with something due); today is chosen first.
  */
-function DateCard({onNavigate,summary,today}:{onNavigate:(path:string)=>void;summary:HomeSummary;today:Date}){
+function DateCard({onNavigate,profileId,summary,today}:{onNavigate:(path:string)=>void;profileId?:string|undefined;summary:HomeSummary;today:Date}){
   const tz=summary.timezone; const todayKey=dayKey(today,tz); const [selected,setSelected]=useState(todayKey);
   const weekday=new Date(`${todayKey}T00:00:00Z`).getUTCDay(); const monday=new Date(`${todayKey}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate()-((weekday+6)%7));
   const week=Array.from({length:7},(_,index)=>{const date=new Date(monday);date.setUTCDate(monday.getUTCDate()+index);return date;});
+  // Google Calendar events for this week, when the person has connected it (Settings > Google Calendar).
+  const weekFrom=`${monday.toISOString().slice(0,10)}T00:00:00+05:30`; const weekEnd=new Date(monday); weekEnd.setUTCDate(monday.getUTCDate()+7);
+  const googleEvents=useGoogleCalendarWeek(profileId,weekFrom,`${weekEnd.toISOString().slice(0,10)}T00:00:00+05:30`);
+  const eventDay=(value:string,allDay:boolean)=>allDay?value.slice(0,10):dayKey(new Date(value),tz);
   const open=summary.tasks.filter((task)=>task.status!=="completed"&&task.due_at);
   const dueCount=new Map<string,number>(); for(const task of open){const key=dayKey(new Date(task.due_at),tz);dueCount.set(key,(dueCount.get(key)??0)+1);}
+  // Dots also mark days with Google events; the "due" figures count tasks only.
+  const marked=new Map(dueCount); for(const event of googleEvents??[]){const key=eventDay(event.start,event.allDay);marked.set(key,(marked.get(key)??0)+1);}
   const isToday=selected===todayKey; const selectedDate=new Date(`${selected}T00:00:00Z`);
   const dayName=isToday?"today":selectedDate.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"});
   const due=open.filter((task)=>dayKey(new Date(task.due_at),tz)===selected).sort((a,b)=>a.due_at.localeCompare(b.due_at));
+  const dayEvents=(googleEvents??[]).filter((event)=>eventDay(event.start,event.allDay)===selected);
   const nextIndex=isToday?due.findIndex((task)=>new Date(task.due_at).getTime()>=today.getTime()):-1;
   return <section aria-labelledby="home-date-heading" className="flex flex-col rounded-[1.75rem] border border-task-border bg-task-bg/90 p-5 shadow-card duration-500 animate-in fade-in supports-[backdrop-filter]:backdrop-blur-sm">
     <div className="flex items-center gap-3">
@@ -164,7 +183,7 @@ function DateCard({onNavigate,summary,today}:{onNavigate:(path:string)=>void;sum
       <div className="min-w-0"><h2 className="text-base font-semibold" id="home-date-heading">{today.toLocaleDateString("en-IN",{weekday:"long",timeZone:tz})}</h2><p className="text-xs text-task-text-muted">{today.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:tz})} · {dueCount.get(todayKey)??0} due today</p></div>
     </div>
     <div aria-label="This week: choose a day" className="mt-4 grid grid-cols-7 gap-1 rounded-2xl bg-task-muted p-1" role="group">
-      {week.map((date)=>{const key=date.toISOString().slice(0,10);const chosen=key===selected;const count=dueCount.get(key)??0;const label=`${date.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})}${key===todayKey?" (today)":""}: ${count} due`;return <button aria-current={key===todayKey?"date":undefined} aria-label={label} aria-pressed={chosen} className={cn("flex min-h-12 flex-col items-center rounded-xl py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",chosen?"bg-gold-sheen text-on-gold shadow-gold":key===todayKey?"text-gold-secondary ring-1 ring-gold/40 hover:bg-task-bg":"text-task-text-muted hover:bg-task-bg")} key={key} onClick={()=>setSelected(key)} type="button"><span className="text-[10px] font-semibold uppercase">{date.toLocaleDateString("en-IN",{weekday:"narrow",timeZone:"UTC"})}</span><span className={cn("text-sm font-semibold tabular-nums",!chosen&&"text-task-text")}>{date.getUTCDate()}</span><span aria-hidden className={cn("mt-0.5 size-1 rounded-full",count?(chosen?"bg-on-gold":"bg-gold"):"bg-transparent")}/></button>;})}
+      {week.map((date)=>{const key=date.toISOString().slice(0,10);const chosen=key===selected;const count=dueCount.get(key)??0;const dot=(marked.get(key)??0)>0;const label=`${date.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})}${key===todayKey?" (today)":""}: ${count} due`;return <button aria-current={key===todayKey?"date":undefined} aria-label={label} aria-pressed={chosen} className={cn("flex min-h-12 flex-col items-center rounded-xl py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",chosen?"bg-gold-sheen text-on-gold shadow-gold":key===todayKey?"text-gold-secondary ring-1 ring-gold/40 hover:bg-task-bg":"text-task-text-muted hover:bg-task-bg")} key={key} onClick={()=>setSelected(key)} type="button"><span className="text-[10px] font-semibold uppercase">{date.toLocaleDateString("en-IN",{weekday:"narrow",timeZone:"UTC"})}</span><span className={cn("text-sm font-semibold tabular-nums",!chosen&&"text-task-text")}>{date.getUTCDate()}</span><span aria-hidden className={cn("mt-0.5 size-1 rounded-full",dot?(chosen?"bg-on-gold":"bg-gold"):"bg-transparent")}/></button>;})}
     </div>
     <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Due {dayName}</p>
     <ul aria-label={`Due ${dayName}`} className="mt-1.5 flex-1 space-y-2">
@@ -177,5 +196,16 @@ function DateCard({onNavigate,summary,today}:{onNavigate:(path:string)=>void;sum
       {due.length===0?<li className="rounded-xl border border-dashed border-task-border px-3 py-4 text-center text-sm text-task-text-muted">{isToday?"Nothing else is due today.":`Nothing is due ${dayName}.`}</li>:null}
       {due.length>4?<li><button className="w-full rounded-xl px-3 py-1.5 text-xs font-semibold text-gold-secondary hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">{due.length-4} more due {isToday?dueLabel(due[4]?.due_at,tz).split(",")[0]?.toLowerCase():dayName}</button></li>:null}
     </ul>
+    {dayEvents.length?<>
+      <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted"><CalendarClock aria-hidden className="size-3.5"/>Google Calendar</p>
+      <ul aria-label={`Google Calendar ${dayName}`} className="mt-1.5 space-y-1.5">
+        {dayEvents.slice(0,5).map((event)=><li key={event.id}><a className="flex items-center gap-3 rounded-xl border border-task-border px-3 py-2 text-sm transition-colors hover:border-gold/40 hover:bg-gold/5" href={event.link??undefined} rel="noopener noreferrer" target="_blank">
+          <span className="w-[4.25rem] shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums text-task-text-muted">{event.allDay?"All day":new Date(event.start).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:tz})}</span>
+          <span aria-hidden className="h-6 w-1 shrink-0 rounded-full bg-task-border"/>
+          <span className="min-w-0 flex-1 truncate">{event.title}</span>
+        </a></li>)}
+        {dayEvents.length>5?<li className="px-3 text-xs text-task-text-muted">{dayEvents.length-5} more in Google Calendar</li>:null}
+      </ul>
+    </>:null}
   </section>;
 }

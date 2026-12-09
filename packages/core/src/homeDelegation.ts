@@ -10,6 +10,15 @@ import { taskDelayedScore, taskPendingScore } from "./taskControlView";
 export const HOME_PIN_LIMIT = 20;
 
 export type HomeDelegationRange = "today" | "week" | "month";
+/** The Quick delegation count ranges (get_home_delegation_counts, 0519); Overall includes work due later. */
+export type HomeDelegationCountRange = "overall" | HomeDelegationRange;
+
+export const HOME_DELEGATION_COUNT_RANGES: readonly Readonly<{ id: HomeDelegationCountRange; label: string }>[] = [
+  { id: "overall", label: "Overall" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+];
 
 export const HOME_DELEGATION_RANGES: readonly Readonly<{ id: HomeDelegationRange; label: string }>[] = [
   { id: "today", label: "Today" },

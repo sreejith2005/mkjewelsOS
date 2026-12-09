@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomePinnedEmployee } from "@jewelos/data/tasks/homePins";
-import type { EmployeeProgress } from "@/features/analytics/types";
 import type { UserProfile } from "@/types";
 
 const mocks = vi.hoisted(() => ({
@@ -12,9 +11,8 @@ const mocks = vi.hoisted(() => ({
   composer: vi.fn(),
   savePins: vi.fn(),
 }));
-vi.mock("@jewelos/data/tasks/homePins", () => ({ loadHomePinnedEmployees: mocks.loadPins, saveHomePinnedEmployees: mocks.savePins }));
+vi.mock("@jewelos/data/tasks/homePins", () => ({ loadHomePinnedEmployees: mocks.loadPins, saveHomePinnedEmployees: mocks.savePins, loadHomeDelegationCounts: mocks.progress }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/features/analytics/api", () => ({ fetchEmployeeTaskProgress: mocks.progress, fetchReportingOptions: vi.fn() }));
 vi.mock("@/features/tasks/voiceApi", () => ({ interpretTaskVoiceNote: mocks.interpret }));
 vi.mock("@/features/tasks/GlobalVoiceTaskComposer", () => ({
   GlobalVoiceTaskComposer: (props: { presetAssigneeId?: string; initialVoice?: { transcript: string }; onReady: () => void }) => {
@@ -28,11 +26,7 @@ const { HomeDelegationSection } = await import("./HomeDelegation");
 
 const neha: HomePinnedEmployee = { id: "neha", name: "Neha Shah", branchId: "b1", branchName: "Main", departmentId: "d1", departmentName: "Sales", designation: "Executive", countsVisible: true };
 const sumil: HomePinnedEmployee = { id: "sumil", name: "Sumil Rao", branchId: "b2", branchName: "Other", departmentId: "d2", departmentName: "Operations", designation: null, countsVisible: false };
-const progress: EmployeeProgress = {
-  employees: [{ user_profile_id: "neha", employee_name: "Neha Shah", branch_id: "b1", branch_name: "Main", department_id: "d1", department_name: "Sales", assigned: 8, completed: 5, remaining: 3, overdue: 1, on_time_completed: 4 }],
-  departments: [],
-  branches: [],
-};
+const progress = new Map([["neha", { user_profile_id: "neha", assigned: 8, pending: 3, completed: 5, on_time: 4, late: 1, overdue: 1 }]]);
 const profile = { id: "lead", tenant_id: "t1", employee_name: "Director" } as UserProfile;
 
 class FakeRecorder extends EventTarget {
@@ -72,20 +66,24 @@ function renderSection(onNavigate = vi.fn()) {
 }
 
 describe("HomeDelegationSection", () => {
-  it("shows pinned people with counts from Task Control, and none outside its scope", async () => {
+  it("shows each pinned person as a row with Tasks, Pending, Done, Overdue, Done %, Delay % and Not done %, Overall by default", async () => {
     renderSection();
     const nehaCounts = await screen.findByLabelText("Neha Shah task counts");
     await waitFor(() => expect(within(nehaCounts).getByText("8")).toBeTruthy());
     expect(within(nehaCounts).getByText("63%")).toBeTruthy();
-    expect(within(screen.getByLabelText("Sumil Rao task counts")).getAllByText("—")).toHaveLength(4);
-    expect(mocks.progress).toHaveBeenCalledWith(expect.objectContaining({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
+    expect(within(nehaCounts).getByText("5")).toBeTruthy();
+    expect(within(nehaCounts).getByText("−20.0%")).toBeTruthy();
+    expect(within(nehaCounts).getByText("−37.5%")).toBeTruthy();
+    expect(within(screen.getByLabelText("Sumil Rao task counts")).getAllByText("—")).toHaveLength(7);
+    expect(mocks.progress).toHaveBeenCalledWith("overall");
+    expect(screen.getByRole("button", { name: "Overall" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("asks for a new period when the range changes", async () => {
     renderSection();
     await screen.findByLabelText("Neha Shah task counts");
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
-    await waitFor(() => expect(mocks.progress).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.stringMatching(/-01$/) })));
+    await waitFor(() => expect(mocks.progress).toHaveBeenLastCalledWith("month"));
   });
 
   it("opens a person's tasks from their name, separately from the mic", async () => {
@@ -168,7 +166,7 @@ describe("HomeDelegationSection", () => {
     mocks.savePins.mockResolvedValue(undefined);
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: "More for Sumil Rao" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Move earlier/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Move up/ }));
     await waitFor(() => expect(mocks.savePins).toHaveBeenLastCalledWith(["sumil", "neha"]));
     const cards = within(screen.getByRole("list", { name: "Pinned people" })).getAllByRole("listitem");
     expect(cards[0]!.textContent).toContain("Sumil Rao");

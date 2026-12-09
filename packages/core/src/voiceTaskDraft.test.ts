@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  voiceTaskDescription,
   autoAssignFromDepartment,
   buildVoiceTaskDraft as buildDraft,
   matchDepartmentByLabel,
@@ -276,5 +277,18 @@ describe("VOICE_TASK_SPEAKING_GUIDE", () => {
 
   it("marks exactly the always-required parts as required", () => {
     expect(VOICE_TASK_SPEAKING_GUIDE.filter((step) => step.required).map((step) => step.gap)).toEqual(["title", "assignee", "due"]);
+  });
+});
+
+describe("voiceTaskDescription", () => {
+  it("keeps the extracted description", () => {
+    expect(voiceTaskDescription({ title: "Count stock", description: " Only the front display " }, "Neha count stock front display")).toBe("Only the front display");
+  });
+  it("falls back to the spoken note when extraction left the description empty", () => {
+    expect(voiceTaskDescription({ title: "Send report", description: "" }, "Neha  aaj hi sales report bhejna, with Bandra and Andheri numbers")).toBe("Neha aaj hi sales report bhejna, with Bandra and Andheri numbers");
+  });
+  it("stays empty when the note said nothing beyond the title", () => {
+    expect(voiceTaskDescription({ title: "Send report", description: "" }, "send report.")).toBe("");
+    expect(voiceTaskDescription({ title: "Send report", description: "" }, null)).toBe("");
   });
 });

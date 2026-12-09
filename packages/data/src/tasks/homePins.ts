@@ -33,3 +33,27 @@ export async function saveHomePinnedEmployees(userIds: readonly string[]): Promi
   const { error } = await getSupabase().rpc("save_home_pinned_employees", { p_user_ids: [...userIds] });
   if (error) throw error;
 }
+
+export type HomeDelegationCountRange = "overall" | "today" | "week" | "month";
+export type HomeDelegationCountRow = Readonly<{
+  user_profile_id: string;
+  assigned: number;
+  pending: number;
+  completed: number;
+  on_time: number;
+  late: number;
+  overdue: number;
+}>;
+
+/**
+ * Counts for the caller's pinned people (migration 0519). "overall" includes
+ * work due later; the other ranges add any still-open overdue work. People
+ * outside the caller's progress scope are left out.
+ */
+export async function loadHomeDelegationCounts(range: HomeDelegationCountRange, signal?: AbortSignal): Promise<ReadonlyMap<string, HomeDelegationCountRow>> {
+  let request = getSupabase().rpc("get_home_delegation_counts", { p_range: range });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.user_profile_id, row]));
+}

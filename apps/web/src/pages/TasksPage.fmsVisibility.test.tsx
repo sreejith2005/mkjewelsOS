@@ -52,18 +52,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); window.sessionStorage.clear(); });
 
-it.each([null, "2099-11-03T05:30:00Z"])("shows assigned FMS work due %s on entry without changing ordinary defaults", async (dueAt) => {
+it.each([null, "2099-11-03T05:30:00Z"])("shows assigned FMS work due %s on entry; Tasks opens on Overall", async (dueAt) => {
   mocks.dueAt = dueAt;
   render(<TasksPage />);
   await waitFor(() => expect(mocks.page).toHaveBeenCalled());
-  expect(dateScopes().getByRole("button", { name: "today" }).getAttribute("aria-pressed")).toBe("true");
+  expect(dateScopes().getByRole("button", { name: "overall" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: /^FMS/ }));
   await screen.findByRole("heading", { name: "Assigned customer" });
   expect(dateScopes().getByRole("button", { name: "overall" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: "FMS (1)" })).toBeTruthy();
   expect(mocks.rpc).toHaveBeenCalledWith("get_fms_task_stage_page", expect.objectContaining({ p_filter: expect.objectContaining({ dateScope: "overall" }) }));
   fireEvent.click(screen.getByRole("button", { name: /^My Tasks/ }));
-  await waitFor(() => expect(mocks.page).toHaveBeenLastCalledWith("employee", "tenant", "mine", "pending", 0, "today"));
+  await waitFor(() => expect(mocks.page).toHaveBeenLastCalledWith("employee", "tenant", "mine", "pending", 0, "overall"));
 });
 
 it("shows assigned work on the FMS list URL used by Home and completed forms", async () => {

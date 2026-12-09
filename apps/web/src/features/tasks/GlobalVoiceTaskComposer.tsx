@@ -1,3 +1,4 @@
+import { syncGoogleCalendars } from "@jewelos/data/calendar/google";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { UserProfile } from "@/types";
@@ -41,5 +42,5 @@ export function GlobalVoiceTaskComposer({ canUseVoice = true, initialVoice, onCl
   }, [onClose, onReady]);
 
   if (!references) return null;
-  return <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} initialVoice={initialVoice} onClose={onClose} onCreated={onCreated ?? onClose} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} presetAssigneeId={presetAssigneeId} profile={profile} />;
+  return <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} initialVoice={initialVoice} onClose={onClose} onCreated={onCreated ?? onClose} onSave={async (...args: Parameters<typeof createDelegationTask>) => { const result = await createDelegationTask(...args); void syncGoogleCalendars().catch(() => undefined); return result; }} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} presetAssigneeId={presetAssigneeId} profile={profile} />;
 }
