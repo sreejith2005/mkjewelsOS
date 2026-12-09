@@ -94,10 +94,10 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
             <div className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-task-warning" />
               <div className="min-w-0">
-                <p className="font-semibold">{setup === "unavailable" ? "Google Calendar is not switched on yet" : "Google Calendar is not set up on the server yet"}</p>
+                <p className="font-semibold">Google Calendar is not set up yet</p>
                 {canManageOthers
-                  ? <p className="mt-0.5 text-xs text-task-text-muted">{setup === "unavailable" ? "The google-calendar function is not deployed. " : "The google-calendar function is deployed but its Google sign-in settings are missing. "}Set GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET, GOOGLE_CALENDAR_TOKEN_KEY and GOOGLE_CALENDAR_APP_URL and deploy the function, as in docs/GOOGLE_CALENDAR.md. Connections can start once that is done.</p>
-                  : <p className="mt-0.5 text-xs text-task-text-muted">Ask your Super Admin to finish the Google Calendar setup. You can connect once it is done.</p>}
+                  ? <p className="mt-0.5 text-xs text-task-text-muted">A one-time setup by the owner is needed before anyone can connect: register MK Jewels OS with Google (about 15 minutes), then run the setup script. The steps are in docs/GOOGLE_CALENDAR.md. After that, each person only presses Connect Google Calendar and signs in with their Gmail.</p>
+                  : <p className="mt-0.5 text-xs text-task-text-muted">Your Super Admin is finishing the setup. Then you only press Connect Google Calendar and sign in with your Gmail.</p>}
               </div>
             </div>
           ) : null}

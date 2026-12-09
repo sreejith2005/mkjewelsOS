@@ -40,9 +40,11 @@ export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<
           aria-labelledby="kiara-widget-title"
           className={cn(
             "fixed z-40 flex flex-col overflow-hidden border-task-border bg-task-bg shadow-lift",
-            "inset-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]",
-            raised ? "md:bottom-48" : "md:bottom-28",
-            "md:inset-auto md:right-8 md:h-[min(40rem,calc(100dvh-9rem))] md:w-[25rem] md:rounded-3xl md:border md:p-0",
+            // Phones: the whole screen. Tablets and computers: a panel above the button. No md:inset-auto:
+            // tailwind-merge drops an earlier md:bottom-* when it follows (the 2026-12-09 "nothing opens" bug).
+            "max-md:inset-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]",
+            "md:right-8 md:w-[25rem] md:rounded-3xl md:border lg:w-[27rem]",
+            raised ? "md:bottom-48 md:h-[min(40rem,calc(100dvh-14rem))]" : "md:bottom-28 md:h-[min(42rem,calc(100dvh-9rem))]",
             open ? "duration-200 animate-in fade-in slide-in-from-bottom-2" : "hidden",
           )}
           hidden={!open}

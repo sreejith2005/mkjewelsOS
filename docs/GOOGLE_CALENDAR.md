@@ -26,35 +26,72 @@ Security:
   audited.
 - Scopes: `openid`, `email`, `https://www.googleapis.com/auth/calendar.events`.
 
-## One-time setup (owner)
+## One-time setup (owner, about 15 minutes)
 
-1. Google Cloud Console → create (or pick) a project → **APIs & Services** →
-   enable **Google Calendar API**.
-2. **OAuth consent screen**: User type *Internal* if everyone uses your Google
-   Workspace domain, otherwise *External* (add the people's Google accounts as test
-   users, or publish the app). Add the three scopes above.
-3. **Credentials** → **Create credentials** → **OAuth client ID** → *Web
-   application*. Authorised redirect URI:
-   `https://yimafxhuwgfhvzczqqdd.supabase.co/functions/v1/google-calendar/callback`
-4. Set the secrets (PowerShell, from the clean `MKJewelOS-main` folder):
+Employees never type a URL, key or token: once this is done, each person opens
+Settings › Google Calendar, presses **Connect Google Calendar**, signs in with
+their Gmail and presses **Allow**. Google only lets an app read and write
+calendars after its owner registers it, so this part is done once, by the owner,
+in Google Cloud.
+
+1. Open <https://console.cloud.google.com> with the Google account that should own
+   the app (an MK Jewels admin account). Create a project, for example
+   "MK Jewels OS".
+2. **APIs & Services › Library**: search **Google Calendar API** and press **Enable**.
+3. **APIs & Services › OAuth consent screen** (shown as "Google Auth Platform" in
+   newer consoles):
+   - User type **External** (employees use Gmail accounts). App name "MK Jewels OS",
+     support email and developer email: the admin address.
+   - Scopes: add `openid`, `email` and `.../auth/calendar.events`.
+   - **Publishing status: press "Publish app"** (In production). In "Testing",
+     Google ends every connection after 7 days and only allows listed test users.
+     Until Google verifies the app, people see a "Google hasn't verified this app"
+     screen once (press **Advanced › Go to MK Jewels OS**); up to 100 people can
+     connect before verification is required.
+4. **APIs & Services › Credentials › Create credentials › OAuth client ID**:
+   - Application type **Web application**, name "JewelOS".
+   - **Authorised redirect URIs**: add exactly
+     `https://yimafxhuwgfhvzczqqdd.supabase.co/functions/v1/google-calendar/callback`
+   - Press **Create** and keep the window with the **Client ID** and **Client secret** open.
+5. On the computer with the clean `MKJewelOS-main` checkout (signed in with
+   `supabase.cmd login`), run:
 
    ```powershell
-   # 32 random bytes from the system's cryptographic generator (not Get-Random).
-   $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-   $key = [Convert]::ToBase64String($bytes)
-   supabase.cmd secrets set --project-ref yimafxhuwgfhvzczqqdd `
-     GOOGLE_CALENDAR_CLIENT_ID=<client id> `
-     GOOGLE_CALENDAR_CLIENT_SECRET=<client secret> `
-     GOOGLE_CALENDAR_TOKEN_KEY=$key `
-     GOOGLE_CALENDAR_APP_URL=https://mkjewels-os.vercel.app
-   supabase.cmd functions deploy google-calendar --project-ref yimafxhuwgfhvzczqqdd
+   cd C:\Users\MIS\Downloads\MKJewelOS-main
+   git pull --ff-only
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup-google-calendar.ps1
    ```
 
-   Keep the token key: changing it makes every stored connection unreadable, and
-   people would need to connect again.
+   Paste the Client ID, then the Client secret (it stays hidden). The script makes
+   the encryption key, stores the four secrets on `yimafxhuwgfhvzczqqdd`, deploys the
+   function and checks it. It ends with "Google Calendar is ready".
+6. Open Settings › Google Calendar, press **Connect Google Calendar**, sign in with
+   your Gmail and press **Allow**. You come back to Settings with "Google Calendar
+   connected".
 
-Until the secrets are set, the function answers "Google Calendar is not configured
-yet" and nothing else in the app is affected.
+Changing the Google sign-in app later: run the script again with `-KeepTokenKey`,
+so people already connected stay connected. Without it a new encryption key is
+made and everyone has to connect again.
+
+Manual equivalent of step 5 (what the script runs):
+
+```powershell
+# 32 random bytes from the system's cryptographic generator (not Get-Random).
+$bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$key = [Convert]::ToBase64String($bytes)
+supabase.cmd secrets set --project-ref yimafxhuwgfhvzczqqdd `
+  GOOGLE_CALENDAR_CLIENT_ID=<client id> `
+  GOOGLE_CALENDAR_CLIENT_SECRET=<client secret> `
+  GOOGLE_CALENDAR_TOKEN_KEY=$key `
+  GOOGLE_CALENDAR_APP_URL=https://mkjewels-os.vercel.app
+supabase.cmd functions deploy google-calendar --project-ref yimafxhuwgfhvzczqqdd
+```
+
+Keep the token key: changing it makes every stored connection unreadable, and
+people would need to connect again.
+
+Until the secrets are set, Settings › Google Calendar says it is not set up yet,
+the buttons stay off, and nothing else in the app is affected.
 
 ## Troubleshooting
 

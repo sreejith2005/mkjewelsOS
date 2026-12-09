@@ -32,9 +32,16 @@ it("passes a real refusal through instead of falling back", async () => {
   expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });
 
-it("returns no day before 0522 is applied, once", async () => {
-  mocks.rpc.mockResolvedValue(missing);
-  expect(await loadHomeMyDay()).toBeNull();
-  expect(await loadHomeMyDay()).toBeNull();
-  expect(mocks.rpc).toHaveBeenCalledTimes(1);
+it("counts the day from Tasks > My Tasks > Today before 0522 is applied, asking for the missing function once", async () => {
+  const page = { data: { ids: [], total: 3, counts: { pending: 1, overdue: 1, completed: 1, open: 2 } }, error: null };
+  mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "task_workspace_page" ? page : missing));
+  expect(await loadHomeMyDay()).toEqual({ assigned: 3, done: 1, onTime: 0, late: 0, overdue: 1, open: 2 });
+  expect(await loadHomeMyDay()).toEqual({ assigned: 3, done: 1, onTime: 0, late: 0, overdue: 1, open: 2 });
+  expect(mocks.rpc.mock.calls.filter(([name]) => name === "get_home_my_day")).toHaveLength(1);
+  expect(mocks.rpc).toHaveBeenCalledWith("task_workspace_page", expect.objectContaining({ p_filter: expect.objectContaining({ subsection: "mine", scope: "today", mode: "board" }) }));
+});
+
+it("uses the server's own day when 0522 is there", async () => {
+  mocks.rpc.mockResolvedValue({ data: { assigned: 2, done: 1, on_time: 1, late: 0, overdue: 0, open: 1 }, error: null });
+  expect(await loadHomeMyDay()).toEqual({ assigned: 2, done: 1, onTime: 1, late: 0, overdue: 0, open: 1 });
 });

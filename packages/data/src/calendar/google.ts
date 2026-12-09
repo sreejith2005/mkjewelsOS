@@ -60,7 +60,7 @@ export async function loadGoogleCalendarPeople(signal?: AbortSignal): Promise<Go
 /** Shown when the google-calendar Edge Function cannot be reached at all (not deployed, or blocked). */
 export const GOOGLE_CALENDAR_UNAVAILABLE = "Google Calendar is not switched on yet. Ask your Super Admin to finish the Google Calendar setup.";
 /** Shown when the function is deployed but its Google sign-in settings (secrets) are missing. */
-export const GOOGLE_CALENDAR_NOT_CONFIGURED = "Google Calendar is not set up on the server yet. Ask your Super Admin to finish the Google Calendar setup.";
+export const GOOGLE_CALENDAR_NOT_CONFIGURED = "Google Calendar is not set up yet. Your Super Admin is finishing the setup.";
 
 export type GoogleCalendarSetup = "ready" | "not_configured" | "unavailable";
 
