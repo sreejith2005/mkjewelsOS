@@ -15,6 +15,7 @@ import {HomeTeamSection,useTeamToday} from "./HomeTeam";
 import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
 import {HomeDelegationSection} from "./HomeDelegation";
 import {HomeDelegatedSection,HomeFollowUpsSection,useDelegatedWork,useSupervisedFollowUps} from "./HomeFollowUps";
+import {HOME_OPTIONAL_SECTIONS,HomeCustomise,readHiddenSections,storeHiddenSections,type HomeOptionalSection} from "./HomeCustomise";
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
 function completion(summary:HomeSummary){const tasks=summary.tasks;return tasks.length?Math.round(tasks.filter((task)=>task.status==="completed").length/tasks.length*100):0;}
@@ -24,9 +25,11 @@ const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
 
 /**
  * Home, in the enterprise layout (CodeXr "Dashboard v63" reference, MK Jewels
- * colours): a greeting, the day's hero card with completion, a date card with
- * this week and what is due today, four attention figures, then the work cards
- * and, for leaders, the team's day. Every figure comes from get_home_summary
+ * colours), in the owner's order (2026-12-09): welcome; Quick delegation for
+ * people granted it (nothing, not an empty box, for everyone else); "My tasks"
+ * (the day's hero card and four figures); "Needs attention now" beside the
+ * week and what is due (upcoming); then the optional sections each person can
+ * hide with "Customise". Every figure comes from get_home_summary
  * (and get_employee_task_progress for leaders); nothing is estimated.
  *
  * The four figures answer "what is late, and who is behind": leaders see their
@@ -42,6 +45,7 @@ const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
 export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQuickDelegate?:boolean;canVoice?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
   const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
+  const [hidden,setHidden]=useState<readonly HomeOptionalSection[]>(readHiddenSections); const changeHidden=(next:readonly HomeOptionalSection[])=>{setHidden(next);storeHiddenSections(next);};
   useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{void retry();}) : undefined,[profile?.id,retry]);
   useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();setRefreshSignal((value)=>value+1);return retry();}});
   if(loading)return <section className="min-h-[calc(100dvh-7.875rem)]"><LoadingPanels count={6}/></section>;
@@ -63,6 +67,15 @@ export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQ
   const peopleBehind=peopleWithWork.filter((row)=>row.overdue>0).length;
   const delegatedCard=<KpiCard icon={Send} label="Delegated by you" onClick={()=>{const target=delegated?.rows.length?document.getElementById("home-delegated-heading"):null;if(target)target.scrollIntoView({behavior:"smooth",block:"start"});else onNavigate("/tasks");}} sub={delegated?(delegated.overdue?<span className="font-semibold text-task-overdue">{delegated.overdue} overdue</span>:`${delegated.completed_recent} done this week`):"Work you gave others"} value={delegated?delegated.open:"—"}/>;
   const dateLine=today.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:tz});
+  const show=(id:HomeOptionalSection)=>!hidden.includes(id);
+  const attentionPanel=<section aria-labelledby="home-attention-heading" className={`flex flex-col rounded-[1.375rem] border bg-task-bg/90 p-4 shadow-card ${attention.length?"border-task-overdue/25":"border-task-border"}`}>
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="min-w-0"><h2 className="flex items-center gap-2 text-base font-semibold" id="home-attention-heading"><AlertTriangle aria-hidden className={`size-4 ${attention.length?"text-task-overdue":"text-task-text-muted"}`}/>Needs attention now</h2><p className="mt-0.5 text-xs text-task-text-muted">Overdue first, then high priority</p></div>
+      <button className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">View all<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5"/></button>
+    </div>
+    {attention.length?<ul className="grid gap-2 sm:grid-cols-2">{attention.map((task)=>{const path=taskPath(task);return <li className="min-w-0" key={task.id}><a className="flex min-h-14 items-start gap-2.5 rounded-xl border border-task-border px-3 py-2 transition-colors hover:border-gold/40 hover:bg-gold/5" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span className="mt-1.5"><StatusDot tone={task.overdue?"danger":"warning"}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{task.title}</span><span className="block truncate text-xs text-task-text-muted">{task.overdue?"Overdue":"High priority"} · Due {when(task.due_at)}</span></span></a></li>;})}</ul>
+      :<p className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-task-border px-3 py-6 text-center text-sm text-task-text-muted"><CheckCircle2 aria-hidden className="mr-2 size-4 text-success"/>Nothing is overdue or urgent. Well done.</p>}
+  </section>;
   return <section className="text-task-text">
     <header className="mb-5 flex flex-col gap-3 duration-300 animate-in fade-in slide-in-from-bottom-1 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -72,38 +85,41 @@ export function HomeView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQ
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-semibold text-gold-secondary">{titleCase(profile?.user_role??data.profile.role)}</span>
         <span className="rounded-full border border-task-border bg-task-bg/80 px-3 py-1 font-medium text-task-text-muted">{data.profile.branch_name??branch?.name??"Branch unavailable"}</span>
+        <HomeCustomise hidden={hidden} onChange={changeHidden} options={HOME_OPTIONAL_SECTIONS.filter((option)=>option.id!=="team"||team)}/>
       </div>
     </header>
 
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">
-      <HeroCard fmsWaiting={fmsWaiting} completed={completed} onNavigate={onNavigate} pct={pct} tasks={data.tasks.length} team={teamHero}/>
-      <DateCard onNavigate={onNavigate} summary={data} today={today}/>
-    </div>
-
-    <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <KpiCard featured icon={AlertTriangle} label="Your overdue" onClick={()=>onNavigate("/tasks")} sub={overdue?"Tasks and FMS steps past due":"Nothing is past due"} value={overdue}/>
-      {team?<>
-        <KpiCard icon={Timer} label="Team done on time" onClick={()=>onNavigate("/dashboard")} sub={`${team.summary.completed} of ${team.summary.assigned} done today`} value={team.summary.on_time_completed??0}/>
-        <KpiCard icon={UserX} label="People behind" onClick={()=>onNavigate("/dashboard")} sub={peopleBehind?<span className="font-semibold text-task-overdue">{peopleBehind} of {peopleWithWork.length} have overdue work</span>:`All ${peopleWithWork.length} on track`} value={peopleBehind}/>
-      </>:<>
-        <KpiCard icon={CalendarClock} label="Due today" onClick={()=>onNavigate("/tasks")} sub="Still open" value={dueTodayCount}/>
-        <KpiCard icon={CheckCircle2} label="Done" onClick={()=>onNavigate("/tasks")} sub={`Of your ${data.tasks.length} current tasks`} value={completed}/>
-      </>}
-      {delegatedCard}
-    </div>
-
-    <div className="mt-6 space-y-6">
-      {attention.length?<section aria-labelledby="home-attention-heading" className="rounded-[1.375rem] border border-task-overdue/25 bg-task-bg/90 p-3 shadow-card sm:p-4"><div className="mb-2 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-sm font-semibold" id="home-attention-heading"><AlertTriangle aria-hidden className="size-4 text-task-overdue"/>Needs attention now</h2><button className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">View all<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5"/></button></div><ul className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">{attention.map((task)=>{const path=taskPath(task);return <li className="min-w-0" key={task.id}><a className="flex min-h-14 items-start gap-2.5 rounded-xl border border-task-border px-3 py-2 transition-colors hover:border-gold/40 hover:bg-gold/5" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span className="mt-1.5"><StatusDot tone={task.overdue?"danger":"warning"}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{task.title}</span><span className="block truncate text-xs text-task-text-muted">{task.overdue?"Overdue":"High priority"} · Due {when(task.due_at)}</span></span></a></li>;})}</ul></section>:null}
+    <div className="space-y-6">
       {canQuickDelegate&&profile?<HomeDelegationSection canVoice={canVoice} onNavigate={onNavigate} profile={profile} refreshSignal={refreshSignal}/>:null}
-      {followUps?<HomeFollowUpsSection onNavigate={onNavigate} page={followUps} timezone={tz}/>:null}
-      <section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>
-      {delegated?<HomeDelegatedSection onNavigate={onNavigate} timezone={tz} work={delegated}/>:null}
-      {team?<HomeTeamSection onNavigate={onNavigate} team={team}/>:null}
+
+      <section aria-label="My tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <HeroCard fmsWaiting={fmsWaiting} completed={completed} onNavigate={onNavigate} pct={pct} tasks={data.tasks.length} team={teamHero}/>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <KpiCard featured icon={AlertTriangle} label="Your overdue" onClick={()=>onNavigate("/tasks")} sub={overdue?"Tasks and FMS steps past due":"Nothing is past due"} value={overdue}/>
+          {team?<>
+            <KpiCard icon={Timer} label="Team done on time" onClick={()=>onNavigate("/dashboard")} sub={`${team.summary.completed} of ${team.summary.assigned} done today`} value={team.summary.on_time_completed??0}/>
+            <KpiCard icon={UserX} label="People behind" onClick={()=>onNavigate("/dashboard")} sub={peopleBehind?<span className="font-semibold text-task-overdue">{peopleBehind} of {peopleWithWork.length} have overdue work</span>:`All ${peopleWithWork.length} on track`} value={peopleBehind}/>
+          </>:<>
+            <KpiCard icon={CalendarClock} label="Due today" onClick={()=>onNavigate("/tasks")} sub="Still open" value={dueTodayCount}/>
+            <KpiCard icon={CheckCircle2} label="Done" onClick={()=>onNavigate("/tasks")} sub={`Of your ${data.tasks.length} current tasks`} value={completed}/>
+          </>}
+          {delegatedCard}
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]">
+        {attentionPanel}
+        <DateCard onNavigate={onNavigate} summary={data} today={today}/>
+      </div>
+
+      {followUps&&show("follow_ups")?<HomeFollowUpsSection onNavigate={onNavigate} page={followUps} timezone={tz}/>:null}
+      {delegated&&show("delegated")?<HomeDelegatedSection onNavigate={onNavigate} timezone={tz} work={delegated}/>:null}
+      {show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>:null}
+      {team&&show("team")?<HomeTeamSection onNavigate={onNavigate} team={team}/>:null}
     </div>
   </section>;
 }
 
-/** The day's hero: completion ring, three figures, and the two ways into the work. */
 function HeroCard({completed,fmsWaiting,onNavigate,pct,tasks,team}:{completed:number;fmsWaiting:number;onNavigate:(path:string)=>void;pct:number;tasks:number;team:{assigned:number;completed:number;overdue:number}|null}){
   return <section aria-labelledby="home-hero-heading" className="surface-dark relative flex flex-col justify-center overflow-hidden rounded-[1.75rem] border border-gold/20 bg-obsidian p-5 text-white shadow-lift duration-500 animate-in fade-in dark:bg-charcoal sm:p-7">
     <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[radial-gradient(circle,rgb(var(--color-gold)/0.22),transparent_70%)]"/>
