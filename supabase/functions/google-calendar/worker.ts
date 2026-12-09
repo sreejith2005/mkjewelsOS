@@ -146,10 +146,22 @@ const cors = {
 const json = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const redirect = (location: string) => new Response(null, { status: 302, headers: { Location: location, "Cache-Control": "no-store" } });
 
+async function isConfigProbe(request: Request): Promise<boolean> {
+  try {
+    const body = await request.clone().json() as Record<string, unknown>;
+    return body?.action === "config";
+  } catch {
+    return false;
+  }
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/;
 
 export async function handleRequest(request: Request, config: Config | null, gateway: Gateway | null, authenticated: boolean): Promise<Response> {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
+  // "Is it set up?" answers 200 either way, so the app can show the setup state
+  // without an error in every browser console (2026-12-09). It reveals nothing else.
+  if (request.method === "POST" && await isConfigProbe(request)) return json(200, { configured: Boolean(config && gateway) });
   if (!config || !gateway) return json(503, { error: "Google Calendar is not configured yet" });
   const url = new URL(request.url);
   const back = (result: string) => redirect(`${config.appUrl.replace(/\/+$/, "")}/settings?calendar=${result}#settings-google-calendar`);

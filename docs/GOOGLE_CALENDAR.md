@@ -67,3 +67,8 @@ yet" and nothing else in the app is affected.
 - **"Google Calendar is not configured yet"**: the function is deployed but a secret
   is missing. Check `supabase.cmd secrets list --project-ref yimafxhuwgfhvzczqqdd`
   shows all four `GOOGLE_CALENDAR_*` names (values are never shown).
+- The app asks the function once per page load whether it is set up (`{"action":"config"}`,
+  answered 200 with `{"configured": true|false}` and no sign-in needed) and makes no other
+  calendar call until it is. Settings › Google Calendar then shows the setup state instead of
+  an error. A deployment from before this probe answers 503, which the app reads the same way;
+  redeploy the function to stop that one 503 appearing in the browser console.

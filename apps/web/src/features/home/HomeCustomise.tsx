@@ -22,6 +22,16 @@ export type HomeLayoutState = Readonly<{ hidden: readonly HomeSection[]; order: 
 const VALID = new Set<string>(HOME_SECTIONS.map((section) => section.id));
 const clean = (values: readonly string[]) => values.filter((value): value is HomeSection => VALID.has(value));
 const EMPTY: HomeLayoutState = { hidden: [], order: [] };
+const ORDER_PENDING = "Shown and hidden sections are saved. The new order will be saved after the next server update; until then it lasts until you reload.";
+
+/** The server's reason when it gave one a person can act on; otherwise a plain sentence with the code for support. */
+function saveFailure(caught: unknown): string {
+  const error = caught as { code?: unknown; message?: unknown } | null;
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (error?.code === "42501" || error?.code === "22023") return `Your Home layout could not be saved: ${message}`;
+  if (error?.code === "PGRST301" || /JWT|expired/i.test(message)) return "Your Home layout could not be saved because you are signed out. Sign in again and retry.";
+  return `Your Home layout could not be saved. Check your connection and try again${typeof error?.code === "string" ? ` (code ${error.code})` : ""}.`;
+}
 
 /** Every section once, in the saved order first and then the default order for anything new. */
 export function orderedHomeSections(order: readonly HomeSection[]): HomeSection[] {
@@ -61,8 +71,10 @@ export function useHomeLayout(profileId: string | undefined): readonly [HomeLayo
     const previous = layout;
     touched.current = true;
     setLayout(next);
-    try { await saveHomeLayoutV2(null, next); }
-    catch { setLayout(previous); toast.error("Your Home layout could not be saved."); }
+    try {
+      const result = await saveHomeLayoutV2(null, next);
+      if (!result.orderSaved && next.order.join() !== previous.order.join()) toast.info(ORDER_PENDING);
+    } catch (caught) { setLayout(previous); toast.error(saveFailure(caught)); }
   };
   return [layout, save] as const;
 }
@@ -116,11 +128,12 @@ export function HomeCustomise({ canManageOthers, layout, onChange, options, self
     const previous = current;
     setOtherLayout(next);
     try {
-      await saveHomeLayoutV2(target, next);
-      toast.success(`Home updated for ${people?.find((person) => person.id === target)?.name ?? "that person"}.`);
-    } catch {
+      const result = await saveHomeLayoutV2(target, next);
+      if (!result.orderSaved && next.order.join() !== current.order.join()) toast.info(ORDER_PENDING);
+      else toast.success(`Home updated for ${people?.find((person) => person.id === target)?.name ?? "that person"}.`);
+    } catch (caught) {
       setOtherLayout(previous);
-      toast.error("That Home layout could not be saved.");
+      toast.error(saveFailure(caught));
     } finally {
       setSaving(false);
     }

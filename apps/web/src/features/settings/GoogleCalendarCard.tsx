@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarCheck2, Copy, ExternalLink, Link2, Loader2, RefreshCw, Search, Unlink } from "lucide-react";
+import { AlertTriangle, CalendarCheck2, Copy, ExternalLink, Link2, Loader2, RefreshCw, Search, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { matchesPersonSearch } from "@jewelos/core";
 import {
   createGoogleCalendarLink,
   disconnectGoogleCalendar,
+  googleCalendarSetup,
   loadGoogleCalendarPeople,
   loadGoogleCalendarStatus,
   syncGoogleCalendars,
   type GoogleCalendarPerson,
+  type GoogleCalendarSetup,
   type GoogleCalendarStatus,
 } from "@jewelos/data/calendar/google";
 import { Button } from "@/components/ui";
@@ -39,6 +41,10 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
   const [people, setPeople] = useState<GoogleCalendarPerson[] | null>(null);
   const [query, setQuery] = useState("");
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
+  // Asked once per page load; until the server is set up the buttons stay off and the card says why.
+  const [setup, setSetup] = useState<GoogleCalendarSetup | null>(null);
+  useEffect(() => { let active = true; void googleCalendarSetup().then((value) => { if (active) setSetup(value); }); return () => { active = false; }; }, []);
+  const off = setup !== null && setup !== "ready";
 
   const load = useCallback(async () => {
     setError(null);
@@ -84,21 +90,32 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
         <p className="flex items-center gap-2 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading…</p>
       ) : (
         <div className="space-y-3">
+          {off ? (
+            <div className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-task-warning" />
+              <div className="min-w-0">
+                <p className="font-semibold">{setup === "unavailable" ? "Google Calendar is not switched on yet" : "Google Calendar is not set up on the server yet"}</p>
+                {canManageOthers
+                  ? <p className="mt-0.5 text-xs text-task-text-muted">{setup === "unavailable" ? "The google-calendar function is not deployed. " : "The google-calendar function is deployed but its Google sign-in settings are missing. "}Set GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET, GOOGLE_CALENDAR_TOKEN_KEY and GOOGLE_CALENDAR_APP_URL and deploy the function, as in docs/GOOGLE_CALENDAR.md. Connections can start once that is done.</p>
+                  : <p className="mt-0.5 text-xs text-task-text-muted">Ask your Super Admin to finish the Google Calendar setup. You can connect once it is done.</p>}
+              </div>
+            </div>
+          ) : null}
           {status.connected ? (
             <div className="rounded-xl border border-success/30 bg-success/5 p-3 text-sm">
               <p className="flex items-center gap-2 font-semibold"><CalendarCheck2 aria-hidden className="size-4 text-success" />Connected to {status.googleEmail}</p>
               <p className="mt-1 text-xs text-task-text-muted">Since {when(status.connectedAt)}{status.connectedByName ? ` · set up by ${status.connectedByName}` : ""} · last updated {when(status.lastSyncedAt)}</p>
               {status.lastError ? <p className="mt-1 text-xs text-task-overdue">{status.lastError}</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button disabled={busy !== null} onClick={() => void syncNow()} variant="secondary"><RefreshCw />{busy === "sync" ? "Updating…" : "Update now"}</Button>
-                <Button disabled={busy !== null} onClick={() => void connectSelf()} variant="secondary"><Link2 />Use another Google account</Button>
-                <Button disabled={busy !== null} onClick={() => void disconnectSelf()} variant="secondary"><Unlink />Disconnect</Button>
+                <Button disabled={busy !== null || off} onClick={() => void syncNow()} variant="secondary"><RefreshCw />{busy === "sync" ? "Updating…" : "Update now"}</Button>
+                <Button disabled={busy !== null || off} onClick={() => void connectSelf()} variant="secondary"><Link2 />Use another Google account</Button>
+                <Button disabled={busy !== null || off} onClick={() => void disconnectSelf()} variant="secondary"><Unlink />Disconnect</Button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-task-text-muted">Not connected. You sign in with Google once; JewelOS then adds your tasks to your calendar.</p>
-              <Button disabled={busy !== null} onClick={() => void connectSelf()}><Link2 />{busy === "self" ? "Opening Google…" : "Connect Google Calendar"}</Button>
+              <Button disabled={busy !== null || off} onClick={() => void connectSelf()}><Link2 />{busy === "self" ? "Opening Google…" : "Connect Google Calendar"}</Button>
             </div>
           )}
 
@@ -130,8 +147,8 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
                       <span className="block truncate text-xs text-task-text-muted">{person.connected ? `Connected: ${person.googleEmail}` : [person.departmentName, person.branchName].filter(Boolean).join(" · ") || "Not connected"}{person.lastError ? ` · ${person.lastError}` : ""}</span>
                     </span>
                     {person.connected
-                      ? <Button disabled={busy !== null} onClick={() => void disconnectFor(person)} variant="secondary"><Unlink />Disconnect</Button>
-                      : <Button disabled={busy !== null} onClick={() => void linkFor(person)} variant="secondary"><Link2 />{busy === `link-${person.id}` ? "Creating…" : "Connect for them"}</Button>}
+                      ? <Button disabled={busy !== null || off} onClick={() => void disconnectFor(person)} variant="secondary"><Unlink />Disconnect</Button>
+                      : <Button disabled={busy !== null || off} onClick={() => void linkFor(person)} variant="secondary"><Link2 />{busy === `link-${person.id}` ? "Creating…" : "Connect for them"}</Button>}
                   </li>
                 ))}
                 {!visible.length ? <li className="px-3 py-6 text-center text-sm text-task-text-muted">Nobody matches.</li> : null}
