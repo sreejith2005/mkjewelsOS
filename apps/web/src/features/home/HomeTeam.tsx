@@ -36,7 +36,12 @@ export function useTeamToday(role: string | undefined): { team: TeamToday | null
 
 const percent = (row: ProgressCounts) => (row.assigned ? Math.round((row.completed / row.assigned) * 100) : 0);
 
-export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday; onNavigate: (path: string) => void }>) {
+/**
+ * Who needs follow-up today, and how each department is doing. The team's
+ * totals are on Home's card (Me / My team), so they are not repeated here
+ * (owner, 2026-12-09). A name opens that person's full report.
+ */
+export function HomeTeamSection({ team, onNavigate, onOpenPerson }: Readonly<{ team: TeamToday; onNavigate: (path: string) => void; onOpenPerson?: (row: EmployeeProgress["employees"][number]) => void }>) {
   const { summary, progress } = team;
   const people = needsAttention(progress.employees).slice(0, 8);
   const departments = [...progress.departments].filter((row) => row.assigned > 0).sort((a, b) => b.assigned - a.assigned).slice(0, 6);
@@ -51,23 +56,17 @@ export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday
           Task Control<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <TeamTile label="Assigned" value={summary.assigned} />
-        <TeamTile label="Done" value={summary.completed} tone="success" />
-        <TeamTile label="Pending" value={summary.remaining} />
-        <TeamTile label="Overdue" value={summary.overdue} tone={summary.overdue ? "danger" : undefined} />
-      </div>
       {summary.assigned === 0 ? (
-        <p className="mt-3 ds-card p-4 text-sm text-task-text-muted">No team tasks are scheduled for today.</p>
+        <p className="ds-card p-4 text-sm text-task-text-muted">No team tasks are scheduled for today.</p>
       ) : (
-        <div className="mt-4 grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <div className="min-w-0 ds-card p-4 shadow-card">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-task-text-muted">Needs follow-up</h3>
             {people.length ? (
               <ul aria-label="People with pending work" className="mt-2 divide-y divide-task-border">
                 {people.map((row) => (
                   <li key={row.user_profile_id}>
-                    <button className="group flex min-h-11 w-full items-center gap-3 py-2.5 text-left" onClick={() => onNavigate(`/task-templates?tab=tasks&user=${row.user_profile_id}`)} type="button">
+                    <button aria-label={`${row.employee_name}: open report`} className="group flex min-h-11 w-full items-center gap-3 py-2.5 text-left" onClick={() => onOpenPerson ? onOpenPerson(row) : onNavigate(`/task-templates?tab=tasks&user=${row.user_profile_id}`)} type="button">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-semibold text-gold-secondary">{initials(row.employee_name)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{row.employee_name}</span>
@@ -104,14 +103,6 @@ export function HomeTeamSection({ team, onNavigate }: Readonly<{ team: TeamToday
   );
 }
 
-function TeamTile({ label, value, tone }: Readonly<{ label: string; value: number; tone?: "success" | "danger" | undefined }>) {
-  return (
-    <div className="ds-card p-3 shadow-card">
-      <p className={`text-2xl font-semibold tabular-nums ${tone === "danger" ? "text-task-overdue" : tone === "success" ? "text-success" : ""}`}>{value.toLocaleString("en-IN")}</p>
-      <p className="text-xs font-medium uppercase tracking-wide text-task-text-muted">{label}</p>
-    </div>
-  );
-}
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");

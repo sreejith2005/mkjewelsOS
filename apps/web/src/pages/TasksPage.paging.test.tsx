@@ -255,4 +255,19 @@ describe("task workspace paging", () => {
     expect(screen.queryByText("Old page")).toBeNull();
     expect(screen.getByText("Delegated page")).toBeTruthy();
   });
+  it("opens the tab, range and status a link names, and keeps the tabs on a linked task", async () => {
+    mocks.page.mockResolvedValue(page("Delegated task", 3));
+    window.history.replaceState({}, "", "/tasks?view=delegated&scope=today&status=completed");
+    render(<TasksPage />);
+    await waitFor(() => expect(mocks.page).toHaveBeenCalled());
+    expect(mocks.page).toHaveBeenLastCalledWith("admin", "tenant", "delegated", "completed", 0, "today");
+    expect(screen.getByRole("button", { name: /^Delegated/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "today" }).getAttribute("aria-pressed")).toBe("true");
+    cleanup();
+    mocks.feed.mockResolvedValue([]);
+    window.history.replaceState({}, "", "/tasks?task_id=4d130000-0000-0000-0000-000000000006&view=delegated");
+    render(<TasksPage />);
+    expect(screen.getByRole("button", { name: /^Delegated/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^My Tasks/ })).toBeTruthy();
+  });
 });

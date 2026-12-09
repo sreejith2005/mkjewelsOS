@@ -4,7 +4,6 @@ import {
   performanceScores,
   PERFORMANCE_SELECTOR_LABELS,
   selectorCount,
-  timingSegments,
   TASK_DELAYED_SCORE_LABEL,
   TASK_PENDING_SCORE_LABEL,
   type PerformanceFilter,
@@ -12,7 +11,6 @@ import {
   type PerformanceRecordSelector,
 } from "@jewelos/core";
 import { Panel } from "../components";
-import { Donut } from "./charts";
 import { EmRates } from "./EmRates";
 
 type Open = (selector: PerformanceRecordSelector, title: string, expected?: number, narrow?: Partial<PerformanceFilter>) => void;
@@ -37,8 +35,9 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
   const d = performanceScores(s);
   const open = (key: PerformanceRecordSelector, title = PERFORMANCE_SELECTOR_LABELS[key]) => onOpen(key, title, selectorCount(s, key));
   const rowHeader = "sticky left-0 z-10 bg-task-accent-soft px-3 py-4 text-center text-xs font-bold tracking-wide";
-  return <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-    <Panel className="min-w-0 lg:col-span-2 2xl:col-span-1" description="Task and FMS assignments due in this period. Click a value for its records." title="Task work lifecycle">
+  // One lifecycle panel: the two donuts that repeated its counts were removed (owner, 2026-12-09: no duplicate reports).
+  return <div className="min-w-0">
+    <Panel className="min-w-0" description="Task and FMS assignments due in this period. Click a value for its records." title="Task work lifecycle">
       <p className="mb-2 text-xs text-task-text-muted md:hidden">Swipe across the table for all measures →</p>
       <div aria-label="Scroll task work lifecycle" className="overflow-x-auto rounded-xl border border-task-border" role="region" tabIndex={0}>
         <table aria-label="Task work lifecycle" className="w-full min-w-[32rem] table-fixed text-sm">
@@ -83,12 +82,6 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
           {s.excluded ? <button className="min-h-11 font-medium text-task-accent hover:underline" onClick={() => onOpen("excluded", "Due in the period but not counted", s.excluded)} type="button">Inspect {number(s.excluded)} excluded assignments →</button> : null}
         </div>
       </details>
-    </Panel>
-    <Panel className="min-w-0" description="All assigned work, split into completed and unfinished assignments." title="Completed vs Pending">
-      <Donut centerLabel="Total Task" onSelect={key => open(key)} segments={[{key:"completed",label:"Completed",value:d.completed},{key:"remaining",label:"Pending",value:d.remaining}]} title="Completed vs Pending" total={d.assigned} variant="ring" />
-    </Panel>
-    <Panel className="min-w-0" description="Completed assignments only. Unknown completion times stay separate." title="On-Time vs Delayed">
-      <Donut centerLabel="Completed" onSelect={key => open(key)} segments={timingSegments(s).map(segment => ({...segment,label:segment.key === "on_time" ? "On Time" : segment.key === "late" ? "Delayed" : segment.label}))} title="On-Time vs Delayed" total={d.completed} variant="ring" />
     </Panel>
   </div>;
 }

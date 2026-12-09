@@ -142,6 +142,7 @@ export * from "./taskCardState";
 export * from "./dueLabel";
 export * from "./dayHalfDeadline";
 export * from "./taskPage";
+export * from "./taskLinks";
 export * from "./taskDetails";
 export * from "./availability";
 export * from "./recurringTodo";

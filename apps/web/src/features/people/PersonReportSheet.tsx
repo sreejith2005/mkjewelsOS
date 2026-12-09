@@ -5,6 +5,7 @@ import {
   formatTaskPerformanceScore,
   performanceScores,
   personReportFilter,
+  taskListPath,
   type PerformanceRecord,
   type PerformanceRecordSelector,
   type PerformanceSummary,
@@ -127,7 +128,8 @@ export function PersonReportSheet({ actions, initialRange = "overall", onClose, 
             ) : (
               <ul aria-label={`${LISTS.find(([id]) => id === list)?.[1]} tasks`} className="divide-y divide-task-border">
                 {rows.rows.map((row) => {
-                  const path = performanceRecordPath(row);
+                  // A task opens in Tasks on the right tab: your own under My Tasks, someone else's under Delegated.
+                  const path = row.task_id && !row.instance_id ? taskListPath({ taskId: row.task_id, view: person.id === selfId ? "mine" : "delegated" }) : performanceRecordPath(row);
                   const late = minutes(row.overdue_minutes) ? `Overdue by ${minutes(row.overdue_minutes)}` : minutes(row.delay_minutes) ? `Late by ${minutes(row.delay_minutes)}` : null;
                   const body = <>
                     <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", row.bucket === "overdue" ? "bg-task-overdue" : row.bucket === "late" ? "bg-task-warning" : row.bucket === "on_time" || row.bucket === "completed_untimed" ? "bg-success" : "bg-gold")} />

@@ -40,7 +40,7 @@ describe("A person's full report", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Overdue/ }));
     fireEvent.click(await screen.findByText("Count the stock"));
     expect(close).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t2");
+    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t2&view=delegated");
   });
 
   it("uses the personal scope for the signed-in person and explains a refusal instead of showing zeros", async () => {
