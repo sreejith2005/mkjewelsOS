@@ -392,7 +392,7 @@ No new Kiara read tool.
 
 ## 2026-12-09 Home day count, Kiara on computers, Google Calendar setup
 
-- [ ] **Today's Completion** counts the person's own tasks for today (due today or still open from before, and completed) even before migration 0522 is applied, from the same numbers as Tasks > My Tasks > Today.
+- [ ] Home's dark card: **Me** / **My team**, and for your own figures **Overall** / **Today**. Overall (**Your Completion**) counts every task given to you; Today (**Today's Completion**) counts tasks due today or still open from before. **Tasks**, **Done** and **FMS** use the same numbers as Tasks > My Tasks and the FMS board, so finished tasks count as Done.
 - [ ] The **Ask Kiara** chat opens as a panel above the gold button on computers and tablets (it did not appear before), full screen on phones.
 - [ ] Settings > **Google Calendar** says **Google Calendar is not set up yet** until the owner's one-time setup (docs/GOOGLE_CALENDAR.md, scripts/setup-google-calendar.ps1); afterwards people only press **Connect Google Calendar** and sign in with Gmail.
 
