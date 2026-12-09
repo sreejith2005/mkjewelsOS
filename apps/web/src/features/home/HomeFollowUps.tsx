@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ChevronRight, Send, ShieldCheck } from "lucide-react";
 import type { DelegatedWork, DelegatedWorkRow } from "@jewelos/core";
+import { taskListPath } from "@jewelos/core";
 import { defaultSupervisedWorkFilter, supervisedWorkPath, type SupervisedWorkPage, type SupervisedWorkRow } from "@jewelos/core/processCoordinators";
 import { loadMyDelegatedWork } from "@jewelos/data/tasks/delegation";
 import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { cn } from "@/lib/utils";
 
 const SUPERVISING_PATH = "/tasks?view=supervising";
-const taskPath = (id: string) => `/tasks?task_id=${encodeURIComponent(id)}`;
+// Work you gave someone opens in Tasks › Delegated.
+const taskPath = (id: string) => taskListPath({ taskId: id, view: "delegated" });
 
 function when(value: string | null, timezone: string) {
   if (!value) return "No due date";

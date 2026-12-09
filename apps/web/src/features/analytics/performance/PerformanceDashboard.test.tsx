@@ -65,8 +65,9 @@ describe("employee performance", () => {
     expect(screen.queryByText("Tasks assigned")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Completed vs remaining" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "On time vs delayed" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Completed vs Pending" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "On-Time vs Delayed" })).toBeTruthy();
+    // The two donuts repeated the lifecycle counts and were removed (2026-12-09).
+    expect(screen.queryByRole("heading", { name: "Completed vs Pending" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "On-Time vs Delayed" })).toBeNull();
   });
 
   it("matches the reference matrix and breaks pending work into real app states", async () => {
@@ -90,8 +91,6 @@ describe("employee performance", () => {
     expect(within(pending).getByRole("button", { name: "1 In Progress" })).toBeTruthy();
     expect(within(pending).getByRole("button", { name: "2 Overdue" })).toBeTruthy();
     expect(screen.queryByText("Called But Stage Not Completed")).toBeNull();
-    expect(screen.getByRole("img", {name:"Completed vs Pending: Completed 5, Pending 5 of 10"})).toBeTruthy();
-    expect(screen.getByRole("img", {name:"On-Time vs Delayed: On Time 2, Delayed 2, No completion time 1 of 5"})).toBeTruthy();
   });
 
   it("opens exactly the overdue records behind the Overdue count", async () => {
@@ -130,7 +129,7 @@ describe("employee performance", () => {
     expect(api.fetchTaskPerformance).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["employee", "workflow", "backlog"] as const)("opens matching %s attention records", async (target) => {
+  it.each(["workflow", "backlog"] as const)("opens matching %s attention records", async (target) => {
     auth.permissions = new Set(["dashboard.view_team_performance"]);
     const data = payload("team");
     data.employees.push({ ...data.employees[0]!, user_profile_id: "43820000-0000-0000-0000-000000000005", employee_name: "Chitra", ...counts, assigned: 12, overdue: 4 });
@@ -139,11 +138,11 @@ describe("employee performance", () => {
     api.fetchTaskPerformanceRecords.mockResolvedValue({ total: 4, offset: 0, limit: 25, rows: [] });
     render(<PerformanceDashboard onOpenInsights={() => {}} />);
     const attention = await screen.findByRole("region", { name: "Needs attention" });
-    const people = within(attention).getByRole("group", { name: "Employee follow-up" });
-    expect(within(people).getAllByRole("button")[0]?.textContent).toContain("Chitra");
-    const button = target === "employee" ? within(people).getByRole("button", { name: /Chitra/ }) : within(attention).getByRole("button", { name: target === "workflow" ? /Order FMS/ : /3 Older overdue assignments/ });
+    // People are listed once, in "Who is on time, who is delayed"; Needs attention no longer repeats them.
+    expect(within(attention).queryByRole("group", { name: "Employee follow-up" })).toBeNull();
+    const button = within(attention).getByRole("button", { name: target === "workflow" ? /Order FMS/ : /3 Older overdue assignments/ });
     fireEvent.click(button);
-    const expected = target === "employee" ? { selector: "overdue", filter: expect.objectContaining({ user_profile_id: "43820000-0000-0000-0000-000000000005" }) } : target === "workflow" ? { selector: "overdue", filter: expect.objectContaining({ flow_id: data.flows[0]!.flow_id, kind: "fms" }) } : { selector: "backlog" };
+    const expected = target === "workflow" ? { selector: "overdue", filter: expect.objectContaining({ flow_id: data.flows[0]!.flow_id, kind: "fms" }) } : { selector: "backlog" };
     await waitFor(() => expect(api.fetchTaskPerformanceRecords).toHaveBeenLastCalledWith(expect.objectContaining(expected), expect.anything()));
     expect(screen.queryByRole("heading", { name: "FMS comparison" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Employee performance comparison" })).toBeNull();

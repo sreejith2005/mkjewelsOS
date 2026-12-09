@@ -47,35 +47,47 @@ beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.m
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
 
 describe("Home reporting and follow-ups", () => {
-  it("replaces the old cards with due today, done and delegated", async () => {
+  it("shows one set of figures, Total tasks, Pending, Done and Overdue, with no repeated cards", async () => {
     mocks.delegated.mockResolvedValue(delegated);
     mocks.supervised.mockResolvedValue(supervised(false));
     render(<HomeView onNavigate={vi.fn()} />);
     expect(screen.queryByText("High priority")).toBeNull();
-    expect(screen.queryByText("Forms to fill")).toBeNull();
     expect(screen.queryByText("Unread notifications")).toBeNull();
-    expect(screen.getAllByText("Due today").length).toBeGreaterThan(0);
-    expect(screen.getByText("Of your 2 tasks")).toBeTruthy();
-    expect(screen.getAllByText("Delegated by you").length).toBeGreaterThan(0);
+    const figures = screen.getByRole("group", { name: "Your figures for today" });
+    expect(within(figures).getAllByRole("button").map((button) => button.textContent ?? "")).toEqual([
+      expect.stringContaining("Total tasks"), expect.stringContaining("Pending"), expect.stringContaining("Done"), expect.stringContaining("Overdue"),
+    ]);
+    expect(screen.queryByText("Your overdue")).toBeNull();
+    expect(await screen.findByRole("heading", { name: /Delegated by you/ })).toBeTruthy();
   });
 
-  it("shows the person's overall tasks, done and FMS work, and today's when Today is chosen", async () => {
+  it("starts on Today, counts tasks and FMS work together, and switches to Overall", async () => {
     mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
     mocks.supervised.mockResolvedValue(supervised(false));
     mocks.myDay.mockImplementation((range: string) => Promise.resolve(range === "today"
-      ? { tasks: 2, done: 1, open: 1, overdue: 0, fms: 1, fmsOpen: 1 }
-      : { tasks: 8, done: 6, open: 2, overdue: 1, fms: 4, fmsOpen: 1 }));
-    render(<HomeView onNavigate={vi.fn()} />);
-    expect(await screen.findByText("6 of your 8 tasks are done.")).toBeTruthy();
-    expect(screen.getByText("Your Completion")).toBeTruthy();
-    const hero = screen.getByRole("region", { name: "Your Completion" });
-    expect(within(hero).getByText("FMS", { selector: "dt" }).nextElementSibling?.textContent).toBe("4");
-    expect(screen.getByText("Of your 8 tasks")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Today" }));
-    expect(await screen.findByText("1 of your 2 tasks for today are done.")).toBeTruthy();
+      ? { total: 6, pending: 1, done: 4, overdue: 1 }
+      : { total: 20, pending: 3, done: 15, overdue: 2 }));
+    const navigate = vi.fn();
+    render(<HomeView onNavigate={navigate} />);
+    expect(await screen.findByText("4 of 6 tasks for today are done.")).toBeTruthy();
     expect(screen.getByText("Today’s Completion")).toBeTruthy();
-    expect(screen.getByText("Of your 2 for today")).toBeTruthy();
-    expect(mocks.myDay).toHaveBeenCalledWith("today", expect.anything());
+    expect(screen.getByRole("button", { name: "Today" }).getAttribute("aria-pressed")).toBe("true");
+    const today = screen.getByRole("group", { name: "Your figures for today" });
+    // The cards count up to their value; wait for the final numbers.
+    await waitFor(() => expect(within(today).getByRole("button", { name: /Total tasks/ }).textContent).toMatch(/^6/), { timeout: 2000 });
+    await waitFor(() => expect(within(today).getByRole("button", { name: /Done/ }).textContent).toMatch(/^4/), { timeout: 2000 });
+    expect(within(today).getByRole("button", { name: /Pending/ }).textContent).toMatch(/^1/);
+    expect(within(today).getByRole("button", { name: /Overdue/ }).textContent).toMatch(/^1/);
+    fireEvent.click(within(today).getByRole("button", { name: /Done/ }));
+    expect(navigate).toHaveBeenCalledWith("/tasks?view=mine&scope=today&status=completed");
+    fireEvent.click(screen.getByRole("button", { name: "Overall" }));
+    expect(await screen.findByText("15 of 20 tasks are done.")).toBeTruthy();
+    expect(screen.getByText("Your Completion")).toBeTruthy();
+    const overall = screen.getByRole("group", { name: "Your figures overall" });
+    await waitFor(() => expect(within(overall).getByRole("button", { name: /Total tasks/ }).textContent).toMatch(/^20/), { timeout: 2000 });
+    fireEvent.click(within(overall).getByRole("button", { name: /Overdue/ }));
+    expect(navigate).toHaveBeenLastCalledWith("/tasks?view=mine&scope=overdue&status=overdue");
+    expect(mocks.myDay).toHaveBeenCalledWith("overall", expect.anything());
   });
 
   it("lets any day of the week be chosen to see what is due then", async () => {
@@ -108,7 +120,7 @@ describe("Home reporting and follow-ups", () => {
     expect(open.textContent).toContain("Overdue");
     expect(screen.getByRole("list", { name: "Completed" }).textContent).toContain("Ravi");
     fireEvent.click(screen.getByText("Count the stock"));
-    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=d1");
+    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=d1&view=delegated");
     expect(screen.queryByText("Follow-ups for you")).toBeNull();
   });
 

@@ -42,7 +42,7 @@ import { shouldShowTaskLoading } from "@/features/tasks/taskLoading";
 import { loadFormDynamicOptions, loadTaskForms, type FormBundle } from "@/features/forms/api";
 import type { DynamicOptions } from "@/features/forms/FormRenderer";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
-import { fmsAssignedWorkPath } from "@jewelos/core";
+import { fmsAssignedWorkPath, parseTaskListLink, taskListPath } from "@jewelos/core";
 import { loadFmsTaskDeepLink } from "@/features/tasks/api";
 import { createScheduledTask } from "@/features/recurringTodo/api";
 
@@ -52,11 +52,13 @@ const SUPERVISING_SEARCH = "?view=supervising";
 
 export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const { access, profile } = useAuth();
-  const [restored] = useState(() => readTaskViewState(profile?.id));
+  // A link (Home, notifications, a report) may name the tab, range and status; it wins over the remembered view.
+  const link = parseTaskListLink(window.location.search);
+  const [restored] = useState(() => { const saved = readTaskViewState(profile?.id); return saved && !link.view && !link.scope && !link.status ? saved : null; });
   const selectedTaskId=new URLSearchParams(window.location.search).get("task_id");
   const focusedTaskId=selectedTaskId&&/^[0-9a-f-]{36}$/i.test(selectedTaskId)?selectedTaskId:null;
-  const [workspaceView, setWorkspaceView] = useState<TaskWorkspaceView>(() => restored?.view ?? (path === TASK_IN_LOOP_PATH ? "inLoop" : new URLSearchParams(window.location.search).get("view") === "fms" ? "fms" : "mine"));
-  const [selectedCalendarScope, setCalendarScope] = useState<TaskDateScope | null>(restored?.calendarScope ?? null);
+  const [workspaceView, setWorkspaceView] = useState<TaskWorkspaceView>(() => link.view ?? restored?.view ?? (path === TASK_IN_LOOP_PATH ? "inLoop" : "mine"));
+  const [selectedCalendarScope, setCalendarScope] = useState<TaskDateScope | null>(link.scope ?? restored?.calendarScope ?? null);
   // FMS assignments can be undated or scheduled ahead. Show all assigned work
   // on entry; an explicitly chosen date scope stays strict across subsections.
   // Tasks always opens on Overall (owner, 2026-12-09); Today and Overdue are one tap away.
@@ -70,7 +72,16 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const searchIdentity = JSON.stringify(effectiveFilters);
   const changeSearch = (next: TaskSearchFilters) => { setFilters(next); if (next.query === filters.query || !next.query.trim()) setOffset(0); if (!next.query.trim()) setQuery(""); };
   const [focusedTasks,setFocusedTasks]=useState<TaskBundle[]>([]);
-  const [statusFilter, setStatusFilter] = useState<TaskFeedStatusFilter>(restored?.status ?? "pending");
+  const [statusFilter, setStatusFilter] = useState<TaskFeedStatusFilter>(link.status ?? restored?.status ?? "pending");
+  // Following another link while Tasks is open moves to the tab, range and status it names.
+  const linkKey = `${link.view ?? ""}|${link.scope ?? ""}|${link.status ?? ""}|${link.taskId ?? ""}`;
+  useEffect(() => {
+    if (link.view) setWorkspaceView(link.view);
+    if (link.scope) setCalendarScope(link.scope);
+    if (link.status) setStatusFilter(link.status);
+    if (link.view || link.scope || link.status) setOffset(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- linkKey is the link's identity.
+  }, [linkKey]);
   const [pageTasks, setPageTasks] = useState<TaskBundle[]>([]);
   const [serverCounts, setServerCounts] = useState<TaskPageCounts>({ pending: 0, overdue: 0, completed: 0, open: 0 });
   const [total, setTotal] = useState(0);
@@ -241,15 +252,21 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const showDuties = !focusedTaskId && !supervising && !exploring && workspaceView === "mine" && statusFilter === "pending";
   // A started anytime duty is an ordinary task in the list; label it so the employee recognises it.
   const dutyLabels = useMemo(() => new Map(showDuties ? duties.map((duty) => [duty.templateId, duty.triggerLabel]) : []), [duties, showDuties]);
+  // Once the person changes the tab, range or status themselves, the address no longer names one.
+  const clearLinkParams = () => {
+    const params = new URLSearchParams(window.location.search);
+    if (!["view", "scope", "status"].some((key) => params.has(key)) || params.has("task_id")) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  };
   const changeView = (view: TaskWorkspaceView) => {
     if (supervising) { setSupervising(false); if (window.location.search === SUPERVISING_SEARCH) window.history.replaceState(window.history.state, "", window.location.pathname); }
-    if (view !== "fms" && new URLSearchParams(window.location.search).has("view")) window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (view !== "fms") clearLinkParams();
     // A search drilldown must keep the date scope that produced its counts.
     if (exploring) { setCalendarScope(calendarScope); setFilters(previous => ({ ...previous, subsection: view })); }
     setWorkspaceView(view); setOffset(0);
   };
   const openSupervising = () => { setSupervising(true); window.history.replaceState(window.history.state, "", `${window.location.pathname}${SUPERVISING_SEARCH}`); };
-  const changeStatus = (status: TaskFeedStatusFilter) => { setStatusFilter(status); setOffset(0); };
+  const changeStatus = (status: TaskFeedStatusFilter) => { clearLinkParams(); setStatusFilter(status); setOffset(0); };
   const emptyState = exploring ? { title: "No matching tasks", detail: "Try a different search or clear the filters." }
     : focusedTaskId ? { title: "Task not available", detail: "This task is finished, removed, or not visible to your account." }
     : statusFilter === "overdue" ? { title: "Nothing overdue", detail: "None of the tasks in this list are late." }
@@ -324,10 +341,10 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       {/* One toolbar: the title, the date scope and search share a row on wide screens. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-task-border px-3 py-2.5 sm:px-5">
         <h1 className="page-title">Tasks</h1>
-        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["overall", "today", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Due today in Asia/Kolkata, plus unfinished work from earlier days" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
+        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["overall", "today", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Due today in Asia/Kolkata, plus unfinished work from earlier days" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
         {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) ? <div className="order-2 ml-auto min-w-0 flex-1 basis-56 md:order-none md:max-w-xl"><TaskSearchControls canViewAll={hasAdminTaskView} inline onChange={changeSearch} value={filters} /></div> : null}
       </div>
-      {!focusedTaskId ? <div className="no-scrollbar grid grid-cols-2 items-stretch gap-2 border-b border-task-border bg-task-bg px-3 pt-2 sm:flex sm:overflow-x-auto sm:px-5">
+      <div className="no-scrollbar grid grid-cols-2 items-stretch gap-2 border-b border-task-border bg-task-bg px-3 pt-2 sm:flex sm:overflow-x-auto sm:px-5">
         {([
           ["mine", "My Tasks", visibleTabCounts.mine],
           ["delegated", "Delegated", visibleTabCounts.delegated],
@@ -338,7 +355,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           aria-pressed={!supervising && workspaceView === view}
           className={`relative min-h-11 shrink-0 px-3 pb-3 text-sm font-semibold ${!supervising && workspaceView === view ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-task-accent" : "text-task-text-muted"}`}
           key={view}
-          onClick={() => changeView(view)}
+          onClick={() => { if (focusedTaskId) navigateTo(taskListPath({ view })); else changeView(view); }}
           type="button"
         >
           {label} {count !== undefined ? <span className="tabular-nums">({count})</span> : null}
@@ -353,9 +370,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           {hasAdminTaskView ? <button aria-label="Assigning Left" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/assigning-left")} type="button"><UserRoundPlus className="size-5 shrink-0" /><span className="hidden sm:inline">Assigning Left</span></button> : null}
           <button aria-label="Bulk Import" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/import")} type="button"><Upload className="size-5 shrink-0" /><span className="hidden sm:inline">Bulk Import</span></button>
         </div> : null}
-      </div>
-
-      : null}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
+      </div>{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
       <>{focusedTaskId?<div className="px-4 py-3 text-sm text-task-text-muted">Selected task | <button className="min-h-11 text-task-accent" onClick={()=>navigateTo("/tasks")}>Return to task feed</button></div>:null}</>{!exploring && !supervising && workspaceView !== "fms" ? <TaskFilterBar counts={counts} onStatusChange={changeStatus} status={statusFilter} /> : null}
 
       <div className="w-full p-3 sm:p-5">

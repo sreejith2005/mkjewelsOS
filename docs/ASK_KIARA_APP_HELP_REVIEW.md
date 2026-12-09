@@ -397,3 +397,12 @@ No new Kiara read tool.
 - [ ] Settings > **Google Calendar** says **Google Calendar is not set up yet** until the owner's one-time setup (docs/GOOGLE_CALENDAR.md, scripts/setup-google-calendar.ps1); afterwards people only press **Connect Google Calendar** and sign in with Gmail.
 
 No new Kiara read tool.
+
+## 2026-12-09 Home: one set of figures, Today by default (0523)
+
+- [ ] Home's dark card counts tasks and FMS work together (migration 0523, the same rows as Quick delegation). **Today** (default): due today, still open from before, or completed today. **Overall**: everything given to the person. The four cards beside it are **Total tasks**, **Pending**, **Done** and **Overdue**; the old Your overdue / Due today / Done / Delegated by you cards and the FMS figure are gone.
+- [ ] A figure opens Tasks with the matching tab, range and status. A task opened from Home, Delegated by you or a person's report opens on **My Tasks** or **Delegated**, with the tabs still shown.
+- [ ] Reports: the **Completed vs Pending** and **On-Time vs Delayed** donuts and the **Employee follow-up** list are removed (they repeated the lifecycle table and the people table).
+- [ ] Team today (leaders without Reports) keeps **Needs follow-up** and **By department**; a name opens the person's report.
+
+No new Kiara read tool.

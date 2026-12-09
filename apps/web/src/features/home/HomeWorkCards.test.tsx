@@ -66,7 +66,7 @@ describe("Home work cards", () => {
     const onNavigate = vi.fn();
     render(<HomeView onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole("button", { name: /Polish display tray/ }));
-    expect(onNavigate).toHaveBeenLastCalledWith("/tasks?task_id=11111111-1111-1111-1111-111111111111");
+    expect(onNavigate).toHaveBeenLastCalledWith("/tasks?task_id=11111111-1111-1111-1111-111111111111&view=mine");
     fireEvent.click(screen.getByRole("button", { name: /Instagram leads/ }));
     expect(onNavigate.mock.lastCall?.[0]).toContain("starter");
     fireEvent.click(within(screen.getByRole("article", { name: "FMS Tasks" })).getByRole("button", { name: "Open FMS tasks" }));

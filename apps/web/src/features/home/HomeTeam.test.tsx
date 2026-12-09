@@ -45,8 +45,11 @@ describe("Home for leaders", () => {
     const people = screen.getByRole("list", { name: "People with pending work" });
     expect(people.textContent).toContain("Asha Rao");
     expect(people.textContent).not.toContain("Ravi Kumar");
+    expect(screen.getByRole("group", { name: "Team figures for today" }).textContent).toContain("Team tasks");
     fireEvent.click(screen.getByRole("button", { name: /Asha Rao/ }));
-    expect(navigate).toHaveBeenCalledWith("/task-templates?tab=tasks&user=4d130000-0000-0000-0000-000000000006");
+    // A name opens that person's full report over Home instead of leaving it.
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalledWith(expect.stringContaining("/task-templates?tab=tasks&user="));
   });
 
   it("starts a manager on their own figures and lets them switch to the team", async () => {
@@ -54,12 +57,12 @@ describe("Home for leaders", () => {
     mocks.progress.mockResolvedValue(progress);
     render(<HomeView onNavigate={vi.fn()} />);
     const myTeam = await screen.findByRole("button", { name: "My team" });
-    expect(screen.getByText("Your Completion")).toBeTruthy();
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Me" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(myTeam);
     expect(screen.getByText("Team completion today")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Me" }));
-    expect(screen.getByText("Your Completion")).toBeTruthy();
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
   });
 
   it("keeps the personal Home for other roles and when team data is unavailable", async () => {
@@ -73,6 +76,6 @@ describe("Home for leaders", () => {
     render(<HomeView onNavigate={vi.fn()} />);
     await Promise.resolve();
     expect(screen.queryByText("Team today")).toBeNull();
-    expect(screen.getByText("Your Completion")).toBeTruthy();
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
   });
 });

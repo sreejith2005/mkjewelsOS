@@ -1,6 +1,6 @@
 import {ArrowRight,CheckCircle2,ChevronRight,ClipboardList,Clock3,ListChecks,Workflow,type LucideIcon} from "lucide-react";
 import {useMemo,useRef,useState} from "react";
-import {FMS_TASKS_BOARD_BASE,fmsAssignedWorkPath,fmsWorkTitle} from "@jewelos/core";
+import {FMS_TASKS_BOARD_BASE,fmsAssignedWorkPath,fmsWorkTitle,taskListPath} from "@jewelos/core";
 import type {HomeSummary,HomeTask} from "@/features/analytics/types";
 
 /** get_home_summary caps each list; a full list may hide more work. */
@@ -28,7 +28,7 @@ export function dueLabel(value:string|null|undefined,timezone:string,now=new Dat
 function taskItem(task:HomeTask,timezone:string,formByTask:Map<string,string>):WorkItem{
   const form=formByTask.get(task.id);
   const tags=[task.overdue?"Overdue":null,task.priority==="high"?"High priority":null,form?`Form: ${form}`:null].filter((tag):tag is string=>!!tag);
-  return {key:`task-${task.id}`,title:task.title,meta:`Due ${dueLabel(task.due_at,timezone)}`,tags,tone:task.overdue?"overdue":task.priority==="high"?"high":"normal",path:`/tasks?task_id=${encodeURIComponent(task.id)}`};
+  return {key:`task-${task.id}`,title:task.title,meta:`Due ${dueLabel(task.due_at,timezone)}`,tags,tone:task.overdue?"overdue":task.priority==="high"?"high":"normal",path:taskListPath({taskId:task.id,view:"mine"})};
 }
 
 /** Splits the signed-in person's open work into the three Home cards. */
