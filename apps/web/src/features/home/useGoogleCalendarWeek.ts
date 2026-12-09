@@ -17,7 +17,8 @@ export function useGoogleCalendarWeek(profileId: string | undefined, from: strin
     let active = true;
     loadGoogleCalendarStatus()
       .then(async (status) => {
-        if (!status.connected) return;
+        // Nothing to read until the person reconnects an expired sign-in.
+        if (!status.connected || status.needsReconnect) return;
         if (!syncedThisSession) { syncedThisSession = true; void syncGoogleCalendars().catch(() => undefined); }
         const result = await loadGoogleCalendarEvents(from, to);
         if (active) setState({ key, events: result.events });

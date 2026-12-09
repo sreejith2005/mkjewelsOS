@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { decryptToken, encryptToken, handleRequest, importTokenKey, taskEventBody, toCalendarEvents, type Gateway, type SyncWork } from "./worker.ts";
+import { decryptToken, encryptToken, fetchWithBackoff, handleRequest, importTokenKey, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway, type SyncWork } from "./worker.ts";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -40,14 +40,23 @@ Deno.serve(async (request: Request) => {
     const { data, error } = await admin.from("google_calendar_connections").select("refresh_token_enc").eq("user_profile_id", profileId).maybeSingle();
     if (error || !data) throw new Error("not connected");
     const refreshToken = await decryptToken(key, data.refresh_token_enc as string);
-    const token = await googleJson(await fetch(GOOGLE_TOKEN_URL, {
+    const response = await fetchWithBackoff(() => fetch(GOOGLE_TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
-    }), "refresh");
+    }));
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      // Revoked or expired: the card asks the person to reconnect. Anything else is retried next time.
+      if (isRevokedGrant(response.status, body)) await admin.rpc("mark_google_calendar_reconnect", { p_profile: profileId });
+      console.error("google_calendar_refresh_failed", response.status);
+      throw Object.assign(new Error("refresh failed"), { status: response.status });
+    }
+    const token = await response.json() as Record<string, unknown>;
     if (typeof token.access_token !== "string") throw new Error("no access token");
     return token.access_token;
   };
+  const google = (url: string, init: RequestInit = {}) => fetchWithBackoff(() => fetch(url, init));
 
   const gateway: Gateway = {
     async asUser(fn, args) {
@@ -56,23 +65,26 @@ Deno.serve(async (request: Request) => {
       if (error) throw new Error(error.message);
       return data;
     },
-    async createLinkState(profileId) {
+    async createLinkState(verifier) {
       if (!actor) throw new Error("Authentication required");
-      const { data, error } = await actor.rpc("create_google_calendar_link", profileId ? { p_profile: profileId } : {});
+      // Always the caller's own sign-in: no person is passed.
+      const { data, error } = await actor.rpc("create_google_calendar_link", {});
       if (error || typeof data !== "string") throw new Error(error?.message ?? "Not allowed");
+      const saved = await admin.rpc("set_google_calendar_link_verifier", { p_state: data, p_verifier: verifier });
+      if (saved.error) throw new Error("Not allowed");
       return data;
     },
     async consumeLinkState(state) {
-      const { data, error } = await admin.rpc("consume_google_calendar_link", { p_state: state });
-      const row = Array.isArray(data) ? data[0] as { target_profile_id: string; created_by: string } | undefined : undefined;
+      const { data, error } = await admin.rpc("consume_google_calendar_link_v2", { p_state: state });
+      const row = Array.isArray(data) ? data[0] as { target_profile_id: string; created_by: string; code_verifier: string | null } | undefined : undefined;
       if (error || !row) return null;
-      return { target: row.target_profile_id, createdBy: row.created_by };
+      return { target: row.target_profile_id, createdBy: row.created_by, verifier: row.code_verifier };
     },
-    async exchangeCode(code) {
+    async exchangeCode(code, verifier) {
       const token = await googleJson(await fetch(GOOGLE_TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri }),
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri, ...(verifier ? { code_verifier: verifier } : {}) }),
       }), "exchange");
       const accessToken = typeof token.access_token === "string" ? token.access_token : "";
       const info = await googleJson(await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: `Bearer ${accessToken}` } }), "userinfo");
@@ -91,21 +103,43 @@ Deno.serve(async (request: Request) => {
       let accessToken: string;
       try { accessToken = await accessTokenFor(profileId); }
       catch (error) {
-        await admin.rpc("finish_google_calendar_sync", { p_profile: profileId, p_error: "Google sign-in expired or was removed. Connect the calendar again." });
+        // A revoked sign-in was already marked for reconnecting; a passing failure is retried next time.
+        const status = (error as { status?: number }).status;
+        if (status === undefined || status >= 500) {
+          await admin.rpc("finish_google_calendar_sync", { p_profile: profileId, p_error: "Google Calendar could not be reached; it will try again." });
+        }
         throw error;
+      }
+      const headers = { authorization: `Bearer ${accessToken}`, "content-type": "application/json" };
+      // Events of tasks that were deleted, rejected or moved to someone else come off the calendar.
+      const stale = await admin.rpc("google_calendar_stale_events", { p_profile: profileId, p_limit: 50 });
+      for (const row of (stale.data ?? []) as Array<{ task_instance_id: string; google_event_id: string }>) {
+        const removed = await google(`${CALENDAR_API}/${encodeURIComponent(row.google_event_id)}`, { method: "DELETE", headers });
+        if (removed.ok || removed.status === 404 || removed.status === 410) {
+          await admin.rpc("forget_task_calendar_event", { p_task: row.task_instance_id, p_profile: profileId });
+        } else {
+          result.failed += 1;
+        }
       }
       const { data, error } = await admin.rpc("google_calendar_sync_work", { p_profile: profileId, p_limit: 50 });
       if (error) throw new Error("sync work failed");
       for (const work of (data ?? []) as SyncWork[]) {
         const body = JSON.stringify(taskEventBody(work, appUrl));
-        const headers = { authorization: `Bearer ${accessToken}`, "content-type": "application/json" };
         try {
-          let response = work.google_event_id
-            ? await fetch(`${CALENDAR_API}/${encodeURIComponent(work.google_event_id)}`, { method: "PATCH", headers, body })
-            : await fetch(CALENDAR_API, { method: "POST", headers, body });
+          // Never twice: without a stored event, look for one this task already made (an earlier
+          // run may have created it and stopped before recording it) and update that instead.
+          let eventId = work.google_event_id;
+          if (!eventId) {
+            const found = await google(`${CALENDAR_API}?${new URLSearchParams({ privateExtendedProperty: `jewelosTaskId=${work.task_instance_id}`, maxResults: "1", showDeleted: "false" })}`, { headers });
+            const existing = found.ok ? await found.json() as { items?: Array<{ id?: unknown }> } : null;
+            eventId = typeof existing?.items?.[0]?.id === "string" ? existing.items[0].id as string : null;
+          }
+          let response = eventId
+            ? await google(`${CALENDAR_API}/${encodeURIComponent(eventId)}`, { method: "PATCH", headers, body })
+            : await google(CALENDAR_API, { method: "POST", headers, body });
           // An event deleted in Google is created again.
-          if (work.google_event_id && (response.status === 404 || response.status === 410)) {
-            response = await fetch(CALENDAR_API, { method: "POST", headers, body });
+          if (eventId && (response.status === 404 || response.status === 410)) {
+            response = await google(CALENDAR_API, { method: "POST", headers, body });
           }
           const event = await googleJson(response, "event");
           if (typeof event.id !== "string") throw new Error("no event id");
@@ -121,7 +155,7 @@ Deno.serve(async (request: Request) => {
     async listEvents(profileId, from, to) {
       const accessToken = await accessTokenFor(profileId);
       const params = new URLSearchParams({ timeMin: from, timeMax: to, singleEvents: "true", orderBy: "startTime", maxResults: "250" });
-      const body = await googleJson(await fetch(`${CALENDAR_API}?${params.toString()}`, { headers: { authorization: `Bearer ${accessToken}` } }), "list");
+      const body = await googleJson(await google(`${CALENDAR_API}?${params.toString()}`, { headers: { authorization: `Bearer ${accessToken}` } }), "list");
       return toCalendarEvents(body.items);
     },
     encrypt: (token) => encryptToken(key, token),

@@ -7,7 +7,13 @@
  * never returned to a browser.
  */
 
-export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+/**
+ * The narrowest scopes that do the job (2026-12-09): `calendar.events.owned`
+ * lets JewelOS create, change and delete its task events and read the events
+ * on calendars the person owns (Home's week reads the primary calendar). It
+ * replaces `calendar.events`, which also reached calendars shared with them.
+ */
+export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events.owned"];
 
 export type SyncWork = Readonly<{
   task_instance_id: string;
@@ -59,7 +65,19 @@ export async function decryptToken(key: CryptoKey, value: string): Promise<strin
   return new TextDecoder().decode(plain);
 }
 
-export function consentUrl(clientId: string, redirectUri: string, state: string): string {
+function base64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+/** PKCE (RFC 7636): a random verifier kept on the server with the state, and its S256 challenge. */
+export function createCodeVerifier(): string {
+  return base64Url(crypto.getRandomValues(new Uint8Array(48)));
+}
+export async function codeChallenge(verifier: string): Promise<string> {
+  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+}
+
+export function consentUrl(clientId: string, redirectUri: string, state: string, challenge?: string): string {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -69,6 +87,7 @@ export function consentUrl(clientId: string, redirectUri: string, state: string)
     prompt: "consent select_account",
     include_granted_scopes: "true",
     state,
+    ...(challenge ? { code_challenge: challenge, code_challenge_method: "S256" } : {}),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
@@ -106,6 +125,9 @@ export function toCalendarEvents(items: unknown): CalendarEvent[] {
     if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
     if (row.status === "cancelled" || typeof row.id !== "string") continue;
+    // JewelOS's own task events are already on Home as tasks; showing them again would duplicate them.
+    const extended = row.extendedProperties as { private?: Record<string, unknown> } | undefined;
+    if (typeof extended?.private?.jewelosTaskId === "string") continue;
     const start = row.start as Record<string, unknown> | undefined;
     const end = row.end as Record<string, unknown> | undefined;
     const allDay = typeof start?.date === "string";
@@ -127,9 +149,10 @@ export function toCalendarEvents(items: unknown): CalendarEvent[] {
 export type Gateway = Readonly<{
   /** Calls a function as the signed-in person (their JWT); errors mean "not allowed". */
   asUser: (fn: string, args?: Record<string, unknown>) => Promise<unknown>;
-  createLinkState: (profileId: string | null) => Promise<string>;
-  consumeLinkState: (state: string) => Promise<{ target: string; createdBy: string } | null>;
-  exchangeCode: (code: string) => Promise<{ refreshToken: string | null; accessToken: string; email: string | null }>;
+  /** Starts a sign-in for the caller only, with its PKCE verifier stored beside the state. */
+  createLinkState: (verifier: string) => Promise<string>;
+  consumeLinkState: (state: string) => Promise<{ target: string; createdBy: string; verifier: string | null } | null>;
+  exchangeCode: (code: string, verifier: string | null) => Promise<{ refreshToken: string | null; accessToken: string; email: string | null }>;
   saveConnection: (target: string, email: string, tokenEnc: string, connectedBy: string) => Promise<void>;
   syncProfile: (profileId: string) => Promise<{ created: number; updated: number; failed: number }>;
   listEvents: (profileId: string, from: string, to: string) => Promise<CalendarEvent[]>;
@@ -174,7 +197,7 @@ export async function handleRequest(request: Request, config: Config | null, gat
     if (!link) return back("expired");
     if (!code) return back("cancelled");
     try {
-      const tokens = await gateway.exchangeCode(code);
+      const tokens = await gateway.exchangeCode(code, link.verifier);
       if (!tokens.refreshToken || !tokens.email) return back("failed");
       await gateway.saveConnection(link.target, tokens.email, await gateway.encrypt(tokens.refreshToken), link.createdBy);
       await gateway.syncProfile(link.target).catch(() => undefined);
@@ -189,21 +212,29 @@ export async function handleRequest(request: Request, config: Config | null, gat
   let body: Record<string, unknown>;
   try { body = await request.json() as Record<string, unknown>; } catch { return json(400, { error: "Invalid request" }); }
 
+  // Each person connects their own Google account (2026-12-09): a sign-in is
+  // only ever started for the caller; any other person named is ignored.
   if (body.action === "link") {
-    const profileId = typeof body.profile_id === "string" && body.profile_id ? body.profile_id : null;
     try {
-      const state = await gateway.createLinkState(profileId);
-      return json(200, { url: consentUrl(config.clientId, config.redirectUri, state) });
-    } catch (error) {
-      return json(403, { error: error instanceof Error ? error.message : "Not allowed" });
+      const verifier = createCodeVerifier();
+      const state = await gateway.createLinkState(verifier);
+      return json(200, { url: consentUrl(config.clientId, config.redirectUri, state, await codeChallenge(verifier)) });
+    } catch {
+      return json(403, { error: "Google Calendar could not start the sign-in" });
     }
   }
 
   if (body.action === "sync") {
     let targets: string[];
     try {
-      const rows = await gateway.asUser("google_calendar_sync_targets") as Array<{ user_profile_id: string }> | null;
-      targets = (rows ?? []).map((row) => row.user_profile_id).slice(0, 10);
+      if (body.self_only === true) {
+        // "Sync now": the caller's own calendar, even with automatic sync switched off.
+        const status = await gateway.asUser("get_google_calendar_status") as Record<string, unknown> | null;
+        targets = status?.connected === true && typeof status.profile_id === "string" ? [status.profile_id] : [];
+      } else {
+        const rows = await gateway.asUser("google_calendar_sync_targets") as Array<{ user_profile_id: string }> | null;
+        targets = (rows ?? []).map((row) => row.user_profile_id).slice(0, 10);
+      }
     } catch { return json(403, { error: "Not allowed" }); }
     const results = { profiles: targets.length, created: 0, updated: 0, failed: 0 };
     for (const target of targets) {
@@ -229,4 +260,24 @@ export async function handleRequest(request: Request, config: Config | null, gat
   }
 
   return json(400, { error: "Unknown action" });
+}
+
+/**
+ * Google answers 429 (rate limit) and 5xx (busy) now and then; try again after
+ * 0.5 s, then 1 s, then 2 s (plus a little jitter). Other answers come back as
+ * they are. `sleep` is injectable for tests.
+ */
+export async function fetchWithBackoff(send: () => Promise<Response>, attempts = 4, sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<Response> {
+  let response = await send();
+  for (let attempt = 1; attempt < attempts && (response.status === 429 || response.status >= 500); attempt += 1) {
+    await sleep(500 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250));
+    response = await send();
+  }
+  return response;
+}
+
+/** Google refused the stored sign-in (revoked, expired or the account removed): the person must reconnect. */
+export function isRevokedGrant(status: number, body: unknown): boolean {
+  const error = body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
+  return (status === 400 || status === 401) && (error === "invalid_grant" || error === "unauthorized_client" || status === 401);
 }

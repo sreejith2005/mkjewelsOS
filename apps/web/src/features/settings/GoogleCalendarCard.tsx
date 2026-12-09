@@ -1,59 +1,60 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarCheck2, Copy, ExternalLink, Link2, Loader2, RefreshCw, Search, Unlink } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Link2, Loader2, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
 import { toast } from "sonner";
-import { matchesPersonSearch } from "@jewelos/core";
 import {
   createGoogleCalendarLink,
   disconnectGoogleCalendar,
   googleCalendarSetup,
-  loadGoogleCalendarPeople,
+  loadGoogleCalendarOverview,
   loadGoogleCalendarStatus,
-  syncGoogleCalendars,
-  type GoogleCalendarPerson,
+  setGoogleCalendarAutoSync,
+  syncMyGoogleCalendar,
+  type GoogleCalendarOverview,
   type GoogleCalendarSetup,
   type GoogleCalendarStatus,
 } from "@jewelos/data/calendar/google";
 import { Button } from "@/components/ui";
 import { Panel } from "@/features/analytics/components";
+import { cn } from "@/lib/utils";
 
 const RETURN_MESSAGES: Readonly<Record<string, readonly ["success" | "error", string]>> = {
   connected: ["success", "Google Calendar connected. Your tasks are being added to it."],
-  expired: ["error", "That Google Calendar link has expired or was already used. Start a new one."],
+  expired: ["error", "That Google sign-in took too long or was already used. Press Connect Google Calendar again."],
   cancelled: ["error", "Google sign-in was cancelled. Nothing was connected."],
-  failed: ["error", "Google Calendar could not be connected. Try again."],
+  failed: ["error", "Google Calendar could not be connected. Please try again."],
 };
 
+const UNAVAILABLE = "Google Calendar is temporarily unavailable. Please contact your administrator.";
+const EXPIRED = "Your Google Calendar connection has expired. Please reconnect your account.";
+
 function when(value: string | null) {
-  return value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  return value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "Not yet";
 }
 
 /**
- * Settings › Google Calendar (migration 0519, Edge Function google-calendar).
- * Everyone connects their own Google Calendar; a permission manager can also
- * start the sign-in for someone else (open it now or send them the link).
- * Tasks you delegate and tasks given to you are written to the calendar, and
- * its events show in Home's week.
+ * Settings › Google Calendar, one click per person (owner, 2026-12-09):
+ * press Connect, pick your Google account, allow calendar access, and you are
+ * back here connected. Tasks given to you and tasks you delegate go to your
+ * calendar automatically; your Google events show in Home's week. Nobody
+ * connects anyone else. Permission managers also see how many people are
+ * connected; the one-time Google setup is in docs/GOOGLE_CALENDAR.md.
  */
 export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthers: boolean }>) {
   const [status, setStatus] = useState<GoogleCalendarStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [people, setPeople] = useState<GoogleCalendarPerson[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
-  // Asked once per page load; until the server is set up the buttons stay off and the card says why.
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [overview, setOverview] = useState<GoogleCalendarOverview | null>(null);
+  // Asked once per page load; until the server is set up the buttons stay off.
   const [setup, setSetup] = useState<GoogleCalendarSetup | null>(null);
   useEffect(() => { let active = true; void googleCalendarSetup().then((value) => { if (active) setSetup(value); }); return () => { active = false; }; }, []);
-  const off = setup !== null && setup !== "ready";
+  const unavailable = setup !== null && setup !== "ready";
 
   const load = useCallback(async () => {
     setError(null);
-    try {
-      setStatus(await loadGoogleCalendarStatus());
-      if (canManageOthers) setPeople(await loadGoogleCalendarPeople());
-    } catch {
-      setError("Google Calendar status could not be loaded.");
-    }
+    try { setStatus(await loadGoogleCalendarStatus()); }
+    catch { setError("Your Google Calendar status could not be loaded. Refresh the page to try again."); }
+    if (canManageOthers) loadGoogleCalendarOverview().then(setOverview).catch(() => setOverview(null));
   }, [canManageOthers]);
   useEffect(() => { void load(); }, [load]);
 
@@ -72,91 +73,104 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
   const run = async (key: string, action: () => Promise<void>) => {
     setBusy(key);
     try { await action(); }
-    catch (caught) { toast.error(caught instanceof Error ? caught.message : "That did not work. Try again."); }
+    catch { toast.error(unavailable ? UNAVAILABLE : "That did not work. Please try again."); }
     finally { setBusy(null); }
   };
 
-  const connectSelf = () => run("self", async () => { window.location.assign(await createGoogleCalendarLink()); });
-  const disconnectSelf = () => run("self-off", async () => { await disconnectGoogleCalendar(); toast.success("Google Calendar disconnected."); await load(); });
-  const syncNow = () => run("sync", async () => { await syncGoogleCalendars(); toast.success("Google Calendar brought up to date."); await load(); });
-  const linkFor = (person: GoogleCalendarPerson) => run(`link-${person.id}`, async () => { setLink({ name: person.name, url: await createGoogleCalendarLink(person.id) }); });
-  const disconnectFor = (person: GoogleCalendarPerson) => run(`off-${person.id}`, async () => { await disconnectGoogleCalendar(person.id); toast.success(`Disconnected ${person.name}'s calendar.`); await load(); });
+  const connect = () => run("connect", async () => { window.location.assign(await createGoogleCalendarLink()); });
+  const disconnect = () => run("disconnect", async () => { await disconnectGoogleCalendar(); setConfirmDisconnect(false); toast.success("Google Calendar disconnected."); await load(); });
+  const syncNow = () => run("sync", async () => {
+    const result = await syncMyGoogleCalendar();
+    await load();
+    if (result.failed) toast.error("Some tasks could not be added to Google Calendar. It will try again.");
+    else toast.success("Google Calendar is up to date.");
+  });
+  const toggleAutoSync = (enabled: boolean) => run("auto", async () => {
+    await setGoogleCalendarAutoSync(enabled);
+    setStatus((current) => current ? { ...current, autoSync: enabled } : current);
+  });
 
-  const visible = useMemo(() => (people ?? []).filter((person) => matchesPersonSearch(query, [person.name, person.departmentName, person.branchName, person.googleEmail])), [people, query]);
-
+  const disabled = busy !== null || unavailable;
   return (
-    <Panel description="Tasks you delegate, and tasks given to you, are added to your Google Calendar, and your Google events show in Home's week." id="settings-google-calendar" title="Google Calendar">
-      {error ? <p className="text-sm text-task-overdue" role="alert">{error}</p> : status === null ? (
-        <p className="flex items-center gap-2 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading…</p>
-      ) : (
-        <div className="space-y-3">
-          {off ? (
-            <div className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
-              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-task-warning" />
-              <div className="min-w-0">
-                <p className="font-semibold">Google Calendar is not set up yet</p>
-                {canManageOthers
-                  ? <p className="mt-0.5 text-xs text-task-text-muted">A one-time setup by the owner is needed before anyone can connect: register MK Jewels OS with Google (about 15 minutes), then run the setup script. The steps are in docs/GOOGLE_CALENDAR.md. After that, each person only presses Connect Google Calendar and signs in with their Gmail.</p>
-                  : <p className="mt-0.5 text-xs text-task-text-muted">Your Super Admin is finishing the setup. Then you only press Connect Google Calendar and sign in with your Gmail.</p>}
-              </div>
-            </div>
-          ) : null}
-          {status.connected ? (
-            <div className="rounded-xl border border-success/30 bg-success/5 p-3 text-sm">
-              <p className="flex items-center gap-2 font-semibold"><CalendarCheck2 aria-hidden className="size-4 text-success" />Connected to {status.googleEmail}</p>
-              <p className="mt-1 text-xs text-task-text-muted">Since {when(status.connectedAt)}{status.connectedByName ? ` · set up by ${status.connectedByName}` : ""} · last updated {when(status.lastSyncedAt)}</p>
-              {status.lastError ? <p className="mt-1 text-xs text-task-overdue">{status.lastError}</p> : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button disabled={busy !== null || off} onClick={() => void syncNow()} variant="secondary"><RefreshCw />{busy === "sync" ? "Updating…" : "Update now"}</Button>
-                <Button disabled={busy !== null || off} onClick={() => void connectSelf()} variant="secondary"><Link2 />Use another Google account</Button>
-                <Button disabled={busy !== null || off} onClick={() => void disconnectSelf()} variant="secondary"><Unlink />Disconnect</Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-task-text-muted">Not connected. You sign in with Google once; JewelOS then adds your tasks to your calendar.</p>
-              <Button disabled={busy !== null || off} onClick={() => void connectSelf()}><Link2 />{busy === "self" ? "Opening Google…" : "Connect Google Calendar"}</Button>
-            </div>
-          )}
+    <Panel description="Connect your Google account to synchronize your tasks and calendar events." id="settings-google-calendar" title="Google Calendar">
+      <div className="space-y-4">
+        {unavailable ? (
+          <p className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+            <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-task-warning" />
+            <span>{canManageOthers ? "Google Calendar is not set up for MK Jewels yet. The owner does a one-time setup with Google (docs/GOOGLE_CALENDAR.md); after that everyone can connect." : UNAVAILABLE}</span>
+          </p>
+        ) : null}
 
-          {canManageOthers && people ? (
-            <div className="border-t border-task-border pt-3">
-              <p className="text-sm font-semibold">Connect for someone else</p>
-              <p className="mt-0.5 text-xs text-task-text-muted">Creates a Google sign-in link for that person, valid once for 24 hours. Open it now if you are signing in with their Google account, or copy it and send it to them.</p>
-              {link ? (
-                <div className="mt-2 rounded-xl border border-gold/30 bg-gold/5 p-3 text-sm">
-                  <p className="font-semibold">Link for {link.name}</p>
-                  <p className="mt-1 break-all text-xs text-task-text-muted">{link.url}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button onClick={() => void navigator.clipboard?.writeText(link.url).then(() => toast.success("Link copied.")).catch(() => toast.error("Copy failed; select the link instead."))} variant="secondary"><Copy />Copy link</Button>
-                    <Button onClick={() => window.open(link.url, "_blank", "noopener")} variant="secondary"><ExternalLink />Open now</Button>
-                    <Button onClick={() => setLink(null)} variant="ghost">Done</Button>
-                  </div>
-                </div>
-              ) : null}
-              <label className="relative mt-2 block sm:max-w-sm">
-                <span className="sr-only">Search people</span>
-                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
-                <input className="task-field min-h-10 w-full pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="Search name, department or Google account" type="search" value={query} />
-              </label>
-              <ul aria-label="People and their Google Calendar" className="mt-2 max-h-80 divide-y divide-task-border overflow-y-auto rounded-xl border border-task-border">
-                {visible.map((person) => (
-                  <li className="flex flex-wrap items-center gap-3 px-3 py-2.5" key={person.id}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{person.name}</span>
-                      <span className="block truncate text-xs text-task-text-muted">{person.connected ? `Connected: ${person.googleEmail}` : [person.departmentName, person.branchName].filter(Boolean).join(" · ") || "Not connected"}{person.lastError ? ` · ${person.lastError}` : ""}</span>
-                    </span>
-                    {person.connected
-                      ? <Button disabled={busy !== null || off} onClick={() => void disconnectFor(person)} variant="secondary"><Unlink />Disconnect</Button>
-                      : <Button disabled={busy !== null || off} onClick={() => void linkFor(person)} variant="secondary"><Link2 />{busy === `link-${person.id}` ? "Creating…" : "Connect for them"}</Button>}
-                  </li>
-                ))}
-                {!visible.length ? <li className="px-3 py-6 text-center text-sm text-task-text-muted">Nobody matches.</li> : null}
-              </ul>
+        {error ? <p className="text-sm text-task-overdue" role="alert">{error}</p> : status === null ? (
+          <p className="flex items-center gap-2 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading…</p>
+        ) : !status.connected ? (
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/10 text-gold-secondary"><CalendarDays className="size-5" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Not connected</p>
+              <p className="text-xs text-task-text-muted">Securely connect your Google account. You can disconnect it anytime.</p>
             </div>
-          ) : null}
-        </div>
-      )}
+            <Button className="w-full sm:w-auto" disabled={disabled} onClick={() => void connect()}><Link2 />{busy === "connect" ? "Opening Google…" : "Connect Google Calendar"}</Button>
+          </div>
+        ) : status.needsReconnect ? (
+          <div className="space-y-3 rounded-xl border border-task-overdue/30 bg-task-overdue/5 p-3" role="alert">
+            <p className="flex items-start gap-2 text-sm font-medium"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-task-overdue" />{EXPIRED}</p>
+            <p className="text-xs text-task-text-muted">Google Account: {status.googleEmail}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={disabled} onClick={() => void connect()}><Link2 />{busy === "connect" ? "Opening Google…" : "Reconnect"}</Button>
+              <Button disabled={busy !== null} onClick={() => void disconnect()} variant="secondary"><Unlink />Disconnect</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success"><CheckCircle2 aria-hidden className="size-3.5" />Connected</span>
+            </div>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+              <div className="min-w-0"><dt className="text-xs text-task-text-muted">Google Account</dt><dd className="truncate font-medium">{status.googleEmail}</dd></div>
+              <div><dt className="text-xs text-task-text-muted">Calendar Synchronization</dt><dd className={cn("font-medium", status.autoSync ? "text-success" : "text-task-text-muted")}>{status.autoSync ? "Active" : "Paused"}</dd></div>
+              <div><dt className="text-xs text-task-text-muted">Last Synced</dt><dd className="font-medium">{when(status.lastSyncedAt)}</dd></div>
+            </dl>
+            {status.lastError ? <p className="text-xs text-task-text-muted">The last sync had a problem; it will try again.</p> : null}
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-task-border p-3 text-sm">
+              <input checked={status.autoSync} className="mt-0.5 accent-gold" disabled={busy !== null} onChange={(event) => void toggleAutoSync(event.target.checked)} type="checkbox" />
+              <span><span className="block font-medium">Automatically synchronize my tasks with Google Calendar</span><span className="block text-xs text-task-text-muted">Tasks given to you and tasks you delegate are added, updated and removed for you.</span></span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={disabled} onClick={() => void syncNow()} variant="secondary"><RefreshCw className={busy === "sync" ? "animate-spin" : undefined} />{busy === "sync" ? "Syncing…" : "Sync Now"}</Button>
+              {confirmDisconnect ? (
+                <span className="inline-flex flex-wrap items-center gap-2 text-sm">
+                  Disconnect this Google account?
+                  <Button disabled={busy !== null} onClick={() => void disconnect()} variant="danger">Yes, disconnect</Button>
+                  <Button onClick={() => setConfirmDisconnect(false)} variant="ghost">Keep connected</Button>
+                </span>
+              ) : <Button disabled={busy !== null} onClick={() => setConfirmDisconnect(true)} variant="secondary"><Unlink />Disconnect</Button>}
+            </div>
+          </div>
+        )}
+
+        {canManageOthers && overview ? (
+          <section aria-label="Google Calendar Integration" className="border-t border-task-border pt-4">
+            <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck aria-hidden className="size-4 text-gold-secondary" />Google Calendar Integration</p>
+            <p className="mt-0.5 text-xs text-task-text-muted">{unavailable ? "Not set up yet" : "Set up"} · each person connects their own account.</p>
+            <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Figure label="Connected" value={`${overview.connected} of ${overview.activePeople}`} />
+              <Figure label="Not connected" value={String(overview.notConnected)} />
+              <Figure danger={overview.needsReconnect + overview.failing > 0} label="Need attention" value={String(overview.needsReconnect + overview.failing)} />
+              <Figure label="Last successful sync" value={when(overview.lastSyncedAt)} />
+            </dl>
+          </section>
+        ) : null}
+      </div>
     </Panel>
+  );
+}
+
+function Figure({ danger = false, label, value }: Readonly<{ danger?: boolean; label: string; value: string }>) {
+  return (
+    <div className="rounded-xl border border-task-border px-3 py-2">
+      <dt className="text-xs text-task-text-muted">{label}</dt>
+      <dd className={cn("text-sm font-semibold tabular-nums", danger && "text-task-overdue")}>{value}</dd>
+    </div>
   );
 }

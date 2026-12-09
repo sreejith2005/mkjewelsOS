@@ -2,22 +2,18 @@ import { getSupabase } from "@jewelos/api-client/client";
 
 export type GoogleCalendarStatus = Readonly<{
   connected: boolean;
+  /** Google refused the stored sign-in (revoked or expired): the person reconnects (migration 0524). */
+  needsReconnect: boolean;
+  /** "Automatically add my tasks to Google Calendar". */
+  autoSync: boolean;
   googleEmail: string | null;
   connectedAt: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
   connectedByName: string | null;
 }>;
-export type GoogleCalendarPerson = Readonly<{
-  id: string;
-  name: string;
-  departmentName: string | null;
-  branchName: string | null;
-  connected: boolean;
-  googleEmail: string | null;
-  connectedAt: string | null;
-  lastError: string | null;
-}>;
+/** Permission managers: how the integration is doing, counts only (migration 0524). */
+export type GoogleCalendarOverview = Readonly<{ activePeople: number; connected: number; notConnected: number; needsReconnect: number; failing: number; lastSyncedAt: string | null }>;
 export type GoogleCalendarEvent = Readonly<{ id: string; title: string; start: string; end: string; allDay: boolean; link: string | null }>;
 
 const text = (value: unknown) => typeof value === "string" ? value : null;
@@ -31,6 +27,8 @@ export async function loadGoogleCalendarStatus(signal?: AbortSignal): Promise<Go
   const row = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
   return {
     connected: row.connected === true,
+    needsReconnect: row.status === "needs_reconnect",
+    autoSync: row.auto_sync !== false,
     googleEmail: text(row.google_email),
     connectedAt: text(row.connected_at),
     lastSyncedAt: text(row.last_synced_at),
@@ -39,22 +37,20 @@ export async function loadGoogleCalendarStatus(signal?: AbortSignal): Promise<Go
   };
 }
 
-/** Everyone's connection status; permission managers only. */
-export async function loadGoogleCalendarPeople(signal?: AbortSignal): Promise<GoogleCalendarPerson[]> {
-  let request = getSupabase().rpc("get_google_calendar_people");
+export async function loadGoogleCalendarOverview(signal?: AbortSignal): Promise<GoogleCalendarOverview> {
+  let request = getSupabase().rpc("get_google_calendar_overview");
   if (signal) request = request.abortSignal(signal);
   const { data, error } = await request;
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    id: row.user_profile_id,
-    name: row.employee_name,
-    departmentName: row.department_name ?? null,
-    branchName: row.branch_name ?? null,
-    connected: row.connected === true,
-    googleEmail: row.google_email ?? null,
-    connectedAt: row.connected_at ?? null,
-    lastError: row.last_error ?? null,
-  }));
+  const row = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  const count = (key: string) => typeof row[key] === "number" ? row[key] as number : 0;
+  return { activePeople: count("active_people"), connected: count("connected"), notConnected: count("not_connected"), needsReconnect: count("needs_reconnect"), failing: count("failing"), lastSyncedAt: text(row.last_synced_at) };
+}
+
+/** Turns "Automatically add my tasks to Google Calendar" on or off for the signed-in person. */
+export async function setGoogleCalendarAutoSync(enabled: boolean): Promise<void> {
+  const { error } = await getSupabase().rpc("set_google_calendar_auto_sync", { p_enabled: enabled });
+  if (error) throw error;
 }
 
 /** Shown when the google-calendar Edge Function cannot be reached at all (not deployed, or blocked). */
@@ -118,18 +114,18 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 /**
- * The Google sign-in link for a person: yourself, or (permission managers)
- * someone else. Whoever opens it and signs in with Google connects that Google
- * account's calendar to the person. Valid once, for 24 hours.
+ * The Google sign-in for the signed-in person (each person connects their own
+ * account, 2026-12-09). The browser goes to Google, the person picks their
+ * account and allows calendar access, and Google sends them back to Settings.
  */
-export async function createGoogleCalendarLink(profileId?: string | null): Promise<string> {
-  const result = await invoke<{ url?: unknown }>({ action: "link", ...(profileId ? { profile_id: profileId } : {}) });
+export async function createGoogleCalendarLink(): Promise<string> {
+  const result = await invoke<{ url?: unknown }>({ action: "link" });
   if (typeof result.url !== "string") throw new Error("Google Calendar could not start the sign-in");
   return result.url;
 }
 
-export async function disconnectGoogleCalendar(profileId?: string | null): Promise<void> {
-  const { error } = await getSupabase().rpc("disconnect_google_calendar", profileId ? { p_profile: profileId } : {});
+export async function disconnectGoogleCalendar(): Promise<void> {
+  const { error } = await getSupabase().rpc("disconnect_google_calendar", {});
   if (error) throw error;
 }
 
@@ -139,6 +135,13 @@ export async function disconnectGoogleCalendar(profileId?: string | null): Promi
  */
 export async function syncGoogleCalendars(): Promise<void> {
   await invoke({ action: "sync" });
+}
+
+/** "Sync now": the signed-in person's own calendar, even with automatic sync off. */
+export async function syncMyGoogleCalendar(): Promise<Readonly<{ created: number; updated: number; failed: number }>> {
+  const result = await invoke<{ created?: unknown; updated?: unknown; failed?: unknown }>({ action: "sync", self_only: true });
+  const n = (value: unknown) => typeof value === "number" ? value : 0;
+  return { created: n(result.created), updated: n(result.updated), failed: n(result.failed) };
 }
 
 export async function loadGoogleCalendarEvents(from: string, to: string): Promise<{ connected: boolean; events: GoogleCalendarEvent[] }> {
