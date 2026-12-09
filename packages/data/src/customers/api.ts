@@ -1,3 +1,4 @@
+import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
@@ -63,9 +64,9 @@ export type CustomerProfile = Readonly<{
 export const CUSTOMER_LIST_PAGE_SIZE = 50;
 
 export async function loadCustomerList(filters: CustomerListFilters, page: number): Promise<CustomerListPage> {
-  const { data, error } = await db().rpc("customer_list", {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_list", {
     p_filters: customerListFilterPayload(filters), p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE,
-  });
+  }));
   if (error) throw error;
   // The RPC returns one JSON document whose shape is fixed by migration 0408.
   return data as unknown as CustomerListPage;
@@ -73,7 +74,7 @@ export async function loadCustomerList(filters: CustomerListFilters, page: numbe
 
 /** Counts for the list's filters, for the chosen franchise ("" = own, "all", or an id; migration 0433). */
 export async function loadCustomerListFilters(franchise = ""): Promise<CustomerListFilterOptions> {
-  const { data, error } = await db().rpc("customer_list_filters", { p_franchise: franchise || null });
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_list_filters", { p_franchise: franchise || null }));
   if (error) throw error;
   // Shape fixed by migration 0408.
   return data as unknown as CustomerListFilterOptions;
@@ -89,7 +90,7 @@ export async function loadCustomerProfile(clientId: string): Promise<CustomerPro
 export const CUSTOMER_TIMELINE_PAGE_SIZE = 50;
 
 export async function loadCustomerTimelinePage(clientId: string, kind: CustomerTimelineFilter = "all", offset = 0): Promise<CustomerTimelinePage> {
-  const { data, error } = await db().rpc("customer_get_timeline_v2", { p_client_id: clientId, p_kind: kind, p_offset: offset, p_limit: CUSTOMER_TIMELINE_PAGE_SIZE });
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_get_timeline_v2", { p_client_id: clientId, p_kind: kind, p_offset: offset, p_limit: CUSTOMER_TIMELINE_PAGE_SIZE }));
   if (error) throw error;
   // Shape fixed by migration 0508.
   return data as unknown as CustomerTimelinePage;
@@ -176,7 +177,7 @@ export type CustomerInteractionPage = Readonly<{
 }>;
 
 export async function loadCustomerClientPage(clientCode: string): Promise<CustomerClientPage> {
-  const { data, error } = await db().rpc("customer_get_client_page", { p_client_code: clientCode });
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_get_client_page", { p_client_code: clientCode }));
   if (error) throw error;
   // Shape fixed by migration 0413.
   return data as unknown as CustomerClientPage;
@@ -264,7 +265,7 @@ export type CustomerTablePage = Readonly<{
 }>;
 
 export async function loadCustomerTableFields(): Promise<CustomerTableField[]> {
-  const { data, error } = await db().rpc("customer_table_fields", {});
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_table_fields", {}));
   if (error) throw error;
   // Shape fixed by migration 0454.
   return (data ?? []) as unknown as CustomerTableField[];
@@ -272,7 +273,7 @@ export async function loadCustomerTableFields(): Promise<CustomerTableField[]> {
 
 export async function loadCustomerTable(state: CustomerTableState, page: number): Promise<CustomerTablePage> {
   // The server checks every field and operator of the request again.
-  const { data, error } = await db().rpc("customer_table", { p_request: customerTableRequest(state, page) });
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_table", { p_request: customerTableRequest(state, page) }));
   if (error) throw error;
   return data as unknown as CustomerTablePage;
 }
@@ -345,7 +346,7 @@ export async function loadCustomerExportHistory(limit = 20): Promise<CustomerExp
  */
 export type CustomerTableValue = { value: string; count: number; code?: string | null; written?: boolean; parent?: string | null };
 export async function loadCustomerTableValues(field: string, query = "", franchise = ""): Promise<CustomerTableValue[]> {
-  const { data, error } = await db().rpc("customer_table_values", { p_field: field, p_q: query || null, p_franchise: franchise || null });
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_table_values", { p_field: field, p_q: query || null, p_franchise: franchise || null }));
   if (error) throw error;
   return (data ?? []) as unknown as CustomerTableValue[];
 }

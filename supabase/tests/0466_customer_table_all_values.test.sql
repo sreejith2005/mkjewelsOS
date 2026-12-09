@@ -36,8 +36,12 @@ create function pg_temp.answer(p_label text, p_field text, p_value text, p_at ti
   select customer.set_field_value((select id from fx where label = p_label), p_field, p_value, 'walkin', p_at) $$;
 create function pg_temp.names(p jsonb) returns text language sql as $$
   select string_agg(x -> 'values' ->> 'name', ', ' order by x -> 'values' ->> 'name') from jsonb_array_elements(public.customer_table(p) -> 'rows') x $$;
-create function pg_temp.values(p_field text, p_q text default null) returns jsonb language sql as $$
-  select public.customer_table_values(p_field, p_q, 'all') $$;
+-- 0520: the lists are counted in the background; each check counts its list first.
+create function pg_temp.values(p_field text, p_q text default null) returns jsonb language plpgsql as $$
+begin
+  perform customer.refresh_table_values(public.current_tenant_id(), p_field);
+  return public.customer_table_values(p_field, p_q, 'all');
+end $$;
 
 select pg_temp.client('engineer', '9820066001');
 select pg_temp.answer('engineer', 'occupation', 'Engineer');
