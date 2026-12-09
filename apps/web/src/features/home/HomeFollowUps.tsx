@@ -33,15 +33,15 @@ export function useDelegatedWork(profileId: string | undefined, refreshSignal: n
 }
 
 /** What you gave other people: open work first (overdue in red), then what they finished this week. */
-export function HomeDelegatedSection({ onNavigate, timezone, work }: Readonly<{ onNavigate: (path: string) => void; timezone: string; work: DelegatedWork }>) {
+export function HomeDelegatedSection({ inTabs = false, onNavigate, timezone, work }: Readonly<{ inTabs?: boolean; onNavigate: (path: string) => void; timezone: string; work: DelegatedWork }>) {
   if (!work.rows.length) return null;
   const open = work.rows.filter((row) => !row.completed_at);
   const done = work.rows.filter((row) => row.completed_at);
   return (
-    <section aria-labelledby="home-delegated-heading" className="ds-card p-4 shadow-card sm:p-5">
+    <section aria-labelledby="home-delegated-heading" className={inTabs ? "" : "ds-card p-4 shadow-card sm:p-5"}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-lg font-semibold" id="home-delegated-heading"><Send aria-hidden className="size-4 text-gold-secondary" />Delegated by you</h2>
+          <h2 className={inTabs ? "sr-only" : "flex items-center gap-2 text-lg font-semibold"} id="home-delegated-heading"><Send aria-hidden className="size-4 text-gold-secondary" />Delegated by you</h2>
           <p className="mt-0.5 text-sm text-task-text-muted">
             {work.open} open{work.overdue ? <> · <span className="font-semibold text-task-overdue">{work.overdue} overdue</span></> : null} · {work.completed_recent} done in the last {work.completed_days} days{work.completed_late ? ` (${work.completed_late} late)` : ""}
           </p>
@@ -108,7 +108,7 @@ export function useSupervisedFollowUps(profileId: string | undefined, refreshSig
   return state && state.actor === profileId ? state.page : null;
 }
 
-export function HomeFollowUpsSection({ onNavigate, page, timezone }: Readonly<{ onNavigate: (path: string) => void; page: SupervisedWorkPage; timezone: string }>) {
+export function HomeFollowUpsSection({ inTabs = false, onNavigate, page, timezone }: Readonly<{ inTabs?: boolean; onNavigate: (path: string) => void; page: SupervisedWorkPage; timezone: string }>) {
   if (!page.isCoordinator || page.counts.open === 0) return null;
   const tiles: Array<{ label: string; value: number; danger?: boolean }> = [
     { label: "Overdue", value: page.counts.overdue, danger: page.counts.overdue > 0 },
@@ -117,10 +117,10 @@ export function HomeFollowUpsSection({ onNavigate, page, timezone }: Readonly<{ 
     { label: "Not followed up", value: page.counts.needs_follow_up },
   ];
   return (
-    <section aria-labelledby="home-follow-ups-heading" className="ds-card p-4 shadow-card sm:p-5">
+    <section aria-labelledby="home-follow-ups-heading" className={inTabs ? "" : "ds-card p-4 shadow-card sm:p-5"}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-lg font-semibold" id="home-follow-ups-heading"><ShieldCheck aria-hidden className="size-4 text-gold-secondary" />Follow-ups for you</h2>
+          <h2 className={inTabs ? "sr-only" : "flex items-center gap-2 text-lg font-semibold"} id="home-follow-ups-heading"><ShieldCheck aria-hidden className="size-4 text-gold-secondary" />Follow-ups for you</h2>
           <p className="mt-0.5 text-sm text-task-text-muted">Work you supervise as Process Coordinator: {page.counts.open} open.</p>
         </div>
         <button className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={() => onNavigate(SUPERVISING_PATH)} type="button">
@@ -159,5 +159,48 @@ function FollowUpRow({ onNavigate, row, timezone }: Readonly<{ onNavigate: (path
         <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" />
       </a>
     </li>
+  );
+}
+
+export type HomeFollowTab = "delegated" | "follow_ups";
+
+/**
+ * "Delegated by you" and "Follow-ups for you" in one Home card (owner,
+ * 2026-12-09: no repeated report boxes). A person with only one of them sees
+ * that one as before; with both, two tabs switch between them.
+ */
+export function HomeFollowCard({ delegated, followUps, onNavigate, onTab, tab, timezone }: Readonly<{
+  delegated: DelegatedWork | null;
+  followUps: SupervisedWorkPage | null;
+  onNavigate: (path: string) => void;
+  onTab: (tab: HomeFollowTab) => void;
+  tab: HomeFollowTab;
+  timezone: string;
+}>) {
+  const hasDelegated = Boolean(delegated?.rows.length);
+  const hasFollowUps = Boolean(followUps?.isCoordinator && followUps.counts.open > 0);
+  if (!hasDelegated && !hasFollowUps) return null;
+  if (!hasFollowUps && delegated) return <HomeDelegatedSection onNavigate={onNavigate} timezone={timezone} work={delegated} />;
+  if (!hasDelegated && followUps) return <HomeFollowUpsSection onNavigate={onNavigate} page={followUps} timezone={timezone} />;
+  const tabs: ReadonlyArray<readonly [HomeFollowTab, string, number, boolean]> = [
+    ["delegated", "Delegated by you", delegated?.open ?? 0, Boolean(delegated?.overdue)],
+    ["follow_ups", "Follow-ups for you", followUps?.counts.open ?? 0, Boolean(followUps?.counts.overdue)],
+  ];
+  return (
+    <section aria-label="Delegated and follow-ups" className="ds-card p-4 shadow-card sm:p-5" id="home-follow-card">
+      <div aria-label="Delegated and follow-ups" className="mb-4 flex gap-1 overflow-x-auto border-b border-task-border" role="tablist">
+        {tabs.map(([id, label, count, danger]) => (
+          <button aria-selected={tab === id} className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-base transition-colors", tab === id ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => onTab(id)} role="tab" type="button">
+            {id === "delegated" ? <Send aria-hidden className="size-4 text-gold-secondary" /> : <ShieldCheck aria-hidden className="size-4 text-gold-secondary" />}
+            {label}
+            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", danger ? "bg-task-overdue/10 text-task-overdue" : "bg-task-muted")}>{count}</span>
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">
+        {tab === "delegated" && delegated ? <HomeDelegatedSection inTabs onNavigate={onNavigate} timezone={timezone} work={delegated} /> : null}
+        {tab === "follow_ups" && followUps ? <HomeFollowUpsSection inTabs onNavigate={onNavigate} page={followUps} timezone={timezone} /> : null}
+      </div>
+    </section>
   );
 }

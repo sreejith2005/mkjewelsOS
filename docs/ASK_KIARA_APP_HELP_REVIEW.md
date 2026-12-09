@@ -366,3 +366,16 @@ No new Kiara read tool: task assignees are already visible through the existing 
 
 - [ ] Task assignment. Every active task author can assign to eligible company users regardless of hierarchy. For directors, **Users** shows all departments in their store. The pin icon beside a user saves one personal pin across devices and moves that user to the top. The same icon removes the pin. Other task authors start in their department and can use **Someone outside my department** and **My department**. **Someone at another store** uses **Location**, **Store**, and **Search employees**. Kiara can explain the controls from app help.
 - [ ] **In Loop** replaces separate verifier selection. Manual tasks can have several reviewers; schedules have one In Loop person. On completed work open **View details**, then **Approve completed work**, or enter **Review note** and **Return for rework**. In Loop cannot perform doer actions or upload evidence. Prior review history remains. No new Kiara read tool is needed; existing Tasks tools expose the same work.
+
+## 2026-12-09 Home order, person report, floating Kiara, Task Control actions (0521)
+
+- [ ] **Home > Customise** is titled **Show and order Home**: tick to show or hide a section, and **Move ... up** / **Move ... down** to reorder it. Saved for the person on every device (migration 0521); Super Admins choose **Home of** to set someone else's.
+- [ ] **Delegated by you** and **Follow-ups for you** are one Home card; with both, two tabs switch between them. The Customise entry is **Delegated and follow-ups**.
+- [ ] The dark Home card has **My day** and **My team** (leaders only). Super Admins and Admins start on **My team**; everyone else on **My day** with their own figures.
+- [ ] **Quick delegation**: pressing a person's name opens their full report (Overall, Today, This week, This month; Total tasks, Done, Not done, Overdue, Delayed, Done %, Delay %, Not done %; tabs **Not done**, **Overdue**, **Delayed**, **Completed**). Task Control **Overview** and **People** names open the same report, with **Show their tasks in Task Control**.
+- [ ] **Reports > Employee performance (All employees)**: **Who is on time, who is delayed** now holds People on track, People with delays, Penalty points and the one employee table; the separate **Employee task performance** panel is gone.
+- [ ] **Ask Kiara** left the menu: a gold chat button in the bottom-right corner of every page opens the chat (full screen on a phone) with **Chats**, **New chat**, **Open full Kiara** and **Close Kiara**. /ask-kiara keeps the full page and **Kiara tools**.
+- [ ] **Task Control > Tasks**: the bulk bar shows the selection count, **Select this page**, **Clear selection**, **Reassign selected** and **Delete selected**; **Reassign all open work** and **Delete all matching** moved into **All matching**. Tab descriptions are in plain words.
+- [ ] **Users** is shown in capital letters; emails keep their case.
+
+No new Kiara read tool: the person report reads the existing Employee performance RPCs as the asker, and Kiara already answers from those numbers.

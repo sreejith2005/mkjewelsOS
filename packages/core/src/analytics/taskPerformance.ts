@@ -559,3 +559,31 @@ export function selectorCount(row: PerformanceCounts, selector: PerformanceRecor
     default: return undefined;
   }
 }
+
+/** A person's report ranges (Home and Task Control person sheets, 2026-12-09). */
+export type PersonReportRange = "overall" | "today" | "week" | "month";
+export const PERSON_REPORT_RANGES: readonly Readonly<{ id: PersonReportRange; label: string }>[] = [
+  { id: "overall", label: "Overall" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+];
+
+/**
+ * The performance filter behind a person's report. "Overall" is the widest
+ * window the server accepts (366 days): the last 300 days plus the next 65, so
+ * work due later is counted too. Week and month cover the whole calendar week
+ * (Monday-Sunday) and month, again so upcoming work shows.
+ */
+export function personReportFilter(personId: string, self: boolean, range: PersonReportRange, today: string = performanceToday()): PerformanceFilter {
+  const window = range === "overall" ? { from: addDays(today, -300), to: addDays(today, 65) }
+    : range === "today" ? { from: today, to: today }
+    : performancePeriodRange(range, undefined, today);
+  return {
+    scope: self ? "me" : "team",
+    period: "custom",
+    ...window,
+    ...(self ? {} : { user_profile_id: personId }),
+    kind: "all",
+  };
+}

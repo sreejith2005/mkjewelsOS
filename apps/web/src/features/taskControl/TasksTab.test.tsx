@@ -34,7 +34,8 @@ it("selects a page without losing tasks selected on another page", () => {
   expect(selection.onChange).toHaveBeenCalledWith(["earlier-page", "employee-task"]);
   fireEvent.click(screen.getByRole("button", { name: "Delete selected" }));
   expect(remove).toHaveBeenCalledWith(["earlier-page"]);
-  fireEvent.click(screen.getByRole("button", { name: "Delete all matching" }));
+  fireEvent.click(screen.getByRole("button", { name: "All matching" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete all matching/ }));
   expect(remove).toHaveBeenLastCalledWith(null);
 });
 it("selects individual task identities and disables empty selected deletion", () => {
@@ -47,7 +48,8 @@ it("selects individual task identities and disables empty selected deletion", ()
 it("offers Delete All when only unmaterialized schedules may remain", () => {
   const remove = vi.fn();
   render(<TasksTab {...props} evidence={{ ...evidence, tasks: [], tasks_total: 0 }} selection={{ ids: [], onChange: vi.fn() }} onBulkDelete={remove} />);
-  fireEvent.click(screen.getByRole("button", { name: "Delete all matching" }));
+  fireEvent.click(screen.getByRole("button", { name: "All matching" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete all matching/ }));
   expect(remove).toHaveBeenCalledWith(null);
 });
 it("labels every kind of work and keeps FMS rows out of task management and evidence", () => {
@@ -121,5 +123,5 @@ it("offers an Anytime duties chip that shows the duties instead of dated tasks",
   expect(screen.getByRole("button", { name: "Anytime duties · 3" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: "All tasks" }).getAttribute("aria-pressed")).toBe("false");
   expect(screen.queryByText("Wrong task")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Delete all matching" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "All matching" })).toBeNull();
 });

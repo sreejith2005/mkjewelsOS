@@ -45,6 +45,7 @@ import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
 import { useKiaraEscalationBadge } from "@/features/assistant/useKiaraEscalationBadge";
 import { DailyChecklistGate } from "@/features/daily-checklists/DailyChecklistGate";
 import { GlobalVoiceTaskButton } from "@/features/tasks/GlobalVoiceTaskButton";
+import { KiaraWidget } from "@/features/assistant/KiaraWidget";
 import { ThemeProvider, useTheme } from "@/theme/ThemeContext";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { SectionMaintenanceNotice } from "@/components/SectionMaintenanceNotice";
@@ -311,19 +312,23 @@ function AppShell() {
   const menu = useMemo(() => effectiveAccess ? getAccessibleMenu(effectiveAccess, sectionControls) : [], [effectiveAccess, sectionControls]);
   // Dashboard is part of Home since 2026-12-09: its menu item goes when Home is open to the person.
   const homeIncludesDashboard = menu.some((item) => item.id === "home");
-  const nav = useMemo(() => menu.filter((item) => !(homeIncludesDashboard && item.id === "dashboard")).map((item) => ({
+  // Ask Kiara is the chat in the bottom-right corner of every page since
+  // 2026-12-09, so it leaves the menu; /ask-kiara stays for chats and Kiara tools.
+  const kiaraFloating = menu.some((item) => item.id === "ask_kiara");
+  const inMenu = useCallback((id: PageId) => !(homeIncludesDashboard && id === "dashboard") && !(kiaraFloating && id === "ask_kiara"), [homeIncludesDashboard, kiaraFloating]);
+  const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).map((item) => ({
     ...item,
     Icon: PAGE_ICONS[item.id],
     label: item.label,
-  })), [menu, homeIncludesDashboard]);
+  })), [menu, inMenu]);
   const launcherItems = useMemo<MobileNavigationDrawerItem[]>(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
     // description; keep only the ones this user can open.
     return getLauncherMenuForRole("super_admin")
-      .filter((item) => accessible.has(item.id) && !(homeIncludesDashboard && item.id === "dashboard"))
+      .filter((item) => accessible.has(item.id) && inMenu(item.id))
       .map((item) => ({ ...item, Icon: PAGE_ICONS[item.id] }));
-  }, [menu, homeIncludesDashboard]);
+  }, [menu, inMenu]);
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
@@ -369,6 +374,8 @@ function AppShell() {
   const canQuickDelegate = (access ? hasPermission(access, "tasks.quick_delegation") : false)
     && resolvePageAccess(effectiveAccess, sectionControls, "checklist_tasks") === "allowed";
   const canVoiceDelegate = access ? hasPermission(access, "tasks.voice_assign") : false;
+  // The Kiara chat button stays off Kiara's own page and Store Intelligence (its record button sits there).
+  const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
@@ -379,7 +386,7 @@ function AppShell() {
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
       : currentPage === "checklist_tasks" ? path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
-      : currentPage === "task_templates" ? <TaskTemplatesPage />
+      : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
       : currentPage === "availability" ? <AvailabilityPage />
           : currentPage === "forms_library" ? <FormsPage />
               : currentPage === "fms_builder" ? <FMSBuilderPage />
@@ -417,7 +424,8 @@ function AppShell() {
       <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
-    {canUseGlobalVoice ? <GlobalVoiceTaskButton profile={profile} raised={currentPage === "checklist_tasks"} /> : null}
+    {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={currentPage === "checklist_tasks"} /> : null}
+    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((currentPage === "checklist_tasks" ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>

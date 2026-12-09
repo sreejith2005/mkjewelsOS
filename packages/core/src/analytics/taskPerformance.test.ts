@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatTaskPerformanceScore } from "../taskControlView.ts";
 import {
+  personReportFilter,
   completionSegments,
   decodePerformanceSearch,
   encodePerformanceSearch,
@@ -167,5 +168,20 @@ describe("EM report rates", () => {
     const a = { assigned: 1, on_time: 1, late: 0, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 };
     const b = { assigned: 9, on_time: 0, late: 9, completed_untimed: 0, pending: 0, in_progress: 0, overdue: 0 };
     expect(emRates(sumPerformance([a, b])).onTimePct).toBe(10); // not (100 + 0) / 2
+  });
+});
+
+describe("personReportFilter", () => {
+  it("covers 366 days for Overall, including work due later", () => {
+    const filter = personReportFilter("p1", false, "overall", "2026-12-09");
+    expect(filter).toMatchObject({ scope: "team", period: "custom", from: "2026-02-12", to: "2027-02-12", user_profile_id: "p1", kind: "all" });
+    expect((Date.parse(filter.to) - Date.parse(filter.from)) / 86_400_000).toBe(365);
+  });
+  it("uses the whole week and month, and the caller's own scope for themselves", () => {
+    expect(personReportFilter("p1", false, "week", "2026-12-09")).toMatchObject({ from: "2026-12-07", to: "2026-12-13" });
+    expect(personReportFilter("p1", false, "month", "2026-12-09")).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
+    const own = personReportFilter("me", true, "today", "2026-12-09");
+    expect(own).toMatchObject({ scope: "me", from: "2026-12-09", to: "2026-12-09" });
+    expect(own.user_profile_id).toBeUndefined();
   });
 });

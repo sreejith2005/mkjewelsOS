@@ -58,11 +58,11 @@ export const TASK_CONTROL_TAB_LABELS: ReadonlyArray<readonly [TaskControlTabId, 
 ];
 
 export const TASK_CONTROL_TAB_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  overview: "Who is behind, what is overdue, and which evidence is still missing.",
-  people: "Assigned, completed, remaining and overdue work for every person in scope.",
-  tasks: "Every piece of work assigned in scope — one-time, recurring, FMS and CRM — each labelled with its type.",
-  review: "Recurring work to verify, rejected work, coverage, follow-ups and recurring performance.",
-  templates: "Recurring rules, schedules and source-linked task templates.",
+  overview: "Today at a glance: who is behind, what is overdue, and proof still missing. Click a name for their full report.",
+  people: "Everyone's work in one list. Click a name to see their tasks, delays and scores.",
+  tasks: "Every task in one list. Tick tasks to reassign or delete them; \"All matching\" acts on everything the filters show.",
+  review: "Check recurring work, rejected work and follow-ups.",
+  templates: "Repeating tasks: what repeats, how often and for whom.",
 };
 
 /** Task Control opens at all only for a leader. */
