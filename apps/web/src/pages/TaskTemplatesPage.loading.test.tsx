@@ -20,6 +20,8 @@ it("coalesces template searches without reloading authoring references", async (
   mocks.directory.mockResolvedValue({ templates: [] });
   await act(async () => { render(<TaskTemplatesPage />); });
   expect(mocks.directory).toHaveBeenCalledTimes(1);
+  // Filters sit behind the Filters button.
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   fireEvent.change(screen.getByLabelText("Test search"), { target: { value: "g" } });
   fireEvent.change(screen.getByLabelText("Test search"), { target: { value: "gold" } });
   await act(() => vi.advanceTimersByTimeAsync(249));

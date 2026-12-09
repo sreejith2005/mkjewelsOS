@@ -12421,6 +12421,19 @@ export type Database = {
         Returns: Json
       }
       get_section_availability: { Args: never; Returns: Json }
+      get_quick_delegation_access: {
+        Args: never
+        Returns: {
+          branch_name: string | null
+          department_name: string | null
+          designation: string | null
+          employee_code: string | null
+          employee_name: string
+          enabled: boolean
+          user_profile_id: string
+          user_role: string
+        }[]
+      }
       get_my_delegated_work: {
         Args: { p_completed_days?: number; p_limit?: number }
         Returns: Json
@@ -13457,6 +13470,10 @@ export type Database = {
           p_section_availability: Json
         }
         Returns: Json
+      }
+      save_quick_delegation_access: {
+        Args: { p_enabled: boolean; p_profile_id: string }
+        Returns: undefined
       }
       save_task_penalty_settings: {
         Args: { p_points_per_late_task: number; p_points_per_overdue_task: number }

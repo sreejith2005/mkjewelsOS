@@ -3,6 +3,7 @@ import {
   AlertTriangle, Clock3, Hourglass, PackageCheck, PackageOpen, Repeat2, RefreshCw, RotateCcw, Sparkles, Store, TrendingUp,
   UserCheck, UserPlus, Users, Hammer, X, type LucideIcon,
 } from "lucide-react";
+import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 import { CRM_DASHBOARD_PERIOD_LABELS, NOT_BOUGHT_AGE_BUCKETS, type CrmDashboardPeriod } from "@jewelos/core/crmWorkspace";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -98,51 +99,53 @@ export function CrmDashboardView({ navigate }: { navigate: (to: string) => void 
         <Button className="min-h-10" disabled={read.loading} onClick={read.reload} variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
       </header>
 
-      {/* Filters: applied as they change, each active one a removable chip. */}
-      <section aria-label="Filters" className="space-y-3 ds-card p-3 sm:p-4">
-        <div aria-label="Period" className="scroll-x no-scrollbar -mx-1 flex gap-1 px-1" role="group">
-          {QUICK_PERIODS.map((value) => (
-            <button aria-pressed={period === value} className={cn(
-              "min-h-9 shrink-0 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
-              period === value ? "border-transparent bg-task-text text-task-bg" : "border-task-border text-task-text-muted hover:border-gold/50 hover:text-task-text",
-            )} key={value} onClick={() => setPeriod(value)} type="button">{CRM_DASHBOARD_PERIOD_LABELS[value]}</button>
-          ))}
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {period === "custom" ? (
-            <div className="grid grid-cols-2 gap-2 sm:col-span-3">
-              <label className="block"><span className="label">From</span><input className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
-              <label className="block"><span className="label">To</span><input className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
-            </div>
-          ) : null}
-          <select aria-label="Store" className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
-            <option value="">All stores</option>
-            {(data?.options.branches ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <select aria-label="CRM" className="field" onChange={(event) => { setCrm(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={crm}>
-            <option value="">Every CRM</option>
-            {keyOptions(data?.crms, crm, names)}
-          </select>
-          <select aria-label="Salesperson" className="field" onChange={(event) => { setSalesperson(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={salesperson}>
-            <option value="">Every salesperson</option>
-            {keyOptions(data?.salespeople, salesperson, names)}
-          </select>
-        </div>
-        {chips.length ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ul aria-label="Active filters" className="contents">
-              {chips.map((chip) => (
-                <li key={chip.label}>
-                  <button aria-label={`Remove ${chip.label}`} className="flex min-h-8 items-center gap-1.5 rounded-full bg-gold/15 px-3 text-xs font-semibold text-task-text hover:bg-gold/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={chip.clear} type="button">
-                    {chip.label}<X aria-hidden className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button className="min-h-8 px-2 text-xs font-semibold text-gold-secondary hover:underline" onClick={clearAll} type="button">Clear all</button>
+      {/* Filters: one button opens them; active ones stay visible as removable chips. */}
+      <CollapsibleFilters id="crm-dashboard" summary={chips.length ? (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <ul aria-label="Active filters" className="contents">
+            {chips.map((chip) => (
+              <li key={chip.label}>
+                <button aria-label={`Remove ${chip.label}`} className="flex min-h-8 items-center gap-1.5 rounded-full bg-gold/15 px-3 text-xs font-semibold text-task-text hover:bg-gold/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={chip.clear} type="button">
+                  {chip.label}<X aria-hidden className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button className="min-h-8 px-2 text-xs font-semibold text-gold-secondary hover:underline" onClick={clearAll} type="button">Clear all</button>
+        </span>
+      ) : `${periodLabel} · all stores, CRMs and salespeople`}>
+        <section aria-label="Filters" className="space-y-3 ds-card p-3 sm:p-4">
+          <div aria-label="Period" className="scroll-x no-scrollbar -mx-1 flex gap-1 px-1" role="group">
+            {QUICK_PERIODS.map((value) => (
+              <button aria-pressed={period === value} className={cn(
+                "min-h-9 shrink-0 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+                period === value ? "border-transparent bg-task-text text-task-bg" : "border-task-border text-task-text-muted hover:border-gold/50 hover:text-task-text",
+              )} key={value} onClick={() => setPeriod(value)} type="button">{CRM_DASHBOARD_PERIOD_LABELS[value]}</button>
+            ))}
           </div>
-        ) : <p className="text-xs text-task-text-muted">Tip: press a store, a person or a day below to show only that.</p>}
-      </section>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {period === "custom" ? (
+              <div className="grid grid-cols-2 gap-2 sm:col-span-3">
+                <label className="block"><span className="label">From</span><input className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
+                <label className="block"><span className="label">To</span><input className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
+              </div>
+            ) : null}
+            <select aria-label="Store" className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
+              <option value="">All stores</option>
+              {(data?.options.branches ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <select aria-label="CRM" className="field" onChange={(event) => { setCrm(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={crm}>
+              <option value="">Every CRM</option>
+              {keyOptions(data?.crms, crm, names)}
+            </select>
+            <select aria-label="Salesperson" className="field" onChange={(event) => { setSalesperson(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={salesperson}>
+              <option value="">Every salesperson</option>
+              {keyOptions(data?.salespeople, salesperson, names)}
+            </select>
+          </div>
+          <p className="text-xs text-task-text-muted">Tip: press a store, a person or a day below to show only that.</p>
+        </section>
+      </CollapsibleFilters>
 
       {!customReady ? <p className="text-sm text-task-text-muted">Choose both dates.</p> : (
         <ReadState error={read.error} hasData={!!data} label="Loading the dashboard" loading={read.loading} onRetry={read.reload}>

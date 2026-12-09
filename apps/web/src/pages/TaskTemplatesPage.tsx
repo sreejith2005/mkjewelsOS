@@ -27,14 +27,15 @@ import { FmsWorkCancelDialog } from "@/features/taskControl/FmsWorkCancelDialog"
 import { BulkDeleteDialog, type BulkDeleteRequest } from "@/features/taskControl/BulkDeleteDialog";
 import { CompanyTaskResetDialog } from "@/features/taskControl/CompanyTaskResetDialog";
 import { TaskStatisticsResetDialog } from "@/features/taskControl/TaskStatisticsResetDialog";
-import { TaskControlAdminMenu, TaskControlGuide } from "@/features/taskControl/TaskControlGuide";
+import { TaskControlAdminMenu } from "@/features/taskControl/TaskControlAdminMenu";
+import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
 import { TemplatesTab } from "@/features/taskControl/TemplatesTab";
 import { ReviewTab } from "@/features/taskControl/ReviewTab";
 import {
-  defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, tenantToday,
+  RANGE_LABELS, defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, tenantToday,
   type TaskControlFilters, type TaskControlTab,
 } from "@/features/taskControl/filters";
 import type { TaskRow, TaskView } from "@/features/taskEvidence/types";
@@ -362,17 +363,24 @@ export function TaskTemplatesPage() {
       </header>
 
       <div className="space-y-4 p-4 sm:px-6 sm:py-5">
-        <TaskControlGuide />
-        <TaskControlFilterBar
-          allowAllTime={tab === "tasks"}
-          canSelectBranch={canSelectTaskControlBranch(role)}
-          filters={{ ...filters, preset: activePreset }}
-          onChange={changeFilters}
-          onReset={() => changeFilters(defaultFilters())}
-          options={options}
-          showSearch={taskControlShowsSearch(tab)}
-          users={users}
-        />
+        <CollapsibleFilters id="task-control" summary={[
+          activePreset === "all_time" ? RANGE_LABELS.all_time : `${RANGE_LABELS[activePreset]} · ${filters.from} → ${filters.to}`,
+          filters.branch_id ? options.branches.find((item) => item.id === filters.branch_id)?.name ?? "One branch" : "All branches",
+          filters.department_id ? options.departments.find((item) => item.id === filters.department_id)?.name ?? "One department" : null,
+          filters.user_profile_id ? users.find((item) => item.id === filters.user_profile_id)?.employee_name ?? "One person" : null,
+          filters.search.trim() ? `“${filters.search.trim()}”` : null,
+        ].filter(Boolean).join(" · ")}>
+          <TaskControlFilterBar
+            allowAllTime={tab === "tasks"}
+            canSelectBranch={canSelectTaskControlBranch(role)}
+            filters={{ ...filters, preset: activePreset }}
+            onChange={changeFilters}
+            onReset={() => changeFilters(defaultFilters())}
+            options={options}
+            showSearch={taskControlShowsSearch(tab)}
+            users={users}
+          />
+        </CollapsibleFilters>
 
         {loading ? <LoadingPanels count={4} />
           : error ? <ErrorPanel message={error} onRetry={() => void refresh()} />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerformanceEmployee } from "@jewelos/core";
 import { EmployeeTable } from "./EmployeeTable";
@@ -19,17 +19,23 @@ const penalty = { pointsPerLateTask: 2, pointsPerOverdueTask: 3 };
 afterEach(cleanup);
 
 describe("Director view of delays", () => {
-  it("counts people on track and with delays, names the delayed in red and totals penalty points", () => {
+  it("counts people on track and with delays, lists everyone in a table with the delayed first in red, and totals penalty points", () => {
     const open = vi.fn();
     render(<TeamDelaySummary employees={employees} onOpenEmployee={open} penalty={penalty} />);
     expect(screen.getByText("People on track", { selector: "dt" }).nextElementSibling?.textContent).toBe("1");
     expect(screen.getByText("People with delays", { selector: "dt" }).nextElementSibling?.textContent).toBe("1");
     expect(screen.getByText("Penalty points", { selector: "dt" }).nextElementSibling?.textContent).toBe("8");
-    const delayed = screen.getByRole("list", { name: "People with delays" });
-    expect(delayed.textContent).toContain("Asha Rao");
-    expect(delayed.textContent).toContain("2 overdue · 1 delayed · 8 pts");
-    expect(delayed.textContent).not.toContain("Ravi Kumar");
-    fireEvent.click(screen.getByRole("button", { name: /Asha Rao/ }));
+    const table = screen.getByRole("table", { name: "Who is on time and who is delayed" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.getAttribute("data-delayed")).toBe("true");
+    expect(rows[0]!.textContent).toContain("Asha Rao");
+    expect(rows[0]!.textContent).toContain("Delayed");
+    expect(rows[0]!.lastElementChild?.textContent).toBe("8");
+    expect(rows[1]!.textContent).toContain("Ravi Kumar");
+    expect(rows[1]!.textContent).toContain("On time");
+    expect(table.textContent).not.toContain("Idle Person");
+    fireEvent.click(within(table).getByRole("button", { name: "Asha Rao" }));
     expect(open).toHaveBeenCalledWith(employees[0]);
   });
 
