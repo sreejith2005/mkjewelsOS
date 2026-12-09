@@ -10810,6 +10810,7 @@ export type Database = {
         Returns: string[]
       }
       get_home_layout_v2: { Args: { p_profile?: string }; Returns: Json }
+      get_home_my_day: { Args: never; Returns: Json }
       get_supervised_work_v1: {
         Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
         Returns: Json

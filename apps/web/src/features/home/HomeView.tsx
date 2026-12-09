@@ -16,6 +16,7 @@ import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
 import {HomeDelegationSection} from "./HomeDelegation";
 import {HomeFollowCard,useDelegatedWork,useSupervisedFollowUps,type HomeFollowTab} from "./HomeFollowUps";
 import {HOME_SECTIONS,HomeCustomise,orderedHomeSections,useHomeLayout,type HomeSection} from "./HomeCustomise";
+import {useMyDay} from "./useMyDay";
 import {lazyPage} from "@/lib/lazyPage";
 import {useGoogleCalendarWeek} from "./useGoogleCalendarWeek";
 
@@ -24,7 +25,6 @@ const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/P
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
-function completion(summary:HomeSummary){const tasks=summary.tasks;return tasks.length?Math.round(tasks.filter((task)=>task.status==="completed").length/tasks.length*100):0;}
 function when(value:string|null|undefined,fallback="Any time"){return value?new Date(value).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):fallback;}
 const dayKey=(date:Date,timezone:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
@@ -51,7 +51,7 @@ const taskPath=(task:HomeTask)=>`/tasks?task_id=${encodeURIComponent(task.id)}`;
 export function HomeView({canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,focusReports=false,onNavigate}:{canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
   const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
-  const [layout,changeLayout]=useHomeLayout(profile?.id); const [followTab,setFollowTab]=useState<HomeFollowTab>("delegated");
+  const [layout,changeLayout]=useHomeLayout(profile?.id); const myDay=useMyDay(profile?.id,refreshSignal); const [followTab,setFollowTab]=useState<HomeFollowTab>("delegated");
   // A pinned person's name opens their full report here instead of leaving Home.
   const [person,setPerson]=useState<{id:string;name:string;subtitle:string|null}|null>(null);
   // The hero shows each person their own day; directors (Super Admin, Admin) start on the team (owner, 2026-12-09).
@@ -63,9 +63,10 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
   if(!data)return null;
   const tz=data.timezone;
-  const completed=data.tasks.filter((task)=>task.status==="completed").length; const openTasks=data.tasks.filter((task)=>task.status!=="completed"); const priority=openTasks.filter((task)=>task.priority==="high");
+  // The person's own day (0522): due today, still open from before, or finished today. Until it loads, the open list.
+  const dayTasks=myDay?myDay.assigned:data.tasks.length; const completed=myDay?myDay.done:0; const openTasks=data.tasks.filter((task)=>task.status!=="completed"); const priority=openTasks.filter((task)=>task.priority==="high");
   const heroScope=heroChoice??(profile?.user_role==="super_admin"||profile?.user_role==="admin"?"team":"me");
-  const teamHero=team&&heroScope==="team"?team.summary:null; const pct=teamHero?(teamHero.assigned?Math.round(teamHero.completed/teamHero.assigned*100):0):completion(data);
+  const teamHero=team&&heroScope==="team"?team.summary:null; const pct=teamHero?(teamHero.assigned?Math.round(teamHero.completed/teamHero.assigned*100):0):(dayTasks?Math.round(completed/dayTasks*100):0);
   const overdue=openTasks.filter((task)=>task.overdue).length+data.fms_stages.filter((stage)=>stage.sla_breached).length;
   const attention=[...openTasks.filter((task)=>task.overdue),...priority.filter((task)=>!task.overdue)].slice(0,4);
   const attentionCount=new Set([...openTasks.filter((task)=>task.overdue),...priority].map((task)=>task.id)).size;
@@ -92,7 +93,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
   const sections:Record<HomeSection,ReactNode>={
     quick_delegation:canQuickDelegate&&profile&&show("quick_delegation")?<HomeDelegationSection canVoice={canVoice} onNavigate={onNavigate} onOpenPerson={(pinned)=>setPerson({id:pinned.id,name:pinned.name,subtitle:[pinned.designation,pinned.departmentName,pinned.branchName].filter(Boolean).join(" · ")||null})} profile={profile} refreshSignal={refreshSignal}/>:null,
     my_tasks:show("my_tasks")?<section aria-label="My tasks" className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <HeroCard fmsWaiting={fmsWaiting} completed={completed} onNavigate={onNavigate} onScope={team?setHeroChoice:null} pct={pct} tasks={data.tasks.length} team={teamHero}/>
+        <HeroCard fmsWaiting={fmsWaiting} completed={completed} onNavigate={onNavigate} onScope={team?setHeroChoice:null} pct={pct} tasks={dayTasks} team={teamHero}/>
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <KpiCard featured icon={AlertTriangle} label="Your overdue" onClick={()=>onNavigate("/tasks")} sub={overdue?"Tasks and FMS steps past due":"Nothing is past due"} value={overdue}/>
           {teamOnHome?<>
@@ -100,7 +101,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
             <KpiCard icon={UserX} label="People behind" onClick={()=>onNavigate("/task-templates?tab=people")} sub={peopleBehind?<span className="font-semibold text-task-overdue">{peopleBehind} of {peopleWithWork.length} have overdue work</span>:`All ${peopleWithWork.length} on track`} value={peopleBehind}/>
           </>:<>
             <KpiCard icon={CalendarClock} label="Due today" onClick={()=>onNavigate("/tasks")} sub="Still open" value={dueTodayCount}/>
-            <KpiCard icon={CheckCircle2} label="Done" onClick={()=>onNavigate("/tasks")} sub={`Of your ${data.tasks.length} current tasks`} value={completed}/>
+            <KpiCard icon={CheckCircle2} label="Done" onClick={()=>onNavigate("/tasks")} sub={`Of your ${dayTasks} for today`} value={completed}/>
           </>}
           {delegatedCard}
         </div>
@@ -147,7 +148,7 @@ function HeroCard({completed,fmsWaiting,onNavigate,onScope,pct,tasks,team}:{comp
           {([["me","My day"],["team","My team"]] as const).map(([id,label])=>{const active=(id==="team")===Boolean(team);return <button aria-pressed={active} className={`min-h-8 rounded-full px-3 transition-colors ${active?"bg-gold-sheen text-on-gold":"text-gold-secondary hover:text-white"}`} key={id} onClick={()=>onScope(id)} type="button">{label}</button>;})}
         </div>:<span className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs font-medium text-gold-secondary"><span aria-hidden className="size-1.5 rounded-full bg-gold"/>Your day</span>}
         <h2 className="mt-3 text-[1.6rem] font-semibold leading-tight sm:text-[2rem]" id="home-hero-heading">{team?"Team completion today":"Today’s Completion"}</h2>
-        <p className="mt-1 max-w-md text-sm text-champagne/75">{team?(team.assigned?`${team.completed} of ${team.assigned} team tasks scheduled today are done.`:"No team tasks are scheduled for today."):tasks?`${completed} of your ${tasks} current tasks are done.`:"You have no tasks right now."}</p>
+        <p className="mt-1 max-w-md text-sm text-champagne/75">{team?(team.assigned?`${team.completed} of ${team.assigned} team tasks scheduled today are done.`:"No team tasks are scheduled for today."):tasks?`${completed} of your ${tasks} tasks for today are done.`:"You have no tasks for today."}</p>
         <dl className="mt-5 grid max-w-md grid-cols-3 divide-x divide-gold/15">
           {team?<><HeroStat label="Team tasks" value={team.assigned}/><HeroStat label="Done" value={team.completed}/><HeroStat label="Overdue" value={team.overdue}/></>:<><HeroStat label="Tasks" value={tasks}/><HeroStat label="Done" value={completed}/><HeroStat label="FMS" value={fmsWaiting}/></>}
         </dl>

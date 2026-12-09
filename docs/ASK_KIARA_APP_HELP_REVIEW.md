@@ -377,5 +377,7 @@ No new Kiara read tool: task assignees are already visible through the existing 
 - [ ] **Ask Kiara** left the menu: a gold chat button in the bottom-right corner of every page opens the chat (full screen on a phone) with **Chats**, **New chat**, **Open full Kiara** and **Close Kiara**. /ask-kiara keeps the full page and **Kiara tools**.
 - [ ] **Task Control > Tasks**: the bulk bar shows the selection count, **Select this page**, **Clear selection**, **Reassign selected** and **Delete selected**; **Reassign all open work** and **Delete all matching** moved into **All matching**. Tab descriptions are in plain words.
 - [ ] **Users** is shown in capital letters; emails keep their case.
+- [ ] **Today's Completion** (and the **Done** card, "Of your N for today") counts the person's own work due today, still open from an earlier day, or finished today (migration 0522), so finished work no longer shows as 0.
+- [ ] Settings > **Google Calendar**: when the server function cannot be reached, the message is "Google Calendar is not switched on yet. Ask your Super Admin to finish the Google Calendar setup."
 
 No new Kiara read tool: the person report reads the existing Employee performance RPCs as the asker, and Kiara already answers from those numbers.

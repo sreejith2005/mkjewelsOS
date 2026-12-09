@@ -6,7 +6,7 @@ import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 import type { HomeSummary, HomeTask } from "@/features/analytics/types";
 import { HomeView } from "./HomeView";
 
-const mocks = vi.hoisted(() => ({ delegated: vi.fn(), supervised: vi.fn(), layout: vi.fn(), saveLayout: vi.fn(), calStatus: vi.fn(), calEvents: vi.fn(), calSync: vi.fn() }));
+const mocks = vi.hoisted(() => ({ delegated: vi.fn(), supervised: vi.fn(), layout: vi.fn(), saveLayout: vi.fn(), myDay: vi.fn(), calStatus: vi.fn(), calEvents: vi.fn(), calSync: vi.fn() }));
 const now = new Date();
 const inDays = (days: number, hour = 15) => { const date = new Date(now); date.setDate(date.getDate() + days); date.setHours(hour, 0, 0, 0); return date.toISOString(); };
 const task = (id: string, title: string, due: string, overdue = false): HomeTask => ({ id, title, due_at: due, status: "pending", priority: "medium", overdue } as unknown as HomeTask);
@@ -41,8 +41,9 @@ vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mock
 vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: ({ embedded }: { embedded?: boolean }) => <p>Reports body {embedded ? "embedded" : "page"}</p> }));
 vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.calStatus, loadGoogleCalendarEvents: mocks.calEvents, syncGoogleCalendars: mocks.calSync }));
 vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayoutV2: mocks.layout, saveHomeLayoutV2: mocks.saveLayout }));
+vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyDay: mocks.myDay }));
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.saveLayout.mockResolvedValue(undefined); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue(undefined); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
 
 describe("Home reporting and follow-ups", () => {
@@ -54,8 +55,18 @@ describe("Home reporting and follow-ups", () => {
     expect(screen.queryByText("Forms to fill")).toBeNull();
     expect(screen.queryByText("Unread notifications")).toBeNull();
     expect(screen.getAllByText("Due today").length).toBeGreaterThan(0);
-    expect(screen.getByText("Of your 2 current tasks")).toBeTruthy();
+    expect(screen.getByText("Of your 2 for today")).toBeTruthy();
     expect(screen.getAllByText("Delegated by you").length).toBeGreaterThan(0);
+  });
+
+  it("counts the person's own day, including work already finished", async () => {
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    mocks.myDay.mockResolvedValue({ assigned: 1, done: 1, onTime: 1, late: 0, overdue: 0, open: 0 });
+    render(<HomeView onNavigate={vi.fn()} />);
+    expect(await screen.findByText("1 of your 1 tasks for today are done.")).toBeTruthy();
+    expect(screen.getByText("Of your 1 for today")).toBeTruthy();
+    expect(await screen.findByText("100%", undefined, { timeout: 2000 })).toBeTruthy();
   });
 
   it("lets any day of the week be chosen to see what is due then", async () => {
