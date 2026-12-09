@@ -117,6 +117,8 @@ select is(pg_temp.n('{"columns": ["name"], "filter": {"items": [{"field": "city"
 select is(pg_temp.n('{"columns": ["name"], "filter": {"items": [{"field": "locality", "op": "is_any_of", "value": ["Borivali"]}]}}'), 1, 'and Borivali alone');
 select is(pg_temp.n('{"columns": ["name"], "filter": {"items": [{"field": "community", "op": "has_any_of", "value": ["community:kannada", "community:tamil"]}]}}'), 1,
   'a customer matching two values is one row');
+-- 0520: the lists are counted in the background; count this one now.
+select customer.refresh_table_values(public.current_tenant_id(), 'city');
 select is((select (x ->> 'count')::integer from jsonb_array_elements(public.customer_table_values('city')) x where x ->> 'code' = 'place:mumbai'), 5,
   'the value picker offers Mumbai once, with distinct customers');
 select is(pg_temp.n('{"columns": ["name"], "filter": {"items": [{"field": "city", "op": "is_any_of", "value": ["place:bengaluru"]}]}}'), 3,
