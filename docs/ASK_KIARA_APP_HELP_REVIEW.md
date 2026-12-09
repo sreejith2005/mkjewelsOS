@@ -406,3 +406,12 @@ No new Kiara read tool.
 - [ ] Team today (leaders without Reports) keeps **Needs follow-up** and **By department**; a name opens the person's report.
 
 No new Kiara read tool.
+
+## 2026-12-09 Google Calendar: one click per person (0524)
+
+- [ ] Settings > **Google Calendar**: **Connect Google Calendar** goes straight to Google's account choice and permission screen and back. **Connect for someone else**, the people search, **Connect for them** and the 24-hour links are gone.
+- [ ] Connected card: **Connected**, **Google Account**, **Calendar Synchronization** (Active / Paused), **Last Synced**, the **Automatically synchronize my tasks with Google Calendar** tick box, **Sync Now** and **Disconnect** (then **Yes, disconnect**).
+- [ ] Expired or revoked sign-in: **Your Google Calendar connection has expired. Please reconnect your account.** with **Reconnect**.
+- [ ] Not set up: employees see **Google Calendar is temporarily unavailable. Please contact your administrator.**; administrators see the setup note and **Google Calendar Integration** (Connected, Not connected, Need attention, Last successful sync).
+
+No new Kiara read tool.

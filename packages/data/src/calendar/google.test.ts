@@ -13,13 +13,13 @@ it("explains that Google Calendar is not switched on when the function cannot be
 
 it("keeps the server's own reason when the function answers", async () => {
   mocks.invoke.mockResolvedValueOnce(ready).mockResolvedValueOnce({ data: null, error: Object.assign(new Error("Edge Function returned a non-2xx status code"), { name: "FunctionsHttpError", context: Response.json({ error: "Only a permission manager can connect someone else" }, { status: 403 }) }) });
-  await expect(createGoogleCalendarLink("p2")).rejects.toThrow("Only a permission manager can connect someone else");
+  await expect(createGoogleCalendarLink()).rejects.toThrow("Only a permission manager can connect someone else");
 });
 
 it("returns the sign-in link", async () => {
   mocks.invoke.mockResolvedValueOnce(ready).mockResolvedValueOnce({ data: { url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" }, error: null });
-  expect(await createGoogleCalendarLink("p1")).toBe("https://accounts.google.com/o/oauth2/v2/auth?x=1");
-  expect(mocks.invoke).toHaveBeenCalledWith("google-calendar", { body: { action: "link", profile_id: "p1" } });
+  expect(await createGoogleCalendarLink()).toBe("https://accounts.google.com/o/oauth2/v2/auth?x=1");
+  expect(mocks.invoke).toHaveBeenCalledWith("google-calendar", { body: { action: "link" } });
 });
 
 it("asks once whether Google Calendar is set up and then calls nothing else when it is not", async () => {

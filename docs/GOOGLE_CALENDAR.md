@@ -1,30 +1,75 @@
-# Google Calendar (migration 0519, Edge Function `google-calendar`)
+# Google Calendar (migrations 0519 and 0524, Edge Function `google-calendar`)
 
-Each person can connect one Google Calendar. A permission manager (Super Admin by
-default) can start the connection for someone else; Google still needs that
-person's Google sign-in, so the link can be opened by the admin (signed in as that
-Google account) or sent to the person. A link works once, for 24 hours.
+Each person connects their **own** Google account, once, from Settings ›
+Google Calendar: **Connect Google Calendar** → choose the Google account → **Allow**
+→ back in Settings, connected. Nobody connects for someone else (removed
+2026-12-09), and nobody types a link, key or code.
 
 What it does:
 
 - Tasks a person **delegates** (created for others) and tasks **assigned to** them
   become 30-minute events at the due time in their calendar, with the description,
   the people, the status and a link back to the task. Completed tasks are marked
-  with a tick; changed tasks are updated. FMS steps are not written.
-- Their Google events for the week show under the chosen day in Home's calendar.
+  with a tick; changed tasks are updated; deleted or rejected tasks, and tasks
+  moved to someone else, are removed. FMS steps are not written.
+- Each event carries the task id (`extendedProperties.private.jewelosTaskId`) and
+  is stored in `task_calendar_events` (one row per task and person). Before creating
+  an event the function looks for one with that id, so a retried sync never makes a
+  second event.
+- The person's other Google events for the week show under the chosen day in Home's
+  calendar, apart from tasks; JewelOS's own task events are not shown twice.
 - Sync runs right after someone creates a task (their calendar and the connected
-  doers' calendars), when Home opens (once per session) and from
-  Settings › Google Calendar › **Update now**. There is no background job.
+  doers' calendars), when Home opens (once per session) and from **Sync Now**. A
+  person can untick **Automatically synchronize my tasks with Google Calendar**;
+  **Sync Now** still works. Google rate limits and busy answers are retried with
+  backoff (0.5 s, 1 s, 2 s); anything still failing is retried on the next sync.
+- If Google refuses the stored sign-in (the person revoked access, changed their
+  password, or the sign-in expired), the connection is marked `needs_reconnect` and
+  the card says "Your Google Calendar connection has expired. Please reconnect your
+  account." with **Reconnect**.
 
 Security:
 
+- Google OAuth 2.0 authorization-code flow for web servers: the client secret and
+  tokens stay in the Edge Function. The sign-in uses a single-use `state` (24 h) and
+  **PKCE (S256)**; the verifier is stored only with that state on the server.
 - Refresh tokens are encrypted with AES-GCM in the function before they reach the
-  database (`google_calendar_connections.refresh_token_enc`). No client role can
-  read the calendar tables; the function uses the service role for them.
-- Link states are single-use, expire after 24 hours, are rate-limited (30 an hour per
-  creator) and are audited when created for someone else. Connect and disconnect are
-  audited.
-- Scopes: `openid`, `email`, `https://www.googleapis.com/auth/calendar.events`.
+  database (`google_calendar_connections.refresh_token_enc`). Access tokens are never
+  stored. No client role can read the calendar tables; the function uses the service
+  role for them. Nothing token-related is returned to a browser or logged.
+- Scopes: `openid`, `email` and **`https://www.googleapis.com/auth/calendar.events.owned`**
+  (see, create, change and delete events on calendars the person owns), the narrowest
+  scope that covers writing task events and reading the primary calendar for Home.
+  Connections made before 2026-12-09 used `calendar.events` and keep working.
+- Connect, disconnect and the automatic-sync switch are audited.
+
+Who sees what:
+
+| | Employee | Administrator (permissions.manage) |
+|---|---|---|
+| Not set up | "Google Calendar is temporarily unavailable. Please contact your administrator." | A one-line setup note |
+| Card | Connect / Connected / Reconnect, Sync Now, Disconnect, automatic-sync tick box | The same, plus **Google Calendar Integration**: connected, not connected, need attention, last successful sync |
+
+Server settings (Edge Function secrets, never in the web app):
+`GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`,
+`GOOGLE_CALENDAR_TOKEN_KEY` (32 random bytes, base64), `GOOGLE_CALENDAR_APP_URL`.
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided by
+Supabase.
+
+## Internal or External, and Google's verification
+
+- **Internal** (only accounts in your Google Workspace organisation, no Google
+  review): possible only if every employee signs in with an `@mkjewels.in` Workspace
+  account. Staff using personal Gmail cannot connect to an Internal app.
+- **External** (any Google account, including Gmail): Google classes calendar
+  scopes as sensitive. Until Google verifies the app, people see a "Google hasn't
+  verified this app" screen once (Advanced › Go to MK Jewels OS) and at most 100
+  people can connect. To remove the screen and the cap, the **owner** submits the app
+  for verification once, in Google Cloud › Verification Center: a homepage and privacy
+  policy on a domain you own, a short justification for `calendar.events.owned`, and
+  an unlisted YouTube video showing the Connect → Allow flow and the tasks appearing in
+  Google Calendar. This is an owner task done once; employees never do it, and JewelOS
+  needs no YouTube integration for it.
 
 ## One-time setup (owner, about 15 minutes)
 
@@ -42,7 +87,7 @@ in Google Cloud.
    newer consoles):
    - User type **External** (employees use Gmail accounts). App name "MK Jewels OS",
      support email and developer email: the admin address.
-   - Scopes: add `openid`, `email` and `.../auth/calendar.events`.
+   - Scopes (Data Access): add `openid`, `.../auth/userinfo.email` and `.../auth/calendar.events.owned`.
    - **Publishing status: press "Publish app"** (In production). In "Testing",
      Google ends every connection after 7 days and only allows listed test users.
      Until Google verifies the app, people see a "Google hasn't verified this app"

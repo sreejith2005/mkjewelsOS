@@ -37,32 +37,38 @@ export type Database = {
     Tables: {
       google_calendar_connections: {
         Row: {
+          auto_sync: boolean
           connected_at: string
           connected_by: string | null
           google_email: string
           last_error: string | null
           last_synced_at: string | null
           refresh_token_enc: string
+          status: string
           tenant_id: string
           user_profile_id: string
         }
         Insert: {
+          auto_sync?: boolean
           connected_at?: string
           connected_by?: string | null
           google_email: string
           last_error?: string | null
           last_synced_at?: string | null
           refresh_token_enc: string
+          status?: string
           tenant_id: string
           user_profile_id: string
         }
         Update: {
+          auto_sync?: boolean
           connected_at?: string
           connected_by?: string | null
           google_email?: string
           last_error?: string | null
           last_synced_at?: string | null
           refresh_token_enc?: string
+          status?: string
           tenant_id?: string
           user_profile_id?: string
         }
@@ -70,6 +76,7 @@ export type Database = {
       }
       google_calendar_link_states: {
         Row: {
+          code_verifier: string | null
           created_at: string
           created_by: string
           expires_at: string
@@ -79,6 +86,7 @@ export type Database = {
           used_at: string | null
         }
         Insert: {
+          code_verifier?: string | null
           created_at?: string
           created_by: string
           expires_at: string
@@ -88,6 +96,7 @@ export type Database = {
           used_at?: string | null
         }
         Update: {
+          code_verifier?: string | null
           created_at?: string
           created_by?: string
           expires_at?: string
@@ -10758,6 +10767,15 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      consume_google_calendar_link_v2: {
+        Args: { p_state: string }
+        Returns: {
+          code_verifier: string
+          created_by: string
+          target_profile_id: string
+          tenant_id: string
+        }[]
+      }
       create_google_calendar_link: {
         Args: { p_profile?: string }
         Returns: string
@@ -10770,6 +10788,11 @@ export type Database = {
         Args: { p_before: string }
         Returns: number
       }
+      forget_task_calendar_event: {
+        Args: { p_profile: string; p_task: string }
+        Returns: undefined
+      }
+      get_google_calendar_overview: { Args: never; Returns: Json }
       get_notification_health_v1: { Args: never; Returns: Json }
       get_notification_policy_v1: { Args: never; Returns: Json }
       finish_google_calendar_sync: {
@@ -10834,7 +10857,18 @@ export type Database = {
         Args: { p_stage_id?: string; p_task_id?: string }
         Returns: Json
       }
+      google_calendar_stale_events: {
+        Args: { p_limit?: number; p_profile: string }
+        Returns: {
+          google_event_id: string
+          task_instance_id: string
+        }[]
+      }
       is_task_supervisor: { Args: { p_task_id: string }; Returns: boolean }
+      mark_google_calendar_reconnect: {
+        Args: { p_profile: string }
+        Returns: undefined
+      }
       pc_add_responsibility_v1: { Args: { p_payload: Json }; Returns: string }
       google_calendar_sync_targets: {
         Args: never
@@ -11358,6 +11392,14 @@ export type Database = {
       set_franchise_enforcement_with_audit: {
         Args: { p_enabled: boolean; p_reason: string }
         Returns: Json
+      }
+      set_google_calendar_auto_sync: {
+        Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_google_calendar_link_verifier: {
+        Args: { p_state: string; p_verifier: string }
+        Returns: undefined
       }
       start_fms_manual_with_audit: {
         Args: {

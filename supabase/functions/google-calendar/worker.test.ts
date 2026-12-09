@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { consentUrl, decryptToken, encryptToken, handleRequest, importTokenKey, taskEventBody, toCalendarEvents, type Gateway } from "./worker.ts";
+import { codeChallenge, consentUrl, createCodeVerifier, decryptToken, encryptToken, fetchWithBackoff, GOOGLE_SCOPES, handleRequest, importTokenKey, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway } from "./worker.ts";
 
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, index) => index)));
 const config = { clientId: "client", redirectUri: "https://x.supabase.co/functions/v1/google-calendar/callback", appUrl: "https://app.example" };
@@ -8,7 +8,7 @@ function gateway(overrides: Partial<Gateway> = {}): Gateway {
   return {
     asUser: () => Promise.resolve([]),
     createLinkState: () => Promise.resolve("a".repeat(48)),
-    consumeLinkState: () => Promise.resolve({ target: "p1", createdBy: "admin" }),
+    consumeLinkState: () => Promise.resolve({ target: "p1", createdBy: "p1", verifier: "v".repeat(64) }),
     exchangeCode: () => Promise.resolve({ accessToken: "at", refreshToken: "rt", email: "ram@example.com" }),
     saveConnection: () => Promise.resolve(),
     syncProfile: () => Promise.resolve({ created: 1, updated: 0, failed: 0 }),
@@ -70,9 +70,59 @@ Deno.test("actions need a signed-in person", async () => {
   assertEquals(response.status, 401);
 });
 
-Deno.test("linking for someone else is refused when the database refuses it", async () => {
-  const response = await handleRequest(new Request("https://x/functions/v1/google-calendar", { method: "POST", body: JSON.stringify({ action: "link", profile_id: "other" }) }), config, gateway({ createLinkState: () => Promise.reject(new Error("Only a permission manager can manage someone else's calendar")) }), true);
-  assertEquals(response.status, 403);
+Deno.test("a sign-in is only ever for the caller, with a PKCE challenge, and any other person named is ignored", async () => {
+  let storedVerifier = "";
+  const response = await handleRequest(new Request("https://x/functions/v1/google-calendar", { method: "POST", body: JSON.stringify({ action: "link", profile_id: "other" }) }), config,
+    gateway({ createLinkState: (verifier) => { storedVerifier = verifier; return Promise.resolve("d".repeat(48)); } }), true);
+  const url = new URL((await response.json() as { url: string }).url);
+  assertEquals(url.searchParams.get("code_challenge_method"), "S256");
+  assertEquals(url.searchParams.get("code_challenge"), await codeChallenge(storedVerifier));
+  assert(/^[A-Za-z0-9_-]{43,128}$/.test(storedVerifier));
+  const refused = await handleRequest(new Request("https://x/functions/v1/google-calendar", { method: "POST", body: JSON.stringify({ action: "link" }) }), config, gateway({ createLinkState: () => Promise.reject(new Error("Active user is required")) }), true);
+  assertEquals(refused.status, 403);
+  assertEquals(await refused.json(), { error: "Google Calendar could not start the sign-in" });
+});
+
+Deno.test("the callback exchanges the code with the stored verifier", async () => {
+  let used: string | null = null;
+  const response = await handleRequest(new Request(`https://x/functions/v1/google-calendar/callback?state=${"c".repeat(48)}&code=xyz`), config,
+    gateway({ exchangeCode: (_code, verifier) => { used = verifier; return Promise.resolve({ accessToken: "at", refreshToken: "rt", email: "a@gmail.com" }); } }), false);
+  assertStringIncludes(response.headers.get("Location") ?? "", "calendar=connected");
+  assertEquals(used, "v".repeat(64));
+});
+
+Deno.test("only the narrow calendar scope is asked for", () => {
+  assertEquals(GOOGLE_SCOPES, ["openid", "email", "https://www.googleapis.com/auth/calendar.events.owned"]);
+  assert(!GOOGLE_SCOPES.includes("https://www.googleapis.com/auth/calendar"));
+  assert(createCodeVerifier() !== createCodeVerifier());
+});
+
+Deno.test("Home leaves out JewelOS's own task events, which it already shows as tasks", () => {
+  const events = toCalendarEvents([
+    { id: "a", summary: "Team meeting", start: { dateTime: "2026-12-10T10:00:00+05:30" }, end: { dateTime: "2026-12-10T11:00:00+05:30" } },
+    { id: "b", summary: "Count stock", start: { dateTime: "2026-12-10T12:00:00+05:30" }, end: { dateTime: "2026-12-10T12:30:00+05:30" }, extendedProperties: { private: { jewelosTaskId: "t1" } } },
+  ]);
+  assertEquals(events.map((event) => event.id), ["a"]);
+});
+
+Deno.test("busy and rate-limited answers are retried with backoff; others are not", async () => {
+  const waits: number[] = [];
+  let calls = 0;
+  const statuses = [429, 503, 200];
+  const response = await fetchWithBackoff(() => Promise.resolve(new Response(null, { status: statuses[calls++] ?? 200 })), 4, (ms) => { waits.push(ms); return Promise.resolve(); });
+  assertEquals(response.status, 200);
+  assertEquals(calls, 3);
+  assert(waits[0]! >= 500 && waits[1]! >= 1000);
+  calls = 0;
+  const notFound = await fetchWithBackoff(() => { calls += 1; return Promise.resolve(new Response(null, { status: 404 })); }, 4, () => Promise.resolve());
+  assertEquals([notFound.status, calls], [404, 1]);
+});
+
+Deno.test("a revoked or expired sign-in is told apart from a passing failure", () => {
+  assert(isRevokedGrant(400, { error: "invalid_grant" }));
+  assert(isRevokedGrant(401, null));
+  assert(!isRevokedGrant(400, { error: "invalid_request" }));
+  assert(!isRevokedGrant(503, null));
 });
 
 Deno.test("events are read only for a connected caller and within two months", async () => {
