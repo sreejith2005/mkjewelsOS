@@ -102,3 +102,23 @@ describe("Home reporting and follow-ups", () => {
     expect(navigate).toHaveBeenCalledWith("/tasks?view=supervising");
   });
 });
+
+describe("Customise Home", () => {
+  it("hides an optional section and keeps the choice", async () => {
+    window.localStorage.clear();
+    mocks.delegated.mockResolvedValue(delegated);
+    mocks.supervised.mockResolvedValue(supervised(false));
+    render(<HomeView onNavigate={vi.fn()} />);
+    expect(await screen.findByRole("list", { name: "Still open" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Customise" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Customise Home" })).getByLabelText(/Delegated by you/));
+    expect(screen.queryByRole("list", { name: "Still open" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /Needs attention now/ })).toBeTruthy();
+    cleanup();
+    render(<HomeView onNavigate={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: /Your work/ })).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(screen.queryByRole("list", { name: "Still open" })).toBeNull();
+    window.localStorage.clear();
+  });
+});

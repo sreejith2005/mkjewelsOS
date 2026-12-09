@@ -1,13 +1,14 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Loader2, Mic, Pause, PenLine, Play, Settings2, Square, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Loader2, Mic, MoreHorizontal, Pause, Play, Plus, Settings2, Square, UserMinus, UserPlus, X } from "lucide-react";
+import { toast } from "sonner";
 import {
   HOME_DELEGATION_RANGES,
-  formatTaskPerformanceScore,
   homeDelegationRangeContext,
   homeDelegationStats,
+  movePinnedPerson,
   type HomeDelegationRange,
 } from "@jewelos/core";
-import { loadHomePinnedEmployees, type HomePinnedEmployee } from "@jewelos/data/tasks/homePins";
+import { loadHomePinnedEmployees, saveHomePinnedEmployees, type HomePinnedEmployee } from "@jewelos/data/tasks/homePins";
 import type { UserProfile } from "@/types";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -60,12 +61,18 @@ function useMicrophones(): readonly Microphone[] {
 type Preview = Readonly<{ personId: string; interpretation?: VoiceTaskInterpretation | undefined }>;
 
 /**
- * Home quick delegation: the leader's pinned people, each with today's (or this
- * week's / month's) task counts and a microphone. Tapping a microphone records
+ * Home quick delegation: the leader's own pinned people as compact cards, each
+ * with today's (or this week's / month's) task summary, "Voice task" and
+ * "Assign task". "Assign task" opens the existing Tasks composer with that
+ * person already chosen; "Voice task" records
  * straight away for that person; the note is interpreted by the existing
  * interpret-task-voice function and opens in the Tasks composer as a preview,
  * already assigned to that person. Nothing is saved until Assign is pressed,
  * through the same audited task RPC as the Tasks page.
+ *
+ * "+ Add employee" opens the pin manager (search, add, reorder, remove); each
+ * card's menu moves it or removes it from the list through the same audited
+ * save_home_pinned_employees RPC.
  *
  * Counts come from get_employee_task_progress (Task Control), and the scores
  * are the existing Task Control scores; a person outside the caller's Task
@@ -151,13 +158,41 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
   const composerReady = useCallback(() => setComposerLoading(false), []);
   const created = useCallback(() => { setPreview(null); setComposerLoading(false); setProgressGeneration((value) => value + 1); }, []);
   const chooseMic = (id: string) => { setMicId(id); storeMic(id); };
+  const [savingOrder, setSavingOrder] = useState(false);
+  // Moves or removes one person and saves the whole list; the server validates it again.
+  const saveOrder = async (next: readonly HomePinnedEmployee[], done: string) => {
+    const previous = pins;
+    setPins(next);
+    setSavingOrder(true);
+    try {
+      await saveHomePinnedEmployees(next.map((person) => person.id));
+      toast.success(done);
+    } catch {
+      setPins(previous);
+      toast.error("Your list could not be saved. Try again.");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+  const movePerson = (id: string, step: -1 | 1) => {
+    if (!pins) return;
+    const order = movePinnedPerson(pins.map((person) => person.id), id, step);
+    const byId = new Map(pins.map((person) => [person.id, person]));
+    const name = byId.get(id)?.name ?? "Person";
+    void saveOrder(order.map((key) => byId.get(key)).filter((person): person is HomePinnedEmployee => Boolean(person)), `${name} moved ${step < 0 ? "earlier" : "later"}.`);
+  };
+  const removePerson = (id: string) => {
+    if (!pins) return;
+    const name = pins.find((person) => person.id === id)?.name ?? "Person";
+    void saveOrder(pins.filter((person) => person.id !== id), `${name} removed from Quick delegation.`);
+  };
 
   return (
     <section aria-labelledby="home-delegation-heading" className="ds-card">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-task-border px-4 py-3.5">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold" id="home-delegation-heading">Quick delegation</h2>
-          <p className="mt-0.5 text-sm text-task-text-muted">{canVoice ? "Tap a mic and say the task. You check it before it is assigned." : "Tap Type to write a task for that person. You check it before it is assigned."}</p>
+          <p className="mt-0.5 text-sm text-task-text-muted">{canVoice ? "Say a task or type it for one of your people. You check it before it is assigned." : "Assign a task to one of your people. You check it before it is assigned."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div aria-label="Count period" className="flex rounded-full border border-task-border bg-task-muted p-0.5" role="group">
@@ -175,7 +210,8 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
               </select>
             </label>
           ) : null}
-          <button className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-task-border px-3 text-xs font-semibold text-task-text hover:border-gold/40 hover:bg-gold/5" disabled={busy} onClick={() => setManaging(true)} type="button"><Settings2 aria-hidden className="size-3.5" />Manage people</button>
+          <button aria-label="Manage people" className="inline-flex size-9 items-center justify-center rounded-full border border-task-border text-task-text hover:border-gold/40 hover:bg-gold/5" disabled={busy || savingOrder} onClick={() => setManaging(true)} title="Manage people: reorder or remove" type="button"><Settings2 aria-hidden className="size-4" /></button>
+          <button className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-gold-sheen px-3.5 text-xs font-semibold text-on-gold shadow-gold hover:brightness-105" disabled={busy || savingOrder} onClick={() => setManaging(true)} type="button"><Plus aria-hidden className="size-4" />Add employee</button>
         </div>
       </div>
 
@@ -188,18 +224,22 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
           <span className="flex size-12 items-center justify-center rounded-full bg-gold/10 text-gold-secondary"><UserPlus aria-hidden className="size-6" /></span>
           <p className="mt-3 text-sm font-semibold">Pin the people you delegate to most</p>
           <p className="mt-1 max-w-sm text-sm text-task-text-muted">Up to 20 people, each with their own mic. Only you see your list.</p>
-          <button className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold" onClick={() => setManaging(true)} type="button">Choose people</button>
+          <button className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold" onClick={() => setManaging(true)} type="button"><Plus aria-hidden className="size-4" />Add employee</button>
         </div>
       ) : (
         <>
           {progressFailed ? <p className="border-b border-task-border px-4 py-2 text-xs text-task-text-muted">Task counts are unavailable right now. You can still assign by voice.</p> : null}
-          <ul aria-label="Pinned people" className="divide-y divide-task-border">
-            {pins.map((person) => (
-              <DelegationRow
+          <ul aria-label="Pinned people" className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
+            {pins.map((person, index) => (
+              <DelegationCard
                 active={recordingFor === person.id}
                 canVoice={canVoice}
-                disabled={busy && recordingFor !== person.id}
+                disabled={(busy && recordingFor !== person.id) || savingOrder}
+                first={index === 0}
                 key={person.id}
+                last={index === pins.length - 1}
+                onMove={(step) => movePerson(person.id, step)}
+                onRemove={() => removePerson(person.id)}
                 onCancel={() => { recorder.cancel(); recordingForRef.current = null; setRecordingFor(null); }}
                 onMic={() => startFor(person.id)}
                 onOpen={() => onOpenPerson ? onOpenPerson(person) : onNavigate(`/task-templates?tab=tasks&user=${encodeURIComponent(person.id)}`)}
@@ -242,14 +282,18 @@ function formatClock(seconds: number) {
 
 type RecorderView = VoiceRecorder;
 
-function DelegationRow({ active, canVoice, disabled, onCancel, onMic, onOpen, onPause, onResume, onStop, onType, person, progress, recorder }: Readonly<{
+function DelegationCard({ active, canVoice, disabled, first, last, onCancel, onMic, onMove, onOpen, onPause, onRemove, onResume, onStop, onType, person, progress, recorder }: Readonly<{
   active: boolean;
   canVoice: boolean;
   disabled: boolean;
+  first: boolean;
+  last: boolean;
   onCancel: () => void;
   onMic: () => void;
+  onMove: (step: -1 | 1) => void;
   onOpen: () => void;
   onPause: () => void;
+  onRemove: () => void;
   onResume: () => void;
   onStop: () => void;
   onType: () => void;
@@ -259,77 +303,73 @@ function DelegationRow({ active, canVoice, disabled, onCancel, onMic, onOpen, on
   recorder: RecorderView | null;
 }>) {
   const stats = progress === undefined ? null : homeDelegationStats(progress);
-  const subtitle = [person.departmentName, person.designation].filter(Boolean).join(" · ") || person.branchName;
+  const subtitle = [person.designation, person.departmentName].filter(Boolean).join(" · ") || person.branchName;
   const state = active ? recorder?.state ?? "idle" : "idle";
   const recording = state === "recording" || state === "paused";
   const elapsed = recorder ? VOICE_NOTE_MAX_SECONDS - recorder.secondsLeft : 0;
+  const percent = stats?.completionPercent ?? null;
   return (
-    <li className={cn("px-4 py-3", active && "bg-gold/5")}>
-      <div className="flex items-center gap-3">
+    <li className={cn("flex min-w-0 flex-col rounded-2xl border bg-task-bg p-3.5 transition-shadow hover:shadow-card", active ? "border-gold/50 bg-gold/5" : "border-task-border")}>
+      <div className="flex items-start gap-2">
         <button aria-label={`Open ${person.name}'s tasks`} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
-          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-secondary">{initials(person.name)}</span>
+          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-secondary ring-2 ring-gold/10">{initials(person.name)}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1 text-sm font-semibold"><span className="truncate">{person.name}</span><ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" /></span>
             <span className="block truncate text-xs text-task-text-muted">{subtitle}</span>
           </span>
         </button>
-        <dl className="hidden shrink-0 grid-cols-5 gap-3 text-center md:grid" aria-label={`${person.name} task counts`}>
-          <Stat label="Tasks" value={stats?.assigned} />
-          <Stat label="Pending" value={stats?.pending} />
-          <Stat label="Done" tone="success" value={stats?.completed} />
-          <Stat label="Overdue" tone={stats?.overdue ? "danger" : undefined} value={stats?.overdue} />
-          <Stat label="Done %" value={stats ? stats.completionPercent === null ? "—" : `${stats.completionPercent}%` : undefined} />
-        </dl>
-        <span className="hidden w-28 shrink-0 text-right text-xs lg:block" title="Work not done %: the Task Control score for the period">
-          <span className="block font-semibold tabular-nums">{stats ? formatTaskPerformanceScore(stats.pendingScore) : "—"}</span>
-          <span className="text-task-text-muted">Work not done</span>
-        </span>
-        {canVoice ? <button
-          aria-label={`Record a task for ${person.name}`}
-          className={cn("flex size-11 shrink-0 items-center justify-center rounded-full transition", recording ? "bg-danger/15 text-danger" : "bg-gold-sheen text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")}
-          disabled={disabled || (active && state !== "idle")}
-          onClick={onMic}
-          title={`Record a task for ${person.name}`}
-          type="button"
-        >
-          {active && (state === "starting" || state === "processing") ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Mic aria-hidden className="size-5" />}
-        </button> : (
-          <button aria-label={`Type a task for ${person.name}`} className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")} disabled={disabled} onClick={onType} type="button">
-            <PenLine aria-hidden className="size-4" />Type
-          </button>
-        )}
+        <CardMenu disabled={disabled || state !== "idle"} first={first} last={last} name={person.name} onMove={onMove} onRemove={onRemove} />
       </div>
-      <p className="mt-1 pl-[3.25rem] text-xs text-task-text-muted md:hidden">
-        {stats ? `${stats.assigned} tasks · ${stats.pending} pending · ${stats.completed} done${stats.overdue ? ` · ${stats.overdue} overdue` : ""}` : "Counts are shown only for people in your Task Control scope"}
+
+      <dl aria-label={`${person.name} task counts`} className="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-task-muted/70 px-2 py-2 text-center">
+        <Stat label="Tasks" value={stats?.assigned} />
+        <Stat label="Pending" value={stats?.pending} />
+        <Stat label="Overdue" tone={stats?.overdue ? "danger" : undefined} value={stats?.overdue} />
+        <Stat label="Done %" tone={percent !== null && percent >= 80 ? "success" : undefined} value={stats ? percent === null ? "—" : `${percent}%` : undefined} />
+      </dl>
+      <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-task-muted">
+        <div className="h-full rounded-full bg-gold transition-[width]" style={{ width: `${percent ?? 0}%` }} />
+      </div>
+      <p className="mt-1.5 text-[0.6875rem] text-task-text-muted">
+        {stats ? stats.assigned ? `${stats.completed} of ${stats.assigned} done` : "No work due in this period" : "Counts show only for people in your Task Control scope"}
       </p>
 
       {active && state !== "idle" ? (
         <div className="mt-3 rounded-xl border border-task-border bg-task-bg p-3" data-testid="delegation-recorder">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="flex min-w-0 flex-1 basis-full items-center gap-2 text-sm font-semibold sm:basis-auto">
-              <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", state === "recording" ? "animate-pulse bg-danger" : "bg-task-text-muted")} />
-              <span className="min-w-0">
-                {state === "starting" ? `Starting microphone for ${person.name}…`
-                  : state === "processing" ? `Transcribing and preparing ${person.name}'s task…`
-                    : `${state === "paused" ? "Paused" : "Recording"} for ${person.name} · ${formatClock(elapsed)} / ${formatClock(VOICE_NOTE_MAX_SECONDS)}`}
-              </span>
-            </p>
-            <div className="flex items-center gap-1.5">
-              {recording ? (state === "recording"
-                ? <RecorderButton label="Pause" onClick={onPause}><Pause aria-hidden className="size-4" /></RecorderButton>
-                : <RecorderButton label="Resume" onClick={onResume}><Play aria-hidden className="size-4" /></RecorderButton>) : null}
-              {recording ? <RecorderButton label="Done" onClick={onStop} primary><Square aria-hidden className="size-4" /></RecorderButton> : null}
-              {state !== "processing" ? <RecorderButton label="Cancel" onClick={onCancel}><X aria-hidden className="size-4" /></RecorderButton> : null}
-            </div>
-          </div>
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", state === "recording" ? "animate-pulse bg-danger" : "bg-task-text-muted")} />
+            <span className="min-w-0">
+              {state === "starting" ? `Starting microphone for ${person.name}…`
+                : state === "processing" ? `Transcribing and preparing ${person.name}'s task…`
+                  : `${state === "paused" ? "Paused" : "Recording"} for ${person.name} · ${formatClock(elapsed)} / ${formatClock(VOICE_NOTE_MAX_SECONDS)}`}
+            </span>
+          </p>
           {state === "recording" && recorder ? (
             <div aria-label="Microphone level" aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(recorder.level * 100)} className="mt-2 h-1.5 overflow-hidden rounded-full bg-task-muted" role="meter">
               <div className="h-full rounded-full bg-gold transition-[width] duration-100" style={{ width: `${Math.round(recorder.level * 100)}%` }} />
             </div>
           ) : null}
           {recording ? <p className="mt-2 text-xs text-task-text-muted">Say what to do and by when, then press Done.</p> : null}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {recording ? (state === "recording"
+              ? <RecorderButton label="Pause" onClick={onPause}><Pause aria-hidden className="size-4" /></RecorderButton>
+              : <RecorderButton label="Resume" onClick={onResume}><Play aria-hidden className="size-4" /></RecorderButton>) : null}
+            {recording ? <RecorderButton label="Done" onClick={onStop} primary><Square aria-hidden className="size-4" /></RecorderButton> : null}
+            {state !== "processing" ? <RecorderButton label="Cancel" onClick={onCancel}><X aria-hidden className="size-4" /></RecorderButton> : null}
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <div className={cn("mt-3 grid gap-2", canVoice ? "grid-cols-2" : "grid-cols-1")}>
+          {canVoice ? (
+            <button aria-label={`Record a task for ${person.name}`} className={cn("inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-gold-sheen px-3 text-sm font-semibold text-on-gold shadow-gold transition hover:brightness-105", disabled && "opacity-40")} disabled={disabled} onClick={onMic} title={`Record a task for ${person.name}`} type="button">
+              <Mic aria-hidden className="size-4" />Voice task
+            </button>
+          ) : null}
+          <button aria-label={`Assign a task to ${person.name}`} className={cn("inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-task-border px-3 text-sm font-semibold text-task-text transition hover:border-gold/40 hover:bg-gold/5", disabled && "opacity-40")} disabled={disabled} onClick={onType} type="button">
+            <Plus aria-hidden className="size-4" />Assign task
+          </button>
+        </div>
+      )}
       {active && recorder?.error && state === "idle" ? (
         <div className="mt-3 space-y-2">
           <Notice tone="danger">{recorder.error}</Notice>
@@ -343,6 +383,37 @@ function DelegationRow({ active, canVoice, disabled, onCancel, onMic, onOpen, on
   );
 }
 
+/** Move earlier / later or remove from the list, without opening the manager. */
+function CardMenu({ disabled, first, last, name, onMove, onRemove }: Readonly<{ disabled: boolean; first: boolean; last: boolean; name: string; onMove: (step: -1 | 1) => void; onRemove: () => void }>) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  const choose = (action: () => void) => { setOpen(false); action(); };
+  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-task-muted disabled:opacity-40";
+  return (
+    <div className="relative shrink-0" ref={ref}>
+      <button aria-expanded={open} aria-haspopup="menu" aria-label={`More for ${name}`} className="flex size-9 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-40" disabled={disabled} onClick={() => setOpen((value) => !value)} type="button">
+        <MoreHorizontal aria-hidden className="size-4" />
+      </button>
+      {open ? (
+        <div className="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-task-border bg-task-bg p-1 shadow-lift" role="menu">
+          <button className={item} disabled={first} onClick={() => choose(() => onMove(-1))} role="menuitem" type="button"><ArrowLeft aria-hidden className="size-4" />Move earlier</button>
+          <button className={item} disabled={last} onClick={() => choose(() => onMove(1))} role="menuitem" type="button"><ArrowRight aria-hidden className="size-4" />Move later</button>
+          <button className={cn(item, "text-task-overdue hover:bg-task-overdue/10")} onClick={() => choose(onRemove)} role="menuitem" type="button"><UserMinus aria-hidden className="size-4" />Remove from list</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function RecorderButton({ children, label, onClick, primary = false }: Readonly<{ children: ReactNode; label: string; onClick: () => void; primary?: boolean }>) {
   return (
     <button aria-label={label} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold", primary ? "bg-gold-sheen text-on-gold" : "border border-task-border text-task-text hover:bg-task-muted")} onClick={onClick} type="button">
@@ -353,7 +424,7 @@ function RecorderButton({ children, label, onClick, primary = false }: Readonly<
 
 function Stat({ label, tone, value }: Readonly<{ label: string; tone?: "success" | "danger" | undefined; value: number | string | undefined }>) {
   return (
-    <div className="min-w-[3.25rem]">
+    <div className="min-w-0">
       <dt className="text-[10px] font-medium uppercase tracking-wide text-task-text-muted">{label}</dt>
       <dd className={cn("text-sm font-semibold tabular-nums", value === undefined ? "text-task-text-muted" : tone === "danger" ? "text-task-overdue" : tone === "success" ? "text-success" : "")}>{value === undefined ? "—" : typeof value === "number" ? value.toLocaleString("en-IN") : value}</dd>
     </div>

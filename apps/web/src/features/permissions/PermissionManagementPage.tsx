@@ -18,6 +18,7 @@ import {
   type UserRole,
 } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
+import { QuickDelegationAccess } from "@/features/analytics/performance/QuickDelegationAccess";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Button, Notice } from "@/components/ui";
 import { ErrorPanel, LoadingPanels, PageHeading, PageSurface, Panel } from "@/features/analytics/components";
@@ -41,7 +42,7 @@ const GROUPS = PERMISSION_CATEGORIES
   .map((category) => ({ category, items: CATALOG.filter((item) => item.category === category) }))
   .filter((group) => group.items.length > 0);
 
-type Tab = "roles" | "departments" | "designations" | "users";
+type Tab = "roles" | "departments" | "designations" | "users" | "quick_delegation";
 type Feedback = { tone: "success" | "danger"; text: string } | null;
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause && typeof cause.message === "string" ? cause.message : "The request failed.");
@@ -285,13 +286,15 @@ export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
   if (!hasPermission(access, "permissions.manage")) return <PageSurface><Notice tone="danger">Permission management is available to Super Admins only.</Notice></PageSurface>;
   return <PageSurface>
     <PageHeading title="Permission management" description="Role defaults, department, designation and user overrides, and dashboard authority. Enforced by the database; every change is audited." actions={<Button onClick={onBack} variant="secondary"><ArrowLeft />Settings</Button>} />
-    <div className="mb-5 flex gap-2" role="tablist" aria-label="Permission scope">
+    <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Permission scope">
       <Pill active={tab === "roles"} onClick={() => setTab("roles")}>Roles</Pill>
       <Pill active={tab === "departments"} onClick={() => setTab("departments")}>Departments</Pill>
       <Pill active={tab === "designations"} onClick={() => setTab("designations")}>Designations</Pill>
       <Pill active={tab === "users"} onClick={() => setTab("users")}>Users</Pill>
+      <Pill active={tab === "quick_delegation"} onClick={() => setTab("quick_delegation")}>Quick delegation</Pill>
     </div>
-    {loading ? <LoadingPanels count={3} /> : error && !context ? <ErrorPanel message={error} onRetry={() => void load()} /> : context ? (
+    {tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} /> : null)
+      : loading ? <LoadingPanels count={3} /> : error && !context ? <ErrorPanel message={error} onRetry={() => void load()} /> : context ? (
       tab === "roles" ? <RolePermissionsTab context={context} onSaved={afterSave} />
         : tab === "departments" ? <DepartmentPermissionsTab context={context} onSaved={afterSave} />
         : tab === "designations" ? <DesignationPermissionsTab context={context} onSaved={afterSave} />

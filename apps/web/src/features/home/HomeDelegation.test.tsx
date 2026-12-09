@@ -10,8 +10,10 @@ const mocks = vi.hoisted(() => ({
   progress: vi.fn(),
   interpret: vi.fn(),
   composer: vi.fn(),
+  savePins: vi.fn(),
 }));
-vi.mock("@jewelos/data/tasks/homePins", () => ({ loadHomePinnedEmployees: mocks.loadPins, saveHomePinnedEmployees: vi.fn() }));
+vi.mock("@jewelos/data/tasks/homePins", () => ({ loadHomePinnedEmployees: mocks.loadPins, saveHomePinnedEmployees: mocks.savePins }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/features/analytics/api", () => ({ fetchEmployeeTaskProgress: mocks.progress, fetchReportingOptions: vi.fn() }));
 vi.mock("@/features/tasks/voiceApi", () => ({ interpretTaskVoiceNote: mocks.interpret }));
 vi.mock("@/features/tasks/GlobalVoiceTaskComposer", () => ({
@@ -75,7 +77,7 @@ describe("HomeDelegationSection", () => {
     const nehaCounts = await screen.findByLabelText("Neha Shah task counts");
     await waitFor(() => expect(within(nehaCounts).getByText("8")).toBeTruthy());
     expect(within(nehaCounts).getByText("63%")).toBeTruthy();
-    expect(within(screen.getByLabelText("Sumil Rao task counts")).getAllByText("—")).toHaveLength(5);
+    expect(within(screen.getByLabelText("Sumil Rao task counts")).getAllByText("—")).toHaveLength(4);
     expect(mocks.progress).toHaveBeenCalledWith(expect.objectContaining({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
   });
 
@@ -154,5 +156,34 @@ describe("HomeDelegationSection", () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByLabelText("Neha Shah task counts")).toBeTruthy();
+  });
+
+  it("opens the existing task form for that person from Assign task", async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Assign a task to Sumil Rao" }));
+    expect((await screen.findByTestId("composer")).textContent).toBe("Preview for sumil · typed");
+  });
+
+  it("moves a person earlier and removes a person from the card menu, saving the list", async () => {
+    mocks.savePins.mockResolvedValue(undefined);
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "More for Sumil Rao" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Move earlier/ }));
+    await waitFor(() => expect(mocks.savePins).toHaveBeenLastCalledWith(["sumil", "neha"]));
+    const cards = within(screen.getByRole("list", { name: "Pinned people" })).getAllByRole("listitem");
+    expect(cards[0]!.textContent).toContain("Sumil Rao");
+    fireEvent.click(screen.getByRole("button", { name: "More for Neha Shah" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Remove from list/ }));
+    await waitFor(() => expect(mocks.savePins).toHaveBeenLastCalledWith(["sumil"]));
+    expect(screen.queryByText("Neha Shah")).toBeNull();
+  });
+
+  it("puts the list back if saving fails", async () => {
+    mocks.savePins.mockRejectedValue(new Error("nope"));
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "More for Neha Shah" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Remove from list/ }));
+    await waitFor(() => expect(mocks.savePins).toHaveBeenCalled());
+    expect(await screen.findByText("Neha Shah")).toBeTruthy();
   });
 });

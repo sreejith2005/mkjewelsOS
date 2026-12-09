@@ -6,15 +6,16 @@ import { loadQuickDelegationAccess, saveQuickDelegationAccess, type QuickDelegat
 import { cn } from "@/lib/utils";
 
 /**
- * Dashboard › "Who can use Quick delegation" (permission managers; migration
+ * "Who can use Quick delegation" on the Dashboard and in Permission management ›
+ * Quick delegation (permission managers; migration
  * 0518). One switch per active person. The server checks permission
  * management and audits each change; `onSelfChanged` reloads the signed-in
  * person's access so their own Quick delegation appears or disappears at once.
  */
-export function QuickDelegationAccess({ onSelfChanged, selfId }: Readonly<{ onSelfChanged: () => void; selfId: string }>) {
+export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, selfId }: Readonly<{ defaultOpen?: boolean; onSelfChanged: () => void; selfId: string }>) {
   const [rows, setRows] = useState<QuickDelegationAccessRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
