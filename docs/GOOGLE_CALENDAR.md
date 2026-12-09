@@ -39,7 +39,9 @@ Security:
 4. Set the secrets (PowerShell, from the clean `MKJewelOS-main` folder):
 
    ```powershell
-   $key = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+   # 32 random bytes from the system's cryptographic generator (not Get-Random).
+   $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+   $key = [Convert]::ToBase64String($bytes)
    supabase.cmd secrets set --project-ref yimafxhuwgfhvzczqqdd `
      GOOGLE_CALENDAR_CLIENT_ID=<client id> `
      GOOGLE_CALENDAR_CLIENT_SECRET=<client secret> `
@@ -53,3 +55,15 @@ Security:
 
 Until the secrets are set, the function answers "Google Calendar is not configured
 yet" and nothing else in the app is affected.
+
+## Troubleshooting
+
+- **"Google Calendar is not switched on yet"** in the app (older builds showed
+  "Failed to send a request to the Edge Function"; the browser console shows a CORS
+  preflight error for `/functions/v1/google-calendar`): the function is not deployed
+  to `yimafxhuwgfhvzczqqdd`. Run the `functions deploy` line above, then check
+  `supabase.cmd functions list --project-ref yimafxhuwgfhvzczqqdd` lists
+  `google-calendar`.
+- **"Google Calendar is not configured yet"**: the function is deployed but a secret
+  is missing. Check `supabase.cmd secrets list --project-ref yimafxhuwgfhvzczqqdd`
+  shows all four `GOOGLE_CALENDAR_*` names (values are never shown).

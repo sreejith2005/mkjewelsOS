@@ -321,7 +321,7 @@ function DelegationRow({ active, canVoice, disabled, first, last, onCancel, onMi
   return (
     <li className={cn("px-4 py-3", active && "bg-gold/5")}>
       <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
-        <button aria-label={`Open ${person.name}'s tasks`} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
+        <button aria-label={`Open ${person.name}'s report`} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
           <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-secondary">{initials(person.name)}</span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1 text-sm font-semibold"><span className="truncate">{person.name}</span><ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" /></span>

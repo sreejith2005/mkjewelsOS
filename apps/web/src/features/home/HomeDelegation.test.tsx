@@ -88,7 +88,7 @@ describe("HomeDelegationSection", () => {
 
   it("opens a person's tasks from their name, separately from the mic", async () => {
     const onNavigate = renderSection();
-    fireEvent.click(await screen.findByRole("button", { name: "Open Neha Shah's tasks" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Neha Shah's report" }));
     expect(onNavigate).toHaveBeenCalledWith("/task-templates?tab=tasks&user=neha");
     expect(getUserMedia).not.toHaveBeenCalled();
   });

@@ -101,6 +101,7 @@ export type Database = {
       home_layout_preferences: {
         Row: {
           hidden_sections: string[]
+          section_order: string[]
           tenant_id: string
           updated_at: string
           updated_by: string | null
@@ -108,6 +109,7 @@ export type Database = {
         }
         Insert: {
           hidden_sections?: string[]
+          section_order?: string[]
           tenant_id: string
           updated_at?: string
           updated_by?: string | null
@@ -115,6 +117,7 @@ export type Database = {
         }
         Update: {
           hidden_sections?: string[]
+          section_order?: string[]
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -10806,6 +10809,8 @@ export type Database = {
         Args: { p_profile?: string }
         Returns: string[]
       }
+      get_home_layout_v2: { Args: { p_profile?: string }; Returns: Json }
+      get_home_my_day: { Args: never; Returns: Json }
       get_supervised_work_v1: {
         Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
         Returns: Json
@@ -11046,6 +11051,10 @@ export type Database = {
       }
       save_home_layout: {
         Args: { p_hidden: string[]; p_profile: string | null }
+        Returns: undefined
+      }
+      save_home_layout_v2: {
+        Args: { p_hidden: string[]; p_order: string[]; p_profile: string | null }
         Returns: undefined
       }
       search_assignment_recipients: {

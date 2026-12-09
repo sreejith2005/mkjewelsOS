@@ -49,6 +49,19 @@ describe("Home for leaders", () => {
     expect(navigate).toHaveBeenCalledWith("/task-templates?tab=tasks&user=4d130000-0000-0000-0000-000000000006");
   });
 
+  it("starts a manager on their own day and lets them switch to the team", async () => {
+    mocks.role = "manager";
+    mocks.progress.mockResolvedValue(progress);
+    render(<HomeView onNavigate={vi.fn()} />);
+    const myTeam = await screen.findByRole("button", { name: "My team" });
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "My day" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(myTeam);
+    expect(screen.getByText("Team completion today")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "My day" }));
+    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+  });
+
   it("keeps the personal Home for other roles and when team data is unavailable", async () => {
     mocks.role = "staff";
     render(<HomeView onNavigate={vi.fn()} />);

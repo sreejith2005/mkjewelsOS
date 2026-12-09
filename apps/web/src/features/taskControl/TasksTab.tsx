@@ -1,5 +1,5 @@
-import { useState, type ComponentType, type ReactNode } from "react";
-import { CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "lucide-react";
 import { Button } from "@/components/ui";
 import { EmptyMessage, Panel, StatusDot } from "@/features/analytics/components";
 import { signedTaskEvidenceUrl } from "@/features/taskEvidence/api";
@@ -199,14 +199,13 @@ export function TasksTab({
 
   return (
     <div className="space-y-4">
-      {selection && onBulkDelete && !dutiesShown ? <div className="flex flex-wrap items-center gap-2">
+      {selection && onBulkDelete && !dutiesShown ? <div aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-xl border border-task-border bg-task-muted/40 px-3 py-2" role="group">
+        <span className="mr-1 text-sm font-semibold tabular-nums">{selection.ids.length} selected</span>
         <Button variant="secondary" onClick={() => selection.onChange([...new Set([...selection.ids, ...evidence.tasks.filter(canDeleteTaskControlRow).map((row) => row.task_id)])])}>Select this page</Button>
-        <Button variant="secondary" disabled={!selection.ids.length} onClick={() => selection.onChange([])}>Clear selection</Button>
-        <span className="text-sm">{selection.ids.length} selected</span>
+        {selection.ids.length ? <Button variant="ghost" onClick={() => selection.onChange([])}>Clear selection</Button> : null}
         {onReassign ? <Button variant="secondary" disabled={!selection.ids.length} onClick={() => onReassign(selection.ids)}>Reassign selected</Button> : null}
-        {onReassign ? <Button variant="secondary" onClick={() => onReassign(null)}>Reassign all open work</Button> : null}
         <Button variant="danger" disabled={!selection.ids.length} onClick={() => onBulkDelete(selection.ids)}>Delete selected</Button>
-        <Button variant="danger" onClick={() => onBulkDelete(null)}>Delete all matching</Button>
+        <MatchingActionsMenu onDeleteAll={() => onBulkDelete(null)} onReassignAll={onReassign ? () => onReassign(null) : undefined} />
       </div> : null}
       <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Task view">
         {TASK_VIEW_LABELS.map(([value, label]) => (
@@ -297,6 +296,45 @@ export function TasksTab({
         )}
       </Panel>
       </>}
+    </div>
+  );
+}
+
+/**
+ * Actions on everything matching the filters, not only the ticked rows, kept
+ * in one menu so the everyday bar stays short (owner, 2026-12-09). Each still
+ * opens its own confirmation dialog.
+ */
+function MatchingActionsMenu({ onDeleteAll, onReassignAll }: Readonly<{ onDeleteAll: () => void; onReassignAll: (() => void) | undefined }>) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  const choose = (action: () => void) => { setOpen(false); action(); };
+  return (
+    <div className="relative ml-auto" ref={ref}>
+      <button aria-expanded={open} aria-haspopup="menu" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-task-border bg-task-bg px-3 text-sm font-medium hover:bg-task-muted" onClick={() => setOpen((value) => !value)} type="button">
+        All matching<ChevronDown aria-hidden className="size-3.5" />
+      </button>
+      {open ? (
+        <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-task-border bg-task-bg p-1 shadow-lift" role="menu">
+          {onReassignAll ? <button className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left text-sm hover:bg-task-muted" onClick={() => choose(onReassignAll)} role="menuitem" type="button">
+            <span className="font-medium">Reassign all open work</span>
+            <span className="text-xs text-task-text-muted">Everything open that matches the filters. Asks who gets it.</span>
+          </button> : null}
+          <button className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left text-sm text-task-overdue hover:bg-task-overdue/10" onClick={() => choose(onDeleteAll)} role="menuitem" type="button">
+            <span className="font-semibold">Delete all matching</span>
+            <span className="text-xs text-task-text-muted">Every task that matches the filters. Asks to confirm.</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

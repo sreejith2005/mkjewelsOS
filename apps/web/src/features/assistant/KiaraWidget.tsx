@@ -1,0 +1,77 @@
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import { lazyPage } from "@/lib/lazyPage";
+import { cn } from "@/lib/utils";
+import { FLOATING_LEVEL_CLASSES } from "@/features/tasks/GlobalVoiceTaskButton";
+
+const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
+
+/**
+ * Ask Kiara as a chat pinned to the bottom-right corner of every page (owner,
+ * 2026-12-09), like a website chat. The chat code loads the first time it is
+ * opened and then stays mounted, so closing and reopening keeps the
+ * conversation. On a phone it fills the screen; on a computer it is a panel
+ * above the button. `badge` counts questions waiting for this person's answer
+ * (the full Kiara page lists them).
+ */
+export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<{ badge?: number; onNavigate: (path: string) => void; /** Above a page's own bottom-right button (Tasks' Create Task). */ raised?: boolean }>) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const close = () => { setOpen(false); window.requestAnimationFrame(() => button.current?.focus()); };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog opened from inside the chat closes first.
+      if (event.key !== "Escape" || document.querySelector("[role=dialog][aria-modal=true]")) return;
+      if (panel.current?.contains(document.activeElement) || document.activeElement === document.body) close();
+    };
+    document.addEventListener("keydown", onKey);
+    const timer = window.setTimeout(() => panel.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(), 120);
+    return () => { document.removeEventListener("keydown", onKey); window.clearTimeout(timer); };
+  }, [open]);
+
+  return (
+    <>
+      {loaded ? (
+        <div
+          aria-labelledby="kiara-widget-title"
+          className={cn(
+            "fixed z-40 flex flex-col overflow-hidden border-task-border bg-task-bg shadow-lift",
+            "inset-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]",
+            raised ? "md:bottom-48" : "md:bottom-28",
+            "md:inset-auto md:right-8 md:h-[min(40rem,calc(100dvh-9rem))] md:w-[25rem] md:rounded-3xl md:border md:p-0",
+            open ? "duration-200 animate-in fade-in slide-in-from-bottom-2" : "hidden",
+          )}
+          hidden={!open}
+          ref={panel}
+          role="dialog"
+        >
+          <Suspense fallback={<div aria-label="Loading Kiara" className="skeleton m-4 flex-1 rounded-2xl" role="status" />}>
+            <AskKiaraPage onClose={close} onNavigate={onNavigate} search="" variant="widget" />
+          </Suspense>
+        </div>
+      ) : null}
+      <button
+        aria-expanded={open}
+        aria-label={open ? "Close Kiara" : badge ? `Ask Kiara, ${badge} questions waiting for you` : "Ask Kiara"}
+        className={cn(
+          "fixed right-4 z-40 grid size-14 place-items-center rounded-full bg-gold-sheen text-on-gold shadow-gold transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold md:right-8",
+          FLOATING_LEVEL_CLASSES[raised ? 1 : 0],
+          open && "max-md:hidden",
+        )}
+        onClick={() => { if (open) close(); else { setLoaded(true); setOpen(true); } }}
+        onFocus={() => AskKiaraPage.preload()}
+        onMouseEnter={() => AskKiaraPage.preload()}
+        ref={button}
+        title="Ask Kiara"
+        type="button"
+      >
+        {open ? <X aria-hidden className="size-6" /> : <Sparkles aria-hidden className="size-6" />}
+        {badge && !open ? <span aria-hidden className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-task-overdue px-1 text-xs font-bold text-white">{badge > 99 ? "99+" : badge}</span> : null}
+      </button>
+    </>
+  );
+}

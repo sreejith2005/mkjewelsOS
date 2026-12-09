@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, MessageCircleQuestion, MessagesSquare, Settings2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "lucide-react";
 import { hasPermission, kiaraComposerDisabledReason, kiaraLocation, type KiaraQuota, type KiaraTab } from "@jewelos/core";
 import {
   KIARA_CONVERSATION_QUESTION_LIMIT,
@@ -38,7 +38,14 @@ export const bubblesFor = kiaraChatBubbles;
 
 const errorText = (caught: unknown, fallback: string) => caught instanceof Error && caught.message ? caught.message : fallback;
 
-export function AskKiaraPage({ onNavigate, search = window.location.search }: { onNavigate: (path: string) => void; search?: string }) {
+/**
+ * Ask Kiara. As a page (/ask-kiara) it is the full workspace: chats beside the
+ * conversation, and Kiara tools for the admin areas. As the floating chat
+ * (variant "widget", owner 2026-12-09) it is the conversation alone, with the
+ * chat list behind a button, and links to the full page for everything else.
+ */
+export function AskKiaraPage({ onClose, onNavigate, search = window.location.search, variant = "page" }: { onClose?: () => void; onNavigate: (path: string) => void; search?: string; variant?: "page" | "widget" }) {
+  const widget = variant === "widget";
   const { access, profile } = useAuth();
   // Screen aids only: every knowledge and escalation RPC re-checks its permission.
   const canManageKnowledge = access ? hasPermission(access, "assistant.manage_knowledge") : false;
@@ -51,6 +58,7 @@ export function AskKiaraPage({ onNavigate, search = window.location.search }: { 
   const [tab, setTab] = useState<KiaraTab>(location.tab);
   const showTab = (next: KiaraTab) => {
     setTab(next);
+    if (widget) return;
     const url = new URL(window.location.href);
     if (next === "chat") url.searchParams.delete("tab");
     else url.searchParams.set("tab", next);
@@ -68,7 +76,7 @@ export function AskKiaraPage({ onNavigate, search = window.location.search }: { 
   const [notice, setNotice] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [escalationBusy, setEscalationBusy] = useState(false);
-  const workspace = useFillViewport<HTMLDivElement>({ minHeight: 420 });
+  const workspace = useFillViewport<HTMLDivElement>({ enabled: !widget, minHeight: 420 });
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeId;
   // A quota read that started before a newer quota arrived (from a send) is stale.
@@ -239,10 +247,10 @@ export function AskKiaraPage({ onNavigate, search = window.location.search }: { 
 
   const tabList = ([
     ["chat", "Chat", MessagesSquare, true],
-    ["questions", "Questions for you", MessageCircleQuestion, canAnswer],
-    ["knowledge", "Knowledge base", BookOpen, canManageKnowledge],
-    ["insights", "Insights", BarChart3, canViewInsights],
-    ["limits", "Limits", Gauge, canManageLimits],
+    ["questions", "Questions for you", MessageCircleQuestion, canAnswer && !widget],
+    ["knowledge", "Knowledge base", BookOpen, canManageKnowledge && !widget],
+    ["insights", "Insights", BarChart3, canViewInsights && !widget],
+    ["limits", "Limits", Gauge, canManageLimits && !widget],
   ] as const).filter(([, , , shown]) => shown);
   const current = tabList.find(([id]) => id === tab) ?? tabList[0]!;
   const showChat = tab === "chat" || !tabList.some(([id]) => id === tab);
@@ -269,9 +277,9 @@ export function AskKiaraPage({ onNavigate, search = window.location.search }: { 
 
   // An immersive workspace: it fills the content area edge to edge and the room
   // left in the window, with chats on the left and the conversation beside them.
-  return <div className="relative -m-4 flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg sm:-m-6 md:border-t-0" ref={workspace.ref} style={workspace.style}>
-    <aside aria-label="Your Kiara chats" className="hidden w-72 shrink-0 flex-col gap-3 border-r border-task-border bg-task-muted/50 p-3 md:flex lg:w-80">{sidebar}</aside>
-    {showList ? <div className="absolute inset-0 z-30 flex md:hidden">
+  return <div className={widget ? "relative flex h-full min-h-0 overflow-hidden bg-task-bg" : "relative -m-4 flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg sm:-m-6 md:border-t-0"} ref={widget ? undefined : workspace.ref} style={widget ? undefined : workspace.style}>
+    {widget ? null : <aside aria-label="Your Kiara chats" className="hidden w-72 shrink-0 flex-col gap-3 border-r border-task-border bg-task-muted/50 p-3 md:flex lg:w-80">{sidebar}</aside>}
+    {showList ? <div className={widget ? "absolute inset-0 z-30 flex" : "absolute inset-0 z-30 flex md:hidden"}>
       <aside aria-label="Your Kiara chats" className="flex w-[86%] max-w-sm flex-col gap-3 border-r border-task-border bg-task-bg p-3 shadow-lift">
         <div className="flex items-center justify-between"><p className="text-sm font-semibold text-task-text">Chats</p><button aria-label="Close chats" className="flex size-10 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted" onClick={() => setShowList(false)} type="button"><X aria-hidden className="size-5" /></button></div>
         {sidebar}
@@ -280,13 +288,17 @@ export function AskKiaraPage({ onNavigate, search = window.location.search }: { 
     </div> : null}
     <section aria-label={showChat ? "Chat with Kiara" : current[1]} className="flex min-w-0 flex-1 flex-col">
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-task-border px-2 py-1.5 sm:px-4">
-        <button aria-expanded={showList} aria-label="Chats" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted md:hidden" onClick={() => setShowList(true)} type="button"><MessagesSquare aria-hidden className="size-5" /></button>
+        <button aria-expanded={showList} aria-label="Chats" className={widget ? "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted" : "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted md:hidden"} onClick={() => setShowList(true)} type="button"><MessagesSquare aria-hidden className="size-5" /></button>
         <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-[11px] font-bold text-on-gold shadow-gold">K</span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold text-task-text">{showChat ? "Kiara" : current[1]}</h1>
+          {widget ? <h2 className="truncate text-sm font-semibold text-task-text" id="kiara-widget-title">Ask Kiara</h2> : <h1 className="truncate text-sm font-semibold text-task-text">{showChat ? "Kiara" : current[1]}</h1>}
           <p className="truncate text-[11px] text-task-text-muted">{showChat ? "Answers use only what you can already see in JewelOS." : adminSubtitle[tab] ?? ""}</p>
         </div>
-        {showChat ? <QuotaChip quota={quota} /> : <button className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-task-border px-3 text-sm font-semibold text-task-text hover:bg-task-muted" onClick={() => showTab("chat")} type="button"><ArrowLeft aria-hidden className="size-4" />Chat</button>}
+        {widget ? <>
+          <button aria-label="New chat" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={startChat} title="New chat" type="button"><Plus aria-hidden className="size-5" /></button>
+          <button aria-label="Open full Kiara" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => { onClose?.(); onNavigate(activeId ? `/ask-kiara?conversation=${encodeURIComponent(activeId)}` : "/ask-kiara"); }} title="Open full Kiara" type="button"><Maximize2 aria-hidden className="size-4" /></button>
+          {onClose ? <button aria-label="Close Kiara" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} title="Close" type="button"><X aria-hidden className="size-5" /></button> : null}
+        </> : showChat ? <QuotaChip quota={quota} /> : <button className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-task-border px-3 text-sm font-semibold text-task-text hover:bg-task-muted" onClick={() => showTab("chat")} type="button"><ArrowLeft aria-hidden className="size-4" />Chat</button>}
       </header>
       {notice ? <div className="px-3 pt-2 sm:px-4"><Notice tone="danger">{notice}</Notice></div> : null}
       {showChat ? <div className="flex min-h-0 flex-1 flex-col px-1 pb-1 sm:px-3">

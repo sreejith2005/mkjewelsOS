@@ -164,10 +164,8 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
       {main.loading && !data ? <Skeleton /> : null}
       {data ? (
         <div className={`space-y-4 transition-opacity ${main.refreshing ? "opacity-90" : ""}`}>
-          {team ? <TeamDelaySummary employees={data.employees} onOpenEmployee={showEmployee} penalty={penalty} /> : null}
-          <PerformanceOverview data={data} onOpen={open} />
           {team ? (
-            <Panel description="Every employee in scope, worst first: overdue work, then unfinished work. Red rows have delayed or overdue work. Click a name for their full report, or any number for the matching records." title="Employee task performance">
+            <TeamDelaySummary employees={data.employees} penalty={penalty}>
               <EmployeeTable
                 employees={data.employees}
                 onOpenCell={(row, selector, count) => open(selector, row.employee_name, count, { user_profile_id: row.user_profile_id })}
@@ -177,8 +175,12 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
               <a className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-task-accent" href={`/reports?report=employee_task_performance&from=${filter.from}&to=${filter.to}${filter.branch_id ? `&branch_id=${filter.branch_id}` : ""}${filter.department_id ? `&department_id=${filter.department_id}` : ""}`}>
                 Export this report (Reports › Employee Task Performance) &rarr;
               </a>
-            </Panel>
-          ) : <PersonalWork filter={filter} onOpen={open} />}
+            </TeamDelaySummary>
+          ) : null}
+          <PerformanceOverview data={data} onOpen={open} />
+          {team ? null : (
+            <PersonalWork filter={filter} onOpen={open} />
+          )}
           {employee ? <EmployeeDetail employee={employee} filter={filter} onClose={() => setEmployee(null)} onOpen={open} penalty={penalty} /> : null}
           <Panel description="Every configured FMS workflow. Click a workflow for stage-wise performance and who is responsible." id="fms-performance" title="FMS performance">
             <FmsPerformance filter={filter} flows={data.flows} onOpen={(selector, title, count, flowId, stageKey) => open(selector, title, count, { flow_id: flowId, kind: "fms" }, stageKey)} />

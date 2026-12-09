@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ListChecks, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -32,6 +32,8 @@ import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
+import type { EmployeeProgressRow } from "@/features/analytics/types";
+import { lazyPage } from "@/lib/lazyPage";
 import { TemplatesTab } from "@/features/taskControl/TemplatesTab";
 import { ReviewTab } from "@/features/taskControl/ReviewTab";
 import {
@@ -40,6 +42,9 @@ import {
 } from "@/features/taskControl/filters";
 import type { TaskRow, TaskView } from "@/features/taskEvidence/types";
 import { errorMessage } from "@/lib/format";
+
+// A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
+const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
 const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
   overview: "Overview",
@@ -67,7 +72,7 @@ function rememberTab(tab: TaskControlTab) {
  * lived in three places with three independent filter states, so no number on
  * one screen could be trusted against a number on another.
  */
-export function TaskTemplatesPage() {
+export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path: string) => void }> = {}) {
   const { profile, access } = useAuth();
   const canAdministerTasks = access ? hasPermission(access, "tasks.view_all") : false;
   // Deleting tasks and templates is Super Admin's by default (tasks.delete, migration 0397); the server re-checks.
@@ -181,6 +186,8 @@ export function TaskTemplatesPage() {
     setFilters((previous) => next.preset === "all_time" ? { ...next, preset: previous.preset } : next);
     setPage(1);
   };
+  const [reportPerson, setReportPerson] = useState<EmployeeProgressRow | null>(null);
+  const goTo = onNavigate ?? ((path: string) => window.location.assign(path));
   const focusUser = (userProfileId: string, next: TaskControlTab) => {
     changeFilters({ ...filters, user_profile_id: userProfileId });
     changeTab(next);
@@ -402,11 +409,11 @@ export function TaskTemplatesPage() {
               <OverviewTab
                 evidence={snapshot.evidence}
                 onOpenTab={changeTab}
-                onSelectUser={(row) => focusUser(row.user_profile_id, "tasks")}
+                onSelectUser={setReportPerson}
                 progress={snapshot.progress}
               />
             ) : snapshot.tab === "people" ? (
-              <PeopleTab onSelectUser={(row) => focusUser(row.user_profile_id, "tasks")} progress={snapshot.progress} />
+              <PeopleTab onSelectUser={setReportPerson} progress={snapshot.progress} />
             ) : (
               <TasksTab
                 selection={canAdministerTasks ? { ids: selectedTaskIds, onChange: setSelectedTaskIds } : undefined}
@@ -451,6 +458,13 @@ export function TaskTemplatesPage() {
           ) : null}
       </div>
 
+      {reportPerson && profile ? <Suspense fallback={null}><PersonReportSheet
+        actions={<Button onClick={() => { const id = reportPerson.user_profile_id; setReportPerson(null); focusUser(id, "tasks"); }} variant="secondary">Show their tasks in Task Control</Button>}
+        onClose={() => setReportPerson(null)}
+        onNavigate={goTo}
+        person={{ id: reportPerson.user_profile_id, name: reportPerson.employee_name, subtitle: [reportPerson.department_name, reportPerson.branch_name].filter(Boolean).join(" · ") || null }}
+        selfId={profile.id}
+      /></Suspense> : null}
       {companyResetOpen && canResetCompanyTasks ? <CompanyTaskResetDialog onClose={() => setCompanyResetOpen(false)} onDeleted={async () => {
         setSelectedTaskIds([]);
         if (page === 1) await refresh();

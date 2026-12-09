@@ -57,9 +57,14 @@ export async function loadGoogleCalendarPeople(signal?: AbortSignal): Promise<Go
   }));
 }
 
+/** Shown when the google-calendar Edge Function cannot be reached at all (not deployed, or blocked). */
+export const GOOGLE_CALENDAR_UNAVAILABLE = "Google Calendar is not switched on yet. Ask your Super Admin to finish the Google Calendar setup.";
+
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabase().functions.invoke("google-calendar", { body });
   if (error) {
+    // No response at all (the browser blocked it or the function is not deployed): say so plainly.
+    if ((error as { name?: string }).name === "FunctionsFetchError" || (error as { name?: string }).name === "FunctionsRelayError") throw new Error(GOOGLE_CALENDAR_UNAVAILABLE);
     const context = (error as { context?: Response }).context;
     let message = error.message;
     try { const parsed = context ? await context.json() as { error?: unknown } : null; if (typeof parsed?.error === "string") message = parsed.error; } catch { /* keep the generic message */ }

@@ -13,14 +13,21 @@ const GlobalVoiceTaskComposer = lazyPage("global-voice-task", () => import("./Gl
  * the voice Edge Function checks `tasks.voice_assign` itself.
  *
  * `raised` lifts it above a page's own bottom-right action (the Tasks page
- * Create Task button) so the two never overlap.
+ * Create Task button) so the two never overlap; `level` stacks it higher still
+ * (above the Ask Kiara chat button, 2026-12-09). Each level is one button high.
  */
-export function GlobalVoiceTaskButton({ profile, raised = false }: { profile: UserProfile; raised?: boolean }) {
+export const FLOATING_LEVEL_CLASSES = [
+  "bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-8",
+  "bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-28",
+  "bottom-[calc(14rem+env(safe-area-inset-bottom))] md:bottom-48",
+] as const;
+
+export function GlobalVoiceTaskButton({ level, profile, raised = false }: { level?: 0 | 1 | 2; profile: UserProfile; raised?: boolean }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const close = useCallback(() => { setOpen(false); setLoading(false); }, []);
   const ready = useCallback(() => setLoading(false), []);
-  const position = cn("fixed right-4 z-20 md:right-8", raised ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-28" : "bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-8");
+  const position = cn("fixed right-4 z-20 md:right-8", FLOATING_LEVEL_CLASSES[level ?? (raised ? 1 : 0)]);
 
   return (
     <>
