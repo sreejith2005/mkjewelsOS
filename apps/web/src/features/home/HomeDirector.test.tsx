@@ -43,7 +43,7 @@ vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mock
 vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayoutV2: mocks.layout, saveHomeLayoutV2: mocks.saveLayout }));
 vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyDay: mocks.myDay }));
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue(undefined); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue({ orderSaved: true }); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
 
 describe("Home reporting and follow-ups", () => {

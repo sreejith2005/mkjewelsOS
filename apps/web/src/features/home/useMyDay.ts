@@ -12,7 +12,7 @@ export function useMyDay(profileId: string | undefined, refreshSignal: number): 
     if (!profileId) return;
     const controller = new AbortController();
     loadHomeMyDay(controller.signal)
-      .then((day) => { if (!controller.signal.aborted) setState({ actor: profileId, day }); })
+      .then((day) => { if (!controller.signal.aborted && day) setState({ actor: profileId, day }); })
       .catch(() => undefined);
     return () => controller.abort();
   }, [profileId, refreshSignal]);

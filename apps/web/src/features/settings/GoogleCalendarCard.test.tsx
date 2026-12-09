@@ -2,13 +2,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ status: vi.fn(), people: vi.fn(), link: vi.fn(), disconnect: vi.fn(), sync: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn() }));
-vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.status, loadGoogleCalendarPeople: mocks.people, createGoogleCalendarLink: mocks.link, disconnectGoogleCalendar: mocks.disconnect, syncGoogleCalendars: mocks.sync }));
+const mocks = vi.hoisted(() => ({ setup: vi.fn(() => Promise.resolve("ready")), status: vi.fn(), people: vi.fn(), link: vi.fn(), disconnect: vi.fn(), sync: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn() }));
+vi.mock("@jewelos/data/calendar/google", () => ({ googleCalendarSetup: mocks.setup, loadGoogleCalendarStatus: mocks.status, loadGoogleCalendarPeople: mocks.people, createGoogleCalendarLink: mocks.link, disconnectGoogleCalendar: mocks.disconnect, syncGoogleCalendars: mocks.sync }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }));
 
 import { GoogleCalendarCard } from "./GoogleCalendarCard";
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); window.history.replaceState({}, "", "/"); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.setup.mockImplementation(() => Promise.resolve("ready")); window.history.replaceState({}, "", "/"); });
 
 const off = { connected: false, googleEmail: null, connectedAt: null, lastSyncedAt: null, lastError: null, connectedByName: null };
 
@@ -48,5 +48,24 @@ describe("Settings › Google Calendar", () => {
     render(<GoogleCalendarCard canManageOthers={false} />);
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/expired/)));
     expect(window.location.search).toBe("");
+  });
+  it("says the server is not set up yet and keeps the buttons off", async () => {
+    mocks.setup.mockImplementation(() => Promise.resolve("not_configured"));
+    mocks.status.mockResolvedValue(off);
+    mocks.people.mockResolvedValue([]);
+    render(<GoogleCalendarCard canManageOthers />);
+    expect(await screen.findByText("Google Calendar is not set up on the server yet")).toBeTruthy();
+    expect(screen.getByText(/GOOGLE_CALENDAR_CLIENT_ID/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Connect Google Calendar/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.link).not.toHaveBeenCalled();
+  });
+
+  it("tells other people to ask their Super Admin, without the setup details", async () => {
+    mocks.setup.mockImplementation(() => Promise.resolve("unavailable"));
+    mocks.status.mockResolvedValue(off);
+    render(<GoogleCalendarCard canManageOthers={false} />);
+    expect(await screen.findByText("Google Calendar is not switched on yet")).toBeTruthy();
+    expect(screen.getByText(/Ask your Super Admin/)).toBeTruthy();
+    expect(screen.queryByText(/GOOGLE_CALENDAR_CLIENT_ID/)).toBeNull();
   });
 });

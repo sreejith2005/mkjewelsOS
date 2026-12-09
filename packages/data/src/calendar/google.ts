@@ -59,8 +59,52 @@ export async function loadGoogleCalendarPeople(signal?: AbortSignal): Promise<Go
 
 /** Shown when the google-calendar Edge Function cannot be reached at all (not deployed, or blocked). */
 export const GOOGLE_CALENDAR_UNAVAILABLE = "Google Calendar is not switched on yet. Ask your Super Admin to finish the Google Calendar setup.";
+/** Shown when the function is deployed but its Google sign-in settings (secrets) are missing. */
+export const GOOGLE_CALENDAR_NOT_CONFIGURED = "Google Calendar is not set up on the server yet. Ask your Super Admin to finish the Google Calendar setup.";
+
+export type GoogleCalendarSetup = "ready" | "not_configured" | "unavailable";
+
+export class GoogleCalendarSetupError extends Error {
+  constructor(readonly setup: Exclude<GoogleCalendarSetup, "ready">) {
+    super(setup === "unavailable" ? GOOGLE_CALENDAR_UNAVAILABLE : GOOGLE_CALENDAR_NOT_CONFIGURED);
+    this.name = "GoogleCalendarSetupError";
+  }
+}
+
+let setupCheck: Promise<GoogleCalendarSetup> | null = null;
+
+/**
+ * Whether Google Calendar is set up on the server, asked once per page load
+ * (the function's "config" probe; an older deployment answers 503 "not
+ * configured", read the same way). Nothing else calls the function until it
+ * is "ready", so an unconfigured server does not fill every console with
+ * errors. A network failure is not cached: the next caller asks again.
+ */
+export function googleCalendarSetup(): Promise<GoogleCalendarSetup> {
+  if (!setupCheck) {
+    setupCheck = getSupabase().functions.invoke("google-calendar", { body: { action: "config" } }).then(async ({ data, error }): Promise<GoogleCalendarSetup> => {
+      if (!error) return (data as { configured?: unknown } | null)?.configured === true ? "ready" : "not_configured";
+      const name = (error as { name?: string }).name;
+      if (name === "FunctionsFetchError" || name === "FunctionsRelayError") { setupCheck = null; return "unavailable"; }
+      const status = (error as { context?: Response }).context?.status;
+      if (status === 503) return "not_configured";
+      setupCheck = null;
+      return "ready";
+    });
+  }
+  return setupCheck;
+}
+
+/** Tests only: forget the cached setup answer. */
+export function resetGoogleCalendarSetupForTests(): void { setupCheck = null; }
+
+async function requireSetup(): Promise<void> {
+  const setup = await googleCalendarSetup();
+  if (setup !== "ready") throw new GoogleCalendarSetupError(setup);
+}
 
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
+  await requireSetup();
   const { data, error } = await getSupabase().functions.invoke("google-calendar", { body });
   if (error) {
     // No response at all (the browser blocked it or the function is not deployed): say so plainly.

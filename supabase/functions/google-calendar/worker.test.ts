@@ -86,3 +86,14 @@ Deno.test("without configuration the function says so", async () => {
   const response = await handleRequest(new Request("https://x", { method: "POST" }), null, null, false);
   assertEquals(response.status, 503);
 });
+
+Deno.test("the setup probe answers without sign-in, configured or not", async () => {
+  const probe = () => new Request("https://x/functions/v1/google-calendar", { method: "POST", body: JSON.stringify({ action: "config" }) });
+  const off = await handleRequest(probe(), null, null, false);
+  assertEquals(off.status, 200);
+  assertEquals(await off.json(), { configured: false });
+  const on = await handleRequest(probe(), config, gateway(), false);
+  assertEquals(await on.json(), { configured: true });
+  const other = await handleRequest(new Request("https://x/functions/v1/google-calendar", { method: "POST", body: JSON.stringify({ action: "sync" }) }), null, null, true);
+  assertEquals(other.status, 503);
+});

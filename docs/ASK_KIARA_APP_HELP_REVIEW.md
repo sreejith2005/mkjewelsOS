@@ -381,3 +381,11 @@ No new Kiara read tool: task assignees are already visible through the existing 
 - [ ] Settings > **Google Calendar**: when the server function cannot be reached, the message is "Google Calendar is not switched on yet. Ask your Super Admin to finish the Google Calendar setup."
 
 No new Kiara read tool: the person report reads the existing Employee performance RPCs as the asker, and Kiara already answers from those numbers.
+
+## 2026-12-09 Settings layout, Google Calendar setup state, Home before the server update
+
+- [ ] Settings: cards no longer stretch to the tallest column; **Google Calendar** sits under **My preferences**.
+- [ ] Settings > **Google Calendar** says **Google Calendar is not set up on the server yet** (or **is not switched on yet**) and keeps the buttons off until the server is set up; Super Admins see the four missing setting names.
+- [ ] Home > **Customise** before migration 0521 is applied: shown and hidden sections still save; moving sections shows "The new order will be saved after the next server update". A failed save shows its reason.
+
+No new Kiara read tool.
