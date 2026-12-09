@@ -265,14 +265,30 @@ export function resolveVoiceAssignment(
   return { assigneeId: null, reason: null };
 }
 
-export function buildVoiceTaskDraft(hints: VoiceTaskHints, context: VoiceResolutionContext, deadline: VoiceDeadline): VoiceTaskDraft {
+/**
+ * The description carries every detail spoken beyond the title. When the
+ * extraction returns none but the note said more than the title, the cleaned
+ * transcript is used, so nothing the author said is lost (owner, 2026-12-09).
+ */
+export function voiceTaskDescription(hints: Pick<VoiceTaskHints, "title" | "description">, transcript?: string | null): string {
+  const extracted = hints.description.trim();
+  if (extracted) return extracted.slice(0, VOICE_DESCRIPTION_MAX);
+  const spoken = (transcript ?? "").replace(/\s+/g, " ").trim();
+  if (!spoken) return "";
+  const comparable = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (comparable(spoken) === comparable(hints.title)) return "";
+  return spoken.slice(0, VOICE_DESCRIPTION_MAX);
+}
+const VOICE_DESCRIPTION_MAX = 2_000;
+
+export function buildVoiceTaskDraft(hints: VoiceTaskHints, context: VoiceResolutionContext, deadline: VoiceDeadline, transcript?: string | null): VoiceTaskDraft {
   const assignment = resolveVoiceAssignment(hints, context);
   const checklist = hints.task_type === "checklist"
     ? hints.checklist_items.map((item) => item.trim()).filter(Boolean)
     : [];
   return {
     title: hints.title.trim(),
-    description: hints.description.trim(),
+    description: voiceTaskDescription(hints, transcript),
     assigneeId: assignment.assigneeId,
     assignmentReason: assignment.reason,
     plannedDatetime: deadline.status === "resolved" ? deadline.plannedDatetime : null,

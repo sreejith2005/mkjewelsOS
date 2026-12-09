@@ -309,19 +309,21 @@ function AppShell() {
     && hasPermission(effectiveAccess, "assistant.answer_escalations")
     && resolvePageAccess(effectiveAccess, sectionControls, "ask_kiara") === "allowed");
   const menu = useMemo(() => effectiveAccess ? getAccessibleMenu(effectiveAccess, sectionControls) : [], [effectiveAccess, sectionControls]);
-  const nav = useMemo(() => menu.map((item) => ({
+  // Dashboard is part of Home since 2026-12-09: its menu item goes when Home is open to the person.
+  const homeIncludesDashboard = menu.some((item) => item.id === "home");
+  const nav = useMemo(() => menu.filter((item) => !(homeIncludesDashboard && item.id === "dashboard")).map((item) => ({
     ...item,
     Icon: PAGE_ICONS[item.id],
     label: item.label,
-  })), [menu]);
+  })), [menu, homeIncludesDashboard]);
   const launcherItems = useMemo<MobileNavigationDrawerItem[]>(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
     // description; keep only the ones this user can open.
     return getLauncherMenuForRole("super_admin")
-      .filter((item) => accessible.has(item.id))
+      .filter((item) => accessible.has(item.id) && !(homeIncludesDashboard && item.id === "dashboard"))
       .map((item) => ({ ...item, Icon: PAGE_ICONS[item.id] }));
-  }, [menu]);
+  }, [menu, homeIncludesDashboard]);
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
@@ -352,7 +354,7 @@ function AppShell() {
   const requestedAccess = showPermissionManagement ? "allowed" : resolvePageAccess(effectiveAccess, sectionControls, requestedPage);
   // A section the user may not open lands on their Dashboard (as before) or,
   // when that is not permitted either, on their first permitted section.
-  const fallbackPage = menu.some((item) => item.id === "dashboard") ? "dashboard" : menu[0]?.id;
+  const fallbackPage = menu.some((item) => item.id === "home") ? "home" : menu.some((item) => item.id === "dashboard") ? "dashboard" : menu[0]?.id;
   const currentPage: PageId = requestedAccess === "denied" ? fallbackPage ?? requestedPage : requestedPage;
   const pageAccess = requestedAccess === "denied" && !fallbackPage ? "denied" : requestedAccess === "denied" ? "allowed" : requestedAccess;
   // Voice assignment everywhere, offered on the same terms as inside Tasks:
@@ -369,7 +371,7 @@ function AppShell() {
   const canVoiceDelegate = access ? hasPermission(access, "tasks.voice_assign") : false;
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : currentPage === "home" ? <HomePage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
@@ -391,10 +393,10 @@ function AppShell() {
     <ApplicationShell
       badges={kiaraBadge ? { ask_kiara: kiaraBadge } : undefined}
       branch={branch}
-      currentPage={currentPage}
+      currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
       developerModeActive={isSuperAdmin && sectionControls.developer_mode_enabled}
       developerModeControl={isSuperAdmin ? <button aria-checked={sectionControls.developer_mode_enabled} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} sections off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${sectionControls.developer_mode_enabled ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} disabled={savingSectionControls} onClick={() => void persistSectionControls({ ...sectionControls, developer_mode_enabled: !sectionControls.developer_mode_enabled })} role="switch" type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${sectionControls.developer_mode_enabled ? "bg-on-gold" : "bg-task-text-muted"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
-      developerSectionControls={isSuperAdmin ? <nav aria-label="Developer Mode section controls" className="scroll-x no-scrollbar flex gap-2 pb-1">{nav.map((item) => <label className="flex shrink-0 items-center gap-2 rounded-full border border-gold/20 px-3 py-1.5 text-xs text-champagne" key={item.id}><span>{item.label}</span><button aria-checked={sectionControls.section_availability[item.id]} aria-label={`${item.label} availability`} className={`relative h-5 w-9 rounded-full transition ${sectionControls.section_availability[item.id] ? "bg-success" : "bg-task-overdue"}`} disabled={savingSectionControls} onClick={() => void persistSectionControls({ ...sectionControls, section_availability: { ...sectionControls.section_availability, [item.id]: !sectionControls.section_availability[item.id] } })} role="switch" type="button"><span className={`absolute top-0.5 size-4 rounded-full bg-task-bg transition ${sectionControls.section_availability[item.id] ? "left-4" : "left-0.5"}`} /></button></label>)}</nav> : undefined}
+      developerSectionControls={isSuperAdmin ? <nav aria-label="Developer Mode section controls" className="scroll-x no-scrollbar flex gap-2 pb-1">{menu.map((item) => <label className="flex shrink-0 items-center gap-2 rounded-full border border-gold/20 px-3 py-1.5 text-xs text-champagne" key={item.id}><span>{item.label}</span><button aria-checked={sectionControls.section_availability[item.id]} aria-label={`${item.label} availability`} className={`relative h-5 w-9 rounded-full transition ${sectionControls.section_availability[item.id] ? "bg-success" : "bg-task-overdue"}`} disabled={savingSectionControls} onClick={() => void persistSectionControls({ ...sectionControls, section_availability: { ...sectionControls.section_availability, [item.id]: !sectionControls.section_availability[item.id] } })} role="switch" type="button"><span className={`absolute top-0.5 size-4 rounded-full bg-task-bg transition ${sectionControls.section_availability[item.id] ? "left-4" : "left-0.5"}`} /></button></label>)}</nav> : undefined}
       launcherItems={launcherItems}
       logoDarkUrl={wordmarkUrl}
       logoLightUrl={wordmarkUrl}

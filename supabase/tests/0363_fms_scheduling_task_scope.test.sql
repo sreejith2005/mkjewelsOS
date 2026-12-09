@@ -10,7 +10,7 @@ select is(fms_follow_up_datetime('{"workingDaysOnly":true}','{}','2026-10-09 04:
 select is(fms_follow_up_datetime('{"unit":"hours","delay":3}','{}','2026-10-10 04:00+00'), '2026-10-10 07:00+00'::timestamptz,'hour delay is elapsed time');
 select ok(task_calendar_scope_matches('today','2026-10-11 18:30+00','pending','2026-10-11 19:00+00'),'IST midnight starts the new business date');
 select ok(not task_calendar_scope_matches('today','2026-10-12 18:30+00','pending','2026-10-11 19:00+00'),'next IST midnight is excluded');
-select ok(not task_calendar_scope_matches('today','2026-10-11 18:29:59+00','pending','2026-10-11 19:00+00'),'previous date excluded from strict Today');
+select ok(not task_calendar_scope_matches('today','2026-10-11 18:29:59+00','completed','2026-10-11 19:00+00'),'previous date excluded from Today once completed (0519 keeps open overdue work in Today)');
 select ok(task_calendar_scope_matches('overdue','2026-10-11 18:29:59+00','pending','2026-10-11 19:00+00'),'previous unfinished date belongs to Overdue');
 select ok(not task_calendar_scope_matches('overdue','2026-10-11 18:29:59+00','completed','2026-10-11 19:00+00'),'completed history is not overdue');
 select ok(task_calendar_scope_matches('overall','2027-10-11 18:30+00','pending','2026-10-11 19:00+00'),'Overall includes future');
@@ -72,7 +72,7 @@ update fms_instance_stages set planned_datetime=now()-interval '2 days'
 set local role authenticated;
 select set_config('request.jwt.claim.sub',(select id::text from visit_assignment_fixture where name='b_auth'),true);
 select is((get_fms_task_workspace('{"dateScope":"overdue"}')->>'total')::integer,1,'earlier-date pending assignment is available in Overdue');
-select is((get_fms_task_workspace('{"dateScope":"today"}')->>'total')::integer,0,'Overdue does not inflate strict Today');
+select is((get_fms_task_workspace('{"dateScope":"today"}')->>'total')::integer,1,'Today also carries unfinished overdue work (owner, 0519)');
 select lives_ok($$select submit_fms_form_and_progress_with_audit(
  (select id from visit_assignment_fixture where name='form'),jsonb_build_object('next_employee',(select id from visit_assignment_fixture where name='c')),
  'fms_stage',(select id from fms_instance_stages where fms_instance_id=(select id from visit_assignment_fixture where name='instance') and fms_stage_id=(select id from visit_assignment_fixture where name='call')),gen_random_uuid())$$,

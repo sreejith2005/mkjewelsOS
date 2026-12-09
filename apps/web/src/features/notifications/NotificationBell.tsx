@@ -15,6 +15,9 @@ export function NotificationBell({ profileId, onNavigate }: { profileId: string;
   const [panelTop, setPanelTop] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Read through a ref so a new onNavigate from the parent never re-subscribes the inbox.
+  const navigateRef = useRef(onNavigate);
+  navigateRef.current = onNavigate;
   const refresh = useCallback(async (payload?: InboxRealtimeRow) => {
     try {
       const [recent, unreadCount] = await Promise.all([loadInbox(profileId, 5), countUnread(profileId)]);
@@ -22,7 +25,13 @@ export function NotificationBell({ profileId, onNavigate }: { profileId: string;
       setUnread(unreadCount);
       setError(false);
       if (payload && typeof payload.title === "string" && payload.title) {
-        toast.info(payload.title, { description: typeof payload.message === "string" ? payload.message : undefined });
+        // A new assignment or alert pops up at once; "Open" goes straight to the work (owner, 2026-12-09).
+        const destination = typeof payload.link_url === "string" ? notificationDestination(payload.link_url) : null;
+        toast.info(payload.title, {
+          description: typeof payload.message === "string" ? payload.message : undefined,
+          ...(destination ? { action: { label: "Open", onClick: () => navigateRef.current(destination) } } : {}),
+          duration: 8000,
+        });
       }
     }
     catch { setError(true); }

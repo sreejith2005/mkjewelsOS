@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DelegatedWork } from "@jewelos/core";
 import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 import type { HomeSummary, HomeTask } from "@/features/analytics/types";
 import { HomeView } from "./HomeView";
 
-const mocks = vi.hoisted(() => ({ delegated: vi.fn(), supervised: vi.fn() }));
+const mocks = vi.hoisted(() => ({ delegated: vi.fn(), supervised: vi.fn(), layout: vi.fn(), saveLayout: vi.fn(), calStatus: vi.fn(), calEvents: vi.fn(), calSync: vi.fn() }));
 const now = new Date();
 const inDays = (days: number, hour = 15) => { const date = new Date(now); date.setDate(date.getDate() + days); date.setHours(hour, 0, 0, 0); return date.toISOString(); };
 const task = (id: string, title: string, due: string, overdue = false): HomeTask => ({ id, title, due_at: due, status: "pending", priority: "medium", overdue } as unknown as HomeTask);
@@ -38,8 +38,11 @@ vi.mock("@/features/notifications/api", () => ({ subscribeToInbox: () => () => u
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: () => undefined }));
 vi.mock("@jewelos/data/tasks/delegation", () => ({ loadMyDelegatedWork: mocks.delegated }));
 vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.supervised }));
+vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: ({ embedded }: { embedded?: boolean }) => <p>Reports body {embedded ? "embedded" : "page"}</p> }));
+vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.calStatus, loadGoogleCalendarEvents: mocks.calEvents, syncGoogleCalendars: mocks.calSync }));
+vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayout: mocks.layout, saveHomeLayout: mocks.saveLayout }));
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue([]); mocks.saveLayout.mockResolvedValue(undefined); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
 
 describe("Home reporting and follow-ups", () => {
@@ -104,8 +107,7 @@ describe("Home reporting and follow-ups", () => {
 });
 
 describe("Customise Home", () => {
-  it("hides an optional section and keeps the choice", async () => {
-    window.localStorage.clear();
+  it("hides a section and saves the choice for the person", async () => {
     mocks.delegated.mockResolvedValue(delegated);
     mocks.supervised.mockResolvedValue(supervised(false));
     render(<HomeView onNavigate={vi.fn()} />);
@@ -113,12 +115,43 @@ describe("Customise Home", () => {
     fireEvent.click(screen.getByRole("button", { name: "Customise" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Customise Home" })).getByLabelText(/Delegated by you/));
     expect(screen.queryByRole("list", { name: "Still open" })).toBeNull();
+    expect(mocks.saveLayout).toHaveBeenCalledWith(null, ["delegated"]);
     expect(screen.getByRole("heading", { name: /Needs attention now/ })).toBeTruthy();
+  });
+
+  it("starts from the saved layout", async () => {
+    mocks.layout.mockResolvedValue(["work", "attention"]);
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    render(<HomeView onNavigate={vi.fn()} />);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /Your work/ })).toBeNull());
+    expect(screen.queryByRole("heading", { name: /Needs attention now/ })).toBeNull();
+    expect(screen.getByRole("group", { name: "This week: choose a day" })).toBeTruthy();
+  });
+});
+
+describe("Home includes the Dashboard", () => {
+  it("shows the reports on Home for people with Dashboard access, and only for them", async () => {
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    render(<HomeView canReports onNavigate={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeTruthy();
+    expect(await screen.findByText("Reports body embedded")).toBeTruthy();
     cleanup();
     render(<HomeView onNavigate={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: /Your work/ })).toBeTruthy();
-    await vi.advanceTimersByTimeAsync(50);
-    expect(screen.queryByRole("list", { name: "Still open" })).toBeNull();
-    window.localStorage.clear();
+    expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
+  });
+});
+
+describe("Google Calendar on Home", () => {
+  it("shows the day's Google events when the calendar is connected", async () => {
+    mocks.calStatus.mockResolvedValue({ connected: true });
+    mocks.calEvents.mockResolvedValue({ connected: true, events: [{ id: "g1", title: "Supplier visit", start: inDays(0, 16), end: inDays(0, 17), allDay: false, link: "https://calendar.google.com/e/g1" }] });
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    render(<HomeView onNavigate={vi.fn()} />);
+    const list = await screen.findByRole("list", { name: "Google Calendar today" });
+    expect(list.textContent).toContain("Supplier visit");
+    expect(mocks.calSync).toHaveBeenCalledTimes(1);
   });
 });

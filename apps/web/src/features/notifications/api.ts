@@ -11,7 +11,7 @@ import type {
 } from "./types";
 
 /** The inserted inbox row a realtime INSERT carries; read defensively, it is untyped on the wire. */
-export type InboxRealtimeRow = Readonly<{ title?: unknown; message?: unknown }>;
+export type InboxRealtimeRow = Readonly<{ title?: unknown; message?: unknown; link_url?: unknown }>;
 
 type InboxRealtimeSubscription = {
   channel: RealtimeChannel;

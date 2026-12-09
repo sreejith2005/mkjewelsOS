@@ -41,13 +41,13 @@ function useSupervisionTab(section:DashboardSection):boolean{
  * Dashboard opens on Employee Task Performance. Management insights and Supervision load only
  * when their tab is chosen, so their requests can never hold up the first screen.
  */
-export function DashboardView({canQuickDelegate=false,canVoice=true,onNavigate}:{canQuickDelegate?:boolean;canVoice?:boolean;onNavigate?:((path:string)=>void)|undefined}={}){
+export function DashboardView({canQuickDelegate=false,canVoice=true,embedded=false,onNavigate}:{canQuickDelegate?:boolean;canVoice?:boolean;/** Inside Home (2026-12-09): no page frame. */embedded?:boolean;onNavigate?:((path:string)=>void)|undefined}={}){
  const [section,setSection]=useState<DashboardSection>(()=>dashboardSectionFromSearch(window.location.search));
  useEffect(()=>{const restore=()=>setSection(dashboardSectionFromSearch(window.location.search));window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
  const showSupervision=useSupervisionTab(section);
  const choose=(next:DashboardSection)=>{if(next===section)return;window.history.pushState({},"",`${window.location.pathname}?view=${next}`);setSection(next);};
  const tabs:ReadonlyArray<readonly [DashboardSection,string]>=[["performance","Employee performance"],["insights","Management insights"],...(showSupervision?[["supervision","Supervision"] as const]:[])];
- return <section className="-m-4 min-h-screen bg-task-muted p-4 text-task-text sm:-m-6 sm:p-6"><div className="w-full min-w-0 space-y-4">
+ return <section className={embedded?"text-task-text":"-m-4 min-h-screen bg-task-muted p-4 text-task-text sm:-m-6 sm:p-6"}><div className="w-full min-w-0 space-y-4">
   <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-b border-task-border">
    {tabs.map(([id,label])=><button aria-current={section===id?"page":undefined} className={`-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm transition-colors ${section===id?"border-task-accent font-semibold text-task-text":"border-transparent text-task-text-muted hover:text-task-text"}`} key={id} onClick={()=>choose(id)} type="button">{label}</button>)}
   </nav>

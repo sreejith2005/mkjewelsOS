@@ -1,3 +1,4 @@
+import { syncGoogleCalendars } from "@jewelos/data/calendar/google";
 import { verifyRecurringTask } from "@/features/recurringTodo/api";
 import { readTaskViewState, saveTaskViewState } from "@/features/tasks/taskViewState";
 import { rememberFmsBoardReturn } from "@/features/tasks/fms/boardReturn";
@@ -58,7 +59,8 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const [selectedCalendarScope, setCalendarScope] = useState<TaskDateScope | null>(restored?.calendarScope ?? null);
   // FMS assignments can be undated or scheduled ahead. Show all assigned work
   // on entry; an explicitly chosen date scope stays strict across subsections.
-  const calendarScope = selectedCalendarScope ?? (workspaceView === "fms" ? "overall" : "today");
+  // Tasks always opens on Overall (owner, 2026-12-09); Today and Overdue are one tap away.
+  const calendarScope = selectedCalendarScope ?? "overall";
   const [filters, setFilters] = useState<TaskSearchFilters>(() => restored?.filters ?? defaultTaskSearch());
   const [query, setQuery] = useState(restored?.filters.query.trim() ?? "");
   const [sections, setSections] = useState<Record<string, TaskWorkspaceView>>({});
@@ -136,7 +138,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       const request = ++countsGeneration;
       const tabs = await (exploring
         ? loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, effectiveFilters)
-        : loadTaskTabCounts(hasAdminTaskView, selectedCalendarScope ?? "today", statusFilter, undefined, {
+        : loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, undefined, {
           dateScope: selectedCalendarScope ?? "overall",
           scope: canManage || hasAdminTaskView ? "all" : "mine",
         }, selectedView)).catch(() => null);
@@ -322,7 +324,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       {/* One toolbar: the title, the date scope and search share a row on wide screens. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-task-border px-3 py-2.5 sm:px-5">
         <h1 className="page-title">Tasks</h1>
-        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["today", "overall", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Scheduled for today in Asia/Kolkata" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
+        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["overall", "today", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Due today in Asia/Kolkata, plus unfinished work from earlier days" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
         {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) ? <div className="order-2 ml-auto min-w-0 flex-1 basis-56 md:order-none md:max-w-xl"><TaskSearchControls canViewAll={hasAdminTaskView} inline onChange={changeSearch} value={filters} /></div> : null}
       </div>
       {!focusedTaskId ? <div className="no-scrollbar grid grid-cols-2 items-stretch gap-2 border-b border-task-border bg-task-bg px-3 pt-2 sm:flex sm:overflow-x-auto sm:px-5">
@@ -353,7 +355,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         </div> : null}
       </div>
 
-      : null}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Scheduled today (IST)" : "Overdue from earlier dates"}</div> : null}
+      : null}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
       <>{focusedTaskId?<div className="px-4 py-3 text-sm text-task-text-muted">Selected task | <button className="min-h-11 text-task-accent" onClick={()=>navigateTo("/tasks")}>Return to task feed</button></div>:null}</>{!exploring && !supervising && workspaceView !== "fms" ? <TaskFilterBar counts={counts} onStatusChange={changeStatus} status={statusFilter} /> : null}
 
       <div className="w-full p-3 sm:p-5">
@@ -375,7 +377,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         <Button aria-label="Create task" className="size-14 rounded-full p-0 shadow-lift ring-4 ring-task-bg/60 md:h-14 md:w-auto md:rounded-2xl md:px-5" onClick={() => void openComposer()}><Plus className="size-6" /><span className="hidden md:inline">Create Task</span></Button>
       </div> : null}
 
-      {composerOpen && canCreateTasks && references && profile ? <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} onClose={() => setComposerOpen(false)} onCreated={() => { setComposerOpen(false); void refresh(); }} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} /> : null}
+      {composerOpen && canCreateTasks && references && profile ? <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} onClose={() => setComposerOpen(false)} onCreated={() => { setComposerOpen(false); void refresh(); void syncGoogleCalendars().catch(() => undefined); }} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} /> : null}
       {formTarget?.id && formTarget.form_template_id ? (() => { const form = formBundles.find((item) => item.id === formTarget.form_template_id); return form ? <Modal onClose={() => setFormTarget(null)} title={`Required form: ${form.name}`} wide><TaskRequiredForm taskId={formTarget.id ?? ""} requiresUpload={Boolean(formTarget.requires_upload)} definition={{ name: form.name, description: form.description ?? undefined, sections: form.sections, fields: form.fields }} dynamicOptions={formDynamicOptions} templateId={form.id} onCompleted={async () => { setFormTarget(null); await refresh(); }} /></Modal> : <Modal onClose={() => setFormTarget(null)} title="Required form"><Notice tone="danger">The exact required form version is not available to this account.</Notice></Modal>; })() : null}
     </section>
   );

@@ -66,7 +66,7 @@ export const VOICE_HINTS_JSON_SCHEMA = {
   required: ["title", "description", "assignee_hint", "department_hint", "date_expression", "time_expression", "priority", "task_type", "checklist_items"],
   properties: {
     title: { type: "string", description: "Short imperative task title drawn from the note." },
-    description: { type: "string", description: "Any extra detail from the note. Empty string when there is none." },
+    description: { type: "string", description: "Every detail from the note beyond the title, in English: what exactly to do, quantities, items, customers, places, steps, conditions and reasons. Empty string only when the note says nothing beyond the title, the person and the deadline." },
     assignee_hint: { type: ["string", "null"], description: "The person's name exactly as spoken, or null when no person was named." },
     department_hint: { type: ["string", "null"], description: "The department name or code as spoken, or null." },
     date_expression: { type: ["string", "null"], description: "The deadline day in the speaker's own words, e.g. \"next Monday\" or \"30 September\". Never a computed date. Null when no day was said." },
@@ -83,10 +83,11 @@ export function buildExtractionInstructions(context: VoiceExtractionContext): st
     "The transcript is machine speech-to-text of Indian English that may mix in Hindi or Malayalam words, so names can be misspelt.",
     'Report the deadline exactly as it was said; the application works out the calendar date. date_expression is only the words naming the day, such as "tomorrow", "next Monday", "Monday of next week", "second week of next month", "last Friday of this month", "in 3 days", "tonight", or "30 September". time_expression is only the words naming the time of day, such as "3 pm", "10:30 in the morning", or "evening". Copy the words as spoken (translate a Hindi or Malayalam deadline word-for-word into English, e.g. "parson" -> "day after tomorrow"). Never convert them into a date, weekday, or number the speaker did not say, never add a year, and never fill in a deadline that was not spoken.',
     'title is a short imperative summary of the work in English, for example "Count the display stock". Never copy the whole transcript into the title.',
+    "description must keep every detail the speaker gave beyond the title - what exactly to do, quantities, item or customer names, places, steps, conditions, reasons - written as one or more clear English sentences. Do not summarise details away and do not repeat the deadline or the person's name there.",
     "Return assignee_hint as the person's name. When the spoken name clearly refers to one of the listed people, return that person's name exactly as listed; otherwise return it as spoken. Never invent a name that was not said, and never return an identifier.",
     "Return department_hint when a team or department was named, using the department's name or code exactly as listed when it clearly refers to one of them.",
     'Use task_type "checklist" only when the note clearly lists several steps to tick off; otherwise "delegation" with an empty checklist_items array.',
-    "Set any field the note did not supply to null (or an empty string for description). Do not guess a deadline, a person, or a priority that was not spoken.",
+    "Set any field the note did not supply to null. Do not guess a deadline, a person, or a priority that was not spoken.",
     "If the transcript is not a work instruction at all - silence, noise, music or lyrics, a greeting, or unrelated talk - return an empty title and null for every hint.",
     context.departmentLabels.length > 0 ? `Departments that exist: ${context.departmentLabels.join(", ")}.` : "",
     context.peopleNames.length > 0 ? `People who may be assigned: ${context.peopleNames.join(", ")}.` : "",
@@ -192,6 +193,6 @@ export async function interpretVoiceTask(
     ? undefined
     : matchPersonMentionInTranscript(transcript, resolution.people);
   const resolvedHints = mentioned ? { ...hints, assignee_hint: mentioned.employee_name } : hints;
-  const draft = buildVoiceTaskDraft(resolvedHints, resolution, deadline);
+  const draft = buildVoiceTaskDraft(resolvedHints, resolution, deadline, transcript);
   return { transcript, draft, gaps: voiceDraftGaps(draft) };
 }
