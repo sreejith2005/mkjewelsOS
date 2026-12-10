@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signedFormFileUrl, uploadFormFile } from "./api";
@@ -9,6 +9,9 @@ import { CrmChoiceField, CrmPhotoField, RepeatField } from "./CrmQuestions";
 import { useFormCrmServices } from "./crmServicesContext";
 import { FormUserField } from "./FormUserField";
 import { FormPhoneInput } from "./FormPhoneInput";
+import { CustomerVerifyInForm } from "./CustomerVerifyInForm";
+import { useOptionalAuth } from "@/auth/AuthContext";
+import { verifyCustomer } from "@jewelos/data/customers/api";
 
 /**
  * Choices for Users, branch and department questions. A person carries what a Users question's
@@ -92,6 +95,11 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   // Client lookups everywhere for people with CRM access; a form CRM opens brings its own services.
   const appCrm = useFormCrmServices();
   const crm = crmProp ?? appCrm;
+  // Migration 0529: people allowed to verify customers can record a check under a customer phone question; it is saved after the form.
+  const auth = useOptionalAuth();
+  const canVerify = Boolean(crm && !preview && !readOnly && auth?.access && hasPermission(auth.access, "customers.verify"));
+  const [checks, setChecks] = useState<Readonly<Record<string, CustomerFormCheck | null>>>({});
+  const [checkWarning, setCheckWarning] = useState<string | null>(null);
   // CRM photo questions outside CRM (migration 0399): photos upload to the form's private
   // storage like a file question; CRM's own forms keep sending them to CRM documents.
   const photoServices = useMemo<FormCrmServices | undefined>(() => {
@@ -130,6 +138,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   const resolved = useMemo(() => resolveFormOptions(definition, dynamicOptions.masters), [definition, dynamicOptions.masters]);
   const normalized = useMemo(() => normalizeFormAnswers(resolved, answers), [answers, resolved]);
   const sections = useMemo(() => visibleFormSections(resolved, answers), [answers, resolved]);
+  const visibleKeys = useMemo(() => new Set(sections.flatMap(({ fields }) => fields.map((field) => field.key))), [sections]);
   const navigation = useMemo(() => evaluateFormNavigation(resolved, answers, stepKey ?? undefined), [resolved, answers, stepKey]);
   const progress = useMemo(() => formCompletionProgress(resolved, answers), [answers, resolved]);
   const stepped = formUsesSteps(resolved) && !readOnly;
@@ -222,7 +231,19 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     if (preview) { setError(null); setFieldErrors({}); setPreviewChecked(true); return; }
     if (!onSubmit) return;
     setBusy(true); setError(null); setFieldErrors({});
-    try { if (await onSubmit(normalized) !== false) setSuccess(true); } catch (caught) { setError(caught instanceof Error ? caught.message : "Submission failed"); } finally { setBusy(false); }
+    try {
+      if (await onSubmit(normalized) !== false) {
+        setSuccess(true);
+        // The form is saved; checks chosen in it are recorded next. A failed check never undoes the form.
+        const chosen = Object.entries(checks).filter((entry): entry is [string, CustomerFormCheck] => entry[1] !== null && visibleKeys.has(entry[0]));
+        const failed: string[] = [];
+        for (const [, check] of chosen) {
+          try { await verifyCustomer(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null); }
+          catch (caught) { failed.push(caught instanceof Error ? caught.message : "unknown error"); }
+        }
+        if (failed.length) setCheckWarning(`The form is saved, but the customer check could not be recorded: ${failed.join("; ")}. Record it on the customer's page.`);
+      }
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Submission failed"); } finally { setBusy(false); }
   };
 
   // CRM lookups (client history by mobile, address by pincode) fill other questions as people type.
@@ -268,6 +289,18 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   }, [answers, crm, initialAnswers, lookupFields, preview, readOnly, resolved]);
 
   const renderField = (field: FormFieldDefinition) => {
+    const element = renderQuestion(field);
+    if (!canVerify || !isClientPhoneQuestion(field)) return element;
+    const raw = answers[field.key];
+    const phoneText = typeof raw === "string" ? raw : typeof raw === "number" ? String(raw) : "";
+    return (
+      <div key={field.key}>
+        {element}
+        <CustomerVerifyInForm disabled={busy || success} onChange={(next) => setChecks((current) => current[field.key] === next ? current : { ...current, [field.key]: next })} phone={phoneText} value={checks[field.key] ?? null} />
+      </div>
+    );
+  };
+  const renderQuestion = (field: FormFieldDefinition) => {
     if (field.type === "section_header") return <h3 className="px-1 pt-2 text-lg font-semibold text-gold-secondary" key={field.key}>{field.label}</h3>;
     if (field.type === "divider") return <hr className="border-gold/20" key={field.key} />;
     const value = answers[field.key]; const disabled = readOnly || field.editable === false;
@@ -385,6 +418,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     </details> : null}
     {error ? <div aria-live="assertive" role="alert"><Notice tone="danger">{error}</Notice></div> : null}
     {success ? <Notice tone="success">Form submitted successfully.</Notice> : null}
+    {success && checkWarning ? <Notice tone="danger">{checkWarning}</Notice> : null}
     {!readOnly && resolved.fields.length > 0 ? <div className="form-actions sticky z-10 -mx-1 mt-1 flex gap-2 border-t border-task-border bg-task-bg/95 px-1 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
       {extraAction}
       {stepped && previousStepKey ? <Button className="min-h-12 shrink-0" disabled={busy || success} onClick={() => goToStep(previousStepKey)} type="button" variant="secondary"><ChevronLeft aria-hidden="true" className="size-4" />Back</Button> : null}

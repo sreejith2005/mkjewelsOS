@@ -24,7 +24,7 @@ const names = (access: AccessContext, controls: SectionControls = DEFAULT_SECTIO
 
 describe("tool offering", () => {
   const STAFF = ["get_my_work_summary", "get_app_help", "search_knowledge_base", "search_my_tasks", "get_fms_work", "get_my_notifications", "search_forms", "get_leave", "get_availability", "get_dashboard_metrics", "list_reports", "run_report", "find_colleague", "offer_escalation"];
-  const MANAGER = ["get_my_work_summary", "get_app_help", "search_knowledge_base", "search_my_tasks", "get_fms_work", "get_my_notifications", "search_forms", "get_leave", "get_availability", "get_dashboard_metrics", "get_team_progress", "list_reports", "run_report", "find_people", "find_colleague", "offer_escalation"];
+  const MANAGER = ["get_my_work_summary", "get_app_help", "search_knowledge_base", "search_my_tasks", "get_fms_work", "get_my_notifications", "search_forms", "get_leave", "get_availability", "get_dashboard_metrics", "get_team_progress", "list_reports", "run_report", "find_people", "find_colleague", "get_customer_verification", "offer_escalation"];
 
   it("offers staff only their own-work tools, the scoped Dashboard and Reports, and the directory", () => {
     expect(names(accessFor("staff"))).toEqual(STAFF);
@@ -34,6 +34,13 @@ describe("tool offering", () => {
 
   it.each(["manager", "admin", "super_admin"] as const)("offers %s every data and knowledge tool", (role) => {
     expect(names(accessFor(role))).toEqual(MANAGER);
+  });
+
+  it("offers verification counts only with CRM access (migration 0527)", () => {
+    expect(names(accessFor("crm"))).toContain("get_customer_verification");
+    expect(names(accessFor("staff"))).not.toContain("get_customer_verification");
+    expect(names(accessFor("manager", { "crm.view": false }))).not.toContain("get_customer_verification");
+    expect(names(accessFor("manager"), withSectionOff("crm"))).not.toContain("get_customer_verification");
   });
 
   it("offers HR no forms tool (no Forms access by default) and FMS work through Tasks", () => {

@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import type { ReactNode } from "react";
 import { ChevronDown, ExternalLink, Sparkles } from "lucide-react";
 import { customerInteractionPath, customerProfilePath, customerTags, daysAgoLabel } from "@jewelos/core";
@@ -71,6 +72,7 @@ function ContextBody({ context, clientCode }: { context: ClientContext; clientCo
   return (
     <div className="space-y-4 border-t border-task-border px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
+        <VerificationBadge status={page.verification?.status} />
         {customerTags(text(page, "segment"), tags).slice(0, 4).map((tag) => <Pill key={tag.key} tone={tag.tone === "danger" ? "danger" : tag.tone === "client" ? "success" : tag.tone.startsWith("tier") || tag.tone === "gold" ? "gold" : "muted"}>{tag.label}</Pill>)}
         <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline" href={customerProfilePath(clientCode)} rel="noreferrer" target="_blank">
           {clientCode}<ExternalLink aria-hidden className="h-3 w-3" />

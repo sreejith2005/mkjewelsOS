@@ -33,6 +33,7 @@ export type KiaraDataCategory =
   | "forms"
   | "notifications"
   | "knowledge"
+  | "customers"
   | "escalation";
 
 /**
@@ -92,6 +93,7 @@ export const KIARA_TOOL_NAMES = [
   "run_report",
   "find_people",
   "find_colleague",
+  "get_customer_verification",
   "offer_escalation",
 ] as const;
 export type KiaraToolName = (typeof KIARA_TOOL_NAMES)[number];
@@ -240,6 +242,13 @@ const FIELDS: Readonly<Record<KiaraToolName, ToolFields>> = {
     },
     required: ["reason", "summary_en"],
   },
+  get_customer_verification: {
+    fields: {
+      method: { kind: "enum", values: ["any", "staff", "trusted_source"], description: "any (default), staff (checks recorded by staff), or trusted_source (trusted sheets)." },
+      period: periodField,
+    },
+    required: [],
+  },
   find_colleague: {
     fields: {
       query: nameField("Key words only, for example \"HR Andheri\", \"Asha\", or \"Branch Manager Borivali\". Every word must match the colleague's name, designation, department, branch, or branch code."),
@@ -329,6 +338,11 @@ export const KIARA_TOOLS: readonly KiaraToolSpec[] = [
     "find_colleague",
     "Find active colleagues by name, department, designation, or branch: returns only name, designation, department, and branch (no contact details). Use for \"who is the HR person in our branch\".",
     { permissions: ["assistant.view"], pages: ["ask_kiara"], dataCategory: "directory", statusLabel: "Looking up colleagues" },
+  ),
+  tool(
+    "get_customer_verification",
+    "Counts from the CRM's Verified data page: customers and numbers, how many are verified, number verified, needs checking, wrong number found, not verified yet, do not contact; verified by staff checks or trusted sheets; per staff member (customers and numbers verified, wrong numbers found); per trusted sheet; customers first verified per week. Counts only, never a customer's name or number. Not verified yet means nobody has checked, never that the details are wrong. With a period, counts only checks made in it.",
+    { permissions: ["crm.view"], pages: ["crm"], dataCategory: "customers", statusLabel: "Checking verified customers" },
   ),
   tool(
     "offer_escalation",

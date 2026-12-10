@@ -56,8 +56,17 @@ Production-size copy (140k customers, 98k sheet rows): preview 5.5 s, apply
 13 s, withdraw 7.5 s (in the background); Client database filter 0.1 s;
 Verified data overview 0.6 to 1.3 s.
 
-## Not done yet
+## Forms, other CRM screens and Kiara (migration 0529)
 
-- A Forms Library question type so any customer form can record a check
-  (`method = 'form'` is reserved for it).
-- Kiara read access to the counts.
+- Every form with a customer phone question (`isClientPhoneQuestion`) shows
+  "Verify this customer" under it to people with `customers.verify`.
+  `customer_verify_lookup` names the customers holding the number in the
+  asker's franchises (a choice when there are two). The check is recorded by
+  `customer_verify(..., p_form_template_id)` after the form is saved
+  (`method = 'form'`); form submission itself is unchanged, and a failed
+  check never undoes a saved form.
+- `customer_verify_statuses(codes)` gives the tag to Client walk-in, Not
+  bought, Purchase shifted and the dashboard lists.
+- Kiara: `get_customer_verification` reads `customer_verification_overview` as
+  the asker (counts and staff names only), offered with `crm.view` and the CRM
+  switch.

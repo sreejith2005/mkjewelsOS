@@ -4,6 +4,7 @@ import type { PageId } from "../../../../packages/core/src/roleMenu.ts";
 import { hasPermission, type AccessContext } from "../../../../packages/core/src/permissions/resolve.ts";
 import { getAppHelpOutcome } from "./appHelp.ts";
 import { getAvailability } from "./availability.ts";
+import { getCustomerVerification } from "./customers.ts";
 import { getDashboardMetrics } from "./dashboard.ts";
 import { getFmsWork } from "./fms.ts";
 import { searchForms } from "./forms.ts";
@@ -115,6 +116,9 @@ export async function executeKiaraTool(name: string, input: unknown, context: To
         break;
       case "find_colleague":
         outcome = await findColleague(executor, args);
+        break;
+      case "get_customer_verification":
+        outcome = await getCustomerVerification(executor, args);
         break;
       case "offer_escalation":
         // Decided by the worker from the turn's state (runKiaraTurn); never executed here.

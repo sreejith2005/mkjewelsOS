@@ -455,3 +455,34 @@ Deno.test("knowledge results carry department tags and mark the asker's own depa
   assertEquals([results[0]!.departments, results[0]!.own_department], [["Drivers"], true]);
   assertEquals([results[1]!.departments, "own_department" in results[1]!], [["Sales"], false]);
 });
+
+// ---------------------------------------------------------------------------
+// get_customer_verification (migration 0527): counts only, as the caller
+// ---------------------------------------------------------------------------
+
+Deno.test("get_customer_verification reads the Verified data counts as the caller and returns no customer details", async () => {
+  const actor = new FakeActor({
+    customer_verification_overview: () => ok({
+      filtered_by_evidence: true, customers: 1000, numbers: 1400, verified: 250, number_verified: 20, needs_check: 5, wrong_number_customers: 12,
+      not_verified: 713, verified_numbers: 280, wrong_numbers: 14, do_not_contact: 3, by_method: { staff: 40, trusted_source: 230 },
+      by_employee: [{ id: ME, name: "Asha", customers: 40, numbers: 42, wrong_numbers: 12, checks: 60 }],
+      by_sheet: [{ source: "software_account_list", label: "Billing software", customers: 230 }],
+      weeks: [{ week: "2026-10-05", staff: 40, trusted_source: 230 }], employees: [{ id: ME, name: "Asha" }], trusted_sheets: 1,
+    }),
+  });
+  const result = await run(actor, "get_customer_verification", { method: "staff", period: "this_month" }, accessFor("crm"));
+  assertFalse(result.isError);
+  assertEquals(actor.rpcs.map((call) => call.fn), ["customer_verification_overview"]);
+  assertEquals(actor.rpcs[0]!.args, { p_filters: { franchise: "all", method: "staff", from: "2026-10-01", to: "2026-10-31" } });
+  assertEquals(result.json.verified, 250);
+  assertEquals(result.json.not_verified_yet, 713);
+  assertEquals((result.json.by_staff as Array<Record<string, unknown>>)[0], { name: "Asha", customers_verified: 40, numbers_verified: 42, wrong_numbers_found: 12, checks: 60 });
+  assertFalse(result.content.includes(ME));
+});
+
+Deno.test("get_customer_verification is not offered without CRM access", async () => {
+  const actor = new FakeActor();
+  const result = await run(actor, "get_customer_verification", {}, accessFor("staff"));
+  assertEquals(result.json, { access: "denied" });
+  assertEquals(actor.rpcs.length, 0);
+});
