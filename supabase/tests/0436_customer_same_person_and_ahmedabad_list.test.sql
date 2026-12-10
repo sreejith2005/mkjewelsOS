@@ -58,29 +58,31 @@ select is((select count(distinct household_id) from customer.clients where id in
 select ok(not ('possible_duplicate' = any (customer.client_tags(pg_temp.owner('9820036003')))), 'different names: no "possibly the same person" flag');
 select ok(exists (select 1 from audit_logs where action = 'customer_family_linked'), 'a family link is audited');
 
--- A second row with Ravi's two numbers: now the data proves one person.
+-- A second row with Ravi's two numbers. Since 0526 nothing is joined without approval: the pair stays
+-- "Possibly same person", now with the two rows as evidence, until a person decides.
 select customer_ingest_store('software_account_list', jsonb_build_array(pg_temp.account(5, 'Ravi Mehta', '9820036002', '9820036001')), '{"next_row": 6}');
 select customer_ingest_apply('software_account_list', 100);
-select is(pg_temp.owner('9820036001'), pg_temp.owner('9820036002'), 'same name and numbers together on two rows: one customer');
-select is(pg_temp.owner('9820036001'), (select ravi1 from first_ids), 'the older record is kept');
-select is((select merged_into_client_id from customer.clients where id = (select ravi2 from first_ids)), (select ravi1 from first_ids),
-  'the other record points to the one kept');
-select ok(not exists (select 1 from customer.ingest_rows where client_id = (select ravi2 from first_ids)), 'its sheet rows moved to the kept customer');
-select ok(not ('possible_duplicate' = any (customer.client_tags(pg_temp.owner('9820036001')))), 'the flag goes once they are one');
-select ok(exists (select 1 from audit_logs where action = 'customer_same_person_joined' and record_id = (select ravi1 from first_ids)
-                  and jsonb_array_length(new_value -> 'evidence_rows') = 2), 'the join is audited with the two rows that proved it');
-select is((select count(*) from customer.client_names where client_id = (select ravi1 from first_ids)), 1::bigint, 'names are kept (one shared name)');
+select isnt(pg_temp.owner('9820036001'), pg_temp.owner('9820036002'), '0526: same name and numbers together on two rows: not joined automatically');
+select is(pg_temp.owner('9820036001'), (select ravi1 from first_ids), 'the first record is unchanged');
+select is((select merged_into_client_id from customer.clients where id = (select ravi2 from first_ids)), null,
+  'the other record is not joined into it');
+select ok(exists (select 1 from customer.ingest_rows where client_id = (select ravi2 from first_ids)), 'its sheet rows stay with it');
+select ok('possible_duplicate' = any (customer.client_tags(pg_temp.owner('9820036001'))), 'the flag stays until a person decides');
+select ok(exists (select 1 from customer.identity_review where reason = 'possible_same_person' and status = 'open'
+                  and (select ravi1 from first_ids) in (client_a, client_b) and (select ravi2 from first_ids) in (client_a, client_b)),
+  'the pair waits as Possibly same person');
+select is((select count(*) from customer.client_names where client_id = (select ravi1 from first_ids)), 1::bigint, 'names are unchanged');
 
--- Do not contact: joined, and stays do not contact.
+-- Do not contact: not joined automatically either, and stays do not contact.
 select customer_ingest_store('master_dont_contact', jsonb_build_array(
   jsonb_build_object('row_key', '9820036005', 'sheet_row', 2, 'payload', '{"CONTACT NUMBER": "9820036005", "CLIENT NAME": "Neha Joshi"}'::jsonb)), '{"next_row": 3}');
 select customer_ingest_apply('master_dont_contact', 100);
 select customer_ingest_store('software_account_list', jsonb_build_array(
   pg_temp.account(6, 'Neha Joshi', '9820036006', '9820036005'), pg_temp.account(7, 'Neha Joshi', '9820036006', '9820036005')), '{"next_row": 8}');
 select customer_ingest_apply('software_account_list', 100);
-select is(pg_temp.owner('9820036005'), pg_temp.owner('9820036006'), 'a do-not-contact person is joined too');
+select isnt(pg_temp.owner('9820036005'), pg_temp.owner('9820036006'), '0526: a do-not-contact person is not joined automatically');
 select is((select archive_reason || '|' || do_not_call from customer.clients where id = pg_temp.owner('9820036005')), 'do_not_contact|true',
-  '... and the joined customer stays do not contact');
+  '... and stays do not contact');
 
 -- AHEMDABAD list.
 select customer_ingest_store('ahd_contact_list', jsonb_build_array(
