@@ -4,7 +4,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_OVERVIEW_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_WALKIN_PATH,
+  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_OVERVIEW_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_V2_PATH, CRM_WALKIN_PATH,
   CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH, CUSTOMER_VERIFIED_PATH, hasPermission, parseCustomerMasterPath,
   type CrmWorkspaceSection, type PermissionKey,
 } from "@jewelos/core";
@@ -24,6 +24,8 @@ const ITEMS: readonly Item[] = [
   { id: "referrals", label: "Add referrals", href: CRM_ADD_REFERRALS_PATH, Icon: UserPlus, permission: "crm.referrals" },
   { id: "gifts", label: "Offer gift data", href: CRM_GIFTS_PATH, Icon: Gift, permission: "crm.gift_entries" },
   { id: "database", label: "Client database", href: CUSTOMER_MASTER_PATH, Icon: Database },
+  // CRM V2 (owner, 2026-12-10): Super Admin and people granted crm.version_two.
+  { id: "v2", label: "CRM V2", href: CRM_V2_PATH, Icon: Sparkles, permission: "crm.version_two" },
 ];
 
 /** The sections a person may open; every RPC behind them checks again. */
