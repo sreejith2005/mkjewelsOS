@@ -1,4 +1,4 @@
--- 0532: CRM V2 phase 2 tabs, follow-ups and remarks: permission, audit, purchases kept apart from orders (synthetic only).
+-- 0533: CRM V2 phase 2 tabs, follow-ups and remarks: permission, audit, purchases kept apart from orders (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;

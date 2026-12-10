@@ -1,4 +1,4 @@
--- 0532: CRM V2, phase 2 (owner, 2026-12-10). See docs/architecture/crm-v2.md.
+-- 0533: CRM V2, phase 2 (owner, 2026-12-10). See docs/architecture/crm-v2.md.
 --
 -- Client 360 tabs and the first CRM V2 actions, over the one customer master:
 --
@@ -18,7 +18,7 @@
 --   public.crm_v2_add_remark(code, body, important)
 --   public.crm_v2_withdraw_remark(remark_id, reason)
 --
--- Reads need the CRM section, crm.view and crm.version_two, like 0531. Writes
+-- Reads need the CRM section, crm.view and crm.version_two, like 0532. Writes
 -- need the same, check the customer is visible to the person, and write their
 -- audit_logs row in the same transaction. Remarks are a new table that only
 -- these functions touch (RLS on, no grants); a withdrawn remark is kept.

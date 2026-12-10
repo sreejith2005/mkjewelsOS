@@ -120,7 +120,7 @@ export async function loadCrmV2Timeline(clientCode: string, filters: CrmV2Timeli
 }
 
 // ---------------------------------------------------------------------------
-// Phase 2 (migration 0532): Client 360 tabs, follow-ups and remarks.
+// Phase 2 (migration 0533): Client 360 tabs, follow-ups and remarks.
 // ---------------------------------------------------------------------------
 
 export type CrmV2ContactTab = "visits" | "purchases" | "orders" | "forms_fms";
@@ -168,14 +168,14 @@ export const CRM_V2_TAB_PAGE_SIZE = 30;
 export async function loadCrmV2Tab<T extends keyof TabRows>(clientCode: string, tab: T, offset = 0, limit = CRM_V2_TAB_PAGE_SIZE): Promise<CrmV2TabPage<T>> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: tab, p_offset: offset, p_limit: limit }));
   if (error) throw error;
-  // Shape fixed by migration 0532.
+  // Shape fixed by migration 0533.
   return data as unknown as CrmV2TabPage<T>;
 }
 
 export async function loadCrmV2Family(clientCode: string): Promise<CrmV2Family> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: "family" }));
   if (error) throw error;
-  // Shape fixed by migration 0532: the family tab answers one object in `rows`.
+  // Shape fixed by migration 0533: the family tab answers one object in `rows`.
   return (data as unknown as { rows: CrmV2Family }).rows;
 }
 

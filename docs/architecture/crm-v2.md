@@ -63,7 +63,7 @@ and the lazy section in `CrmWorkspacePage`.
 - Every read: CRM section switched on, `crm.view` and `crm.version_two`,
   franchise visibility, security definer, no writes, no grants to `anon`.
 
-## Phase 2 (migration 0532)
+## Phase 2 (migration 0533)
 
 - `crm_v2_client_tab(code, tab, offset, limit)`: visits (with a bought
   flag), purchases, orders (purpose `order` or a product marked `ordered`,
