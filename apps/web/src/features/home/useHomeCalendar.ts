@@ -16,7 +16,7 @@ export type CalendarItem = Readonly<{
 }>;
 
 /**
- * Before migration 0527 the card has no single source: it joins the person's
+ * Before migration 0530 the card has no single source: it joins the person's
  * own open tasks (Home summary, first ten) with the open tasks they delegated
  * ("Delegated by you"). A task in both lists is shown once, as their own.
  */
@@ -37,7 +37,7 @@ const fromServer = (task: HomeCalendarTask): CalendarItem => ({ id: task.id, tit
 
 /**
  * The open tasks due in the shown week that the person does or gave to someone
- * else (get_home_calendar, migration 0527): the same tasks the Google Calendar
+ * else (get_home_calendar, migration 0530): the same tasks the Google Calendar
  * sync writes. Null while loading, when the function is not applied yet, or on
  * a failure, so the card falls back to its older sources.
  */

@@ -21,7 +21,7 @@ it("reads own and delegated tasks for the range", async () => {
   ]);
 });
 
-it("answers null before 0527 is applied and stops asking", async () => {
+it("answers null before 0530 is applied and stops asking", async () => {
   mocks.rpc.mockResolvedValue(missing);
   expect(await loadHomeCalendar("2026-12-07", "2026-12-14")).toBeNull();
   expect(await loadHomeCalendar("2026-12-07", "2026-12-14")).toBeNull();

@@ -28,9 +28,9 @@ export type SyncWork = Readonly<{
   google_event_id: string | null;
   fingerprint: string;
   /**
-   * Doers invited by work email (migration 0527): only on the creator's own
+   * Doers invited by work email (migration 0530): only on the creator's own
    * event, and only doers who have not connected their own calendar.
-   * Absent before 0527 is applied.
+   * Absent before 0530 is applied.
    */
   guest_emails?: readonly string[] | null;
   /** The guests the event had after the last sync, to tell whether the list changed. */

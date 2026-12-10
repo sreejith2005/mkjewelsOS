@@ -121,7 +121,7 @@ Deno.serve(async (request: Request) => {
           result.failed += 1;
         }
       }
-      // 0527 adds guests by work email; until it is applied the older contract is used.
+      // 0530 adds guests by work email; until it is applied the older contract is used.
       let withGuests = true;
       let pending = await admin.rpc("google_calendar_sync_work_v2", { p_profile: profileId, p_limit: 50 });
       if (pending.error && (pending.error.code === "PGRST202" || pending.error.code === "42883")) {

@@ -31,9 +31,9 @@ function parseTask(value: unknown): HomeCalendarTask | null {
 }
 
 /**
- * get_home_calendar (migration 0527): the open tasks due from `from` up to
+ * get_home_calendar (migration 0530): the open tasks due from `from` up to
  * `to` (YYYY-MM-DD, tenant days) that the person does or gave to someone else,
- * the same set the Google Calendar sync writes. Null until 0527 is applied, so
+ * the same set the Google Calendar sync writes. Null until 0530 is applied, so
  * the card keeps its older sources in that window.
  */
 export async function loadHomeCalendar(from: string, to: string, signal?: AbortSignal): Promise<HomeCalendarTask[] | null> {

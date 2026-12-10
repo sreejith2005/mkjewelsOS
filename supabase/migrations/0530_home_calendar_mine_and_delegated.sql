@@ -1,4 +1,4 @@
--- 0527: Home's calendar card shows delegated work too, and a delegated task
+-- 0530: Home's calendar card shows delegated work too, and a delegated task
 -- invites its doers to the Google Calendar event by work email (owner,
 -- 2026-12-10).
 --
@@ -10,9 +10,14 @@
 -- (google_calendar_sync_work, 0519): open, non-FMS tasks the person is assigned
 -- to, plus tasks they created for other people, due inside the shown range.
 -- The caller's own and own-authored work only; Home section access is enough.
+--
+-- Numbered 0527 when merged (PR #218), alongside 0527_customer_verification
+-- (PR #217). Supabase keys migrations by number, so production recorded only
+-- one 0527 and skipped this file. Renumbered 0530 (owner, 2026-12-10) and
+-- written to be safe whether or not any part of it already exists.
 set search_path = public, extensions;
 
-create function public.get_home_calendar(p_from date, p_to date)
+create or replace function public.get_home_calendar(p_from date, p_to date)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -76,9 +81,9 @@ grant execute on function public.get_home_calendar(date, date) to authenticated;
 -- active accounts with a real address are invited; synthetic addresses
 -- (.invalid, .local, .test, example domains) are never used.
 alter table public.task_calendar_events
-  add column guest_emails text[] not null default '{}';
+  add column if not exists guest_emails text[] not null default '{}';
 
-create function public.google_calendar_guest_email(p_profile uuid)
+create or replace function public.google_calendar_guest_email(p_profile uuid)
 returns text
 language sql stable security definer set search_path = public as $$
   select e.address
@@ -91,7 +96,7 @@ language sql stable security definer set search_path = public as $$
     and e.address !~ '@example[.]';
 $$;
 
-create function public.google_calendar_sync_work_v2(p_profile uuid, p_limit integer default 50)
+create or replace function public.google_calendar_sync_work_v2(p_profile uuid, p_limit integer default 50)
 returns table(task_instance_id uuid, title text, description text, due timestamptz, status text, priority text, assignees text,
   created_by_name text, delegated boolean, google_event_id text, fingerprint text, guest_emails text[], previous_guest_emails text[])
 language sql stable security definer set search_path = public as $$
@@ -129,7 +134,7 @@ language sql stable security definer set search_path = public as $$
   limit least(greatest(coalesce(p_limit, 50), 1), 200);
 $$;
 
-create function public.record_task_calendar_event_v2(p_task uuid, p_profile uuid, p_event_id text, p_fingerprint text, p_guests text[])
+create or replace function public.record_task_calendar_event_v2(p_task uuid, p_profile uuid, p_event_id text, p_fingerprint text, p_guests text[])
 returns void
 language sql security definer set search_path = public as $$
   insert into task_calendar_events (task_instance_id, user_profile_id, google_event_id, fingerprint, synced_at, guest_emails)

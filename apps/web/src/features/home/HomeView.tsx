@@ -170,7 +170,7 @@ function HeroCard({done,onNavigate,onRange,onScope,pct,range,team,total}:{done:n
  * Today's date and this week. Each day is a button: choosing it lists the open
  * work due that day, the person's own and what they gave other people (dots mark
  * days with something due); today is chosen first. The tasks are the ones the
- * Google Calendar sync writes (get_home_calendar, 0527), so JewelOS's own events
+ * Google Calendar sync writes (get_home_calendar, 0530), so JewelOS's own events
  * are left out of the Google list below instead of being shown twice.
  */
 function DateCard({delegated,onNavigate,profileId,refreshSignal,summary,today}:{delegated:DelegatedWork|null;onNavigate:(path:string)=>void;profileId?:string|undefined;refreshSignal:number;summary:HomeSummary;today:Date}){

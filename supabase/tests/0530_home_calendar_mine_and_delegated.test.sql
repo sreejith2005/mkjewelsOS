@@ -9,7 +9,7 @@ insert into fixture (name) values ('Boss'), ('Doer'), ('Bystander');
 do $$
 declare company uuid; other_company uuid; store uuid; dept uuid;
 begin
-  insert into tenants (name, slug) values ('Home 0527', 'home-0527') returning id into company;
+  insert into tenants (name, slug) values ('Home 0530', 'home-0530') returning id into company;
   insert into branches (tenant_id, name, code) values (company, 'Main', 'H27') returning id into store;
   insert into departments (tenant_id, name, code) values (company, 'Sales', 'S27') returning id into dept;
   insert into auth.users (id, aud, role, email) select auth_id, 'authenticated', 'authenticated', auth_id::text || '@example.invalid' from fixture;

@@ -1,4 +1,4 @@
-# Google Calendar (migrations 0519, 0524 and 0527, Edge Function `google-calendar`)
+# Google Calendar (migrations 0519, 0524 and 0530, Edge Function `google-calendar`)
 
 Each person connects their **own** Google account, once, from Settings ›
 Google Calendar: **Connect Google Calendar** → choose the Google account → **Allow**
@@ -12,7 +12,7 @@ What it does:
   the people, the status and a link back to the task. Completed tasks are marked
   with a tick; changed tasks are updated; deleted or rejected tasks, and tasks
   moved to someone else, are removed. FMS steps are not written.
-- **Doers are invited by work email (0527).** On the event in the delegating
+- **Doers are invited by work email (0530).** On the event in the delegating
   person's calendar, each doer is a guest, addressed by their work email from
   Users (**Official email**, else the sign-in email). The task therefore reaches
   the doer's Google Calendar even if the doer never connects. A doer who has
@@ -30,7 +30,7 @@ What it does:
   an event the function looks for one with that id, so a retried sync never makes a
   second event.
 - Home's calendar card lists the tasks a person does **and** the tasks they
-  delegated (`get_home_calendar`, 0527): the same tasks this sync writes. Their
+  delegated (`get_home_calendar`, 0530): the same tasks this sync writes. Their
   other Google events for the week show under the chosen day, apart from tasks;
   JewelOS's own task events are not shown twice.
 - Sync runs right after someone creates a task (their calendar and the connected

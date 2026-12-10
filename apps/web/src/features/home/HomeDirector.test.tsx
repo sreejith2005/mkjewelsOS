@@ -128,7 +128,7 @@ describe("Home reporting and follow-ups", () => {
     expect(navigate).toHaveBeenCalledWith("/tasks?task_id=g1&view=delegated");
   });
 
-  it("before 0527, still shows open delegated work on the calendar card", async () => {
+  it("before 0530, still shows open delegated work on the calendar card", async () => {
     mocks.delegated.mockResolvedValue({ ...delegated, rows: [{ task_id: "d3", title: "Check the vault", status: "pending", priority: "medium", due: inDays(0, 22), completed_at: null, overdue: false, late: false, assignees: "Neha" }] });
     mocks.supervised.mockResolvedValue(supervised(false));
     render(<HomeView onNavigate={vi.fn()} />);
