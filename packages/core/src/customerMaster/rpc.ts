@@ -106,6 +106,12 @@ export type CustomerMasterFunctions = {
   crm_v2_find_by_phone: { Args: { p_phone: string }; Returns: Json };
   crm_v2_client_360: { Args: { p_client_code: string }; Returns: Json };
   crm_v2_timeline: { Args: { p_client_code: string; p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  // CRM V2 phase 2 (migration 0533).
+  crm_v2_client_tab: { Args: { p_client_code: string; p_tab: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_create_follow_up: { Args: { p_client_code: string; p_kind: string; p_due_at: string; p_reason?: string | null; p_assigned_to?: string | null }; Returns: Json };
+  crm_v2_close_follow_up: { Args: { p_follow_up_code: string; p_status: string; p_note?: string | null }; Returns: Json };
+  crm_v2_add_remark: { Args: { p_client_code: string; p_body: string; p_important?: boolean }; Returns: Json };
+  crm_v2_withdraw_remark: { Args: { p_remark_id: string; p_reason?: string | null }; Returns: undefined };
   crm_gift_save: { Args: { p_request: Json }; Returns: Json };
   crm_gift_resolve: { Args: { p_entry_code: string; p_client_code: string }; Returns: Json };
   crm_gifts: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };

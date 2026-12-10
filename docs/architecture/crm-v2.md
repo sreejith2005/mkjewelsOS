@@ -63,11 +63,27 @@ and the lazy section in `CrmWorkspacePage`.
 - Every read: CRM section switched on, `crm.view` and `crm.version_two`,
   franchise visibility, security definer, no writes, no grants to `anon`.
 
+## Phase 2 (migration 0533)
+
+- `crm_v2_client_tab(code, tab, offset, limit)`: visits (with a bought
+  flag), purchases, orders (purpose `order` or a product marked `ordered`,
+  never counted as purchases), enquiries, forms_fms, follow_ups (open
+  first), appointments, family (household, referred by, referrals given),
+  remarks. A merged code answers `{merged_into}`.
+- `crm_v2_create_follow_up` wraps `customer.create_follow_up` (kind, date from
+  today up to two years, reason required, an active employee, the person by
+  default); `crm_v2_close_follow_up` (done / cancelled, pending only).
+- `customer.client_remarks` (RLS on, no grants): `crm_v2_add_remark`
+  (1–1,000 characters, important flag) and `crm_v2_withdraw_remark` (author
+  or `crm.manage_queue`; kept as withdrawn). Remarks of records merged into
+  a customer are read with it, so the merge code is unchanged.
+- Every write needs `crm.view` + `crm.version_two`, a visible unmerged
+  customer, and writes its `audit_logs` row in the same transaction.
+
 ## Next phases (one PR each)
 
 | Phase | Scope | New data? |
 |---|---|---|
-| 2 | Client 360 tabs: Visits, Purchases (purchases and orders kept apart), Enquiries, Forms and FMS, Follow-ups, Family and Referrals; Create Follow-up and Add Remark through audited RPCs | Reads + small audited writes |
 | 3 | Marketing consent: status, date, source, purpose, channel, opt-out history (consent is never assumed from a visit) | New `customer` table + RPCs |
 | 4 | Persona engine: product / purchase / engagement / lifecycle personas from recorded behaviour, each with evidence (stated, observed, purchased, rule, AI) and employee corrections; missing data is never a negative | New tables + rules in `packages/core` |
 | 5 | Customer Intelligence dashboard (directors / marketing): acquisition, lifecycle, product intelligence, data quality | Reads |

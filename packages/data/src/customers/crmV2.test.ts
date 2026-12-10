@@ -28,3 +28,23 @@ it("tells a merged code apart from a Client 360, and passes errors through", asy
   mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "You cannot open CRM V2" } });
   await expect(loadCrmV2Client360("MKC-1")).rejects.toMatchObject({ code: "42501" });
 });
+
+it("reads a tab and the family, and sends the writes with their arguments", async () => {
+  const { loadCrmV2Tab, loadCrmV2Family, createCrmV2FollowUp, closeCrmV2FollowUp, addCrmV2Remark, withdrawCrmV2Remark } = await import("./crmV2");
+  mocks.rpc.mockResolvedValue({ data: { tab: "orders", total: 0, rows: [] }, error: null });
+  await loadCrmV2Tab("MKC-1", "orders", 30);
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_client_tab", { p_client_code: "MKC-1", p_tab: "orders", p_offset: 30, p_limit: 30 });
+  mocks.rpc.mockResolvedValue({ data: { tab: "family", total: null, rows: { household: null, referred_by: null, referred_by_entries: [], referrals_given: [] } }, error: null });
+  expect((await loadCrmV2Family("MKC-1")).household).toBeNull();
+  mocks.rpc.mockResolvedValue({ data: { code: "MKFU-1" }, error: null });
+  await createCrmV2FollowUp({ clientCode: "MKC-1", kind: "hot", dueAt: "2026-12-12T05:30:00.000Z", reason: "Call back" });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_create_follow_up", { p_client_code: "MKC-1", p_kind: "hot", p_due_at: "2026-12-12T05:30:00.000Z", p_reason: "Call back", p_assigned_to: null });
+  mocks.rpc.mockResolvedValue({ data: null, error: null });
+  await closeCrmV2FollowUp("MKFU-1", "done");
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_close_follow_up", { p_follow_up_code: "MKFU-1", p_status: "done", p_note: null });
+  mocks.rpc.mockResolvedValue({ data: { id: "r1" }, error: null });
+  await addCrmV2Remark("MKC-1", "Prefers evenings", true);
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_add_remark", { p_client_code: "MKC-1", p_body: "Prefers evenings", p_important: true });
+  mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "no" } });
+  await expect(withdrawCrmV2Remark("r1")).rejects.toMatchObject({ code: "42501" });
+});

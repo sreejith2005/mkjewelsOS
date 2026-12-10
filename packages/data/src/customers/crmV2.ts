@@ -118,3 +118,89 @@ export async function loadCrmV2Timeline(clientCode: string, filters: CrmV2Timeli
   // Shape fixed by migration 0532.
   return data as unknown as CrmV2TimelinePage;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2 (migration 0533): Client 360 tabs, follow-ups and remarks.
+// ---------------------------------------------------------------------------
+
+export type CrmV2ContactTab = "visits" | "purchases" | "orders" | "forms_fms";
+export type CrmV2Tab = CrmV2ContactTab | "enquiries" | "follow_ups" | "appointments" | "family" | "remarks";
+
+/** One contact in Visits, Purchases, Orders or Forms and FMS. */
+export type CrmV2ContactRow = Readonly<{
+  interaction_code: string; occurred_at: string; date_given: boolean; channel: string; purpose: string;
+  outcome: string | null; result: string; notes: string | null; branch: string | null; staff: string | null;
+  source_label: string | null; process_name: string | null; fms_stage: string | null; has_interaction_form: boolean;
+  bought: boolean; products: readonly Readonly<{ code: string | null; category: string | null; interest: string }>[];
+}>;
+
+export type CrmV2EnquiryRow = Readonly<{
+  enquiry_code: string; received_at: string | null; source_label: string | null; channel: string | null; lead_source: string | null;
+  product_number: string | null; current_stage: string | null; current_status: string | null; outcome: string | null;
+  next_stage: string | null; next_due_at: string | null; next_doer_name: string | null; step_count: number | null;
+  closed_at: string | null; last_activity_at: string | null;
+}>;
+
+export type CrmV2FollowUpRow = Readonly<{
+  code: string; kind: string; due_at: string; status: "pending" | "done" | "cancelled"; reason: string | null;
+  assigned_to: string | null; overdue: boolean; origin_interaction_code: string | null; closed_at: string | null; created_at: string;
+}>;
+
+export type CrmV2AppointmentRow = Readonly<{ code: string; type: string; scheduled_at: string; status: string; branch: string | null }>;
+
+export type CrmV2Family = Readonly<{
+  household: Readonly<{ household_code: string; members: readonly Readonly<{ client_code: string; name: string | null; is_main: boolean; is_this: boolean }>[] }> | null;
+  referred_by: Readonly<{ client_code: string; name: string | null; relation: string | null }> | null;
+  referred_by_entries: readonly Readonly<{ name: string | null; client_code: string | null; created_at: string }>[];
+  referrals_given: readonly Readonly<{ name: string | null; client_code: string | null; phone: string | null; created_at: string; branch: string | null }>[];
+}>;
+
+export type CrmV2Remark = Readonly<{ id: string; body: string; important: boolean; created_at: string; created_by: string | null; can_withdraw: boolean }>;
+
+type TabRows = {
+  visits: CrmV2ContactRow; purchases: CrmV2ContactRow; orders: CrmV2ContactRow; forms_fms: CrmV2ContactRow;
+  enquiries: CrmV2EnquiryRow; follow_ups: CrmV2FollowUpRow; appointments: CrmV2AppointmentRow; remarks: CrmV2Remark;
+};
+export type CrmV2TabPage<T extends keyof TabRows> = Readonly<{ tab: T; total: number; rows: readonly TabRows[T][] }>;
+
+export const CRM_V2_TAB_PAGE_SIZE = 30;
+
+export async function loadCrmV2Tab<T extends keyof TabRows>(clientCode: string, tab: T, offset = 0, limit = CRM_V2_TAB_PAGE_SIZE): Promise<CrmV2TabPage<T>> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: tab, p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  // Shape fixed by migration 0533.
+  return data as unknown as CrmV2TabPage<T>;
+}
+
+export async function loadCrmV2Family(clientCode: string): Promise<CrmV2Family> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: "family" }));
+  if (error) throw error;
+  // Shape fixed by migration 0533: the family tab answers one object in `rows`.
+  return (data as unknown as { rows: CrmV2Family }).rows;
+}
+
+export type CrmV2FollowUpKind = "hot" | "cold" | "three_month" | "call_later" | "retry" | "no_show" | "not_bought" | "other";
+
+export async function createCrmV2FollowUp(request: Readonly<{ clientCode: string; kind: CrmV2FollowUpKind; dueAt: string; reason: string; assignedTo?: string | null }>): Promise<CrmV2FollowUpRow> {
+  const { data, error } = await db().rpc("crm_v2_create_follow_up", {
+    p_client_code: request.clientCode, p_kind: request.kind, p_due_at: request.dueAt, p_reason: request.reason, p_assigned_to: request.assignedTo ?? null,
+  });
+  if (error) throw error;
+  return data as unknown as CrmV2FollowUpRow;
+}
+
+export async function closeCrmV2FollowUp(code: string, status: "done" | "cancelled", note?: string | null): Promise<void> {
+  const { error } = await db().rpc("crm_v2_close_follow_up", { p_follow_up_code: code, p_status: status, p_note: note ?? null });
+  if (error) throw error;
+}
+
+export async function addCrmV2Remark(clientCode: string, body: string, important: boolean): Promise<CrmV2Remark> {
+  const { data, error } = await db().rpc("crm_v2_add_remark", { p_client_code: clientCode, p_body: body, p_important: important });
+  if (error) throw error;
+  return data as unknown as CrmV2Remark;
+}
+
+export async function withdrawCrmV2Remark(id: string, reason?: string | null): Promise<void> {
+  const { error } = await db().rpc("crm_v2_withdraw_remark", { p_remark_id: id, p_reason: reason ?? null });
+  if (error) throw error;
+}
