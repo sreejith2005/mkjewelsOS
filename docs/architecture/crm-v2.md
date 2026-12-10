@@ -40,7 +40,7 @@ additions outside `features/crmV2` are the `v2` route in
 `parseCrmWorkspacePath`, one CRM menu item (shown only with the permission),
 and the lazy section in `CrmWorkspacePage`.
 
-## Phase 1 (this PR, migration 0531)
+## Phase 1 (this PR, migration 0532)
 
 - Permission `crm.version_two` ("Use CRM V2"), Super Admin by default.
 - `/crm/v2`: CRM V2 home with **+ Add client entry**.

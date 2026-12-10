@@ -25,7 +25,7 @@ export function journeyDays(first: string | null, latest: string | null): number
 /**
  * Client 360° (CRM V2): who the customer is on the left, their journey in the
  * middle (Overview and the full Timeline), and what matters next on the
- * right. Everything comes from the one customer master (migration 0531).
+ * right. Everything comes from the one customer master (migration 0532).
  */
 export function Client360({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
   const read = useServerRead(() => loadCrmV2Client360(clientCode), [clientCode]);

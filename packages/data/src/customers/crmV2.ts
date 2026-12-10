@@ -1,5 +1,5 @@
 /**
- * CRM V2 reads (migration 0531). Owner decision 2026-12-10: CRM V2 is new
+ * CRM V2 reads (migration 0532). Owner decision 2026-12-10: CRM V2 is new
  * screens over the one customer master, so these read the same customer data
  * as the Client database, as the signed-in person, and need `crm.view` and
  * `crm.version_two`. Nothing here writes; walk-ins use the existing walk-in
@@ -84,14 +84,14 @@ export const CRM_V2_TIMELINE_PAGE_SIZE = 40;
 export async function findCrmV2ByPhone(phone: string): Promise<CrmV2PhoneSearch> {
   const { data, error } = await db().rpc("crm_v2_find_by_phone", { p_phone: phone });
   if (error) throw error;
-  // Shape fixed by migration 0531.
+  // Shape fixed by migration 0532.
   return data as unknown as CrmV2PhoneSearch;
 }
 
 export async function loadCrmV2Client360(clientCode: string): Promise<CrmV2Client360 | CrmV2Merged> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_360", { p_client_code: clientCode }));
   if (error) throw error;
-  // Shape fixed by migration 0531.
+  // Shape fixed by migration 0532.
   return data as unknown as CrmV2Client360 | CrmV2Merged;
 }
 
@@ -115,7 +115,7 @@ export async function loadCrmV2Timeline(clientCode: string, filters: CrmV2Timeli
     p_client_code: clientCode, p_filters: crmV2TimelineFilterPayload(filters) as Json, p_offset: offset, p_limit: CRM_V2_TIMELINE_PAGE_SIZE,
   }));
   if (error) throw error;
-  // Shape fixed by migration 0531.
+  // Shape fixed by migration 0532.
   return data as unknown as CrmV2TimelinePage;
 }
 
