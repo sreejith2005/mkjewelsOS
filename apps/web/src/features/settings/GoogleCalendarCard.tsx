@@ -134,7 +134,7 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
             {status.lastError ? <p className="text-xs text-task-text-muted">The last sync had a problem; it will try again.</p> : null}
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-task-border p-3 text-sm">
               <input checked={status.autoSync} className="mt-0.5 accent-gold" disabled={busy !== null} onChange={(event) => void toggleAutoSync(event.target.checked)} type="checkbox" />
-              <span><span className="block font-medium">Automatically synchronize my tasks with Google Calendar</span><span className="block text-xs text-task-text-muted">Tasks given to you and tasks you delegate are added, updated and removed for you.</span></span>
+              <span><span className="block font-medium">Automatically synchronize my tasks with Google Calendar</span><span className="block text-xs text-task-text-muted">Tasks given to you and tasks you delegate are added, updated and removed for you. People you delegate to are invited by their work email.</span></span>
             </label>
             <div className="flex flex-wrap gap-2">
               <Button disabled={disabled} onClick={() => void syncNow()} variant="secondary"><RefreshCw className={busy === "sync" ? "animate-spin" : undefined} />{busy === "sync" ? "Syncing…" : "Sync Now"}</Button>

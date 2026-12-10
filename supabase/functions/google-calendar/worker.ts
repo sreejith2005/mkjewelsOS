@@ -27,7 +27,26 @@ export type SyncWork = Readonly<{
   delegated: boolean;
   google_event_id: string | null;
   fingerprint: string;
+  /**
+   * Doers invited by work email (migration 0527): only on the creator's own
+   * event, and only doers who have not connected their own calendar.
+   * Absent before 0527 is applied.
+   */
+  guest_emails?: readonly string[] | null;
+  /** The guests the event had after the last sync, to tell whether the list changed. */
+  previous_guest_emails?: readonly string[] | null;
 }>;
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value) => b.includes(value));
+
+/**
+ * Google emails guests only when the guest list changes (someone newly
+ * invited or taken off). A change of time, title or status updates the
+ * guest's calendar quietly, so a task does not send an email on every edit.
+ */
+export function guestUpdates(work: SyncWork): "all" | "none" {
+  return sameSet(work.guest_emails ?? [], work.previous_guest_emails ?? []) ? "none" : "all";
+}
 
 export type CalendarEvent = Readonly<{ id: string; title: string; start: string; end: string; allDay: boolean; link: string | null }>;
 
@@ -101,11 +120,19 @@ export function taskEventBody(work: SyncWork, appUrl: string, timeZone = "Asia/K
   const who = work.delegated ? (work.assignees ? ` → ${work.assignees}` : "") : "";
   const lines = [
     work.description?.trim() || null,
-    work.delegated ? `Delegated by you to ${work.assignees ?? "—"}.` : `Assigned to you by ${work.created_by_name ?? "a colleague"}.`,
+    // Guests read this too, so it names the person who delegated rather than "you".
+    work.delegated ? `Delegated by ${work.created_by_name ?? "you"} to ${work.assignees ?? "—"}.` : `Assigned to you by ${work.created_by_name ?? "a colleague"}.`,
     `Status: ${work.status.replaceAll("_", " ")}${work.priority ? ` · Priority: ${work.priority}` : ""}`,
     `Open in JewelOS: ${appUrl.replace(/\/+$/, "")}/tasks?task_id=${encodeURIComponent(work.task_instance_id)}`,
   ].filter(Boolean);
+  const guests = work.guest_emails ?? [];
+  // Sent whenever there are or were guests, so a doer taken off the task is removed too;
+  // otherwise left out, so guests someone added by hand in Google stay.
+  const attendees = guests.length || (work.previous_guest_emails ?? []).length
+    ? { attendees: guests.map((email) => ({ email })), guestsCanModify: false, guestsCanInviteOthers: false }
+    : {};
   return {
+    ...attendees,
     summary: `${prefix}${work.title}${who}`.slice(0, 250),
     description: lines.join("\n\n").slice(0, 7_000),
     start: { dateTime: start.toISOString(), timeZone },

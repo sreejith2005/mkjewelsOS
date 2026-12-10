@@ -417,3 +417,5 @@ No new Kiara read tool.
 - [ ] Not set up: employees see **Google Calendar is temporarily unavailable. Please contact your administrator.**; administrators see the setup note and **Google Calendar Integration** (Connected, Not connected, Need attention, Last successful sync).
 
 No new Kiara read tool.
+- [ ] Home calendar card (2026-12-10, migration 0527): the day list under the week strip shows your own open tasks **and** the tasks you delegated (**Delegated to** _name_), from `get_home_calendar`, the same tasks the Google Calendar sync writes; the top line reads **N due today · N delegated**. Before 0527 is applied it joins the Home summary with **Delegated by you**. No new Kiara tool: the data is the caller's own and delegated tasks, already reachable through existing task reads.
+- [ ] Google Calendar guests (2026-12-10, migration 0527): a delegated task's event invites its doers by work email from Users (**Official email**, else sign-in email), unless the doer connected their own calendar; Settings card note **People you delegate to are invited by their work email.** No new Kiara tool.
