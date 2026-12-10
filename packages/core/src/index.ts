@@ -87,6 +87,8 @@ export {
   zonedWallTimeToInstant,
 } from "./voiceDeadline.ts";
 export type { VoiceDeadline, VoiceDeadlineInput, VoiceDeadlineStatus } from "./voiceDeadline.ts";
+export { readVoiceTaskLocally } from "./voiceLocalHints.ts";
+export type { LocalVoiceContext, LocalVoiceReading } from "./voiceLocalHints.ts";
 export { matchPersonByLabel, normalizePersonLabel, personNameKey } from "./personMatching";
 export type { PersonMatchCandidate } from "./personMatching";
 export { normalizeTaskParticipants } from "./taskParticipants";

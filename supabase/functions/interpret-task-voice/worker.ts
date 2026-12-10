@@ -10,6 +10,7 @@ import {
   type VoiceTaskPriority,
 } from "../../../packages/core/src/voiceTaskDraft.ts";
 import { resolveVoiceDeadline, type VoiceDeadline } from "../../../packages/core/src/voiceDeadline.ts";
+import { readVoiceTaskLocally } from "../../../packages/core/src/voiceLocalHints.ts";
 
 /**
  * Interpretation of a task voice note. This worker transcribes, extracts
@@ -56,7 +57,23 @@ export type VoiceExtractionContext = Readonly<{
 
 export type VoiceInterpretationGateway = Readonly<{
   transcribe: (upload: VoiceAudioUpload) => Promise<string | VoiceTranscription>;
-  extract: (transcript: string, context: VoiceExtractionContext) => Promise<unknown>;
+  /** The paid AI reader; null when no OpenAI key is set. */
+  extract: ((transcript: string, context: VoiceExtractionContext) => Promise<unknown>) | null;
+}>;
+
+/** What the speaker said: a recording, or words the browser already turned into text (free). */
+export type VoiceSource = VoiceAudioUpload | Readonly<{ text: string }>;
+
+/** Words typed or transcribed in the browser: a sentence, not an essay. */
+export const VOICE_TEXT_MAX_LENGTH = 2_000;
+
+export type VoiceInterpretOptions = Readonly<{
+  /**
+   * Read simple notes without the AI model (owner, 2026-12-10: credits only
+   * for complex tasks). Complex notes still go to the model; if it cannot be
+   * used (no key, no credit, outage) the free reading is used instead.
+   */
+  preferFree?: boolean;
 }>;
 
 /** The strict JSON schema the extraction model must answer with. */
@@ -161,6 +178,10 @@ export type VoiceInterpretation = Readonly<{
   transcript: string;
   draft: VoiceTaskDraft;
   gaps: readonly string[];
+  /** "free": read without AI; "ai": read by the AI model. */
+  reader: "free" | "ai";
+  /** Why a complex note was read without AI, when it was. */
+  notice: string | null;
 }>;
 
 /**
@@ -171,16 +192,24 @@ export type VoiceInterpretation = Readonly<{
  */
 export async function interpretVoiceTask(
   gateway: VoiceInterpretationGateway,
-  upload: VoiceAudioUpload,
+  source: VoiceSource,
   loadResolution: (hints: VoiceTaskHints, deadline: VoiceDeadline) => Promise<VoiceResolutionContext>,
   extraction: VoiceExtractionContext,
+  options: VoiceInterpretOptions = {},
 ): Promise<VoiceInterpretation> {
-  assertVoiceUpload(upload);
-  const transcription = normalizeTranscription(await gateway.transcribe(upload));
-  const transcript = transcription.text.trim();
-  if (!transcript) throw new VoiceInterpretationError(422, "Nothing was said in the recording");
-  assertTranscriptWasSpoken(transcription);
-  const hints = parseExtractionHints(await gateway.extract(transcript, extraction));
+  let transcript: string;
+  if ("text" in source) {
+    transcript = source.text.replace(/\s+/g, " ").trim();
+    if (!transcript || !/\p{L}/u.test(transcript)) throw new VoiceInterpretationError(422, "Nothing was heard. Speak close to the microphone and try again.");
+    if (transcript.length > VOICE_TEXT_MAX_LENGTH) throw new VoiceInterpretationError(413, "Keep the task under 2,000 characters");
+  } else {
+    assertVoiceUpload(source);
+    const transcription = normalizeTranscription(await gateway.transcribe(source));
+    transcript = transcription.text.trim();
+    if (!transcript) throw new VoiceInterpretationError(422, "Nothing was said in the recording");
+    assertTranscriptWasSpoken(transcription);
+  }
+  const { hints, reader, notice } = await readHints(gateway, transcript, extraction, options);
   if (hintsCarryNoTask(hints)) throw new VoiceInterpretationError(422, "No task was heard in that recording. Check your microphone, speak clearly, and try again.");
   const deadline = resolveVoiceDeadline({
     dateExpression: hints.date_expression,
@@ -194,5 +223,38 @@ export async function interpretVoiceTask(
     : matchPersonMentionInTranscript(transcript, resolution.people);
   const resolvedHints = mentioned ? { ...hints, assignee_hint: mentioned.employee_name } : hints;
   const draft = buildVoiceTaskDraft(resolvedHints, resolution, deadline, transcript);
-  return { transcript, draft, gaps: voiceDraftGaps(draft) };
+  return { transcript, draft, gaps: voiceDraftGaps(draft), reader, notice };
+}
+
+const FALLBACK_REASONS: Readonly<Record<string, string>> = {
+  openai_no_credit: "the OpenAI account has no credit left",
+  openai_key_invalid: "the OpenAI key was not accepted",
+  openai_busy: "OpenAI was busy",
+  openai_down: "OpenAI had a problem",
+  openai_unreachable: "OpenAI could not be reached",
+};
+
+/**
+ * Free first: a simple note is read without AI. A complex one goes to the AI
+ * reader when there is one; a provider failure there (no credit, bad key,
+ * outage) falls back to the free reading with a notice instead of failing.
+ */
+async function readHints(
+  gateway: VoiceInterpretationGateway,
+  transcript: string,
+  extraction: VoiceExtractionContext,
+  options: VoiceInterpretOptions,
+): Promise<{ hints: VoiceTaskHints; reader: "free" | "ai"; notice: string | null }> {
+  const local = options.preferFree ? readVoiceTaskLocally(transcript, { peopleNames: extraction.peopleNames }) : null;
+  if (local && (!local.complex || !gateway.extract)) return { hints: local.hints, reader: "free", notice: null };
+  if (!gateway.extract) throw new VoiceInterpretationError(503, "Voice tasks are not set up: the OpenAI API key is missing on the server. An admin needs to add the Supabase secret OPENAI_API_KEY.");
+  try {
+    return { hints: parseExtractionHints(await gateway.extract(transcript, extraction)), reader: "ai", notice: null };
+  } catch (caught) {
+    // Only a provider failure (it carries a reason such as openai_no_credit) falls back.
+    if (local && caught instanceof VoiceInterpretationError && caught.reason?.startsWith("openai_")) {
+      return { hints: local.hints, reader: "free", notice: `Read without AI (${FALLBACK_REASONS[caught.reason] ?? "the AI reader was unavailable"}). Check the task before assigning it.` };
+    }
+    throw caught;
+  }
 }

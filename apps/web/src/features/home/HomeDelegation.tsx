@@ -14,7 +14,7 @@ import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { lazyPage } from "@/lib/lazyPage";
 import { VOICE_NOTE_MAX_SECONDS, useVoiceRecorder, type VoiceRecorder } from "@/features/voice/useVoiceRecorder";
-import { interpretTaskVoiceNote, type VoiceTaskInterpretation } from "@/features/tasks/voiceApi";
+import { interpretTaskVoiceNote, interpretTaskVoiceText, type VoiceTaskInterpretation } from "@/features/tasks/voiceApi";
 
 const GlobalVoiceTaskComposer = lazyPage("home-delegation-composer", () => import("@/features/tasks/GlobalVoiceTaskComposer").then((module) => ({ default: module.GlobalVoiceTaskComposer })));
 const HomePinManager = lazyPage("home-pin-manager", () => import("./HomePinManager").then((module) => ({ default: module.HomePinManager })));
@@ -131,6 +131,7 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
       failed: "Unable to interpret the voice note. Try again, or use Type instead.",
     },
     upload: interpretTaskVoiceNote,
+    liveText: { send: interpretTaskVoiceText },
     onResult: (interpretation) => {
       const personId = recordingForRef.current;
       recordingForRef.current = null;

@@ -4,7 +4,7 @@ import { VOICE_TASK_SPEAKING_EXAMPLE, VOICE_TASK_SPEAKING_GUIDE } from "@jewelos
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { VOICE_NOTE_MAX_SECONDS, useVoiceRecorder } from "@/features/voice/useVoiceRecorder";
-import { interpretTaskVoiceNote, type VoiceTaskInterpretation } from "./voiceApi";
+import { interpretTaskVoiceNote, interpretTaskVoiceText, type VoiceTaskInterpretation } from "./voiceApi";
 
 // The recorder (microphone, level meter, limits, WAV re-encode) is shared with
 // Ask Kiara's mic button since Phase 7; these names stay exported from here.
@@ -15,12 +15,15 @@ export { VOICE_NOTE_MAX_SECONDS, VOICE_NOTE_MIN_MILLISECONDS } from "@/features/
  * composer. Nothing is stored: the clip lives in memory for one request and the
  * transcript is display-only.
  */
-export function VoiceTaskCapture({ initialTranscript = null, onInterpreted }: {
+export function VoiceTaskCapture({ initialNotice = null, initialTranscript = null, onInterpreted }: {
   /** A note already recorded on Home quick delegation, shown with Record again. */
   initialTranscript?: string | null;
+  /** Shown when a complex note was read without AI (no credit, outage). */
+  initialNotice?: string | null;
   onInterpreted: (interpretation: VoiceTaskInterpretation) => void;
 }) {
   const [transcript, setTranscript] = useState<string | null>(initialTranscript);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
   const recorder = useVoiceRecorder<VoiceTaskInterpretation>({
     filenameStem: "voice-note",
     messages: {
@@ -29,9 +32,11 @@ export function VoiceTaskCapture({ initialTranscript = null, onInterpreted }: {
       failed: "Unable to interpret the voice note.",
     },
     upload: interpretTaskVoiceNote,
-    onStart: () => setTranscript(null),
+    liveText: { send: interpretTaskVoiceText },
+    onStart: () => { setTranscript(null); setNotice(null); },
     onResult: (interpretation) => {
       setTranscript(interpretation.transcript);
+      setNotice(interpretation.notice ?? null);
       onInterpreted(interpretation);
     },
   });
@@ -77,6 +82,7 @@ export function VoiceTaskCapture({ initialTranscript = null, onInterpreted }: {
       </div>
       {state === "recording" || state === "starting" || (state === "idle" && !transcript) ? <VoiceSpeakingGuide active={state === "recording"} /> : null}
       {transcript ? <p className="mt-3 rounded-lg bg-task-bg p-2 text-xs italic text-task-text-muted" data-testid="voice-transcript">“{transcript}”</p> : null}
+      {notice && transcript ? <div className="mt-3"><Notice tone="task">{notice}</Notice></div> : null}
       {error ? <div className="mt-3"><Notice tone="danger">{error}</Notice></div> : null}
     </section>
   );

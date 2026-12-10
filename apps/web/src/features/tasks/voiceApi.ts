@@ -3,6 +3,9 @@ import {
   type VoiceTaskInterpretation,
 } from "@jewelos/data/tasks/voice";
 
+/** Free first: the browser's own words, read without paid speech-to-text. */
+export { interpretTaskVoiceText } from "@jewelos/data/tasks/voice";
+
 export type { VoiceTaskInterpretation } from "@jewelos/data/tasks/voice";
 
 /**

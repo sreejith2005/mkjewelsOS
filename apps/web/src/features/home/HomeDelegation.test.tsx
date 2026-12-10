@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@jewelos/data/tasks/homePins", () => ({ loadHomePinnedEmployees: mocks.loadPins, saveHomePinnedEmployees: mocks.savePins, loadHomeDelegationCounts: mocks.progress }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/features/tasks/voiceApi", () => ({ interpretTaskVoiceNote: mocks.interpret }));
+vi.mock("@/features/tasks/voiceApi", () => ({ interpretTaskVoiceNote: mocks.interpret, interpretTaskVoiceText: vi.fn() }));
 vi.mock("@/features/tasks/GlobalVoiceTaskComposer", () => ({
   GlobalVoiceTaskComposer: (props: { presetAssigneeId?: string; initialVoice?: { transcript: string }; onReady: () => void }) => {
     mocks.composer(props);
