@@ -1,4 +1,4 @@
--- 0527: Home's calendar card shows delegated work too, and a delegated task
+-- 0528 (numbered 0527 at first; renumbered because 0527 was taken by customer_verification): Home's calendar card shows delegated work too, and a delegated task
 -- invites its doers to the Google Calendar event by work email (owner,
 -- 2026-12-10).
 --

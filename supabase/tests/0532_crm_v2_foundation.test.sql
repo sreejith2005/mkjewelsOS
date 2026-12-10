@@ -1,4 +1,4 @@
--- 0531: CRM V2 phase 1 reads the one customer master; only with crm.v2; franchise rules hold; nothing writes (synthetic only).
+-- 0532: CRM V2 phase 1 reads the one customer master; only with crm.v2; franchise rules hold; nothing writes (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,20 +8,20 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; a2 uuid; b uuid; b2 uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0531 test', 'crm-v2-0531') returning id into t;
+  insert into tenants(name, slug) values ('0532 test', 'crm-v2-0532') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK531') returning id into m;
   insert into franchise_groups (tenant_id, name, code) values (t, 'Ahmedabad', 'AH531') returning id into a2;
-  insert into branches(tenant_id, name, code) values (t, 'Zzq Andheri', 'S0531') returning id into b;
-  insert into branches(tenant_id, name, code) values (t, 'Zzq Bandra', 'S0532') returning id into b2;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0531') returning id into d;
+  insert into branches(tenant_id, name, code) values (t, 'Zzq Andheri', 'S0532') returning id into b;
+  insert into branches(tenant_id, name, code) values (t, 'Zzq Bandra', 'S0539') returning id into b2;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0532') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', m), ('ahmedabad', a2), ('andheri', b), ('bandra', b2);
   for p in select * from (values ('boss', 'super_admin'), ('crm', 'crm')) as x(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0531@test.local', 'x', now(), now())
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0532@test.local', 'x', now(), now())
     returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0531 ' || p.name, 'E0531-' || p.name, p.name || '-0531@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, d, '0532 ' || p.name, 'E0532-' || p.name, p.name || '-0532@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth), (p.name || '_profile', v_id);
   end loop;
 end $$;

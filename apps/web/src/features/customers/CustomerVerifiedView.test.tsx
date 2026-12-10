@@ -42,15 +42,40 @@ it("shows the verified counts and opens the list behind a tile", async () => {
   expect(screen.getByText(/numbers verified \(20%\)/)).toBeTruthy();
 });
 
-it("trusts a sheet only after its preview is counted", async () => {
-  mocks.preview.mockResolvedValue({ wanted_at: "2026-12-10T06:00:00Z", counted_at: "2026-12-10T06:01:00Z", rows_seen: 900, ready: true,
-    result: { rows: 900, rows_without_number: 10, customers: 800, numbers: 820, become_verified: 700, already_verified: 50, staff_checked_numbers: 30, staff_wrong_numbers: 4 } });
-  mocks.set.mockResolvedValue(sheets);
+it("trusts the ticked tabs only after their previews are counted, reading the list instead of asking again", async () => {
+  const counted = { wanted_at: "2026-12-10T06:00:00Z", counted_at: "2026-12-10T06:01:00Z", rows_seen: 900, ready: true,
+    result: { rows: 900, rows_without_number: 10, customers: 800, numbers: 820, become_verified: 700, already_verified: 50, staff_checked_numbers: 30, staff_wrong_numbers: 4 } };
+  const two: TrustedSourcesPage = { ...sheets, sources: [
+    { ...sheets.sources[0]!, sheet: "Walk-in sheet (Mumbai)", tab: "WALKIN DATASET" },
+    { ...sheets.sources[0]!, source: "walkin_family", label: "Walk-in family", sheet: "Walk-in sheet (Mumbai)", tab: "FAMILY DATA" },
+  ] };
+  mocks.sources.mockResolvedValueOnce(two).mockResolvedValue({ ...two, sources: two.sources.map((item) => ({ ...item, preview: counted })) });
+  mocks.preview.mockResolvedValue({ ...counted, counted_at: null, ready: false, result: null });
+  mocks.set.mockResolvedValue(two);
   render(<CustomerVerifiedView onOpenList={vi.fn()} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Trust…" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Choose every tab of Walk-in sheet (Mumbai)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Trust these 2 tabs…" }));
   const dialog = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(dialog).getByText("Become verified")).toBeTruthy());
+  await waitFor(() => expect(within(dialog).getAllByText("Become verified")).toHaveLength(2));
+  expect(mocks.preview).toHaveBeenCalledTimes(2);
   fireEvent.click(within(dialog).getByLabelText("Purchase"));
-  fireEvent.click(within(dialog).getByRole("button", { name: "Trust this sheet" }));
-  await waitFor(() => expect(mocks.set).toHaveBeenCalledWith("walkin", ["name", "phone", "purchase"], "both", null));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Trust 2 tabs" }));
+  await waitFor(() => expect(mocks.set).toHaveBeenCalledTimes(2));
+  expect(mocks.set).toHaveBeenCalledWith("walkin", ["name", "phone", "purchase"], "both", null);
+  expect(mocks.set).toHaveBeenCalledWith("walkin_family", ["name", "phone", "purchase"], "both", null);
+});
+
+it("names each tab with its spreadsheet and finds MASTER DATABASE by search (migration 0530)", async () => {
+  mocks.sources.mockResolvedValue({ ...sheets, sources: [
+    { ...sheets.sources[0]!, source: "master_sheet", label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "MASTER DATABASE" },
+    { ...sheets.sources[0]!, source: "master_no_name", label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "NO NAME" },
+    { ...sheets.sources[0]!, sheet: "Walk-in sheet (Mumbai)", tab: "WALKIN DATASET" },
+  ] });
+  render(<CustomerVerifiedView onOpenList={vi.fn()} />);
+  expect(await screen.findByText("MK CENTRALIZED CLIENT DATABASE")).toBeTruthy();
+  expect(screen.getByText("Walk-in sheet (Mumbai)")).toBeTruthy();
+  fireEvent.change(screen.getByPlaceholderText(/Find a sheet or tab/), { target: { value: "master database" } });
+  expect(screen.getByText("MASTER DATABASE")).toBeTruthy();
+  expect(screen.queryByText("NO NAME")).toBeNull();
+  expect(screen.queryByText("WALKIN DATASET")).toBeNull();
 });

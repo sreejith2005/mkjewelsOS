@@ -1,4 +1,4 @@
--- 0531: CRM V2, phase 1 (owner, 2026-12-10).
+-- 0532: CRM V2, phase 1 (owner, 2026-12-10).
 --
 -- Owner decisions for CRM V2 (see docs/architecture/crm-v2.md):
 --   * One customer master. CRM V2 is a new set of screens over the existing

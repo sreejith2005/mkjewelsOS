@@ -12,7 +12,7 @@ What it does:
   the people, the status and a link back to the task. Completed tasks are marked
   with a tick; changed tasks are updated; deleted or rejected tasks, and tasks
   moved to someone else, are removed. FMS steps are not written.
-- **Doers are invited by work email (0527).** On the event in the delegating
+- **Doers are invited by work email (0528).** On the event in the delegating
   person's calendar, each doer is a guest, addressed by their work email from
   Users (**Official email**, else the sign-in email). The task therefore reaches
   the doer's Google Calendar even if the doer never connects. A doer who has
