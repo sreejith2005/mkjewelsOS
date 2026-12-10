@@ -74,6 +74,27 @@ export const CRM_NOT_BOUGHT_PATH = `${CRM_HOME_PATH}/not-bought`;
 export const CRM_ADD_REFERRALS_PATH = `${CRM_HOME_PATH}/referrals`;
 export const CRM_GIFTS_PATH = `${CRM_HOME_PATH}/offer-gifts`;
 
+/**
+ * CRM V2 (owner, 2026-12-10): new screens over the same customer master,
+ * for people with the `crm.version_two` permission. See docs/architecture/crm-v2.md.
+ */
+export const CRM_V2_PATH = `${CRM_HOME_PATH}/v2`;
+const CRM_V2_CLIENT_CODE = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
+
+/** A customer's Client 360 in CRM V2. */
+export function crmV2ClientPath(clientCode: string): string {
+  return `${CRM_V2_PATH}/clients/${encodeURIComponent(clientCode)}`;
+}
+
+/** The walk-in register form, filled in with a number and a name. */
+export function crmWalkinRegisterPath(prefill: Readonly<{ phone?: string | null; name?: string | null }> = {}): string {
+  const params = new URLSearchParams();
+  if (prefill.phone) params.set("phone", prefill.phone);
+  if (prefill.name) params.set("name", prefill.name);
+  const query = params.toString();
+  return query ? `${CRM_WALKIN_PATH}?${query}` : CRM_WALKIN_PATH;
+}
+
 /** The walk-in visit form of one queue entry. */
 export function crmWalkinVisitPath(queueId: string): string {
   return `${CRM_WALKIN_PATH}/visit/${encodeURIComponent(queueId)}`;
@@ -84,7 +105,7 @@ export function crmPurchaseShiftedPath(branchId?: string | null): string {
   return branchId ? `${CRM_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_PURCHASE_SHIFTED_PATH;
 }
 
-export type CrmWorkspaceSection = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database";
+export type CrmWorkspaceSection = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database" | "v2";
 
 export type CrmWorkspaceRoute =
   | Readonly<{ section: "dashboard" }>
@@ -94,7 +115,9 @@ export type CrmWorkspaceRoute =
   | Readonly<{ section: "not_bought" }>
   | Readonly<{ section: "referrals" }>
   | Readonly<{ section: "gifts" }>
-  | Readonly<{ section: "database" }>;
+  | Readonly<{ section: "database" }>
+  | Readonly<{ section: "v2"; view: "home" }>
+  | Readonly<{ section: "v2"; view: "client"; clientCode: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,5 +143,10 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
   if (part === "not-bought") return { section: "not_bought" };
   if (part === "referrals") return { section: "referrals" };
   if (part === "offer-gifts") return { section: "gifts" };
+  if (part === "v2") {
+    const code = decoded.toUpperCase();
+    if (sub === "clients" && id && CRM_V2_CLIENT_CODE.test(code)) return { section: "v2", view: "client", clientCode: code };
+    return { section: "v2", view: "home" };
+  }
   return { section: "dashboard" };
 }

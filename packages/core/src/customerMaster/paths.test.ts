@@ -53,3 +53,17 @@ describe("customer master links", () => {
     expect(parseCrmWorkspacePath("/tasks")).toBeNull();
   });
 });
+
+describe("CRM V2 paths", () => {
+  it("opens CRM V2 home and a customer's Client 360", async () => {
+    const { CRM_V2_PATH, crmV2ClientPath, crmWalkinRegisterPath } = await import("./paths");
+    expect(parseCrmWorkspacePath(CRM_V2_PATH)).toEqual({ section: "v2", view: "home" });
+    expect(parseCrmWorkspacePath("/crm/v2/")).toEqual({ section: "v2", view: "home" });
+    expect(parseCrmWorkspacePath(crmV2ClientPath("MKC-000123"))).toEqual({ section: "v2", view: "client", clientCode: "MKC-000123" });
+    expect(parseCrmWorkspacePath("/crm/v2/clients/mkc-000123")).toEqual({ section: "v2", view: "client", clientCode: "MKC-000123" });
+    expect(parseCrmWorkspacePath("/crm/v2/clients/%3Cscript%3E")).toEqual({ section: "v2", view: "home" });
+    expect(parseCrmWorkspacePath("/crm/v2/clients")).toEqual({ section: "v2", view: "home" });
+    expect(crmWalkinRegisterPath({ phone: "98200 53101", name: "Asha Mehta" })).toBe("/crm/walk-in?phone=98200+53101&name=Asha+Mehta");
+    expect(crmWalkinRegisterPath()).toBe("/crm/walk-in");
+  });
+});

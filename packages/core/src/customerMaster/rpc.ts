@@ -102,6 +102,22 @@ export type CustomerMasterFunctions = {
   crm_add_referrals: { Args: { p_request: Json }; Returns: Json };
   crm_referrals: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_gift_lookup: { Args: { p_phone: string }; Returns: Json };
+  // CRM V2 (migration 0532): reads over the same customer master.
+  crm_v2_find_by_phone: { Args: { p_phone: string }; Returns: Json };
+  crm_v2_client_360: { Args: { p_client_code: string }; Returns: Json };
+  crm_v2_timeline: { Args: { p_client_code: string; p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  // CRM V2 phase 2 (migration 0533).
+  crm_v2_client_tab: { Args: { p_client_code: string; p_tab: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_create_follow_up: { Args: { p_client_code: string; p_kind: string; p_due_at: string; p_reason?: string | null; p_assigned_to?: string | null }; Returns: Json };
+  crm_v2_close_follow_up: { Args: { p_follow_up_code: string; p_status: string; p_note?: string | null }; Returns: Json };
+  crm_v2_add_remark: { Args: { p_client_code: string; p_body: string; p_important?: boolean }; Returns: Json };
+  crm_v2_withdraw_remark: { Args: { p_remark_id: string; p_reason?: string | null }; Returns: undefined };
+  // CRM V2 phase 3 (migration 0534): marketing consent.
+  crm_v2_consent: { Args: { p_client_code: string; p_history_limit?: number }; Returns: Json };
+  crm_v2_record_consent: {
+    Args: { p_client_code: string; p_channels: string[]; p_purposes: string[]; p_status: string; p_method: string; p_effective_at?: string | null; p_note?: string | null };
+    Returns: Json;
+  };
   crm_gift_save: { Args: { p_request: Json }; Returns: Json };
   crm_gift_resolve: { Args: { p_entry_code: string; p_client_code: string }; Returns: Json };
   crm_gifts: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
