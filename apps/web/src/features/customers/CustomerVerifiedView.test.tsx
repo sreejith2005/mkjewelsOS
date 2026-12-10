@@ -54,3 +54,17 @@ it("trusts a sheet only after its preview is counted", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Trust this sheet" }));
   await waitFor(() => expect(mocks.set).toHaveBeenCalledWith("walkin", ["name", "phone", "purchase"], "both", null));
 });
+
+it("names each tab with its spreadsheet and finds MASTER DATABASE by search (migration 0530)", async () => {
+  mocks.sources.mockResolvedValue({ ...sheets, sources: [
+    { ...sheets.sources[0]!, source: "master_sheet", label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "MASTER DATABASE" },
+    { ...sheets.sources[0]!, source: "master_no_name", label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "NO NAME" },
+    { ...sheets.sources[0]!, sheet: "Walk-in sheet (Mumbai)", tab: "WALKIN DATASET" },
+  ] });
+  render(<CustomerVerifiedView onOpenList={vi.fn()} />);
+  expect(await screen.findByText("MK CENTRALIZED CLIENT DATABASE · 2")).toBeTruthy();
+  fireEvent.change(screen.getByPlaceholderText(/Find a sheet or tab/), { target: { value: "master database" } });
+  expect(screen.getByText("MASTER DATABASE")).toBeTruthy();
+  expect(screen.queryByText("NO NAME")).toBeNull();
+  expect(screen.queryByText("WALKIN DATASET")).toBeNull();
+});

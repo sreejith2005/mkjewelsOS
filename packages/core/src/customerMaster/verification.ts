@@ -176,6 +176,9 @@ export type TrustedSourcePreview = Readonly<{
 export type TrustedSource = Readonly<{
   source: string;
   label: string;
+  /** Migration 0530: the spreadsheet and the tab the rows are read from. */
+  sheet?: string | null;
+  tab?: string | null;
   one_time: boolean;
   franchise_code: string | null;
   rows: number | null;
@@ -249,3 +252,18 @@ export type VerificationOverview = Readonly<{
   employees: readonly Readonly<{ id: string; name: string }>[];
   trusted_sheets: number;
 }>;
+
+/** How a sheet tab is named in Trusted sheets: the tab, else the source name. */
+export function trustedSourceTitle(item: Pick<TrustedSource, "label" | "tab">): string {
+  return item.tab ?? item.label;
+}
+
+/** Tabs that match a search: tab, spreadsheet or source name. */
+export function filterTrustedSources<T extends Pick<TrustedSource, "label" | "tab" | "sheet">>(items: readonly T[], query: string): T[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...items];
+  return items.filter((item) => {
+    const text = [item.tab, item.sheet, item.label].filter(Boolean).join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}

@@ -4,7 +4,7 @@ import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_NOT_VERIFIED_LABEL, CUSTOMER_VERIFY_FIELD_LABELS, EMPTY_VERIFICATION_OVERVIEW_FILTERS, TRUSTED_SOURCE_EXTRA_FIELDS, TRUSTED_SOURCE_SCOPE_LABELS,
+  CUSTOMER_NOT_VERIFIED_LABEL, CUSTOMER_VERIFY_FIELD_LABELS, filterTrustedSources, trustedSourceTitle, EMPTY_VERIFICATION_OVERVIEW_FILTERS, TRUSTED_SOURCE_EXTRA_FIELDS, TRUSTED_SOURCE_SCOPE_LABELS,
   type CustomerListFilterOptions, type CustomerListFilters, type CustomerVerifyField, type TrustedSource, type TrustedSourcePreview,
   type TrustedSourceScope, type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
@@ -245,9 +245,13 @@ function TrustedSheets({ onChanged }: { onChanged: () => void }) {
     return () => window.clearInterval(timer);
   }, [working]);
 
+  const [query, setQuery] = useState("");
   const changed = (next: TrustedSourcesPage) => { setPage(next); setEditing(null); setStopping(null); onChanged(); };
   const trusted = page?.sources.filter((item) => item.trust) ?? [];
-  const others = page?.sources.filter((item) => !item.trust) ?? [];
+  const shown = filterTrustedSources(page?.sources ?? [], query);
+  // Trusted tabs first, then every tab grouped by spreadsheet.
+  const groups = [...new Set(shown.map((item) => item.trust ? "Trusted" : item.sheet ?? "Other sheets"))]
+    .map((name) => ({ name, items: shown.filter((item) => (item.trust ? "Trusted" : item.sheet ?? "Other sheets") === name) }));
 
   return (
     <div className="mt-10">
@@ -259,17 +263,28 @@ function TrustedSheets({ onChanged }: { onChanged: () => void }) {
         {error ? <ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /> : null}
         {!page && !error ? <SkeletonRows label="Loading the sheets" rows={4} /> : null}
         {page ? (
-          <ul className="divide-y divide-task-border border-y border-task-border">
-            {[...trusted, ...others].map((item) => (
+          <label className="relative mb-2 block sm:max-w-sm">
+            <span className="sr-only">Find a sheet or tab</span>
+            <input className="field min-h-10" onChange={(event) => setQuery(event.target.value)} placeholder={`Find a sheet or tab (${page.sources.length} tabs)`} type="search" value={query} />
+          </label>
+        ) : null}
+        {page && !shown.length ? <p className="py-3 text-sm text-task-text-muted">No tab matches.</p> : null}
+        {page ? groups.map((group) => (
+          <div className="mb-3" key={group.name}>
+          <h3 className="border-b border-task-border py-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.name} · {group.items.length}</h3>
+          <ul className="divide-y divide-task-border border-b border-task-border">
+            {group.items.map((item) => (
               <li className="flex flex-col gap-2 px-1 py-3 sm:flex-row sm:items-center" key={item.source}>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-task-text">{item.label}</span>
+                    <span className="truncate text-sm font-semibold text-task-text">{trustedSourceTitle(item)}</span>
+                    {item.trust && item.sheet ? <span className="truncate text-xs text-task-text-muted">{item.sheet}</span> : null}
                     {item.trust ? <Pill icon={<FileCheck2 />} tone="success">Trusted</Pill> : null}
                     {item.removing ? <Pill tone="warning">Removing its checks…</Pill> : null}
                     {item.one_time ? <Pill tone="muted">Read once</Pill> : null}
                   </p>
                   <p className="text-xs text-task-text-muted">
+                    {item.tab && item.label !== item.tab ? `Shown in the CRM as "${item.label}" · ` : ""}
                     {item.rows !== null ? `${count(item.rows)} rows, ${count(item.customers)} customers` : "Rows not counted yet"}
                     {item.counted_at ? ` · counted ${formatDateTime(item.counted_at)}` : ""}
                   </p>
@@ -291,7 +306,8 @@ function TrustedSheets({ onChanged }: { onChanged: () => void }) {
               </li>
             ))}
           </ul>
-        ) : null}
+          </div>
+        )) : null}
         {page?.history.some((item) => item.removed_at) ? (
           <Disclosure className="mt-3" count={page.history.length} title="History">
             <ul className="space-y-1.5 py-1 text-xs text-task-text-muted">
@@ -341,7 +357,7 @@ function TrustDrawer({ item, onClose, onSaved }: { item: TrustedSource; onClose:
   };
   const result = preview?.ready ? preview.result : null;
   return (
-    <Drawer description={item.label} footer={<>
+    <Drawer description={[trustedSourceTitle(item), item.sheet].filter(Boolean).join(" · ")} footer={<>
       <Button disabled={saving} onClick={onClose} variant="ghost">Cancel</Button>
       <Button disabled={saving || (needsPreview && !result)} onClick={() => void save()}>{saving ? "Saving…" : item.trust ? "Save change" : "Trust this sheet"}</Button>
     </>} onClose={onClose} title={item.trust ? "Change trusted sheet" : "Trust this sheet"} width="lg">
@@ -415,7 +431,7 @@ function StopDrawer({ item, onClose, onSaved }: { item: TrustedSource; onClose: 
     catch (reason) { setFailure(errorMessage(reason)); setSaving(false); }
   };
   return (
-    <Drawer description={item.label} footer={<>
+    <Drawer description={[trustedSourceTitle(item), item.sheet].filter(Boolean).join(" · ")} footer={<>
       <Button disabled={saving} onClick={onClose} variant="ghost">Cancel</Button>
       <Button disabled={saving} onClick={() => void stop()} variant="danger">{saving ? "Stopping…" : "Stop trusting"}</Button>
     </>} onClose={onClose} title="Stop trusting this sheet">
