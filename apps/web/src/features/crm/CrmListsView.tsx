@@ -1,3 +1,5 @@
+import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
+import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import {
   CRM_WALKIN_PATH, crmPurchaseShiftedPath, customerInteractionPath, customerProfilePath, hasPermission,
@@ -25,6 +27,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: strin
   useEffect(() => { setPage(0); }, [branchId, from, to, q]);
   const read = useServerRead(() => loadCrmPurchaseShifted({ destination: branchId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(q ? { q } : {}) }, page), [branchId, from, to, q, page]);
   const data = read.data;
+  const verified = useVerifyStatuses(data?.rows.map((row) => row.client_code) ?? []);
   const register = (row: { client_name: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
     const params = new URLSearchParams({ name: row.client_name ?? "", phone: row.phone ?? "", branch: row.destination_branch_id, origin: row.interaction_id });
     navigate(`${CRM_WALKIN_PATH}?${params.toString()}`);
@@ -54,6 +57,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: strin
               <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_auto] lg:items-center lg:gap-3" key={row.interaction_id}>
                 <span className="min-w-0">
                   <AppLink href={customerProfilePath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
+                  <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
                   <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span>
                 </span>
                 <span className="min-w-0 text-task-text-muted">

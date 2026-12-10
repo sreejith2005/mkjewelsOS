@@ -5,7 +5,7 @@ import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
-  verificationOverviewPayload, type CustomerVerification, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
+  verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
   type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
 
@@ -678,8 +678,8 @@ export async function loadCustomerStdAiSuggestionIds(field: string | null, band:
 // ---------------------------------------------------------------------------
 
 /** Record what a check of one customer's number found. Returns the customer's verification as it now stands. */
-export async function verifyCustomer(clientId: string, phone: string | null, outcome: CustomerVerifyOutcome, fields: readonly string[], note: string | null): Promise<CustomerVerification> {
-  const { data, error } = await db().rpc("customer_verify", { p_client_id: clientId, p_phone: phone, p_outcome: outcome, p_fields: [...fields], p_note: note });
+export async function verifyCustomer(clientId: string, phone: string | null, outcome: CustomerVerifyOutcome, fields: readonly string[], note: string | null, formTemplateId: string | null = null): Promise<CustomerVerification> {
+  const { data, error } = await db().rpc("customer_verify", { p_client_id: clientId, p_phone: phone, p_outcome: outcome, p_fields: [...fields], p_note: note, p_form_template_id: formTemplateId });
   if (error) throw error;
   // Shape fixed by migration 0527 (customer.client_verification_json).
   return data as unknown as CustomerVerification;
@@ -726,4 +726,22 @@ export async function loadVerificationOverview(filters: VerificationOverviewFilt
   if (error) throw error;
   // Shape fixed by migration 0527.
   return data as unknown as VerificationOverview;
+}
+
+/** The customers holding a number typed in a form, for the "Verify this customer" box (migration 0529). */
+export async function lookupCustomerForVerify(phone: string): Promise<CustomerVerifyCandidate[]> {
+  const { data, error } = await db().rpc("customer_verify_lookup", { p_phone: phone });
+  if (error) throw error;
+  // Shape fixed by migration 0529: a JSON array.
+  return (Array.isArray(data) ? data : []) as unknown as CustomerVerifyCandidate[];
+}
+
+/** Verified status per customer code, for lists outside the Client database (at most 200 codes; unchecked customers are left out). */
+export async function loadCustomerVerifyStatuses(codes: readonly string[]): Promise<Readonly<Record<string, CustomerVerifyStatus>>> {
+  const unique = [...new Set(codes.filter(Boolean))].slice(0, 200);
+  if (!unique.length) return {};
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_verify_statuses", { p_codes: unique }));
+  if (error) throw error;
+  // Shape fixed by migration 0529: code -> status.
+  return (data ?? {}) as unknown as Readonly<Record<string, CustomerVerifyStatus>>;
 }

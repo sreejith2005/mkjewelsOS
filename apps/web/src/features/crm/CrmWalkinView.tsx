@@ -1,3 +1,5 @@
+import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
+import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -192,6 +194,7 @@ function QueuePanel({ info, navigate, refresh }: { info: CrmWorkspaceInfo; navig
   const [acting, setActing] = useState<CrmQueueEntry | null>(null);
   const filters: CrmQueueFilters = { scope, status, branch_id: branch || null, day };
   const read = useServerRead(() => loadCrmQueue(filters, page), [scope, status, branch, day, page, refresh]);
+  const verified = useVerifyStatuses(read.data?.rows.map((entry) => entry.client_code) ?? []);
   useEffect(() => { setPage(0); }, [scope, status, branch, day]);
   const counts = read.data?.counts;
   return (
@@ -225,6 +228,7 @@ function QueuePanel({ info, navigate, refresh }: { info: CrmWorkspaceInfo; navig
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate font-semibold text-task-text">{entry.client_name}</span>
+                    {entry.client_code ? <VerificationBadge status={verified[entry.client_code]} /> : null}
                     <Pill tone={STATUS_TONE[entry.status]}>{entry.status === "pending" ? (entry.has_draft ? "Draft saved" : "Waiting") : entry.status === "completed" ? "Completed" : "Cancelled"}</Pill>
                     {entry.is_existing_client ? null : <Pill tone="gold">New</Pill>}
                   </span>

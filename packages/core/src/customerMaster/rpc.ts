@@ -23,7 +23,10 @@ export type CustomerMasterFunctions = {
   };
   customer_get_client_page: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0527: verified customer data.
-  customer_verify: { Args: { p_client_id: string; p_phone: string | null; p_outcome: string; p_fields?: string[]; p_note?: string | null }; Returns: Json };
+  customer_verify: { Args: { p_client_id: string; p_phone: string | null; p_outcome: string; p_fields?: string[]; p_note?: string | null; p_form_template_id?: string | null }; Returns: Json };
+  // Migration 0529: the box in forms, and the tag on other CRM screens.
+  customer_verify_lookup: { Args: { p_phone: string }; Returns: Json };
+  customer_verify_statuses: { Args: { p_codes: string[] }; Returns: Json };
   customer_verify_withdraw: { Args: { p_verification_id: string; p_reason?: string | null }; Returns: Json };
   customer_trusted_sources: { Args: Record<string, never>; Returns: Json };
   customer_trusted_source_preview: { Args: { p_source: string }; Returns: Json };

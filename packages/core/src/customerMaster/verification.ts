@@ -117,6 +117,29 @@ export function customerVerificationSource(item: Pick<CustomerVerificationEviden
   return `Checked by ${item.by ?? "a staff member"}`;
 }
 
+/** A customer holding a number typed in a form (customer_verify_lookup, migration 0529). */
+export type CustomerVerifyCandidate = Readonly<{
+  client_id: string;
+  client_code: string;
+  name: string | null;
+  /** The number as stored (normalized). */
+  phone: string;
+  franchise: string | null;
+  other_names: readonly string[];
+  status: CustomerVerifyStatus | null;
+  /** What counts for this number now, when it was checked before. */
+  phone_outcome: CustomerVerifyOutcome | null;
+}>;
+
+/** A check chosen in a form, recorded after the form is saved. */
+export type CustomerFormCheck = Readonly<{
+  clientId: string;
+  phone: string;
+  outcome: CustomerVerifyOutcome;
+  fields: readonly CustomerVerifyField[];
+  note: string;
+}>;
+
 // ---------------------------------------------------------------------------
 // Trusted sheets
 // ---------------------------------------------------------------------------
