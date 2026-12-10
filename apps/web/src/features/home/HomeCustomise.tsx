@@ -154,7 +154,10 @@ export function HomeCustomise({ canManageOthers, layout, onChange, options, self
         <SlidersHorizontal aria-hidden className="size-3.5" />Customise
       </button>
       {open ? (
-        <div aria-label="Customise Home" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-task-border bg-task-bg p-3 text-sm shadow-lift" role="dialog">
+        // Phones and tablets: a sheet near the bottom of the screen, above the phone's bottom navigation, so it
+        // is never cut off wherever the button sits (a panel anchored to the button ran off the screen). From lg
+        // the button is at the right of Home's header: a panel under it, lined up on the right.
+        <div aria-label="Customise Home" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-h-[min(75dvh,36rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-task-border bg-task-bg p-3 text-sm shadow-lift lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:top-full lg:mx-0 lg:mt-2 lg:max-h-[min(36rem,calc(100dvh-10rem))] lg:w-[22rem] lg:max-w-none" role="dialog">
           <p className="font-semibold">Show and order Home</p>
           {canManageOthers ? (
             <label className="mt-2 block">
@@ -176,11 +179,11 @@ export function HomeCustomise({ canManageOthers, layout, onChange, options, self
                 return (
                   <li className="flex items-start gap-1 rounded-lg px-2 py-1.5 hover:bg-task-muted" key={id}>
                     <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                      <input checked={!current.hidden.includes(id)} className="mt-0.5" disabled={saving} onChange={() => toggle(id)} type="checkbox" />
+                      <input checked={!current.hidden.includes(id)} className="mt-0.5 size-4 shrink-0" disabled={saving} onChange={() => toggle(id)} type="checkbox" />
                       <span className="min-w-0"><span className="block font-medium">{option.label}</span><span className="block text-xs text-task-text-muted">{option.hint}</span></span>
                     </label>
-                    <button aria-label={`Move ${option.label} up`} className="grid size-8 shrink-0 place-items-center rounded-md text-task-text-muted hover:bg-task-bg hover:text-task-text disabled:opacity-30" disabled={saving || index === 0} onClick={() => move(id, -1)} type="button"><ArrowUp aria-hidden className="size-4" /></button>
-                    <button aria-label={`Move ${option.label} down`} className="grid size-8 shrink-0 place-items-center rounded-md text-task-text-muted hover:bg-task-bg hover:text-task-text disabled:opacity-30" disabled={saving || index === rows.length - 1} onClick={() => move(id, 1)} type="button"><ArrowDown aria-hidden className="size-4" /></button>
+                    <button aria-label={`Move ${option.label} up`} className="grid size-10 shrink-0 place-items-center rounded-md text-task-text-muted sm:size-8 hover:bg-task-bg hover:text-task-text disabled:opacity-30" disabled={saving || index === 0} onClick={() => move(id, -1)} type="button"><ArrowUp aria-hidden className="size-4" /></button>
+                    <button aria-label={`Move ${option.label} down`} className="grid size-10 shrink-0 place-items-center rounded-md text-task-text-muted sm:size-8 hover:bg-task-bg hover:text-task-text disabled:opacity-30" disabled={saving || index === rows.length - 1} onClick={() => move(id, 1)} type="button"><ArrowDown aria-hidden className="size-4" /></button>
                   </li>
                 );
               })}

@@ -45,6 +45,8 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { fmsAssignedWorkPath, parseTaskListLink, taskListPath } from "@jewelos/core";
 import { loadFmsTaskDeepLink } from "@/features/tasks/api";
 import { createScheduledTask } from "@/features/recurringTodo/api";
+import { cn } from "@/lib/utils";
+import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
 
 const TASK_TOPICS = ["tasks", "forms", "fms", "organization"] as const;
 const SupervisingPanel = lazy(() => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
@@ -52,6 +54,7 @@ const SUPERVISING_SEARCH = "?view=supervising";
 
 export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const { access, profile } = useAuth();
+  const floatingAway = useFloatingAutoHide();
   // A link (Home, notifications, a report) may name the tab, range and status; it wins over the remembered view.
   const link = parseTaskListLink(window.location.search);
   const [restored] = useState(() => { const saved = readTaskViewState(profile?.id); return saved && !link.view && !link.scope && !link.status ? saved : null; });
@@ -388,8 +391,8 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         <Button variant="secondary" disabled={loading || offset + TASK_PAGE_SIZE >= total} onClick={() => setOffset(offset + TASK_PAGE_SIZE)}>Next</Button>
       </nav> : null}
 
-      {canCreateTasks ? <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-20 md:bottom-8 md:right-8">
-        <Button aria-label="Create task" className="size-14 rounded-full p-0 shadow-lift ring-4 ring-task-bg/60 md:h-14 md:w-auto md:rounded-2xl md:px-5" onClick={() => void openComposer()}><Plus className="size-6" /><span className="hidden md:inline">Create Task</span></Button>
+      {canCreateTasks ? <div className={cn("fixed right-3 z-20 md:right-8", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0], floatingAway && FLOATING_HIDDEN_CLASSES)}>
+        <Button aria-label="Create task" className="size-12 rounded-full p-0 md:size-14 shadow-lift ring-4 ring-task-bg/60 md:h-14 md:w-auto md:rounded-2xl md:px-5" onClick={() => void openComposer()}><Plus className="size-6" /><span className="hidden md:inline">Create Task</span></Button>
       </div> : null}
 
       {composerOpen && canCreateTasks && references && profile ? <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} onClose={() => setComposerOpen(false)} onCreated={() => { setComposerOpen(false); void refresh(); void syncGoogleCalendars().catch(() => undefined); }} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} /> : null}

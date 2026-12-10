@@ -225,6 +225,10 @@
       display: none;
     }
 
+    html[data-keyboard="open"] .floating-action {
+      display: none;
+    }
+
     html[data-keyboard="open"] main {
       --sticky-bottom: 0px;
       padding-bottom: 1rem;
