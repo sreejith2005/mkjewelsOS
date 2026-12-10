@@ -12,9 +12,10 @@ import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
 import { Client360Timeline } from "./Client360Timeline";
 import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from "./Client360Tabs";
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
+import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
-type Open = "follow_up" | "remark" | null;
+type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
 
 /** Whole days between two instants, at least 0. */
 export function journeyDays(first: string | null, latest: string | null): number | null {
@@ -31,7 +32,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   const read = useServerRead(() => loadCrmV2Client360(clientCode), [clientCode]);
   const [tab, setTab] = useState<Tab>("overview");
   const [open, setOpen] = useState<Open>(null);
-  // Bumped after a follow-up or remark is saved, so the tabs and cards read again.
+  // Bumped after a follow-up, remark or consent is saved, so the tabs and cards read again.
   const [round, setRound] = useState(0);
   const changed = () => { setRound((value) => value + 1); read.reload(); };
   const merged = read.data && isCrmV2Merged(read.data) ? read.data.merged_into : null;
@@ -76,10 +77,13 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
               : <FamilyTab clientCode={code} navigate={navigate} />}
           </div>
         </main>
-        <Related data={data} navigate={navigate} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
+        <Related consent={<ConsentCard clientCode={code} onHistory={() => setOpen("consent_history")} onRecord={() => setOpen("consent")} round={round} />}
+          data={data} navigate={navigate} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
       </div>
       {open === "follow_up" ? <FollowUpDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "remark" ? <RemarkDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
+      {open === "consent" ? <ConsentDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
+      {open === "consent_history" ? <ConsentHistoryDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} /> : null}
     </div>
   );
 }
@@ -169,11 +173,12 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
   );
 }
 
-function Related({ data, navigate, remarks }: { data: CrmV2Client360; navigate: (to: string) => void; remarks: ReactNode }) {
+function Related({ data, navigate, remarks, consent }: { data: CrmV2Client360; navigate: (to: string) => void; remarks: ReactNode; consent: ReactNode }) {
   const open = (code: string) => navigate(customerInteractionPath(code));
   return (
     <aside aria-label="Related information" className="min-w-0 space-y-4">
       {remarks}
+      {consent}
       <Card icon={<Store />} title="Recent visit">
         {data.recent_visit ? <MiniEvent at={data.recent_visit.occurred_at} branch={data.recent_visit.branch} onOpen={() => open(data.recent_visit!.interaction_code)} outcome={data.recent_visit.outcome} /> : <Muted>No store visit yet.</Muted>}
       </Card>

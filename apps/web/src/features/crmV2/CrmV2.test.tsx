@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
+  consent: vi.fn(), recordConsent: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -18,12 +19,14 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent,
 }));
 vi.mock("@/features/crm/api", () => ({ loadCrmWorkspace: mocks.workspace }));
 
 import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
 import { periodRange, shiftDay } from "./Client360Timeline";
 import { journeyDays } from "./Client360";
+import { groupConsentHistory } from "./Client360Consent";
 
 const asha = {
   client_id: "c1", client_code: "MKC-000123", name: "Asha Mehta", city: "Mumbai", customer_type: "buyer", original_source: "Instagram FMS",
@@ -70,12 +73,32 @@ const tabs: Record<string, { total: number; rows: unknown[] }> = {
   forms_fms: { total: 0, rows: [] },
 };
 
+const CHANNELS = ["whatsapp", "sms", "call", "email"] as const;
+const PURPOSES = ["offers", "greetings", "events"] as const;
+function consent(extra: { doNotContact?: boolean; agreed?: string[]; optedOut?: string[] } = {}) {
+  const status = (key: string) => extra.agreed?.includes(key) ? "opted_in" : extra.optedOut?.includes(key) ? "opted_out" : "not_asked";
+  const history = [
+    { id: "h2", channel: "whatsapp", purpose: "offers", status: "opted_out", method: "phone_call", effective_at: "2026-12-08T06:30:00Z", recorded_at: "2026-12-08T06:31:00Z", note: "Asked to stop offers", recorded_by: "Riya", branch: "Bandra", batch_id: "b2" },
+    { id: "h1", channel: "whatsapp", purpose: "greetings", status: "opted_in", method: "in_person", effective_at: "2026-12-01T06:30:00Z", recorded_at: "2026-12-01T06:31:00Z", note: null, recorded_by: "Riya", branch: "Bandra", batch_id: "b1" },
+    { id: "h0", channel: "sms", purpose: "greetings", status: "opted_in", method: "in_person", effective_at: "2026-12-01T06:30:00Z", recorded_at: "2026-12-01T06:31:00Z", note: null, recorded_by: "Riya", branch: "Bandra", batch_id: "b1" },
+  ];
+  return {
+    do_not_contact: !!extra.doNotContact,
+    statuses: CHANNELS.flatMap((channel) => PURPOSES.map((purpose) => {
+      const value = status(`${channel}.${purpose}`);
+      return { channel, purpose, status: value, allowed: value === "opted_in" && !extra.doNotContact, since: value === "not_asked" ? null : "2026-12-01T06:30:00Z", method: value === "not_asked" ? null : "in_person", recorded_by: null };
+    })),
+    history_total: history.length, history,
+  };
+}
+
 beforeEach(() => {
   mocks.access.permissions = { "crm.view": true, "crm.walkin": true, "crm.version_two": true };
   mocks.tab.mockImplementation((_code: string, tab: string) => Promise.resolve({ tab, ...tabs[tab] }));
   mocks.family.mockResolvedValue({ household: { household_code: "HH-1", members: [{ client_code: "MKC-000123", name: "Asha Mehta", is_main: false, is_this: true }, { client_code: "MKC-000200", name: "Ravi Mehta", is_main: true, is_this: false }] }, referred_by: { client_code: "MKC-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
   mocks.workspace.mockResolvedValue({ today: "2026-12-10", home_branch_id: null, not_bought_from: "2026-09-01", register_branches: [], branches: [], staff: [{ id: "u2", name: "Neha Jaiswal", branch_id: null, role: "crm", department: null }], walkin_form: { purpose: "walkin", configured: false } });
   mocks.client360.mockResolvedValue(c360);
+  mocks.consent.mockResolvedValue(consent());
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
 });
@@ -295,5 +318,76 @@ describe("Client 360 phase 2", () => {
     expect(mocks.addRemark).toHaveBeenCalledWith("MKC-000123", "Likes antique finish", true);
     await act(async () => { fireEvent.click(within(screen.getByTestId("crm-v2-remarks")).getByRole("button", { name: "Withdraw" })); });
     expect(mocks.withdrawRemark).toHaveBeenCalledWith("r1");
+  });
+
+  it("shows marketing consent per channel and kind of message, Not asked by default", async () => {
+    mocks.consent.mockResolvedValue(consent({ agreed: ["whatsapp.greetings", "sms.greetings"], optedOut: ["whatsapp.offers"] }));
+    await open360();
+    const card = await screen.findByTestId("crm-v2-consent");
+    await waitFor(() => expect(within(card).getByRole("table")).toBeTruthy());
+    expect(within(card).getByText(/WhatsApp Offers: Opted out on/)).toBeTruthy();
+    expect(within(card).getByText(/WhatsApp Greetings: Agreed on/)).toBeTruthy();
+    expect(within(card).getByText("Email Events: Not asked")).toBeTruthy();
+    expect(card.textContent).not.toContain("do not contact list");
+  });
+
+  it("warns when the customer is on the do not contact list", async () => {
+    mocks.consent.mockResolvedValue(consent({ doNotContact: true, agreed: ["whatsapp.offers"] }));
+    await open360();
+    const card = await screen.findByTestId("crm-v2-consent");
+    await waitFor(() => expect(card.textContent).toContain("On the do not contact list: no marketing on any channel"));
+  });
+
+  it("records a decision for the chosen channels and kinds of message, then reads again", async () => {
+    mocks.recordConsent.mockResolvedValue(consent());
+    await open360();
+    const card = await screen.findByTestId("crm-v2-consent");
+    await waitFor(() => expect(within(card).getByRole("button", { name: "Record consent" })).toBeTruthy());
+    const before = mocks.consent.mock.calls.length;
+    fireEvent.click(within(card).getByRole("button", { name: "Record consent" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Opted out" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "WhatsApp" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "SMS" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Offers and new collections" }));
+    fireEvent.change(within(dialog).getByLabelText("How the customer told us"), { target: { value: "phone_call" } });
+    fireEvent.change(within(dialog).getByLabelText("Note (optional)"), { target: { value: "  Asked to stop  " } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save consent" })); });
+    expect(mocks.recordConsent).toHaveBeenCalledWith({
+      clientCode: "MKC-000123", channels: ["whatsapp", "sms"], purposes: ["offers"], status: "opted_out", method: "phone_call", effectiveAt: null, note: "Asked to stop",
+    });
+    await waitFor(() => expect(mocks.consent.mock.calls.length).toBeGreaterThan(before));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not send a decision without a channel, nor Other without a note", async () => {
+    await open360();
+    const card = await screen.findByTestId("crm-v2-consent");
+    await waitFor(() => expect(within(card).getByRole("button", { name: "Record consent" })).toBeTruthy());
+    fireEvent.click(within(card).getByRole("button", { name: "Record consent" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Agreed" }));
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save consent" })); });
+    expect(within(dialog).getByText("Choose at least one channel.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Email" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Exhibitions and events" }));
+    fireEvent.change(within(dialog).getByLabelText("How the customer told us"), { target: { value: "other" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save consent" })); });
+    expect(within(dialog).getByText("Say how the customer told us.")).toBeTruthy();
+    expect(mocks.recordConsent).not.toHaveBeenCalled();
+  });
+
+  it("lists the history, one line per saved decision", async () => {
+    await open360();
+    const card = await screen.findByTestId("crm-v2-consent");
+    await waitFor(() => expect(within(card).getByRole("button", { name: "History (3)" })).toBeTruthy());
+    fireEvent.click(within(card).getByRole("button", { name: "History (3)" }));
+    const list = await screen.findByTestId("crm-v2-consent-history");
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    const [latest, first] = within(list).getAllByRole("listitem");
+    expect(latest!.textContent).toContain("Opted out of WhatsApp for Offers");
+    expect(latest!.textContent).toContain("Asked to stop offers");
+    expect(first!.textContent).toContain("Agreed to WhatsApp and SMS for Greetings");
+    expect(groupConsentHistory([])).toEqual([]);
   });
 });
