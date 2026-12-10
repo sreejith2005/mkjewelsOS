@@ -102,6 +102,10 @@ export type CustomerMasterFunctions = {
   crm_add_referrals: { Args: { p_request: Json }; Returns: Json };
   crm_referrals: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_gift_lookup: { Args: { p_phone: string }; Returns: Json };
+  // CRM V2 (migration 0531): reads over the same customer master.
+  crm_v2_find_by_phone: { Args: { p_phone: string }; Returns: Json };
+  crm_v2_client_360: { Args: { p_client_code: string }; Returns: Json };
+  crm_v2_timeline: { Args: { p_client_code: string; p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_gift_save: { Args: { p_request: Json }; Returns: Json };
   crm_gift_resolve: { Args: { p_entry_code: string; p_client_code: string }; Returns: Json };
   crm_gifts: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };

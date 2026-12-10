@@ -14,8 +14,10 @@ const CrmPurchaseShiftedView = lazy(() => import("@/features/crm/CrmListsView").
 const CrmNotBoughtView = lazy(() => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
 const CrmReferralsView = lazy(() => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
 const CrmGiftsView = lazy(() => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
+// CRM V2 (owner, 2026-12-10): its own screens over the same customer master.
+const CrmV2Workspace = lazy(() => import("@/features/crmV2/CrmV2Workspace").then((module) => ({ default: module.CrmV2Workspace })));
 
-const SECTION_PERMISSION = { walkin: "crm.walkin", referrals: "crm.referrals", gifts: "crm.gift_entries" } as const;
+const SECTION_PERMISSION = { walkin: "crm.walkin", referrals: "crm.referrals", gifts: "crm.gift_entries", v2: "crm.version_two" } as const;
 
 /**
  * The CRM workspace (owner brief 2026-12-07): /crm opens the Dashboard; the
@@ -48,5 +50,8 @@ function renderSection(route: CrmWorkspaceRoute, path: string, search: string, n
     case "referrals": return <CrmReferralsView navigate={navigate} />;
     case "gifts": return <CrmGiftsView navigate={navigate} />;
     case "dashboard": return <CrmDashboardView navigate={navigate} />;
+    case "v2": return route.view === "client"
+      ? <CrmV2Workspace clientCode={route.clientCode} navigate={navigate} view="client" />
+      : <CrmV2Workspace navigate={navigate} view="home" />;
   }
 }
