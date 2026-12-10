@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BadgeCheck, ChevronRight, CircleHelp, FileCheck2, PhoneOff, ShieldBan, Users } from "lucide-react";
-import { Button, Notice } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -11,7 +11,7 @@ import {
 import { loadTrustedSources, loadVerificationOverview, previewTrustedSource, removeTrustedSource, setTrustedSource } from "./api";
 import { invalidateSharedListFilters, loadSharedListFilters } from "./crmSession";
 import { compactCount, CrmPageHeader, Disclosure, Drawer, ErrorPanel, Panel, Pill, Segmented, SkeletonRows } from "./crmUi";
-import { formatDate, formatDateTime } from "./format";
+import { formatDate } from "./format";
 
 const count = (value: number | null | undefined) => (value ?? 0).toLocaleString("en-IN");
 const share = (part: number, whole: number) => whole > 0 ? `${(Math.round((part / whole) * 1000) / 10).toLocaleString("en-IN")}%` : "0%";
@@ -227,87 +227,118 @@ function Bar({ label, value, max, secondary }: { label: string; value: number; m
 function TrustedSheets({ onChanged }: { onChanged: () => void }) {
   const [page, setPage] = useState<TrustedSourcesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<TrustedSource | null>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [editing, setEditing] = useState<readonly TrustedSource[] | null>(null);
   const [stopping, setStopping] = useState<TrustedSource | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState("");
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => {
-    let current = true;
-    setError(null);
-    loadTrustedSources().then((value) => { if (current) setPage(value); }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
-    return () => { current = false; };
-  }, [attempt]);
-  // While a sheet is being applied or withdrawn, its progress is read again every 20 seconds.
+  const reload = useCallback(async () => {
+    try { setPage(await loadTrustedSources()); setError(null); }
+    catch (reason) { setError(errorMessage(reason)); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+  // While a tab is being applied or withdrawn, its progress is read again every 20 seconds.
   const working = page?.sources.some((item) => (item.trust && !item.trust.applied) || item.removing) ?? false;
   useEffect(() => {
-    if (!working) return;
-    const timer = window.setInterval(() => setAttempt((value) => value + 1), 20_000);
+    if (!working || editing) return;
+    const timer = window.setInterval(() => void reload(), 20_000);
     return () => window.clearInterval(timer);
-  }, [working]);
+  }, [editing, reload, working]);
 
-  const [query, setQuery] = useState("");
-  const changed = (next: TrustedSourcesPage) => { setPage(next); setEditing(null); setStopping(null); onChanged(); };
+  const changed = (next: TrustedSourcesPage) => { setPage(next); setEditing(null); setStopping(null); setChosen(new Set()); onChanged(); };
   const trusted = page?.sources.filter((item) => item.trust) ?? [];
   const shown = filterTrustedSources(page?.sources ?? [], query);
-  // Trusted tabs first, then every tab grouped by spreadsheet.
-  const groups = [...new Set(shown.map((item) => item.trust ? "Trusted" : item.sheet ?? "Other sheets"))]
-    .map((name) => ({ name, items: shown.filter((item) => (item.trust ? "Trusted" : item.sheet ?? "Other sheets") === name) }));
+  // Every spreadsheet, with every tab read from it; trusted tabs stay in their spreadsheet.
+  const groups = [...new Set(shown.map((item) => item.sheet ?? "Other sheets"))].sort((x, y) => x.localeCompare(y))
+    .map((name) => ({ name, items: shown.filter((item) => (item.sheet ?? "Other sheets") === name) }));
+  const canManage = page?.can_manage ?? false;
+  const toggle = (source: string, on: boolean) => setChosen((current) => { const next = new Set(current); if (on) next.add(source); else next.delete(source); return next; });
+  const chosenItems = page?.sources.filter((item) => chosen.has(item.source)) ?? [];
 
   return (
     <div className="mt-10">
-      <Panel count={page ? trusted.length : undefined} id="trusted-sheets" title="Trusted sheets">
+      <Panel count={page ? `${trusted.length} of ${page.sources.length} tabs trusted` : undefined} id="trusted-sheets" title="Trusted sheets">
         <p className="pb-2 text-sm text-task-text-muted">
-          Every row of a trusted sheet verifies its customer's numbers written in that row, and nothing else. A staff check of a number always counts over a sheet.
-          {page && !page.can_manage ? " Only a Super Admin can choose trusted sheets." : ""}
+          Every spreadsheet and every tab read into the CRM. {canManage ? "Tick the tabs you trust, then press Trust." : "Only a Super Admin can choose trusted sheets."} Each row of a trusted tab verifies its customer's numbers written in that row, and nothing else; a staff check of a number always counts over a sheet.
         </p>
-        {error ? <ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /> : null}
+        {error ? <ErrorPanel message={error} onRetry={() => void reload()} /> : null}
         {!page && !error ? <SkeletonRows label="Loading the sheets" rows={4} /> : null}
         {page ? (
-          <label className="relative mb-2 block sm:max-w-sm">
-            <span className="sr-only">Find a sheet or tab</span>
-            <input className="field min-h-10" onChange={(event) => setQuery(event.target.value)} placeholder={`Find a sheet or tab (${page.sources.length} tabs)`} type="search" value={query} />
-          </label>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <label className="block min-w-0 flex-1 sm:max-w-sm">
+              <span className="sr-only">Find a sheet or tab</span>
+              <input className="field min-h-10" onChange={(event) => setQuery(event.target.value)} placeholder={`Find a sheet or tab (${page.sources.length} tabs)`} type="search" value={query} />
+            </label>
+            <Button className="min-h-10" onClick={() => setClosed(new Set())} variant="ghost">Open all</Button>
+            <Button className="min-h-10" onClick={() => setClosed(new Set(groups.map((group) => group.name)))} variant="ghost">Close all</Button>
+          </div>
         ) : null}
         {page && !shown.length ? <p className="py-3 text-sm text-task-text-muted">No tab matches.</p> : null}
-        {page ? groups.map((group) => (
-          <div className="mb-3" key={group.name}>
-          <h3 className="border-b border-task-border py-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.name} · {group.items.length}</h3>
-          <ul className="divide-y divide-task-border border-b border-task-border">
-            {group.items.map((item) => (
-              <li className="flex flex-col gap-2 px-1 py-3 sm:flex-row sm:items-center" key={item.source}>
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-task-text">{trustedSourceTitle(item)}</span>
-                    {item.trust && item.sheet ? <span className="truncate text-xs text-task-text-muted">{item.sheet}</span> : null}
-                    {item.trust ? <Pill icon={<FileCheck2 />} tone="success">Trusted</Pill> : null}
-                    {item.removing ? <Pill tone="warning">Removing its checks…</Pill> : null}
-                    {item.one_time ? <Pill tone="muted">Read once</Pill> : null}
-                  </p>
-                  <p className="text-xs text-task-text-muted">
-                    {item.tab && item.label !== item.tab ? `Shown in the CRM as "${item.label}" · ` : ""}
-                    {item.rows !== null ? `${count(item.rows)} rows, ${count(item.customers)} customers` : "Rows not counted yet"}
-                    {item.counted_at ? ` · counted ${formatDateTime(item.counted_at)}` : ""}
-                  </p>
-                  {item.trust ? (
-                    <p className="mt-0.5 text-xs text-task-text">
-                      {TRUSTED_SOURCE_SCOPE_LABELS[item.trust.scope]} · Confirms {item.trust.fields.map(fieldLabel).join(", ")}
-                      {` · ${count(item.trust.customers)} customers verified`}
-                      {item.trust.applied ? "" : ` · applying (${count(item.trust.applied_rows)} rows done)`}
-                      {` · by ${item.trust.marked_by ?? "—"} on ${formatDate(item.trust.marked_at)}`}
-                    </p>
-                  ) : null}
-                </div>
-                {page.can_manage ? (
-                  <div className="flex shrink-0 gap-2">
-                    <Button className="min-h-9" onClick={() => setEditing(item)} variant="secondary">{item.trust ? "Change" : "Trust…"}</Button>
-                    {item.trust ? <Button className="min-h-9" onClick={() => setStopping(item)} variant="ghost">Stop trusting</Button> : null}
-                  </div>
+        {page ? groups.map((group) => {
+          const open = !closed.has(group.name) || Boolean(query.trim());
+          const choosable = group.items.filter((item) => !item.trust);
+          const allChosen = choosable.length > 0 && choosable.every((item) => chosen.has(item.source));
+          const groupTrusted = group.items.filter((item) => item.trust).length;
+          return (
+            <section className="mb-2 rounded-lg border border-task-border" key={group.name}>
+              <header className="flex min-h-12 items-center gap-2 bg-task-muted/40 px-3">
+                {canManage && choosable.length ? (
+                  <input aria-label={`Choose every tab of ${group.name}`} checked={allChosen} className="h-5 w-5" onChange={(event) => setChosen((current) => {
+                    const next = new Set(current);
+                    for (const item of choosable) { if (event.target.checked) next.add(item.source); else next.delete(item.source); }
+                    return next;
+                  })} type="checkbox" />
                 ) : null}
-              </li>
-            ))}
-          </ul>
-          </div>
-        )) : null}
+                <button aria-expanded={open} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setClosed((current) => { const next = new Set(current); if (next.has(group.name)) next.delete(group.name); else next.add(group.name); return next; })} type="button">
+                  <ChevronRight aria-hidden className={cn("h-4 w-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+                  <span className="min-w-0 truncate text-sm font-semibold text-task-text">{group.name}</span>
+                  <span className="shrink-0 text-xs text-task-text-muted">{group.items.length} {group.items.length === 1 ? "tab" : "tabs"}{groupTrusted ? `, ${groupTrusted} trusted` : ""}</span>
+                </button>
+              </header>
+              {open ? (
+                <ul className="divide-y divide-task-border">
+                  {group.items.map((item) => (
+                    <li className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center" key={item.source}>
+                      <label className={cn("flex min-w-0 flex-1 items-start gap-3", canManage && !item.trust && "cursor-pointer")}>
+                        {canManage ? (
+                          item.trust ? <span aria-hidden className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center text-success"><FileCheck2 className="h-5 w-5" /></span>
+                            : <input checked={chosen.has(item.source)} className="mt-0.5 h-5 w-5 shrink-0" onChange={(event) => toggle(item.source, event.target.checked)} type="checkbox" />
+                        ) : null}
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-semibold text-task-text">{trustedSourceTitle(item)}</span>
+                            {item.trust ? <Pill tone="success">Trusted</Pill> : null}
+                            {item.removing ? <Pill tone="warning">Removing its checks…</Pill> : null}
+                            {item.one_time ? <Pill tone="muted">Read once</Pill> : null}
+                          </span>
+                          <span className="block text-xs text-task-text-muted">
+                            {item.tab && item.label !== item.tab ? `Shown in the CRM as "${item.label}" · ` : ""}
+                            {item.rows !== null ? `${count(item.rows)} rows, ${count(item.customers)} customers` : "Rows not counted yet"}
+                          </span>
+                          {item.trust ? (
+                            <span className="mt-0.5 block text-xs text-task-text">
+                              {TRUSTED_SOURCE_SCOPE_LABELS[item.trust.scope]} · Confirms {item.trust.fields.map(fieldLabel).join(", ")}
+                              {` · ${count(item.trust.customers)} customers verified`}
+                              {item.trust.applied ? "" : ` · applying (${count(item.trust.applied_rows)} rows done)`}
+                              {` · by ${item.trust.marked_by ?? "—"} on ${formatDate(item.trust.marked_at)}`}
+                            </span>
+                          ) : null}
+                        </span>
+                      </label>
+                      {canManage && item.trust ? (
+                        <div className="flex shrink-0 gap-2">
+                          <Button className="min-h-9" onClick={() => setEditing([item])} variant="secondary">Change</Button>
+                          <Button className="min-h-9" onClick={() => setStopping(item)} variant="ghost">Stop trusting</Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          );
+        }) : null}
         {page?.history.some((item) => item.removed_at) ? (
           <Disclosure className="mt-3" count={page.history.length} title="History">
             <ul className="space-y-1.5 py-1 text-xs text-task-text-muted">
@@ -321,46 +352,83 @@ function TrustedSheets({ onChanged }: { onChanged: () => void }) {
           </Disclosure>
         ) : null}
       </Panel>
-      {editing ? <TrustDrawer item={editing} onClose={() => setEditing(null)} onSaved={changed} /> : null}
+      {canManage && chosen.size ? (
+        <div className="sticky bottom-3 z-20 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/50 bg-task-bg p-3 shadow-lg">
+          <span className="text-sm font-semibold text-task-text">{chosen.size} {chosen.size === 1 ? "tab" : "tabs"} chosen</span>
+          <span className="flex gap-2">
+            <Button className="min-h-10" onClick={() => setChosen(new Set())} variant="ghost">Clear</Button>
+            <Button className="min-h-10" onClick={() => setEditing(chosenItems)}>Trust {chosen.size === 1 ? "this tab" : `these ${chosen.size} tabs`}…</Button>
+          </span>
+        </div>
+      ) : null}
+      {editing ? <TrustDrawer items={editing} onClose={() => { setEditing(null); void reload(); }} onSaved={changed} /> : null}
       {stopping ? <StopDrawer item={stopping} onClose={() => setStopping(null)} onSaved={changed} /> : null}
     </div>
   );
 }
 
-function TrustDrawer({ item, onClose, onSaved }: { item: TrustedSource; onClose: () => void; onSaved: (next: TrustedSourcesPage) => void }) {
-  const [scope, setScope] = useState<TrustedSourceScope>(item.trust?.scope ?? "both");
-  const [extra, setExtra] = useState<CustomerVerifyField[]>(() => (item.trust?.fields ?? []).filter((field): field is CustomerVerifyField => TRUSTED_SOURCE_EXTRA_FIELDS.includes(field as CustomerVerifyField)));
-  const [note, setNote] = useState(item.trust?.note ?? "");
-  const [preview, setPreview] = useState<TrustedSourcePreview | null>(item.preview);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const needsPreview = scope !== "future";
+type PreviewState = Readonly<Record<string, TrustedSourcePreview | null>>;
 
-  // The preview is asked for when the drawer opens, then read again every 5 seconds until it is ready.
+function TrustDrawer({ items, onClose, onSaved }: { items: readonly TrustedSource[]; onClose: () => void; onSaved: (next: TrustedSourcesPage) => void }) {
+  const first = items[0];
+  const [scope, setScope] = useState<TrustedSourceScope>(first?.trust?.scope ?? "both");
+  const [extra, setExtra] = useState<CustomerVerifyField[]>(() => (first?.trust?.fields ?? []).filter((field): field is CustomerVerifyField => TRUSTED_SOURCE_EXTRA_FIELDS.includes(field as CustomerVerifyField)));
+  const [note, setNote] = useState(first?.trust?.note ?? "");
+  const [previews, setPreviews] = useState<PreviewState>(() => Object.fromEntries(items.map((item) => [item.source, item.preview])));
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+  const needsPreview = scope !== "future";
+  const sources = items.map((item) => item.source).join(",");
+
+  // Ask for each preview once, then read the list again every 5 seconds until all are counted.
+  // A slow or failed read is tried again at the next tick; it never stops the waiting.
   useEffect(() => {
     if (!needsPreview) return;
     let current = true;
     let timer = 0;
-    const ask = () => previewTrustedSource(item.source).then((value) => {
-      if (!current) return;
-      setPreview(value);
-      if (!value.ready) timer = window.setTimeout(ask, 5_000);
-    }).catch((reason: unknown) => { if (current) setFailure(errorMessage(reason)); });
-    void ask();
+    const list = sources.split(",");
+    const tick = async () => {
+      try {
+        const page = await loadTrustedSources();
+        if (!current) return;
+        const next: Record<string, TrustedSourcePreview | null> = {};
+        for (const source of list) next[source] = page.sources.find((item) => item.source === source)?.preview ?? null;
+        setPreviews(next);
+        if (list.every((source) => next[source]?.ready)) return;
+      } catch { /* tried again below */ }
+      if (current) timer = window.setTimeout(() => void tick(), 5_000);
+    };
+    void (async () => {
+      for (const source of list) { try { await previewTrustedSource(source); } catch { /* the next read shows the state */ } }
+      if (current) void tick();
+    })();
     return () => { current = false; window.clearTimeout(timer); };
-  }, [item.source, needsPreview]);
+  }, [needsPreview, sources]);
 
+  const ready = items.every((item) => previews[item.source]?.ready && previews[item.source]?.result);
+  const total = (key: keyof NonNullable<TrustedSourcePreview["result"]>) => items.reduce((sum, item) => sum + (previews[item.source]?.result?.[key] ?? 0), 0);
   const save = async () => {
-    setSaving(true); setFailure(null);
-    try { onSaved(await setTrustedSource(item.source, ["name", "phone", ...extra], scope, note.trim() || null)); }
-    catch (reason) { setFailure(errorMessage(reason)); setSaving(false); }
+    setFailure(null);
+    let last: TrustedSourcesPage | null = null;
+    try {
+      for (const item of items) {
+        setSaving(trustedSourceTitle(item));
+        last = await setTrustedSource(item.source, ["name", "phone", ...extra], scope, note.trim() || null);
+      }
+      if (last) onSaved(last);
+    } catch (reason) {
+      setFailure(`${errorMessage(reason)}${last ? " The tabs before it are trusted." : ""}`);
+      setSaving(null);
+    }
   };
-  const result = preview?.ready ? preview.result : null;
+  const title = items.length === 1 ? (first?.trust ? "Change trusted tab" : "Trust this tab") : `Trust ${items.length} tabs`;
   return (
-    <Drawer description={[trustedSourceTitle(item), item.sheet].filter(Boolean).join(" · ")} footer={<>
-      <Button disabled={saving} onClick={onClose} variant="ghost">Cancel</Button>
-      <Button disabled={saving || (needsPreview && !result)} onClick={() => void save()}>{saving ? "Saving…" : item.trust ? "Save change" : "Trust this sheet"}</Button>
-    </>} onClose={onClose} title={item.trust ? "Change trusted sheet" : "Trust this sheet"} width="lg">
+    <Drawer description={items.length === 1 && first ? [trustedSourceTitle(first), first.sheet].filter(Boolean).join(" · ") : `${items.length} tabs`} footer={<>
+      <Button disabled={saving !== null} onClick={onClose} variant="ghost">Cancel</Button>
+      <Button disabled={saving !== null || (needsPreview && !ready)} onClick={() => void save()}>
+        {saving ? `Saving ${saving}…` : needsPreview && !ready ? "Waiting for the preview…" : items.length === 1 ? (first?.trust ? "Save change" : "Trust this tab") : `Trust ${items.length} tabs`}
+      </Button>
+    </>} onClose={onClose} title={title} width="lg">
       <div className="space-y-4">
         <fieldset>
           <legend className="mb-1 text-[13px] font-semibold text-task-text">Which rows</legend>
@@ -373,8 +441,8 @@ function TrustDrawer({ item, onClose, onSaved }: { item: TrustedSource; onClose:
           </div>
         </fieldset>
         <fieldset>
-          <legend className="mb-1 text-[13px] font-semibold text-task-text">What the sheet confirms</legend>
-          <p className="mb-1.5 text-xs text-task-text-muted">Name and number always. Tick only what this sheet gets right.</p>
+          <legend className="mb-1 text-[13px] font-semibold text-task-text">What the {items.length === 1 ? "tab" : "tabs"} confirm</legend>
+          <p className="mb-1.5 text-xs text-task-text-muted">Name and number always. Tick only what {items.length === 1 ? "this tab gets" : "all these tabs get"} right.</p>
           <div className="flex flex-wrap gap-1.5">
             {TRUSTED_SOURCE_EXTRA_FIELDS.map((field) => (
               <label className="flex min-h-10 items-center gap-2 rounded-lg border border-task-border px-3 text-sm text-task-text" key={field}>
@@ -385,25 +453,43 @@ function TrustDrawer({ item, onClose, onSaved }: { item: TrustedSource; onClose:
           </div>
         </fieldset>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-semibold text-task-text">Why it is trusted (optional)</span>
+          <span className="mb-1 block text-[13px] font-semibold text-task-text">Why {items.length === 1 ? "it is" : "they are"} trusted (optional)</span>
           <textarea className="field min-h-16" maxLength={500} onChange={(event) => setNote(event.target.value)} value={note} />
         </label>
         {needsPreview ? (
           <div>
             <h3 className="mb-1 text-[13px] font-semibold text-task-text">What it would do to the rows already read</h3>
-            {result ? (
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-task-border p-3 text-sm sm:grid-cols-3">
-                <PreviewFact label="Rows" value={result.rows} />
-                <PreviewFact label="Customers" value={result.customers} />
-                <PreviewFact label="Numbers written in the rows" value={result.numbers} />
-                <PreviewFact label="Become verified" strong value={result.become_verified} />
-                <PreviewFact label="Already verified" value={result.already_verified} />
-                <PreviewFact label="Rows without their customer's number (skipped)" value={result.rows_without_number} />
-                <PreviewFact label="Numbers staff already checked (kept as staff found)" value={result.staff_checked_numbers} />
-                <PreviewFact label="… of which staff found wrong" value={result.staff_wrong_numbers} />
+            {ready && items.length > 1 ? (
+              <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-success/40 bg-success/5 p-3 text-sm sm:grid-cols-4">
+                <PreviewFact label="Rows, all tabs" value={total("rows")} />
+                <PreviewFact label="Numbers in the rows" value={total("numbers")} />
+                <PreviewFact label="Become verified (a customer in two tabs counts twice)" strong value={total("become_verified")} />
+                <PreviewFact label="Kept as staff found" value={total("staff_checked_numbers")} />
               </dl>
-            ) : <Notice tone="neutral">Counting this sheet{preview ? ` (${count(preview.rows_seen)} rows so far)` : ""}… This usually takes a minute or two.</Notice>}
-            {preview?.counted_at ? <p className="mt-1 text-xs text-task-text-muted">Counted {formatDateTime(preview.counted_at)}.</p> : null}
+            ) : null}
+            <ul className="space-y-2">
+              {items.map((item) => {
+                const preview = previews[item.source];
+                const result = preview?.ready ? preview.result : null;
+                return (
+                  <li className="rounded-lg border border-task-border p-3" key={item.source}>
+                    <p className="mb-1 text-sm font-semibold text-task-text">{trustedSourceTitle(item)}<span className="font-normal text-task-text-muted">{item.sheet ? ` · ${item.sheet}` : ""}</span></p>
+                    {result ? (
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                        <PreviewFact label="Rows" value={result.rows} />
+                        <PreviewFact label="Customers" value={result.customers} />
+                        <PreviewFact label="Numbers written in the rows" value={result.numbers} />
+                        <PreviewFact label="Become verified" strong value={result.become_verified} />
+                        <PreviewFact label="Already verified" value={result.already_verified} />
+                        <PreviewFact label="Rows without their customer's number (skipped)" value={result.rows_without_number} />
+                        <PreviewFact label="Numbers staff already checked (kept)" value={result.staff_checked_numbers} />
+                        <PreviewFact label="… of which staff found wrong" value={result.staff_wrong_numbers} />
+                      </dl>
+                    ) : <p className="text-sm text-task-text-muted">Counting{preview?.rows_seen ? ` (${count(preview.rows_seen)} rows so far)` : ""}… usually a minute or two.</p>}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         ) : <p className="text-sm text-task-text-muted">Nothing changes now: only rows read from now on will verify their customers.</p>}
         {failure ? <p className="text-sm text-danger">{failure}</p> : null}
