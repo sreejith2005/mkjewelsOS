@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, ClipboardList, Database, MapPin, Phone, ShoppingBag, Store, Tag } from "lucide-react";
+import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
 import { CRM_V2_PATH, crmV2ClientPath, crmWalkinRegisterPath, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -10,8 +10,11 @@ import { BackButton, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } fro
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
 import { Client360Timeline } from "./Client360Timeline";
+import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from "./Client360Tabs";
+import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 
-type Tab = "overview" | "timeline";
+type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
+type Open = "follow_up" | "remark" | null;
 
 /** Whole days between two instants, at least 0. */
 export function journeyDays(first: string | null, latest: string | null): number | null {
@@ -27,6 +30,10 @@ export function journeyDays(first: string | null, latest: string | null): number
 export function Client360({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
   const read = useServerRead(() => loadCrmV2Client360(clientCode), [clientCode]);
   const [tab, setTab] = useState<Tab>("overview");
+  const [open, setOpen] = useState<Open>(null);
+  // Bumped after a follow-up or remark is saved, so the tabs and cards read again.
+  const [round, setRound] = useState(0);
+  const changed = () => { setRound((value) => value + 1); read.reload(); };
   const merged = read.data && isCrmV2Merged(read.data) ? read.data.merged_into : null;
   useEffect(() => { if (merged) navigate(crmV2ClientPath(merged)); }, [merged, navigate]);
   useEffect(() => { setTab("overview"); }, [clientCode]);
@@ -40,27 +47,44 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   }
   if (!read.data || merged) return <div>{back}<SkeletonRows label="Loading the customer" rows={8} /></div>;
   const data = read.data as CrmV2Client360;
+  const code = data.client.client_code;
+  const name = data.client.name ?? code;
 
   return (
     <div>
       {back}
       <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]">
-        <Identity data={data} navigate={navigate} />
+        <Identity data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} />
         <main aria-label="Customer workspace" className="min-w-0">
-          <Segmented fill label="Client 360 view" onChange={setTab} options={[{ value: "overview", label: "Overview" }, { value: "timeline", label: "Timeline", count: data.journey.total }]} value={tab} />
+          <Segmented label="Client 360 view" onChange={setTab} options={[
+            { value: "overview", label: "Overview" },
+            { value: "timeline", label: "Timeline", count: data.journey.total },
+            { value: "visits", label: "Visits", count: data.journey.counts.visit },
+            { value: "purchases", label: "Purchases", count: data.journey.counts.purchase },
+            { value: "enquiries", label: "Enquiries" },
+            { value: "forms_fms", label: "Forms & FMS" },
+            { value: "follow_ups", label: "Follow-ups", count: data.journey.follow_ups },
+            { value: "family", label: "Family & referrals" },
+          ]} value={tab} />
           <div className="mt-4">
-            {tab === "overview"
-              ? <Overview data={data} onTimeline={() => setTab("timeline")} />
-              : <Client360Timeline branches={data.branches} clientCode={data.client.client_code} navigate={navigate} />}
+            {tab === "overview" ? <Overview data={data} onTimeline={() => setTab("timeline")} />
+              : tab === "timeline" ? <Client360Timeline branches={data.branches} clientCode={code} navigate={navigate} />
+              : tab === "visits" || tab === "forms_fms" ? <ContactTab clientCode={code} key={tab} navigate={navigate} tab={tab} />
+              : tab === "purchases" ? <PurchasesTab clientCode={code} navigate={navigate} />
+              : tab === "enquiries" ? <EnquiriesTab clientCode={code} />
+              : tab === "follow_ups" ? <FollowUpsTab clientCode={code} onChanged={changed} onCreate={() => setOpen("follow_up")} round={round} />
+              : <FamilyTab clientCode={code} navigate={navigate} />}
           </div>
         </main>
-        <Related data={data} navigate={navigate} />
+        <Related data={data} navigate={navigate} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
       </div>
+      {open === "follow_up" ? <FollowUpDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
+      {open === "remark" ? <RemarkDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
     </div>
   );
 }
 
-function Identity({ data, navigate }: { data: CrmV2Client360; navigate: (to: string) => void }) {
+function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void }) {
   const auth = useOptionalAuth();
   const canWalkin = !!auth?.access && hasPermission(auth.access, "crm.walkin");
   const { client } = data;
@@ -94,6 +118,8 @@ function Identity({ data, navigate }: { data: CrmV2Client360; navigate: (to: str
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
           </Button>
         ) : null}
+        <Button onClick={onFollowUp} type="button" variant="secondary"><CalendarPlus aria-hidden className="h-4 w-4" />Create follow-up</Button>
+        <Button onClick={onRemark} type="button" variant="secondary"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
         <Button onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="ghost">
           <Database aria-hidden className="h-4 w-4" />Open in Client database
         </Button>
@@ -143,10 +169,11 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
   );
 }
 
-function Related({ data, navigate }: { data: CrmV2Client360; navigate: (to: string) => void }) {
+function Related({ data, navigate, remarks }: { data: CrmV2Client360; navigate: (to: string) => void; remarks: ReactNode }) {
   const open = (code: string) => navigate(customerInteractionPath(code));
   return (
     <aside aria-label="Related information" className="min-w-0 space-y-4">
+      {remarks}
       <Card icon={<Store />} title="Recent visit">
         {data.recent_visit ? <MiniEvent at={data.recent_visit.occurred_at} branch={data.recent_visit.branch} onOpen={() => open(data.recent_visit!.interaction_code)} outcome={data.recent_visit.outcome} /> : <Muted>No store visit yet.</Muted>}
       </Card>

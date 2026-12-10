@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
+  tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -13,7 +14,12 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Client360: mocks.client360,
   loadCrmV2Timeline: mocks.timeline,
   isCrmV2Merged: (value: object) => "merged_into" in value,
+  CRM_V2_TAB_PAGE_SIZE: 30,
+  loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
+  createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
+  addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
 }));
+vi.mock("@/features/crm/api", () => ({ loadCrmWorkspace: mocks.workspace }));
 
 import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
 import { periodRange, shiftDay } from "./Client360Timeline";
@@ -49,8 +55,26 @@ const entry = (id: string, at: string, extra: Record<string, unknown> = {}) => (
 });
 
 const navigate = vi.fn();
+const contact = (code: string, extra: Record<string, unknown> = {}) => ({
+  interaction_code: code, occurred_at: "2026-12-05T07:00:00Z", date_given: true, channel: "walk_in", purpose: "visit", outcome: "Visited", result: "positive",
+  notes: null, branch: "Bandra", staff: "Riya", source_label: "Walk-in form", process_name: null, fms_stage: null, has_interaction_form: false, bought: false, products: [], ...extra,
+});
+const tabs: Record<string, { total: number; rows: unknown[] }> = {
+  remarks: { total: 1, rows: [{ id: "r1", body: "Prefers evening visits", important: true, created_at: "2026-12-05T07:00:00Z", created_by: "Riya", can_withdraw: true }] },
+  visits: { total: 2, rows: [contact("INT-1", { bought: true, outcome: "Bought bangles" }), contact("INT-2", { outcome: "Looked only" })] },
+  purchases: { total: 1, rows: [contact("INT-1", { purpose: "purchase", outcome: "Bought bangles", products: [{ code: "GB-1", category: "Bangles", interest: "bought" }] })] },
+  orders: { total: 1, rows: [contact("INT-3", { purpose: "order", outcome: "Custom ring", products: [{ code: null, category: "Ring", interest: "ordered" }] })] },
+  follow_ups: { total: 1, rows: [{ code: "MKFU-1", kind: "hot", due_at: "2099-01-01T05:30:00Z", status: "pending", reason: "Show bridal set", assigned_to: "Riya", overdue: false, origin_interaction_code: null, closed_at: null, created_at: "2026-12-05T07:00:00Z" }] },
+  appointments: { total: 0, rows: [] },
+  enquiries: { total: 1, rows: [{ enquiry_code: "ENQ-1", received_at: "2026-11-20T05:00:00Z", source_label: "Instagram FMS", channel: "instagram", lead_source: null, product_number: "P-77", current_stage: "Call back", current_status: "open", outcome: "open", next_stage: "Visit", next_due_at: "2026-12-12T05:00:00Z", next_doer_name: "Neha", step_count: 2, closed_at: null, last_activity_at: null }] },
+  forms_fms: { total: 0, rows: [] },
+};
+
 beforeEach(() => {
   mocks.access.permissions = { "crm.view": true, "crm.walkin": true, "crm.version_two": true };
+  mocks.tab.mockImplementation((_code: string, tab: string) => Promise.resolve({ tab, ...tabs[tab] }));
+  mocks.family.mockResolvedValue({ household: { household_code: "HH-1", members: [{ client_code: "MKC-000123", name: "Asha Mehta", is_main: false, is_this: true }, { client_code: "MKC-000200", name: "Ravi Mehta", is_main: true, is_this: false }] }, referred_by: { client_code: "MKC-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
+  mocks.workspace.mockResolvedValue({ today: "2026-12-10", home_branch_id: null, not_bought_from: "2026-09-01", register_branches: [], branches: [], staff: [{ id: "u2", name: "Neha Jaiswal", branch_id: null, role: "crm", department: null }], walkin_form: { purpose: "walkin", configured: false } });
   mocks.client360.mockResolvedValue(c360);
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
@@ -183,5 +207,93 @@ describe("timeline periods", () => {
   it("measures the journey in whole days", () => {
     expect(journeyDays("2026-11-20T05:00:00Z", "2026-12-05T07:00:00Z")).toBe(15);
     expect(journeyDays(null, "2026-12-05T07:00:00Z")).toBeNull();
+  });
+});
+
+describe("Client 360 phase 2", () => {
+  async function open360() {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    await screen.findByRole("heading", { name: "Asha Mehta" });
+  }
+
+  it("keeps purchases and orders apart and marks visits that bought", async () => {
+    await open360();
+    fireEvent.click(screen.getByRole("button", { name: /^Visits/ }));
+    const workspace = screen.getByRole("main", { name: "Customer workspace" });
+    await waitFor(() => expect(within(workspace).getByText("Looked only")).toBeTruthy());
+    expect(within(workspace).getByText("Bought")).toBeTruthy();
+    expect(within(workspace).getByText("Did not buy")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Purchases/ }));
+    const purchases = await screen.findByRole("heading", { name: /^Purchases/ });
+    expect(purchases.textContent).toContain("1");
+    expect(await screen.findByText("Bought: Bangles, Tag GB-1")).toBeTruthy();
+    expect(screen.getByText("Ordered: Ring")).toBeTruthy();
+    expect(mocks.tab).toHaveBeenCalledWith("MKC-000123", "orders");
+  });
+
+  it("shows enquiries with their stage and the family with who referred them", async () => {
+    await open360();
+    fireEvent.click(screen.getByRole("button", { name: "Enquiries" }));
+    expect(await screen.findByText(/Stage: Call back/)).toBeTruthy();
+    expect(screen.getByText(/Next: Visit/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Family & referrals" }));
+    expect(await screen.findByText("Asha Mehta (this customer)")).toBeTruthy();
+    expect(screen.getByText("· Brother")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Ravi Mehta" })[0]!);
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKC-000200");
+  });
+
+  it("creates a follow-up for someone else and reads the tab again", async () => {
+    mocks.createFollowUp.mockResolvedValue({ code: "MKFU-2" });
+    await open360();
+    fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
+    await screen.findByText("Show bridal set");
+    const before = mocks.tab.mock.calls.filter((call) => call[1] === "follow_ups").length;
+    fireEvent.click(within(screen.getByRole("main", { name: "Customer workspace" })).getByRole("button", { name: "Create follow-up" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Kind"), { target: { value: "call_later" } });
+    fireEvent.change(within(dialog).getByLabelText("Date"), { target: { value: "2026-12-12" } });
+    fireEvent.change(within(dialog).getByLabelText("Time"), { target: { value: "16:30" } });
+    fireEvent.change(within(dialog).getByLabelText("What is it for"), { target: { value: "Share the ring sketch" } });
+    await waitFor(() => expect(within(dialog).getByRole("option", { name: "Neha Jaiswal" })).toBeTruthy());
+    fireEvent.change(within(dialog).getByLabelText("Who follows up"), { target: { value: "u2" } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save follow-up" })); });
+    expect(mocks.createFollowUp).toHaveBeenCalledWith({ clientCode: "MKC-000123", kind: "call_later", dueAt: "2026-12-12T11:00:00.000Z", reason: "Share the ring sketch", assignedTo: "u2" });
+    await waitFor(() => expect(mocks.tab.mock.calls.filter((call) => call[1] === "follow_ups").length).toBeGreaterThan(before));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not send a follow-up without a reason", async () => {
+    await open360();
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Customer identity" })).getByRole("button", { name: "Create follow-up" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save follow-up" }));
+    expect(screen.getByText("Say what the follow-up is for.")).toBeTruthy();
+    expect(mocks.createFollowUp).not.toHaveBeenCalled();
+  });
+
+  it("marks a follow-up done", async () => {
+    mocks.closeFollowUp.mockResolvedValue(undefined);
+    await open360();
+    fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
+    const row = await screen.findByTestId("crm-v2-follow-up");
+    await act(async () => { fireEvent.click(within(row).getByRole("button", { name: "Mark done" })); });
+    expect(mocks.closeFollowUp).toHaveBeenCalledWith("MKFU-1", "done");
+  });
+
+  it("shows important remarks, adds one and withdraws one", async () => {
+    mocks.addRemark.mockResolvedValue({ id: "r2" });
+    mocks.withdrawRemark.mockResolvedValue(undefined);
+    await open360();
+    const card = await screen.findByTestId("crm-v2-remarks");
+    await waitFor(() => expect(card.textContent).toContain("Prefers evening visits"));
+    expect(card.textContent).toContain("Important");
+    fireEvent.click(within(card).getByRole("button", { name: "Add remark" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Remark"), { target: { value: "Likes antique finish" } });
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save remark" })); });
+    expect(mocks.addRemark).toHaveBeenCalledWith("MKC-000123", "Likes antique finish", true);
+    await act(async () => { fireEvent.click(within(screen.getByTestId("crm-v2-remarks")).getByRole("button", { name: "Withdraw" })); });
+    expect(mocks.withdrawRemark).toHaveBeenCalledWith("r1");
   });
 });
