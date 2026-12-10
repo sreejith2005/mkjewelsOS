@@ -47,6 +47,20 @@ describe("interpretTaskVoiceNote", () => {
     await expect(interpretTaskVoiceNote(recording)).rejects.toThrow("The recording was too long.");
   });
 
+  it("names the reason when the function answers without a body", async () => {
+    api.invoke.mockResolvedValue({ data: null, error: { context: new Response("Not found", { status: 404 }) } });
+    await expect(interpretTaskVoiceNote(recording)).rejects.toThrow("The voice service (interpret-task-voice) is not deployed on the server. An admin needs to deploy it.");
+    api.invoke.mockResolvedValue({ data: null, error: { context: new Response("", { status: 546 }) } });
+    await expect(interpretTaskVoiceNote(recording)).rejects.toThrow("took too long");
+    api.invoke.mockResolvedValue({ data: null, error: { context: new Response("", { status: 500 }) } });
+    await expect(interpretTaskVoiceNote(recording)).rejects.toThrow("Unable to interpret the voice note (error 500). Try again, or use Type instead.");
+  });
+
+  it("says the server could not be reached when the request never arrived", async () => {
+    api.invoke.mockResolvedValue({ data: null, error: { name: "FunctionsFetchError", context: new TypeError("Failed to fetch") } });
+    await expect(interpretTaskVoiceNote(recording)).rejects.toThrow("Could not reach the server. Check your internet connection and try again.");
+  });
+
   it("passes a native recording URI to multipart upload without constructing a Blob", async () => {
     const OriginalFormData = globalThis.FormData;
     const parts: Array<[string, unknown]> = [];

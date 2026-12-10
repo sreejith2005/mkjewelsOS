@@ -10,6 +10,7 @@ import {
   type VoiceExtractionContext,
 } from "./worker.ts";
 import { transcribeVoice, transcriptionModel } from "../_shared/voice/transcribe.ts";
+import { OpenAiRequestError, requestOpenAi } from "../_shared/voice/openai.ts";
 import { deriveTaskAuthoringCapability } from "../../../packages/core/src/taskAuthoringCapabilities.ts";
 import type { VoiceAssignmentCandidate } from "../../../packages/core/src/voiceTaskDraft.ts";
 import {
@@ -39,17 +40,23 @@ function response(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { headers: corsHeaders, status });
 }
 
-async function callOpenAi(path: string, apiKey: string, init: RequestInit): Promise<unknown> {
-  const result = await fetch(`https://api.openai.com/v1/${path}`, {
-    ...init,
-    headers: { ...(init.headers ?? {}), authorization: `Bearer ${apiKey}` },
-  });
-  if (!result.ok) {
-    // The provider body can echo request content; it never reaches the caller.
-    console.error(`OpenAI ${path} failed with ${result.status}`);
-    throw new VoiceInterpretationError(502, "Voice interpretation is unavailable right now");
+/** Messages for set-up faults: each names what is wrong and who can fix it. */
+const NOT_CONFIGURED_SERVER = "Voice tasks are not set up: the server is missing its Supabase settings. An admin needs to redeploy the interpret-task-voice function.";
+const NOT_CONFIGURED_OPENAI = "Voice tasks are not set up: the OpenAI API key is missing on the server. An admin needs to add the Supabase secret OPENAI_API_KEY.";
+const QUOTA_CHECK_FAILED = "Voice tasks could not check your hourly voice limit because of a database error. Try again, or use Type instead.";
+
+async function callOpenAi(path: string, apiKey: string, model: string, init: RequestInit): Promise<unknown> {
+  try {
+    const result = await requestOpenAi(`https://api.openai.com/v1/${path}`, {
+      ...init,
+      headers: { ...(init.headers ?? {}), authorization: `Bearer ${apiKey}` },
+    }, { step: "understand", model });
+    return await result.json();
+  } catch (caught) {
+    // The exact reason (bad key, no credit, busy, outage), never provider text.
+    if (caught instanceof OpenAiRequestError) throw new VoiceInterpretationError(caught.status, caught.message, caught.reason);
+    throw caught;
   }
-  return await result.json();
 }
 
 Deno.serve(async (request: Request) => {
@@ -65,14 +72,16 @@ Deno.serve(async (request: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) return response(500, { error: "Voice interpretation is not configured" });
-  if (!token) return response(401, { error: "Authentication required" });
-  if (!openAiKey) return response(503, { error: "Voice interpretation is not configured" });
+  // Trimmed: a key pasted with a trailing space or newline is otherwise
+  // refused by OpenAI as invalid (Ask Kiara already trims the same secret).
+  const openAiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) return response(500, { error: NOT_CONFIGURED_SERVER, reason: "server_not_configured" });
+  if (!token) return response(401, { error: "Your session has ended. Sign in again and retry.", reason: "signed_out" });
+  if (!openAiKey) return response(503, { error: NOT_CONFIGURED_OPENAI, reason: "openai_key_missing" });
 
   const actorClient = createClient(supabaseUrl, anonKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
   const { data: userData, error: userError } = await actorClient.auth.getUser(token);
-  if (userError || !userData.user) return response(401, { error: "Authentication required" });
+  if (userError || !userData.user) return response(401, { error: "Your session has ended. Sign in again and retry.", reason: "signed_out" });
 
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: profile, error: profileError } = await admin.from("user_profiles")
@@ -91,13 +100,16 @@ Deno.serve(async (request: Request) => {
   const { data: permitted, error: permissionError } = await actorClient.rpc("has_permission", { p_key: VOICE_TASK_PERMISSION });
   if (permissionError) {
     console.error("Voice permission check failed", permissionError.message);
-    return response(503, { error: "Unable to check your permissions right now" });
+    return response(503, { error: "Voice tasks could not check your permissions because of a database error. Try again, or use Type instead.", reason: "permission_check_failed" });
   }
-  if (permitted !== true) return response(403, { error: "Your role cannot assign tasks by voice. Ask a Super Admin to enable it in Settings -> Permissions." });
+  if (permitted !== true) return response(403, { error: "Your role cannot assign tasks by voice. Ask a Super Admin to enable it in Settings -> Permissions.", reason: "not_permitted" });
 
   const { data: allowed, error: limitError } = await admin.rpc("consume_voice_interpretation_quota", { p_profile_id: profile.id });
-  if (limitError) return response(503, { error: "Voice interpretation is unavailable right now" });
-  if (allowed !== true) return response(429, { error: "Too many voice notes. Try again shortly." });
+  if (limitError) {
+    console.error(JSON.stringify({ event: "voice_quota_check_failed", code: limitError.code ?? null }));
+    return response(503, { error: QUOTA_CHECK_FAILED, reason: "quota_check_failed" });
+  }
+  if (allowed !== true) return response(429, { error: "You have used your voice notes for this hour. Try again later, or use Type instead.", reason: "voice_limit_reached" });
 
   try {
     const form = await request.formData();
@@ -126,7 +138,7 @@ Deno.serve(async (request: Request) => {
         : Promise.resolve({ data: null, error: null }),
       admin.from("tenants").select("timezone").eq("id", profile.tenant_id).maybeSingle(),
     ]);
-    if (departmentsResult.error || peopleResult.error) return response(503, { error: "Roster is unavailable right now" });
+    if (departmentsResult.error || peopleResult.error) return response(503, { error: "Voice tasks could not load your team list because of a database error. Try again, or use Type instead.", reason: "roster_unavailable" });
 
     // Mirrors the composer's assignee scope, designation included (a process
     // coordinator authors tenant-wide). The database stays the boundary: the
@@ -191,15 +203,15 @@ Deno.serve(async (request: Request) => {
         // restores detection, any other ISO-639-1 code overrides it.
         language: Deno.env.get("OPENAI_TRANSCRIBE_LANGUAGE")?.trim() || "en",
         prompt: buildTranscriptionPrompt(extraction),
-        unavailableMessage: "Voice interpretation is unavailable right now",
         logEvent: "voice_transcribed",
       }),
       extract: async (transcript, context) => {
-        const payload = await callOpenAi("chat/completions", openAiKey, {
+        const extractModel = Deno.env.get("OPENAI_EXTRACT_MODEL")?.trim() || "gpt-4o-mini";
+        const payload = await callOpenAi("chat/completions", openAiKey, extractModel, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            model: Deno.env.get("OPENAI_EXTRACT_MODEL") ?? "gpt-4o-mini",
+            model: extractModel,
             temperature: 0,
             messages: [
               { role: "system", content: buildExtractionInstructions(context) },
@@ -231,8 +243,8 @@ Deno.serve(async (request: Request) => {
 
     return response(200, { ...interpretation });
   } catch (caught) {
-    if (caught instanceof VoiceInterpretationError) return response(caught.status, { error: caught.message });
+    if (caught instanceof VoiceInterpretationError) return response(caught.status, { error: caught.message, ...(caught.reason ? { reason: caught.reason } : {}) });
     console.error("Voice interpretation failed", caught instanceof Error ? caught.message : caught);
-    return response(500, { error: "Unable to interpret the voice note" });
+    return response(500, { error: "The server hit an unexpected error while reading the voice note. Try again, or use Type instead.", reason: "server_error" });
   }
 });
