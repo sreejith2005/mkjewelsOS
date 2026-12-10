@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, activeCustomerFilterCount } from "./list";
 import { parseCustomerMasterPath, CUSTOMER_VERIFIED_PATH } from "./paths";
 import {
+  filterTrustedSources, trustedSourceTitle,
   customerVerificationSource, customerVerifyFields, EMPTY_VERIFICATION_OVERVIEW_FILTERS, verificationOverviewPayload,
 } from "./verification";
 
@@ -38,5 +39,22 @@ describe("verification filters and labels", () => {
   });
   it("opens Verified data at its address", () => {
     expect(parseCustomerMasterPath(CUSTOMER_VERIFIED_PATH)).toEqual({ view: "verified" });
+  });
+});
+
+describe("trusted sheet names (migration 0530)", () => {
+  const tabs = [
+    { label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "MASTER DATABASE" },
+    { label: "Source not recorded", sheet: "MK CENTRALIZED CLIENT DATABASE", tab: "NO NAME" },
+    { label: "Walk-in dataset", sheet: "Walk-in sheet (Mumbai)", tab: "WALKIN DATASET" },
+  ];
+  it("names a tab by its own name, not the shared source name", () => {
+    expect(trustedSourceTitle(tabs[0]!)).toBe("MASTER DATABASE");
+    expect(trustedSourceTitle({ label: "Billing software", tab: null })).toBe("Billing software");
+  });
+  it("finds a tab by tab or spreadsheet words", () => {
+    expect(filterTrustedSources(tabs, "master database").map((item) => item.tab)).toEqual(["MASTER DATABASE"]);
+    expect(filterTrustedSources(tabs, "centralized")).toHaveLength(2);
+    expect(filterTrustedSources(tabs, "")).toHaveLength(3);
   });
 });
