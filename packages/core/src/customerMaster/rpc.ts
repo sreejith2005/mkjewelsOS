@@ -22,6 +22,14 @@ export type CustomerMasterFunctions = {
     Returns: { staff_user_id: string | null; staff_name: string | null; calls: number; reached: number; positive: number; negative: number; not_connected: number }[];
   };
   customer_get_client_page: { Args: { p_client_code: string }; Returns: Json };
+  // Migration 0527: verified customer data.
+  customer_verify: { Args: { p_client_id: string; p_phone: string | null; p_outcome: string; p_fields?: string[]; p_note?: string | null }; Returns: Json };
+  customer_verify_withdraw: { Args: { p_verification_id: string; p_reason?: string | null }; Returns: Json };
+  customer_trusted_sources: { Args: Record<string, never>; Returns: Json };
+  customer_trusted_source_preview: { Args: { p_source: string }; Returns: Json };
+  customer_trusted_source_set: { Args: { p_source: string; p_fields: string[]; p_scope: string; p_note?: string | null }; Returns: Json };
+  customer_trusted_source_remove: { Args: { p_source: string; p_note?: string | null }; Returns: Json };
+  customer_verification_overview: { Args: { p_filters?: Json }; Returns: Json };
   customer_get_interaction_page: { Args: { p_interaction_code: string }; Returns: Json };
   customer_list: { Args: { p_filters?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
   customer_list_filters: { Args: { p_franchise?: string | null }; Returns: Json };

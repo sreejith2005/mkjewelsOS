@@ -10,6 +10,8 @@ import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
+import { CustomerVerifiedView } from "@/features/customers/CustomerVerifiedView";
+import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { DataHealth } from "@/features/customers/SheetReadProblems";
 import { CrmHomeView, CrmSectionNav, useCrmSectionInfo } from "@/features/customers/CrmSection";
 import { clearCrmSession, crmReturnFor, goCrmBack, loadSharedListFilters, openFromCrm, takePendingScroll } from "@/features/customers/crmSession";
@@ -18,11 +20,11 @@ import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, Skelet
 import { formatDate } from "@/features/customers/format";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
-  activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
+  activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
   CUSTOMER_MASTER_PATH, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   parseCustomerMasterPath,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
-  type CustomerListPage, type CustomerListRow, type CustomerListSort, type CustomerSegment,
+  type CustomerListPage, type CustomerListRow, type CustomerListSort, type CustomerSegment, type CustomerVerificationFilter,
 } from "@jewelos/core";
 
 const SEARCH_DEBOUNCE_MS = 350;
@@ -37,8 +39,8 @@ onCrmSessionReset(() => { remembered = null; });
 /** Test hook: forget the remembered list state and everything the CRM session holds. */
 export function resetCustomerMasterListState(): void { remembered = null; clearCrmSession(); }
 
-const SECTION_LABEL: Record<"home" | "list" | "review" | "table" | "standards", string> = {
-  home: "Overview", list: "Client database", review: "Review duplicates", table: "Table view", standards: "Clean up data",
+const SECTION_LABEL: Record<"home" | "list" | "review" | "table" | "standards" | "verified", string> = {
+  home: "Overview", list: "Client database", review: "Review duplicates", table: "Table view", standards: "Clean up data", verified: "Verified data",
 };
 
 function sourceLabel(options: CustomerListFilterOptions | null, source: string | null): string {
@@ -84,7 +86,7 @@ function CrmFrame({ children }: { children: ReactNode }) {
   return <div className="w-full">{children}</div>;
 }
 
-function CrmSectionPage({ view, navigate, onOpenClient, embedded }: { view: "home" | "list" | "review" | "table" | "standards"; navigate: (to: string) => void; onOpenClient: (code: string) => void; embedded: boolean }) {
+function CrmSectionPage({ view, navigate, onOpenClient, embedded }: { view: "home" | "list" | "review" | "table" | "standards" | "verified"; navigate: (to: string) => void; onOpenClient: (code: string) => void; embedded: boolean }) {
   const info = useCrmSectionInfo();
   const openListWith = (preset: Partial<CustomerListFilters>) => {
     remembered = { filters: { ...EMPTY_CUSTOMER_LIST_FILTERS, ...preset }, searchText: "", page: 0 };
@@ -97,6 +99,7 @@ function CrmSectionPage({ view, navigate, onOpenClient, embedded }: { view: "hom
         : view === "review" ? <CustomerReviewView onOpenClient={onOpenClient} />
         : view === "table" ? <CustomerTableView onOpenClient={onOpenClient} />
         : view === "standards" ? <CustomerStandardsView onOpenClient={onOpenClient} />
+        : view === "verified" ? <CustomerVerifiedView onOpenList={openListWith} />
         : <CustomerMasterList onOpenClient={onOpenClient} />}
     </>
   );
@@ -213,6 +216,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   if (filters.contact !== "any") chips.push({ label: CUSTOMER_CONTACT_LABELS[filters.contact], clear: { contact: "any" } });
   if (filters.followUpDue) chips.push({ label: "Follow-up due", clear: { followUpDue: false } });
   if (filters.dataProblem) chips.push({ label: filters.dataProblem === "any" ? "All data problems" : CUSTOMER_DATA_PROBLEM_LABELS[filters.dataProblem], clear: { dataProblem: "" } });
+  if (filters.verification) chips.push({ label: CUSTOMER_VERIFICATION_FILTER_LABELS[filters.verification], clear: { verification: "" } });
   const panelFilters = chips.length;
 
   return (
@@ -290,7 +294,10 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
             <li className="border-b border-task-border last:border-b-0" key={row.client_id}>
               <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 text-left hover:bg-gold/5 focus-visible:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold lg:min-h-12 lg:py-2", GRID)} onClick={() => onOpenClient(row.client_code)} type="button">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
+                    <VerificationBadge className="h-5" status={row.verify_status} />
+                  </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">
                     <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
                     {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
@@ -332,10 +339,18 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
 
       {filtersOpen ? (
         <Drawer description="Results update as you choose." footer={<>
-          {panelFilters ? <Button onClick={() => change({ lifecycleStage: "", city: "", community: "", firstSource: "", contact: "any", followUpDue: false, dataProblem: "" })} variant="ghost">Clear filters</Button> : null}
+          {panelFilters ? <Button onClick={() => change({ lifecycleStage: "", city: "", community: "", firstSource: "", contact: "any", followUpDue: false, dataProblem: "", verification: "" })} variant="ghost">Clear filters</Button> : null}
           <Button onClick={() => setFiltersOpen(false)}>Done</Button>
         </>} onClose={() => setFiltersOpen(false)} title={`Filters${panelFilters ? ` (${panelFilters})` : ""}`}>
           <div className="grid gap-3" id="customer-filters">
+            <SelectFilter<CustomerVerificationFilter> label="Verified" onChange={(verification) => change({ verification })} value={filters.verification}>
+              <option value="">Everyone</option>
+              {(Object.keys(CUSTOMER_VERIFICATION_FILTER_LABELS) as Exclude<CustomerVerificationFilter, "">[]).map((key) => {
+                const counts = options?.verification;
+                const n = !counts ? undefined : key === "checked" ? (counts.verified ?? 0) + (counts.partial ?? 0) : key === "not_checked" ? undefined : counts[key] ?? 0;
+                return <option key={key} value={key}>{CUSTOMER_VERIFICATION_FILTER_LABELS[key]}{n !== undefined ? ` (${n.toLocaleString("en-IN")})` : ""}</option>;
+              })}
+            </SelectFilter>
             <SelectFilter<CustomerLifecycleStage | ""> label="Stage" onChange={(lifecycleStage) => change({ lifecycleStage })} value={filters.lifecycleStage}>
               <option value="">All stages</option>
               {(Object.keys(CUSTOMER_STAGE_LABELS) as CustomerLifecycleStage[]).map((key) => <option key={key} value={key}>{CUSTOMER_STAGE_LABELS[key]}</option>)}

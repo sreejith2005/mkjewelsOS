@@ -5,6 +5,8 @@ import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
+  verificationOverviewPayload, type CustomerVerification, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
+  type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
 
 /** One contact on a customer's timeline (public.customer_get_timeline). */
@@ -137,6 +139,8 @@ export type CustomerClientPage = CustomerProfile & Readonly<{
   possibly_same_as?: readonly Readonly<{ client_code: string; name: string | null }>[];
   /** Category keys (migration 0428); absent before it is applied. */
   tags?: readonly string[];
+  /** Migration 0527: what has been verified, by whom and how; absent before it is applied. */
+  verification?: CustomerVerification;
   archived: boolean;
   archive_reason: string | null;
   /** Migration 0451/0452: bad-data kinds, whether a person moved the customer into the main list, and whether this person may. */
@@ -667,4 +671,59 @@ export async function loadCustomerStdAiSuggestionIds(field: string | null, band:
   const { data, error } = await db().rpc("customer_std_ai_suggestion_ids", { p_field: field, p_band: band, p_q: search.trim() || null });
   if (error) throw error;
   return (data ?? []) as unknown as string[];
+}
+
+// ---------------------------------------------------------------------------
+// Verified customer data (migration 0527)
+// ---------------------------------------------------------------------------
+
+/** Record what a check of one customer's number found. Returns the customer's verification as it now stands. */
+export async function verifyCustomer(clientId: string, phone: string | null, outcome: CustomerVerifyOutcome, fields: readonly string[], note: string | null): Promise<CustomerVerification> {
+  const { data, error } = await db().rpc("customer_verify", { p_client_id: clientId, p_phone: phone, p_outcome: outcome, p_fields: [...fields], p_note: note });
+  if (error) throw error;
+  // Shape fixed by migration 0527 (customer.client_verification_json).
+  return data as unknown as CustomerVerification;
+}
+
+export async function withdrawCustomerVerification(id: string, reason: string | null): Promise<CustomerVerification> {
+  const { data, error } = await db().rpc("customer_verify_withdraw", { p_verification_id: id, p_reason: reason });
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as CustomerVerification;
+}
+
+export async function loadTrustedSources(): Promise<TrustedSourcesPage> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_trusted_sources", {}));
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as TrustedSourcesPage;
+}
+
+/** Ask for (or read) the impact of trusting a sheet; the background counts it. */
+export async function previewTrustedSource(source: string): Promise<TrustedSourcePreview> {
+  const { data, error } = await db().rpc("customer_trusted_source_preview", { p_source: source });
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as TrustedSourcePreview;
+}
+
+export async function setTrustedSource(source: string, fields: readonly string[], scope: TrustedSourceScope, note: string | null): Promise<TrustedSourcesPage> {
+  const { data, error } = await db().rpc("customer_trusted_source_set", { p_source: source, p_fields: [...fields], p_scope: scope, p_note: note });
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as TrustedSourcesPage;
+}
+
+export async function removeTrustedSource(source: string, note: string | null): Promise<TrustedSourcesPage> {
+  const { data, error } = await db().rpc("customer_trusted_source_remove", { p_source: source, p_note: note });
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as TrustedSourcesPage;
+}
+
+export async function loadVerificationOverview(filters: VerificationOverviewFilters): Promise<VerificationOverview> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_verification_overview", { p_filters: verificationOverviewPayload(filters) }));
+  if (error) throw error;
+  // Shape fixed by migration 0527.
+  return data as unknown as VerificationOverview;
 }

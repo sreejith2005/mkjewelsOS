@@ -11,6 +11,7 @@ import { loadCustomerClientPage, setCustomerDataReview, type CustomerAppointment
 import { invalidateSharedListFilters, rememberView, recallView, takePendingScroll } from "./crmSession";
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, Pill, SkeletonRows, type PillTone } from "./crmUi";
 import { CustomerTimeline, RecentActivity, useCustomerTimeline } from "./CustomerTimeline";
+import { CustomerVerificationPanel, VerificationBadge } from "./CustomerVerificationPanel";
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "./format";
 import { InfoRow, splitTags, Tags } from "./parts";
 import { clientCount, clientText, fieldOf, firstSourceLabel, otherFacts, PROFILE_GROUPS, profileFact, type ProfileFact } from "./profileModel";
@@ -330,7 +331,10 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
         <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h1 className="page-title">{name}</h1>
-            <Tags className="mt-1.5" keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <VerificationBadge status={data.verification?.status} />
+              <Tags keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />
+            </div>
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-task-text-muted">
               <span>Client ID <span className="font-semibold text-task-text">{clientText(data, "client_code")}</span></span>
               {data.family ? <span>Family ID <span className="font-semibold text-task-text">{data.family.household_code}</span></span> : null}
@@ -384,6 +388,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
         <div aria-labelledby="customer-tab-overview" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
           {/* What needs doing first (right on a wide screen, first on a phone), then activity, then every detail. */}
           <div className="order-1 space-y-6 xl:order-3">
+            {data.verification ? <CustomerVerificationPanel clientId={String(client.id)} onChange={(verification) => setData({ ...data, verification })} phones={data.phones} value={data.verification} /> : null}
             <FollowUpsPanel items={data.follow_ups} onOpenInteraction={onOpenInteraction} today={today} />
             <AppointmentsPanel items={data.appointments} onOpenInteraction={onOpenInteraction} />
             {familyPanel}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowRightLeft, ChevronDown, ClipboardList, CopyCheck, Database, Gauge, Gift, LayoutGrid, Menu, Sparkles, Table2, UserPlus, Users, UserX, X,
+  ArrowRightLeft, BadgeCheck, ChevronDown, ClipboardList, CopyCheck, Database, Gauge, Gift, LayoutGrid, Menu, Sparkles, Table2, UserPlus, Users, UserX, X,
   type LucideIcon,
 } from "lucide-react";
 import {
   CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_OVERVIEW_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_WALKIN_PATH,
-  CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH, hasPermission, parseCustomerMasterPath,
+  CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH, CUSTOMER_VERIFIED_PATH, hasPermission, parseCustomerMasterPath,
   type CrmWorkspaceSection, type PermissionKey,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -14,7 +14,7 @@ import { compactCount } from "@/features/customers/crmUi";
 import { useCrmSectionInfo } from "@/features/customers/CrmSection";
 
 type Item = Readonly<{ id: CrmWorkspaceSection; label: string; href: string; Icon: LucideIcon; permission?: PermissionKey }>;
-type SubItem = Readonly<{ id: "home" | "list" | "table" | "standards" | "review"; label: string; href: string; Icon: LucideIcon; badge?: number | null }>;
+type SubItem = Readonly<{ id: "home" | "list" | "table" | "verified" | "standards" | "review"; label: string; href: string; Icon: LucideIcon; badge?: number | null }>;
 
 const ITEMS: readonly Item[] = [
   { id: "dashboard", label: "Dashboard", href: CRM_HOME_PATH, Icon: Gauge },
@@ -107,11 +107,12 @@ function SidebarList({ items, current, path, navigate, collapsed = false, onPick
 function DatabasePages({ path, navigate, collapsed, onPick }: { path: string; navigate: (to: string) => void; collapsed: boolean; onPick?: (() => void) | undefined }) {
   const info = useCrmSectionInfo();
   const route = parseCustomerMasterPath(path);
-  const view = route?.view === "home" || route?.view === "table" || route?.view === "standards" || route?.view === "review" ? route.view : "list";
+  const view = route?.view === "home" || route?.view === "table" || route?.view === "verified" || route?.view === "standards" || route?.view === "review" ? route.view : "list";
   const pages: SubItem[] = [
     { id: "home", label: "Overview", href: CRM_OVERVIEW_PATH, Icon: LayoutGrid },
     { id: "list", label: "Clients", href: CUSTOMER_MASTER_PATH, Icon: Users },
     { id: "table", label: "Table view", href: CUSTOMER_TABLE_PATH, Icon: Table2 },
+    { id: "verified", label: "Verified data", href: CUSTOMER_VERIFIED_PATH, Icon: BadgeCheck },
   ];
   if (info.canClean || view === "standards") pages.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH, Icon: Sparkles });
   if (info.canReview || view === "review") pages.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, Icon: CopyCheck, badge: info.toReview || null });
