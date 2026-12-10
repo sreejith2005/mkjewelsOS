@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { decryptToken, encryptToken, fetchWithBackoff, handleRequest, importTokenKey, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway, type SyncWork } from "./worker.ts";
+import { decryptToken, encryptToken, fetchWithBackoff, handleRequest, importTokenKey, guestUpdates, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway, type SyncWork } from "./worker.ts";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -121,10 +121,17 @@ Deno.serve(async (request: Request) => {
           result.failed += 1;
         }
       }
-      const { data, error } = await admin.rpc("google_calendar_sync_work", { p_profile: profileId, p_limit: 50 });
-      if (error) throw new Error("sync work failed");
-      for (const work of (data ?? []) as SyncWork[]) {
+      // 0527 adds guests by work email; until it is applied the older contract is used.
+      let withGuests = true;
+      let pending = await admin.rpc("google_calendar_sync_work_v2", { p_profile: profileId, p_limit: 50 });
+      if (pending.error && (pending.error.code === "PGRST202" || pending.error.code === "42883")) {
+        withGuests = false;
+        pending = await admin.rpc("google_calendar_sync_work", { p_profile: profileId, p_limit: 50 });
+      }
+      if (pending.error) throw new Error("sync work failed");
+      for (const work of (pending.data ?? []) as SyncWork[]) {
         const body = JSON.stringify(taskEventBody(work, appUrl));
+        const notify = `sendUpdates=${guestUpdates(work)}`;
         try {
           // Never twice: without a stored event, look for one this task already made (an earlier
           // run may have created it and stopped before recording it) and update that instead.
@@ -135,15 +142,19 @@ Deno.serve(async (request: Request) => {
             eventId = typeof existing?.items?.[0]?.id === "string" ? existing.items[0].id as string : null;
           }
           let response = eventId
-            ? await google(`${CALENDAR_API}/${encodeURIComponent(eventId)}`, { method: "PATCH", headers, body })
-            : await google(CALENDAR_API, { method: "POST", headers, body });
+            ? await google(`${CALENDAR_API}/${encodeURIComponent(eventId)}?${notify}`, { method: "PATCH", headers, body })
+            : await google(`${CALENDAR_API}?${notify}`, { method: "POST", headers, body });
           // An event deleted in Google is created again.
           if (eventId && (response.status === 404 || response.status === 410)) {
-            response = await google(CALENDAR_API, { method: "POST", headers, body });
+            response = await google(`${CALENDAR_API}?${notify}`, { method: "POST", headers, body });
           }
           const event = await googleJson(response, "event");
           if (typeof event.id !== "string") throw new Error("no event id");
-          await admin.rpc("record_task_calendar_event", { p_task: work.task_instance_id, p_profile: profileId, p_event_id: event.id, p_fingerprint: work.fingerprint });
+          if (withGuests) {
+            await admin.rpc("record_task_calendar_event_v2", { p_task: work.task_instance_id, p_profile: profileId, p_event_id: event.id, p_fingerprint: work.fingerprint, p_guests: [...(work.guest_emails ?? [])] });
+          } else {
+            await admin.rpc("record_task_calendar_event", { p_task: work.task_instance_id, p_profile: profileId, p_event_id: event.id, p_fingerprint: work.fingerprint });
+          }
           if (work.google_event_id) result.updated += 1; else result.created += 1;
         } catch {
           result.failed += 1;

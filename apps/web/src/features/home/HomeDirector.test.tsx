@@ -6,7 +6,7 @@ import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 import type { HomeSummary, HomeTask } from "@/features/analytics/types";
 import { HomeView } from "./HomeView";
 
-const mocks = vi.hoisted(() => ({ delegated: vi.fn(), supervised: vi.fn(), layout: vi.fn(), saveLayout: vi.fn(), myDay: vi.fn(), calStatus: vi.fn(), calEvents: vi.fn(), calSync: vi.fn() }));
+const mocks = vi.hoisted(() => ({ calendar: vi.fn(), delegated: vi.fn(), supervised: vi.fn(), layout: vi.fn(), saveLayout: vi.fn(), myDay: vi.fn(), calStatus: vi.fn(), calEvents: vi.fn(), calSync: vi.fn() }));
 const now = new Date();
 const inDays = (days: number, hour = 15) => { const date = new Date(now); date.setDate(date.getDate() + days); date.setHours(hour, 0, 0, 0); return date.toISOString(); };
 const task = (id: string, title: string, due: string, overdue = false): HomeTask => ({ id, title, due_at: due, status: "pending", priority: "medium", overdue } as unknown as HomeTask);
@@ -42,8 +42,9 @@ vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: ({ embedde
 vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.calStatus, loadGoogleCalendarEvents: mocks.calEvents, syncGoogleCalendars: mocks.calSync }));
 vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayoutV2: mocks.layout, saveHomeLayoutV2: mocks.saveLayout }));
 vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyWork: mocks.myDay }));
+vi.mock("@jewelos/data/home/calendar", () => ({ loadHomeCalendar: mocks.calendar }));
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue({ orderSaved: true }); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); mocks.calendar.mockResolvedValue(null); mocks.layout.mockResolvedValue({ hidden: [], order: [] }); mocks.myDay.mockRejectedValue(new Error("not loaded")); mocks.saveLayout.mockResolvedValue({ orderSaved: true }); mocks.calStatus.mockResolvedValue({ connected: false }); mocks.calSync.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.useRealTimers(); mocks.delegated.mockReset(); mocks.supervised.mockReset(); });
 
 describe("Home reporting and follow-ups", () => {
@@ -107,6 +108,34 @@ describe("Home reporting and follow-ups", () => {
       expect(list.textContent).toContain("Call the supplier");
       expect(list.textContent).not.toContain("Polish display case");
     }
+  });
+
+  it("puts work you delegated on the calendar card too, from get_home_calendar", async () => {
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    mocks.calendar.mockResolvedValue([
+      { id: "t1", title: "Polish display case", due: inDays(0, 23), status: "pending", priority: "medium", overdue: false, delegated: false, assignees: "Meera Shah" },
+      { id: "g1", title: "DEMO", due: inDays(0, 22), status: "pending", priority: "high", overdue: false, delegated: true, assignees: "SREEJITH MADHAVADAS" },
+    ]);
+    const navigate = vi.fn();
+    render(<HomeView onNavigate={navigate} />);
+    const list = await screen.findByRole("list", { name: "Due today" });
+    await waitFor(() => expect(list.textContent).toContain("DEMO"));
+    expect(list.textContent).toContain("Delegated to SREEJITH MADHAVADAS");
+    expect(list.textContent).toContain("Polish display case");
+    expect(screen.getByText(/1 due today · 1 delegated/)).toBeTruthy();
+    fireEvent.click(within(list).getByText("DEMO"));
+    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=g1&view=delegated");
+  });
+
+  it("before 0527, still shows open delegated work on the calendar card", async () => {
+    mocks.delegated.mockResolvedValue({ ...delegated, rows: [{ task_id: "d3", title: "Check the vault", status: "pending", priority: "medium", due: inDays(0, 22), completed_at: null, overdue: false, late: false, assignees: "Neha" }] });
+    mocks.supervised.mockResolvedValue(supervised(false));
+    render(<HomeView onNavigate={vi.fn()} />);
+    const list = screen.getByRole("list", { name: "Due today" });
+    await waitFor(() => expect(list.textContent).toContain("Check the vault"));
+    expect(list.textContent).toContain("Delegated to Neha");
+    expect(list.textContent).toContain("Polish display case");
   });
 
   it("shows what you delegated, with completions and the people doing it", async () => {

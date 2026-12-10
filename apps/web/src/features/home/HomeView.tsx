@@ -19,6 +19,8 @@ import {HOME_SECTIONS,HomeCustomise,orderedHomeSections,useHomeLayout,type HomeS
 import {useMyWork} from "./useMyDay";
 import {lazyPage} from "@/lib/lazyPage";
 import {useGoogleCalendarWeek} from "./useGoogleCalendarWeek";
+import {fallbackCalendarItems,useHomeCalendar,type CalendarItem} from "./useHomeCalendar";
+import type {DelegatedWork} from "@jewelos/core";
 
 // The reports (former Dashboard) load only when Home shows them, after the personal sections.
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
@@ -28,6 +30,7 @@ function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en
 function when(value:string|null|undefined,fallback="Any time"){return value?new Date(value).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):fallback;}
 const dayKey=(date:Date,timezone:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 const taskPath=(task:HomeTask)=>taskListPath({taskId:task.id,view:"mine"});
+const calendarPath=(item:CalendarItem)=>taskListPath({taskId:item.id,view:item.delegated?"delegated":"mine"});
 
 /**
  * Home, in the enterprise layout (CodeXr "Dashboard v63" reference, MK Jewels
@@ -104,7 +107,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
       </section>:null,
     attention:<div className={show("attention")?"grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]":"grid gap-4 lg:grid-cols-[minmax(18rem,28rem)]"}>
         {show("attention")?attentionPanel:null}
-        <DateCard onNavigate={onNavigate} profileId={profile?.id} summary={data} today={today}/>
+        <DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={today}/>
       </div>,
     follow_ups:show("follow_ups")?<HomeFollowCard delegated={delegated} followUps={followUps} onNavigate={onNavigate} onTab={setFollowTab} tab={followTab} timezone={tz}/>:null,
     work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>:null,
@@ -165,9 +168,12 @@ function HeroCard({done,onNavigate,onRange,onScope,pct,range,team,total}:{done:n
 
 /**
  * Today's date and this week. Each day is a button: choosing it lists the open
- * work due that day (dots mark days with something due); today is chosen first.
+ * work due that day, the person's own and what they gave other people (dots mark
+ * days with something due); today is chosen first. The tasks are the ones the
+ * Google Calendar sync writes (get_home_calendar, 0527), so JewelOS's own events
+ * are left out of the Google list below instead of being shown twice.
  */
-function DateCard({onNavigate,profileId,summary,today}:{onNavigate:(path:string)=>void;profileId?:string|undefined;summary:HomeSummary;today:Date}){
+function DateCard({delegated,onNavigate,profileId,refreshSignal,summary,today}:{delegated:DelegatedWork|null;onNavigate:(path:string)=>void;profileId?:string|undefined;refreshSignal:number;summary:HomeSummary;today:Date}){
   const tz=summary.timezone; const todayKey=dayKey(today,tz); const [selected,setSelected]=useState(todayKey);
   const weekday=new Date(`${todayKey}T00:00:00Z`).getUTCDay(); const monday=new Date(`${todayKey}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate()-((weekday+6)%7));
   const week=Array.from({length:7},(_,index)=>{const date=new Date(monday);date.setUTCDate(monday.getUTCDate()+index);return date;});
@@ -175,33 +181,37 @@ function DateCard({onNavigate,profileId,summary,today}:{onNavigate:(path:string)
   const weekFrom=`${monday.toISOString().slice(0,10)}T00:00:00+05:30`; const weekEnd=new Date(monday); weekEnd.setUTCDate(monday.getUTCDate()+7);
   const googleEvents=useGoogleCalendarWeek(profileId,weekFrom,`${weekEnd.toISOString().slice(0,10)}T00:00:00+05:30`);
   const eventDay=(value:string,allDay:boolean)=>allDay?value.slice(0,10):dayKey(new Date(value),tz);
-  const open=summary.tasks.filter((task)=>task.status!=="completed"&&task.due_at);
-  const dueCount=new Map<string,number>(); for(const task of open){const key=dayKey(new Date(task.due_at),tz);dueCount.set(key,(dueCount.get(key)??0)+1);}
+  const serverItems=useHomeCalendar(profileId,monday.toISOString().slice(0,10),weekEnd.toISOString().slice(0,10),refreshSignal);
+  const open=serverItems??fallbackCalendarItems(summary.tasks,delegated?.rows??[]);
+  // "Due" counts the person's own work; what they gave others is counted apart.
+  const dueCount=new Map<string,number>(); const givenCount=new Map<string,number>();
+  for(const task of open){const key=dayKey(new Date(task.due),tz);const counts=task.delegated?givenCount:dueCount;counts.set(key,(counts.get(key)??0)+1);}
   // Dots also mark days with Google events; the "due" figures count tasks only.
-  const marked=new Map(dueCount); for(const event of googleEvents??[]){const key=eventDay(event.start,event.allDay);marked.set(key,(marked.get(key)??0)+1);}
+  const marked=new Map(dueCount); for(const [key,count] of givenCount)marked.set(key,(marked.get(key)??0)+count); for(const event of googleEvents??[]){const key=eventDay(event.start,event.allDay);marked.set(key,(marked.get(key)??0)+1);}
   const isToday=selected===todayKey; const selectedDate=new Date(`${selected}T00:00:00Z`);
   const dayName=isToday?"today":selectedDate.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"});
-  const due=open.filter((task)=>dayKey(new Date(task.due_at),tz)===selected).sort((a,b)=>a.due_at.localeCompare(b.due_at));
+  const due=open.filter((task)=>dayKey(new Date(task.due),tz)===selected).sort((a,b)=>a.due.localeCompare(b.due));
   const dayEvents=(googleEvents??[]).filter((event)=>eventDay(event.start,event.allDay)===selected);
-  const nextIndex=isToday?due.findIndex((task)=>new Date(task.due_at).getTime()>=today.getTime()):-1;
+  const nextIndex=isToday?due.findIndex((task)=>!task.delegated&&new Date(task.due).getTime()>=today.getTime()):-1;
+  const givenToday=givenCount.get(todayKey)??0;
   return <section aria-labelledby="home-date-heading" className="flex flex-col rounded-[1.75rem] border border-task-border bg-task-bg/90 p-5 shadow-card duration-500 animate-in fade-in supports-[backdrop-filter]:backdrop-blur-sm">
     <div className="flex items-center gap-3">
       <span className="text-[2.75rem] font-semibold leading-none tracking-tight text-gold-secondary tabular-nums">{today.toLocaleDateString("en-IN",{day:"2-digit",timeZone:tz})}</span>
-      <div className="min-w-0"><h2 className="text-base font-semibold" id="home-date-heading">{today.toLocaleDateString("en-IN",{weekday:"long",timeZone:tz})}</h2><p className="text-xs text-task-text-muted">{today.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:tz})} · {dueCount.get(todayKey)??0} due today</p></div>
+      <div className="min-w-0"><h2 className="text-base font-semibold" id="home-date-heading">{today.toLocaleDateString("en-IN",{weekday:"long",timeZone:tz})}</h2><p className="text-xs text-task-text-muted">{today.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:tz})} · {dueCount.get(todayKey)??0} due today{givenToday?` · ${givenToday} delegated`:""}</p></div>
     </div>
     <div aria-label="This week: choose a day" className="mt-4 grid grid-cols-7 gap-1 rounded-2xl bg-task-muted p-1" role="group">
-      {week.map((date)=>{const key=date.toISOString().slice(0,10);const chosen=key===selected;const count=dueCount.get(key)??0;const dot=(marked.get(key)??0)>0;const label=`${date.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})}${key===todayKey?" (today)":""}: ${count} due`;return <button aria-current={key===todayKey?"date":undefined} aria-label={label} aria-pressed={chosen} className={cn("flex min-h-12 flex-col items-center rounded-xl py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",chosen?"bg-gold-sheen text-on-gold shadow-gold":key===todayKey?"text-gold-secondary ring-1 ring-gold/40 hover:bg-task-bg":"text-task-text-muted hover:bg-task-bg")} key={key} onClick={()=>setSelected(key)} type="button"><span className="text-[10px] font-semibold uppercase">{date.toLocaleDateString("en-IN",{weekday:"narrow",timeZone:"UTC"})}</span><span className={cn("text-sm font-semibold tabular-nums",!chosen&&"text-task-text")}>{date.getUTCDate()}</span><span aria-hidden className={cn("mt-0.5 size-1 rounded-full",dot?(chosen?"bg-on-gold":"bg-gold"):"bg-transparent")}/></button>;})}
+      {week.map((date)=>{const key=date.toISOString().slice(0,10);const chosen=key===selected;const count=dueCount.get(key)??0;const given=givenCount.get(key)??0;const dot=(marked.get(key)??0)>0;const label=`${date.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})}${key===todayKey?" (today)":""}: ${count} due${given?`, ${given} delegated`:""}`;return <button aria-current={key===todayKey?"date":undefined} aria-label={label} aria-pressed={chosen} className={cn("flex min-h-12 flex-col items-center rounded-xl py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",chosen?"bg-gold-sheen text-on-gold shadow-gold":key===todayKey?"text-gold-secondary ring-1 ring-gold/40 hover:bg-task-bg":"text-task-text-muted hover:bg-task-bg")} key={key} onClick={()=>setSelected(key)} type="button"><span className="text-[10px] font-semibold uppercase">{date.toLocaleDateString("en-IN",{weekday:"narrow",timeZone:"UTC"})}</span><span className={cn("text-sm font-semibold tabular-nums",!chosen&&"text-task-text")}>{date.getUTCDate()}</span><span aria-hidden className={cn("mt-0.5 size-1 rounded-full",dot?(chosen?"bg-on-gold":"bg-gold"):"bg-transparent")}/></button>;})}
     </div>
     <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Due {dayName}</p>
     <ul aria-label={`Due ${dayName}`} className="mt-1.5 flex-1 space-y-2">
-      {due.slice(0,4).map((task,index)=><li key={task.id}><button className="flex w-full items-center gap-3 rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left transition-colors hover:border-gold/40 hover:bg-gold/5" onClick={()=>onNavigate(taskPath(task))} type="button">
-        <span className="w-[4.25rem] shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums text-task-text-muted">{new Date(task.due_at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:tz})}</span>
+      {due.slice(0,4).map((task,index)=><li key={task.id}><button className="flex w-full items-center gap-3 rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left transition-colors hover:border-gold/40 hover:bg-gold/5" onClick={()=>onNavigate(calendarPath(task))} type="button">
+        <span className="w-[4.25rem] shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums text-task-text-muted">{new Date(task.due).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:tz})}</span>
         <span aria-hidden className={cn("h-8 w-1 shrink-0 rounded-full",task.overdue?"bg-task-overdue":task.priority==="high"?"bg-task-warning":"bg-gold")}/>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{task.title}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{task.title}</span>{task.delegated?<span className="block truncate text-xs text-task-text-muted">Delegated to {task.assignees??"someone else"}</span>:null}</span>
         {task.overdue?<span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-[11px] font-semibold text-task-overdue">Overdue</span>:index===nextIndex?<span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold-secondary">Next</span>:null}
       </button></li>)}
       {due.length===0?<li className="rounded-xl border border-dashed border-task-border px-3 py-4 text-center text-sm text-task-text-muted">{isToday?"Nothing else is due today.":`Nothing is due ${dayName}.`}</li>:null}
-      {due.length>4?<li><button className="w-full rounded-xl px-3 py-1.5 text-xs font-semibold text-gold-secondary hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">{due.length-4} more due {isToday?dueLabel(due[4]?.due_at,tz).split(",")[0]?.toLowerCase():dayName}</button></li>:null}
+      {due.length>4?<li><button className="w-full rounded-xl px-3 py-1.5 text-xs font-semibold text-gold-secondary hover:bg-gold/10" onClick={()=>onNavigate("/tasks")} type="button">{due.length-4} more due {isToday?dueLabel(due[4]?.due,tz).split(",")[0]?.toLowerCase():dayName}</button></li>:null}
     </ul>
     {dayEvents.length?<>
       <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted"><CalendarClock aria-hidden className="size-3.5"/>Google Calendar</p>

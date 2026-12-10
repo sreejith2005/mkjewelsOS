@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { codeChallenge, consentUrl, createCodeVerifier, decryptToken, encryptToken, fetchWithBackoff, GOOGLE_SCOPES, handleRequest, importTokenKey, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway } from "./worker.ts";
+import { codeChallenge, consentUrl, createCodeVerifier, decryptToken, encryptToken, fetchWithBackoff, GOOGLE_SCOPES, guestUpdates, handleRequest, importTokenKey, isRevokedGrant, taskEventBody, toCalendarEvents, type Gateway } from "./worker.ts";
 
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, index) => index)));
 const config = { clientId: "client", redirectUri: "https://x.supabase.co/functions/v1/google-calendar/callback", appUrl: "https://app.example" };
@@ -39,6 +39,28 @@ Deno.test("a delegated task becomes a 30-minute event naming the doers", () => {
   assertStringIncludes(String(body.description), "Front display only");
   assertStringIncludes(String(body.description), "https://app.example/tasks?task_id=t1");
   assertEquals((body.end as { dateTime: string }).dateTime, "2026-12-10T06:00:00.000Z");
+});
+
+const delegatedWork = { task_instance_id: "t1", title: "DEMO", description: null, due: "2026-12-11T12:30:00Z", status: "pending", priority: "high", assignees: "SREEJITH MADHAVADAS", created_by_name: "SANKET KADAM", delegated: true, google_event_id: null, fingerprint: "f" };
+
+Deno.test("a delegated task invites its doers by work email, and guests read who delegated it", () => {
+  const body = taskEventBody({ ...delegatedWork, guest_emails: ["sreejith@mkjewels.in"], previous_guest_emails: [] }, config.appUrl);
+  assertEquals(body.attendees, [{ email: "sreejith@mkjewels.in" }]);
+  assertEquals([body.guestsCanModify, body.guestsCanInviteOthers], [false, false]);
+  assertStringIncludes(String(body.description), "Delegated by SANKET KADAM to SREEJITH MADHAVADAS.");
+});
+
+Deno.test("guests are left alone when there are none to send, and removed when a doer is taken off", () => {
+  assertEquals("attendees" in taskEventBody({ ...delegatedWork, guest_emails: [], previous_guest_emails: [] }, config.appUrl), false);
+  assertEquals("attendees" in taskEventBody(delegatedWork, config.appUrl), false);
+  assertEquals(taskEventBody({ ...delegatedWork, guest_emails: [], previous_guest_emails: ["old@mkjewels.in"] }, config.appUrl).attendees, []);
+});
+
+Deno.test("Google emails guests only when the guest list changes", () => {
+  assertEquals(guestUpdates({ ...delegatedWork, guest_emails: ["a@mkjewels.in"], previous_guest_emails: [] }), "all");
+  assertEquals(guestUpdates({ ...delegatedWork, guest_emails: [], previous_guest_emails: ["a@mkjewels.in"] }), "all");
+  assertEquals(guestUpdates({ ...delegatedWork, guest_emails: ["a@mkjewels.in", "b@mkjewels.in"], previous_guest_emails: ["b@mkjewels.in", "a@mkjewels.in"] }), "none");
+  assertEquals(guestUpdates(delegatedWork), "none");
 });
 
 Deno.test("Google events are reduced to what Home shows", () => {
