@@ -118,7 +118,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
       </section>:null,
   };
   return <section className="text-task-text">
-    <header className="mb-5 flex flex-col gap-3 duration-300 animate-in fade-in slide-in-from-bottom-1 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-5 flex flex-col gap-3 duration-300 animate-in fade-in slide-in-from-bottom-1 sm:mb-6 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2.25rem]">{greeting(tz)}, {firstName}</h1>
         <p className="mt-1 text-sm text-task-text-muted">{dateLine} · {attentionCount?`${attentionCount} ${attentionCount===1?"thing needs":"things need"} your attention`:"Nothing needs your attention right now"}</p>

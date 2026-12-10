@@ -201,9 +201,9 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
           <p className="mt-0.5 text-sm text-task-text-muted">{canVoice ? "Say a task or type it for one of your people. You check it before it is assigned." : "Assign a task to one of your people. You check it before it is assigned."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div aria-label="Count period" className="flex rounded-full border border-task-border bg-task-muted p-0.5" role="group">
+          <div aria-label="Count period" className="flex w-full rounded-full border border-task-border bg-task-muted p-0.5 sm:w-auto" role="group">
             {HOME_DELEGATION_COUNT_RANGES.map((option) => (
-              <button aria-pressed={range === option.id} className={cn("min-h-9 rounded-full px-3 text-xs font-semibold transition-colors", range === option.id ? "bg-gold-sheen text-on-gold" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => setRange(option.id)} type="button">{option.label}</button>
+              <button aria-pressed={range === option.id} className={cn("min-h-9 flex-1 whitespace-nowrap rounded-full px-2 text-xs font-semibold transition-colors sm:flex-none sm:px-3", range === option.id ? "bg-gold-sheen text-on-gold" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => setRange(option.id)} type="button">{option.label}</button>
             ))}
           </div>
           {canVoice && microphones.length > 1 ? (
@@ -235,10 +235,10 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
       ) : (
         <>
           {progressFailed ? <p className="border-b border-task-border px-4 py-2 text-xs text-task-text-muted">Task counts are unavailable right now. You can still assign by voice.</p> : null}
-          <div aria-hidden className="hidden items-center gap-3 border-b border-task-border bg-task-muted/60 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-task-text-muted lg:flex">
+          <div aria-hidden className="hidden items-center gap-3 border-b border-task-border bg-task-muted/60 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-task-text-muted xl:flex">
             <span className="min-w-0 flex-1">Person</span>
             <span className="grid w-[30rem] shrink-0 grid-cols-7 text-center"><span>Tasks</span><span>Pending</span><span>Done</span><span>Overdue</span><span>Done %</span><span>Delay %</span><span>Not done %</span></span>
-            <span className="w-[7.75rem] shrink-0 text-right">Assign</span>
+            <span className="w-[8.875rem] shrink-0 text-right">Assign</span>
           </div>
           <ul aria-label="Pinned people" className="divide-y divide-task-border">
             {pins.map((person, index) => (
@@ -321,32 +321,38 @@ function DelegationRow({ active, canVoice, disabled, first, last, onCancel, onMi
   const percent = stats?.completionPercent ?? null;
   return (
     <li className={cn("px-4 py-3", active && "bg-gold/5")}>
-      <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
-        <button aria-label={`Open ${person.name}'s report`} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
+      {/* Phones: name and menu, then the figures, then Voice task / Type task across the card.
+          From sm: name, mic, +, menu on one line with the figures under them; from xl: one row. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 xl:flex-nowrap">
+        <button aria-label={`Open ${person.name}'s report`} className="group order-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
           <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-secondary">{initials(person.name)}</span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-sm font-semibold"><span className="truncate">{person.name}</span><ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" /></span>
+            <span className="flex items-center gap-1 text-sm font-semibold"><span className="line-clamp-2 break-words sm:truncate">{person.name}</span><ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" /></span>
             <span className="block truncate text-xs text-task-text-muted">{subtitle}</span>
           </span>
         </button>
-        <dl aria-label={`${person.name} task counts`} className="order-last grid w-full grid-cols-4 gap-y-2 text-center sm:grid-cols-7 lg:order-none lg:w-[30rem] lg:shrink-0">
-          <Stat label="Tasks" value={stats?.assigned} />
-          <Stat label="Pending" value={stats?.pending} />
-          <Stat label="Done" tone={stats?.completed ? "success" : undefined} value={stats?.completed} />
-          <Stat label="Overdue" tone={stats?.overdue ? "danger" : undefined} value={stats?.overdue} />
-          <Stat label="Done %" value={stats ? percent === null ? "—" : `${percent}%` : undefined} />
-          <Stat hint="On time ÷ completed × 100 − 100" label="Delay %" tone={stats?.delayedScore ? "danger" : undefined} value={stats ? stats.delayedScore === null ? "—" : formatTaskPerformanceScore(stats.delayedScore) : undefined} />
-          <Stat hint="Completed ÷ tasks × 100 − 100" label="Not done %" value={stats ? stats.pendingScore === null ? "—" : formatTaskPerformanceScore(stats.pendingScore) : undefined} />
+        <dl aria-label={`${person.name} task counts`} className="order-3 grid w-full grid-cols-12 gap-y-2 text-center sm:order-5 lg:grid-cols-7 xl:order-2 xl:w-[30rem] xl:shrink-0">
+          <Stat label="Tasks" span={3} value={stats?.assigned} />
+          <Stat label="Pending" span={3} value={stats?.pending} />
+          <Stat label="Done" span={3} tone={stats?.completed ? "success" : undefined} value={stats?.completed} />
+          <Stat label="Overdue" span={3} tone={stats?.overdue ? "danger" : undefined} value={stats?.overdue} />
+          <Stat label="Done %" span={4} value={stats ? percent === null ? "—" : `${percent}%` : undefined} />
+          <Stat hint="On time ÷ completed × 100 − 100" label="Delay %" span={4} tone={stats?.delayedScore ? "danger" : undefined} value={stats ? stats.delayedScore === null ? "—" : formatTaskPerformanceScore(stats.delayedScore) : undefined} />
+          <Stat hint="Completed ÷ tasks × 100 − 100" label="Not done %" span={4} value={stats ? stats.pendingScore === null ? "—" : formatTaskPerformanceScore(stats.pendingScore) : undefined} />
         </dl>
-        <div className="flex shrink-0 items-center gap-1.5 lg:w-[7.75rem] lg:justify-end">
+        <div className="order-4 flex w-full items-center gap-2 sm:order-2 sm:w-auto sm:shrink-0 sm:gap-1.5 xl:order-3">
           {canVoice ? (
-            <button aria-label={`Record a task for ${person.name}`} className={cn("flex size-11 shrink-0 items-center justify-center rounded-full transition", recording ? "bg-danger/15 text-danger" : "bg-gold-sheen text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")} disabled={disabled || (active && state !== "idle")} onClick={onMic} title={`Record a task for ${person.name}`} type="button">
+            <button aria-label={`Record a task for ${person.name}`} className={cn("flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition sm:w-11 sm:flex-none sm:px-0", recording ? "bg-danger/15 text-danger" : "bg-gold-sheen text-on-gold shadow-gold hover:brightness-105", disabled && "opacity-40")} disabled={disabled || (active && state !== "idle")} onClick={onMic} title={`Record a task for ${person.name}`} type="button">
               {active && (state === "starting" || state === "processing") ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Mic aria-hidden className="size-5" />}
+              <span aria-hidden className="sm:hidden">Voice task</span>
             </button>
           ) : null}
-          <button aria-label={`Assign a task to ${person.name}`} className={cn("flex size-11 shrink-0 items-center justify-center rounded-full border border-task-border text-task-text transition hover:border-gold/40 hover:bg-gold/5", disabled && "opacity-40")} disabled={disabled} onClick={onType} title={`Type a task for ${person.name}`} type="button">
+          <button aria-label={`Assign a task to ${person.name}`} className={cn("flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-task-border px-4 text-sm font-semibold text-task-text transition hover:border-gold/40 hover:bg-gold/5 sm:w-11 sm:flex-none sm:px-0", disabled && "opacity-40")} disabled={disabled} onClick={onType} title={`Type a task for ${person.name}`} type="button">
             <Plus aria-hidden className="size-5" />
+            <span aria-hidden className="sm:hidden">Type task</span>
           </button>
+        </div>
+        <div className="order-2 shrink-0 sm:order-3 xl:order-4">
           <CardMenu disabled={disabled || state !== "idle"} first={first} last={last} name={person.name} onMove={onMove} onRemove={onRemove} />
         </div>
       </div>
@@ -409,7 +415,7 @@ function CardMenu({ disabled, first, last, name, onMove, onRemove }: Readonly<{ 
   const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-task-muted disabled:opacity-40";
   return (
     <div className="relative shrink-0" ref={ref}>
-      <button aria-expanded={open} aria-haspopup="menu" aria-label={`More for ${name}`} className="flex size-9 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-40" disabled={disabled} onClick={() => setOpen((value) => !value)} type="button">
+      <button aria-expanded={open} aria-haspopup="menu" aria-label={`More for ${name}`} className="flex size-11 items-center sm:size-9 justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-40" disabled={disabled} onClick={() => setOpen((value) => !value)} type="button">
         <MoreHorizontal aria-hidden className="size-4" />
       </button>
       {open ? (
@@ -431,10 +437,11 @@ function RecorderButton({ children, label, onClick, primary = false }: Readonly<
   );
 }
 
-function Stat({ hint, label, tone, value }: Readonly<{ hint?: string; label: string; tone?: "success" | "danger" | undefined; value: number | string | undefined }>) {
+/** `span`: columns of the 12-column grid used below lg (four counts in the first line, the three scores in the second). */
+function Stat({ hint, label, span, tone, value }: Readonly<{ hint?: string; label: string; span: 3 | 4; tone?: "success" | "danger" | undefined; value: number | string | undefined }>) {
   return (
-    <div className="min-w-0" title={hint}>
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-task-text-muted lg:sr-only">{label}</dt>
+    <div className={cn("min-w-0 lg:col-span-1", span === 3 ? "col-span-3" : "col-span-4")} title={hint}>
+      <dt className="text-[10px] font-medium uppercase tracking-wide text-task-text-muted xl:sr-only">{label}</dt>
       <dd className={cn("text-sm font-semibold tabular-nums", value === undefined ? "text-task-text-muted" : tone === "danger" ? "text-task-overdue" : tone === "success" ? "text-success" : "")}>{value === undefined ? "—" : typeof value === "number" ? value.toLocaleString("en-IN") : value}</dd>
     </div>
   );

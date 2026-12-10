@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
-import { FLOATING_LEVEL_CLASSES } from "@/features/tasks/GlobalVoiceTaskButton";
+import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
 
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 
@@ -16,6 +16,7 @@ const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").
  */
 export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<{ badge?: number; onNavigate: (path: string) => void; /** Above a page's own bottom-right button (Tasks' Create Task). */ raised?: boolean }>) {
   const [open, setOpen] = useState(false);
+  const scrolledAway = useFloatingAutoHide();
   const [loaded, setLoaded] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -60,8 +61,10 @@ export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<
         aria-expanded={open}
         aria-label={open ? "Close Kiara" : badge ? `Ask Kiara, ${badge} questions waiting for you` : "Ask Kiara"}
         className={cn(
-          "fixed right-4 z-40 grid size-14 place-items-center rounded-full bg-gold-sheen text-on-gold shadow-gold transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold md:right-8",
+          "fixed right-3 z-40 grid size-12 place-items-center rounded-full bg-gold-sheen text-on-gold shadow-gold hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold md:right-8 md:size-14",
+          FLOATING_BUTTON_CLASSES,
           FLOATING_LEVEL_CLASSES[raised ? 1 : 0],
+          scrolledAway && !open && FLOATING_HIDDEN_CLASSES,
           open && "max-md:hidden",
         )}
         onClick={() => { if (open) close(); else { setLoaded(true); setOpen(true); } }}
