@@ -2,6 +2,7 @@
  * Customer master list: the filter model shared by every client, and how it is
  * sent to public.customer_list (migration 0408).
  */
+import type { CustomerVerificationFilter, CustomerVerifyStatus } from "./verification";
 
 export type CustomerSegment = "buyer" | "non-buyer" | "lead";
 export type CustomerLifecycleStage = "lead" | "engaged" | "visited";
@@ -24,6 +25,8 @@ export type CustomerListFilters = Readonly<{
   franchise: string;
   /** Bad-data customers (migration 0451): "" leaves them out, "any" shows all of them, a key shows one kind. */
   dataProblem: CustomerDataProblem | "any" | "";
+  /** Migration 0527: what checks found ("" = everyone). */
+  verification: CustomerVerificationFilter;
 }>;
 
 /**
@@ -46,7 +49,7 @@ export const CUSTOMER_DATA_PROBLEM_LABELS: Record<CustomerDataProblem, string> =
 
 export const EMPTY_CUSTOMER_LIST_FILTERS: CustomerListFilters = {
   query: "", segment: "", lifecycleStage: "", city: "", community: "", firstSource: "",
-  contact: "any", followUpDue: false, sort: "recent", franchise: "all", dataProblem: "",
+  contact: "any", followUpDue: false, sort: "recent", franchise: "all", dataProblem: "", verification: "",
 };
 
 // Owner, 2026-11-18: a client has bought from us; everyone else is a lead.
@@ -94,6 +97,8 @@ export type CustomerListRow = Readonly<{
   franchise?: string | null;
   /** Bad-data kinds (migration 0451); empty for a normal customer. */
   data_problems?: readonly string[];
+  /** Migration 0527: null when nobody has checked the customer. */
+  verify_status?: CustomerVerifyStatus | null;
 }>;
 
 export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[] }>;
@@ -124,6 +129,8 @@ export type CustomerListFilterOptions = Readonly<{
   with_data_problems?: number;
   /** Migration 0455: whether this person may open Data standards. */
   can_view_data_quality?: boolean;
+  /** Migration 0527: customers by what their checks found (customers not checked are not counted here). */
+  verification?: Readonly<Partial<Record<CustomerVerifyStatus, number>>>;
 }>;
 
 /** The p_filters object for public.customer_list. Unset filters are left out. */
@@ -144,13 +151,14 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   if (filters.sort !== "recent") payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];
+  if (filters.verification) payload.verification = filters.verification;
   return payload;
 }
 
 /** How many filters are set, not counting the sort order. */
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
   return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
-    filters.contact !== "any", filters.followUpDue, filters.dataProblem].filter(Boolean).length;
+    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification].filter(Boolean).length;
 }
 
 /** "Today", "Yesterday", "12 days ago", then the date. Null when never. */

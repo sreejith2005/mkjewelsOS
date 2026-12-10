@@ -18,7 +18,8 @@ export type CustomerMasterRoute =
   | Readonly<{ view: "interaction"; code: string }>
   | Readonly<{ view: "review" }>
   | Readonly<{ view: "table" }>
-  | Readonly<{ view: "standards" }>;
+  | Readonly<{ view: "standards" }>
+  | Readonly<{ view: "verified" }>;
 
 /** The review of records that may be the same person (migration 0438). */
 export const CUSTOMER_REVIEW_PATH = `${CUSTOMER_MASTER_PATH}/review`;
@@ -28,6 +29,9 @@ export const CUSTOMER_TABLE_PATH = `${CUSTOMER_MASTER_PATH}/table`;
 
 /** Data standards: reference values, mapping rules and their review (migration 0455). */
 export const CUSTOMER_STANDARDS_PATH = `${CUSTOMER_MASTER_PATH}/standards`;
+
+/** Verified data: progress and trusted sheets (migration 0527). */
+export const CUSTOMER_VERIFIED_PATH = `${CUSTOMER_MASTER_PATH}/verified`;
 
 const clean = (code: string) => code.trim().toUpperCase();
 
@@ -53,6 +57,7 @@ export function parseCustomerMasterPath(path: string): CustomerMasterRoute | nul
   if (kind === "review") return { view: "review" };
   if (kind === "table") return { view: "table" };
   if (kind === "standards") return { view: "standards" };
+  if (kind === "verified") return { view: "verified" };
   return { view: "list" };
 }
 

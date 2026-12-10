@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CopyCheck, Gem, LayoutDashboard, PhoneOff, ShieldAlert, Sparkles, Store, Table2, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, CopyCheck, Gem, LayoutDashboard, PhoneOff, ShieldAlert, Sparkles, Store, Table2, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerList } from "./api";
@@ -9,10 +9,10 @@ import { DataHealth, dataHealthOf } from "./SheetReadProblems";
 import { formatDateTime } from "./format";
 import {
   CRM_OVERVIEW_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH,
-  EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
+  CUSTOMER_VERIFIED_PATH, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
 } from "@jewelos/core";
 
-export type CrmSubsection = "home" | "list" | "table" | "standards" | "review";
+export type CrmSubsection = "home" | "list" | "table" | "verified" | "standards" | "review";
 
 /** What the section bar and Overview know about the person's access and the queues. */
 export type CrmSectionInfo = Readonly<{
@@ -41,6 +41,7 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
     { id: "home", label: "Overview", short: "Overview", href: CRM_OVERVIEW_PATH, Icon: LayoutDashboard },
     { id: "list", label: "Client database", short: "Clients", href: CUSTOMER_MASTER_PATH, Icon: Users },
     { id: "table", label: "Table view", short: "Table", href: CUSTOMER_TABLE_PATH, Icon: Table2 },
+    { id: "verified", label: "Verified data", short: "Verified", href: CUSTOMER_VERIFIED_PATH, Icon: BadgeCheck },
   ];
   if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", short: "Clean up", href: CUSTOMER_STANDARDS_PATH, Icon: Sparkles });
   if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", short: "Duplicates", href: CUSTOMER_REVIEW_PATH, Icon: CopyCheck, badge: info.toReview || null });
@@ -216,6 +217,8 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
             <ActionRow Icon={CalendarClock} label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined} value={followUps === null ? undefined : count(followUps)} />
             <ActionRow Icon={PhoneOff} label="No contact in 90 days" onOpen={() => onOpenList({ contact: "not_90" })} />
             <ActionRow Icon={UserPlus} label="Not spoken to yet" onOpen={() => onOpenList({ lifecycleStage: "lead" })} />
+            <ActionRow Icon={BadgeCheck} label="Verified customers" onOpen={() => onOpenList({ verification: "checked" })}
+              value={options?.verification ? count((options.verification.verified ?? 0) + (options.verification.partial ?? 0)) : undefined} />
             <ActionRow Icon={ShieldAlert} label="Set aside (data problems)" onOpen={() => onOpenList({ dataProblem: "any" })} value={options ? count(setAside) : undefined} />
             {info.canClean ? <ActionRow Icon={Sparkles} label="Clean up data" onOpen={() => navigate(CUSTOMER_STANDARDS_PATH)} /> : null}
           </ul>
