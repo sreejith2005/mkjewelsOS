@@ -101,7 +101,7 @@ export async function handleKiaraTranscribe(request: Request, deps: KiaraTranscr
   }
   if (quota.data !== true) return fail(429, "voice_limit_reached", "Too many voice recordings in the last hour. Type your question, or try again shortly.");
 
-  const base = { apiKey: deps.openAiKey, model: deps.model, prompt: KIARA_TRANSCRIPTION_PROMPT, unavailableMessage: UNAVAILABLE, logEvent: "kiara_voice_transcribed", ...(deps.fetch ? { fetch: deps.fetch } : {}) };
+  const base = { apiKey: deps.openAiKey, model: deps.model, prompt: KIARA_TRANSCRIPTION_PROMPT, logEvent: "kiara_voice_transcribed", ...(deps.fetch ? { fetch: deps.fetch } : {}) };
   try {
     let transcription: VoiceTranscription = await transcribeVoice(upload, { ...base, language: null });
     const detected = transcription.language ?? null;

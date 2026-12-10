@@ -16,18 +16,26 @@ export type NativeVoiceRecording = Readonly<{
   type: string;
 }>;
 
-/** The Edge Function reports its safe user message in the response body. */
+/**
+ * The Edge Function reports its exact, safe reason in the response body. When
+ * there is no body (the request never arrived, the function is not deployed,
+ * or the platform cut it off), the status still says what went wrong.
+ */
 async function interpretationFailure(error: unknown, fallback: string): Promise<Error> {
   const context = (error as { context?: unknown }).context;
-  if (context instanceof Response) {
-    try {
-      const body = await context.clone().json() as { error?: unknown };
-      if (typeof body.error === "string" && body.error.trim()) return new Error(body.error);
-    } catch {
-      // The generic message is intentionally content-free.
-    }
+  if (!(context instanceof Response)) {
+    return new Error("Could not reach the server. Check your internet connection and try again.");
   }
-  return new Error(fallback);
+  try {
+    const body = await context.clone().json() as { error?: unknown };
+    if (typeof body.error === "string" && body.error.trim()) return new Error(body.error);
+  } catch {
+    // No JSON body: fall through to the status.
+  }
+  if (context.status === 401) return new Error("Your session has ended. Sign in again and retry.");
+  if (context.status === 404) return new Error("The voice service (interpret-task-voice) is not deployed on the server. An admin needs to deploy it.");
+  if (context.status === 504 || context.status === 546) return new Error("The voice service took too long to answer. Try again with a shorter recording.");
+  return new Error(`${fallback.replace(/\.$/, "")} (error ${context.status}). Try again, or use Type instead.`);
 }
 
 function asInterpretation(value: unknown): VoiceTaskInterpretation {

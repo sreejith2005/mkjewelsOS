@@ -7,6 +7,8 @@
  * database, and no recording or transcript is stored or logged.
  */
 
+import { OpenAiRequestError, requestOpenAi } from "./openai.ts";
+
 /**
  * The browser uploads 16 kHz mono 16-bit WAV (~1.9 MB for 60 s), falling back
  * to its own ~150 KB Opus clip. The byte ceiling is the server-side bound.
@@ -26,7 +28,8 @@ export const VOICE_NOTE_CONTENT_TYPES: ReadonlySet<string> = new Set([
 
 /** A failure with an HTTP status and a message that is safe to show the caller. */
 export class VoiceTranscriptionError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** `reason` is a stable identifier (for example `openai_no_credit`) when one is known. */
+  constructor(readonly status: number, message: string, readonly reason: string | null = null) {
     super(message);
     this.name = "VoiceTranscriptionError";
   }
@@ -93,12 +96,12 @@ export type TranscribeVoiceOptions = Readonly<{
   language: string | null;
   /** Spellings only (names, codes, section names). Never a scene description. */
   prompt?: string;
-  /** The 502 message when the provider fails. */
-  unavailableMessage: string;
   /** The event name of the shape-only log line. */
   logEvent: string;
   fetch?: typeof fetch;
   log?: (line: string) => void;
+  /** Test seam for the pause before a retry. */
+  sleep?: (ms: number) => Promise<void>;
 }>;
 
 /** Sends one clip to the OpenAI transcription endpoint and reports what it heard. */
@@ -119,11 +122,20 @@ export async function transcribeVoice(input: VoiceAudioUpload, options: Transcri
   const language = options.language?.trim() || "auto";
   if (language !== "auto") body.append("language", language);
   if (options.prompt) body.append("prompt", options.prompt);
-  const result = await send("https://api.openai.com/v1/audio/transcriptions", { method: "POST", body, headers: { authorization: `Bearer ${options.apiKey}` } });
-  if (!result.ok) {
-    // The provider body can echo request content; it never reaches the caller.
-    console.error(`OpenAI transcription failed with ${result.status}`);
-    throw new VoiceTranscriptionError(502, options.unavailableMessage);
+  let result: Response;
+  try {
+    // A failure carries the exact reason (bad key, no credit, busy, outage)
+    // from OpenAI's error identifiers; the provider's own text never does.
+    result = await requestOpenAi("https://api.openai.com/v1/audio/transcriptions", { method: "POST", body, headers: { authorization: `Bearer ${options.apiKey}` } }, {
+      step: "transcribe",
+      model,
+      fetch: send,
+      ...(options.sleep ? { sleep: options.sleep } : {}),
+      ...(options.log ? { log: options.log } : {}),
+    });
+  } catch (caught) {
+    if (caught instanceof OpenAiRequestError) throw new VoiceTranscriptionError(caught.status, caught.message, caught.reason);
+    throw caught;
   }
   const payload = await result.json() as { text?: unknown; duration?: unknown; language?: unknown; segments?: Array<{ no_speech_prob?: unknown; avg_logprob?: unknown }> };
   const text = typeof payload.text === "string" ? payload.text : "";

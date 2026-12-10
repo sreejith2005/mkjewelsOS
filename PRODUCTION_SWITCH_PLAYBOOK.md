@@ -248,6 +248,10 @@ corrected by a reviewed forward migration, not by changing history.
    `OPENAI_TRANSCRIBE_MODEL` / `OPENAI_EXTRACT_MODEL`. The key is server-only:
    never a `VITE_*` variable, never in Git, terminal output, or chat. Without
    it the worker answers 503 and the Tasks composer stays fully usable by hand.
+   Every failure names its exact reason on screen (missing or invalid key, no
+   OpenAI credit, rate limit, model not allowed, OpenAI outage, unreachable),
+   and the function log line `openai_failed` records the step, status and
+   OpenAI's error code (never its free text). Ask Kiara voice shares this.
    The function keeps the default `verify_jwt`; do not add it to the
    `verify_jwt = false` list in `supabase/config.toml`.
 7. Vercel must retain HTTPS, the confirmed production environment, SPA

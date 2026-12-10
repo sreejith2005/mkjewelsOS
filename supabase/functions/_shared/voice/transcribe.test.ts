@@ -34,9 +34,9 @@ const options = (overrides: Partial<TranscribeVoiceOptions> = {}): TranscribeVoi
   apiKey: "test-key",
   model: "whisper-1",
   language: "en",
-  unavailableMessage: "Transcription is unavailable",
   logEvent: "test_transcribed",
   log: () => {},
+  sleep: () => Promise.resolve(),
   ...overrides,
 });
 
@@ -96,9 +96,12 @@ Deno.test("transcribeVoice leaves the verdict unknown for a model without segmen
   assertEquals(result, { text: "hello", durationSeconds: null, noSpeech: null, language: null });
 });
 
-Deno.test("transcribeVoice turns a provider failure into the caller's 502 message", async () => {
-  const error = await assertRejects(() => transcribeVoice(upload(), options({ fetch: provider({ error: "echo of the request" }, 500).fetch })), VoiceTranscriptionError);
-  assertEquals([error.status, error.message], [502, "Transcription is unavailable"]);
+Deno.test("transcribeVoice turns a provider failure into an exact, safe 502 reason", async () => {
+  const outage = await assertRejects(() => transcribeVoice(upload(), options({ fetch: provider({ error: "echo of the request" }, 500).fetch })), VoiceTranscriptionError);
+  assertEquals([outage.status, outage.reason], [502, "openai_down"]);
+  assertEquals(outage.message.includes("echo"), false);
+  const noCredit = await assertRejects(() => transcribeVoice(upload(), options({ fetch: provider({ error: { code: "insufficient_quota", type: "insufficient_quota" } }, 429).fetch })), VoiceTranscriptionError);
+  assertEquals([noCredit.status, noCredit.reason], [502, "openai_no_credit"]);
 });
 
 Deno.test("transcribeVoice logs the shape of the clip, never the words", async () => {
