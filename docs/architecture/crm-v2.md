@@ -2,7 +2,7 @@
 
 Owner brief: "MASTER FINAL DEVELOPMENT PROMPT — MK JEWELS OS — CRM V2"
 (10 December 2026). This page is the Phase 0 audit, the decisions the owner
-took on it, and the plan for the phases after Phase 1.
+took on it, and the plan for the phases still to come.
 
 ## Owner decisions (2026-12-10)
 
@@ -80,11 +80,38 @@ and the lazy section in `CrmWorkspacePage`.
 - Every write needs `crm.view` + `crm.version_two`, a visible unmerged
   customer, and writes its `audit_logs` row in the same transaction.
 
+## Phase 3 (migration 0534)
+
+- `customer.marketing_consents` (RLS on, no grants): one row per decision,
+  per channel (`whatsapp`, `sms`, `call`, `email`) and purpose (`offers`,
+  `greetings`, `events`), with status (`opted_in` / `opted_out`), how it
+  was given (`in_person`, `signed_form`, `phone_call`, `message_reply`,
+  `email_reply`, `online_form`, `other` with a note; there is no "assumed"),
+  the date the customer told us (today or up to five years back), the
+  recorder and their branch, and a batch id. Rows cannot be updated (a
+  correction is a new decision); deleting a customer still removes them.
+- Today's status per channel and purpose = the latest decision (date given,
+  then recorded time, then insert order). No decision = **Not asked**, never
+  a yes. `do_not_call` or the do not contact archive reason blocks every
+  channel, whatever was recorded. Decisions of records merged into a customer
+  count for that customer.
+- `crm_v2_consent(code)`: the 12 statuses (with `allowed`), do not contact,
+  and the latest 50 history rows. `crm_v2_record_consent(code, channels,
+  purposes, status, method, effective_at, note)`: one decision for every
+  channel x purpose chosen, one `audit_logs` row. Both need `crm.view` +
+  `crm.version_two` and a visible customer (the write: unmerged).
+- `customer.marketing_allowed(client, channel, purpose)`: internal (no
+  grants) for the phase 6 audiences.
+- `customer.client_is_empty` now also counts consent decisions, so the
+  sheet-row cleanup of 0424 never removes a customer who opted out.
+- Rules and labels shared in `packages/core/src/customerMaster/consent.ts`
+  (kept in step with the migration's check lists by a test). Client 360:
+  **Marketing consent** card, **Record consent** and **History** drawers.
+
 ## Next phases (one PR each)
 
 | Phase | Scope | New data? |
 |---|---|---|
-| 3 | Marketing consent: status, date, source, purpose, channel, opt-out history (consent is never assumed from a visit) | New `customer` table + RPCs |
 | 4 | Persona engine: product / purchase / engagement / lifecycle personas from recorded behaviour, each with evidence (stated, observed, purchased, rule, AI) and employee corrections; missing data is never a negative | New tables + rules in `packages/core` |
 | 5 | Customer Intelligence dashboard (directors / marketing): acquisition, lifecycle, product intelligence, data quality | Reads |
 | 6 | Segments and audience builder with consent enforcement, saved audiences, authorized export; RFM on completed purchases only | New tables + RPCs |

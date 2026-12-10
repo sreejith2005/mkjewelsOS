@@ -1,14 +1,18 @@
 /**
- * CRM V2 reads (migration 0532). Owner decision 2026-12-10: CRM V2 is new
+ * CRM V2 (migrations 0532–0534). Owner decision 2026-12-10: CRM V2 is new
  * screens over the one customer master, so these read the same customer data
  * as the Client database, as the signed-in person, and need `crm.view` and
- * `crm.version_two`. Nothing here writes; walk-ins use the existing walk-in
- * register (crmWorkspace.ts).
+ * `crm.version_two`. The writes (follow-ups, remarks, marketing consent) are
+ * audited server functions; walk-ins use the existing walk-in register
+ * (crmWorkspace.ts).
  */
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import type { CustomerTimelineEntry, CustomerTimelineFilter } from "./api";
+import type {
+  MarketingConsentChannel, MarketingConsentDecision, MarketingConsentMethod, MarketingConsentPurpose, MarketingConsentStatus,
+} from "@jewelos/core";
 
 /** One customer holding a searched number. */
 export type CrmV2PhoneMatch = Readonly<{
@@ -95,7 +99,7 @@ export async function loadCrmV2Client360(clientCode: string): Promise<CrmV2Clien
   return data as unknown as CrmV2Client360 | CrmV2Merged;
 }
 
-export function isCrmV2Merged(value: CrmV2Client360 | CrmV2Merged): value is CrmV2Merged {
+export function isCrmV2Merged<T extends object>(value: T | CrmV2Merged): value is CrmV2Merged {
   return "merged_into" in value && typeof value.merged_into === "string";
 }
 
@@ -203,4 +207,57 @@ export async function addCrmV2Remark(clientCode: string, body: string, important
 export async function withdrawCrmV2Remark(id: string, reason?: string | null): Promise<void> {
   const { error } = await db().rpc("crm_v2_withdraw_remark", { p_remark_id: id, p_reason: reason ?? null });
   if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 (migration 0534): marketing consent.
+// ---------------------------------------------------------------------------
+
+export type CrmV2ConsentStatusRow = Readonly<{
+  channel: MarketingConsentChannel; purpose: MarketingConsentPurpose; status: MarketingConsentStatus;
+  /** False on the do not contact list, whatever was recorded. */
+  allowed: boolean;
+  since: string | null; method: MarketingConsentMethod | null; recorded_by: string | null;
+}>;
+
+export type CrmV2ConsentHistoryRow = Readonly<{
+  id: string; channel: MarketingConsentChannel; purpose: MarketingConsentPurpose; status: MarketingConsentDecision;
+  method: MarketingConsentMethod; effective_at: string; recorded_at: string; note: string | null;
+  recorded_by: string | null; branch: string | null; batch_id: string;
+}>;
+
+export type CrmV2Consent = Readonly<{
+  do_not_contact: boolean;
+  statuses: readonly CrmV2ConsentStatusRow[];
+  history_total: number;
+  history: readonly CrmV2ConsentHistoryRow[];
+}>;
+
+export async function loadCrmV2Consent(clientCode: string): Promise<CrmV2Consent | CrmV2Merged> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_consent", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0534.
+  return data as unknown as CrmV2Consent | CrmV2Merged;
+}
+
+export type CrmV2ConsentDecision = Readonly<{
+  clientCode: string;
+  channels: readonly MarketingConsentChannel[];
+  purposes: readonly MarketingConsentPurpose[];
+  status: MarketingConsentDecision;
+  method: MarketingConsentMethod;
+  /** The instant the customer told us; null means now. */
+  effectiveAt?: string | null;
+  note?: string | null;
+}>;
+
+/** Records one decision for every channel and purpose chosen; answers the customer's consent afterwards. */
+export async function recordCrmV2Consent(decision: CrmV2ConsentDecision): Promise<CrmV2Consent> {
+  const { data, error } = await db().rpc("crm_v2_record_consent", {
+    p_client_code: decision.clientCode, p_channels: [...decision.channels], p_purposes: [...decision.purposes],
+    p_status: decision.status, p_method: decision.method, p_effective_at: decision.effectiveAt ?? null, p_note: decision.note ?? null,
+  });
+  if (error) throw error;
+  // Shape fixed by migration 0534 (the write answers crm_v2_consent for an unmerged customer).
+  return data as unknown as CrmV2Consent;
 }

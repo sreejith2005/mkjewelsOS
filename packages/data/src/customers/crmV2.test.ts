@@ -48,3 +48,17 @@ it("reads a tab and the family, and sends the writes with their arguments", asyn
   mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "no" } });
   await expect(withdrawCrmV2Remark("r1")).rejects.toMatchObject({ code: "42501" });
 });
+
+it("reads consent and records a decision with every argument", async () => {
+  const { loadCrmV2Consent, recordCrmV2Consent } = await import("./crmV2");
+  mocks.rpc.mockResolvedValue({ data: { do_not_contact: false, statuses: [], history_total: 0, history: [] }, error: null });
+  expect(isCrmV2Merged(await loadCrmV2Consent("MKC-1"))).toBe(false);
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_consent", { p_client_code: "MKC-1" });
+  await recordCrmV2Consent({ clientCode: "MKC-1", channels: ["whatsapp", "sms"], purposes: ["offers"], status: "opted_out", method: "phone_call", note: "Asked to stop" });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v2_record_consent", {
+    p_client_code: "MKC-1", p_channels: ["whatsapp", "sms"], p_purposes: ["offers"], p_status: "opted_out", p_method: "phone_call",
+    p_effective_at: null, p_note: "Asked to stop",
+  });
+  mocks.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "Choose at least one channel" } });
+  await expect(recordCrmV2Consent({ clientCode: "MKC-1", channels: [], purposes: ["offers"], status: "opted_in", method: "in_person" })).rejects.toMatchObject({ code: "22023" });
+});
