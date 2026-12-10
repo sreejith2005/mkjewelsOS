@@ -439,7 +439,7 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
       {savedScheduleFor ? <div className="mb-4"><Notice>{`${savedScheduleFor.length} of ${doers.length} schedules are saved. Press Create again to save the rest; saved schedules are not created twice.`}</Notice></div> : null}
 
       {presetPerson && doers.length === 1 && doers[0] === presetPerson.id ? <p className="mb-3 rounded-lg border border-task-border bg-task-muted px-3 py-2 text-sm text-task-text" data-testid="preset-assignee-notice">Assigning to <span className="font-semibold">{presetPerson.employee_name}</span>. Check the details, then press Assign.</p> : null}
-      {canUseVoice && !submission ? <VoiceTaskCapture initialTranscript={initialVoice?.transcript ?? null} onInterpreted={applyVoiceDraft} /> : null}
+      {canUseVoice && !submission ? <VoiceTaskCapture initialNotice={initialVoice?.notice ?? null} initialTranscript={initialVoice?.transcript ?? null} onInterpreted={applyVoiceDraft} /> : null}
 
       {gapAlertOpen ? <div className="mb-4 rounded-xl border border-danger/40 bg-danger/10 p-4" data-testid="voice-gap-alert" role="alertdialog" aria-labelledby="voice-gap-alert-title">
         <div className="flex items-start gap-3">

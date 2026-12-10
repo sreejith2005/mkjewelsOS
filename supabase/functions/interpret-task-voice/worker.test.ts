@@ -322,3 +322,54 @@ Deno.test("interpretVoiceTask accepts a normally paced instruction", async () =>
 Deno.test("assertVoiceUpload accepts a 60 second 16 kHz WAV", () => {
   assertVoiceUpload(upload({ bytes: new Uint8Array(44 + 16_000 * 2 * 60), contentType: "audio/wav", filename: "voice-note.wav" }));
 });
+
+// Free first (owner, 2026-12-10): credits only for complex notes.
+const neverPaid = {
+  transcribe: () => Promise.reject(new Error("speech-to-text must not run for browser text")),
+  extract: () => Promise.reject(new Error("the AI reader must not run for a simple note")),
+};
+const aiHints = { title: "Weigh, tag and report the chains", description: "", assignee_hint: "Reshma", department_hint: null, date_expression: "tomorrow", time_expression: "5pm", priority: "high", task_type: "checklist", checklist_items: ["Weigh", "Tag", "Report"] };
+const STEPS = "First weigh the chains, then tag them, after that report the totals to Reshma tomorrow at 5 pm";
+
+Deno.test("free first: a simple note from browser text is read without any paid call", async () => {
+  const interpretation = await interpretVoiceTask(neverPaid, { text: "  Ask Reshma to call back the Kochi walk-in by tomorrow 5 pm  " }, () => Promise.resolve(resolution), extraction, { preferFree: true });
+  assertEquals(interpretation.reader, "free");
+  assertEquals(interpretation.notice, null);
+  assertEquals(interpretation.transcript, "Ask Reshma to call back the Kochi walk-in by tomorrow 5 pm");
+  assertEquals(interpretation.draft.title, "Call back the Kochi walk-in");
+  assertEquals(interpretation.draft.assigneeId, "reshma");
+  assertEquals(interpretation.draft.plannedDatetime, "2026-09-17T11:30:00.000Z");
+});
+
+Deno.test("free first: a complex note goes to the AI reader", async () => {
+  const interpretation = await interpretVoiceTask({ ...neverPaid, extract: () => Promise.resolve(aiHints) }, { text: STEPS }, () => Promise.resolve(resolution), extraction, { preferFree: true });
+  assertEquals(interpretation.reader, "ai");
+  assertEquals(interpretation.draft.title, "Weigh, tag and report the chains");
+});
+
+Deno.test("free first: with no OpenAI credit a complex note is still read, with a notice", async () => {
+  const interpretation = await interpretVoiceTask({
+    ...neverPaid,
+    extract: () => Promise.reject(new VoiceInterpretationError(502, "The OpenAI account has no credit left, so voice cannot be used.", "openai_no_credit")),
+  }, { text: STEPS }, () => Promise.resolve(resolution), extraction, { preferFree: true });
+  assertEquals(interpretation.reader, "free");
+  assertEquals(interpretation.notice, "Read without AI (the OpenAI account has no credit left). Check the task before assigning it.");
+  assertEquals(interpretation.draft.assigneeId, "reshma");
+});
+
+Deno.test("free first: with no OpenAI key at all, text still becomes a task", async () => {
+  const interpretation = await interpretVoiceTask({ ...neverPaid, extract: null }, { text: STEPS }, () => Promise.resolve(resolution), extraction, { preferFree: true });
+  assertEquals(interpretation.reader, "free");
+});
+
+Deno.test("free first: a failure that is not the provider's is not hidden", async () => {
+  await assertRejects(() => interpretVoiceTask({ ...neverPaid, extract: () => Promise.reject(new Error("bug")) }, { text: STEPS }, () => Promise.resolve(resolution), extraction, { preferFree: true }), Error, "bug");
+});
+
+Deno.test("free first: empty or wordless browser text is refused before anything runs", async () => {
+  let resolved = false;
+  const error = await assertRejects(() => interpretVoiceTask(neverPaid, { text: " ... " }, () => { resolved = true; return Promise.resolve(resolution); }, extraction, { preferFree: true }), VoiceInterpretationError);
+  assertEquals([error.status, resolved], [422, false]);
+  const long = await assertRejects(() => interpretVoiceTask(neverPaid, { text: "a ".repeat(1_100) }, () => Promise.resolve(resolution), extraction, { preferFree: true }), VoiceInterpretationError);
+  assertEquals(long.status, 413);
+});

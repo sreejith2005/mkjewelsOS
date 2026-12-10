@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { interpretTaskVoiceNote } = vi.hoisted(() => ({ interpretTaskVoiceNote: vi.fn() }));
-vi.mock("./voiceApi", () => ({ interpretTaskVoiceNote }));
+const { interpretTaskVoiceNote, interpretTaskVoiceText } = vi.hoisted(() => ({ interpretTaskVoiceNote: vi.fn(), interpretTaskVoiceText: vi.fn() }));
+vi.mock("./voiceApi", () => ({ interpretTaskVoiceNote, interpretTaskVoiceText }));
 
 const { VoiceTaskCapture } = await import("./VoiceTaskCapture");
 
@@ -57,13 +57,72 @@ afterEach(() => {
   getUserMedia.mockClear();
   stopTrack.mockClear();
   interpretTaskVoiceNote.mockReset();
+  interpretTaskVoiceText.mockReset();
 });
+
+/** The browser's Web Speech API: hears `words` (or fails with `error`) and reports them when stopped. */
+function installSpeech(words: string, error?: string) {
+  class FakeRecognition {
+    static instances: FakeRecognition[] = [];
+    lang = ""; continuous = false; interimResults = true; maxAlternatives = 0;
+    onresult: ((event: unknown) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    onend: (() => void) | null = null;
+    constructor() { FakeRecognition.instances.push(this); }
+    start() { if (error) queueMicrotask(() => { this.onerror?.({ error }); this.onend?.(); }); }
+    stop() {
+      queueMicrotask(() => {
+        if (!error) this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: words } }] });
+        this.onend?.();
+      });
+    }
+    abort() { this.onend?.(); }
+  }
+  vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
+  return FakeRecognition;
+}
 
 async function record(milliseconds: number) {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Record a task instruction" })); });
   await act(async () => { vi.advanceTimersByTime(milliseconds); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop recording" })); });
 }
+
+describe("VoiceTaskCapture, free first", () => {
+  it("sends the browser's own words and never uploads the recording", async () => {
+    installAudioContext(0.1);
+    const Recognition = installSpeech("Count the display stock by tomorrow 5 pm");
+    interpretTaskVoiceText.mockResolvedValue({ transcript: "Count the display stock by tomorrow 5 pm", draft: {}, gaps: [], reader: "free", notice: null });
+    const onInterpreted = vi.fn();
+    render(<VoiceTaskCapture onInterpreted={onInterpreted} />);
+    await record(2_000);
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(Recognition.instances[0]?.lang).toBe("en-IN");
+    expect(interpretTaskVoiceText).toHaveBeenCalledWith("Count the display stock by tomorrow 5 pm");
+    expect(interpretTaskVoiceNote).not.toHaveBeenCalled();
+    expect(onInterpreted).toHaveBeenCalledTimes(1);
+  });
+
+  it("uploads the recording when the browser cannot turn speech into text", async () => {
+    installAudioContext(0.1);
+    installSpeech("", "network");
+    render(<VoiceTaskCapture onInterpreted={vi.fn()} />);
+    await record(2_000);
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(interpretTaskVoiceText).not.toHaveBeenCalled();
+    expect(interpretTaskVoiceNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows why a complex note was read without AI", async () => {
+    installAudioContext(0.1);
+    installSpeech("First weigh the chains then tag them");
+    interpretTaskVoiceText.mockResolvedValue({ transcript: "First weigh the chains then tag them", draft: {}, gaps: [], reader: "free", notice: "Read without AI (the OpenAI account has no credit left). Check the task before assigning it." });
+    render(<VoiceTaskCapture onInterpreted={vi.fn()} />);
+    await record(2_000);
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(screen.getByText(/Read without AI \(the OpenAI account has no credit left\)/)).toBeTruthy();
+  });
+});
 
 describe("VoiceTaskCapture", () => {
   it("opens one microphone however many times the mic is tapped while it starts", async () => {

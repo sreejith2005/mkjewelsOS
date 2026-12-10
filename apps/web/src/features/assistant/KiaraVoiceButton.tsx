@@ -18,6 +18,8 @@ export function useKiaraVoice(onTranscript: (text: string) => void): VoiceRecord
       failed: "Voice input is unavailable right now. Please type your question.",
     },
     upload: (recording, filename) => transcribeKiaraVoice({ body: recording, name: filename, size: recording.size, type: recording.type }),
+    // Free first: the browser's own words go straight into the box; no paid speech-to-text.
+    liveText: { send: (text) => Promise.resolve({ text, durationSeconds: null, language: null }) },
     onResult: (transcript) => onTranscript(transcript.text),
   });
 }

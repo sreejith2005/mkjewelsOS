@@ -8,6 +8,7 @@ import {
   interpretVoiceTask,
   type VoiceAudioUpload,
   type VoiceExtractionContext,
+  type VoiceSource,
 } from "./worker.ts";
 import { transcribeVoice, transcriptionModel } from "../_shared/voice/transcribe.ts";
 import { OpenAiRequestError, requestOpenAi } from "../_shared/voice/openai.ts";
@@ -77,7 +78,6 @@ Deno.serve(async (request: Request) => {
   const openAiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) return response(500, { error: NOT_CONFIGURED_SERVER, reason: "server_not_configured" });
   if (!token) return response(401, { error: "Your session has ended. Sign in again and retry.", reason: "signed_out" });
-  if (!openAiKey) return response(503, { error: NOT_CONFIGURED_OPENAI, reason: "openai_key_missing" });
 
   const actorClient = createClient(supabaseUrl, anonKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
   const { data: userData, error: userError } = await actorClient.auth.getUser(token);
@@ -113,14 +113,24 @@ Deno.serve(async (request: Request) => {
 
   try {
     const form = await request.formData();
+    // Words the browser already transcribed (free), or a recording for OpenAI speech-to-text.
+    const spoken = form.get("text");
     const audio = form.get("audio");
-    if (!(audio instanceof File)) return response(400, { error: "A recording is required" });
-    if (audio.size > VOICE_NOTE_MAX_BYTES) return response(413, { error: "Keep the recording under 60 seconds" });
-    const upload: VoiceAudioUpload = {
-      bytes: new Uint8Array(await audio.arrayBuffer()),
-      contentType: audio.type,
-      filename: audio.name || "voice-note.webm",
-    };
+    let source: VoiceSource;
+    if (typeof spoken === "string") {
+      source = { text: spoken };
+    } else {
+      if (!(audio instanceof File)) return response(400, { error: "A recording is required" });
+      if (audio.size > VOICE_NOTE_MAX_BYTES) return response(413, { error: "Keep the recording under 60 seconds" });
+      // Speech-to-text of a recording is the one step that always needs OpenAI.
+      if (!openAiKey) return response(503, { error: NOT_CONFIGURED_OPENAI, reason: "openai_key_missing" });
+      const upload: VoiceAudioUpload = {
+        bytes: new Uint8Array(await audio.arrayBuffer()),
+        contentType: audio.type,
+        filename: audio.name || "voice-note.webm",
+      };
+      source = upload;
+    }
 
     // The single reference instant: every relative deadline in this note
     // ("tomorrow", "next Monday") is resolved against it, never the model's.
@@ -195,7 +205,7 @@ Deno.serve(async (request: Request) => {
 
     const interpretation = await interpretVoiceTask({
       transcribe: async (input) => transcribeVoice(input, {
-        apiKey: openAiKey,
+        apiKey: openAiKey ?? "",
         model: transcriptionModel(Deno.env.get("OPENAI_TRANSCRIBE_MODEL")),
         // Without a language the model auto-detects, and a quiet or noisy clip
         // comes back as invented text in an unrelated language. English is the
@@ -205,7 +215,7 @@ Deno.serve(async (request: Request) => {
         prompt: buildTranscriptionPrompt(extraction),
         logEvent: "voice_transcribed",
       }),
-      extract: async (transcript, context) => {
+      extract: !openAiKey ? null : async (transcript, context) => {
         const extractModel = Deno.env.get("OPENAI_EXTRACT_MODEL")?.trim() || "gpt-4o-mini";
         const payload = await callOpenAi("chat/completions", openAiKey, extractModel, {
           method: "POST",
@@ -228,7 +238,7 @@ Deno.serve(async (request: Request) => {
           throw new VoiceInterpretationError(502, "The voice note could not be interpreted");
         }
       },
-    }, upload, loadResolution, extraction);
+    }, source, loadResolution, extraction, { preferFree: true });
 
     // Audit the interpretation without the transcript: a voice note can carry
     // incidental personal content, and no task has been written yet.
@@ -238,7 +248,7 @@ Deno.serve(async (request: Request) => {
       action: "task_voice_interpreted",
       module: "tasks",
       record_id: null,
-      new_value: { audio_bytes: upload.bytes.byteLength, gaps: interpretation.gaps, resolved_assignee: interpretation.draft.assigneeId !== null, deadline_status: interpretation.draft.deadline.status },
+      new_value: { source: "text" in source ? "browser_text" : "audio", reader: interpretation.reader, audio_bytes: "text" in source ? 0 : source.bytes.byteLength, gaps: interpretation.gaps, resolved_assignee: interpretation.draft.assigneeId !== null, deadline_status: interpretation.draft.deadline.status },
     });
 
     return response(200, { ...interpretation });

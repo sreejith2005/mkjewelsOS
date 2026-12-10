@@ -6,6 +6,10 @@ export type VoiceTaskInterpretation = Readonly<{
   transcript: string;
   draft: VoiceTaskDraft;
   gaps: readonly VoiceDraftGap[];
+  /** "free": read without AI; "ai": read by the AI model (complex notes only). */
+  reader?: "free" | "ai";
+  /** Why a complex note was read without AI, when it was. */
+  notice?: string | null;
 }>;
 
 /** React Native FormData streams this local file through its URI multipart part. */
@@ -44,10 +48,13 @@ function asInterpretation(value: unknown): VoiceTaskInterpretation {
   if (typeof record.transcript !== "string" || typeof record.draft !== "object" || record.draft === null) {
     throw new Error("The voice note could not be interpreted.");
   }
+  const extra = value as { reader?: unknown; notice?: unknown };
   return {
     transcript: record.transcript,
     draft: record.draft as VoiceTaskDraft,
     gaps: Array.isArray(record.gaps) ? record.gaps as VoiceDraftGap[] : [],
+    reader: extra.reader === "ai" ? "ai" : "free",
+    notice: typeof extra.notice === "string" && extra.notice.trim() ? extra.notice : null,
   };
 }
 
@@ -65,6 +72,19 @@ export async function interpretTaskVoiceNote(file: UploadSource | NativeVoiceRec
     const audio = bytes instanceof Blob ? bytes : new Blob([bytes], { type: file.type });
     body.append("audio", audio, file.name);
   }
+  const { data, error } = await db().functions.invoke("interpret-task-voice", { method: "POST", body });
+  if (error) throw await interpretationFailure(error, "Unable to interpret the voice note.");
+  return asInterpretation(data);
+}
+
+/**
+ * Free first: words the browser already turned into text (Web Speech API) are
+ * read on the server without paid speech-to-text, and without AI unless the
+ * note is complex. Returns the same draft as a recording would.
+ */
+export async function interpretTaskVoiceText(text: string): Promise<VoiceTaskInterpretation> {
+  const body = new FormData();
+  body.append("text", text);
   const { data, error } = await db().functions.invoke("interpret-task-voice", { method: "POST", body });
   if (error) throw await interpretationFailure(error, "Unable to interpret the voice note.");
   return asInterpretation(data);

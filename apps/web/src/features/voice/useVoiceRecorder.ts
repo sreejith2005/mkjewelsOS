@@ -105,6 +105,98 @@ function startLevelMeter(context: AudioContext, stream: MediaStream, onLevel: (l
   };
 }
 
+/** The parts of the browser's Web Speech API used here (Chrome, Edge, Safari). */
+type SpeechRecognitionResultLike = Readonly<{ isFinal: boolean; 0?: Readonly<{ transcript: string }> }>;
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+};
+type SpeechRecognitionClass = new () => SpeechRecognitionLike;
+
+function speechRecognitionClass(): SpeechRecognitionClass | null {
+  if (typeof window === "undefined") return null;
+  // Not in TypeScript's DOM types: the constructor is read off window by name.
+  const scope = window as Window & { SpeechRecognition?: SpeechRecognitionClass; webkitSpeechRecognition?: SpeechRecognitionClass };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+}
+
+/** Errors that mean this browser will not turn speech into text, so the recording is sent instead. */
+const SPEECH_UNAVAILABLE = new Set(["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported", "bad-grammar"]);
+const SPEECH_FINISH_MILLISECONDS = 1_500;
+
+type LiveSpeech = Readonly<{
+  text: () => string;
+  failed: () => boolean;
+  pause: () => void;
+  resume: () => void;
+  /** Stops listening and waits (briefly) for the last words. */
+  finish: () => Promise<void>;
+  abort: () => void;
+}>;
+
+/**
+ * Free speech-to-text in the browser, alongside the recording. Chrome stops
+ * listening after a pause in speech, so it is restarted until the speaker
+ * presses stop. Any failure marks it failed and the recording is used.
+ */
+function startLiveSpeech(Recognition: SpeechRecognitionClass, lang: string): LiveSpeech | null {
+  let recognition: SpeechRecognitionLike;
+  try {
+    recognition = new Recognition();
+  } catch {
+    return null;
+  }
+  const finals: string[] = [];
+  let wanted = true;
+  let running = false;
+  let failed = false;
+  let ended: (() => void) | null = null;
+  const begin = () => {
+    try { recognition.start(); running = true; } catch { failed = true; }
+  };
+  recognition.lang = lang;
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onresult = (event) => {
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const result = event.results[index];
+      const words = result?.isFinal ? result[0]?.transcript.trim() : "";
+      if (words) finals.push(words);
+    }
+  };
+  recognition.onerror = (event) => { if (event.error && SPEECH_UNAVAILABLE.has(event.error)) failed = true; };
+  recognition.onend = () => {
+    running = false;
+    if (wanted && !failed) { begin(); return; }
+    ended?.();
+  };
+  begin();
+  if (failed) return null;
+  return {
+    text: () => finals.join(" ").replace(/\s+/g, " ").trim(),
+    failed: () => failed,
+    pause: () => { wanted = false; if (running) recognition.stop(); },
+    resume: () => { wanted = true; if (!running && !failed) begin(); },
+    finish: () => new Promise<void>((resolve) => {
+      wanted = false;
+      if (!running) { resolve(); return; }
+      const timer = window.setTimeout(resolve, SPEECH_FINISH_MILLISECONDS);
+      ended = () => { window.clearTimeout(timer); resolve(); };
+      try { recognition.stop(); } catch { resolve(); }
+    }),
+    abort: () => { wanted = false; try { recognition.abort(); } catch { /* already stopped */ } },
+  };
+}
+
 export type UseVoiceRecorderOptions<T> = Readonly<{
   /** The file name stem: "voice-note" gives voice-note.wav / .webm / .mp4. */
   filenameStem: string;
@@ -120,6 +212,13 @@ export type UseVoiceRecorderOptions<T> = Readonly<{
    * it is no longer connected the browser default is used instead.
    */
   deviceId?: string | null | undefined;
+  /**
+   * Free first (owner, 2026-12-10): where the browser can turn speech into
+   * text itself (Chrome, Edge, Safari), the words are sent with `send` and
+   * the recording is not uploaded, so no paid speech-to-text is used. Where
+   * it cannot (Android app, Firefox) or it heard nothing, `upload` is used.
+   */
+  liveText?: Readonly<{ send: (text: string) => Promise<T>; lang?: string }> | undefined;
 }>;
 
 export type VoiceRecorder = Readonly<{
@@ -144,6 +243,7 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
   const stateRef = useRef<VoiceRecorderState>("idle");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const meterRef = useRef<LevelMeter | null>(null);
+  const liveRef = useRef<LiveSpeech | null>(null);
   const stopTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const discardRef = useRef(false);
@@ -164,6 +264,8 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     meterRef.current = null;
     recorderRef.current?.stream.getTracks().forEach((track) => track.stop());
     recorderRef.current = null;
+    liveRef.current?.abort();
+    liveRef.current = null;
   }, []);
 
   // A recorder left running would keep the microphone open after the caller
@@ -229,36 +331,50 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     recorder.addEventListener("dataavailable", (event) => { if (event.data.size > 0) chunks.push(event.data); });
     recorder.addEventListener("stop", () => {
       const verdict = meterRef.current?.verdict() ?? "unknown";
+      // Kept out of releaseRecorder, which would throw the heard words away.
+      const live = liveRef.current;
+      liveRef.current = null;
       releaseRecorder();
       if (mountedRef.current) setLevel(0);
-      if (!mountedRef.current) return;
+      const dropLive = () => live?.abort();
+      if (!mountedRef.current) { dropLive(); return; }
       if (discardRef.current) {
+        dropLive();
         discardRef.current = false;
         moveTo("idle");
         return;
       }
       const recording = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
       if (recording.size === 0) {
+        dropLive();
         moveTo("idle");
         setError(NOTHING_RECORDED_MESSAGE);
         return;
       }
       if (Date.now() - startedAt < VOICE_NOTE_MIN_MILLISECONDS) {
+        dropLive();
         moveTo("idle");
         setError(optionsRef.current.messages.tooShort);
         return;
       }
       if (verdict === "silent") {
+        dropLive();
         moveTo("idle");
         setError(DEAD_MIC_MESSAGE);
         return;
       }
       moveTo("processing");
       const { filenameStem } = optionsRef.current;
-      toTranscriptionWav(recording)
+      const uploadRecording = () => toTranscriptionWav(recording)
         .then((wav) => wav
           ? optionsRef.current.upload(wav, `${filenameStem}.wav`)
-          : optionsRef.current.upload(recording, `${filenameStem}.${recording.type.includes("mp4") ? "mp4" : "webm"}`))
+          : optionsRef.current.upload(recording, `${filenameStem}.${recording.type.includes("mp4") ? "mp4" : "webm"}`));
+      // The browser's own words when it heard any (free); otherwise the recording.
+      (live ? live.finish().then(() => live.failed() ? "" : live.text()) : Promise.resolve(""))
+        .then((spoken) => {
+          const send = optionsRef.current.liveText?.send;
+          return spoken && send ? send(spoken) : uploadRecording();
+        })
         .then((result) => {
           if (!mountedRef.current) return;
           optionsRef.current.onResult(result);
@@ -279,6 +395,8 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     }));
     meterRef.current = meterContext ? startLevelMeter(meterContext, stream, (next) => { if (mountedRef.current) setLevel(next); }) : null;
     recorder.start();
+    const Recognition = optionsRef.current.liveText ? speechRecognitionClass() : null;
+    liveRef.current = Recognition ? startLiveSpeech(Recognition, optionsRef.current.liveText?.lang ?? "en-IN") : null;
     moveTo("recording");
     setSecondsLeft(VOICE_NOTE_MAX_SECONDS);
     let remaining = VOICE_NOTE_MAX_SECONDS;
@@ -299,6 +417,7 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     const recorder = recorderRef.current;
     if (recorder?.state !== "recording" || typeof recorder.pause !== "function") return;
     recorder.pause();
+    liveRef.current?.pause();
     moveTo("paused");
   }, [moveTo]);
 
@@ -306,6 +425,7 @@ export function useVoiceRecorder<T>(options: UseVoiceRecorderOptions<T>): VoiceR
     const recorder = recorderRef.current;
     if (recorder?.state !== "paused") return;
     recorder.resume();
+    liveRef.current?.resume();
     moveTo("recording");
   }, [moveTo]);
 

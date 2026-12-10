@@ -252,6 +252,11 @@ corrected by a reviewed forward migration, not by changing history.
    OpenAI credit, rate limit, model not allowed, OpenAI outage, unreachable),
    and the function log line `openai_failed` records the step, status and
    OpenAI's error code (never its free text). Ask Kiara voice shares this.
+   Free first (2026-12-10): in Chrome, Edge and Safari the browser turns speech
+   into text itself and sends only the words, which simple notes turn into a
+   task without any OpenAI call; OpenAI is used only for complex notes and for
+   recordings from browsers without speech recognition (Android app, Firefox).
+   Without the key, or with no OpenAI credit, browser text still works.
    The function keeps the default `verify_jwt`; do not add it to the
    `verify_jwt = false` list in `supabase/config.toml`.
 7. Vercel must retain HTTPS, the confirmed production environment, SPA
