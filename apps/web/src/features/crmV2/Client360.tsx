@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
-import { CRM_V2_PATH, crmV2ClientPath, crmWalkinRegisterPath, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
+import { CalendarClock, CalendarPlus, ClipboardList, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
+import { CRM_V2_PATH, crmV2ClientPath, crmWalkinRegisterPath, hasPermission } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -13,6 +13,7 @@ import { Client360Timeline } from "./Client360Timeline";
 import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from "./Client360Tabs";
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
+import { MainDatabaseNote } from "./MainDatabaseNote";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -78,7 +79,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
           </div>
         </main>
         <Related consent={<ConsentCard clientCode={code} onHistory={() => setOpen("consent_history")} onRecord={() => setOpen("consent")} round={round} />}
-          data={data} navigate={navigate} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
+          data={data} onTimeline={() => setTab("timeline")} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
       </div>
       {open === "follow_up" ? <FollowUpDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "remark" ? <RemarkDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
@@ -124,10 +125,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
         ) : null}
         <Button onClick={onFollowUp} type="button" variant="secondary"><CalendarPlus aria-hidden className="h-4 w-4" />Create follow-up</Button>
         <Button onClick={onRemark} type="button" variant="secondary"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
-        <Button onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="ghost">
-          <Database aria-hidden className="h-4 w-4" />Open in Client database
-        </Button>
       </div>
+      <MainDatabaseNote clientCode={client.client_code} navigate={navigate} />
     </aside>
   );
 }
@@ -173,8 +172,9 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
   );
 }
 
-function Related({ data, navigate, remarks, consent }: { data: CrmV2Client360; navigate: (to: string) => void; remarks: ReactNode; consent: ReactNode }) {
-  const open = (code: string) => navigate(customerInteractionPath(code));
+function Related({ data, onTimeline, remarks, consent }: { data: CrmV2Client360; onTimeline: () => void; remarks: ReactNode; consent: ReactNode }) {
+  // A CRM V2 visit has no page of its own (migration 0535): the card opens the Timeline, which holds it.
+  const open = (_code: string) => onTimeline();
   return (
     <aside aria-label="Related information" className="min-w-0 space-y-4">
       {remarks}

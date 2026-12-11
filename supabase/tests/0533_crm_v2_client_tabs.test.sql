@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(34);
+-- Since 0535 the CRM section works in the CRM V2 store: the test's customers are made there too.
+select set_config('customer.book', 'v2', true);
 
 create temp table fx(label text primary key, id uuid);
 do $$

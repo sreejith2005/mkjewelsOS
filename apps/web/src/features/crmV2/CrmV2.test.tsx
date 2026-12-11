@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
-  consent: vi.fn(), recordConsent: vi.fn(),
+  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -19,7 +19,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
-  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches,
 }));
 vi.mock("@/features/crm/api", () => ({ loadCrmWorkspace: mocks.workspace }));
 
@@ -99,6 +99,7 @@ beforeEach(() => {
   mocks.workspace.mockResolvedValue({ today: "2026-12-10", home_branch_id: null, not_bought_from: "2026-09-01", register_branches: [], branches: [], staff: [{ id: "u2", name: "Neha Jaiswal", branch_id: null, role: "crm", department: null }], walkin_form: { purpose: "walkin", configured: false } });
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
+  mocks.mainMatches.mockResolvedValue([]);
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
 });
@@ -153,6 +154,26 @@ describe("Add client entry", () => {
     fireEvent.change(within(dialog).getByLabelText("Customer name"), { target: { value: "Nisha Rao" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Start walk-in entry" }));
     expect(navigate).toHaveBeenCalledWith("/crm/walk-in?phone=9820059999&name=Nisha+Rao");
+  });
+
+  it("notes, read-only, when the number is also in the main client database", async () => {
+    mocks.find.mockResolvedValue({ phone: "919820059999", valid: true, matches: [] });
+    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Nisha R", franchise: "Mumbai" }]);
+    const dialog = await search("9820059999");
+    const note = await within(dialog).findByTestId("crm-v2-main-note");
+    expect(mocks.mainMatches).toHaveBeenCalledWith({ phone: "919820059999", clientCode: null });
+    expect(note.textContent).toContain("Also in the main client database");
+    expect(note.textContent).toContain("Nisha R · Mumbai");
+    expect(within(dialog).getByText("No matching customer found.")).toBeTruthy();
+    fireEvent.click(within(note).getByRole("button", { name: "MKC-104455" }));
+    expect(navigate).toHaveBeenCalledWith("/crm/master/c/MKC-104455");
+  });
+
+  it("says nothing about the main database when the number is not there", async () => {
+    mocks.find.mockResolvedValue({ phone: "919820059999", valid: true, matches: [] });
+    const dialog = await search("9820059999");
+    await waitFor(() => expect(mocks.mainMatches).toHaveBeenCalled());
+    expect(within(dialog).queryByTestId("crm-v2-main-note")).toBeNull();
   });
 
   it("asks for a full number before searching", async () => {
@@ -238,6 +259,22 @@ describe("Client 360 phase 2", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
     await screen.findByRole("heading", { name: "Asha Mehta" });
   }
+
+  it("shows the main-database note instead of a link into the Client database", async () => {
+    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Asha M", franchise: null }]);
+    await open360();
+    expect(await screen.findByTestId("crm-v2-main-note")).toBeTruthy();
+    expect(mocks.mainMatches).toHaveBeenCalledWith({ phone: null, clientCode: "MKC-000123" });
+    expect(screen.queryByRole("button", { name: /Open in Client database/ })).toBeNull();
+  });
+
+  it("opens the Timeline from the recent visit card, not a Client database page", async () => {
+    await open360();
+    const card = screen.getByText("Recent visit").closest("section")!;
+    fireEvent.click(within(card).getByRole("button", { name: /Liked bangles/ }));
+    await waitFor(() => expect(mocks.timeline).toHaveBeenCalled());
+    expect(navigate).not.toHaveBeenCalledWith(expect.stringMatching(/^\/crm\/master\/i\//));
+  });
 
   it("keeps purchases and orders apart and marks visits that bought", async () => {
     await open360();

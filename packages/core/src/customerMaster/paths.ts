@@ -86,6 +86,27 @@ export function crmV2ClientPath(clientCode: string): string {
   return `${CRM_V2_PATH}/clients/${encodeURIComponent(clientCode)}`;
 }
 
+/**
+ * Since migration 0535 the CRM section keeps its customers in CRM V2's own store (MKV- codes); the main client
+ * database keeps MKC-. The Client database cannot see a CRM V2 customer, so the CRM screens link one through these.
+ */
+export function isCrmV2ClientCode(clientCode: string | null | undefined): boolean {
+  return /^MKV-\d+$/.test((clientCode ?? "").trim().toUpperCase());
+}
+
+/** A customer's page from the CRM section: Client 360 for a CRM V2 customer, the Client database otherwise. */
+export function crmCustomerPath(clientCode: string): string {
+  return isCrmV2ClientCode(clientCode) ? crmV2ClientPath(clientCode.trim().toUpperCase()) : customerProfilePath(clientCode);
+}
+
+/**
+ * A visit's page from the CRM section. A CRM V2 customer's visits are read on their Client 360 (its Timeline);
+ * the Client database's visit page is only for main-database visits.
+ */
+export function crmInteractionPath(interactionCode: string, clientCode: string | null | undefined): string {
+  return clientCode && isCrmV2ClientCode(clientCode) ? crmCustomerPath(clientCode) : customerInteractionPath(interactionCode);
+}
+
 /** The walk-in register form, filled in with a number and a name. */
 export function crmWalkinRegisterPath(prefill: Readonly<{ phone?: string | null; name?: string | null }> = {}): string {
   const params = new URLSearchParams();

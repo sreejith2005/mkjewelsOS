@@ -7,6 +7,7 @@ import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { Drawer, ErrorPanel, Pill } from "@/features/customers/crmUi";
 import { formatDate } from "@/features/customers/format";
+import { MainDatabaseNote } from "./MainDatabaseNote";
 import { formatPhone } from "@/features/crm/CrmShared";
 
 /**
@@ -43,7 +44,7 @@ export function AddClientEntry({ onClose, navigate }: { onClose: () => void; nav
   const matches = result?.matches ?? [];
 
   return (
-    <Drawer description="Search the customer database by mobile number" onClose={onClose} title="Add client entry" width="lg">
+    <Drawer description="Search CRM V2 customers by mobile number" onClose={onClose} title="Add client entry" width="lg">
       <form className="flex items-end gap-2" onSubmit={(event) => void search(event)}>
         <label className="min-w-0 flex-1">
           <span className="label">Mobile number</span>
@@ -68,6 +69,8 @@ export function AddClientEntry({ onClose, navigate }: { onClose: () => void; nav
           ))}
         </section>
       ) : null}
+
+      {result?.valid ? <div className="mt-3"><MainDatabaseNote navigate={go} phone={result.phone} /></div> : null}
 
       {result?.valid && !matches.length ? (
         <section aria-label="No customer found" className="mt-4 rounded-xl border border-task-border bg-task-muted p-4">

@@ -11,6 +11,7 @@ took on it, and the plan for the phases still to come.
 | Separate zero-data CRM V2 database, merged later, or one master? | **One customer master.** CRM V2 is new screens over the `customer` schema. No second database, no copy, no later migration between two masters. |
 | Delivery | One PR per phase, built continuously; the owner merges when ready. |
 | Who sees it first | Super Admin, and people a Super Admin grants the permission `crm.version_two` ("Use CRM V2"). |
+| **Own store (2026-12-11, replaces the first row for CRM V2)** | The main client database is not clean yet, so customers captured in the app are kept apart and merged later: the CRM section (walk-in form, referrals, gift entries, future CRM forms) and every Forms Library / task / FMS form with a customer phone question go to CRM V2. CRM V2 shows only these, with a read-only note when a number is also in the main database. App walk-ins already in the main database move to V2 in a separate migration. |
 
 The brief's zero-data and historical-migration sections (§3 stages 1–6, §6,
 §24) therefore do not apply as written: there is one set of customers. The
@@ -107,6 +108,38 @@ and the lazy section in `CrmWorkspacePage`.
 - Rules and labels shared in `packages/core/src/customerMaster/consent.ts`
   (kept in step with the migration's check lists by a test). Client 360:
   **Marketing consent** card, **Record consent** and **History** drawers.
+
+## CRM V2's own store (migration 0535)
+
+- One set of `customer` tables, two stores. Each customer-owned table
+  (clients, phones, names, identifiers, field values, answers, interactions,
+  products, follow-ups, appointments, identity review, remarks, consent) is
+  `customer.<table>_all` with `book` (`main` / `v2`); `customer.<table>` is a
+  view of the current store, `customer.current_book()` = the setting
+  `customer.book`, `main` unless set (read once per query). Existing functions,
+  imports, exports, reviews and reports see and write only the main database
+  and cannot insert into V2 (check option); their pgTAP results are unchanged.
+- A customer-owned row takes its customer's store (trigger
+  `take_client_book`). A number is unique per franchise **and store**; V2 codes
+  start `MKV-`. Undo history keeps the usual table names; the address queue is
+  main-only.
+- Every public `crm_*` function runs with `customer.book = 'v2'`, so the walk-in
+  form, referrals, gifts, the queue's client cards and the CRM V2 screens use the
+  same helpers on V2.
+- Forms: a trigger on `form_submissions` finds the customer phone and name
+  questions with the form screen's rule (`clientAutofill.ts`), finds or creates
+  the V2 customer and records the form as a visit (`app_form`, or `app_fms` for
+  FMS), in the same transaction; failures go to `customer.v2_capture_log` and
+  never block the form. The walk-in form records its own visit
+  (`customer.capture = 'off'`).
+- Dashboard, Not bought, Purchase shifted: walk-in visits from V2 since
+  `customer.store_switch.v2_from` (the migration's time) plus the main
+  database before it.
+- `crm_v2_main_matches(phone | code)`: main-database customers with the number
+  (code, name, franchise), for the note. Client 360's "Open in Client database"
+  is replaced by it; CRM V2 visits have no page of their own (Timeline).
+- Later merge: rows move by changing `book` plus the usual identity merge (0526);
+  nothing is copied between databases.
 
 ## Next phases (one PR each)
 

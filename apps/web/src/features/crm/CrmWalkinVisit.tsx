@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import {
-  CRM_QUEUE_PATH, customerInteractionPath, customerProfilePath, type FormTemplateDefinition,
+  CRM_QUEUE_PATH, crmInteractionPath, crmCustomerPath, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { formCompletionProgress, resolveFormOptions } from "@jewelos/core";
 import { crmLinkedQuestions } from "@jewelos/core/crmForms";
@@ -156,9 +156,9 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
   if (result) {
     return (
       <Panel title="Visit recorded">
-        <p className="text-sm text-task-text">{entry.client_name} is saved{result.client_code ? <> as <AppLink href={customerProfilePath(result.client_code)} navigate={navigate}>{result.client_code}</AppLink></> : null}.</p>
+        <p className="text-sm text-task-text">{entry.client_name} is saved{result.client_code ? <> as <AppLink href={crmCustomerPath(result.client_code)} navigate={navigate}>{result.client_code}</AppLink></> : null}.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {result.interaction_code ? <Button className="min-h-10" onClick={() => navigate(customerInteractionPath(result.interaction_code!))} variant="secondary">Open the visit</Button> : null}
+          {result.interaction_code ? <Button className="min-h-10" onClick={() => navigate(crmInteractionPath(result.interaction_code!, result.client_code))} variant="secondary">Open the visit</Button> : null}
           <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}>Back to walk-ins</Button>
           <Button className="min-h-10" onClick={onCompleted} variant="ghost">Done</Button>
         </div>
@@ -174,7 +174,7 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {entry.is_existing_client && entry.client_code ? <Pill tone="muted">Known client</Pill> : <Pill tone="gold">New client</Pill>}
           <Pill tone="neutral">{entry.assigned_name ? `CRM ${entry.assigned_name}` : "Unassigned"}</Pill>
-          {entry.origin_interaction_code ? <Pill tone="muted">Shifted from <AppLink className="ml-1" href={customerInteractionPath(entry.origin_interaction_code)} navigate={navigate}>{entry.origin_interaction_code}</AppLink></Pill> : null}
+          {entry.origin_interaction_code ? <Pill tone="muted">Shifted from <AppLink className="ml-1" href={crmInteractionPath(entry.origin_interaction_code, entry.client_code)} navigate={navigate}>{entry.origin_interaction_code}</AppLink></Pill> : null}
         </div>
         <div aria-label="Draft" className="rounded-lg border border-task-border bg-task-bg px-3 py-2" role="status">
           <p aria-live="polite" className="flex flex-wrap gap-x-2 text-xs font-semibold uppercase tracking-wide text-task-text-muted">
@@ -203,8 +203,8 @@ function Completed({ entry, navigate }: { entry: CrmWalkinEntryDetail; navigate:
     <Panel title="Visit completed">
       <p className="text-sm text-task-text">Completed {entry.completed_at ? formatDateTime(entry.completed_at) : ""}{entry.assigned_name ? ` by ${entry.assigned_name}` : ""}.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {entry.client_code ? <Button className="min-h-10" onClick={() => navigate(customerProfilePath(entry.client_code!))} variant="secondary">Client profile</Button> : null}
-        {entry.interaction_code ? <Button className="min-h-10" onClick={() => navigate(customerInteractionPath(entry.interaction_code!))} variant="secondary">The visit</Button> : null}
+        {entry.client_code ? <Button className="min-h-10" onClick={() => navigate(crmCustomerPath(entry.client_code!))} variant="secondary">Client profile</Button> : null}
+        {entry.interaction_code ? <Button className="min-h-10" onClick={() => navigate(crmInteractionPath(entry.interaction_code!, entry.client_code))} variant="secondary">The visit</Button> : null}
         <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}><ArrowLeft aria-hidden className="h-4 w-4" />Walk-ins</Button>
       </div>
     </Panel>

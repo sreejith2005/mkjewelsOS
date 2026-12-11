@@ -1,7 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { customerInteractionPath, customerProfilePath } from "@jewelos/core";
+import { crmInteractionPath, crmCustomerPath } from "@jewelos/core";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
@@ -101,12 +101,12 @@ export function VisitRows({ rows, navigate, extra, empty }: {
       {rows.map((row) => (
         <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" key={`${row.interaction_code}-${row.client_code}`}>
           <span className="min-w-0">
-            <AppLink href={customerProfilePath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
+            <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
             <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
             <span className="block truncate text-xs text-task-text-muted">{row.client_code}{row.phone ? ` · ${formatPhone(row.phone)}` : ""}</span>
           </span>
           <span className="text-task-text-muted lg:text-task-text">
-            <AppLink className="font-normal" href={customerInteractionPath(row.interaction_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
+            <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
           </span>
           <span className="truncate text-task-text-muted">{row.branch}</span>
           <span className="truncate text-task-text-muted">CRM {row.crm} · {row.salesperson}</span>

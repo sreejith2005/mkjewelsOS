@@ -2,7 +2,7 @@ import { VerificationBadge } from "@/features/customers/CustomerVerificationPane
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import {
-  CRM_WALKIN_PATH, crmPurchaseShiftedPath, customerInteractionPath, customerProfilePath, hasPermission,
+  CRM_WALKIN_PATH, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -56,12 +56,12 @@ export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: strin
             {data.rows.map((row) => (
               <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_auto] lg:items-center lg:gap-3" key={row.interaction_id}>
                 <span className="min-w-0">
-                  <AppLink href={customerProfilePath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
+                  <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
                   <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
                   <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span>
                 </span>
                 <span className="min-w-0 text-task-text-muted">
-                  <AppLink className="font-normal" href={customerInteractionPath(row.interaction_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
+                  <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
                   <span className="block truncate text-xs">{row.source_branch} → <span className="font-semibold text-task-text">{row.destination_branch}</span></span>
                 </span>
                 <span className="min-w-0 truncate text-task-text-muted" title={row.requirement ?? undefined}>{row.requirement || row.wanted}</span>

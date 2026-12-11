@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  customerProfilePath,
+  crmCustomerPath,
 } from "@jewelos/core";
 import { REFERRAL_MAX_ROWS, referralRowProblems, type ReferralRowDraft } from "@jewelos/core/crmWorkspace";
 import { Button, Notice } from "@/components/ui";
@@ -123,11 +123,11 @@ function ReferralForm({ info, navigate }: { info: CrmWorkspaceInfo; navigate: (t
       <Button className="min-h-11 w-full" disabled={busy} type="submit">{busy ? "Saving…" : "Save referrals"}</Button>
       {result ? (
         <Panel title="Saved">
-          <p className="mb-2 text-sm text-task-text">{result.added} added, {result.skipped} skipped{result.giver_code ? <> · giver <AppLink href={customerProfilePath(result.giver_code)} navigate={navigate}>{result.giver_code}</AppLink></> : null}.</p>
+          <p className="mb-2 text-sm text-task-text">{result.added} added, {result.skipped} skipped{result.giver_code ? <> · giver <AppLink href={crmCustomerPath(result.giver_code)} navigate={navigate}>{result.giver_code}</AppLink></> : null}.</p>
           <ul className="divide-y divide-task-border text-sm">
             {result.rows.map((row, index) => (
               <li className="flex flex-wrap items-center justify-between gap-2 py-1.5" key={`${row.phone}-${index}`}>
-                <span>{row.client_code ? <AppLink href={customerProfilePath(row.client_code)} navigate={navigate}>{row.name || row.client_code}</AppLink> : row.name} · {formatPhone(row.phone)}</span>
+                <span>{row.client_code ? <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.name || row.client_code}</AppLink> : row.name} · {formatPhone(row.phone)}</span>
                 <Pill tone={row.result === "added" ? "success" : "warning"}>{RESULT_LABEL[row.result]}</Pill>
               </li>
             ))}
@@ -153,10 +153,10 @@ function ReferralList({ navigate }: { navigate: (to: string) => void }) {
             {read.data.rows.map((row) => (
               <li className="grid gap-1 py-2 text-sm sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_auto] sm:items-center sm:gap-3" key={row.id}>
                 <span className="min-w-0">
-                  <AppLink href={customerProfilePath(row.referral_code)} navigate={navigate}>{row.referral_name}</AppLink>
+                  <AppLink href={crmCustomerPath(row.referral_code)} navigate={navigate}>{row.referral_name}</AppLink>
                   <span className="block truncate text-xs text-task-text-muted">{formatPhone(row.phone)} · {formatDateTime(row.created_at)}</span>
                 </span>
-                <span className="min-w-0 truncate text-task-text-muted">From <AppLink className="font-normal" href={customerProfilePath(row.giver_code)} navigate={navigate}>{row.giver_name || row.giver_code}</AppLink>{row.branch ? ` · ${row.branch}` : ""}</span>
+                <span className="min-w-0 truncate text-task-text-muted">From <AppLink className="font-normal" href={crmCustomerPath(row.giver_code)} navigate={navigate}>{row.giver_name || row.giver_code}</AppLink>{row.branch ? ` · ${row.branch}` : ""}</span>
                 <span>{row.bought ? <Pill tone="success">Bought</Pill> : <Pill tone="muted">Not yet</Pill>}</span>
               </li>
             ))}

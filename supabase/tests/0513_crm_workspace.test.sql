@@ -4,6 +4,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(80);
+-- Since 0535 the CRM section works in the CRM V2 store: the test's customers are made there too.
+select set_config('customer.book', 'v2', true);
 
 create temp table fx(label text primary key, id uuid);
 create temp table res(label text primary key, v jsonb);
@@ -165,8 +167,8 @@ select throws_ok($$ select crm_walkin_submit((pg_temp.r('r1') #>> '{entry,id}'):
                  'an answer set made on another form version is refused');
 select pg_temp.save('s1', crm_walkin_submit((pg_temp.r('r1') #>> '{entry,id}')::uuid, pg_temp.fx('form'),
   '{"client_name":"Riya Mehta","mobile":"9820051001","visit_status":"yes","city":"Pune","other_store":"","seen":["rings","chains"]}', gen_random_uuid()));
-select ok(pg_temp.r('s1') ->> 'result' = 'completed' and pg_temp.r('s1') ->> 'client_code' like 'MKC-%' and pg_temp.r('s1') ->> 'interaction_code' like 'MKI-%',
-          'submitting the form records the visit and creates the customer');
+select ok(pg_temp.r('s1') ->> 'result' = 'completed' and pg_temp.r('s1') ->> 'client_code' like 'MKV-%' and pg_temp.r('s1') ->> 'interaction_code' like 'MKI-%',
+          'submitting the form records the visit and creates the customer (in CRM V2 since 0535: an MKV- code)');
 select ok(exists (select 1 from customer.interactions i where i.interaction_code = pg_temp.r('s1') ->> 'interaction_code' and i.channel = 'walk_in'
                     and i.source = 'crm_walkin' and i.outcome = 'YES' and i.purpose = 'purchase' and i.branch_id = pg_temp.fx('bandra')
                     and i.recorded_by_user_id = pg_temp.fx('crm1_profile')),

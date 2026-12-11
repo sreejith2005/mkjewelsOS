@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { customerInteractionPath } from "@jewelos/core";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
 import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
 import { Button } from "@/components/ui";
@@ -50,7 +49,7 @@ type Loaded = Readonly<{ scope: string; page: CrmV2TimelinePage; entries: CrmV2T
  * server, a page at a time. Contacts whose sheet gave no date come last, as
  * on the Client database Timeline.
  */
-export function Client360Timeline({ clientCode, branches, navigate }: { clientCode: string; branches: readonly string[]; navigate: (to: string) => void }) {
+export function Client360Timeline({ clientCode, branches }: { clientCode: string; branches: readonly string[]; navigate?: (to: string) => void }) {
   const [period, setPeriod] = useState<TimelinePeriod>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [kind, setKind] = useState<CustomerTimelineFilter>("all");
@@ -170,7 +169,7 @@ export function Client360Timeline({ clientCode, branches, navigate }: { clientCo
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
                     {group.entries.map((entry) => (
                       <TimelineEntry entry={entry} expanded={expanded.has(entry.interaction_id)} key={entry.interaction_id}
-                        onOpen={(code) => navigate(customerInteractionPath(code))} onToggle={() => toggle(entry.interaction_id)} />
+                        onToggle={() => toggle(entry.interaction_id)} />
                     ))}
                   </ol>
                 </section>

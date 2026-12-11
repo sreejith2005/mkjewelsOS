@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarPlus, Check, ExternalLink, X } from "lucide-react";
-import { crmV2ClientPath, customerInteractionPath } from "@jewelos/core";
+import { CalendarPlus, Check, X } from "lucide-react";
+import { crmV2ClientPath } from "@jewelos/core";
 import {
   CRM_V2_TAB_PAGE_SIZE, closeCrmV2FollowUp, loadCrmV2Family, loadCrmV2Tab,
   type CrmV2ContactRow, type CrmV2ContactTab, type CrmV2EnquiryRow, type CrmV2Family, type CrmV2FollowUpRow, type CrmV2TabPage,
@@ -68,7 +68,7 @@ function TabFrame<T extends PagedTab>({ tab, title, empty, children }: {
   );
 }
 
-function ContactRows({ rows, navigate, kind }: { rows: readonly CrmV2ContactRow[]; navigate: (to: string) => void; kind: CrmV2ContactTab }) {
+function ContactRows({ rows, kind }: { rows: readonly CrmV2ContactRow[]; kind: CrmV2ContactTab }) {
   return (
     <ul className="divide-y divide-task-border rounded-xl border border-task-border">
       {rows.map((row) => {
@@ -88,9 +88,8 @@ function ContactRows({ rows, navigate, kind }: { rows: readonly CrmV2ContactRow[
               {products.length ? <p className="text-[13px] text-task-text-muted">{kind === "purchases" ? "Bought" : kind === "orders" ? "Ordered" : "Products"}: {products.join("; ")}</p> : null}
               {row.notes ? <p className="mt-1 line-clamp-2 text-[13px] text-task-text">{row.notes}</p> : null}
             </div>
-            <button className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => navigate(customerInteractionPath(row.interaction_code))} type="button">
-              <ExternalLink aria-hidden className="h-3.5 w-3.5" />{row.interaction_code}
-            </button>
+            {/* A CRM V2 visit has no page of its own (migration 0535): the code is for reference. */}
+            <span className="inline-flex min-h-8 items-center text-xs text-task-text-muted">{row.interaction_code}</span>
           </li>
         );
       })}
@@ -98,23 +97,23 @@ function ContactRows({ rows, navigate, kind }: { rows: readonly CrmV2ContactRow[
   );
 }
 
-export function ContactTab({ clientCode, tab, navigate }: { clientCode: string; tab: "visits" | "forms_fms"; navigate: (to: string) => void }) {
+export function ContactTab({ clientCode, tab }: { clientCode: string; tab: "visits" | "forms_fms"; navigate?: (to: string) => void }) {
   const state = usePagedTab(clientCode, tab);
   return (
     <TabFrame empty={tab === "visits" ? "No store or exhibition visit recorded." : "No contact came with a form or from an FMS process."} tab={state}>
-      {(rows) => <ContactRows kind={tab} navigate={navigate} rows={rows} />}
+      {(rows) => <ContactRows kind={tab} rows={rows} />}
     </TabFrame>
   );
 }
 
 /** Purchases and orders side by side: an order is not a completed purchase. */
-export function PurchasesTab({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
+export function PurchasesTab({ clientCode }: { clientCode: string; navigate?: (to: string) => void }) {
   const purchases = usePagedTab(clientCode, "purchases");
   const orders = usePagedTab(clientCode, "orders");
   return (
     <div className="space-y-6">
-      <TabFrame empty="No completed purchase recorded." tab={purchases} title="Purchases">{(rows) => <ContactRows kind="purchases" navigate={navigate} rows={rows} />}</TabFrame>
-      <TabFrame empty="No order placed." tab={orders} title="Orders placed">{(rows) => <ContactRows kind="orders" navigate={navigate} rows={rows} />}</TabFrame>
+      <TabFrame empty="No completed purchase recorded." tab={purchases} title="Purchases">{(rows) => <ContactRows kind="purchases" rows={rows} />}</TabFrame>
+      <TabFrame empty="No order placed." tab={orders} title="Orders placed">{(rows) => <ContactRows kind="orders" rows={rows} />}</TabFrame>
       <p className="text-xs text-task-text-muted">Orders are kept apart from purchases: an order counts as a purchase only when it is billed.</p>
     </div>
   );
