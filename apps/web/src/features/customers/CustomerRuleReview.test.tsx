@@ -3,10 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerRuleReviewItem, CustomerRuleReviewOverview, CustomerRuleReviewSide } from "@jewelos/core";
 
-const mocks = vi.hoisted(() => ({ overview: vi.fn(), items: vi.fn(), decide: vi.fn(), decideRule: vi.fn(), undo: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  overview: vi.fn(), items: vi.fn(), decide: vi.fn(), decideRule: vi.fn(), undo: vi.fn(),
+  ask: vi.fn(), mergeItems: vi.fn(), merge: vi.fn(), unmerge: vi.fn(),
+}));
 vi.mock("./api", () => ({
   loadCustomerRuleReview: mocks.overview, loadCustomerRuleItems: mocks.items, decideCustomerRuleItems: mocks.decide,
   decideCustomerRule: mocks.decideRule, undoCustomerRuleBatch: mocks.undo, loadCustomerListFilters: vi.fn().mockResolvedValue({}),
+  askCustomerDupAi: mocks.ask, loadCustomerRuleMergeItems: mocks.mergeItems, mergeCustomerRulePairs: mocks.merge, unmergeCustomerRulePairs: mocks.unmerge,
 }));
 
 import { CustomerRuleReview } from "./CustomerRuleReview";
@@ -83,4 +87,39 @@ it("decides one case with the keyboard", async () => {
   fireEvent.keyDown(list, { key: "j" });
   fireEvent.keyDown(list, { key: "r" });
   await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i2"], "reject", null));
+});
+
+it("asks the AI about ticked No-rule cases after a confirmation, and accepts its suggestion", async () => {
+  const n1: CustomerRuleReviewItem[] = [{ ...items[0]!, id: "n1", rule: "N1", proposal: null, ai: { suggestion: "family", confidence: "high", reason: "Same surname", at: "2026-12-11T06:00:00Z" } }];
+  mocks.items.mockResolvedValue({ total: 1, items: n1 });
+  mocks.ask.mockResolvedValue({ suggested: 1, asked: 1, leftToday: 998, stopped: null });
+  mocks.decide.mockResolvedValue({ done: 1, batch: "b5" });
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  const card = (await screen.findByText("No rule fits")).closest("li")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  expect(await screen.findByText("Same surname")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Tick every case on this page" }));
+  fireEvent.click(screen.getByRole("button", { name: /Ask AI \(1\)/ }));
+  expect(screen.getByText(/never numbers, codes or addresses/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ask AI" }));
+  await waitFor(() => expect(mocks.ask).toHaveBeenCalledWith(["n1"], expect.any(Function)));
+  fireEvent.click(await screen.findByRole("button", { name: /Accept AI \(1\)/ }));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["n1"], "accept_ai", null));
+});
+
+it("merges confirmed pairs after a confirmation and can undo a merge", async () => {
+  mocks.overview.mockResolvedValue({ ...overview, ready_to_merge: 1, merged: 1, ai: { used_today: 0, daily_limit: 1000 } });
+  mocks.mergeItems.mockImplementation(async (view: string) => view === "ready"
+    ? { total: 1, items: [{ id: "m1", rule: "S3", decided_via: "rule", evidence: null, a: side("MKC-7", "Kiran Shah"), b: side("MKC-8", "Kiran Shah") }] }
+    : { total: 1, items: [{ id: "m2", rule: "S3", merged_at: "2026-12-11T06:00:00Z", a: side("MKC-5", "Ravi Jain"), merged_code: "MKC-6", can_undo: true }] });
+  mocks.merge.mockResolvedValue(1);
+  mocks.unmerge.mockResolvedValue(1);
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Review and merge" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Merge$/ }));
+  fireEvent.click(within(screen.getByText(/into one customer each/).parentElement!).getByRole("button", { name: "Merge" }));
+  await waitFor(() => expect(mocks.merge).toHaveBeenCalledWith(["m1"], expect.any(Function)));
+  fireEvent.click(screen.getByRole("tab", { name: /Merged/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(mocks.unmerge).toHaveBeenCalledWith(["m2"]));
 });

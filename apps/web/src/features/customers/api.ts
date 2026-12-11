@@ -9,6 +9,7 @@ export {
   loadCustomerStdAiSuggestions, reviewCustomerStdAi, askCustomerStdAi, loadCustomerStdAiProgress, setCustomerStdAi, editCustomerStdAi, loadCustomerStdAiSuggestionIds,
   loadCustomerStdRulesOverview, setCustomerStdRulesAuto, loadCustomerNameReview, decideCustomerName,
   loadCustomerStdBoard, applyCustomerStdRuleFix, loadCustomerStdBoardKeys, applyCustomerStdRuleFixes,
+  askCustomerDupAi, loadCustomerRuleMergeItems, mergeCustomerRulePairs, unmergeCustomerRulePairs,
   loadCustomerRuleReview, loadCustomerRuleItems, decideCustomerRuleItems, decideCustomerRule, undoCustomerRuleBatch, type CustomerRuleAction,
   verifyCustomer, withdrawCustomerVerification, loadTrustedSources, previewTrustedSource, setTrustedSource, removeTrustedSource, loadVerificationOverview,
 } from "@jewelos/data/customers/api";
