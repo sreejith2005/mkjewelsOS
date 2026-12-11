@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
-  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(),
+  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -19,7 +19,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
-  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients,
 }));
 vi.mock("@/features/crm/api", () => ({ loadCrmWorkspace: mocks.workspace }));
 
@@ -100,6 +100,7 @@ beforeEach(() => {
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
   mocks.mainMatches.mockResolvedValue([]);
+  mocks.clients.mockResolvedValue({ total: 0, rows: [] });
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
 });
@@ -116,6 +117,53 @@ describe("CRM V2 access", () => {
     expect(screen.getByText("You cannot open this CRM section")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
     expect(within(screen.getByRole("navigation", { name: "CRM sections" })).queryByRole("link", { name: "CRM V2" })).toBeNull();
+  });
+});
+
+describe("CRM V2 customer list (migration 0539)", () => {
+  const rows = [
+    { client_code: "MKV-100021", name: "Asha Mehta", phone: "919820053911", first_source: "crm_walkin", franchise: "Mumbai", branch: "Bandra",
+      last_activity_at: "2026-12-10T07:00:00Z", activities: 1, added_at: "2026-12-08T07:00:00Z" },
+    { client_code: "MKV-100022", name: "Neel Shah", phone: "919820053912", first_source: "app_form", franchise: "Mumbai", branch: null,
+      last_activity_at: null, activities: 0, added_at: "2026-12-09T07:00:00Z" },
+  ];
+
+  it("lists only CRM V2's own customers and opens their Client 360", async () => {
+    mocks.clients.mockResolvedValue({ total: 2, rows });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    const list = await screen.findByTestId("crm-v2-client-list");
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    expect(within(list).getByText("CRM V2 customers")).toBeTruthy();
+    expect(list.textContent).toContain("(2)");
+    expect(list.textContent).toContain("The main client database is not shown here.");
+    expect(within(list).getAllByRole("listitem")[0]!.textContent).toContain("Walk-in form");
+    expect(within(list).getAllByRole("listitem")[1]!.textContent).toContain("Form");
+    fireEvent.click(within(list).getByRole("button", { name: /Asha Mehta/ }));
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
+  });
+
+  it("does not link to the Client database (the main database)", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    await screen.findByTestId("crm-v2-client-list");
+    const more = screen.getByRole("heading", { name: "Other CRM work" }).closest("section")!;
+    expect(within(more).queryByRole("link", { name: /Client database/ })).toBeNull();
+    expect(screen.queryByText(/reads the same customer database/)).toBeNull();
+  });
+
+  it("says how customers arrive when there are none yet", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    expect(await screen.findByText("No CRM V2 customers yet.")).toBeTruthy();
+  });
+
+  it("searches after typing pauses, and notes a number found only in the main database", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    await screen.findByTestId("crm-v2-client-list");
+    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Nisha R", franchise: null }]);
+    fireEvent.change(screen.getByLabelText("Search CRM V2 customers"), { target: { value: "98200 59999" } });
+    await waitFor(() => expect(mocks.clients).toHaveBeenLastCalledWith({ search: "98200 59999", limit: 50 }), { timeout: 2000 });
+    expect(await screen.findByText(/No CRM V2 customer matches/)).toBeTruthy();
+    expect(await screen.findByTestId("crm-v2-main-note")).toBeTruthy();
+    expect(mocks.mainMatches).toHaveBeenCalledWith({ phone: "9820059999", clientCode: null });
   });
 });
 

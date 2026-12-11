@@ -124,6 +124,8 @@ export type CustomerMasterFunctions = {
   crm_v2_withdraw_remark: { Args: { p_remark_id: string; p_reason?: string | null }; Returns: undefined };
   // CRM V2's own store (migration 0535): main-database customers with a number, for the read-only note.
   crm_v2_main_matches: { Args: { p_phone?: string | null; p_client_code?: string | null }; Returns: Json };
+  // CRM V2 customer list (migration 0539): only CRM V2's own customers.
+  crm_v2_clients: { Args: { p_search?: string | null; p_limit?: number; p_offset?: number }; Returns: Json };
   // CRM V2 phase 3 (migration 0534): marketing consent.
   crm_v2_consent: { Args: { p_client_code: string; p_history_limit?: number }; Returns: Json };
   crm_v2_record_consent: {

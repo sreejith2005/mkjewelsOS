@@ -275,3 +275,23 @@ export async function loadCrmV2MainMatches(query: Readonly<{ phone?: string | nu
   // Shape fixed by migration 0535.
   return (data ?? []) as unknown as readonly CrmV2MainMatch[];
 }
+
+// ---------------------------------------------------------------------------
+// CRM V2 customer list (migration 0539): only CRM V2's own customers.
+// ---------------------------------------------------------------------------
+
+export type CrmV2ClientRow = Readonly<{
+  client_code: string; name: string | null; phone: string | null; first_source: string | null;
+  franchise: string | null; branch: string | null; last_activity_at: string | null; activities: number; added_at: string;
+}>;
+export type CrmV2ClientList = Readonly<{ total: number; rows: readonly CrmV2ClientRow[] }>;
+
+/** CRM V2's own customers, newest activity first; `search` matches a name, part of a number, or a Client ID. */
+export async function loadCrmV2Clients(query: Readonly<{ search?: string | null; limit?: number; offset?: number }> = {}): Promise<CrmV2ClientList> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_clients", {
+    p_search: query.search?.trim() || null, p_limit: query.limit ?? 50, p_offset: query.offset ?? 0,
+  }));
+  if (error) throw error;
+  // Shape fixed by migration 0539.
+  return (data ?? { total: 0, rows: [] }) as unknown as CrmV2ClientList;
+}
