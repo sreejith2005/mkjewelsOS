@@ -79,6 +79,23 @@ users, tasks, FMS, forms and the customer master database.
   kept (other names, other phones). The same name with a different phone is a
   different client. This replaces the 2026-10-06 phone + name rule.
   `MKC-`/`MKF-`/`MKREF-` identifiers and search are kept.
+- **CRM V2 has its own customer store (owner decision 2026-12-11, migration
+  0535).** The main client database (~128k sheet records) is not clean yet, so
+  customers captured in the app go to CRM V2 instead and are merged in later:
+  the CRM section (walk-in form, referrals, gift entries, future CRM forms) and
+  every Forms Library / task / FMS form with a customer phone question. One set
+  of `customer` tables, two stores: each customer-owned table is
+  `customer.<table>_all` with `book` ('main' | 'v2'), and `customer.<table>`
+  is a view of the current store (`customer.current_book()`, setting
+  `customer.book`, default 'main'). Existing code therefore sees only the main
+  database; the public `crm_*` functions run with `customer.book = 'v2'`.
+  CRM V2 screens show only V2 (MKV- codes), with a read-only note when a number
+  is also in the main database (`crm_v2_main_matches`). Dashboard, Not bought
+  and Purchase shifted read V2 from `customer.store_switch` and the main
+  database before it. New migrations alter `customer.<table>_all` (a view
+  cannot be altered or carry row triggers) and recreate the view when adding a
+  column. Links from CRM screens go through `crmCustomerPath` /
+  `crmInteractionPath` in `@jewelos/core`.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`

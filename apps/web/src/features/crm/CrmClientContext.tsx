@@ -1,7 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import type { ReactNode } from "react";
 import { ChevronDown, ExternalLink, Sparkles } from "lucide-react";
-import { customerInteractionPath, customerProfilePath, customerTags, daysAgoLabel } from "@jewelos/core";
+import { crmInteractionPath, crmCustomerPath, customerTags, daysAgoLabel } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -74,7 +74,7 @@ function ContextBody({ context, clientCode }: { context: ClientContext; clientCo
       <div className="flex flex-wrap items-center gap-2">
         <VerificationBadge status={page.verification?.status} />
         {customerTags(text(page, "segment"), tags).slice(0, 4).map((tag) => <Pill key={tag.key} tone={tag.tone === "danger" ? "danger" : tag.tone === "client" ? "success" : tag.tone.startsWith("tier") || tag.tone === "gold" ? "gold" : "muted"}>{tag.label}</Pill>)}
-        <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline" href={customerProfilePath(clientCode)} rel="noreferrer" target="_blank">
+        <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline" href={crmCustomerPath(clientCode)} rel="noreferrer" target="_blank">
           {clientCode}<ExternalLink aria-hidden className="h-3 w-3" />
         </a>
       </div>
@@ -100,7 +100,7 @@ function ContextBody({ context, clientCode }: { context: ClientContext; clientCo
               <li className="rounded-lg bg-task-muted px-3 py-2" key={entry.interaction_id}>
                 <p className="flex flex-wrap items-baseline justify-between gap-x-2">
                   <span className="font-semibold text-task-text">{channelLabel(entry.channel)}</span>
-                  <a className="text-xs text-task-text-muted hover:underline" href={customerInteractionPath(entry.interaction_code)} rel="noreferrer" target="_blank" title={formatDate(entry.occurred_at)}>
+                  <a className="text-xs text-task-text-muted hover:underline" href={crmInteractionPath(entry.interaction_code, clientCode)} rel="noreferrer" target="_blank" title={formatDate(entry.occurred_at)}>
                     {daysAgoLabel(entry.occurred_at) ?? formatDate(entry.occurred_at)}
                   </a>
                 </p>

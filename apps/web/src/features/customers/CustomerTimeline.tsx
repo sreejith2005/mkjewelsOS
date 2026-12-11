@@ -68,7 +68,8 @@ function titleOf(entry: CustomerTimelineEntry, tier: CustomerActivityTier): stri
  * contact opens under it, and the interaction's own page holds the rest.
  */
 export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }: {
-  entry: CustomerTimelineEntry; onOpen: (code: string) => void; expanded?: boolean; onToggle?: () => void;
+  // Without onOpen the code is shown as text: a CRM V2 customer's visits have no page of their own (migration 0535).
+  entry: CustomerTimelineEntry; onOpen?: ((code: string) => void) | undefined; expanded?: boolean; onToggle?: () => void;
 }) {
   const [own, setOwn] = useState(false);
   const expanded = controlled ?? own;
@@ -117,9 +118,11 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }:
               <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} />{expanded ? "Less" : "More"}
             </button>
           ) : null}
-          <button aria-label={`Open interaction ${entry.interaction_code}`} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => onOpen(entry.interaction_code)} type="button">
-            <ExternalLink aria-hidden className="h-3.5 w-3.5" />{entry.interaction_code}
-          </button>
+          {onOpen ? (
+            <button aria-label={`Open interaction ${entry.interaction_code}`} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => onOpen(entry.interaction_code)} type="button">
+              <ExternalLink aria-hidden className="h-3.5 w-3.5" />{entry.interaction_code}
+            </button>
+          ) : <span className="inline-flex min-h-8 items-center text-xs text-task-text-muted">{entry.interaction_code}</span>}
         </div>
         {expanded ? (
           <div className="mb-1 space-y-1 border-t border-task-border/70 pt-1.5 text-[13px]" id={detailsId}>

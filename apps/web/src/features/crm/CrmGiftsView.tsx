@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
-  customerProfilePath,
+  crmCustomerPath,
 } from "@jewelos/core";
 import { GIFT_MAX_COUNT, validateGiftEntry } from "@jewelos/core/crmWorkspace";
 import { Button, Notice } from "@/components/ui";
@@ -93,7 +93,7 @@ function GiftForm({ info, navigate, onSaved }: { info: CrmWorkspaceInfo; navigat
       </label>
       {lookup ? (
         lookup.found && lookup.client_code
-          ? <p className="text-sm text-task-text-muted">Client <AppLink href={customerProfilePath(lookup.client_code)} navigate={navigate}>{lookup.client_code}</AppLink>{lookup.gift_entries ? ` · ${lookup.gift_entries} earlier gift entries` : ""}</p>
+          ? <p className="text-sm text-task-text-muted">Client <AppLink href={crmCustomerPath(lookup.client_code)} navigate={navigate}>{lookup.client_code}</AppLink>{lookup.gift_entries ? ` · ${lookup.gift_entries} earlier gift entries` : ""}</p>
           : <p className="text-sm text-task-text-muted">Not a client yet: the entry is saved and linked once the client is recorded.</p>
       ) : null}
       <label className="block"><span className="label">Client name</span><input className="field" maxLength={120} onChange={(event) => setName(event.target.value)} value={name} /></label>
@@ -147,7 +147,7 @@ function GiftList({ info, navigate, round }: { info: CrmWorkspaceInfo; navigate:
             {read.data.rows.map((row) => (
               <li className="grid gap-1 py-2 text-sm sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_auto] sm:items-center sm:gap-3" key={row.entry_code}>
                 <span className="min-w-0">
-                  {row.client_code ? <AppLink href={customerProfilePath(row.client_code)} navigate={navigate}>{row.client_name}</AppLink> : <span className="font-semibold">{row.client_name}</span>}
+                  {row.client_code ? <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name}</AppLink> : <span className="font-semibold">{row.client_name}</span>}
                   <span className="block truncate text-xs text-task-text-muted">{row.entry_code} · {formatPhone(row.phone)} · {formatDateTime(row.created_at)}</span>
                 </span>
                 <span className="min-w-0 text-task-text-muted">

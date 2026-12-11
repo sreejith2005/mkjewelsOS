@@ -3,7 +3,7 @@ import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
-  CRM_AVAILABILITY_PATH, CRM_WALKIN_PATH, crmWalkinVisitPath, customerProfilePath, hasPermission, type FormTemplateDefinition,
+  CRM_AVAILABILITY_PATH, CRM_WALKIN_PATH, crmWalkinVisitPath, crmCustomerPath, hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -169,7 +169,7 @@ function RegisterPanel({ info, search, navigate, onRegistered }: { info: CrmWork
             <p className="font-semibold text-task-text">Registered {done.client_name} · {formatPhone(done.phone)}</p>
             <p className="mt-0.5 text-task-text-muted">
               {done.assigned_name ? `Given to ${done.assigned_name}` : "Unassigned: a manager gives it to a CRM from the queue."}
-              {done.is_existing_client && done.client_code ? <> · Known client <AppLink href={customerProfilePath(done.client_code)} navigate={navigate}>{done.client_code}</AppLink></> : " · New client"}
+              {done.is_existing_client && done.client_code ? <> · Known client <AppLink href={crmCustomerPath(done.client_code)} navigate={navigate}>{done.client_code}</AppLink></> : " · New client"}
             </p>
             <Button className="mt-2 min-h-10" onClick={() => navigate(crmWalkinVisitPath(done.id))}>Open the visit form</Button>
           </div>

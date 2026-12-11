@@ -261,3 +261,17 @@ export async function recordCrmV2Consent(decision: CrmV2ConsentDecision): Promis
   // Shape fixed by migration 0534 (the write answers crm_v2_consent for an unmerged customer).
   return data as unknown as CrmV2Consent;
 }
+
+// ---------------------------------------------------------------------------
+// CRM V2's own store (migration 0535): the read-only note about the main database.
+// ---------------------------------------------------------------------------
+
+export type CrmV2MainMatch = Readonly<{ client_code: string; name: string | null; franchise: string | null }>;
+
+/** Main-database customers holding a number, or the numbers of a CRM V2 customer (by code). At most 10. */
+export async function loadCrmV2MainMatches(query: Readonly<{ phone?: string | null; clientCode?: string | null }>): Promise<readonly CrmV2MainMatch[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_main_matches", { p_phone: query.phone ?? null, p_client_code: query.clientCode ?? null }));
+  if (error) throw error;
+  // Shape fixed by migration 0535.
+  return (data ?? []) as unknown as readonly CrmV2MainMatch[];
+}

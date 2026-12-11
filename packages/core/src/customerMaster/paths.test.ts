@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CRM_OVERVIEW_PATH, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath, parseCrmWorkspacePath, parseCustomerMasterPath } from "./paths";
+import {
+  CRM_OVERVIEW_PATH, crmCustomerPath, crmInteractionPath, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath,
+  isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
+} from "./paths";
 
 describe("customer master links", () => {
   it("builds and reads a customer page address", () => {
@@ -65,5 +68,21 @@ describe("CRM V2 paths", () => {
     expect(parseCrmWorkspacePath("/crm/v2/clients")).toEqual({ section: "v2", view: "home" });
     expect(crmWalkinRegisterPath({ phone: "98200 53101", name: "Asha Mehta" })).toBe("/crm/walk-in?phone=98200+53101&name=Asha+Mehta");
     expect(crmWalkinRegisterPath()).toBe("/crm/walk-in");
+  });
+});
+
+describe("CRM links by store (migration 0535)", () => {
+  it("sends a CRM V2 customer (MKV-) to Client 360 and a main customer to the Client database", () => {
+    expect(isCrmV2ClientCode(" mkv-120400 ")).toBe(true);
+    expect(isCrmV2ClientCode("MKC-120400")).toBe(false);
+    expect(isCrmV2ClientCode(null)).toBe(false);
+    expect(crmCustomerPath("mkv-120400")).toBe("/crm/v2/clients/MKV-120400");
+    expect(crmCustomerPath("MKC-100234")).toBe("/crm/master/c/MKC-100234");
+  });
+
+  it("opens a CRM V2 customer's visit on their Client 360, a main visit on its own page", () => {
+    expect(crmInteractionPath("MKI-9", "MKV-120400")).toBe("/crm/v2/clients/MKV-120400");
+    expect(crmInteractionPath("MKI-9", "MKC-100234")).toBe("/crm/master/i/MKI-9");
+    expect(crmInteractionPath("MKI-9", null)).toBe("/crm/master/i/MKI-9");
   });
 });
