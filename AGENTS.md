@@ -88,7 +88,11 @@ users, tasks, FMS, forms and the customer master database.
   `customer.<table>_all` with `book` ('main' | 'v2'), and `customer.<table>`
   is a view of the current store (`customer.current_book()`, setting
   `customer.book`, default 'main'). Existing code therefore sees only the main
-  database; the public `crm_*` functions run with `customer.book = 'v2'`.
+  database. Each public `crm_*` entry function is a generated wrapper that
+  switches to V2 at run time (`set_config`) and calls the real body,
+  `public.<name>__v2`: change a CRM function by replacing its `__v2` body, and
+  never attach `customer.*` settings to functions (`ALTER FUNCTION ... SET`):
+  hosted Supabase refuses it (the 0535 apply failed on 2026-12-11 for this).
   CRM V2 screens show only V2 (MKV- codes), with a read-only note when a number
   is also in the main database (`crm_v2_main_matches`). Dashboard, Not bought
   and Purchase shifted read V2 from `customer.store_switch` and the main

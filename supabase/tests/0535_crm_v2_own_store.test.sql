@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(38);
+select plan(41);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -150,6 +150,15 @@ values (pg_temp.fid('tenant'), pg_temp.fid('mumbai'), pg_temp.fid('main_asha'), 
         pg_temp.fid('bandra'), customer.crm_v2_from() - interval '3 days');
 select ok(public.crm_referrals('{}'::jsonb)::text like '%' || (select client_code from customer.clients_all where id = pg_temp.fid('main_asha')) || '%',
   'CRM history rows from before the switch keep their main-database customer''s code');
+
+-- Every public crm_* entry runs in V2: it is a wrapper that switches the store (0535 section 7).
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^crm_'
+            and p.proname !~ '__v2$' and p.proname <> 'crm_v2_main_matches' -- reads the main database on purpose, for the note
+            and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            and p.prosrc !~ 'set_config\(''customer.book'', ''v2'''), 0, 'every CRM entry function switches to the V2 store');
+select ok(not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '__v2$'
+            and has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'the wrapped bodies cannot be called directly');
+select ok(not exists (select 1 from pg_proc p where p.proconfig::text ~ 'customer\.'), 'no function carries a customer setting (hosted Postgres refuses it)');
 
 select * from finish();
 rollback;

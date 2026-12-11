@@ -123,9 +123,14 @@ and the lazy section in `CrmWorkspacePage`.
   `take_client_book`). A number is unique per franchise **and store**; V2 codes
   start `MKV-`. Undo history keeps the usual table names; the address queue is
   main-only.
-- Every public `crm_*` function runs with `customer.book = 'v2'`, so the walk-in
-  form, referrals, gifts, the queue's client cards and the CRM V2 screens use the
-  same helpers on V2.
+- Every public `crm_*` entry function is a wrapper that switches the
+  transaction to V2 (`set_config`), calls the original (`public.<name>__v2`,
+  internal) and switches back, so the walk-in form, referrals, gifts, the
+  queue's client cards and the CRM V2 screens use the same helpers on V2.
+  Hosted Supabase does not allow `ALTER FUNCTION ... SET customer.book` (the
+  first apply failed on that), so no function carries the setting; a pgTAP
+  check keeps every entry wrapped. Change a CRM function by replacing its
+  `__v2` body.
 - Forms: a trigger on `form_submissions` finds the customer phone and name
   questions with the form screen's rule (`clientAutofill.ts`), finds or creates
   the V2 customer and records the form as a visit (`app_form`, or `app_fms` for

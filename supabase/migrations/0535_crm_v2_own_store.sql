@@ -677,20 +677,50 @@ AS $function$
 $function$;
 
 -- ---------------------------------------------------------------------------
--- 7. The CRM section works in the V2 store: every public crm_* function (walk-in
---    register, queue, form, referrals, gifts, dashboard and lists, CRM V2
---    screens) runs with customer.book = 'v2'. The walk-in form records its own
---    customer and visit, so the form capture of section 8 skips it.
+-- 7. The CRM section works in the V2 store. Hosted Postgres does not let a
+--    migration attach a custom setting to a function, so each public crm_*
+--    entry function (walk-in register, queue, form, referrals, gifts,
+--    dashboard and lists, CRM V2 screens) becomes a small wrapper: it switches
+--    the transaction to the V2 store (set_config), calls the original, now
+--    public.<name>__v2 (internal), and switches back. The walk-in form records
+--    its own customer and visit, so its wrapper also turns off the form capture
+--    of section 8 for its call. To change one of these functions later, replace
+--    public.<name>__v2; 0535's pgTAP test checks every entry is still wrapped.
 -- ---------------------------------------------------------------------------
 do $$
-declare f regprocedure;
+declare
+  r record; v_args text; v_body text; v_capture boolean; g record;
 begin
-  for f in select p.oid::regprocedure from pg_proc p
-            where p.pronamespace = 'public'::regnamespace and p.proname ~ '^crm_' order by 1 loop
-    execute format('alter function %s set customer.book = %L', f, 'v2');
+  for r in select p.oid, p.proname, pg_get_function_arguments(p.oid) as args, pg_get_function_identity_arguments(p.oid) as idargs,
+                  pg_get_function_result(p.oid) as res, p.pronargs, p.provolatile
+             from pg_proc p
+            where p.pronamespace = 'public'::regnamespace and p.proname ~ '^crm_'
+              and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            order by p.proname loop
+    if r.res not in ('jsonb', 'void') then raise exception '0535: unexpected result type % of %', r.res, r.proname; end if;
+    execute format('alter function public.%I(%s) rename to %I', r.proname, r.idargs, r.proname || '__v2');
+    v_args := (select coalesce(string_agg('$' || n, ', ' order by n), '') from generate_series(1, r.pronargs) n);
+    v_capture := r.proname = 'crm_walkin_submit';
+    v_body := 'declare v_book text := current_setting(''customer.book'', true); v_capture text := current_setting(''customer.capture'', true);'
+      || case when r.res = 'jsonb' then ' v_result jsonb;' else '' end || E'\nbegin\n'
+      || E'  perform set_config(''customer.book'', ''v2'', true);\n'
+      || case when v_capture then E'  perform set_config(''customer.capture'', ''off'', true);\n' else '' end
+      || case when r.res = 'jsonb' then format(E'  v_result := public.%I(%s);\n', r.proname || '__v2', v_args)
+              else format(E'  perform public.%I(%s);\n', r.proname || '__v2', v_args) end
+      || E'  perform set_config(''customer.book'', coalesce(v_book, ''''), true);\n'
+      || case when v_capture then E'  perform set_config(''customer.capture'', coalesce(v_capture, ''''), true);\n' else '' end
+      || case when r.res = 'jsonb' then E'  return v_result;\n' else '' end
+      || 'end';
+    execute format('create function public.%I(%s) returns %s language plpgsql %s security definer set search_path = '''' as %L',
+                   r.proname, r.args, r.res, case when r.provolatile = 'v' then 'volatile' else 'stable' end, v_body);
+    execute format('revoke all on function public.%I(%s) from public, anon', r.proname, r.idargs);
+    for g in select distinct a.grantee::regrole::text as grantee from pg_proc p, aclexplode(p.proacl) a
+              where p.oid = r.oid and a.privilege_type = 'EXECUTE' and a.grantee <> 0 and a.grantee <> p.proowner loop
+      execute format('grant execute on function public.%I(%s) to %s', r.proname, r.idargs, g.grantee);
+    end loop;
+    execute format('revoke all on function public.%I(%s) from public, anon, authenticated, service_role', r.proname || '__v2', r.idargs);
   end loop;
 end $$;
-alter function public.crm_walkin_submit(uuid, uuid, jsonb, uuid) set customer.capture = 'off';
 
 -- ---------------------------------------------------------------------------
 -- 8. Forms Library, task and FMS forms: a submission with a customer phone
@@ -763,8 +793,9 @@ alter table customer.v2_capture_log enable row level security;
 revoke all on customer.v2_capture_log from public, anon, authenticated;
 
 create function customer.v2_capture_form() returns trigger
-language plpgsql security definer set search_path = '' set customer.book = 'v2' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
+  v_book text := current_setting('customer.book', true);
   v_phone_key text; v_name_key text; v_phone text; v_name text;
   v_branch public.branches; v_template_name text; v_source text := 'app_form';
   v_fms_instance uuid; v_fms_stage text;
@@ -778,6 +809,7 @@ begin
   v_phone := customer.normalize_phone(new.data ->> v_phone_key);
   if v_phone is null then return null; end if;
 
+  perform set_config('customer.book', 'v2', true);
   begin
     select ff.field_key into v_name_key from public.form_fields ff
      where ff.form_template_id = new.form_template_id and customer.is_client_name_question(ff.field_type, ff.field_name, ff.field_key)
@@ -808,6 +840,7 @@ begin
     insert into customer.v2_capture_log (tenant_id, form_submission_id, form_template_id, result, error)
     values (new.tenant_id, new.id, new.form_template_id, 'failed', left(sqlerrm, 500));
   end;
+  perform set_config('customer.book', coalesce(v_book, ''), true);
   return null;
 end $$;
 revoke all on function customer.v2_capture_form() from public, anon, authenticated, service_role;
@@ -820,10 +853,12 @@ create trigger form_submissions_v2_capture after insert on public.form_submissio
 -- ---------------------------------------------------------------------------
 create function public.crm_v2_main_matches(p_phone text default null, p_client_code text default null)
 returns jsonb
-language plpgsql stable security definer set search_path = '' set customer.book = 'main' set statement_timeout = '5s' as $$
+language plpgsql stable security definer set search_path = '' set statement_timeout = '5s' as $$
 declare
   v_tenant uuid := public.crm_v2_assert_access();
   v_phones text[];
+  v_book text := current_setting('customer.book', true);
+  v_result jsonb;
 begin
   if nullif(btrim(coalesce(p_client_code, '')), '') is not null then
     select array_agg(distinct p.phone) into v_phones
@@ -834,7 +869,8 @@ begin
     v_phones := array_remove(array[customer.normalize_phone(p_phone)], null);
   end if;
   if v_phones is null or cardinality(v_phones) = 0 then return '[]'::jsonb; end if;
-  return coalesce((
+  perform set_config('customer.book', 'main', true);
+  v_result := coalesce((
     select jsonb_agg(jsonb_build_object('client_code', c.client_code, 'name', c.primary_name,
                                         'franchise', (select g.name from public.franchise_groups g where g.id = c.franchise_group_id))
                      order by c.client_code)
@@ -843,6 +879,8 @@ begin
              where p.tenant_id = v_tenant and p.phone = any (v_phones) and c.merged_into_client_id is null
                and customer.franchise_visible(c.franchise_group_id)
              limit 10) c), '[]'::jsonb);
+  perform set_config('customer.book', coalesce(v_book, ''), true);
+  return v_result;
 end $$;
 revoke all on function public.crm_v2_main_matches(text, text) from public, anon;
 grant execute on function public.crm_v2_main_matches(text, text) to authenticated;
