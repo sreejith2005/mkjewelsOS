@@ -27,3 +27,22 @@ S4; none of them merges or separates; approve or reject one, several, or all of 
 - Every action is a batch (`customer.review_batches`, audit log `customer_duplicate_rule_decided`)
   and `customer_rule_review_undo` opens its cases again exactly.
 - The nightly `refresh_review_checks` does not ask a confirmed pair again.
+
+## AI on request and the merge step (migration 0538)
+
+- **AI only when asked.** In N1 and "Rejected, decide yourself", a person ticks cases and
+  presses "Ask AI". The `customer-dup-ai` Edge Function (caller's JWT, anon key, never the
+  service-role key) calls `customer_dup_ai_start` (permission check, 1,000 cases per
+  company per India day, 40 per call), sends the model only names, relation, sheet, city
+  and same/different evidence flags (no phone numbers, customer codes, addresses or
+  emails), and returns the answers through `customer_dup_ai_finish`, which checks each
+  one again. Claude first (`DUP_AI_MODEL`, else `STD_AI_MODEL`), OpenAI if Claude fails.
+- **Suggestions only.** The answer is stored on the case (`ai_suggestion`, `ai_confidence`,
+  `ai_reason`). Nothing is decided until a person accepts it (`accept_ai`,
+  `decided_via = 'ai'`), and that decision can be undone like any other.
+- **Merge is its own step.** Same-name pairs confirmed as one person (status `confirmed`)
+  stay two records until a person merges them under "Merge". `customer_rule_merge`
+  (50 per call) wraps `merge_clients` in the identity journal (keeps the older record,
+  every number, name, visit and answer) and stores `merge_change`;
+  `customer_rule_unmerge` reverses that journal entry and puts the case back to
+  `confirmed`. Nothing merges from a rule decision alone.

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, ExternalLink, RefreshCw, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, GitMerge, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, formatPhone, reviewBatchLabel, reviewRelationLabel,
-  sameNameEvidenceFacts,
+  CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, DUP_AI_DAILY_LIMIT, dupAiCostEstimate, formatPhone,
+  reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts, type CustomerRuleMergeItem,
   type CustomerReviewDecision, type CustomerReviewRule, type CustomerRuleReviewItem, type CustomerRuleReviewOverview, type CustomerRuleReviewSide,
 } from "@jewelos/core";
 import {
-  decideCustomerRule, decideCustomerRuleItems, loadCustomerRuleItems, loadCustomerRuleReview, undoCustomerRuleBatch, type CustomerRuleAction,
+  askCustomerDupAi, decideCustomerRule, decideCustomerRuleItems, loadCustomerRuleItems, loadCustomerRuleMergeItems, loadCustomerRuleReview,
+  mergeCustomerRulePairs, undoCustomerRuleBatch, unmergeCustomerRulePairs, type CustomerRuleAction,
 } from "./api";
 import { invalidateSharedListFilters } from "./crmSession";
 import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
@@ -28,6 +29,7 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
   const [overview, setOverview] = useState<CustomerRuleReviewOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rule, setRule] = useState<CustomerReviewRule | null>(null);
+  const [merging, setMerging] = useState<"ready" | "merged" | null>(null);
   const [toast, setToast] = useState<{ text: string; batch: string | null } | null>(null);
 
   const reload = useCallback(async () => {
@@ -61,10 +63,19 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
     </div>
   ) : null;
 
+  if (merging) {
+    return (
+      <>
+        <MergeList counts={{ ready: overview.ready_to_merge ?? 0, merged: overview.merged ?? 0 }} initial={merging} onBack={() => { setMerging(null); void reload(); }}
+          onChanged={(text) => { setToast({ text, batch: null }); invalidateSharedListFilters(); void reload(); }} onOpenClient={onOpenClient} />
+        {toastBar}
+      </>
+    );
+  }
   if (rule) {
     return (
       <>
-        <RuleList counts={overview.rules[rule]} onBack={() => { setRule(null); void reload(); }} onDecided={decided} onOpenClient={onOpenClient} rule={rule} />
+        <RuleList ai={overview.ai ?? null} counts={overview.rules[rule]} onBack={() => { setRule(null); void reload(); }} onDecided={decided} onOpenClient={onOpenClient} rule={rule} />
         {toastBar}
       </>
     );
@@ -91,6 +102,21 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
           </ul>
         </section>
       ))}
+      <section className="mb-6">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">Merge</h2>
+        <div className="flex flex-col gap-2 rounded-lg border border-task-border px-3 py-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-task-text"><GitMerge aria-hidden className="h-4 w-4" />Confirmed same person, ready to merge</p>
+            <p className="text-xs text-task-text-muted">Same-name pairs you confirmed as one person are still two records until you merge them here. Every number and name is kept, and each merge can be undone.</p>
+            <p className="mt-1 text-xs text-task-text"><span className="font-semibold">{count(overview.ready_to_merge)}</span> ready · {count(overview.merged)} merged here</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button className="min-h-10" disabled={!overview.ready_to_merge} onClick={() => setMerging("ready")} variant="secondary">Review and merge</Button>
+            <Button className="min-h-10" disabled={!overview.merged} onClick={() => setMerging("merged")} variant="ghost">Merged</Button>
+          </div>
+        </div>
+        {overview.ai ? <p className="mt-2 text-xs text-task-text-muted">AI suggestions today: {count(overview.ai.used_today)} of {count(overview.ai.daily_limit)} cases. The AI runs only when someone presses Ask AI.</p> : null}
+      </section>
       {overview.batches.length ? (
         <section className="mb-6">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">Recent decisions</h2>
@@ -171,8 +197,9 @@ function RuleCard({ rule, counts, onOpen, onDecided }: {
   );
 }
 
-function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
+function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
   rule: CustomerReviewRule; counts: { open: number; rejected: number; decided: number } | undefined;
+  ai: { used_today: number; daily_limit: number } | null;
   onBack: () => void; onDecided: (text: string, batch: string | null) => void; onOpenClient: (code: string) => void;
 }) {
   const info = CUSTOMER_REVIEW_RULE_INFO[rule];
@@ -188,6 +215,8 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
   const [focus, setFocus] = useState(0);
   const request = useRef(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const [askAi, setAskAi] = useState(false);
+  const [aiProgress, setAiProgress] = useState<string | null>(null);
 
   const load = useCallback(async (offset: number, append: boolean) => {
     const mine = ++request.current;
@@ -215,7 +244,7 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
       const left = items.filter((item) => !ids.includes(item.id));
       setItems(left); setTotal((value) => Math.max(0, value - done)); setSelected(new Set());
       setFocus((value) => Math.min(value, Math.max(0, left.length - 1)));
-      const verb = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[action]}" for`;
+      const verb = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : action === "accept_ai" ? "Accepted the AI's suggestion for" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[action]}" for`;
       onDecided(`${verb} ${count(done)} ${done === 1 ? "case" : "cases"}.`, batch);
       // Keep the page full.
       if (left.length < PAGE / 2) void load(0, false);
@@ -223,6 +252,17 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
     finally { setBusy(false); }
   };
 
+  const ask = async (ids: readonly string[]) => {
+    setError(null); setAiProgress("Asking…");
+    try {
+      const result = await askCustomerDupAi(ids, (done) => setAiProgress(`${count(done)} of ${count(ids.length)} asked…`));
+      setAskAi(false); setAiProgress(null);
+      onDecided(`The AI suggested an answer for ${count(result.suggested)} of ${count(result.asked)} cases. Nothing is decided until you accept.${result.stopped ? ` Stopped: ${result.stopped}` : ""}`, null);
+      void load(0, false);
+    } catch (reason) { setError(errorMessage(reason)); setAiProgress(null); }
+  };
+  const withAi = items.filter((item) => selected.has(item.id) && item.ai && item.ai.suggestion !== "unsure").map((item) => item.id);
+  const leftToday = ai ? Math.max(0, ai.daily_limit - ai.used_today) : DUP_AI_DAILY_LIMIT;
   const allOnPage = items.length > 0 && items.every((item) => selected.has(item.id));
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const chosen = [...selected];
@@ -271,9 +311,15 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
           {selected.size ? `${count(selected.size)} ticked` : `Tick all ${items.length} shown`}
         </label>
         <span className="flex-1" />
-        {selected.size ? (manual ? decisions.map((decision, index) => (
-          <Button className="min-h-9" disabled={busy} key={decision} onClick={() => void act(chosen, decision)} variant={index === 0 ? "primary" : "secondary"}>{CUSTOMER_REVIEW_DECISION_LABELS[decision]} ({count(selected.size)})</Button>
-        )) : (
+        {selected.size ? (manual ? (
+          <>
+            {decisions.map((decision, index) => (
+              <Button className="min-h-9" disabled={busy} key={decision} onClick={() => void act(chosen, decision)} variant={index === 0 ? "primary" : "secondary"}>{CUSTOMER_REVIEW_DECISION_LABELS[decision]} ({count(selected.size)})</Button>
+            ))}
+            {withAi.length ? <Button className="min-h-9" disabled={busy} onClick={() => void act(withAi, "accept_ai")} variant="secondary"><Check aria-hidden className="h-4 w-4" />Accept AI ({count(withAi.length)})</Button> : null}
+            <Button className="min-h-9" disabled={busy || !!aiProgress} onClick={() => setAskAi(true)} variant="ghost"><Sparkles aria-hidden className="h-4 w-4" />Ask AI ({count(selected.size)})</Button>
+          </>
+        ) : (
           <>
             <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "approve")}><Check aria-hidden className="h-4 w-4" />Approve {count(selected.size)}</Button>
             <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "reject")} variant="danger"><X aria-hidden className="h-4 w-4" />Reject {count(selected.size)}</Button>
@@ -281,6 +327,20 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
         )) : <span className="hidden text-xs text-task-text-muted sm:inline">Keys: J/K move · X tick · {manual ? "1–4 decide" : "A approve · R reject"}</span>}
       </div>
 
+      {askAi && selected.size ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-gold/50 bg-gold/5 p-2 text-sm">
+          <span className="min-w-0 flex-1 text-task-text">
+            Ask the AI about {count(Math.min(selected.size, leftToday))} {selected.size === 1 ? "case" : "cases"}: about US${dupAiCostEstimate(Math.min(selected.size, leftToday)).toFixed(2)}. {count(leftToday)} of {count(ai?.daily_limit ?? DUP_AI_DAILY_LIMIT)} left today.
+            {" "}Only names, how they relate, the sheet and city are sent: never numbers, codes or addresses. It only suggests; you accept or decide.
+          </span>
+          {aiProgress ? <span className="text-xs font-semibold text-task-text">{aiProgress}</span> : (
+            <>
+              <Button className="min-h-9" disabled={!leftToday} onClick={() => void ask(chosen.slice(0, leftToday))}><Sparkles aria-hidden className="h-4 w-4" />Ask AI</Button>
+              <Button className="min-h-9" onClick={() => setAskAi(false)} variant="ghost">Cancel</Button>
+            </>
+          )}
+        </div>
+      ) : null}
       {error ? <div className="mb-2"><ErrorPanel message={error} onRetry={() => void load(0, false)} /></div> : null}
       {loading && !items.length ? <SkeletonRows label="Loading the cases" rows={6} /> : null}
       {!loading && !items.length && !error ? <EmptyState title="Nothing left here.">{view === "open" && counts?.rejected ? "Rejected suggestions are waiting under the other tab." : "Every case of this rule is decided."}</EmptyState> : null}
@@ -291,6 +351,14 @@ function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
             <input aria-label="Tick this case" checked={selected.has(item.id)} className="mt-1 h-5 w-5 shrink-0" onChange={() => toggle(item.id)} type="checkbox" />
             <div className="min-w-0 flex-1">
               {item.kind === "shared_phone" ? <SharedPhoneCase item={item} onOpenClient={onOpenClient} /> : <SameNameCase item={item} onOpenClient={onOpenClient} />}
+              {item.ai ? (
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded bg-gold/10 px-1.5 font-semibold text-task-text"><Sparkles aria-hidden className="h-3 w-3" />
+                    AI: {item.ai.suggestion === "unsure" ? "Not sure" : CUSTOMER_REVIEW_DECISION_LABELS[item.ai.suggestion]}{item.ai.confidence === "low" ? " (low confidence)" : ""}</span>
+                  {item.ai.reason ? <span className="text-task-text-muted">{item.ai.reason}</span> : null}
+                  {manual && item.ai.suggestion !== "unsure" ? <button className="font-semibold text-gold-secondary hover:underline" disabled={busy} onClick={(event) => { event.stopPropagation(); void act([item.id], "accept_ai"); }} type="button">Accept</button> : null}
+                </p>
+              ) : null}
             </div>
             <div className="flex shrink-0 flex-col gap-1 sm:flex-row sm:items-start">
               {manual ? decisions.map((decision) => (
@@ -363,6 +431,132 @@ function SameNameCase({ item, onOpenClient }: { item: CustomerRuleReviewItem; on
           <span className={cn("rounded px-1.5 text-[11px] font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>
         )) : <span className="text-[11px] text-task-text-muted">Nothing else in common</span>}
       </p>
+    </div>
+  );
+}
+
+function MergeList({ initial, counts, onBack, onChanged, onOpenClient }: {
+  initial: "ready" | "merged"; counts: { ready: number; merged: number };
+  onBack: () => void; onChanged: (text: string) => void; onOpenClient: (code: string) => void;
+}) {
+  const [view, setView] = useState<"ready" | "merged">(initial);
+  const [items, setItems] = useState<CustomerRuleMergeItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
+  const request = useRef(0);
+
+  const load = useCallback(async (offset: number, append: boolean) => {
+    const mine = ++request.current;
+    setLoading(true); setError(null);
+    try {
+      const page = await loadCustomerRuleMergeItems(view, offset, PAGE);
+      if (mine !== request.current) return;
+      setTotal(page.total);
+      setItems((current) => append ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))] : [...page.items]);
+    } catch (reason) { if (mine === request.current) setError(errorMessage(reason)); }
+    finally { if (mine === request.current) setLoading(false); }
+  }, [view]);
+  // A new view starts empty, so a row of the old view is never acted on as the new one.
+  useEffect(() => { setItems([]); setTotal(0); setSelected(new Set()); setConfirm(false); void load(0, false); }, [load]);
+
+  const chosen = [...selected];
+  const merge = async (ids: readonly string[]) => {
+    setError(null); setProgress("Merging…");
+    try {
+      const n = await mergeCustomerRulePairs(ids, (done) => setProgress(`${count(done)} of ${count(ids.length)} merged…`));
+      setProgress(null); setConfirm(false); setSelected(new Set());
+      onChanged(`Merged ${count(n)} ${n === 1 ? "pair" : "pairs"}. Each can be undone under Merged.`);
+      void load(0, false);
+    } catch (reason) { setError(errorMessage(reason)); setProgress(null); }
+  };
+  const unmerge = async (ids: readonly string[]) => {
+    setError(null); setProgress("Undoing…");
+    try {
+      const n = await unmergeCustomerRulePairs(ids);
+      setProgress(null); setSelected(new Set());
+      onChanged(`Undid ${count(n)} ${n === 1 ? "merge" : "merges"}: both records are back.`);
+      void load(0, false);
+    } catch (reason) { setError(errorMessage(reason)); setProgress(null); }
+  };
+  const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const allOnPage = items.length > 0 && items.every((item) => selected.has(item.id));
+
+  return (
+    <div className="pt-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button className="min-h-9" onClick={onBack} variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" />All rules</Button>
+        <h2 className="text-base font-semibold text-task-text">Merge confirmed same person</h2>
+      </div>
+      <p className="mb-3 text-sm text-task-text-muted">Merging joins the two records into one customer: the older record stays, every number, name, visit and answer is kept, and nothing written in the sheets is deleted. Each merge is recorded and can be undone exactly.</p>
+      <div className="mb-3 inline-flex rounded-lg border border-task-border p-0.5" role="tablist">
+        {(["ready", "merged"] as const).map((key) => (
+          <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setView(key)} role="tab" type="button">
+            {key === "ready" ? `Ready to merge (${count(counts.ready)})` : `Merged (${count(counts.merged)})`}
+          </button>
+        ))}
+      </div>
+      <div className="sticky top-16 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-task-border bg-task-bg px-2 py-2">
+        <label className="flex min-h-9 items-center gap-2 px-1 text-sm text-task-text">
+          <input aria-label="Tick every pair on this page" checked={allOnPage} className="h-5 w-5" disabled={!items.length} onChange={(event) => setSelected(event.target.checked ? new Set(items.map((item) => item.id)) : new Set())} type="checkbox" />
+          {selected.size ? `${count(selected.size)} ticked` : `Tick all ${items.length} shown`}
+        </label>
+        <span className="flex-1" />
+        {selected.size && view === "ready" ? <Button className="min-h-9" disabled={!!progress} onClick={() => setConfirm(true)}><GitMerge aria-hidden className="h-4 w-4" />Merge {count(selected.size)}</Button> : null}
+        {selected.size && view === "merged" ? <Button className="min-h-9" disabled={!!progress} onClick={() => void unmerge(chosen)} variant="secondary"><Undo2 aria-hidden className="h-4 w-4" />Undo {count(selected.size)} {selected.size === 1 ? "merge" : "merges"}</Button> : null}
+        {progress ? <span className="text-xs font-semibold text-task-text">{progress}</span> : null}
+      </div>
+      {confirm && selected.size ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-gold/50 bg-gold/5 p-2 text-sm">
+          <span className="min-w-0 flex-1 text-task-text">Merge {count(selected.size)} {selected.size === 1 ? "pair" : "pairs"} into one customer each? You can undo each merge under Merged.</span>
+          <Button className="min-h-9" disabled={!!progress} onClick={() => void merge(chosen)}>Merge</Button>
+          <Button className="min-h-9" disabled={!!progress} onClick={() => setConfirm(false)} variant="ghost">Cancel</Button>
+        </div>
+      ) : null}
+      {error ? <div className="mb-2"><ErrorPanel message={error} onRetry={() => void load(0, false)} /></div> : null}
+      {loading && !items.length ? <SkeletonRows label="Loading the pairs" rows={5} /> : null}
+      {!loading && !items.length && !error ? <EmptyState title={view === "ready" ? "Nothing to merge." : "Nothing merged here yet."}>{view === "ready" ? "Confirm same-name pairs as the same person under the rules first." : "Pairs you merge appear here, each with Undo."}</EmptyState> : null}
+      <ul aria-label={view === "ready" ? "Pairs ready to merge" : "Merged pairs"} className="divide-y divide-task-border rounded-lg border border-task-border">
+        {items.map((item) => (
+          <li className="flex gap-3 px-3 py-2.5" key={item.id}>
+            <input aria-label="Tick this pair" checked={selected.has(item.id)} className="mt-1 h-5 w-5 shrink-0" onChange={() => toggle(item.id)} type="checkbox" />
+            <div className="min-w-0 flex-1">
+              {view === "ready" && item.b ? (
+                <>
+                  <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                    {[item.a, item.b].map((side) => (
+                      <div className="min-w-0" key={side.client_code}>
+                        <p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="truncate font-semibold text-task-text">{side.name ?? "No name"}</span><Code onOpenClient={onOpenClient} side={side} /></p>
+                        <SideFacts side={side} />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-1 flex flex-wrap gap-1 text-[11px] text-task-text-muted">
+                    {item.rule ? <span className="rounded bg-task-muted px-1.5 font-bold text-task-text">{item.rule}</span> : null}
+                    <span>Confirmed {item.decided_via === "ai" ? "from the AI's suggestion" : item.decided_via === "manual" ? "by hand" : "by rule"}</span>
+                    {sameNameEvidenceFacts(item.evidence ?? null).map((fact) => <span className={cn("rounded px-1.5 font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>)}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="font-semibold text-task-text">{item.a.name ?? "No name"}</span><Code onOpenClient={onOpenClient} side={item.a} />
+                    {item.merged_code ? <span className="text-xs text-task-text-muted">{item.merged_code} joined into it</span> : null}</p>
+                  <p className="text-xs text-task-text-muted">Merged {item.merged_at ? formatDateTime(item.merged_at) : ""}{item.can_undo === false ? " · already undone elsewhere" : ""}</p>
+                </>
+              )}
+            </div>
+            {view === "ready"
+              ? <Button className="min-h-9 shrink-0 px-2 text-xs" disabled={!!progress} onClick={() => { setSelected(new Set([item.id])); setConfirm(true); }} variant="secondary"><GitMerge aria-hidden className="h-4 w-4" />Merge</Button>
+              : <Button className="min-h-9 shrink-0 px-2 text-xs" disabled={!!progress} onClick={() => void unmerge([item.id])} variant="ghost"><Undo2 aria-hidden className="h-4 w-4" />Undo</Button>}
+          </li>
+        ))}
+      </ul>
+      {items.length < total ? (
+        <div className="mt-3"><Button className="min-h-10" disabled={loading} onClick={() => void load(items.length, true)} variant="secondary">{loading ? "Loading…" : `Show ${Math.min(PAGE, total - items.length)} more`}</Button></div>
+      ) : null}
     </div>
   );
 }

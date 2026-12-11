@@ -47,12 +47,17 @@ export const CUSTOMER_REVIEW_RULE_ORDER: readonly CustomerReviewRule[] = ["R1", 
 export type CustomerRuleCounts = Readonly<{ open: number; rejected: number; decided: number }>;
 
 export type CustomerRuleReviewBatch = Readonly<{
-  id: string; rule: CustomerReviewRule | null; action: "approve" | "reject" | CustomerReviewDecision;
+  id: string; rule: CustomerReviewRule | null; action: "approve" | "reject" | "accept_ai" | CustomerReviewDecision;
   items: number; at: string; by: string | null; undone_at: string | null;
 }>;
 
 export type CustomerRuleReviewOverview = Readonly<{
   rules: Readonly<Partial<Record<CustomerReviewRule, CustomerRuleCounts>>>;
+  /** Migration 0538: same-name pairs confirmed as one person, still two records. */
+  ready_to_merge?: number;
+  /** Merged here (each can be undone). */
+  merged?: number;
+  ai?: Readonly<{ used_today: number; daily_limit: number }>;
   /** Cases not sorted into a rule yet (the background sorts them within minutes). */
   unsorted: number;
   batches: readonly CustomerRuleReviewBatch[];
@@ -82,6 +87,8 @@ export type CustomerRuleReviewItem = Readonly<{
   other_name_source: string | null;
   a: CustomerRuleReviewSide;
   b: CustomerRuleReviewSide | null;
+  /** Migration 0538: the AI's suggestion, when someone asked for one. */
+  ai?: Readonly<{ suggestion: "same" | "different" | "not_a_person" | "family" | "unsure"; confidence: "high" | "low"; reason: string | null; at: string }> | null;
 }>;
 
 export type CustomerRuleReviewPage = Readonly<{ total: number; items: readonly CustomerRuleReviewItem[] }>;
@@ -121,7 +128,15 @@ export function sameNameEvidenceFacts(evidence: SameNameEvidence | null): { labe
 
 /** Wording of a batch for the "Recent decisions" list. */
 export function reviewBatchLabel(batch: Pick<CustomerRuleReviewBatch, "action" | "rule" | "items">): string {
-  const what = batch.action === "approve" ? "Approved" : batch.action === "reject" ? "Rejected" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[batch.action]}" for`;
+  const what = batch.action === "approve" ? "Approved" : batch.action === "reject" ? "Rejected"
+    : batch.action === "accept_ai" ? "Accepted the AI's suggestion for" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[batch.action]}" for`;
   const rule = batch.rule ? ` ${batch.rule} (${CUSTOMER_REVIEW_RULE_INFO[batch.rule].title})` : "";
   return `${what} ${batch.items.toLocaleString("en-IN")} ${batch.items === 1 ? "case" : "cases"}${rule ? ` of${rule}` : ""}`;
 }
+
+/** A pair ready to merge, or merged here (customer_rule_merge_items). */
+export type CustomerRuleMergeItem = Readonly<{
+  id: string; rule: CustomerReviewRule | null; decided_via?: "rule" | "manual" | "ai" | null; evidence?: SameNameEvidence | null;
+  decided_at?: string; merged_at?: string; a: CustomerRuleReviewSide; b?: CustomerRuleReviewSide; merged_code?: string | null; can_undo?: boolean;
+}>;
+export type CustomerRuleMergePage = Readonly<{ total: number; items: readonly CustomerRuleMergeItem[] }>;

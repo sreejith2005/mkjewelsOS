@@ -5,7 +5,7 @@ import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
-  type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage,
+  type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
   type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
@@ -750,7 +750,7 @@ export async function loadCustomerVerifyStatuses(codes: readonly string[]): Prom
 // ---------------------------------------------------------------------------
 // Review duplicates by rule (migration 0537): decisions only, never merges or separations
 // ---------------------------------------------------------------------------
-export type CustomerRuleAction = "approve" | "reject" | "same" | "different" | "not_a_person" | "family";
+export type CustomerRuleAction = "approve" | "reject" | "accept_ai" | "same" | "different" | "not_a_person" | "family";
 
 export async function loadCustomerRuleReview(): Promise<CustomerRuleReviewOverview> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_rule_review_overview", {}));
@@ -801,4 +801,63 @@ export async function undoCustomerRuleBatch(batch: string): Promise<number> {
     undone += step.undone;
     if (step.remaining === 0 || step.undone === 0) return undone;
   }
+}
+
+/**
+ * Ask the AI about ticked cases (migration 0538), 40 at a time through the
+ * customer-dup-ai Edge Function, run as the signed-in person. It only stores
+ * suggestions; nothing is decided. Stops at the daily limit.
+ */
+export async function askCustomerDupAi(ids: readonly string[], onProgress?: (done: number) => void): Promise<{ suggested: number; asked: number; leftToday: number | null; stopped: string | null }> {
+  let suggested = 0; let asked = 0; let leftToday: number | null = null;
+  for (let i = 0; i < ids.length; i += DUP_AI_BATCH) {
+    const { data, error } = await db().functions.invoke("customer-dup-ai", { body: { ids: ids.slice(i, i + DUP_AI_BATCH) } });
+    if (error) {
+      // The Edge Function answers with { error, code }; a stop after some batches keeps what was suggested.
+      const context = (error as { context?: unknown }).context;
+      let message = "AI suggestions are unavailable right now.";
+      if (context instanceof Response) {
+        try { message = ((await context.json()) as { error?: string }).error ?? message; } catch { /* keep the plain message */ }
+      }
+      if (asked > 0) return { suggested, asked, leftToday, stopped: message };
+      throw new Error(message);
+    }
+    // Shape fixed by the customer-dup-ai function.
+    const step = data as { suggested?: number; cases?: number; left_today?: number };
+    suggested += step.suggested ?? 0; asked += step.cases ?? 0; leftToday = step.left_today ?? leftToday;
+    onProgress?.(asked);
+    if ((step.cases ?? 0) === 0) break;
+  }
+  return { suggested, asked, leftToday, stopped: null };
+}
+
+export async function loadCustomerRuleMergeItems(view: "ready" | "merged", offset: number, limit: number): Promise<CustomerRuleMergePage> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_rule_merge_items", { p_view: view, p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  // Shape fixed by migration 0538.
+  return data as unknown as CustomerRuleMergePage;
+}
+
+/** Merge pairs confirmed as the same person, 50 at a time. Each merge can be undone. */
+export async function mergeCustomerRulePairs(ids: readonly string[], onProgress?: (done: number) => void): Promise<number> {
+  let merged = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const { data, error } = await db().rpc("customer_rule_merge", { p_ids: ids.slice(i, i + 50) });
+    if (error) throw error;
+    // Shape fixed by migration 0538.
+    merged += (data as unknown as { merged: number }).merged;
+    onProgress?.(merged);
+  }
+  return merged;
+}
+
+export async function unmergeCustomerRulePairs(ids: readonly string[]): Promise<number> {
+  let undone = 0;
+  for (let i = 0; i < ids.length; i += 20) {
+    const { data, error } = await db().rpc("customer_rule_unmerge", { p_ids: ids.slice(i, i + 20) });
+    if (error) throw error;
+    // Shape fixed by migration 0538.
+    undone += (data as unknown as { undone: number }).undone;
+  }
+  return undone;
 }
