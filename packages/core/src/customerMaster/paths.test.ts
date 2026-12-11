@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CRM_OVERVIEW_PATH, crmCustomerPath, crmInteractionPath, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath,
-  isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
+  crmV2SourceLabel, isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
 } from "./paths";
 
 describe("customer master links", () => {
@@ -84,5 +84,16 @@ describe("CRM links by store (migration 0535)", () => {
     expect(crmInteractionPath("MKI-9", "MKV-120400")).toBe("/crm/v2/clients/MKV-120400");
     expect(crmInteractionPath("MKI-9", "MKC-100234")).toBe("/crm/master/i/MKI-9");
     expect(crmInteractionPath("MKI-9", null)).toBe("/crm/master/i/MKI-9");
+  });
+});
+
+describe("CRM V2 list sources (migration 0539)", () => {
+  it("names where a CRM V2 customer came from", () => {
+    expect(crmV2SourceLabel("crm_walkin")).toBe("Walk-in form");
+    expect(crmV2SourceLabel("crm_referral")).toBe("Referral");
+    expect(crmV2SourceLabel("app_form")).toBe("Form");
+    expect(crmV2SourceLabel("app_fms")).toBe("FMS");
+    expect(crmV2SourceLabel("walkin")).toBe("Other");
+    expect(crmV2SourceLabel(null)).toBe("Not recorded");
   });
 });

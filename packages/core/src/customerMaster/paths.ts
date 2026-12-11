@@ -94,6 +94,17 @@ export function isCrmV2ClientCode(clientCode: string | null | undefined): boolea
   return /^MKV-\d+$/.test((clientCode ?? "").trim().toUpperCase());
 }
 
+/** Where a CRM V2 customer first came from (customer.clients.first_source), in words for the CRM V2 list. */
+export function crmV2SourceLabel(firstSource: string | null | undefined): string {
+  switch (firstSource) {
+    case "crm_walkin": return "Walk-in form";
+    case "crm_referral": return "Referral";
+    case "app_form": return "Form";
+    case "app_fms": return "FMS";
+    default: return firstSource ? "Other" : "Not recorded";
+  }
+}
+
 /** A customer's page from the CRM section: Client 360 for a CRM V2 customer, the Client database otherwise. */
 export function crmCustomerPath(clientCode: string): string {
   return isCrmV2ClientCode(clientCode) ? crmV2ClientPath(clientCode.trim().toUpperCase()) : customerProfilePath(clientCode);

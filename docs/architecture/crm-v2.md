@@ -154,6 +154,17 @@ and the lazy section in `CrmWorkspacePage`.
   move between customers unchanged. "Use CRM V2" became a default for Super
   Admin, Admin, Manager and CRM (the walk-in roles).
 
+## CRM V2 customer list (migration 0539)
+
+After 0535/0536 the owner still saw the main database from CRM V2: CRM V2 had
+no list of its own and its page linked to the Client database. 0539 adds
+`crm_v2_clients(search, limit, offset)` (a wrapper over
+`crm_v2_clients__v2`, V2 store only; refuses to run in the main store): CRM
+V2's own customers, newest activity first, searchable by name, part of a
+number or Client ID, in the person's franchises. The CRM V2 page shows them as
+**CRM V2 customers** and no longer links to the Client database; a number
+found only in the main database gets the read-only note.
+
 ## Next phases (one PR each)
 
 | Phase | Scope | New data? |
