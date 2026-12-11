@@ -9,7 +9,8 @@ describe("Task Control admin actions", () => {
   it("keeps the irreversible actions behind one menu", () => {
     const deleteAll = vi.fn();
     const reset = vi.fn();
-    render(<TaskControlAdminMenu onDeleteAll={deleteAll} onResetStatistics={reset} />);
+    const deleteImported = vi.fn();
+    render(<TaskControlAdminMenu onDeleteAll={deleteAll} onDeleteImported={deleteImported} onResetStatistics={reset} />);
     expect(screen.queryByRole("menuitem", { name: /Delete all tasks/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Admin actions/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete all tasks/ }));
@@ -18,5 +19,8 @@ describe("Task Control admin actions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Admin actions/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Reset task statistics/ }));
     expect(reset).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Admin actions/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Delete imported tasks/ }));
+    expect(deleteImported).toHaveBeenCalledTimes(1);
   });
 });

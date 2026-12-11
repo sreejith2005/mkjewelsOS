@@ -10823,6 +10823,16 @@ export type Database = {
         Args: { p_template_id: string }
         Returns: string
       }
+      delete_imported_tasks_with_audit: {
+        Args: {
+          p_action: string
+          p_confirmation?: string
+          p_filter: Json
+          p_reason?: string
+          p_snapshot?: string
+        }
+        Returns: Json
+      }
       delete_form_with_audit: { Args: { p_template_id: string }; Returns: Json }
       delete_kiara_document_with_audit: {
         Args: { p_document_id: string }

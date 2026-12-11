@@ -5,7 +5,7 @@ import { ChevronDown, MoreHorizontal } from "lucide-react";
  * Rarely used, irreversible admin actions, kept behind one "Admin actions" menu
  * so they cannot be pressed by accident next to everyday buttons.
  */
-export function TaskControlAdminMenu({ onDeleteAll, onResetStatistics }: Readonly<{ onDeleteAll: () => void; onResetStatistics: () => void }>) {
+export function TaskControlAdminMenu({ onDeleteAll, onDeleteImported, onResetStatistics }: Readonly<{ onDeleteAll: () => void; onDeleteImported: () => void; onResetStatistics: () => void }>) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,6 +25,10 @@ export function TaskControlAdminMenu({ onDeleteAll, onResetStatistics }: Readonl
       </button>
       {open ? (
         <div className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-task-border bg-task-bg p-1 shadow-lift" role="menu">
+          <button className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left text-sm hover:bg-task-muted" onClick={() => choose(onDeleteImported)} role="menuitem" type="button">
+            <span className="font-medium">Delete imported tasks</span>
+            <span className="text-xs text-task-text-muted">Preview by due date or recurring import batch.</span>
+          </button>
           <button className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left text-sm hover:bg-task-muted" onClick={() => choose(onResetStatistics)} role="menuitem" type="button">
             <span className="font-medium">Reset task statistics</span>
             <span className="text-xs text-task-text-muted">Count FMS completions from now on. Asks to confirm.</span>

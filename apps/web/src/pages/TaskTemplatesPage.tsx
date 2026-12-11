@@ -25,6 +25,7 @@ import { TasksTab } from "@/features/taskControl/TasksTab";
 import { TaskManagement } from "@/features/taskControl/TaskManagement";
 import { FmsWorkCancelDialog } from "@/features/taskControl/FmsWorkCancelDialog";
 import { BulkDeleteDialog, type BulkDeleteRequest } from "@/features/taskControl/BulkDeleteDialog";
+import { ImportedTaskCleanupDialog } from "@/features/taskControl/ImportedTaskCleanupDialog";
 import { CompanyTaskResetDialog } from "@/features/taskControl/CompanyTaskResetDialog";
 import { TaskStatisticsResetDialog } from "@/features/taskControl/TaskStatisticsResetDialog";
 import { TaskControlAdminMenu } from "@/features/taskControl/TaskControlAdminMenu";
@@ -118,6 +119,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const [deletingRow, setDeletingRow] = useState<TaskRow | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [bulkDelete, setBulkDelete] = useState<BulkDeleteRequest | null>(null);
+  const [importedCleanupOpen, setImportedCleanupOpen] = useState(false);
   const [companyResetOpen, setCompanyResetOpen] = useState(false);
   const [statisticsResetOpen, setStatisticsResetOpen] = useState(false);
   // `?reassign=1&user=<id>` (the Users page "Reassign tasks" button) opens the
@@ -346,7 +348,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
               Refresh
             </Button>
-            {tab === "tasks" && canResetCompanyTasks ? <TaskControlAdminMenu onDeleteAll={() => setCompanyResetOpen(true)} onResetStatistics={() => setStatisticsResetOpen(true)} /> : null}
+            {tab === "tasks" && canResetCompanyTasks ? <TaskControlAdminMenu onDeleteImported={() => setImportedCleanupOpen(true)} onDeleteAll={() => setCompanyResetOpen(true)} onResetStatistics={() => setStatisticsResetOpen(true)} /> : null}
           </div>
         </div>
         <nav aria-label="Task Control sections" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
@@ -465,6 +467,12 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         person={{ id: reportPerson.user_profile_id, name: reportPerson.employee_name, subtitle: [reportPerson.department_name, reportPerson.branch_name].filter(Boolean).join(" · ") || null }}
         selfId={profile.id}
       /></Suspense> : null}
+      {importedCleanupOpen && canResetCompanyTasks ? <ImportedTaskCleanupDialog options={options} users={users}
+        onClose={() => setImportedCleanupOpen(false)} onDeleted={async () => {
+          setSelectedTaskIds([]);
+          if (page === 1) await refresh();
+          else { setPage(1); await loadTemplates(); }
+        }} /> : null}
       {companyResetOpen && canResetCompanyTasks ? <CompanyTaskResetDialog onClose={() => setCompanyResetOpen(false)} onDeleted={async () => {
         setSelectedTaskIds([]);
         if (page === 1) await refresh();
