@@ -5,6 +5,7 @@ import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
+  type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
   type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
@@ -744,4 +745,60 @@ export async function loadCustomerVerifyStatuses(codes: readonly string[]): Prom
   if (error) throw error;
   // Shape fixed by migration 0529: code -> status.
   return (data ?? {}) as unknown as Readonly<Record<string, CustomerVerifyStatus>>;
+}
+
+// ---------------------------------------------------------------------------
+// Review duplicates by rule (migration 0537): decisions only, never merges or separations
+// ---------------------------------------------------------------------------
+export type CustomerRuleAction = "approve" | "reject" | "same" | "different" | "not_a_person" | "family";
+
+export async function loadCustomerRuleReview(): Promise<CustomerRuleReviewOverview> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_rule_review_overview", {}));
+  if (error) throw error;
+  // Shape fixed by migration 0537.
+  return data as unknown as CustomerRuleReviewOverview;
+}
+
+export async function loadCustomerRuleItems(rule: CustomerReviewRule, view: "open" | "rejected", offset: number, limit: number): Promise<CustomerRuleReviewPage> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_rule_review_items", { p_rule: rule, p_view: view, p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  // Shape fixed by migration 0537.
+  return data as unknown as CustomerRuleReviewPage;
+}
+
+/** Decide ticked cases (at most 1,000). Returns how many were decided and the batch, for Undo. */
+export async function decideCustomerRuleItems(ids: readonly string[], action: CustomerRuleAction, batch: string | null = null): Promise<{ done: number; batch: string }> {
+  const { data, error } = await db().rpc("customer_rule_review_decide", { p_ids: [...ids], p_action: action, p_batch: batch });
+  if (error) throw error;
+  // Shape fixed by migration 0537.
+  return data as unknown as { done: number; batch: string };
+}
+
+/** Approve or reject every open suggestion of a rule, 2,000 at a time; onProgress after each step. */
+export async function decideCustomerRule(rule: CustomerReviewRule, action: "approve" | "reject", onProgress?: (done: number, remaining: number) => void): Promise<{ done: number; batch: string | null }> {
+  let batch: string | null = null;
+  let done = 0;
+  for (;;) {
+    const { data, error } = await db().rpc("customer_rule_review_decide_rule", { p_rule: rule, p_action: action, p_batch: batch });
+    if (error) throw error;
+    // Shape fixed by migration 0537.
+    const step = data as unknown as { done: number; remaining: number; batch: string | null };
+    batch = step.batch ?? batch;
+    done += step.done;
+    onProgress?.(done, step.remaining);
+    if (step.done === 0 || step.remaining === 0) return { done, batch };
+  }
+}
+
+/** Undo a batch: every case in it opens again. */
+export async function undoCustomerRuleBatch(batch: string): Promise<number> {
+  let undone = 0;
+  for (;;) {
+    const { data, error } = await db().rpc("customer_rule_review_undo", { p_batch: batch });
+    if (error) throw error;
+    // Shape fixed by migration 0537.
+    const step = data as unknown as { undone: number; remaining: number };
+    undone += step.undone;
+    if (step.remaining === 0 || step.undone === 0) return undone;
+  }
 }

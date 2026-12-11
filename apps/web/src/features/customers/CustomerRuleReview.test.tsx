@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { CustomerRuleReviewItem, CustomerRuleReviewOverview, CustomerRuleReviewSide } from "@jewelos/core";
+
+const mocks = vi.hoisted(() => ({ overview: vi.fn(), items: vi.fn(), decide: vi.fn(), decideRule: vi.fn(), undo: vi.fn() }));
+vi.mock("./api", () => ({
+  loadCustomerRuleReview: mocks.overview, loadCustomerRuleItems: mocks.items, decideCustomerRuleItems: mocks.decide,
+  decideCustomerRule: mocks.decideRule, undoCustomerRuleBatch: mocks.undo, loadCustomerListFilters: vi.fn().mockResolvedValue({}),
+}));
+
+import { CustomerRuleReview } from "./CustomerRuleReview";
+import { resetCrmSessionState } from "./crmSessionReset";
+
+const side = (code: string, name: string): CustomerRuleReviewSide => ({
+  client_code: code, name, other_names: [], phones: ["919820053701"], city: "Mumbai", pincode: null, segment: "buyer", first_source: "Walk-in",
+  first_seen_at: null, interaction_count: 1,
+});
+const overview: CustomerRuleReviewOverview = {
+  rules: { R1: { open: 4906, rejected: 0, decided: 0 }, R5: { open: 1925, rejected: 2, decided: 0 }, S1: { open: 25399, rejected: 0, decided: 0 }, N1: { open: 18383, rejected: 0, decided: 0 } },
+  unsorted: 0,
+  batches: [{ id: "b0", rule: "R2", action: "approve", items: 12, at: "2026-12-11T06:00:00Z", by: "Owner", undone_at: null }],
+};
+const items: CustomerRuleReviewItem[] = [
+  { id: "i1", kind: "shared_phone", rule: "R1", proposal: "same", evidence: { relation: "same_after_cleanup" }, other_name: "ASHA MEHTA INSTA", other_name_source: "Runo", a: side("MKC-1", "Asha Mehta"), b: null },
+  { id: "i2", kind: "shared_phone", rule: "R1", proposal: "same", evidence: { relation: "same_after_cleanup" }, other_name: "asha mehta 12-08", other_name_source: "Zoho", a: side("MKC-2", "Asha Mehta"), b: null },
+];
+
+beforeEach(() => {
+  resetCrmSessionState();
+  mocks.overview.mockResolvedValue(overview);
+  mocks.items.mockResolvedValue({ total: 2, items });
+  mocks.decide.mockResolvedValue({ done: 2, batch: "b1" });
+  mocks.undo.mockResolvedValue(2);
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("shows every rule with its suggestion and counts, and says nothing is merged", async () => {
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  expect(await screen.findByText("Same name once tidied")).toBeTruthy();
+  expect(screen.getByText("Nothing in common but the name")).toBeTruthy();
+  expect(screen.getAllByText(/Nothing is merged, separated or split/).length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: /Approve all 4,906/ })).toBeTruthy();
+  // No rule fits: a person decides, so there is no Approve all.
+  const n1 = screen.getByText("No rule fits").closest("li")!;
+  expect(within(n1).queryByRole("button", { name: /Approve all/ })).toBeNull();
+});
+
+it("approves every case of a rule after one confirmation, in steps", async () => {
+  mocks.decideRule.mockImplementation(async (_rule: string, _action: string, progress: (done: number, remaining: number) => void) => {
+    progress(2000, 2906); progress(4906, 0);
+    return { done: 4906, batch: "b9" };
+  });
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Approve all 4,906/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
+  await waitFor(() => expect(mocks.decideRule).toHaveBeenCalledWith("R1", "approve", expect.any(Function)));
+  expect(await screen.findByText("Approved all 4,906 cases of R1.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo the last decision" }));
+  await waitFor(() => expect(mocks.undo).toHaveBeenCalledWith("b9"));
+});
+
+it("approves ticked cases from a rule's list, and undoes the batch", async () => {
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  const card = (await screen.findByText("Same name once tidied")).closest("li")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  expect(await screen.findByText("ASHA MEHTA INSTA")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Tick every case on this page" }));
+  fireEvent.click(screen.getByRole("button", { name: /Approve 2/ }));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i1", "i2"], "approve", null));
+  expect(await screen.findByText("Approved 2 cases.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo the last decision" }));
+  await waitFor(() => expect(mocks.undo).toHaveBeenCalledWith("b1"));
+});
+
+it("decides one case with the keyboard", async () => {
+  mocks.decide.mockResolvedValue({ done: 1, batch: "b2" });
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  const card = (await screen.findByText("Same name once tidied")).closest("li")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  const list = await screen.findByRole("list", { name: "Cases of R1" });
+  await screen.findByText("ASHA MEHTA INSTA");
+  fireEvent.keyDown(list, { key: "j" });
+  fireEvent.keyDown(list, { key: "r" });
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i2"], "reject", null));
+});

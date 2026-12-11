@@ -11,6 +11,7 @@ import {
 import { invalidateSharedListFilters, loadSharedListFilters, recallView, rememberView } from "./crmSession";
 import { onCrmSessionReset } from "./crmSessionReset";
 import { compactCount, CrmPageHeader, Disclosure, Drawer, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } from "./crmUi";
+import { CustomerRuleReview } from "./CustomerRuleReview";
 import { formatDate } from "./format";
 import { InfoRow, Tags } from "./parts";
 import { clientText, PROFILE_GROUPS, profileFact, summaryFacts } from "./profileModel";
@@ -24,8 +25,11 @@ const RESULT_TEXT: Record<string, string> = {
   split: "Split off as its own customer in the same family.",
 };
 
-type ReviewTab = "possible" | CustomerReviewQueueKind;
+type ReviewTab = "rules" | "possible" | CustomerReviewQueueKind;
+/** The tabs that read a queue of pairs (By rule has its own screen). */
+type QueueTab = Exclude<ReviewTab, "rules">;
 const TABS: readonly Readonly<{ key: ReviewTab; label: string; help: string }>[] = [
+  { key: "rules", label: "By rule", help: "Every case sorted into a rule with a suggestion. Approve or reject one, several, or all of a rule at once. Nothing is merged or separated; every decision can be undone." },
   { key: "possible", label: "Possibly same person", help: "Two records whose numbers appeared together on a sheet row, and records joined automatically because they shared an old name." },
   { key: "same_name", label: "Same name, different numbers", help: "Two records with the same full name and their own numbers. A pair decided once is not asked again." },
   { key: "shared_phone", label: "One number, different names", help: "One number that was written down with another person's name. The other name is not a separate customer unless you split it off." },
@@ -76,7 +80,7 @@ const queues = new Map<ReviewTab, QueueState>();
 const profiles = new Map<string, CustomerClientPage>();
 onCrmSessionReset(() => { queues.clear(); profiles.clear(); });
 
-function useReviewQueue(tab: ReviewTab) {
+function useReviewQueue(tab: QueueTab) {
   const kept = queues.get(tab);
   const [state, setState] = useState<QueueState | null>(kept && Date.now() - kept.loadedAt < FRESH_MS ? kept : null);
   const [selectedId, setSelectedId] = useState<string | null>(kept?.selectedId ?? null);
@@ -486,7 +490,7 @@ function QueueList({ items, selectedId, onSelect, tab }: { items: readonly Item[
  * comparison mode survive opening a customer and coming back.
  */
 export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode: string) => void }) {
-  const [tab, setTabState] = useState<ReviewTab>(() => recallView<ReviewTab>("review-tab") ?? "possible");
+  const [tab, setTabState] = useState<ReviewTab>(() => recallView<ReviewTab>("review-tab") ?? "rules");
   const [counts, setCounts] = useState<Partial<Record<ReviewTab, number | undefined>>>({});
   const setTab = (next: ReviewTab) => { rememberView("review-tab", next); setTabState(next); };
   const current = TABS.find((item) => item.key === tab)!;
@@ -503,7 +507,7 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
   return (
     <section className="w-full pb-20 md:pb-0">
       <CrmPageHeader meta={current.help} title="Review duplicates" />
-      <div aria-label="Kinds of duplicates" className="mb-0 grid grid-cols-3 border-b border-task-border" role="tablist">
+      <div aria-label="Kinds of duplicates" className="mb-0 grid grid-cols-4 border-b border-task-border" role="tablist">
         {TABS.map((item) => {
           const count = counts[item.key];
           return (
@@ -517,7 +521,7 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
           );
         })}
       </div>
-      <Workbench key={tab} onOpenClient={onOpenClient} tab={tab} />
+      {tab === "rules" ? <CustomerRuleReview onOpenClient={onOpenClient} /> : <Workbench key={tab} onOpenClient={onOpenClient} tab={tab} />}
     </section>
   );
 }
@@ -525,7 +529,7 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
 /** Whether the queue column is shown on a wide screen; kept for the visit only. */
 let queueColumnShown = true;
 
-function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code: string) => void }) {
+function Workbench({ tab, onOpenClient }: { tab: QueueTab; onOpenClient: (code: string) => void }) {
   const queue = useReviewQueue(tab);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -619,7 +623,7 @@ function Workbench({ tab, onOpenClient }: { tab: ReviewTab; onOpenClient: (code:
                 <ul className="space-y-1 pb-2 text-sm text-task-text-muted">
                   <li><span className="font-semibold text-task-text">{decisions.same}:</span> {decisions.sameMeans}</li>
                   <li><span className="font-semibold text-task-text">{decisions.different}:</span> {decisions.differentMeans}</li>
-                  <li>Records are joined automatically only when their main names are the same and their numbers appear together on at least 2 sheet rows. A pair decided once is not asked again. Merging keeps every number and name; nothing written in the sheets is deleted. A decision takes effect at once; this page has no undo.</li>
+                  <li>Records are never joined automatically (since 10 December 2026). A pair decided once is not asked again. Merging keeps every number and name; nothing written in the sheets is deleted. A decision takes effect at once; this page has no undo.</li>
                 </ul>
               </Disclosure>
             </article>
