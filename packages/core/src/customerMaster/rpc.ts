@@ -27,6 +27,12 @@ export type CustomerMasterFunctions = {
   // Migration 0529: the box in forms, and the tag on other CRM screens.
   customer_verify_lookup: { Args: { p_phone: string }; Returns: Json };
   customer_verify_statuses: { Args: { p_codes: string[] }; Returns: Json };
+  // Migration 0537: review duplicates by rule.
+  customer_rule_review_overview: { Args: Record<string, never>; Returns: Json };
+  customer_rule_review_items: { Args: { p_rule: string; p_view?: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  customer_rule_review_decide: { Args: { p_ids: string[]; p_action: string; p_batch?: string | null }; Returns: Json };
+  customer_rule_review_decide_rule: { Args: { p_rule: string; p_action: string; p_batch?: string | null }; Returns: Json };
+  customer_rule_review_undo: { Args: { p_batch: string }; Returns: Json };
   customer_verify_withdraw: { Args: { p_verification_id: string; p_reason?: string | null }; Returns: Json };
   customer_trusted_sources: { Args: Record<string, never>; Returns: Json };
   customer_trusted_source_preview: { Args: { p_source: string }; Returns: Json };

@@ -8,6 +8,7 @@ vi.mock("./api", () => ({ loadCustomerReviewList: mocks.list, decideCustomerRevi
 
 import { CustomerReviewView } from "./CustomerReviewView";
 import { resetCrmSessionState } from "./crmSessionReset";
+import { rememberView } from "./crmSession";
 
 const side = (code: string, name: string, phone: string, extra: Partial<CustomerReviewSide> = {}): CustomerReviewSide => ({
   client_code: code, name, other_names: [], phones: [phone], franchise: "Mumbai", segment: "lead", city: "Mumbai", first_source: "Runo calling",
@@ -33,6 +34,8 @@ function deferred<T>() { let resolve!: (value: T) => void; let reject!: (reason:
 
 beforeEach(() => {
   resetCrmSessionState();
+  // These tests cover the pair queues; "By rule" (the default since 0537) has its own tests.
+  rememberView("review-tab", "possible");
   mocks.list.mockResolvedValue([joined, possible]);
   // The kinds switch shows counts from the shared list options; a failure there only hides them.
   mocks.filters.mockRejectedValue(new Error("not needed here"));

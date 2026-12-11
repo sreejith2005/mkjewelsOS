@@ -1,0 +1,368 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowLeft, Check, ExternalLink, RefreshCw, Undo2, X } from "lucide-react";
+import { Button, Notice } from "@/components/ui";
+import { errorMessage } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import {
+  CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, formatPhone, reviewBatchLabel, reviewRelationLabel,
+  sameNameEvidenceFacts,
+  type CustomerReviewDecision, type CustomerReviewRule, type CustomerRuleReviewItem, type CustomerRuleReviewOverview, type CustomerRuleReviewSide,
+} from "@jewelos/core";
+import {
+  decideCustomerRule, decideCustomerRuleItems, loadCustomerRuleItems, loadCustomerRuleReview, undoCustomerRuleBatch, type CustomerRuleAction,
+} from "./api";
+import { invalidateSharedListFilters } from "./crmSession";
+import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
+import { formatDateTime } from "./format";
+
+const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-IN");
+const PAGE = 50;
+const NOTHING_CHANGES = "Nothing is merged, separated or split: the decision is recorded and the case closes. Every decision can be undone.";
+
+/**
+ * Review duplicates by rule (migration 0537): every case sorted into a rule
+ * with a proposal; approve or reject one, several, or all of a rule at once.
+ * Deciding never merges, separates or splits customers.
+ */
+export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: string) => void }) {
+  const [overview, setOverview] = useState<CustomerRuleReviewOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [rule, setRule] = useState<CustomerReviewRule | null>(null);
+  const [toast, setToast] = useState<{ text: string; batch: string | null } | null>(null);
+
+  const reload = useCallback(async () => {
+    try { setOverview(await loadCustomerRuleReview()); setError(null); }
+    catch (reason) { setError(errorMessage(reason)); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+  // While cases are still being sorted into rules, the counts are read again every 30 seconds.
+  useEffect(() => {
+    if (!overview?.unsorted || rule) return;
+    const timer = window.setInterval(() => void reload(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [overview?.unsorted, reload, rule]);
+
+  const decided = (text: string, batch: string | null) => { setToast({ text, batch }); invalidateSharedListFilters(); void reload(); };
+  const undo = async (batch: string) => {
+    try { const n = await undoCustomerRuleBatch(batch); setToast({ text: `Undone: ${count(n)} cases are open again.`, batch: null }); invalidateSharedListFilters(); void reload(); }
+    catch (reason) { setToast({ text: errorMessage(reason), batch: null }); }
+  };
+
+  if (error && !overview) return <div className="mt-4"><ErrorPanel message={error} onRetry={() => void reload()} /></div>;
+  if (!overview) return <SkeletonRows label="Loading the rules" rows={6} />;
+
+  const toastBar = toast ? (
+    <div aria-live="polite" className="sticky bottom-3 z-30 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-task-border bg-task-bg p-3 shadow-lg">
+      <span className="text-sm text-task-text">{toast.text}</span>
+      <span className="flex gap-2">
+        {toast.batch ? <Button aria-label="Undo the last decision" className="min-h-9" onClick={() => void undo(toast.batch!)} variant="secondary"><Undo2 aria-hidden className="h-4 w-4" />Undo</Button> : null}
+        <Button aria-label="Close" className="min-h-9 px-2" onClick={() => setToast(null)} variant="ghost"><X aria-hidden className="h-4 w-4" /></Button>
+      </span>
+    </div>
+  ) : null;
+
+  if (rule) {
+    return (
+      <>
+        <RuleList counts={overview.rules[rule]} onBack={() => { setRule(null); void reload(); }} onDecided={decided} onOpenClient={onOpenClient} rule={rule} />
+        {toastBar}
+      </>
+    );
+  }
+
+  const open = CUSTOMER_REVIEW_RULE_ORDER.reduce((sum, key) => sum + (overview.rules[key]?.open ?? 0) + (overview.rules[key]?.rejected ?? 0), 0);
+  const done = CUSTOMER_REVIEW_RULE_ORDER.reduce((sum, key) => sum + (overview.rules[key]?.decided ?? 0), 0);
+  return (
+    <div className="pt-4">
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="text-sm text-task-text"><span className="font-semibold">{count(open)} cases to decide</span><span className="text-task-text-muted"> · {count(done)} decided</span></p>
+        {overview.unsorted ? <Pill tone="warning">Sorting {count(overview.unsorted)} new cases into rules…</Pill> : null}
+        <span className="flex-1" />
+        <Button className="min-h-9" onClick={() => void reload()} variant="ghost"><RefreshCw aria-hidden className="h-4 w-4" />Refresh</Button>
+      </div>
+      <p className="mb-4 text-sm text-task-text-muted">{NOTHING_CHANGES}</p>
+      {(["shared_phone", "same_name"] as const).map((list) => (
+        <section className="mb-6" key={list}>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">{list === "shared_phone" ? "One number, different names" : "Same name, different numbers"}</h2>
+          <ul className="divide-y divide-task-border rounded-lg border border-task-border">
+            {CUSTOMER_REVIEW_RULE_ORDER.filter((key) => CUSTOMER_REVIEW_RULE_INFO[key].list === list).map((key) => (
+              <RuleCard counts={overview.rules[key]} key={key} onDecided={decided} onOpen={() => setRule(key)} rule={key} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {overview.batches.length ? (
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">Recent decisions</h2>
+          <ul className="divide-y divide-task-border rounded-lg border border-task-border">
+            {overview.batches.map((batch) => (
+              <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" key={batch.id}>
+                <span className={cn("min-w-0 flex-1", batch.undone_at && "text-task-text-muted line-through")}>{reviewBatchLabel(batch)}</span>
+                <span className="text-xs text-task-text-muted">{batch.by ?? "—"}, {formatDateTime(batch.at)}</span>
+                {batch.undone_at ? <Pill tone="muted">Undone</Pill> : <Button className="min-h-8 px-2 text-xs" onClick={() => void undo(batch.id)} variant="ghost"><Undo2 aria-hidden className="h-3.5 w-3.5" />Undo</Button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {toastBar}
+    </div>
+  );
+}
+
+function ProposalPill({ proposal }: { proposal: CustomerReviewDecision | null }) {
+  return proposal
+    ? <Pill tone={proposal === "different" ? "neutral" : "success"}>{CUSTOMER_REVIEW_DECISION_LABELS[proposal]}</Pill>
+    : <Pill tone="muted">You decide</Pill>;
+}
+
+function RuleCard({ rule, counts, onOpen, onDecided }: {
+  rule: CustomerReviewRule; counts: { open: number; rejected: number; decided: number } | undefined;
+  onOpen: () => void; onDecided: (text: string, batch: string | null) => void;
+}) {
+  const info = CUSTOMER_REVIEW_RULE_INFO[rule];
+  const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const open = counts?.open ?? 0;
+  const all = async (action: "approve" | "reject") => {
+    setFailure(null); setProgress("Starting…");
+    try {
+      const result = await decideCustomerRule(rule, action, (done, remaining) => setProgress(`${count(done)} done, ${count(remaining)} left…`));
+      setConfirm(null); setProgress(null);
+      onDecided(`${action === "approve" ? "Approved" : "Rejected"} all ${count(result.done)} cases of ${rule}.`, result.batch);
+    } catch (reason) { setFailure(errorMessage(reason)); setProgress(null); }
+  };
+  return (
+    <li className="px-3 py-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <button className="min-w-0 flex-1 text-left" onClick={onOpen} type="button">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="rounded bg-task-muted px-1.5 text-xs font-bold text-task-text">{rule}</span>
+            <span className="text-sm font-semibold text-task-text">{info.title}</span>
+            <ProposalPill proposal={info.proposal} />
+          </span>
+          <span className="mt-0.5 block text-xs text-task-text-muted">{info.catches}</span>
+          <span className="mt-1 block text-xs text-task-text">
+            <span className="font-semibold">{count(open)}</span> to decide{counts?.rejected ? ` · ${count(counts.rejected)} rejected (decide yourself)` : ""} · {count(counts?.decided)} decided
+          </span>
+        </button>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button className="min-h-10" disabled={!open && !counts?.rejected} onClick={onOpen} variant="secondary">Review</Button>
+          {info.proposal && open && !confirm ? <Button className="min-h-10" onClick={() => setConfirm("approve")}><Check aria-hidden className="h-4 w-4" />Approve all {count(open)}</Button> : null}
+          {info.proposal && open && !confirm ? <Button className="min-h-10" onClick={() => setConfirm("reject")} variant="ghost">Reject all</Button> : null}
+        </div>
+      </div>
+      {confirm ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-gold/50 bg-gold/5 p-2 text-sm">
+          <span className="min-w-0 flex-1 text-task-text">
+            {confirm === "approve" ? `Approve all ${count(open)}: each is recorded as "${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}".` : `Reject all ${count(open)}: they move to "Rejected" for you to decide.`} {NOTHING_CHANGES}
+          </span>
+          {progress ? <span className="text-xs font-semibold text-task-text">{progress}</span> : (
+            <>
+              <Button className="min-h-9" onClick={() => void all(confirm)} variant={confirm === "approve" ? "primary" : "danger"}>{confirm === "approve" ? "Approve all" : "Reject all"}</Button>
+              <Button className="min-h-9" onClick={() => setConfirm(null)} variant="ghost">Cancel</Button>
+            </>
+          )}
+        </div>
+      ) : null}
+      {failure ? <p className="mt-1 text-sm text-danger">{failure}</p> : null}
+    </li>
+  );
+}
+
+function RuleList({ rule, counts, onBack, onDecided, onOpenClient }: {
+  rule: CustomerReviewRule; counts: { open: number; rejected: number; decided: number } | undefined;
+  onBack: () => void; onDecided: (text: string, batch: string | null) => void; onOpenClient: (code: string) => void;
+}) {
+  const info = CUSTOMER_REVIEW_RULE_INFO[rule];
+  // A rule without a proposal (N1) only has cases for a person to decide.
+  const [view, setView] = useState<"open" | "rejected">(info.proposal || !counts?.rejected ? "open" : "rejected");
+  const manual = view === "rejected" || !info.proposal;
+  const [items, setItems] = useState<CustomerRuleReviewItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const request = useRef(0);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const load = useCallback(async (offset: number, append: boolean) => {
+    const mine = ++request.current;
+    setLoading(true); setError(null);
+    try {
+      const page = await loadCustomerRuleItems(rule, view, offset, PAGE);
+      if (mine !== request.current) return;
+      setTotal(page.total);
+      setItems((current) => append ? [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))] : [...page.items]);
+    } catch (reason) { if (mine === request.current) setError(errorMessage(reason)); }
+    finally { if (mine === request.current) setLoading(false); }
+  }, [rule, view]);
+  useEffect(() => { setSelected(new Set()); setFocus(0); void load(0, false); }, [load]);
+
+  const act = async (ids: readonly string[], action: CustomerRuleAction) => {
+    if (!ids.length || busy) return;
+    setBusy(true); setError(null);
+    try {
+      let batch: string | null = null;
+      let done = 0;
+      for (let i = 0; i < ids.length; i += 1000) {
+        const result = await decideCustomerRuleItems(ids.slice(i, i + 1000), action, batch);
+        batch = result.batch; done += result.done;
+      }
+      const left = items.filter((item) => !ids.includes(item.id));
+      setItems(left); setTotal((value) => Math.max(0, value - done)); setSelected(new Set());
+      setFocus((value) => Math.min(value, Math.max(0, left.length - 1)));
+      const verb = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[action]}" for`;
+      onDecided(`${verb} ${count(done)} ${done === 1 ? "case" : "cases"}.`, batch);
+      // Keep the page full.
+      if (left.length < PAGE / 2) void load(0, false);
+    } catch (reason) { setError(errorMessage(reason)); }
+    finally { setBusy(false); }
+  };
+
+  const allOnPage = items.length > 0 && items.every((item) => selected.has(item.id));
+  const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const chosen = [...selected];
+  const decisions: CustomerReviewDecision[] = info.list === "shared_phone" ? ["same", "different", "not_a_person", "family"] : ["same", "different"];
+
+  // Keyboard: J/K or arrows move, X or space ticks, A approves, R rejects, 1-4 decide by hand.
+  const onKey = (event: KeyboardEvent<HTMLUListElement>) => {
+    const item = items[focus];
+    if (event.target instanceof HTMLInputElement && event.key !== " ") return;
+    const key = event.key.toLowerCase();
+    if (key === "j" || key === "arrowdown") { event.preventDefault(); setFocus((value) => Math.min(items.length - 1, value + 1)); }
+    else if (key === "k" || key === "arrowup") { event.preventDefault(); setFocus((value) => Math.max(0, value - 1)); }
+    else if (!item) return;
+    else if (key === "x" || key === " ") { event.preventDefault(); toggle(item.id); }
+    else if (key === "a" && !manual) { event.preventDefault(); void act([item.id], "approve"); }
+    else if (key === "r" && !manual) { event.preventDefault(); void act([item.id], "reject"); }
+    else if (manual && /^[1-4]$/.test(key) && decisions[Number(key) - 1]) { event.preventDefault(); void act([item.id], decisions[Number(key) - 1]!); }
+  };
+  useEffect(() => {
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-index="${focus}"]`);
+    if (row && typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
+  }, [focus]);
+
+  return (
+    <div className="pt-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button className="min-h-9" onClick={onBack} variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" />All rules</Button>
+        <span className="rounded bg-task-muted px-1.5 text-xs font-bold text-task-text">{rule}</span>
+        <h2 className="text-base font-semibold text-task-text">{info.title}</h2>
+        <ProposalPill proposal={info.proposal} />
+      </div>
+      <p className="mb-3 text-sm text-task-text-muted">{info.catches} {NOTHING_CHANGES}</p>
+      {info.proposal ? (
+        <div className="mb-3 inline-flex rounded-lg border border-task-border p-0.5" role="tablist">
+          {(["open", "rejected"] as const).map((key) => (
+            <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setView(key)} role="tab" type="button">
+              {key === "open" ? `Suggestions (${count(counts?.open)})` : `Rejected, decide yourself (${count(counts?.rejected)})`}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="sticky top-16 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-task-border bg-task-bg px-2 py-2">
+        <label className="flex min-h-9 items-center gap-2 px-1 text-sm text-task-text">
+          <input aria-label="Tick every case on this page" checked={allOnPage} className="h-5 w-5" disabled={!items.length} onChange={(event) => setSelected(event.target.checked ? new Set(items.map((item) => item.id)) : new Set())} type="checkbox" />
+          {selected.size ? `${count(selected.size)} ticked` : `Tick all ${items.length} shown`}
+        </label>
+        <span className="flex-1" />
+        {selected.size ? (manual ? decisions.map((decision, index) => (
+          <Button className="min-h-9" disabled={busy} key={decision} onClick={() => void act(chosen, decision)} variant={index === 0 ? "primary" : "secondary"}>{CUSTOMER_REVIEW_DECISION_LABELS[decision]} ({count(selected.size)})</Button>
+        )) : (
+          <>
+            <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "approve")}><Check aria-hidden className="h-4 w-4" />Approve {count(selected.size)}</Button>
+            <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "reject")} variant="danger"><X aria-hidden className="h-4 w-4" />Reject {count(selected.size)}</Button>
+          </>
+        )) : <span className="hidden text-xs text-task-text-muted sm:inline">Keys: J/K move · X tick · {manual ? "1–4 decide" : "A approve · R reject"}</span>}
+      </div>
+
+      {error ? <div className="mb-2"><ErrorPanel message={error} onRetry={() => void load(0, false)} /></div> : null}
+      {loading && !items.length ? <SkeletonRows label="Loading the cases" rows={6} /> : null}
+      {!loading && !items.length && !error ? <EmptyState title="Nothing left here.">{view === "open" && counts?.rejected ? "Rejected suggestions are waiting under the other tab." : "Every case of this rule is decided."}</EmptyState> : null}
+
+      <ul aria-label={`Cases of ${rule}`} className="divide-y divide-task-border rounded-lg border border-task-border focus:outline-none focus-visible:ring-2 focus-visible:ring-gold" onKeyDown={onKey} ref={listRef} tabIndex={0}>
+        {items.map((item, index) => (
+          <li className={cn("flex gap-3 px-3 py-2.5", index === focus && "bg-gold/5", selected.has(item.id) && "bg-task-muted/50")} data-index={index} key={item.id} onClick={() => setFocus(index)}>
+            <input aria-label="Tick this case" checked={selected.has(item.id)} className="mt-1 h-5 w-5 shrink-0" onChange={() => toggle(item.id)} type="checkbox" />
+            <div className="min-w-0 flex-1">
+              {item.kind === "shared_phone" ? <SharedPhoneCase item={item} onOpenClient={onOpenClient} /> : <SameNameCase item={item} onOpenClient={onOpenClient} />}
+            </div>
+            <div className="flex shrink-0 flex-col gap-1 sm:flex-row sm:items-start">
+              {manual ? decisions.map((decision) => (
+                <Button className="min-h-8 px-2 text-xs" disabled={busy} key={decision} onClick={(event) => { event.stopPropagation(); void act([item.id], decision); }} variant="secondary">{CUSTOMER_REVIEW_DECISION_LABELS[decision]}</Button>
+              )) : (
+                <>
+                  <Button aria-label="Approve" className="min-h-9 px-2" disabled={busy} onClick={(event) => { event.stopPropagation(); void act([item.id], "approve"); }} title="Approve (A)" variant="secondary"><Check aria-hidden className="h-4 w-4 text-success" /></Button>
+                  <Button aria-label="Reject" className="min-h-9 px-2" disabled={busy} onClick={(event) => { event.stopPropagation(); void act([item.id], "reject"); }} title="Reject (R)" variant="ghost"><X aria-hidden className="h-4 w-4 text-danger" /></Button>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {items.length < total ? (
+        <div className="mt-3 flex items-center gap-3">
+          <Button className="min-h-10" disabled={loading} onClick={() => void load(items.length, true)} variant="secondary">{loading ? "Loading…" : `Show ${Math.min(PAGE, total - items.length)} more`}</Button>
+          <span className="text-xs text-task-text-muted">{count(items.length)} of {count(total)} shown</span>
+        </div>
+      ) : null}
+      {busy ? <Notice tone="neutral">Saving…</Notice> : null}
+    </div>
+  );
+}
+
+function Code({ side, onOpenClient }: { side: CustomerRuleReviewSide; onOpenClient: (code: string) => void }) {
+  return (
+    <button className="inline-flex items-center gap-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={(event) => { event.stopPropagation(); onOpenClient(side.client_code); }} type="button">
+      {side.client_code}<ExternalLink aria-hidden className="h-3 w-3" />
+    </button>
+  );
+}
+
+function SideFacts({ side }: { side: CustomerRuleReviewSide }) {
+  const facts = [side.phones[0] ? formatPhone(side.phones[0]) : null, side.phones.length > 1 ? `+${side.phones.length - 1} numbers` : null,
+    [side.city, side.pincode].filter(Boolean).join(" ") || null, side.segment === "buyer" ? "Client" : side.segment ? "Lead" : null, side.first_source].filter(Boolean);
+  return <span className="block truncate text-xs text-task-text-muted">{facts.join(" · ")}</span>;
+}
+
+function SharedPhoneCase({ item, onOpenClient }: { item: CustomerRuleReviewItem; onOpenClient: (code: string) => void }) {
+  const relation = reviewRelationLabel(item.evidence?.relation);
+  return (
+    <div className="min-w-0">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="font-semibold text-task-text">{item.a.name ?? "No name"}</span>
+        <span className="text-task-text-muted">and</span>
+        <span className="font-semibold text-task-text underline decoration-gold decoration-2 underline-offset-2">{item.other_name ?? "—"}</span>
+        <Code onOpenClient={onOpenClient} side={item.a} />
+      </p>
+      <p className="text-xs text-task-text">{relation ? `How they differ: ${relation}` : null}{item.other_name_source ? ` · second name from ${item.other_name_source}` : ""}</p>
+      <SideFacts side={item.a} />
+    </div>
+  );
+}
+
+function SameNameCase({ item, onOpenClient }: { item: CustomerRuleReviewItem; onOpenClient: (code: string) => void }) {
+  const facts = sameNameEvidenceFacts(item.evidence);
+  return (
+    <div className="min-w-0">
+      <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        {[item.a, item.b].map((side, index) => side ? (
+          <div className="min-w-0" key={`${side.client_code}-${index}`}>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="truncate font-semibold text-task-text">{side.name ?? "No name"}</span><Code onOpenClient={onOpenClient} side={side} /></p>
+            <SideFacts side={side} />
+          </div>
+        ) : null)}
+      </div>
+      <p className="mt-1 flex flex-wrap gap-1">
+        {facts.length ? facts.map((fact) => (
+          <span className={cn("rounded px-1.5 text-[11px] font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>
+        )) : <span className="text-[11px] text-task-text-muted">Nothing else in common</span>}
+      </p>
+    </div>
+  );
+}
