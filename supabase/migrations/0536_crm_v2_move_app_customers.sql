@@ -64,12 +64,16 @@ end $$;
 -- 2. The move
 -- ---------------------------------------------------------------------------
 create function customer.v2_move_app_customers(p_tenant uuid) returns jsonb
-language plpgsql security definer set search_path = '' set customer.book = 'main' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
+  v_book text := current_setting('customer.book', true);
   c customer.clients_all; v uuid; v_phone text; v_new boolean;
   v_visits uuid[]; v_values uuid[]; v_ids uuid[];
   n_customers integer := 0; n_created integer := 0; n_removed integer := 0; n_visits integer := 0; n_rows integer := 0; n_skipped integer := 0;
 begin
+  -- Works in the main store, switching to V2 only to find or create a customer there (switched at run time:
+  -- hosted Postgres does not let a migration attach this setting to a function).
+  perform set_config('customer.book', 'main', true);
   for c in
     select k.* from customer.clients_all k
      where k.tenant_id = p_tenant and k.book = 'main' and k.merged_into_client_id is null and k.id in (
@@ -170,6 +174,7 @@ begin
     n_customers := n_customers + 1;
   end loop;
 
+  perform set_config('customer.book', coalesce(v_book, ''), true);
   return jsonb_build_object('customers', n_customers, 'v2_created', n_created, 'main_removed', n_removed,
                             'visits_moved', n_visits, 'other_rows_moved', n_rows, 'skipped_without_phone', n_skipped);
 end $$;
@@ -181,9 +186,11 @@ revoke all on function customer.v2_move_app_customers(uuid) from public, anon, a
 --    V2 customers the move created if nothing else was added to them since.
 -- ---------------------------------------------------------------------------
 create function customer.v2_move_undo() returns jsonb
-language plpgsql security definer set search_path = '' set customer.book = 'main' as $$
+language plpgsql security definer set search_path = '' as $$
 declare j customer.v2_move_journal; n_restored integer := 0; n_rows integer := 0; n_dropped integer := 0;
+  v_book text := current_setting('customer.book', true);
 begin
+  perform set_config('customer.book', 'main', true);
   for j in select * from customer.v2_move_journal where kind = 'main_removed' order by id desc loop
     if j.snapshot -> 'household' is not null and jsonb_typeof(j.snapshot -> 'household') = 'object' then
       insert into customer.households select * from jsonb_populate_record(null::customer.households, j.snapshot -> 'household') on conflict (id) do nothing;
@@ -222,6 +229,7 @@ begin
     end if;
   end loop;
   delete from customer.v2_move_journal;
+  perform set_config('customer.book', coalesce(v_book, ''), true);
   return jsonb_build_object('main_restored', n_restored, 'rows_put_back', n_rows, 'v2_removed', n_dropped);
 end $$;
 revoke all on function customer.v2_move_undo() from public, anon, authenticated, service_role;
