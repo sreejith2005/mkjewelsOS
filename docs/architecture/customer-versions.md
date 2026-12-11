@@ -65,10 +65,18 @@ supabase.cmd db dump --linked --data-only --use-copy -f C:\MKJewelsBackups\v1\da
 supabase.cmd start
 supabase.cmd db reset --no-seed      # local database: migrations only, empty
 docker cp C:\MKJewelsBackups\v1\data.sql supabase_db_jewelos:/tmp/data.sql
-docker exec supabase_db_jewelos psql -U postgres -d postgres -v ON_ERROR_STOP=1 `
+docker exec supabase_db_jewelos psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 `
   -c "set session_replication_role = replica" -f /tmp/data.sql
-docker exec -i supabase_db_jewelos psql -U postgres -d postgres -c "select customer.data_version_counts();"
+docker exec -i supabase_db_jewelos psql -U supabase_admin -d postgres -c "select customer.data_version_counts();"
 ```
+
+`supabase_admin` is the local superuser; `session_replication_role = replica` (which loads rows
+without checking keys, so the circular-key warnings pg_dump prints are harmless here) needs it.
+`supabase.cmd db reset` ends with the local stack running; Docker Desktop must be running throughout.
+
+Record the restore check only after the counts are compared. If it was recorded before, clear it in
+production first:
+`update customer.data_versions set restore_verified_at = null, restore_verified_note = null where label = 'Version 1';`
 
 1. Compare the result with the counts stored with Version 1 in production:
    `select counts from customer.data_versions where label = 'Version 1';`
