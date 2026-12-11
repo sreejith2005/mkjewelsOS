@@ -62,15 +62,19 @@ begin
 end $$;
 select ok(not has_function_privilege('anon', 'public.crm_v2_find_by_phone(text)', 'EXECUTE'), 'signed-out callers cannot search');
 select ok(not has_function_privilege('authenticated', 'public.crm_v2_assert_access()', 'EXECUTE'), 'the access helper is internal');
-select is((select default_roles::text[] from public.permission_catalog where key = 'crm.version_two'), '{super_admin}'::text[], 'CRM V2 starts with Super Admin only');
+select is((select default_roles::text[] from public.permission_catalog where key = 'crm.version_two'), '{super_admin,admin,manager,crm}'::text[],
+  'CRM V2 is a default for Super Admin and the roles that register walk-ins (0536; Super Admin only before)');
 
--- The CRM role has CRM but not CRM V2 until granted.
+-- Someone whose CRM V2 permission is turned off has CRM but not CRM V2 (since 0536 the CRM role has it by default).
+insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+values (pg_temp.fid('crm_profile'), pg_temp.fid('tenant'), 'crm.version_two', 'deny');
 select pg_temp.sign_in('crm');
 select throws_ok($$ select public.crm_v2_find_by_phone('9820053101') $$, '42501', 'You cannot open CRM V2', 'without the CRM V2 permission the search is refused');
 select throws_ok($$ select public.crm_v2_client_360('MKC-1') $$, '42501', 'You cannot open CRM V2', 'and the Client 360');
 select throws_ok($$ select public.crm_v2_timeline('MKC-1') $$, '42501', 'You cannot open CRM V2', 'and the timeline');
 
 -- A Super Admin grants CRM V2 to that person: it opens for them.
+delete from user_permission_overrides where user_profile_id = pg_temp.fid('crm_profile') and permission_key = 'crm.version_two';
 insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
 values (pg_temp.fid('crm_profile'), pg_temp.fid('tenant'), 'crm.version_two', 'grant');
 select is((public.crm_v2_find_by_phone('9820053102') -> 'matches' -> 0 ->> 'name'), 'Zzq Kiran Shah', 'once granted, the same person can search');
