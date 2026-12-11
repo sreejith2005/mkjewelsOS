@@ -140,6 +140,14 @@ and the lazy section in `CrmWorkspacePage`.
   is replaced by it; CRM V2 visits have no page of their own (Timeline).
 - Later merge: rows move by changing `book` plus the usual identity merge (0526);
   nothing is copied between databases.
+- 0536 moved what the app captured before 0535 (walk-ins from the JewelOS
+  walk-in form with their answers, products, appointments and follow-ups;
+  referrals, gift entries, queue entries; CRM V2 remarks, consent and
+  follow-ups) to the V2 customer with the same number, removing app-made main
+  customers left empty. Journal `customer.v2_move_journal`; undo
+  `select customer.v2_move_undo();` (owner, SQL editor). Consent decisions may
+  move between customers unchanged. "Use CRM V2" became a default for Super
+  Admin, Admin, Manager and CRM (the walk-in roles).
 
 ## Next phases (one PR each)
 

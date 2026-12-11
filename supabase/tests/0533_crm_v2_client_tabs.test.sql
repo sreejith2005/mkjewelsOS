@@ -112,6 +112,9 @@ select is((select count(*)::int from customer.client_remarks where withdrawn_at 
 -- Without CRM V2
 select pg_temp.sign_in('boss');
 delete from user_permission_overrides where user_profile_id = pg_temp.fid('crm_profile');
+-- Since 0536 the CRM role has CRM V2 by default: turn it off for this person.
+insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+values (pg_temp.fid('crm_profile'), pg_temp.fid('tenant'), 'crm.version_two', 'deny');
 select pg_temp.sign_in('crm');
 select throws_ok($$ select public.crm_v2_add_remark(pg_temp.code('asha'), 'x') $$, '42501', 'You cannot open CRM V2', 'without CRM V2 nothing is written');
 select throws_ok($$ select pg_temp.tab('visits') $$, '42501', 'You cannot open CRM V2', 'or read');
