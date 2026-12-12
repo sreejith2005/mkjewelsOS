@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -46,6 +46,10 @@ export type CustomerTimelineFilter = "all" | CustomerTimelineKind;
 
 /** One page of a customer's Timeline (public.customer_get_timeline_v2): dated contacts first, newest first, then those without a date. */
 export type CustomerTimelinePage = Readonly<{
+  /** Migration 0548: the order the page was cut in. */
+  sort?: CustomerTimelineSort;
+  /** Migration 0548: the whole history in a few facts. */
+  journey?: CustomerJourney;
   total: number;
   undated: number;
   counts: Readonly<Record<CustomerTimelineFilter, number>>;
@@ -92,8 +96,10 @@ export async function loadCustomerProfile(clientId: string): Promise<CustomerPro
 
 export const CUSTOMER_TIMELINE_PAGE_SIZE = 50;
 
-export async function loadCustomerTimelinePage(clientId: string, kind: CustomerTimelineFilter = "all", offset = 0): Promise<CustomerTimelinePage> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_get_timeline_v2", { p_client_id: clientId, p_kind: kind, p_offset: offset, p_limit: CUSTOMER_TIMELINE_PAGE_SIZE }));
+export async function loadCustomerTimelinePage(clientId: string, kind: CustomerTimelineFilter = "all", offset = 0, sort: CustomerTimelineSort = "latest"): Promise<CustomerTimelinePage> {
+  // The order is sent only when it is not the default, so the call matches the function before 0548 too.
+  const args = { p_client_id: clientId, p_kind: kind, p_offset: offset, p_limit: CUSTOMER_TIMELINE_PAGE_SIZE, ...(sort === "earliest" ? { p_sort: sort } : {}) };
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_get_timeline_v2", args));
   if (error) throw error;
   // Shape fixed by migration 0508.
   return data as unknown as CustomerTimelinePage;
@@ -1007,4 +1013,26 @@ export async function undoCustomerRelationshipEdit(editId: string): Promise<Cust
   if (error) throw error;
   // Shape fixed by migration 0547.
   return data as unknown as CustomerMergeUndoResult;
+}
+
+// Migration 0548: each person's view of the customer page, and the sources of a customer.
+export async function loadCustomerViewPrefs(): Promise<CustomerViewPrefs> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_view_prefs"));
+  if (error) throw error;
+  // Shape fixed by migration 0548.
+  return (data ?? {}) as unknown as CustomerViewPrefs;
+}
+
+export async function saveCustomerViewPrefs(prefs: CustomerViewPrefs): Promise<CustomerViewPrefs> {
+  const { data, error } = await db().rpc("customer_view_prefs_save", { p_prefs: prefs as unknown as Json });
+  if (error) throw error;
+  // Shape fixed by migration 0548.
+  return data as unknown as CustomerViewPrefs;
+}
+
+export async function loadCustomerSourcesSummary(clientCode: string): Promise<CustomerSourceSummary[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_sources_summary", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0548.
+  return (data ?? []) as unknown as CustomerSourceSummary[];
 }

@@ -1,12 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, GitMerge, MessageCircle, Pencil, Phone } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarClock, GitMerge, MessageCircle, Pencil, Phone, SlidersHorizontal } from "lucide-react";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FOLLOW_UP_GROUP_LABELS, CUSTOMER_STAGE_LABELS, customerBusinessDay, daysAgoLabel, formatPhone, groupCustomerFollowUps, hasPermission,
-  type CustomerDataProblem, type CustomerFollowUpGroup, type CustomerLifecycleStage,
+  customerPageLayout, type CustomerDataProblem, type CustomerFollowUpGroup, type CustomerLifecycleStage, type CustomerTimelineSort,
 } from "@jewelos/core";
 import { loadCustomerClientPage, setCustomerDataReview, type CustomerAppointment, type CustomerClientPage, type CustomerFollowUp } from "./api";
 import { invalidateSharedListFilters, rememberView, recallView, takePendingScroll } from "./crmSession";
@@ -14,6 +14,7 @@ import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, Pill, SkeletonRows,
 import { CustomerEditDrawer, CustomerEditHistoryPanel } from "./CustomerEditDrawer";
 import { CustomerMergeDrawer, CustomerMergesPanel } from "./CustomerMergeDrawer";
 import { CustomerRelationshipsPanel } from "./CustomerRelationshipsPanel";
+import { CustomerSourcesPanel, CustomizeViewDrawer, useCustomerViewPrefs } from "./CustomerViewPrefs";
 import { CustomerTimeline, RecentActivity, useCustomerTimeline } from "./CustomerTimeline";
 import { CustomerVerificationPanel, VerificationBadge } from "./CustomerVerificationPanel";
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "./format";
@@ -213,9 +214,15 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
     invalidateSharedListFilters();
     return () => { current = false; };
   }, [clientCode, edits]);
-  const [tab, setTabState] = useState<Tab>(() => recallView<Tab>(`profile-tab:${clientCode}`) ?? "overview");
+  const view = useCustomerViewPrefs();
+  const [customizing, setCustomizing] = useState(false);
+  const [tab, setTabState] = useState<Tab | null>(() => recallView<Tab>(`profile-tab:${clientCode}`) ?? null);
   const setTab = (next: Tab) => { rememberView(`profile-tab:${clientCode}`, next); setTabState(next); };
-  const timeline = useCustomerTimeline(data ? String(data.client.id) : null, data !== null);
+  // The tab last used for this customer, else the person's chosen opening tab.
+  const shownTab: Tab = tab ?? view.prefs.default_tab ?? "overview";
+  const saveView = view.save;
+  const timeline = useCustomerTimeline(data ? String(data.client.id) : null, data !== null, view.prefs.timeline_sort ?? "latest",
+    useCallback((sort: CustomerTimelineSort) => { void saveView({ ...view.prefs, timeline_sort: sort }).catch(() => undefined); }, [saveView, view.prefs]));
   const restored = useRef(false);
 
   useEffect(() => {
@@ -229,7 +236,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
   // Back from an interaction: the page returns to where it was, once what was on screen is there again.
   useEffect(() => {
-    if (restored.current || !data || (tab === "activity" && !timeline.data)) return;
+    if (restored.current || !data || (shownTab === "activity" && !timeline.data)) return;
     restored.current = true;
     const y = takePendingScroll(window.location.pathname);
     if (y) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
@@ -342,6 +349,28 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
     </Panel>
   ) : null;
 
+  const sectionNodes: Record<string, ReactNode> = {
+    verification: data.verification ? <CustomerVerificationPanel clientId={String(client.id)} onChange={(verification) => setData({ ...data, verification })} phones={data.phones} value={data.verification} /> : null,
+    follow_ups: <FollowUpsPanel items={data.follow_ups} onOpenInteraction={onOpenInteraction} today={today} />,
+    appointments: <AppointmentsPanel items={data.appointments} onOpenInteraction={onOpenInteraction} />,
+    family: familyPanel,
+    visits: visitsPanel,
+    activity: (
+      <Panel count={timeline.data ? timeline.data.counts.all : undefined} title="Recent activity">
+        <RecentActivity onOpen={onOpenInteraction} onShowAll={() => { setTab("activity"); window.scrollTo?.({ top: 0 }); }} state={timeline} />
+      </Panel>
+    ),
+    products: productsPanel,
+    contact: contactPanel,
+    details: detailsPanel,
+    sources: <CustomerSourcesPanel clientCode={clientCode} refresh={edits} />,
+    merges: <CustomerMergesPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} refresh={edits} />,
+    history: canSeeHistory ? <CustomerEditHistoryPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} refresh={edits} /> : null,
+  };
+  // Hidden sections are not built into the page at all, so they read nothing.
+  const overviewSections = customerPageLayout(view.prefs).filter((section) => section.shown);
+  for (const section of customerPageLayout(view.prefs)) if (!section.shown) sectionNodes[section.key] = null;
+
   const tabs: { key: Tab; label: string }[] = [
     { key: "overview", label: "Overview" },
     { key: "activity", label: `Activity (${clientCount(data, "interaction_count").toLocaleString("en-IN")})` },
@@ -413,38 +442,41 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
       <div aria-label="Customer sections" className="mb-4 grid auto-cols-fr grid-flow-col border-b border-task-border" role="tablist">
         {tabs.map((item) => (
-          <button aria-controls={`customer-${item.key}`} aria-selected={tab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", tab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+          <button aria-controls={`customer-${item.key}`} aria-selected={shownTab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", shownTab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
             {item.label}
           </button>
         ))}
       </div>
 
+      {customizing ? <CustomizeViewDrawer onClose={() => setCustomizing(false)} onSave={view.save} prefs={view.prefs} /> : null}
       {editing ? <CustomerEditDrawer clientCode={clientCode} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setEdits((value) => value + 1); }} /> : null}
       {merging ? <CustomerMergeDrawer clientCode={clientCode} onClose={() => setMerging(false)}
         onMerged={(kept) => { setMerging(false); invalidateSharedListFilters(); if (kept === clientCode) setEdits((value) => value + 1); else onOpenClient(kept); }} /> : null}
-      {tab === "overview" ? (
-        <div aria-labelledby="customer-tab-overview" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
-          {/* What needs doing first (right on a wide screen, first on a phone), then activity, then every detail. */}
-          <div className="order-1 space-y-6 xl:order-3">
-            {data.verification ? <CustomerVerificationPanel clientId={String(client.id)} onChange={(verification) => setData({ ...data, verification })} phones={data.phones} value={data.verification} /> : null}
-            <FollowUpsPanel items={data.follow_ups} onOpenInteraction={onOpenInteraction} today={today} />
-            <AppointmentsPanel items={data.appointments} onOpenInteraction={onOpenInteraction} />
-            {familyPanel}
+      {shownTab === "overview" ? (
+        <>
+          <nav aria-label="Sections of this page" className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 -mx-1 mb-3 flex items-center gap-1.5 overflow-x-auto bg-obsidian/95 px-1 py-2 backdrop-blur md:top-16">
+            {overviewSections.filter((section) => sectionNodes[section.key] && section.key !== "merges" && section.key !== "history").map((section) => (
+              <button className="min-h-9 shrink-0 rounded-md border border-task-border bg-task-bg px-3 text-[13px] font-medium text-task-text-muted hover:border-gold/50 hover:text-task-text"
+                key={section.key} onClick={() => document.getElementById(`section-${section.key}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" })} type="button">
+                {section.label}
+              </button>
+            ))}
+            <span className="flex-1" />
+            <Button className="min-h-9 shrink-0 px-3 text-[13px]" onClick={() => setCustomizing(true)} variant="ghost">
+              <SlidersHorizontal aria-hidden className="h-4 w-4" />Customize view
+            </Button>
+          </nav>
+          <div aria-labelledby="customer-tab-overview" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
+            {/* What needs doing first (right on a wide screen, first on a phone), then activity, then every detail. */}
+            {([1, 2, 3] as const).map((column) => (
+              <div className={cn("space-y-6", column === 1 ? "order-1 xl:order-3" : column === 2 ? "order-2" : "order-3 lg:col-span-2 xl:order-1 xl:col-span-1")} key={column}>
+                {overviewSections.filter((section) => section.column === column && sectionNodes[section.key]).map((section) => (
+                  <div className="scroll-mt-32" id={`section-${section.key}`} key={section.key}>{sectionNodes[section.key]}</div>
+                ))}
+              </div>
+            ))}
           </div>
-          <div className="order-2 space-y-6">
-            {visitsPanel}
-            <Panel count={timeline.data ? timeline.data.counts.all : undefined} title="Recent activity">
-              <RecentActivity onOpen={onOpenInteraction} onShowAll={() => { setTab("activity"); window.scrollTo?.({ top: 0 }); }} state={timeline} />
-            </Panel>
-            {productsPanel}
-          </div>
-          <div className="order-3 space-y-6 lg:col-span-2 xl:order-1 xl:col-span-1">
-            {contactPanel}
-            {detailsPanel}
-            <CustomerMergesPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} refresh={edits} />
-            {canSeeHistory ? <CustomerEditHistoryPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} refresh={edits} /> : null}
-          </div>
-        </div>
+        </>
       ) : (
         <div aria-labelledby="customer-tab-activity" id="customer-activity" role="tabpanel">
           <CustomerTimeline onOpen={onOpenInteraction} state={timeline} />
