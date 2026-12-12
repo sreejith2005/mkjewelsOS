@@ -10,6 +10,7 @@ vi.mock("sonner", () => ({ toast: { success: toastSuccess } }));
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   toastSuccess.mockClear();
 });
 
@@ -51,6 +52,32 @@ function renderComposer(overrides: Partial<Parameters<typeof TaskComposer>[0]> =
 }
 
 describe("TaskComposer selector panels", () => {
+  it("rejects 2:15 AM at 1:58 PM and saves the corrected 2:15 PM deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T13:58:00"));
+    const onSave = vi.fn().mockResolvedValue("saved-task");
+    const onCreated = vi.fn();
+    renderComposer({ onSave, onCreated });
+    fireEvent.change(screen.getByLabelText("Task title"), { target: { value: "Counter review" } });
+    fireEvent.click(screen.getByRole("button", { name: /Users/i }));
+    fireEvent.click(screen.getByLabelText("Teammate"));
+    fireEvent.click(screen.getByRole("button", { name: /Due Date/i }));
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2026-12-12" } });
+    fireEvent.change(screen.getByLabelText("Due time"), { target: { value: "02:15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign Task" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/due date and time has already passed/i);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId("task-panel-due")).getByText(/2:15\s*am/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Due time"), { target: { value: "14:15" } });
+    expect(within(screen.getByTestId("task-panel-due")).getByText(/2:15\s*pm/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Assign Task" }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      planned_datetime: new Date("2026-12-12T14:15:00").toISOString(),
+    }), ["doer-1"], [], []);
+  });
+
   it("keeps the due panel open while choosing date and time, then closes on Done", () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Due Date/i }));

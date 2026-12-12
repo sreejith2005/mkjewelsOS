@@ -419,11 +419,13 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
     <Button className="w-full" onClick={() => setPanel(null)} type="button">Done</Button>
   </div>;
   const today = toDateTimeLocal(new Date().toISOString()).slice(0, 10);
+  const dueSummary = planned ? new Date(planned).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : undefined;
   const chooseDueDate = (date: string) => { setPlanned(date ? `${date}T${planned.split("T")[1] || "18:00"}` : ""); setDeadlineNote(null); };
   const duePanel = <div className="space-y-3">
     <div className="grid grid-cols-2 gap-2">{["Today", "Tomorrow"].map((label, index) => <button className="min-h-11 rounded-lg border border-task-border bg-task-bg text-sm" key={label} onClick={() => { const day = new Date(); day.setDate(day.getDate() + index); chooseDueDate(toDateTimeLocal(day.toISOString()).slice(0, 10)); }} type="button">{label}</button>)}</div>
     <label className="block"><span className="mb-1 block text-sm font-semibold text-task-text">Due date</span><input className="task-field min-w-0 max-w-full" min={today} onChange={(event) => chooseDueDate(event.target.value)} type="date" value={planned.split("T")[0] ?? ""} /></label>
     <label className="block"><span className="mb-1 block text-sm font-semibold text-task-text">Due time</span><input className="task-field min-w-0 max-w-full" onChange={(event) => { setPlanned(event.target.value ? `${planned.split("T")[0] || today}T${event.target.value}` : ""); setDeadlineNote(null); }} type="time" value={planned.split("T")[1] ?? "18:00"} /></label>
+    {dueSummary ? <p className="text-sm text-task-text">Due {dueSummary}</p> : null}
     <Button className="w-full" disabled={!planned} onClick={() => setPanel(null)} type="button">Done</Button>
   </div>;
   const priorityPanel = <fieldset className="grid grid-cols-3 gap-2"><legend className="sr-only">Priority</legend>{priorityOptions.map((option) => <button aria-pressed={priority === option.value} className={cn("min-h-11 min-w-0 rounded-lg border px-2 text-sm", priority === option.value ? "border-task-accent bg-task-accent-soft font-semibold text-task-text" : "border-task-border bg-task-bg text-task-text-muted")} key={option.value} onClick={() => { priorityTouched.current = true; setPriority(option.value); setPanel(null); }} type="button">{priority === option.value ? <Check className="mr-1 inline size-4" /> : null}{option.label}</button>)}</fieldset>;
@@ -498,7 +500,7 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
 
           <div className="grid grid-cols-2 gap-2 border-b border-task-border py-3">
             <TaskSelector id="users" open={panel === "users"} panel={usersPanel}><ChipSelector active={panel === "users"} Icon={Users} label="Users" onClick={() => togglePanel("users")} summary={doerSummary || undefined} /></TaskSelector>
-            {!scheduling ? <TaskSelector id="due" open={panel === "due"} panel={duePanel}><ChipSelector active={panel === "due"} Icon={CalendarDays} label="Due Date" onClick={() => togglePanel("due")} summary={planned ? new Date(planned).toLocaleString("en-IN", { day: "numeric", hour: "numeric", minute: "2-digit", month: "short" }) : undefined} /></TaskSelector> : null}
+            {!scheduling ? <TaskSelector id="due" open={panel === "due"} panel={duePanel}><ChipSelector active={panel === "due"} Icon={CalendarDays} label="Due Date" onClick={() => togglePanel("due")} summary={dueSummary} /></TaskSelector> : null}
             <TaskSelector id="priority" open={panel === "priority"} panel={priorityPanel}><ChipSelector active={panel === "priority"} Icon={Flag} label="Priority" onClick={() => togglePanel("priority")} summary={priorityLabel} /></TaskSelector>
             <TaskSelector id="form" open={panel === "form"} panel={formPanel}><ChipSelector active={panel === "form"} Icon={FileText} label="Attach Form" onClick={() => togglePanel("form")} summary={attachedForm?.name} /></TaskSelector>
             <TaskSelector id="watchers" open={panel === "watchers"} panel={watchersPanel}><ChipSelector active={panel === "watchers"} Icon={UserRoundCheck} label="In Loop" onClick={() => togglePanel("watchers")} summary={scheduling ? scheduleOptions.verifierId ? "1 in loop" : undefined : watchers.length ? `${watchers.length} in loop` : undefined} /></TaskSelector>

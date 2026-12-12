@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildManualTaskCreateRequests, canShareManualTask, taskPriorityChoices, type ManualTaskDraftInput } from "./manualTaskDraft";
+import { buildManualTaskCreateRequests as buildRequests, canShareManualTask, taskPriorityChoices, type ManualTaskDraftInput } from "./manualTaskDraft";
+
+const buildManualTaskCreateRequests = (input: ManualTaskDraftInput) => buildRequests(input, new Date("2026-09-20T03:13:00Z"));
 
 const people = [
   { id: "doer-1", branchId: "branch-1", departmentId: "department-1", eligible: true },
@@ -101,6 +103,7 @@ describe("buildManualTaskCreateRequests", () => {
     ["missing organization", { eligiblePeople: [{ id: "doer-1", branchId: null, departmentId: null, eligible: true }] }, "The selected user needs an active branch and department."],
     ["missing due date", { plannedDatetime: "" }, "Choose a due date and time."],
     ["invalid due date", { plannedDatetime: "not-a-date" }, "Choose a valid due date and time."],
+    ["past due time on the same day", { plannedDatetime: "2026-09-20T03:12:00Z" }, "The due date and time has already passed. Check AM or PM and choose a future time."],
     ["empty checklist", { mode: "checklist", checklistItems: [" "] }, "Add at least one checklist item."],
   ] as const)("rejects %s", (_label, overrides, message) => {
     expect(buildManualTaskCreateRequests(draft(overrides))).toEqual({ error: { message } });
