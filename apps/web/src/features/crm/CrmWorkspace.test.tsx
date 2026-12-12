@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@/features/crm/api", () => ({
   CRM_PAGE_SIZE: 50,
+  loadCrmNotBought: vi.fn().mockResolvedValue({ from: "2026-12-07", total: 0, rows: [], counts: { open_clients: 0, open: 0, converted: 0, all: 0 } }),
   loadCrmWorkspace: mocks.workspace, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
   registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue,
   requestKey: (() => { let n = 0; return () => `key-${++n}`; })(),
@@ -46,26 +47,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("shows only the CRM sections the person may open, from the hamburger menu", async () => {
+it("shows the permitted CRM destinations directly and marks the current one", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Open the CRM menu (now on Dashboard)" }));
-  const bar = screen.getByRole("navigation", { name: "CRM sections" });
-  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Client walk-in", "Purchase shifted", "Not bought", "Client database"]);
+  const nav = screen.getByRole("navigation", { name: "CRM sections" });
+  expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Client walk-in", "Purchase shifted", "Not bought", "Client database"]);
+  expect(within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.queryByRole("button", { name: /Open the CRM menu/ })).toBeNull();
   expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
 });
 
-it("opens the CRM menu as a labelled panel and closes it after choosing a page", async () => {
-  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
-  const panel = screen.getByRole("dialog", { name: "CRM menu" });
-  fireEvent.click(within(panel).getByRole("link", { name: "Not bought" }));
+it("navigates directly and marks the destination current on the new route", async () => {
+  const { rerender } = render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
+  const nav = screen.getByRole("navigation", { name: "CRM sections" });
+  const link = within(nav).getByRole("link", { name: "Not bought" });
+  expect(link.getAttribute("href")).toBe("/crm/not-bought");
+  fireEvent.click(link);
   expect(navigate).toHaveBeenCalledWith("/crm/not-bought");
-  expect(screen.queryByRole("dialog", { name: "CRM menu" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Close the CRM menu" }));
-  expect(screen.queryByRole("dialog", { name: "CRM menu" })).toBeNull();
-  await screen.findByRole("heading", { name: "Today" });
+  rerender(<CrmWorkspacePage navigate={navigate} path="/crm/not-bought" search="" />);
+  expect(within(nav).getByRole("link", { name: "Not bought" }).getAttribute("aria-current")).toBe("page");
+  await screen.findByRole("heading", { name: /Not bought/i });
 });
 
 it("narrows the dashboard to a store, a day, and back", async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, CopyCheck, Gem, LayoutDashboard, PhoneOff, ShieldAlert, Sparkles, Store, Table2, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, Gem, PhoneOff, ShieldAlert, Sparkles, Store, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerList } from "./api";
@@ -28,41 +28,33 @@ export function reviewCount(options: CustomerListFilterOptions | null): number {
   return (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
 }
 
-/**
- * The CRM's one bar (owner brief 2026-12-04, order revised 2026-12-07):
- * Overview first, then the Client database (where the menu opens), Table
- * view, and Clean up data and Review duplicates for people allowed. The
- * items share the full width equally, with a short label on a phone. Every
- * RPC behind these pages checks permission again; this bar only hides what
- * a person cannot open.
- */
+/** The Client database destinations use the access and counts returned by its own read. */
 export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
-  const items: { id: CrmSubsection; label: string; short: string; href: string; Icon: LucideIcon; badge?: number | null }[] = [
-    { id: "home", label: "Overview", short: "Overview", href: CRM_OVERVIEW_PATH, Icon: LayoutDashboard },
-    { id: "list", label: "Client database", short: "Clients", href: CUSTOMER_MASTER_PATH, Icon: Users },
-    { id: "table", label: "Table view", short: "Table", href: CUSTOMER_TABLE_PATH, Icon: Table2 },
-    { id: "verified", label: "Verified data", short: "Verified", href: CUSTOMER_VERIFIED_PATH, Icon: BadgeCheck },
+  const items: { id: CrmSubsection; label: string; href: string; badge?: number }[] = [
+    { id: "home", label: "Overview", href: CRM_OVERVIEW_PATH },
+    { id: "list", label: "Clients", href: CUSTOMER_MASTER_PATH },
+    { id: "table", label: "Table view", href: CUSTOMER_TABLE_PATH },
+    { id: "verified", label: "Verified data", href: CUSTOMER_VERIFIED_PATH },
   ];
-  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", short: "Clean up", href: CUSTOMER_STANDARDS_PATH, Icon: Sparkles });
-  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", short: "Duplicates", href: CUSTOMER_REVIEW_PATH, Icon: CopyCheck, badge: info.toReview || null });
+  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
+  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview });
   return (
-    <nav aria-label="CRM" className="-mx-4 mb-5 border-b border-task-border px-4 sm:-mx-6 sm:px-6">
-      <ul className="grid auto-cols-fr grid-flow-col">
-        {items.map(({ id, label, short, href, Icon, badge }) => {
+    <nav aria-label="Client database pages" className="-mx-4 -mt-4 mb-5 border-b border-task-border bg-task-muted/50 px-4 py-1.5 sm:-mx-6 sm:-mt-6 sm:px-6">
+      <ul className="flex flex-wrap gap-x-1">
+        {items.map(({ id, label, href, badge }) => {
           const active = id === current;
           return (
-            <li className="min-w-0" key={id}>
-              <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : label} className={cn(
-                "relative -mb-px flex min-h-14 w-full flex-col items-center justify-center gap-0.5 border-b-2 px-1 py-1.5 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none sm:min-h-12 sm:flex-row sm:gap-2 sm:px-3",
-                active ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:border-task-border hover:text-task-text",
+            <li key={id}>
+              <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : undefined} className={cn(
+                "flex min-h-11 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
+                active ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:border-task-border hover:text-task-text",
               )} href={href} onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 event.preventDefault();
-                if (!active) navigate(href);
+                navigate(href);
               }}>
-                <Icon aria-hidden className={cn("h-5 w-5 shrink-0 sm:h-[18px] sm:w-[18px]", active && "text-gold-secondary")} />
-                <span className="max-w-full truncate text-[11px] font-semibold sm:text-sm"><span className="lg:hidden">{short}</span><span className="hidden lg:inline">{label}</span></span>
-                {badge ? <span className="absolute right-1 top-1 rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-on-gold sm:static sm:text-[11px]">{compactCount(badge)}</span> : null}
+                {label}
+                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
               </a>
             </li>
           );
