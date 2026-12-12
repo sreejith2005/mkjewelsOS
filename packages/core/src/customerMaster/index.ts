@@ -14,5 +14,6 @@ export * from "./dupAi";
 export * from "./consent";
 export * from "./search";
 export * from "./edits";
+export * from "./merge";
 // The CRM workspace rules are imported from "@jewelos/core/crmWorkspace", so the
 // lazy CRM pages carry them instead of the startup bundle.

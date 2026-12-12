@@ -151,6 +151,7 @@ export const PERMISSION_CATALOG = [
   { key: "crm.referrals", kind: "action", category: "CRM", label: "Add referrals", description: "Add up to 20 referrals a customer gave and see the referrals added.", defaultRoles: ["super_admin", "admin", "manager", "crm"], pageId: null },
   { key: "crm.gift_entries", kind: "action", category: "CRM", label: "Offer gift data", description: "Record gift certificates given to clients (Accounts), see gift history and link an entry to its client later. Needs CRM access too.", defaultRoles: ["super_admin"], pageId: null },
   { key: "crm.version_two", kind: "action", category: "CRM", label: "Use CRM V2", description: "Open CRM V2 inside CRM: + Add client entry (find a customer by number) and each customer's Client 360 with the full journey. CRM V2 holds the customers captured in the app (walk-ins, referrals, gifts, forms), kept apart from the main client database; needs CRM access too.", defaultRoles: ["super_admin", "admin", "manager", "crm"], pageId: null },
+  { key: "customers.merge", kind: "action", category: "CRM", label: "Merge customers", description: "On a customer's page, merge another customer into this one after comparing the two side by side, choosing which values stay, and undo a merge.", defaultRoles: ["super_admin", "admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];

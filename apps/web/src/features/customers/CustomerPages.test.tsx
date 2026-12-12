@@ -5,7 +5,7 @@ import { formatPhone } from "@jewelos/core";
 import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const mocks = vi.hoisted(() => ({ clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn(), wide: true }));
-vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50 }));
+vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]) }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => mocks.wide }));
 
 import { CustomerInteractionView } from "./CustomerInteractionView";
