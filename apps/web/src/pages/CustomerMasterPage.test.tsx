@@ -198,3 +198,14 @@ it("tells a try that did not reach the customer apart from a reached contact", a
   expect(screen.getAllByText(/^Tried /).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/^Overdue · /).length).toBeGreaterThan(0);
 });
+
+it("keeps data problems out until Include data problems is ticked, and marks them", async () => {
+  render(<CustomerMasterPage onOpenCrm={() => undefined} />);
+  await screen.findByRole("button", { name: "Open Asha Jain" });
+  expect(mocks.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ includeDataProblems: true }), 0);
+  mocks.list.mockResolvedValueOnce({ ...pageOf([{ ...row("Wrong Number Person", "MKC-100009"), data_problems: ["wrong_number"] }]), data_problem_total: 1 });
+  fireEvent.click(screen.getByLabelText(/Include data problems/));
+  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ includeDataProblems: true }), 0));
+  expect(await screen.findByText("Data problem: Wrong number (wrong person)")).toBeTruthy();
+  expect(screen.getByText("(1 shown)")).toBeTruthy();
+});

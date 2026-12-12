@@ -38,3 +38,14 @@ describe("customer search", () => {
     expect(customerSearchIndexBuilding({ total: 10, left: 0, done_at: "2026-12-12", words_at: null })).toBe(false);
   });
 });
+
+describe("data problems (0544)", () => {
+  it("are sent only when asked for and named in words", async () => {
+    const { customerDataProblemText } = await import("./list");
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, query: "asha" })).not.toHaveProperty("include_data_problems");
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, includeDataProblems: true })).toMatchObject({ include_data_problems: true });
+    expect(customerDataProblemText(["wrong_number", "staff"])).toBe("Wrong number (wrong person), Staff");
+    expect(customerDataProblemText(["wrong_number"], "main")).toBeNull();
+    expect(customerDataProblemText([])).toBeNull();
+  });
+});

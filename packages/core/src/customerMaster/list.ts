@@ -31,6 +31,8 @@ export type CustomerListFilters = Readonly<{
   /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
   dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
+  /** Migration 0544: show customers with data problems too (never turned on by a search). */
+  includeDataProblems?: boolean;
 }>;
 
 /**
@@ -101,11 +103,14 @@ export type CustomerListRow = Readonly<{
   franchise?: string | null;
   /** Bad-data kinds (migration 0451); empty for a normal customer. */
   data_problems?: readonly string[];
+  /** "main" when a reviewer moved the customer to the main list despite a data problem (0452). */
+  data_review?: string | null;
   /** Migration 0527: null when nobody has checked the customer. */
   verify_status?: CustomerVerifyStatus | null;
 }>;
 
-export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[] }>;
+/** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
+export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number }>;
 
 export type CustomerFilterValue = Readonly<{ value: string; count: number; label?: string }>;
 export type CustomerListFilterOptions = Readonly<{
@@ -159,11 +164,18 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   if (filters.sort !== "recent") payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];
+  if (filters.includeDataProblems) payload.include_data_problems = true;
   if (filters.verification) payload.verification = filters.verification;
   return payload;
 }
 
 /** How many filters are set, not counting the sort order. */
+/** A customer's data problems in words, or none when a reviewer moved them to the main list (0544). */
+export function customerDataProblemText(problems: readonly string[] | null | undefined, review?: string | null): string | null {
+  if (!problems?.length || review === "main") return null;
+  return problems.map((key) => CUSTOMER_DATA_PROBLEM_LABELS[key as CustomerDataProblem] ?? key.replace(/_/g, " ")).join(", ");
+}
+
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
   return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
     filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0].filter(Boolean).length;

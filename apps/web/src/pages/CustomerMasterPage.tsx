@@ -22,7 +22,7 @@ import { formatDate } from "@/features/customers/format";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
   activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
-  CUSTOMER_MASTER_PATH, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
+  CUSTOMER_MASTER_PATH, customerDataProblemText, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   parseCustomerMasterPath,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
   type CustomerListPage, type CustomerListRow, type CustomerListSort, type CustomerSegment, type CustomerVerificationFilter,
@@ -267,7 +267,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         </label>
       </div>
 
-      <CustomerDataSearchSummary franchise={filters.franchise} onScope={(searchScope) => change({ searchScope })}
+      <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false} onScope={(searchScope) => change({ searchScope })}
         onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} scope={filters.searchScope ?? ""} terms={dataTerms} />
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
@@ -281,6 +281,14 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
           </button>
         ))}
         {activeFilters > 0 ? <Button className="min-h-8 px-2 text-xs" onClick={clear} variant="ghost">Clear all</Button> : null}
+        <span className="flex-1" />
+        {/* 0544: data problems stay out unless asked for here (a search never brings them in); for this visit only. */}
+        <label className={cn("inline-flex min-h-8 items-center gap-2 rounded-md border px-2 text-xs font-medium",
+          filters.includeDataProblems ? "border-danger/50 bg-danger/10 text-task-text" : "border-task-border text-task-text")}>
+          <input checked={filters.includeDataProblems ?? false} className="h-4 w-4" onChange={(event) => change({ includeDataProblems: event.target.checked })} type="checkbox" />
+          Include data problems
+          {filters.includeDataProblems && result?.data_problem_total ? <span className="tabular-nums text-danger">({result.data_problem_total.toLocaleString("en-IN")} shown)</span> : null}
+        </label>
       </div>
 
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => void load()} retrying={loading} /></div> : null}
@@ -301,6 +309,9 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
                     <VerificationBadge className="h-5" status={row.verify_status} />
+                    {customerDataProblemText(row.data_problems, row.data_review) ? (
+                      <span className="inline-flex h-5 shrink-0 items-center rounded bg-danger/10 px-1.5 text-[11px] font-semibold text-danger">Data problem: {customerDataProblemText(row.data_problems, row.data_review)}</span>
+                    ) : null}
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">
                     <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>

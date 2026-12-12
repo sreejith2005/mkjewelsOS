@@ -77,3 +77,13 @@ customer.clients_all where archived_at is null and merged_into_client_id is null
   customers are indexed and are counted by `customer-search-words` (every 15 minutes when
   due: first build, after the first full build, then daily).
 - Data-problem customers are shown in a data search (as in any search); the counts say how many.
+
+## Data problems are left out of every search (migration 0544, owner 2026-12-12)
+
+`customer.data_problem_shown(problems, review, include)` is the one rule: a customer with a
+data problem is shown only with `include_data_problems = true`, a Data problems filter, or
+`data_review = 'main'` (moved to the main list by a reviewer). Searches (people search,
+"Search all data", codes, family codes) no longer bring them in. `customer_list` returns
+`data_problem_total` (shown customers with a problem); `customer_search_data_counts` takes
+`p_include_data_problems`; word counts and the list's value counts cover only customers shown
+by default; the table and exports read `customer.table_where`, which applies the same rule.

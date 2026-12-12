@@ -69,19 +69,14 @@ it("shows every detail of a customer on one page, with what matters first", asyn
   expect(screen.queryByText("Thane")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "1 earlier value" }));
   expect(screen.getByText("Thane")).toBeTruthy();
-  // Identifiers, answers without a group of their own, and provenance fold away.
-  expect(screen.queryByText("RUNO-77")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Identifiers/ }));
-  for (const text of ["MKREF-100001", "RUNO-77"]) expect(screen.getByText(text)).toBeTruthy();
-  expect(screen.queryByText("Calendar")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Other details/ }));
-  expect(screen.getByText("Calendar")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Where this comes from/ }));
-  expect(screen.getByText("2 rows")).toBeTruthy();
-  // Empty fields are one press away, not hidden for good.
+  // Every filled section is open (owner 2026-12-12): identifiers, answers without a group of their own, and provenance.
+  for (const text of ["MKREF-100001", "RUNO-77", "Calendar", "2 rows"]) expect(screen.getByText(text)).toBeTruthy();
+  // Empty fields are one press away, per section or for the whole page.
   expect(screen.queryByText("Occupation")).toBeNull();
   fireEvent.click(screen.getAllByRole("button", { name: /Show \d+ empty fields/ })[0]!);
   expect(screen.getByText("Occupation")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show empty fields" }));
+  expect(screen.getByRole("button", { name: "Hide empty fields", pressed: true })).toBeTruthy();
   expect(screen.getByRole("link", { name: /Call/ }).getAttribute("href")).toBe("tel:+919820008001");
   // The latest contacts are on the Overview; the whole Timeline is its own tab.
   expect(await screen.findByText("Wants a bridal set")).toBeTruthy();

@@ -162,7 +162,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
         </Drawer>
       ) : null}
 
-      <CustomerDataSearchSummary franchise={state.franchise} onScope={(searchScope) => change({ searchScope })}
+      <CustomerDataSearchSummary franchise={state.franchise} includeDataProblems={state.includeDataProblems} onScope={(searchScope) => change({ searchScope })}
         onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? state.searchScope ?? "" : "" })} scope={state.searchScope ?? ""} terms={dataTerms} />
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => setState((value) => ({ ...value }))} retrying={loading} /></div> : null}
       <p aria-live="polite" className="mb-2 text-[13px] text-task-text-muted">

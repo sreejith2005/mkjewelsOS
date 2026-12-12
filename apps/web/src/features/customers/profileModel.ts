@@ -34,24 +34,24 @@ export const PROFILE_GROUPS: readonly GroupSpec[] = [
     { key: "last_interaction_date", label: "Last interaction (as written)" },
     { key: "client_bought_any_product", label: "Bought any product" }, { key: "not_bought_reasons", label: "Why not bought" },
   ] },
-  { id: "interests", title: "Product interests", fields: [
+  { id: "interests", title: "Product interests", open: true, fields: [
     { key: "seen_categories", label: "Seen categories" }, { key: "bought_categories", label: "Bought categories" },
     { key: "seen_tags", label: "Seen tags" }, { key: "bought_tags", label: "Bought tags" },
   ] },
-  { id: "hospitality", title: "Hospitality", fields: [
+  { id: "hospitality", title: "Hospitality", open: true, fields: [
     { key: "beverage", label: "Beverage" }, { key: "sugar", label: "Sugar" }, { key: "snack", label: "Snack" }, { key: "gift_given", label: "Gift given" },
   ] },
-  { id: "feedback", title: "Feedback and reviews", fields: [
+  { id: "feedback", title: "Feedback and reviews", open: true, fields: [
     { key: "google_review", label: "Google review" }, { key: "testimonial", label: "Testimonial" }, { key: "feedback", label: "Feedback" },
     { key: "thank_you_note", label: "Thank-you note" }, { key: "referrals_given", label: "Referrals given" },
   ] },
-  { id: "calling", title: "Calling", fields: [
+  { id: "calling", title: "Calling", open: true, fields: [
     { key: "do_not_contact_reason", label: "Do not contact, why" }, { key: "do_not_contact_date", label: "Do not contact since" },
     { key: "do_not_contact_noted_by", label: "Do not contact, noted by" },
     { key: "wrong_number_reason", label: "Wrong number, why" }, { key: "wrong_number_call_status", label: "Wrong number, call status" },
     { key: "wrong_number_remark", label: "Wrong number, remark" }, { key: "wrong_number_date", label: "Wrong number, noted on" },
   ] },
-  { id: "checks", title: "Data checks", fields: [
+  { id: "checks", title: "Data checks", open: true, fields: [
     { key: "data_status", label: "Data status" }, { key: "contact_type", label: "Script status" },
   ] },
 ];
@@ -95,10 +95,23 @@ const RESULT_STATUS: Record<string, string> = {
 /** One labelled fact: the value used now, where it came from, and every other value seen. */
 export type ProfileFact = Readonly<{ key: string; label: string; value: string | null; current: string | null; earlier: readonly EarlierValue[] }>;
 
+/**
+ * A value as text, or null when nothing is recorded. "No", "false" and 0 are values, not gaps
+ * (owner 2026-12-12): only null, undefined, an empty text or an empty list are empty.
+ */
+export function factText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return value.length ? value.map((item) => factText(item) ?? "").filter((item) => item !== "").join(", ") || null : null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return Number.isFinite(value) ? value.toLocaleString("en-IN") : null;
+  if (typeof value === "string") return value.trim() === "" ? null : value;
+  return null;
+}
+
 function standardFact(field: FieldSpec, standard: CustomerFieldStandard): ProfileFact {
-  const shown = Array.isArray(standard.value) ? standard.value.join(", ") : (standard.value as string | null);
+  const shown = factText(standard.value);
   return {
-    key: field.key, label: field.label, value: shown || null,
+    key: field.key, label: field.label, value: shown,
     current: standard.status ? RESULT_STATUS[standard.status] ?? standard.status : null,
     // The value as each source wrote it, what it was standardized to, and how it was read.
     earlier: standard.readings.map((reading) => ({
@@ -113,13 +126,19 @@ export function profileFact(page: Pick<CustomerClientPage, "answers" | "standard
   const standard = page.standards?.[field.key];
   if (standard) return standardFact(field, standard);
   const { current, earlier } = fieldOf(page.answers, field.key);
-  return { key: field.key, label: field.label, value: current ? answerValue(current) : null, current: current ? `${current.source_label}, ${formatDate(current.observed_at)}` : null, earlier };
+  return { key: field.key, label: field.label, value: current ? factText(answerValue(current)) : null, current: current ? `${current.source_label}, ${formatDate(current.observed_at)}` : null, earlier };
 }
 
-/** Answers that belong to no group, as facts (labels as the sheets name them). */
+/**
+ * Answers and cleaned (standardized-only) fields that belong to no group, as facts (labels as the sheets
+ * name them): a field the profile layout does not know yet is still shown.
+ */
 export function otherFacts(page: Pick<CustomerClientPage, "answers" | "standards">): ProfileFact[] {
   const listed = new Set([...PROFILE_GROUPS.flatMap((group) => group.fields.map((field) => field.key)), ...CONTACT_KEYS]);
-  const keys = [...new Set(page.answers.filter((answer) => !listed.has(answer.field_key)).map((answer) => answer.field_key))];
+  const keys = [...new Set([
+    ...page.answers.filter((answer) => !listed.has(answer.field_key)).map((answer) => answer.field_key),
+    ...Object.keys(page.standards ?? {}).filter((key) => !listed.has(key)),
+  ])];
   return keys.map((key) => profileFact(page, { key, label: page.answers.find((answer) => answer.field_key === key)?.label ?? titleCase(key) }));
 }
 
