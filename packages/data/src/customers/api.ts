@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchSuggest, type CustomerSearchWhy, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -860,4 +860,26 @@ export async function unmergeCustomerRulePairs(ids: readonly string[]): Promise<
     undone += (data as unknown as { undone: number }).undone;
   }
   return undone;
+}
+
+/* ---------------------------------------------------------------------------
+ * Universal search (migration 0541).
+ * ------------------------------------------------------------------------- */
+/** What typed words find, with exact counts per kind of fact; codes and numbers come back as a lookup. */
+export async function loadCustomerSearchSuggest(query: string, franchise = ""): Promise<CustomerSearchSuggest> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_suggest", { p_q: query, p_franchise: franchise || null }));
+  if (error) throw error;
+  // Shape fixed by migration 0541.
+  return data as unknown as CustomerSearchSuggest;
+}
+
+/** Why each shown customer matched the search (up to 100 codes). */
+export async function loadCustomerSearchWhy(query: string, codes: readonly string[], scope: CustomerSearchScope | "" = "", possible = false): Promise<CustomerSearchWhy> {
+  if (!codes.length || !query.trim()) return {};
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_why", {
+    p_q: query, p_codes: [...codes].slice(0, 100), p_scopes: scope ? [scope] : null, p_possible: possible,
+  }));
+  if (error) throw error;
+  // Shape fixed by migration 0541.
+  return (data ?? {}) as unknown as CustomerSearchWhy;
 }

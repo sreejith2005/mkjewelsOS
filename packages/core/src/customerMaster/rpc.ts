@@ -53,6 +53,10 @@ export type CustomerMasterFunctions = {
   customer_set_data_review: { Args: { p_client_code: string; p_main: boolean }; Returns: Json };
   customer_review_queue: { Args: { p_kind: string; p_offset?: number }; Returns: Json };
   customer_table: { Args: { p_request: Json }; Returns: Json };
+  // Migration 0541: universal search.
+  customer_search_suggest: { Args: { p_q: string; p_franchise?: string | null }; Returns: Json };
+  customer_search_why: { Args: { p_q: string; p_codes: string[]; p_scopes?: Json | null; p_possible?: boolean }; Returns: Json };
+  customer_search_index_status: { Args: Record<string, never>; Returns: Json };
   customer_export_start: { Args: { p_request: Json }; Returns: Json };
   customer_export_prepare: { Args: { p_id: string }; Returns: Json };
   customer_export_rows: { Args: { p_id: string; p_after: number; p_limit: number }; Returns: Json };

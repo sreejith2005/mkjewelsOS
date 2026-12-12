@@ -7,6 +7,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
+import { CustomerSearchScopes, CustomerSearchWhyLine, useCustomerSearchWhy } from "@/features/customers/CustomerSearchScopes";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
@@ -186,7 +187,8 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
     // Nothing to do when the box already matches the applied search (first load, or coming back to the list).
     if (filters.query === searchText) return;
     const timer = window.setTimeout(() => {
-      setFilters((existing) => ({ ...existing, query: searchText }));
+      // New words: the search looks everywhere again.
+      setFilters((existing) => ({ ...existing, query: searchText, searchScope: "", searchPossible: false }));
       setPage(0);
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
@@ -200,6 +202,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   const activeFilters = activeCustomerFilterCount({ ...filters, query: searchText });
   const wide = useMediaQuery("(min-width: 640px)");
   const today = indiaDay(Date.now());
+  const why = useCustomerSearchWhy(filters.query, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "", filters.searchPossible ?? false);
 
   const franchises = options?.franchises ?? [];
   // The franchise buttons: only for people who may read more than one franchise.
@@ -235,7 +238,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Name, phone, MKC, MKF or MKREF" type="search" value={searchText} />
+            placeholder="Search anything: name, phone, code, place, job, source…" type="search" value={searchText} />
         </label>
         <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
           { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: options?.segments.buyer }, { value: "lead", label: "Leads", count: leadCount },
@@ -265,6 +268,8 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
           </select>
         </label>
       </div>
+
+      <CustomerSearchScopes franchise={filters.franchise} onChange={change} possible={filters.searchPossible ?? false} query={filters.query} scope={filters.searchScope ?? ""} />
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         <p aria-live="polite" className="mr-2 text-[13px] font-medium tabular-nums text-task-text">
@@ -302,6 +307,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
                     <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
                     {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
                   </span>
+                  <CustomerSearchWhyLine why={why[row.client_code]} />
                 </span>
                 {/* Phone layout: the contact sits top right, the type and place under the name. */}
                 <span className="lg:hidden"><ContactCell compact row={row} /></span>
