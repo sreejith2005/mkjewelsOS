@@ -3,7 +3,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui";
 import { CrmPageHeader } from "@/features/customers/crmUi";
 import { AppLink } from "@/features/crm/CrmShared";
-import { useCrmSections } from "@/features/crm/CrmSidebar";
+import { useCrmSections } from "@/features/crm/CrmNavigation";
 import { AddClientEntry } from "./AddClientEntry";
 import { CrmV2ClientList } from "./CrmV2ClientList";
 import { Client360 } from "./Client360";

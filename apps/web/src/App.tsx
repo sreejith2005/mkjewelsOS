@@ -36,7 +36,6 @@ import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
-import { initialSidebarExpanded, saveSidebarExpanded } from "@/components/shell/DesktopSidebar";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
 import { customerFormServices } from "@/features/customers/formLookup";
@@ -52,7 +51,6 @@ import { SectionMaintenanceNotice } from "@/components/SectionMaintenanceNotice"
 import { RecordingBanner } from "@/features/recording/RecordingBanner";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { saveSectionControls } from "@/features/settings/api";
-import type { MobileNavigationDrawerItem } from "@/components/shell/MobileNavigationDrawer";
 // Transparent gold wordmark cut from the MK Jewels logo, so it sits on any surface in both themes.
 import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
@@ -268,12 +266,10 @@ function AppShell() {
   const { access, branch, logout, preferences, profile } = useAuth();
   const { theme, setTheme } = useTheme();
   const { navigate, path, search } = usePathname();
-  // Desktop dock (enterprise shell, 2026-12-08): expanded or collapsed, remembered on this device.
-  const [sidebarOpen, setSidebarOpenState] = useState(initialSidebarExpanded);
-  const setSidebarOpen = useCallback((expanded: boolean) => { setSidebarOpenState(expanded); saveSidebarExpanded(expanded); }, []);
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
   const closeQuickTask = useCallback(() => setQuickTaskOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => setDrawerOpen(false), [path, search]);
   const [sectionControls, setSectionControls] = useState(DEFAULT_SECTION_CONTROLS);
   const [savingSectionControls, setSavingSectionControls] = useState(false);
   const refreshSectionControls = useCallback(async () => {
@@ -321,13 +317,12 @@ function AppShell() {
     Icon: PAGE_ICONS[item.id],
     label: item.label,
   })), [menu, inMenu]);
-  const launcherItems = useMemo<MobileNavigationDrawerItem[]>(() => {
+  const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
     // description; keep only the ones this user can open.
     return getLauncherMenuForRole("super_admin")
-      .filter((item) => accessible.has(item.id) && inMenu(item.id))
-      .map((item) => ({ ...item, Icon: PAGE_ICONS[item.id] }));
+      .filter((item) => accessible.has(item.id) && inMenu(item.id));
   }, [menu, inMenu]);
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
@@ -415,8 +410,6 @@ function AppShell() {
       onQuickCreateTask={canUseGlobalVoice ? () => setQuickTaskOpen(true) : undefined}
       path={path}
       profile={profile}
-      setSidebarOpen={setSidebarOpen}
-      sidebarOpen={sidebarOpen}
       theme={theme}
       onThemeChange={setTheme}
       fullBleed={FULL_WIDTH_PAGES.has(currentPage)}

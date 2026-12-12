@@ -32,14 +32,14 @@ const nav: readonly ShellNavItem[] = [
 
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
-function ShellHarness({ navigate, onLogout = async () => {}, expanded = true, onQuickCreateTask }: { navigate: (path: string) => void; onLogout?: () => Promise<void>; expanded?: boolean; onQuickCreateTask?: () => void }) {
-  const [sidebarOpen, setSidebarOpen] = useState(expanded);
+function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask }: { navigate: (path: string) => void; onLogout?: () => Promise<void>; onQuickCreateTask?: () => void }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <ApplicationShell
-      branch={null} currentPage="checklist_tasks" drawerOpen={false} launcherItems={[]}
+      branch={null} currentPage="checklist_tasks" drawerOpen={drawerOpen} launcherItems={[]}
       logoDarkUrl="/logo-dark.svg" logoLightUrl="/logo-light.svg" nav={nav}
-      navigate={navigate} onDrawerOpenChange={vi.fn()} onLogout={onLogout} onQuickCreateTask={onQuickCreateTask}
-      path="/tasks" profile={profile} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen}
+      navigate={navigate} onDrawerOpenChange={setDrawerOpen} onLogout={onLogout} onQuickCreateTask={onQuickCreateTask}
+      path="/tasks" profile={profile}
       theme="dark" onThemeChange={vi.fn()}
     >
       Section content
@@ -74,43 +74,45 @@ describe("account menu", () => {
   });
 });
 
-describe("desktop dock sidebar", () => {
-  it("groups sections by business function and marks the current one", () => {
+describe("application navigation drawer", () => {
+  it("starts closed, even with an old saved sidebar preference", () => {
+    window.localStorage.setItem("jewelos:sidebar", "expanded");
     render(<ShellHarness navigate={vi.fn()} />);
-    const primary = screen.getByRole("navigation", { name: "Primary navigation" });
-    expect(within(primary).getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Main", "Work", "Team", "Insights", "Administration"]);
-    expect(within(within(primary).getByRole("group", { name: "Administration" })).getAllByRole("button").map((button) => button.textContent)).toEqual(["Dropdown Master", "Settings"]);
-    expect(within(primary).getByRole("button", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Open navigation" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("navigation", { name: "Application navigation" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
   });
 
-  it.each(nav)("opens $label and stays open", async (item) => {
+  it("groups accessible sections, highlights the current one and shows no section icons", async () => {
+    const user = userEvent.setup();
+    render(<ShellHarness navigate={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    const primary = await screen.findByRole("navigation", { name: "Application navigation" });
+    expect(within(primary).getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Main", "Work", "Team", "Insights", "Administration"]);
+    expect(within(primary).getByRole("button", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
+    expect(primary.querySelector("svg")).toBeNull();
+  });
+
+  it.each(nav)("opens $label and fully closes the drawer", async (item) => {
     const user = userEvent.setup();
     const navigate = vi.fn();
     render(<ShellHarness navigate={navigate} />);
-    await user.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: item.label }));
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    const primary = await screen.findByRole("navigation", { name: "Application navigation" });
+    await user.click(within(primary).getByRole("button", { name: item.label }));
     expect(navigate).toHaveBeenCalledExactlyOnceWith(item.path);
-    expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 
-  it("collapses to an icon rail with labels kept for assistive technology and a tooltip on hover", async () => {
+  it("dismisses with Escape and restores focus to the hamburger", async () => {
     const user = userEvent.setup();
     render(<ShellHarness navigate={vi.fn()} />);
-    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    await user.click(toggle);
-    expect(screen.getByRole("button", { name: "Expand sidebar" }).getAttribute("aria-expanded")).toBe("false");
-    const reports = within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: "Reports" });
-    expect(reports.textContent).toBe("");
-    await user.hover(reports);
-    expect(screen.getByRole("tooltip").textContent).toBe("Reports");
-    await user.unhover(reports);
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    expect(screen.getByTestId("shell-content").className).toContain("md:pl-[6.5rem]");
-  });
-
-  it("does not list Notifications in the sidebar (the bell opens it)", () => {
-    render(<ShellHarness navigate={vi.fn()} />);
-    expect(within(screen.getByRole("navigation", { name: "Primary navigation" })).queryByRole("button", { name: "Notifications" })).toBeNull();
+    const trigger = screen.getByRole("button", { name: "Open navigation" });
+    await user.click(trigger);
+    await screen.findByRole("dialog", { name: "Navigation" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerListFilterOptions, CustomerListPage, CustomerListRow } from "@jewelos/core";
 
@@ -161,10 +161,9 @@ it("opens the CRM overview at /crm/master/overview, with the section bar, and a 
   mocks.list.mockResolvedValue(pageOf([], 7));
   render(<RoutedPage navigate={navigate} path="/crm/master/overview" />);
   expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
-  const bar = screen.getByRole("navigation", { name: "CRM" });
-  // Overview first, then the Client database; nothing a person may not open.
-  expect([...bar.querySelectorAll("a")].map((link) => link.getAttribute("aria-label"))).toEqual(["Overview", "Client database", "Table view", "Verified data"]);
-  expect(bar.querySelector('[aria-current="page"]')?.getAttribute("aria-label")).toBe("Overview");
+  const bar = screen.getByRole("navigation", { name: "Client database pages" });
+  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Clients", "Table view", "Verified data"]);
+  expect(within(bar).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
   fireEvent.click(await screen.findByRole("button", { name: /^Follow-ups due/ }));
   expect(navigate).toHaveBeenLastCalledWith("/crm/master");
@@ -176,7 +175,7 @@ it("opens the CRM overview at /crm/master/overview, with the section bar, and a 
 it("shows Review duplicates to someone allowed even with nothing waiting, and Clean up data by permission", async () => {
   mocks.filters.mockResolvedValue({ ...options, duplicates_to_review: 0, same_name_to_review: 0, shared_phone_to_review: 0, can_view_data_quality: true });
   render(<CustomerMasterPage />);
-  const bar = await screen.findByRole("navigation", { name: "CRM" });
+  const bar = await screen.findByRole("navigation", { name: "Client database pages" });
   await waitFor(() => expect(bar.textContent).toContain("Review duplicates"));
   expect(bar.textContent).toContain("Clean up data");
   // The list itself no longer repeats the bar's buttons.

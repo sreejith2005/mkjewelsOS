@@ -107,15 +107,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("CRM V2 access", () => {
-  it("is in the CRM menu only for people with CRM V2", () => {
+  it("is in the CRM navigation only for people with CRM V2", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
     expect(within(screen.getByRole("navigation", { name: "CRM sections" })).getByRole("link", { name: "CRM V2" })).toBeTruthy();
     cleanup();
     mocks.access.permissions = { "crm.view": true };
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     expect(screen.getByText("You cannot open this CRM section")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Open the CRM menu/ }));
     expect(within(screen.getByRole("navigation", { name: "CRM sections" })).queryByRole("link", { name: "CRM V2" })).toBeNull();
   });
 });

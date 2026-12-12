@@ -1,27 +1,18 @@
-import { useEffect, useId, useRef, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { LogOut, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
+import { groupNavigation, type MenuItem, type PageId } from "@jewelos/core";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type MobileNavigationDrawerItem = Readonly<{
-  Icon: ComponentType<{ className?: string }>;
-  description: string;
-  id: string;
-  label: string;
-  path: string;
-}>;
-
 import { NavCountBadge } from "./NavCountBadge";
 
-export { NavCountBadge };
-
-export function MobileNavigationDrawer({
+export function NavigationDrawer({
   badges,
   branchName,
-  currentPath,
+  currentPage,
   items,
+  logoUrl,
   onClose,
   onLogout,
   onNavigate,
@@ -31,8 +22,9 @@ export function MobileNavigationDrawer({
   /** Counts shown next to items, by item id. */
   badges?: Readonly<Record<string, number>> | undefined;
   branchName: string;
-  currentPath: string;
-  items: readonly MobileNavigationDrawerItem[];
+  currentPage: PageId;
+  items: readonly MenuItem[];
+  logoUrl: string;
   onClose: () => void;
   onLogout: () => Promise<void>;
   onNavigate: (path: string) => void;
@@ -70,7 +62,7 @@ export function MobileNavigationDrawer({
     const first = focusable[0];
     const last = focusable.at(-1);
     if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === drawerRef.current)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -80,12 +72,13 @@ export function MobileNavigationDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 md:hidden">
-      <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in" onMouseDown={onClose} />
+    <div className="fixed inset-0 z-[80]">
+      <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />
       <section
         aria-labelledby={titleId}
         aria-modal="true"
-        className="relative flex h-full w-[min(20rem,calc(100vw_-_2.5rem))] flex-col border-r border-task-border bg-task-bg text-task-text shadow-2xl duration-300 ease-out animate-in slide-in-from-left"
+        className="relative flex h-full w-[min(20rem,calc(100vw_-_2.5rem))] flex-col border-r border-task-border bg-task-bg text-task-text shadow-2xl duration-300 ease-out animate-in slide-in-from-left motion-reduce:animate-none"
+        id="navigation-drawer"
         onKeyDown={trapFocus}
         ref={drawerRef}
         role="dialog"
@@ -94,7 +87,7 @@ export function MobileNavigationDrawer({
         <header className="relative px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <img alt="MK Jewels" className="h-4 w-auto" src={wordmarkUrl} />
+              <img alt="MK Jewels" className="h-4 w-auto" src={logoUrl} />
               <h2 className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-task-text-muted" id={titleId}>Navigation</h2>
             </div>
             <Button aria-label="Close navigation" className="size-11 p-0 text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} variant="ghost">
@@ -111,28 +104,33 @@ export function MobileNavigationDrawer({
           <span aria-hidden className="gold-rule absolute inset-x-0 bottom-0 h-px opacity-60" />
         </header>
         <nav aria-label="Application navigation" className="flex-1 overflow-y-auto overscroll-contain p-3">
-          <div className="flex flex-col gap-1">
-            {items.map(({ Icon, description, id, label, path }) => {
-              const selected = currentPath === path;
-              return (
-                <button
-                  aria-current={selected ? "page" : undefined}
-                  className={cn("group flex min-h-14 items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors active:bg-task-muted", selected ? "bg-gold/10 text-task-text" : "text-task-text hover:bg-task-muted")}
-                  key={id}
-                  onClick={() => { onNavigate(path); onClose(); }}
-                  type="button"
-                >
-                  <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors", selected ? "bg-gold-sheen text-on-gold shadow-gold" : "bg-task-muted text-task-text-muted group-hover:text-gold-secondary")}><Icon className="size-5" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{label}</span>
-                    <span className="block truncate text-xs text-task-text-muted">{description}</span>
-                  </span>
-                  <NavCountBadge count={badges?.[id]} label="open questions for you" />
-                  {selected ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" /> : null}
-                </button>
-              );
-            })}
-          </div>
+          {groupNavigation(items).map((group) => (
+            <div aria-label={group.label} className="mb-3 last:mb-0" key={group.id} role="group">
+              <p aria-hidden className="px-3 pb-1 text-xs font-semibold text-task-text-muted">{group.label}</p>
+              <ul className="space-y-0.5">
+                {group.items.map(({ id, label, path }) => {
+                  const selected = currentPage === id;
+                  return (
+                    <li key={id}>
+                      <button
+                        aria-current={selected ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors",
+                          selected ? "bg-gold/15 font-semibold text-task-text" : "text-task-text hover:bg-task-muted",
+                        )}
+                        onClick={() => { onClose(); onNavigate(path); }}
+                        type="button"
+                      >
+                        <span className="flex-1">{label}</span>
+                        <NavCountBadge count={badges?.[id]} label="open questions for you" />
+                        {selected ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" /> : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
         <div className="border-t border-task-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button className="w-full border-task-border bg-task-bg text-task-overdue hover:border-task-overdue/40 hover:bg-task-overdue/5" onClick={() => void onLogout()} variant="secondary">

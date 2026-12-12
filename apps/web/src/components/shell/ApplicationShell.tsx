@@ -1,22 +1,20 @@
-import { Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
-import { navigationGroupLabel, type PageId } from "@jewelos/core";
+import { navigationGroupLabel, type LauncherMenuItem, type PageId } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { AccountMenu } from "./AccountMenu";
 import { useRoleLabel } from "./useRoleLabel";
 import type { Branch, UserProfile } from "@/types";
 import { cn } from "@/lib/utils";
 import { useKeyboardOpen } from "@/lib/useKeyboardOpen";
-import type { MobileNavigationDrawerItem } from "./MobileNavigationDrawer";
 import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
-import { DesktopSidebar } from "./DesktopSidebar";
 import type { SwitcherAction } from "./SectionSwitcher";
 
-// The phone menu: loaded in the background after start-up, so opening it does not wait.
-const MobileNavigationDrawer = lazyPage("mobile-navigation", () => import("./MobileNavigationDrawer").then((module) => ({ default: module.MobileNavigationDrawer })));
+// Loaded in the background after startup so opening the menu does not wait.
+const NavigationDrawer = lazyPage("app-navigation", () => import("./NavigationDrawer").then((module) => ({ default: module.NavigationDrawer })));
 
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
 const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
@@ -47,8 +45,6 @@ export function ApplicationShell({
   onQuickCreateTask,
   path,
   profile,
-  sidebarOpen,
-  setSidebarOpen,
   theme,
   onThemeChange,
   fullBleed = false,
@@ -62,7 +58,7 @@ export function ApplicationShell({
   developerModeControl?: ReactNode;
   developerSectionControls?: ReactNode;
   drawerOpen: boolean;
-  launcherItems: readonly MobileNavigationDrawerItem[];
+  launcherItems: readonly LauncherMenuItem[];
   logoDarkUrl: string;
   logoLightUrl: string;
   nav: readonly ShellNavItem[];
@@ -73,9 +69,6 @@ export function ApplicationShell({
   onQuickCreateTask?: (() => void) | undefined;
   path: string;
   profile: UserProfile;
-  /** Desktop dock: true = expanded (icons and labels), false = icon rail. */
-  sidebarOpen: boolean;
-  setSidebarOpen: (open: boolean) => void;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   fullBleed?: boolean;
@@ -83,23 +76,28 @@ export function ApplicationShell({
   useKeyboardOpen();
   const roleLabel = useRoleLabel(profile);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const closeDrawer = useCallback(() => onDrawerOpenChange(false), [onDrawerOpenChange]);
+  const navigateFromDrawer = (nextPath: string) => {
+    if (nextPath !== path && window.scrollY > 0) window.scrollTo(0, 0);
+    navigate(nextPath);
+  };
   const branchName = branch?.name ?? "Branch unavailable";
   const current = nav.find((item) => item.id === currentPage);
   const group = navigationGroupLabel(currentPage);
 
-  useEffect(() => prefetchPagesWhenIdle([MobileNavigationDrawer.preload]), []);
+  useEffect(() => prefetchPagesWhenIdle([NavigationDrawer.preload]), []);
 
   // Ctrl K / Cmd K opens the section switcher anywhere in the app.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+      if (!drawerOpen && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSwitcherOpen((open) => !open);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [drawerOpen]);
 
   const descriptions = new Map(launcherItems.map((item) => [item.id, item.description]));
   const switcherActions: SwitcherAction[] = [
@@ -114,20 +112,7 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      <DesktopSidebar
-        badges={badges}
-        branchName={branchName}
-        currentPage={currentPage}
-        expanded={sidebarOpen}
-        items={nav}
-        navigate={navigate}
-        onExpandedChange={setSidebarOpen}
-        onOpenSearch={() => setSwitcherOpen(true)}
-        profileName={profile.employee_name}
-        roleLabel={roleLabel}
-      />
-
-      <div className={cn("transition-[padding] duration-300 ease-out motion-reduce:transition-none", sidebarOpen ? "md:pl-[17.5rem]" : "md:pl-[6.5rem]")} data-testid="shell-content">
+      <div>
         {/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
         <header className={cn(
           "sticky top-0 z-30 flex items-center bg-task-bg/90 md:top-3 px-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl supports-[backdrop-filter]:bg-task-bg/75",
@@ -135,8 +120,8 @@ export function ApplicationShell({
           developerModeActive ? "min-h-[calc(3.5rem_+_env(safe-area-inset-top))] flex-wrap pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))] md:min-h-[3.25rem] md:py-2" : "h-[calc(3.5rem_+_env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-[3.25rem] md:pt-0",
         )}>
           <div className="flex w-full min-w-0 items-center gap-2">
-            <Button aria-label="Open navigation" className="-ml-1 size-10 p-0 md:hidden" onClick={() => onDrawerOpenChange(true)} variant="ghost">
-              <Menu />
+            <Button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className="-ml-1 size-11 shrink-0 p-0 md:ml-0" onClick={() => onDrawerOpenChange(true)} variant="ghost">
+              <Menu aria-hidden />
             </Button>
             {/* Phones: the wordmark. It gives way first, so the controls on the right never overlap it. */}
             <button aria-label="MK Jewels, go to Home" className="mr-1 flex min-h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg px-1 transition-opacity hover:opacity-85 md:hidden" onClick={() => navigate("/")} type="button">
@@ -151,8 +136,8 @@ export function ApplicationShell({
               </ol>
             </nav>
             <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-              <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className="hidden min-h-9 items-center gap-2 rounded-full border border-task-border bg-task-muted/60 px-3 text-xs font-medium text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text lg:inline-flex" onClick={() => setSwitcherOpen(true)} type="button">
-                <Search aria-hidden className="size-3.5" />Search<kbd className="rounded border border-task-border bg-task-bg px-1 font-sans text-[10px] font-semibold">Ctrl K</kbd>
+              <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className="hidden min-h-9 items-center gap-2 rounded-full border border-task-border bg-task-muted/60 px-3 text-xs font-medium text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text md:inline-flex" onClick={() => setSwitcherOpen(true)} type="button">
+                <Search aria-hidden className="size-3.5" /><span className="hidden lg:inline">Search</span><kbd className="hidden rounded border border-task-border bg-task-bg px-1 font-sans text-[10px] font-semibold lg:inline">Ctrl K</kbd>
               </button>
               {onQuickCreateTask ? <button className="hidden min-h-9 items-center gap-1.5 rounded-full bg-gold-sheen px-3.5 text-xs font-semibold text-on-gold shadow-gold transition hover:brightness-105 md:inline-flex" onClick={onQuickCreateTask} type="button"><Plus aria-hidden className="size-3.5" />New task</button> : null}
               <span className="hidden items-center gap-2 rounded-full border border-task-border bg-task-muted/60 px-3 py-1.5 text-xs font-medium text-champagne xl:inline-flex"><span aria-hidden className="size-1.5 rounded-full bg-success" />{branchName}</span>
@@ -174,7 +159,7 @@ export function ApplicationShell({
       </div>
 
       <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />
-      {drawerOpen ? <Suspense fallback={null}><MobileNavigationDrawer badges={badges} branchName={branchName} currentPath={path} items={launcherItems} onClose={() => onDrawerOpenChange(false)} onLogout={onLogout} onNavigate={navigate} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
           <SectionSwitcher
