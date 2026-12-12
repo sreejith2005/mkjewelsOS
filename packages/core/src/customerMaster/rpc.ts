@@ -57,6 +57,12 @@ export type CustomerMasterFunctions = {
   customer_search_suggest: { Args: { p_q: string; p_franchise?: string | null }; Returns: Json };
   customer_search_why: { Args: { p_q: string; p_codes: string[]; p_scopes?: Json | null; p_possible?: boolean }; Returns: Json };
   customer_search_index_status: { Args: Record<string, never>; Returns: Json };
+  // Migration 0545: editing a customer.
+  customer_edit_form: { Args: { p_client_code: string }; Returns: Json };
+  customer_edit_values: { Args: { p_field: string; p_q?: string | null }; Returns: Json };
+  customer_save_edits: { Args: { p_client_code: string; p_version: number; p_changes: Json; p_reason?: string | null }; Returns: Json };
+  customer_revert_edit: { Args: { p_correction_id: string; p_version: number }; Returns: Json };
+  customer_edit_history: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };

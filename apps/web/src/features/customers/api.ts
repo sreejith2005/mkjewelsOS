@@ -3,6 +3,7 @@ export {
   CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
   loadCustomerProfile, loadCustomerTimeline, loadCustomerTimelinePage, CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
   loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy,
+  loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, revertCustomerEdit, loadCustomerEditHistory,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,

@@ -1,15 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, MessageCircle, Phone } from "lucide-react";
+import { CalendarClock, MessageCircle, Pencil, Phone } from "lucide-react";
+import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FOLLOW_UP_GROUP_LABELS, CUSTOMER_STAGE_LABELS, customerBusinessDay, daysAgoLabel, formatPhone, groupCustomerFollowUps,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FOLLOW_UP_GROUP_LABELS, CUSTOMER_STAGE_LABELS, customerBusinessDay, daysAgoLabel, formatPhone, groupCustomerFollowUps, hasPermission,
   type CustomerDataProblem, type CustomerFollowUpGroup, type CustomerLifecycleStage,
 } from "@jewelos/core";
 import { loadCustomerClientPage, setCustomerDataReview, type CustomerAppointment, type CustomerClientPage, type CustomerFollowUp } from "./api";
 import { invalidateSharedListFilters, rememberView, recallView, takePendingScroll } from "./crmSession";
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, Pill, SkeletonRows, type PillTone } from "./crmUi";
+import { CustomerEditDrawer, CustomerEditHistoryPanel } from "./CustomerEditDrawer";
 import { CustomerTimeline, RecentActivity, useCustomerTimeline } from "./CustomerTimeline";
 import { CustomerVerificationPanel, VerificationBadge } from "./CustomerVerificationPanel";
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "./format";
@@ -194,6 +196,19 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [showEmptyFields, setShowEmptyFields] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState(0);
+  const auth = useOptionalAuth();
+  const canEdit = Boolean(auth?.access && hasPermission(auth.access, "customers.edit"));
+  const canSeeHistory = Boolean(auth?.access && (hasPermission(auth.access, "customers.view_edit_history") || hasPermission(auth.access, "customers.edit")));
+  // After a save or an undo the page reads the customer again in place (no blank page, the scroll stays).
+  useEffect(() => {
+    if (edits === 0) return;
+    let current = true;
+    loadCustomerClientPage(clientCode).then((value) => { if (current) setData(value); }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
+    invalidateSharedListFilters();
+    return () => { current = false; };
+  }, [clientCode, edits]);
   const [tab, setTabState] = useState<Tab>(() => recallView<Tab>(`profile-tab:${clientCode}`) ?? "overview");
   const setTab = (next: Tab) => { rememberView(`profile-tab:${clientCode}`, next); setTabState(next); };
   const timeline = useCustomerTimeline(data ? String(data.client.id) : null, data !== null);
@@ -357,14 +372,21 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
               {primaryPhone ? <span className="tabular-nums">{formatPhone(primaryPhone)}</span> : null}
             </p>
           </div>
-          {primaryPhone ? (
+          {primaryPhone || canEdit ? (
             <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              {canEdit ? (
+                <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={() => setEditing(true)} variant="secondary">
+                  <Pencil aria-hidden className="h-4 w-4" />Edit profile
+                </Button>
+              ) : null}
+{primaryPhone ? <>
               <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold sm:min-h-10" href={`tel:+${digits}`}>
                 <Phone aria-hidden className="h-4 w-4" />Call
               </a>
               <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-task-border bg-task-bg px-4 text-sm font-semibold text-task-text hover:border-gold/60 sm:min-h-10" href={`https://wa.me/${digits}`} rel="noreferrer" target="_blank">
                 <MessageCircle aria-hidden className="h-4 w-4" />WhatsApp
               </a>
+              </> : null}
             </div>
           ) : null}
         </div>
@@ -397,6 +419,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
         ))}
       </div>
 
+      {editing ? <CustomerEditDrawer clientCode={clientCode} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setEdits((value) => value + 1); }} /> : null}
       {tab === "overview" ? (
         <div aria-labelledby="customer-tab-overview" className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]" id="customer-overview" role="tabpanel">
           {/* What needs doing first (right on a wide screen, first on a phone), then activity, then every detail. */}
@@ -416,6 +439,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
           <div className="order-3 space-y-6 lg:col-span-2 xl:order-1 xl:col-span-1">
             {contactPanel}
             {detailsPanel}
+            {canSeeHistory ? <CustomerEditHistoryPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} refresh={edits} /> : null}
           </div>
         </div>
       ) : (

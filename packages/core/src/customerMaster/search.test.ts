@@ -49,3 +49,18 @@ describe("data problems (0544)", () => {
     expect(customerDataProblemText([])).toBeNull();
   });
 });
+
+describe("edit summary (0545)", () => {
+  it("says what each change does", async () => {
+    const { customerEditSummary } = await import("./edits");
+    const form = { client_code: "MKC-1", version: 0, can_edit_identity: true, name: "Rina", names: [], phones: [{ phone: "9198", kind: "primary" as const }],
+      segment: "lead", segment_correction: null, billing_purchase: false, buyer_marks: [],
+      fields: [{ key: "city", label: "City", card: "Address", type: "text" as const, domain: "place", choose: true, multi: false, sensitive: false, value: "Thane", code: "place:thane", sheet_value: null, correction: null }] };
+    expect(customerEditSummary(form, [{ type: "field", key: "city", value: "Ulhasnagar", code: "place:ulhasnagar" }, { type: "field", key: "city", value: null },
+      { type: "segment", value: "buyer" }, { type: "segment", value: null }, { type: "name", value: "Reena" }])).toEqual([
+      { label: "City", from: "Thane", to: "Ulhasnagar" }, { label: "City", from: "Thane", to: "Cleared" },
+      { label: "Client or lead", from: "Lead", to: "Client" }, { label: "Client or lead", from: "Lead", to: "As the billing data says" },
+      { label: "Name", from: "Rina", to: "Reena" },
+    ]);
+  });
+});
