@@ -882,9 +882,9 @@ export async function loadCustomerDataWords(text: string): Promise<CustomerDataW
 }
 
 /** Exact counts for the chosen terms: customers, per kind of fact and per level. */
-export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[], franchise = ""): Promise<CustomerDataCounts> {
+export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[], franchise = "", includeDataProblems = false): Promise<CustomerDataCounts> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_counts", {
-    p_terms: terms.map(customerDataTermPayload), p_franchise: franchise || null,
+    p_terms: terms.map(customerDataTermPayload), p_franchise: franchise || null, p_include_data_problems: includeDataProblems,
   }));
   if (error) throw error;
   // Shape fixed by migration 0543.

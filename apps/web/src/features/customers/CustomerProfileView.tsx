@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, MessageCircle, Phone } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -68,14 +68,19 @@ export function CodeLink({ code, onOpen, label }: { code: string; onOpen: (code:
 }
 
 function FactRow({ fact }: { fact: ProfileFact }) {
-  return <InfoRow current={fact.current} earlier={fact.earlier} empty={!fact.value} label={fact.label}>{fact.value}</InfoRow>;
+  return <InfoRow current={fact.current} earlier={fact.earlier} empty={fact.value === null} label={fact.label}>{fact.value}</InfoRow>;
 }
 
-/** A group of facts: filled ones first; empty ones behind one labelled control. */
+/** "Show empty fields" for the whole page (owner 2026-12-12: every filled section open, empty fields hidden until asked). */
+const ShowEmptyContext = createContext(false);
+
+/** A group of facts: filled ones first; empty ones behind one labelled control (or all shown with the page's "Show empty fields"). */
 function FactGroup({ title, facts, defaultOpen, extra }: { title: string; facts: readonly ProfileFact[]; defaultOpen: boolean; extra?: ReactNode }) {
-  const [showEmpty, setShowEmpty] = useState(false);
-  const filled = facts.filter((fact) => fact.value || fact.earlier.length);
-  const empty = facts.filter((fact) => !fact.value && !fact.earlier.length);
+  const showAllEmpty = useContext(ShowEmptyContext);
+  const [ownShowEmpty, setShowEmpty] = useState(false);
+  const showEmpty = showAllEmpty || ownShowEmpty;
+  const filled = facts.filter((fact) => fact.value !== null || fact.earlier.length);
+  const empty = facts.filter((fact) => fact.value === null && !fact.earlier.length);
   return (
     <div className="border-b border-task-border px-3 last:border-b-0">
       <Disclosure count={filled.length} defaultOpen={defaultOpen && (filled.length > 0 || Boolean(extra))} title={title}>
@@ -84,7 +89,7 @@ function FactGroup({ title, facts, defaultOpen, extra }: { title: string; facts:
           {filled.map((fact) => <FactRow fact={fact} key={fact.key} />)}
           {showEmpty ? empty.map((fact) => <FactRow fact={fact} key={fact.key} />) : null}
         </dl>
-        {empty.length ? (
+        {empty.length && !showAllEmpty ? (
           <button className="mb-2 min-h-8 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={() => setShowEmpty((value) => !value)} type="button">
             {showEmpty ? "Hide empty fields" : `Show ${empty.length} empty field${empty.length === 1 ? "" : "s"}`}
           </button>
@@ -188,6 +193,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const [data, setData] = useState<CustomerClientPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [showEmptyFields, setShowEmptyFields] = useState(false);
   const [tab, setTabState] = useState<Tab>(() => recallView<Tab>(`profile-tab:${clientCode}`) ?? "overview");
   const setTab = (next: Tab) => { rememberView(`profile-tab:${clientCode}`, next); setTabState(next); };
   const timeline = useCustomerTimeline(data ? String(data.client.id) : null, data !== null);
@@ -254,17 +260,24 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
   const detailsPanel = (
     <section aria-label="Customer details" className="min-w-0">
-      <header className="flex min-h-11 items-center border-b-2 border-task-border"><h2 className="text-base font-semibold text-task-text">Details</h2></header>
+      <header className="flex min-h-11 items-center justify-between gap-2 border-b-2 border-task-border">
+        <h2 className="text-base font-semibold text-task-text">Details</h2>
+        <button aria-pressed={showEmptyFields} className="min-h-9 rounded-md px-2 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={() => setShowEmptyFields((value) => !value)} type="button">
+          {showEmptyFields ? "Hide empty fields" : "Show empty fields"}
+        </button>
+      </header>
+      <ShowEmptyContext.Provider value={showEmptyFields}>
       {PROFILE_GROUPS.map((group) => (
-        <FactGroup defaultOpen={Boolean(group.open)} facts={group.fields.map((field) => profileFact(data, field))} key={group.id} title={group.title} />
+        <FactGroup defaultOpen facts={group.fields.map((field) => profileFact(data, field))} key={group.id} title={group.title} />
       ))}
-      <FactGroup defaultOpen={false} extra={<>
+      <FactGroup defaultOpen extra={<>
         <InfoRow label="Referral ID">{clientText(data, "referral_code")}</InfoRow>
         {data.identifiers.filter((item) => item.type !== "email").map((item) => <InfoRow key={`${item.type}:${item.value}`} label={titleCase(item.type)}>{item.value}</InfoRow>)}
       </>} facts={[]} title="Identifiers" />
-      {others.length ? <FactGroup defaultOpen={false} facts={others} title="Other details" /> : null}
+      {others.length ? <FactGroup defaultOpen facts={others} title="Other details" /> : null}
+      </ShowEmptyContext.Provider>
       <div className="px-3">
-        <Disclosure count={data.sheet_rows.length} title="Where this comes from">
+        <Disclosure count={data.sheet_rows.length} defaultOpen={data.sheet_rows.length > 0} title="Where this comes from">
           {data.sheet_rows.length === 0 ? <p className="pb-2 text-sm text-task-text-muted">No sheet rows are linked to this customer.</p> : (
             <dl className="pb-1">{data.sheet_rows.map((item) => <InfoRow key={item.source} label={item.label}>{`${item.rows} row${item.rows === 1 ? "" : "s"}`}</InfoRow>)}</dl>
           )}
@@ -309,7 +322,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
   const productsPanel = data.products.length ? (
     <Panel count={data.products.length} title="Products looked at">
-      <Disclosure count={data.products.length} defaultOpen={data.products.length <= 5} title={data.products.length <= 5 ? "All products" : "Show all products"}>
+      <Disclosure count={data.products.length} defaultOpen title="All products">
         <dl>{data.products.map((product, index) => (
           <InfoRow key={`${product.interaction_code}:${index}`} label={formatDate(product.occurred_at)}>
             {[product.code, product.category].filter(Boolean).join(", ")} ({titleCase(product.interest)})

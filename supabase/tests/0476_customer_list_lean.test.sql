@@ -57,7 +57,8 @@ select is((public.customer_list('{"franchise": "all", "data_problems": ["wrong_n
 
 create temp table f as select public.customer_list_filters('all') as r;
 select is((select (r ->> 'total')::integer from f), 5, 'filters: total');
-select ok((select r -> 'cities' @> '[{"value": "Mumbai", "count": 5}]' and (r ->> 'with_data_problems')::integer = 1 and (r -> 'data_problems' ->> 'wrong_number')::integer = 1 from f),
+-- 0544: value counts cover only customers shown by default (the set-aside one is counted under data problems).
+select ok((select r -> 'cities' @> '[{"value": "Mumbai", "count": 4}]' and (r ->> 'with_data_problems')::integer = 1 and (r -> 'data_problems' ->> 'wrong_number')::integer = 1 from f),
   'filters: cities and data problems in one pass');
 select is((select (r -> 'segments' ->> 'buyer')::integer from f), 4, 'filters: segments of the main list');
 

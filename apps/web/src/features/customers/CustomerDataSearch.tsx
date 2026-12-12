@@ -87,8 +87,8 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
 }
 
 /** The chosen terms as chips, exact counts per kind of fact, and the spellings each "like" term reaches. */
-export function CustomerDataSearchSummary({ terms, franchise, scope, onTerms, onScope }: {
-  terms: readonly CustomerDataTerm[]; franchise: string; scope: CustomerSearchScope | "";
+export function CustomerDataSearchSummary({ terms, franchise, scope, includeDataProblems = false, onTerms, onScope }: {
+  terms: readonly CustomerDataTerm[]; franchise: string; scope: CustomerSearchScope | ""; includeDataProblems?: boolean;
   onTerms: (terms: CustomerDataTerm[]) => void; onScope: (scope: CustomerSearchScope | "") => void;
 }) {
   const [counts, setCounts] = useState<CustomerDataCounts | null>(null);
@@ -101,11 +101,11 @@ export function CustomerDataSearchSummary({ terms, franchise, scope, onTerms, on
     if (!terms.length) { setCounts(null); return; }
     const mine = ++request.current;
     setCounts(null);
-    loadCustomerDataCounts(terms, franchise).then((value) => { if (mine === request.current) setCounts(value); }).catch(() => undefined);
+    loadCustomerDataCounts(terms, franchise, includeDataProblems).then((value) => { if (mine === request.current) setCounts(value); }).catch(() => undefined);
     loadCustomerDataSuggest(terms[0]?.q ?? "").then((value) => { if (mine === request.current) setIndex(value.index); }).catch(() => undefined);
     // The terms' content is in the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, franchise]);
+  }, [key, franchise, includeDataProblems]);
 
   if (!terms.length) return null;
   const replace = (at: number, term: CustomerDataTerm | null) => onTerms(terms.flatMap((item, i) => i === at ? (term ? [term] : []) : [item]));
@@ -150,7 +150,7 @@ export function CustomerDataSearchSummary({ terms, franchise, scope, onTerms, on
       {counts ? (
         <p className="mt-1 text-xs text-task-text-muted">
           {n(counts.by_level.related)} through an area or PIN code · {n(counts.by_level.similar)} only through a similar spelling
-          {counts.data_problems ? ` · ${n(counts.data_problems)} with a data problem (shown)` : ""}
+          {counts.data_problems ? ` · ${n(counts.data_problems)} with a data problem ${includeDataProblems ? "(included)" : "left out (tick Include data problems to show them)"}` : ""}
         </p>
       ) : <p className="mt-1 text-xs text-task-text-muted">Counting…</p>}
       {customerSearchIndexBuilding(index) ? (
