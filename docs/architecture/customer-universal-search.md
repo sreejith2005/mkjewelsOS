@@ -13,7 +13,7 @@ Owner approval 2026-12-12. Main client database first; the index carries the sto
 | earlier | every other value in `customer.client_field_values` (one row per customer, field and value) | cleaned codes from `value_interpretations` |
 | remark | catalog fields with `search_kind` = remark, and interaction notes | words only, never rewritten |
 | event | interactions: channel, purpose, outcome, non-contact reason, store or event, process (not DEFAULT PROCESS), staff, call tag | |
-| sheet | original sheet rows, every column except names, numbers, ids, dates, links and amounts | words only; "why" reads the column from the row |
+| sheet | original sheet rows, every column except technical ones (recordings, links, internal ids); phone-like values also carry their normalised number (0542) | words only; "why" reads the column from the row |
 
 A new catalog field is searched automatically. `search_kind = 'off'` keeps identity,
 technical and computed fields out. Sensitive fields carry `restricted =
@@ -21,7 +21,7 @@ technical and computed fields out. Sensitive fields carry `restricted =
 
 ## Matching (`customer.search_match`)
 
-- Codes (MKC, MKF, MKREF, MKV, sheet ids) and phone numbers: exact lookup, as before.
+- Codes (MKC, MKF, MKREF, MKV, sheet ids) and phone numbers: exact lookup, as before. A number that is no customer's own number is then looked for in every fact (0542).
 - Words: every fact whose words contain all the typed words (`plainto_tsquery('simple')`),
   after `customer.search_query_text` (unaccent, lower case, letters and digits split,
   single letters dropped unless all words are single letters: "C.A." is "ca").
