@@ -28,6 +28,13 @@ describe("plain-language due dates", () => {
     expect(describeDue("2027-01-05T04:30:00Z", now).label).toBe("Due 5 Jan 2027, 10:00 am");
   });
 
+  it("keeps a 2:15 pm IST deadline due today until the time has passed", () => {
+    const due = "2026-12-12T08:45:00Z";
+    expect(describeDue(due, new Date("2026-12-12T13:58:00+05:30"))).toEqual({ label: "Due today, 2:15 pm", tone: "today" });
+    expect(describeDue(due, new Date(due)).tone).toBe("today");
+    expect(describeDue(due, new Date("2026-12-12T14:15:01+05:30")).tone).toBe("overdue");
+  });
+
   it("keeps completed work calm", () => {
     expect(describeDue("2026-10-19T04:30:00Z", now, { completed: true })).toEqual({ label: "Was due 19 Oct", tone: "done" });
   });

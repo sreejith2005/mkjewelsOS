@@ -89,7 +89,7 @@ export type ManualTaskDraftResult =
  * department, so a shared task is offered only for such a group; separate
  * tasks each take their own doer's organization.
  */
-export function buildManualTaskCreateRequests(input: ManualTaskDraftInput): ManualTaskDraftResult {
+export function buildManualTaskCreateRequests(input: ManualTaskDraftInput, now = new Date()): ManualTaskDraftResult {
   const title = input.title.trim();
   if (!title) return error("Add a task title.");
 
@@ -108,6 +108,7 @@ export function buildManualTaskCreateRequests(input: ManualTaskDraftInput): Manu
   if (!input.plannedDatetime.trim()) return error("Choose a due date and time.");
   const planned = new Date(input.plannedDatetime);
   if (Number.isNaN(planned.getTime())) return error("Choose a valid due date and time.");
+  if (planned < now) return error("The due date and time has already passed. Check AM or PM and choose a future time.");
 
   const checklist = input.checklistItems
     .map((item) => item.trim())
