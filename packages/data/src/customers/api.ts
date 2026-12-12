@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -977,5 +977,34 @@ export async function undoCustomerMerge(change: string): Promise<CustomerMergeUn
   const { data, error } = await db().rpc("customer_merge_undo", { p_change: change });
   if (error) throw error;
   // Shape fixed by migration 0546.
+  return data as unknown as CustomerMergeUndoResult;
+}
+
+// Migration 0547: family and referrals with evidence.
+export async function loadCustomerRelationships(clientCode: string): Promise<CustomerRelationships> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_relationships", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0547.
+  return data as unknown as CustomerRelationships;
+}
+
+export async function changeCustomerFamily(clientCode: string, action: "add" | "remove" | "confirm", otherCode: string, reason: string | null): Promise<{ change: string }> {
+  const { data, error } = await db().rpc("customer_family_change", { p_client_code: clientCode, p_action: action, p_other_code: otherCode, p_reason: reason });
+  if (error) throw error;
+  // Shape fixed by migration 0547.
+  return data as unknown as { change: string };
+}
+
+export async function setCustomerReferrer(clientCode: string, referrerCode: string | null, reason: string | null): Promise<{ change: string }> {
+  const { data, error } = await db().rpc("customer_referrer_set", { p_client_code: clientCode, p_referrer_code: referrerCode, p_reason: reason });
+  if (error) throw error;
+  // Shape fixed by migration 0547.
+  return data as unknown as { change: string };
+}
+
+export async function undoCustomerRelationshipEdit(editId: string): Promise<CustomerMergeUndoResult> {
+  const { data, error } = await db().rpc("customer_relationship_undo", { p_edit: editId });
+  if (error) throw error;
+  // Shape fixed by migration 0547.
   return data as unknown as CustomerMergeUndoResult;
 }
