@@ -2,6 +2,7 @@
  * Customer master list: the filter model shared by every client, and how it is
  * sent to public.customer_list (migration 0408).
  */
+import type { CustomerSearchScope } from "./search";
 import type { CustomerVerificationFilter, CustomerVerifyStatus } from "./verification";
 
 export type CustomerSegment = "buyer" | "non-buyer" | "lead";
@@ -27,6 +28,9 @@ export type CustomerListFilters = Readonly<{
   dataProblem: CustomerDataProblem | "any" | "";
   /** Migration 0527: what checks found ("" = everyone). */
   verification: CustomerVerificationFilter;
+  /** Migration 0541: where the search words may appear ("" = anywhere) and whether close spellings count. */
+  searchScope?: CustomerSearchScope | "";
+  searchPossible?: boolean;
 }>;
 
 /**
@@ -148,6 +152,8 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   if (filters.contact === "not_180") payload.not_contacted_days = 180;
   if (filters.contact === "within_30") payload.contacted_within_days = 30;
   if (filters.followUpDue) payload.follow_up_due = true;
+  if (query && filters.searchScope) payload.search_scopes = [filters.searchScope];
+  if (query && filters.searchPossible) payload.search_possible = true;
   if (filters.sort !== "recent") payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];

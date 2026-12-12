@@ -8,6 +8,7 @@ vi.mock("@/features/customers/api", () => ({
   CUSTOMER_LIST_PAGE_SIZE: 50,
   loadCustomerList: mocks.list, loadCustomerListFilters: mocks.filters, loadCustomerClientPage: mocks.clientPage,
   loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimeline: mocks.timeline,
+  loadCustomerSearchSuggest: () => Promise.resolve({ q: "", lookup: true }), loadCustomerSearchWhy: () => Promise.resolve({}),
 }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
 
