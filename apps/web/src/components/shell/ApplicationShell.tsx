@@ -77,6 +77,10 @@ export function ApplicationShell({
   const roleLabel = useRoleLabel(profile);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const closeDrawer = useCallback(() => onDrawerOpenChange(false), [onDrawerOpenChange]);
+  const openDrawerSearch = () => {
+    closeDrawer();
+    setSwitcherOpen(true);
+  };
   const navigateFromDrawer = (nextPath: string) => {
     if (nextPath !== path && window.scrollY > 0) window.scrollTo(0, 0);
     navigate(nextPath);
@@ -90,14 +94,15 @@ export function ApplicationShell({
   // Ctrl K / Cmd K opens the section switcher anywhere in the app.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!drawerOpen && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (drawerOpen) closeDrawer();
         setSwitcherOpen((open) => !open);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen]);
+  }, [closeDrawer, drawerOpen]);
 
   const descriptions = new Map(launcherItems.map((item) => [item.id, item.description]));
   const switcherActions: SwitcherAction[] = [
@@ -159,7 +164,7 @@ export function ApplicationShell({
       </div>
 
       <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />
-      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
           <SectionSwitcher

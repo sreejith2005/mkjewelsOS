@@ -83,14 +83,16 @@ describe("application navigation drawer", () => {
     expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
   });
 
-  it("groups accessible sections, highlights the current one and shows no section icons", async () => {
+  it("shows an icon inside each section and highlights the current one", async () => {
     const user = userEvent.setup();
     render(<ShellHarness navigate={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     const primary = await screen.findByRole("navigation", { name: "Application navigation" });
     expect(within(primary).getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Main", "Work", "Team", "Insights", "Administration"]);
     expect(within(primary).getByRole("button", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
-    expect(primary.querySelector("svg")).toBeNull();
+    for (const button of within(primary).getAllByRole("button")) {
+      expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
   });
 
   it.each(nav)("opens $label and fully closes the drawer", async (item) => {
@@ -101,6 +103,16 @@ describe("application navigation drawer", () => {
     const primary = await screen.findByRole("navigation", { name: "Application navigation" });
     await user.click(within(primary).getByRole("button", { name: item.label }));
     expect(navigate).toHaveBeenCalledExactlyOnceWith(item.path);
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
+  });
+
+  it("opens the original sidebar search and closes the drawer", async () => {
+    const user = userEvent.setup();
+    render(<ShellHarness navigate={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+    await user.click(within(drawer).getByRole("button", { name: "Find a section" }));
+    expect(await screen.findByRole("combobox", { name: "Search sections and actions" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 

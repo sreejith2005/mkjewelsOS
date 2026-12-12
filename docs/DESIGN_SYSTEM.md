@@ -84,8 +84,8 @@ person prefers reduced motion.
 
 `apps/web/src/components/shell/`
 
-- **Application navigation:** **Open navigation** opens a text-only overlay drawer on
-  desktop and phone. It starts closed and closes when a section is selected or the
+- **Application navigation:** **Open navigation** opens the original sidebar with icons as an overlay on
+  desktop, and the icon-and-description drawer on phones. It starts closed and closes when a section is selected or the
   drawer is dismissed. Groups come from `groupNavigation` in `@jewelos/core`.
   The accessible menu supplies the destinations.
 - **Top bar:** a floating bar whose bottom edge is 4 rem from the top (pages' own sticky bars
