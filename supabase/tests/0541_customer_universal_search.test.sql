@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(20);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -84,12 +84,8 @@ select is(pg_temp.found('Zedtwn'), pg_temp.found('zedtown'), 'a known spelling f
 select ok(public.customer_search_words_rebuild() > 0, 'the word list is built from the index');
 select is((select level from customer.search_match('zedtown', null, true) where client_id = pg_temp.id('i')), 'possible', 'asked for, the misspelling is a possible match');
 
--- The shared search: list, table and exports count the same customers.
+-- The words search (0541's suggest and why; the list and table read it through "Search all data" since 0543).
 select pg_temp.sign_in('boss');
-select is((public.customer_list(jsonb_build_object('q', 'zedtown'), 50, 0) ->> 'total')::int, 9, 'the list finds every confirmed and related customer (the sensitive one too for an allowed user)');
-select is((public.customer_table(jsonb_build_object('q', 'zedtown', 'columns', jsonb_build_array('name'))) ->> 'total')::int, 9, 'the table counts the same');
-select is((public.customer_list(jsonb_build_object('q', 'zedtown', 'search_possible', true), 50, 0) ->> 'total')::int, 10, 'possible matches are added only when asked');
-select is((public.customer_list(jsonb_build_object('q', 'zedtown', 'search_scopes', jsonb_build_array('event')), 50, 0) ->> 'total')::int, 1, 'the list takes a scope');
 select is((public.customer_search_suggest('zedtown') ->> 'possible')::int, 1, 'the suggestions count possible matches apart');
 select is((public.customer_search_suggest('zedtown') -> 'by_scope' ->> 'earlier')::int, 2, '... and customers per kind of fact');
 select is((public.customer_search_why('zedtown', array[(select client_code from customer.clients where id = pg_temp.id('b'))]) -> (select client_code from customer.clients where id = pg_temp.id('b')) -> 'lines' -> 0 ->> 'scope'),

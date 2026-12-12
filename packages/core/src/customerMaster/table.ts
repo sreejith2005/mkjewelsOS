@@ -4,7 +4,7 @@
  * database (customer.field_catalog); this is the shared model the clients use
  * to build a request public.customer_table checks again.
  */
-import type { CustomerSearchScope } from "./search";
+import { customerDataTermPayload, type CustomerDataTerm, type CustomerSearchScope } from "./search";
 
 export type CustomerFieldType = "text" | "number" | "date" | "datetime" | "boolean" | "list";
 
@@ -32,9 +32,9 @@ export type CustomerTableState = Readonly<{
   query: string;
   includeDataProblems: boolean;
   franchise: string;
-  /** Migration 0541: where the search words may appear ("" = anywhere) and whether close spellings count. */
+  /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
+  dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
-  searchPossible?: boolean;
 }>;
 
 export const CUSTOMER_TABLE_PAGE_SIZE = 50;
@@ -132,8 +132,8 @@ export function customerTableRequest(state: CustomerTableState, page: number, pa
     ...(filter.items.length ? { filter } : {}),
     sort: state.sort.map((item) => ({ field: item.field, dir: item.dir })),
     ...(state.query.trim() ? { q: state.query.trim() } : {}),
-    ...(state.query.trim() && state.searchScope ? { search_scopes: [state.searchScope] } : {}),
-    ...(state.query.trim() && state.searchPossible ? { search_possible: true } : {}),
+    ...(state.dataTerms?.length ? { data: state.dataTerms.map(customerDataTermPayload) } : {}),
+    ...(state.dataTerms?.length && state.searchScope ? { search_scopes: [state.searchScope] } : {}),
     ...(state.includeDataProblems ? { include_data_problems: true } : {}),
     ...(state.franchise ? { franchise: state.franchise } : {}),
     limit: pageSize,

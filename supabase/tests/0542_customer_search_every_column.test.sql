@@ -28,11 +28,11 @@ select set_config('request.jwt.claims', jsonb_build_object('sub', (select id fro
 select set_config('request.jwt.claim.sub', (select id from fx where label = 'boss')::text, true);
 select public.customer_search_index_pass();
 
-select ok((select id from fx where label = 'f') = any (customer.search_client_ids('meeravati')), 'a name written in any sheet column is found');
-select ok((select id from fx where label = 'f') = any (customer.search_client_ids('9820099876')), 'a contact number written in a sheet is found when it is no customer''s own');
-select ok((select id from fx where label = 'f') = any (customer.search_client_ids('+91 98200 99876')), '... however the number is typed');
-select is(cardinality(customer.search_client_ids('qzlrec')), 0, 'technical columns (recording links) are not searched');
-select is((public.customer_search_why('meeravati', array[(select client_code from customer.clients where id = (select id from fx where label = 'f'))])
+select ok((select id from fx where label = 'f') = any (customer.search_data_client_ids('[{"q": "meeravati"}]')), 'a name written in any sheet column is found');
+select ok((select id from fx where label = 'f') = any (customer.search_data_client_ids('[{"q": "9820099876"}]')), 'a contact number written in a sheet is found when it is no customer''s own');
+select ok((select id from fx where label = 'f') = any (customer.search_data_client_ids('[{"q": "+91 98200 99876"}]')), '... however the number is typed');
+select is(cardinality(customer.search_data_client_ids('[{"q": "qzlrec"}]')), 0, 'technical columns (recording links) are not searched');
+select is((public.customer_search_data_why('[{"q": "meeravati"}]', array[(select client_code from customer.clients where id = (select id from fx where label = 'f'))])
   -> (select client_code from customer.clients where id = (select id from fx where label = 'f')) -> 'lines' -> 0 ->> 'value'), 'Spouse Name: Meeravati Qzl',
   'why it matched names the sheet column');
 

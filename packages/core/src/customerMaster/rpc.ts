@@ -57,6 +57,11 @@ export type CustomerMasterFunctions = {
   customer_search_suggest: { Args: { p_q: string; p_franchise?: string | null }; Returns: Json };
   customer_search_why: { Args: { p_q: string; p_codes: string[]; p_scopes?: Json | null; p_possible?: boolean }; Returns: Json };
   customer_search_index_status: { Args: Record<string, never>; Returns: Json };
+  // Migration 0543: "Search all data".
+  customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
+  customer_search_data_words: { Args: { p_text: string }; Returns: Json };
+  customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null }; Returns: Json };
+  customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
   customer_export_start: { Args: { p_request: Json }; Returns: Json };
   customer_export_prepare: { Args: { p_id: string }; Returns: Json };
   customer_export_rows: { Args: { p_id: string; p_after: number; p_limit: number }; Returns: Json };
