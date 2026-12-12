@@ -4,6 +4,15 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(20);
 
+-- 0549: the word recount runs one slice per call; run it to the end.
+create function pg_temp.recount() returns integer language plpgsql as $$
+begin
+  update customer.search_state set words_built_at = null, recount_started_at = null, recount_cursor = null,
+         backfill_done_at = coalesce(backfill_done_at, now()), paused = false;
+  for i in 1..1000 loop exit when (public.customer_search_words_refresh() ? 'finished'); end loop;
+  return (select count(*)::int from customer.search_words where n > 0);
+end $$;
+
 create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record; town uuid; camp uuid;
@@ -81,7 +90,7 @@ select is(pg_temp.found('zedtown', array['earlier']), array['b:confirmed', 'g:co
 select is(pg_temp.found('zedtown', array['event', 'remark', 'sheet']), array['d:confirmed', 'e:confirmed', 'f:confirmed'], 'calls, notes and sheet columns');
 select is(pg_temp.found('Zedtwn'), pg_temp.found('zedtown'), 'a known spelling finds the same customers');
 
-select ok(public.customer_search_words_rebuild() > 0, 'the word list is built from the index');
+select ok(pg_temp.recount() > 0, 'the word list is built from the index');
 select is((select level from customer.search_match('zedtown', null, true) where client_id = pg_temp.id('i')), 'possible', 'asked for, the misspelling is a possible match');
 
 -- The words search (0541's suggest and why; the list and table read it through "Search all data" since 0543).
