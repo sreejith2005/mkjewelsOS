@@ -16,7 +16,7 @@ export type CustomerMasterFunctions = {
   };
   customer_get_profile: { Args: { p_client_id: string }; Returns: Json };
   customer_get_timeline: { Args: { p_client_id: string; p_limit?: number; p_before?: string | null }; Returns: Json };
-  customer_get_timeline_v2: { Args: { p_client_id: string; p_kind?: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  customer_get_timeline_v2: { Args: { p_client_id: string; p_kind?: string; p_offset?: number; p_limit?: number; p_sort?: string }; Returns: Json };
   customer_calls_by_staff: {
     Args: { p_day?: string | null };
     Returns: { staff_user_id: string | null; staff_name: string | null; calls: number; reached: number; positive: number; negative: number; not_connected: number }[];
@@ -74,6 +74,10 @@ export type CustomerMasterFunctions = {
   customer_family_change: { Args: { p_client_code: string; p_action: string; p_other_code: string; p_reason?: string | null }; Returns: Json };
   customer_referrer_set: { Args: { p_client_code: string; p_referrer_code: string | null; p_reason?: string | null }; Returns: Json };
   customer_relationship_undo: { Args: { p_edit: string }; Returns: Json };
+  // Migration 0548: each person's page view and the sources of a customer.
+  customer_view_prefs: { Args: Record<string, never>; Returns: Json };
+  customer_view_prefs_save: { Args: { p_prefs: Json }; Returns: Json };
+  customer_sources_summary: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };

@@ -5,7 +5,7 @@ import { formatPhone } from "@jewelos/core";
 import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const mocks = vi.hoisted(() => ({ clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn(), wide: true }));
-vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]),
+vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]), loadCustomerViewPrefs: () => Promise.resolve({}), saveCustomerViewPrefs: (prefs: unknown) => Promise.resolve(prefs), loadCustomerSourcesSummary: () => Promise.resolve([]),
   loadCustomerRelationships: () => Promise.resolve({
     client_code: "MKC-100001", household_code: "MKF-100001", can_edit: false,
     members: [{ client_code: "MKC-100001", name: "Asha Jain", self: true, main: true, phone: null, segment: "lead", status: "self", evidence: [] },
@@ -87,7 +87,7 @@ it("shows every detail of a customer on one page, with what matters first", asyn
   // The latest contacts are on the Overview; the whole Timeline is its own tab.
   expect(await screen.findByText("Wants a bridal set")).toBeTruthy();
   expect(mocks.timeline).toHaveBeenCalledTimes(1);
-  expect(mocks.timeline).toHaveBeenCalledWith("c1", "all", 0);
+  expect(mocks.timeline).toHaveBeenCalledWith("c1", "all", 0, "latest");
   fireEvent.click(screen.getByRole("tab", { name: /Activity/ }));
   fireEvent.click(await screen.findByRole("button", { name: "More" }));
   expect(screen.getByText(/Led to: Hot follow-up on/)).toBeTruthy();
@@ -148,7 +148,7 @@ it("loads older interactions on request", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: /Activity/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
   expect(await screen.findByRole("button", { name: "Open interaction MKI-999" })).toBeTruthy();
-  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "all", 50);
+  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "all", 50, "latest");
   expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
 }, 20_000);
 
@@ -245,7 +245,22 @@ it("keeps contacts whose sheet gave no date apart, at the end, marks purchases a
   expect(screen.queryByText("Bought: DIAMOND RING, Tag T123")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /October 2026/ }));
   fireEvent.click(screen.getByRole("button", { name: "Purchases (1)" }));
-  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "purchase", 0);
+  expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "purchase", 0, "latest");
   expect(await screen.findByRole("button", { name: "Open interaction MKI-2000001" })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("button", { name: "Open interaction MKI-3000001" })).toBeNull());
+});
+
+it("sorts the timeline earliest first on the server, keeps each order apart, and shows the journey", async () => {
+  mocks.timeline.mockImplementation((_id: string, _kind: string, _offset: number, sort: string) => Promise.resolve({
+    ...timelinePage([entry]),
+    sort, journey: { first_contact_at: "2026-11-01T04:30:00Z", first_source: "Runo calling", last_contact_at: "2026-11-02T11:00:00Z", last_reached_at: "2026-11-02T11:00:00Z",
+      first_visit_at: null, last_visit_at: null, first_purchase_at: null, last_purchase_at: null, purchases: 0, visits: 0, calls: 2, calls_reached: 1, messages: 0, undated: 0 },
+  }));
+  render(<CustomerProfileView clientCode="MKC-100001" {...handlers()} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Activity/ }));
+  expect(await screen.findByText("Runo calling")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Journey" })).getByText("1 reached")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Order"), { target: { value: "earliest" } });
+  await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("c1", "all", 0, "earliest"));
+  expect(screen.getByLabelText("Order")).toHaveProperty("value", "earliest");
 });

@@ -6,6 +6,7 @@ export {
   loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, revertCustomerEdit, loadCustomerEditHistory,
   loadCustomerMergeCandidates, loadCustomerMergeCompare, mergeCustomers, loadCustomerMerges, undoCustomerMerge,
   loadCustomerRelationships, changeCustomerFamily, setCustomerReferrer, undoCustomerRelationshipEdit,
+  loadCustomerViewPrefs, saveCustomerViewPrefs, loadCustomerSourcesSummary,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,

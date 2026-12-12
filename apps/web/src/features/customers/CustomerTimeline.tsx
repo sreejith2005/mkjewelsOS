@@ -3,7 +3,7 @@ import { ArrowUp, CalendarOff, ChevronDown, ExternalLink, MessageCircle, Package
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { callPartsLabel, callSummary, customerActivityTier, type CustomerActivityTier } from "@jewelos/core";
+import { callPartsLabel, callSummary, customerActivityTier, type CustomerActivityTier, type CustomerJourney, type CustomerTimelineSort } from "@jewelos/core";
 import { CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerTimelinePage, type CustomerTimelineEntry, type CustomerTimelineFilter, type CustomerTimelinePage } from "./api";
 import { onCrmSessionReset } from "./crmSessionReset";
 import { EmptyState, ErrorPanel, SkeletonRows } from "./crmUi";
@@ -152,11 +152,12 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }:
  * sign-out), so Back from an interaction shows it as it was.
  * ------------------------------------------------------------------------- */
 
-type Loaded = Readonly<{ scope: string; total: number; undated: number; counts: CustomerTimelinePage["counts"]; entries: readonly CustomerTimelineEntry[]; lastFull: boolean }>;
+type Loaded = Readonly<{ scope: string; total: number; undated: number; counts: CustomerTimelinePage["counts"]; journey: CustomerJourney | null; entries: readonly CustomerTimelineEntry[]; lastFull: boolean }>;
 const KEEP_MS = 5 * 60_000;
 const kept = new Map<string, { at: number; loaded: Loaded }>();
 const kinds = new Map<string, CustomerTimelineFilter>();
-onCrmSessionReset(() => { kept.clear(); kinds.clear(); });
+const sorts = new Map<string, CustomerTimelineSort>();
+onCrmSessionReset(() => { kept.clear(); kinds.clear(); sorts.clear(); });
 
 function keep(loaded: Loaded) {
   kept.delete(loaded.scope);
@@ -176,14 +177,19 @@ function mergeEntries(existing: readonly CustomerTimelineEntry[], more: readonly
 
 export type CustomerTimelineState = Readonly<{
   kind: CustomerTimelineFilter; setKind: (kind: CustomerTimelineFilter) => void;
+  sort: CustomerTimelineSort; setSort: (sort: CustomerTimelineSort) => void;
   data: Loaded | null; error: string | null; loadingMore: boolean; moreError: string | null;
   hasMore: boolean; loadMore: () => void; retry: () => void;
 }>;
 
 /** A customer's Timeline (migration 0508), read only while `enabled`. */
-export function useCustomerTimeline(clientId: string | null, enabled: boolean): CustomerTimelineState {
+export function useCustomerTimeline(clientId: string | null, enabled: boolean, defaultSort: CustomerTimelineSort = "latest", onSort?: (sort: CustomerTimelineSort) => void): CustomerTimelineState {
   const [kind, setKindState] = useState<CustomerTimelineFilter>(() => (clientId ? kinds.get(clientId) : undefined) ?? "all");
-  const scope = clientId ? `${clientId}:${kind}` : "";
+  const [ownSort, setSortState] = useState<CustomerTimelineSort | null>(() => (clientId ? sorts.get(clientId) : undefined) ?? null);
+  // The person's saved order applies until they choose one for this customer.
+  const sort = ownSort ?? defaultSort;
+  // The order is part of the scope: a page read in one order never joins a list in the other.
+  const scope = clientId ? `${clientId}:${kind}:${sort}` : "";
   const [data, setData] = useState<Loaded | null>(() => (scope ? keptFor(scope) : null));
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -200,46 +206,51 @@ export function useCustomerTimeline(clientId: string | null, enabled: boolean): 
     if (hit) { setData(hit); return; }
     setData(null);
     let current = true;
-    loadCustomerTimelinePage(clientId, kind, 0)
+    loadCustomerTimelinePage(clientId, kind, 0, sort)
       .then((page) => {
         if (!current || scopeRef.current !== scope) return;
-        const loaded: Loaded = { scope, total: page.total, undated: page.undated, counts: page.counts, entries: mergeEntries([], page.entries), lastFull: page.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
+        const loaded: Loaded = { scope, total: page.total, undated: page.undated, counts: page.counts, journey: page.journey ?? null, entries: mergeEntries([], page.entries), lastFull: page.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
         keep(loaded); setData(loaded);
       })
       .catch((reason: unknown) => { if (current && scopeRef.current === scope) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, [clientId, kind, enabled, scope, attempt]);
+  }, [clientId, kind, sort, enabled, scope, attempt]);
 
   const setKind = useCallback((next: CustomerTimelineFilter) => {
     if (clientId) kinds.set(clientId, next);
     setKindState(next);
   }, [clientId]);
+  const setSort = useCallback((next: CustomerTimelineSort) => {
+    if (clientId) sorts.set(clientId, next);
+    setSortState(next);
+    onSort?.(next);
+  }, [clientId, onSort]);
 
   const loadMore = useCallback(() => {
     if (!clientId || !data || moreRunning.current || data.scope !== scopeRef.current) return;
     const asked = data.scope;
     moreRunning.current = true;
     setLoadingMore(true); setMoreError(null);
-    loadCustomerTimelinePage(clientId, kind, data.entries.length)
+    loadCustomerTimelinePage(clientId, kind, data.entries.length, sort)
       .then((more) => {
         // A different customer or kind by now: this page belongs to neither.
         if (scopeRef.current !== asked) return;
         setData((existing) => {
           if (!existing || existing.scope !== asked) return existing;
-          const loaded: Loaded = { ...existing, total: more.total, undated: more.undated, counts: more.counts, entries: mergeEntries(existing.entries, more.entries), lastFull: more.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
+          const loaded: Loaded = { ...existing, total: more.total, undated: more.undated, counts: more.counts, journey: more.journey ?? existing.journey, entries: mergeEntries(existing.entries, more.entries), lastFull: more.entries.length >= CUSTOMER_TIMELINE_PAGE_SIZE };
           keep(loaded);
           return loaded;
         });
       })
       .catch((reason: unknown) => { if (scopeRef.current === asked) setMoreError(errorMessage(reason)); })
       .finally(() => { moreRunning.current = false; setLoadingMore(false); });
-  }, [clientId, data, kind]);
+  }, [clientId, data, kind, sort]);
 
   const retry = useCallback(() => { if (scope) kept.delete(scope); setAttempt((value) => value + 1); }, [scope]);
   const live = data && data.scope === scope ? data : null;
   // A short last page means the end, whatever the total says.
   const hasMore = live ? live.total > live.entries.length && live.lastFull : false;
-  return { kind, setKind, data: live, error, loadingMore, moreError, hasMore, loadMore, retry };
+  return { kind, setKind, sort, setSort, data: live, error, loadingMore, moreError, hasMore, loadMore, retry };
 }
 
 /** The latest contacts, for the customer's Overview. */
@@ -254,6 +265,7 @@ export function RecentActivity({ state, onOpen, onShowAll, limit = 5 }: {
   return (
     <div className="py-1">
       {state.kind !== "all" ? <p className="py-1 text-xs text-task-text-muted">Showing {FILTERS.find((item) => item.key === state.kind)?.label.toLowerCase()} only (as filtered in Activity).</p> : null}
+      {state.sort === "earliest" ? <p className="py-1 text-xs text-task-text-muted">Showing the earliest contacts (Activity is sorted earliest first).</p> : null}
       <ol className="relative">{entries.map((entry) => <TimelineEntry entry={entry} key={entry.interaction_id} onOpen={onOpen} />)}</ol>
       <Button className="mt-1 min-h-9 px-3" onClick={onShowAll} variant="ghost">View all activity ({state.data.counts.all.toLocaleString("en-IN")})</Button>
     </div>
@@ -286,6 +298,7 @@ export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineSta
 
   return (
     <div className="max-w-4xl">
+      {data?.journey ? <JourneySummary journey={data.journey} /> : null}
       <div aria-label="Kind of contact" className="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 -mx-1 mb-2 flex gap-1.5 overflow-x-auto bg-obsidian/95 px-1 py-2 backdrop-blur md:top-16" role="group">
         {FILTERS.filter((item) => item.key === "all" || item.key === kind || (counts?.[item.key] ?? 0) > 0).map((item) => (
           <button aria-pressed={kind === item.key} className={cn("min-h-9 shrink-0 rounded-md border px-3 text-[13px] font-medium", kind === item.key ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text-muted hover:border-gold/50")}
@@ -293,6 +306,12 @@ export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineSta
             {item.label}{counts ? ` (${counts[item.key] ?? 0})` : ""}
           </button>
         ))}
+        <span className="flex-1" />
+        <label className="sr-only" htmlFor="timeline-sort">Order</label>
+        <select className="field min-h-9 w-auto shrink-0 text-[13px]" id="timeline-sort" onChange={(event) => state.setSort(event.target.value as CustomerTimelineSort)} value={state.sort}>
+          <option value="latest">Latest first</option>
+          <option value="earliest">Earliest first</option>
+        </select>
       </div>
 
       {milestones.length ? (
@@ -344,12 +363,38 @@ export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineSta
       })}
       {state.moreError ? <div className="mb-2"><ErrorPanel message={state.moreError} onRetry={state.loadMore} /></div> : null}
       <div className="flex flex-wrap items-center gap-2">
-        {state.hasMore ? <Button disabled={state.loadingMore} onClick={state.loadMore} variant="secondary">{state.loadingMore ? "Loading…" : "Show older"}</Button> : null}
+        {state.hasMore ? <Button disabled={state.loadingMore} onClick={state.loadMore} variant="secondary">{state.loadingMore ? "Loading…" : state.sort === "earliest" ? "Show later" : "Show older"}</Button> : null}
         {data && shown.length > 20 ? (
-          <Button onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })} variant="ghost"><ArrowUp aria-hidden className="h-4 w-4" />Back to latest</Button>
+          <Button onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })} variant="ghost"><ArrowUp aria-hidden className="h-4 w-4" />{state.sort === "earliest" ? "Back to earliest" : "Back to latest"}</Button>
         ) : null}
         {data && shown.length ? <span className="text-xs text-task-text-muted">{shown.length.toLocaleString("en-IN")} of {data.total.toLocaleString("en-IN")} shown</span> : null}
       </div>
     </div>
+  );
+}
+
+/** The whole history in a few facts (migration 0548), whatever the list below is filtered to. */
+function JourneySummary({ journey }: { journey: CustomerJourney }) {
+  const facts: { label: string; value: string; hint?: string }[] = [
+    { label: "First contact", value: journey.first_contact_at ? shortDay(journey.first_contact_at) : "None", ...(journey.first_source ? { hint: journey.first_source } : {}) },
+    { label: "First visit", value: journey.first_visit_at ? shortDay(journey.first_visit_at) : "None", hint: `${journey.visits} visit${journey.visits === 1 ? "" : "s"}` },
+    { label: "First purchase", value: journey.first_purchase_at ? shortDay(journey.first_purchase_at) : "None", hint: journey.last_purchase_at && journey.last_purchase_at !== journey.first_purchase_at ? `Last ${shortDay(journey.last_purchase_at)}` : `${journey.purchases} purchase${journey.purchases === 1 ? "" : "s"}` },
+    { label: "Calls", value: journey.calls.toLocaleString("en-IN"), hint: `${journey.calls_reached} reached` },
+    { label: "Last reached", value: journey.last_reached_at ? shortDay(journey.last_reached_at) : "Never" },
+  ];
+  return (
+    <section aria-label="Journey" className="mb-3">
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Journey</h3>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {facts.map((fact) => (
+          <div className="rounded-lg border border-task-border bg-task-bg px-3 py-2" key={fact.label}>
+            <dt className="text-xs text-task-text-muted">{fact.label}</dt>
+            <dd className="text-sm font-semibold tabular-nums text-task-text">{fact.value}</dd>
+            {fact.hint ? <dd className="truncate text-xs text-task-text-muted">{fact.hint}</dd> : null}
+          </div>
+        ))}
+      </dl>
+      {journey.undated ? <p className="mt-1 text-xs text-task-text-muted">{journey.undated} contact{journey.undated === 1 ? " has" : "s have"} no date in the sheet and {journey.undated === 1 ? "is" : "are"} not counted in the dates.</p> : null}
+    </section>
   );
 }
