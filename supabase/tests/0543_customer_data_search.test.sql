@@ -4,6 +4,15 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(23);
 
+-- 0549: the word recount runs one slice per call; run it to the end.
+create function pg_temp.recount() returns integer language plpgsql as $$
+begin
+  update customer.search_state set words_built_at = null, recount_started_at = null, recount_cursor = null,
+         backfill_done_at = coalesce(backfill_done_at, now()), paused = false;
+  for i in 1..1000 loop exit when (public.customer_search_words_refresh() ? 'finished'); end loop;
+  return (select count(*)::int from customer.search_words where n > 0);
+end $$;
+
 create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record; town uuid; camp uuid;
@@ -64,7 +73,7 @@ begin
 end $$;
 
 select ok((public.customer_search_index_pass() ->> 'done')::int >= 12, 'the customers are indexed');
-select ok(public.customer_search_words_rebuild() > 0, 'the word list is counted');
+select ok(pg_temp.recount() > 0, 'the word list is counted');
 select is((select value_id from customer.search_pin_places where pincode = '499001'), pg_temp.id('town'), 'a PIN code belongs to the town most of its customers live in');
 
 -- People search.
