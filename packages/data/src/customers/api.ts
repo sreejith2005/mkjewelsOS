@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -942,4 +942,40 @@ export async function loadCustomerEditHistory(clientCode: string): Promise<Custo
   if (error) throw error;
   // Shape fixed by migration 0545.
   return data as unknown as CustomerEditHistory;
+}
+
+// Migration 0546: merge two customers from a customer's page.
+export async function loadCustomerMergeCandidates(clientCode: string, q: string): Promise<CustomerMergeCandidate[]> {
+  const { data, error } = await db().rpc("customer_merge_candidates", { p_client_code: clientCode, p_q: q });
+  if (error) throw error;
+  // Shape fixed by migration 0546.
+  return (data ?? []) as unknown as CustomerMergeCandidate[];
+}
+
+export async function loadCustomerMergeCompare(codeA: string, codeB: string): Promise<CustomerMergeCompare> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_merge_compare", { p_code_a: codeA, p_code_b: codeB }));
+  if (error) throw error;
+  // Shape fixed by migration 0546.
+  return data as unknown as CustomerMergeCompare;
+}
+
+export async function mergeCustomers(keepCode: string, removeCode: string, take: readonly string[], reason: string | null): Promise<CustomerMergeResult> {
+  const { data, error } = await db().rpc("customer_merge", { p_keep_code: keepCode, p_remove_code: removeCode, p_take: [...take], p_reason: reason });
+  if (error) throw error;
+  // Shape fixed by migration 0546.
+  return data as unknown as CustomerMergeResult;
+}
+
+export async function loadCustomerMerges(clientCode: string): Promise<CustomerMergeEntry[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_merges", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0546.
+  return (data ?? []) as unknown as CustomerMergeEntry[];
+}
+
+export async function undoCustomerMerge(change: string): Promise<CustomerMergeUndoResult> {
+  const { data, error } = await db().rpc("customer_merge_undo", { p_change: change });
+  if (error) throw error;
+  // Shape fixed by migration 0546.
+  return data as unknown as CustomerMergeUndoResult;
 }

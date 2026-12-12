@@ -63,6 +63,12 @@ export type CustomerMasterFunctions = {
   customer_save_edits: { Args: { p_client_code: string; p_version: number; p_changes: Json; p_reason?: string | null }; Returns: Json };
   customer_revert_edit: { Args: { p_correction_id: string; p_version: number }; Returns: Json };
   customer_edit_history: { Args: { p_client_code: string }; Returns: Json };
+  // Migration 0546: merge from a customer's page.
+  customer_merge_candidates: { Args: { p_client_code: string; p_q: string }; Returns: Json };
+  customer_merge_compare: { Args: { p_code_a: string; p_code_b: string }; Returns: Json };
+  customer_merge: { Args: { p_keep_code: string; p_remove_code: string; p_take?: string[]; p_reason?: string | null }; Returns: Json };
+  customer_merges: { Args: { p_client_code: string }; Returns: Json };
+  customer_merge_undo: { Args: { p_change: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };
