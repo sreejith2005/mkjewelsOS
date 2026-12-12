@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -900,4 +900,46 @@ export async function loadCustomerDataWhy(terms: readonly CustomerDataTerm[], co
   if (error) throw error;
   // Shape fixed by migration 0543.
   return (data ?? {}) as unknown as CustomerSearchWhy;
+}
+
+/* ---------------------------------------------------------------------------
+ * Editing a customer (migration 0545).
+ * ------------------------------------------------------------------------- */
+export async function loadCustomerEditForm(clientCode: string): Promise<CustomerEditForm> {
+  const { data, error } = await db().rpc("customer_edit_form", { p_client_code: clientCode });
+  if (error) throw error;
+  // Shape fixed by migration 0545.
+  return data as unknown as CustomerEditForm;
+}
+
+export async function loadCustomerEditValues(field: string, query = ""): Promise<CustomerEditValue[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_edit_values", { p_field: field, p_q: query || null }));
+  if (error) throw error;
+  // Shape fixed by migration 0545.
+  return (data ?? []) as unknown as CustomerEditValue[];
+}
+
+/** Saves every change in one transaction; refused when someone else saved since `version`. */
+export async function saveCustomerEdits(clientCode: string, version: number, changes: readonly CustomerEditChange[], reason: string): Promise<{ version: number; saved: number }> {
+  const { data, error } = await db().rpc("customer_save_edits", {
+    p_client_code: clientCode, p_version: version, p_changes: changes as unknown as Json, p_reason: reason.trim() || null,
+  });
+  if (error) throw error;
+  // Shape fixed by migration 0545.
+  return data as unknown as { version: number; saved: number };
+}
+
+/** "Use the sheet value again": ends one field or classification correction. */
+export async function revertCustomerEdit(correctionId: string, version: number): Promise<{ version: number }> {
+  const { data, error } = await db().rpc("customer_revert_edit", { p_correction_id: correctionId, p_version: version });
+  if (error) throw error;
+  // Shape fixed by migration 0545.
+  return data as unknown as { version: number };
+}
+
+export async function loadCustomerEditHistory(clientCode: string): Promise<CustomerEditHistory> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_edit_history", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0545.
+  return data as unknown as CustomerEditHistory;
 }
