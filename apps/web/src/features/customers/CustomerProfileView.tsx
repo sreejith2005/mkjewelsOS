@@ -13,6 +13,7 @@ import { invalidateSharedListFilters, rememberView, recallView, takePendingScrol
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, Pill, SkeletonRows, type PillTone } from "./crmUi";
 import { CustomerEditDrawer, CustomerEditHistoryPanel } from "./CustomerEditDrawer";
 import { CustomerMergeDrawer, CustomerMergesPanel } from "./CustomerMergeDrawer";
+import { CustomerRelationshipsPanel } from "./CustomerRelationshipsPanel";
 import { CustomerTimeline, RecentActivity, useCustomerTimeline } from "./CustomerTimeline";
 import { CustomerVerificationPanel, VerificationBadge } from "./CustomerVerificationPanel";
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "./format";
@@ -244,7 +245,6 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const otherPhones = data.phones.filter((item) => item.kind !== "primary");
   const buyerMarks = Array.isArray(client.buyer_marks) ? client.buyer_marks.filter((item): item is string => typeof item === "string") : [];
   const otherNames = data.names.filter((item) => item.name !== clientText(data, "primary_name"));
-  const family = data.family?.members.filter((member) => member.client_id !== client.id) ?? [];
   const today = customerBusinessDay(Date.now());
   const pendingFollowUps = data.follow_ups.filter((item) => item.status === "pending").sort((a, b) => a.due_at.localeCompare(b.due_at));
   const overdue = pendingFollowUps.filter((item) => customerBusinessDay(item.due_at) < today).length;
@@ -320,22 +320,14 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   );
 
   const familyPanel = (
-    <Panel title="Family and referral">
-      <dl>
-        <InfoRow empty={!data.family} label="Family ID">{data.family?.household_code}</InfoRow>
-        <InfoRow empty={family.length === 0} label="Family members" stacked>
-          {family.map((member) => <span className="block" key={member.client_id}>{member.name ?? "Unnamed"} <CodeLink code={member.client_code} onOpen={onOpenClient} /></span>)}
-        </InfoRow>
-        <InfoRow empty={!data.referred_by} label="Referred by">
-          {data.referred_by ? <>{data.referred_by.name ?? "Unnamed"} <CodeLink code={data.referred_by.client_code} onOpen={onOpenClient} /></> : null}
-        </InfoRow>
-        {data.possibly_same_as?.length ? (
+    <CustomerRelationshipsPanel clientCode={clientCode} onChanged={() => setEdits((value) => value + 1)} onOpenClient={onOpenClient} refresh={edits}
+      extra={data.possibly_same_as?.length ? (
+        <dl className="border-t border-task-border/70 pt-1">
           <InfoRow label="Possibly same person" stacked>
             {data.possibly_same_as.map((other) => <span className="block" key={other.client_code}>{other.name ?? "Unnamed"} <CodeLink code={other.client_code} onOpen={onOpenClient} /></span>)}
           </InfoRow>
-        ) : null}
-      </dl>
-    </Panel>
+        </dl>
+      ) : null} />
   );
 
   const productsPanel = data.products.length ? (

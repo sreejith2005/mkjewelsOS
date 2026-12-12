@@ -69,6 +69,11 @@ export type CustomerMasterFunctions = {
   customer_merge: { Args: { p_keep_code: string; p_remove_code: string; p_take?: string[]; p_reason?: string | null }; Returns: Json };
   customer_merges: { Args: { p_client_code: string }; Returns: Json };
   customer_merge_undo: { Args: { p_change: string }; Returns: Json };
+  // Migration 0547: family and referrals with evidence.
+  customer_relationships: { Args: { p_client_code: string }; Returns: Json };
+  customer_family_change: { Args: { p_client_code: string; p_action: string; p_other_code: string; p_reason?: string | null }; Returns: Json };
+  customer_referrer_set: { Args: { p_client_code: string; p_referrer_code: string | null; p_reason?: string | null }; Returns: Json };
+  customer_relationship_undo: { Args: { p_edit: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };

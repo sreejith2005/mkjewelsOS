@@ -5,7 +5,13 @@ import { formatPhone } from "@jewelos/core";
 import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const mocks = vi.hoisted(() => ({ clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn(), wide: true }));
-vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]) }));
+vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]),
+  loadCustomerRelationships: () => Promise.resolve({
+    client_code: "MKC-100001", household_code: "MKF-100001", can_edit: false,
+    members: [{ client_code: "MKC-100001", name: "Asha Jain", self: true, main: true, phone: null, segment: "lead", status: "self", evidence: [] },
+      { client_code: "MKC-100002", name: "Ayush Jain", self: false, main: false, phone: null, segment: "lead", status: "imported", evidence: [] }],
+    counts: { total: 2, others: 1, confirmed: 0, imported: 1, possible: 0, archived_hidden: 0 }, possible: [], family_ids: [],
+    referred_by: [{ client_code: "MKC-100009", name: "Kiran Rao", current: true, evidence: [] }], referred: [], history: [] }) }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => mocks.wide }));
 
 import { CustomerInteractionView } from "./CustomerInteractionView";
@@ -112,8 +118,8 @@ it("puts overdue follow-ups first and the next appointment on top, without chang
 it("opens an interaction, a family member and the referrer from the customer page, and goes back", async () => {
   const on = handlers();
   render(<CustomerProfileView backLabel="Table view" clientCode="MKC-100001" {...on} />);
-  fireEvent.click(await screen.findByRole("button", { name: "MKC-100002" }));
-  fireEvent.click(screen.getByRole("button", { name: "MKC-100009" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ayush Jain" }));
+  fireEvent.click(screen.getByRole("button", { name: "Kiran Rao" }));
   expect(on.onOpenClient.mock.calls).toEqual([["MKC-100002"], ["MKC-100009"]]);
   fireEvent.click(await screen.findByRole("button", { name: "Open interaction MKI-1000002" }));
   expect(on.onOpenInteraction).toHaveBeenCalledWith("MKI-1000002");
