@@ -6,7 +6,7 @@ code: `apps/web/src/index.css` (CSS variables, both themes), `apps/web/tailwind.
 `apps/web/src/theme/tokens.test.ts`). Update this page when those change.
 
 Layout and interaction take inspiration from CodeXr "Dashboard v63" (owner brief 2026-12-08):
-a floating dock sidebar, a compact top bar, generous cards and restrained motion. Its burgundy
+a hamburger navigation drawer, a compact top bar, generous cards and restrained motion. Its burgundy
 colours are **not** used: every colour below is MK Jewels' own.
 
 ## Colours
@@ -84,20 +84,17 @@ person prefers reduced motion.
 
 `apps/web/src/components/shell/`
 
-- **Desktop (≥ 768 px):** `DesktopSidebar` is a floating dock fixed on the left. Expanded
-  (16 rem) it shows icons, labels and business-function groups; collapsed (5 rem) it is an
-  icon rail with tooltips. The choice is stored per device (`localStorage` key
-  `jewelos:sidebar`); without one it starts expanded from 1280 px. Groups come from
-  `groupNavigation` in `@jewelos/core` (`navigationGroups.ts`); items come only from the
-  accessible menu.
+- **Application navigation:** **Open navigation** opens a text-only overlay drawer on
+  desktop and phone. It starts closed and closes when a section is selected or the
+  drawer is dismissed. Groups come from `groupNavigation` in `@jewelos/core`.
+  The accessible menu supplies the destinations.
 - **Top bar:** a floating bar whose bottom edge is 4 rem from the top (pages' own sticky bars
   use `top-16`): breadcrumb (MK Jewels › group › section), Search (Ctrl K / Cmd K), **New
   task** (only for people who may assign tasks; opens the existing task composer), branch,
   Developer Mode (Super Admin), theme, notifications, account menu.
 - **Section switcher** (`SectionSwitcher`, loaded on first use): searches section names and
   descriptions and shell actions. It never searches records.
-- **Phones:** unchanged pattern: compact header, bottom bar (Home, Tasks, More) and the
-  section drawer (loaded in the background after start-up).
+- **Phones:** the hamburger and **More** in the bottom bar open the same drawer.
 
 ## Budgets
 

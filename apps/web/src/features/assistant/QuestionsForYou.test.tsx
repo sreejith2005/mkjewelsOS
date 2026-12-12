@@ -14,7 +14,7 @@ vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({
   },
 }));
 
-import { NavCountBadge } from "@/components/shell/MobileNavigationDrawer";
+import { NavCountBadge } from "@/components/shell/NavCountBadge";
 import { QuestionsForYou } from "./QuestionsForYou";
 import { useKiaraEscalationBadge } from "./useKiaraEscalationBadge";
 

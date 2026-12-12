@@ -216,7 +216,7 @@ export function FamilyTab({ clientCode, navigate }: { clientCode: string; naviga
     ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => navigate(crmV2ClientPath(code))} type="button">{name ?? code}</button>
     : <span className="font-semibold text-task-text">{name ?? "—"}</span>;
   const nothing = !family.household && !family.referred_by && !family.referred_by_entries.length && !family.referrals_given.length;
-  if (nothing) return <EmptyState title="No family or referrals recorded">Household members and referrals appear here once they are recorded (Add referrals in the CRM menu).</EmptyState>;
+  if (nothing) return <EmptyState title="No family or referrals recorded">Household members and referrals appear here once they are recorded (Add referrals in the CRM navigation).</EmptyState>;
   return (
     <div className="space-y-6 text-sm">
       {family.household ? (

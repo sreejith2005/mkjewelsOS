@@ -2,26 +2,24 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CheckCircle2, Home } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SECTION_CONTROLS, builtinAccessContext, getAccessibleMenu, getLauncherMenuForRole } from "@jewelos/core";
-import { MobileNavigationDrawer, type MobileNavigationDrawerItem } from "./MobileNavigationDrawer";
+import { DEFAULT_SECTION_CONTROLS, builtinAccessContext, getAccessibleMenu, getLauncherMenuForRole, type MenuItem } from "@jewelos/core";
+import { NavigationDrawer } from "./NavigationDrawer";
 
-const items: readonly MobileNavigationDrawerItem[] = [
-  { Icon: Home, description: "Your daily work", id: "home", label: "Home", path: "/" },
-  { Icon: CheckCircle2, description: "Assigned tasks", id: "checklist_tasks", label: "Tasks", path: "/tasks" },
+const items: readonly MenuItem[] = [
+  { id: "home", label: "Home", path: "/" },
+  { id: "checklist_tasks", label: "Tasks", path: "/tasks" },
 ];
 
 afterEach(cleanup);
 
-describe("MobileNavigationDrawer", () => {
+describe("NavigationDrawer", () => {
   it("shows Forms Library to an authorized staff member in the mobile web drawer", () => {
     const access = builtinAccessContext({ id: "staff-1", user_role: "staff" });
     const accessible = new Set(getAccessibleMenu(access, DEFAULT_SECTION_CONTROLS).map((item) => item.id));
     const launcherItems = getLauncherMenuForRole("super_admin")
-      .filter((item) => accessible.has(item.id))
-      .map((item) => ({ ...item, Icon: Home }));
-    render(<MobileNavigationDrawer branchName="Bandra" currentPath="/" items={launcherItems} onClose={vi.fn()} onLogout={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
+      .filter((item) => accessible.has(item.id));
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={launcherItems} onClose={vi.fn()} onLogout={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
 
     expect(screen.getByRole("button", { name: /^Forms Library/ })).toBeTruthy();
   });
@@ -30,7 +28,7 @@ describe("MobileNavigationDrawer", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    render(<MobileNavigationDrawer branchName="Bandra" currentPath="/" items={items} onClose={onClose} onLogout={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
 
     await user.click(screen.getByRole("button", { name: /^Tasks/ }));
 
@@ -40,7 +38,7 @@ describe("MobileNavigationDrawer", () => {
 
   it("keeps the menu modal and closes it from Escape", () => {
     const onClose = vi.fn();
-    render(<MobileNavigationDrawer branchName="Bandra" currentPath="/" items={items} onClose={onClose} onLogout={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
 
     const dialog = screen.getByRole("dialog", { name: "Navigation" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
