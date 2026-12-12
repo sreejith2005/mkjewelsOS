@@ -7,7 +7,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
-import { CustomerSearchScopes, CustomerSearchWhyLine, useCustomerSearchWhy } from "@/features/customers/CustomerSearchScopes";
+import { CustomerDataSearchBox, CustomerDataSearchSummary, CustomerSearchWhyLine, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
@@ -182,8 +182,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
     // Nothing to do when the box already matches the applied search (first load, or coming back to the list).
     if (filters.query === searchText) return;
     const timer = window.setTimeout(() => {
-      // New words: the search looks everywhere again.
-      setFilters((existing) => ({ ...existing, query: searchText, searchScope: "", searchPossible: false }));
+      setFilters((existing) => ({ ...existing, query: searchText }));
       setPage(0);
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
@@ -197,7 +196,8 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   const activeFilters = activeCustomerFilterCount({ ...filters, query: searchText });
   const wide = useMediaQuery("(min-width: 640px)");
   const today = indiaDay(Date.now());
-  const why = useCustomerSearchWhy(filters.query, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "", filters.searchPossible ?? false);
+  const dataTerms = filters.dataTerms ?? [];
+  const why = useCustomerDataWhy(dataTerms, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "");
 
   const franchises = options?.franchises ?? [];
   // The franchise buttons: only for people who may read more than one franchise.
@@ -233,8 +233,11 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Search anything: name, phone, code, place, job, source…" type="search" value={searchText} />
+            placeholder="Find a customer: name, phone, MKC, MKF or MKREF" type="search" value={searchText} />
         </label>
+        <div className="col-span-3 min-w-0 sm:max-w-md sm:flex-1">
+          <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
+        </div>
         <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
           { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: options?.segments.buyer }, { value: "lead", label: "Leads", count: leadCount },
         ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
@@ -264,7 +267,8 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         </label>
       </div>
 
-      <CustomerSearchScopes franchise={filters.franchise} onChange={change} possible={filters.searchPossible ?? false} query={filters.query} scope={filters.searchScope ?? ""} />
+      <CustomerDataSearchSummary franchise={filters.franchise} onScope={(searchScope) => change({ searchScope })}
+        onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} scope={filters.searchScope ?? ""} terms={dataTerms} />
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         <p aria-live="polite" className="mr-2 text-[13px] font-medium tabular-nums text-task-text">

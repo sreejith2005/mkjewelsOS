@@ -2,7 +2,7 @@
  * Customer master list: the filter model shared by every client, and how it is
  * sent to public.customer_list (migration 0408).
  */
-import type { CustomerSearchScope } from "./search";
+import { customerDataTermPayload, type CustomerDataTerm, type CustomerDataTermWire, type CustomerSearchScope } from "./search";
 import type { CustomerVerificationFilter, CustomerVerifyStatus } from "./verification";
 
 export type CustomerSegment = "buyer" | "non-buyer" | "lead";
@@ -28,9 +28,9 @@ export type CustomerListFilters = Readonly<{
   dataProblem: CustomerDataProblem | "any" | "";
   /** Migration 0527: what checks found ("" = everyone). */
   verification: CustomerVerificationFilter;
-  /** Migration 0541: where the search words may appear ("" = anywhere) and whether close spellings count. */
+  /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
+  dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
-  searchPossible?: boolean;
 }>;
 
 /**
@@ -138,8 +138,8 @@ export type CustomerListFilterOptions = Readonly<{
 }>;
 
 /** The p_filters object for public.customer_list. Unset filters are left out. */
-export function customerListFilterPayload(filters: CustomerListFilters): Record<string, string | number | boolean | string[]> {
-  const payload: Record<string, string | number | boolean | string[]> = {};
+export function customerListFilterPayload(filters: CustomerListFilters): Record<string, string | number | boolean | string[] | CustomerDataTermWire[]> {
+  const payload: Record<string, string | number | boolean | string[] | CustomerDataTermWire[]> = {};
   const query = filters.query.trim();
   if (query) payload.q = query;
   if (filters.segment) payload.segment = filters.segment;
@@ -152,8 +152,10 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   if (filters.contact === "not_180") payload.not_contacted_days = 180;
   if (filters.contact === "within_30") payload.contacted_within_days = 30;
   if (filters.followUpDue) payload.follow_up_due = true;
-  if (query && filters.searchScope) payload.search_scopes = [filters.searchScope];
-  if (query && filters.searchPossible) payload.search_possible = true;
+  if (filters.dataTerms?.length) {
+    payload.data = filters.dataTerms.map(customerDataTermPayload);
+    if (filters.searchScope) payload.search_scopes = [filters.searchScope];
+  }
   if (filters.sort !== "recent") payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];
@@ -164,7 +166,7 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
 /** How many filters are set, not counting the sort order. */
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
   return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
-    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification].filter(Boolean).length;
+    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0].filter(Boolean).length;
 }
 
 /** "Today", "Yesterday", "12 days ago", then the date. Null when never. */

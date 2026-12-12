@@ -2,7 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchSuggest, type CustomerSearchWhy, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -863,23 +863,41 @@ export async function unmergeCustomerRulePairs(ids: readonly string[]): Promise<
 }
 
 /* ---------------------------------------------------------------------------
- * Universal search (migration 0541).
+ * Customer search (migrations 0541-0543): "Search all data".
  * ------------------------------------------------------------------------- */
-/** What typed words find, with exact counts per kind of fact; codes and numbers come back as a lookup. */
-export async function loadCustomerSearchSuggest(query: string, franchise = ""): Promise<CustomerSearchSuggest> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_suggest", { p_q: query, p_franchise: franchise || null }));
+/** As you type: words that start with the text, similar spellings and cleaned values (from two letters). */
+export async function loadCustomerDataSuggest(text: string): Promise<CustomerDataSuggest> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_suggest", { p_text: text }));
   if (error) throw error;
-  // Shape fixed by migration 0541.
-  return data as unknown as CustomerSearchSuggest;
+  // Shape fixed by migration 0543.
+  return data as unknown as CustomerDataSuggest;
 }
 
-/** Why each shown customer matched the search (up to 100 codes). */
-export async function loadCustomerSearchWhy(query: string, codes: readonly string[], scope: CustomerSearchScope | "" = "", possible = false): Promise<CustomerSearchWhy> {
-  if (!codes.length || !query.trim()) return {};
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_why", {
-    p_q: query, p_codes: [...codes].slice(0, 100), p_scopes: scope ? [scope] : null, p_possible: possible,
+/** Every spelling one "like" term reaches, with its customers. */
+export async function loadCustomerDataWords(text: string): Promise<CustomerDataWord[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_words", { p_text: text }));
+  if (error) throw error;
+  // Shape fixed by migration 0543.
+  return (data ?? []) as unknown as CustomerDataWord[];
+}
+
+/** Exact counts for the chosen terms: customers, per kind of fact and per level. */
+export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[], franchise = ""): Promise<CustomerDataCounts> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_counts", {
+    p_terms: terms.map(customerDataTermPayload), p_franchise: franchise || null,
   }));
   if (error) throw error;
-  // Shape fixed by migration 0541.
+  // Shape fixed by migration 0543.
+  return data as unknown as CustomerDataCounts;
+}
+
+/** Why each shown customer matched the chosen terms (up to 100 codes). */
+export async function loadCustomerDataWhy(terms: readonly CustomerDataTerm[], codes: readonly string[], scope: CustomerSearchScope | "" = ""): Promise<CustomerSearchWhy> {
+  if (!codes.length || !terms.length) return {};
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_why", {
+    p_terms: terms.map(customerDataTermPayload), p_codes: [...codes].slice(0, 100), p_scopes: scope ? [scope] : null,
+  }));
+  if (error) throw error;
+  // Shape fixed by migration 0543.
   return (data ?? {}) as unknown as CustomerSearchWhy;
 }

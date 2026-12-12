@@ -56,3 +56,24 @@ customer.clients_all where archived_at is null and merged_into_client_id is null
   cleaned values named, index progress.
 - `customer_search_why(q, codes[], scopes, possible)`: up to 4 reasons per shown customer.
 - `customer_list` filters `search_scopes`, `search_possible`; the table request the same keys.
+
+## Two searches (migration 0543, owner 2026-12-12)
+
+- **Search customers** (`q`): people only. Codes and phone numbers exactly, 5+ digits of a
+  number (`phone like %digits%`), or every typed word as the start of a word of any name
+  (name facts, prefix `tsquery`), plus the old "name starts with".
+- **Search all data** (`data`: a list of terms, any of them): everything except names.
+  A `like` term (default) reaches every indexed word that starts with the text (and a
+  prefix query for words not yet in the word list), every similar spelling (trigram 0.4+,
+  or edit distance 1 up to 7 letters and 2 from 8 with the same first letter), and every
+  cleaned value whose name or spelling starts with it: its code (confirmed), the values
+  under it and the PIN codes most of its customers have (related, `search_pin_places`,
+  worked out from the data: 5+ customers and at least half of the PIN's customers).
+  `exclude` leaves spellings out, `similar: false` turns similar spellings off; `word`
+  and `value` terms are exact. Levels: confirmed, related, similar.
+- `customer_search_data_suggest` (as you type), `customer_search_data_words` (all
+  spellings of a term with customers), `customer_search_data_counts`,
+  `customer_search_data_why`. The word list holds customers per word; new words join as
+  customers are indexed and are counted by `customer-search-words` (every 15 minutes when
+  due: first build, after the first full build, then daily).
+- Data-problem customers are shown in a data search (as in any search); the counts say how many.
