@@ -61,6 +61,10 @@ database went read-only and then shut down three times (5:42, 5:55, 6:10 pm IST)
 - Both jobs stop by themselves while the database is read-only or recovering.
 - Pause and resume: `update customer.search_state set paused = true;` (`false` to resume).
   Search keeps answering while paused; new changes reach it when the jobs resume.
+- Migration 0550 (14 December 2026): the filter-list job (`customer-table-values`) read up to about 40 GB a
+  minute and used up the Medium database's disk budget (43 MB/s steady). In the day it now counts only a
+  list someone opened whose counts are over 6 hours old (2 a minute at most); at night it counts lists
+  3 days old. Job run history (`cron.job_run_details`) keeps 7 days (`customer-job-history-trim`, hourly).
 - Measured on a production-size synthetic copy (140,000 customers, 4.6 million facts): a
   recount step takes about half a second and about 5 MB of temporary space; the old recount
   wrote about 535 MB of temporary files at once on the same copy (production data has more words).
