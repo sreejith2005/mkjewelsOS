@@ -4,7 +4,7 @@ import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, DUP_AI_DAILY_LIMIT, dupAiCostEstimate, formatPhone,
+  CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, customerTypeLabel, CUSTOMER_REVIEW_RULE_ORDER, DUP_AI_DAILY_LIMIT, dupAiCostEstimate, formatPhone,
   reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts, type CustomerRuleMergeItem,
   type CustomerReviewDecision, type CustomerReviewRule, type CustomerRuleReviewItem, type CustomerRuleReviewOverview, type CustomerRuleReviewSide,
 } from "@jewelos/core";
@@ -418,7 +418,7 @@ function ruleItem(item: CustomerRuleReviewItem): Item {
   const side = (s: CustomerRuleReviewSide) => ({
     client_code: s.client_code, name: s.name, other_names: s.other_names, phones: s.phones, franchise: s.franchise ?? null, segment: s.segment,
     city: s.city, first_source: s.first_source, first_origin: s.first_origin ?? null, first_seen_at: s.first_seen_at,
-    last_contacted_at: s.last_contacted_at ?? null, interaction_count: s.interaction_count, sheet_rows: s.sheet_rows ?? 0,
+    last_contacted_at: s.last_contacted_at ?? null, interaction_count: s.interaction_count, sheet_rows: s.sheet_rows ?? 0, probable_buyer: s.probable_buyer ?? false,
   });
   return { id: item.id, tab: item.kind, group: "queue", note: null, a: side(item.a), b: item.b ? side(item.b) : null,
     otherName: item.other_name, otherNameRows: null, linking: null };
@@ -559,7 +559,7 @@ function Code({ side, onOpenClient }: { side: CustomerRuleReviewSide; onOpenClie
 
 function SideFacts({ side }: { side: CustomerRuleReviewSide }) {
   const facts = [side.phones[0] ? formatPhone(side.phones[0]) : null, side.phones.length > 1 ? `+${side.phones.length - 1} numbers` : null,
-    [side.city, side.pincode].filter(Boolean).join(" ") || null, side.segment === "buyer" ? "Client" : side.segment ? "Lead" : null, side.first_source].filter(Boolean);
+    [side.city, side.pincode].filter(Boolean).join(" ") || null, side.segment ? customerTypeLabel(side.segment, side.probable_buyer) : null, side.first_source].filter(Boolean);
   return <span className="block truncate text-xs text-task-text-muted">{facts.join(" · ")}</span>;
 }
 

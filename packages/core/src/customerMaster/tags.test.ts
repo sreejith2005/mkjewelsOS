@@ -25,10 +25,10 @@ describe("customer tags", () => {
   });
 });
 
-describe("possible clients (migration 0554)", () => {
-  it("shows a lead marked a buyer elsewhere as a possible client, without the separate tag", () => {
-    expect(customerTags("lead", ["marked_buyer", "abroad"]).map((tag) => tag.label)).toEqual(["Possible client", "Abroad"]);
-    expect(customerTags("non-buyer", ["marked_buyer"]).map((tag) => tag.label)).toEqual(["Possible client"]);
+describe("probable buyers (migrations 0554, 0555)", () => {
+  it("shows a lead marked a buyer elsewhere as a probable buyer, without the separate tag", () => {
+    expect(customerTags("lead", ["marked_buyer", "abroad"]).map((tag) => tag.label)).toEqual(["Probable buyer", "Abroad"]);
+    expect(customerTags("non-buyer", ["marked_buyer"]).map((tag) => tag.label)).toEqual(["Probable buyer"]);
   });
   it("keeps a client a client and a lead without marks a lead", () => {
     expect(customerTags("buyer", ["marked_buyer"]).map((tag) => tag.label)).toEqual(["Client", "Marked buyer elsewhere"]);

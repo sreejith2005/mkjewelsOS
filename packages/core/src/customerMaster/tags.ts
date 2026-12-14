@@ -53,15 +53,22 @@ export function customerTag(key: string): CustomerTag {
 }
 
 /**
- * Client, possible client or lead first, then the categories in the order the database gives them.
- * A possible client (owner 2026-12-14, migration 0554) is not a client in the billing data but was marked
- * a buyer elsewhere (the "marked_buyer" category, 0501): shown as "Possible client" instead of "Lead".
+ * "Client", "Probable buyer" or "Lead" (owner 2026-12-14, migrations 0554 and 0555): a probable buyer is not a
+ * client in the billing data but was marked a buyer elsewhere, such as the billing software account list.
+ */
+export function customerTypeLabel(segment: string | null | undefined, probableBuyer?: boolean | null): "Client" | "Probable buyer" | "Lead" {
+  return segment === "buyer" ? "Client" : probableBuyer ? "Probable buyer" : "Lead";
+}
+
+/**
+ * Client, probable buyer or lead first, then the categories in the order the database gives them.
+ * A probable buyer carries the "marked_buyer" category (0501); it is shown as the type, not as a tag.
  */
 export function customerTags(segment: string | null | undefined, keys: readonly string[] | null | undefined): CustomerTag[] {
   const possible = segment !== "buyer" && (keys ?? []).includes("marked_buyer");
   const type: CustomerTag = segment === "buyer"
     ? { key: "segment", label: "Client", tone: "client" }
-    : possible ? { key: "segment", label: "Possible client", tone: "gold" }
+    : possible ? { key: "segment", label: customerTypeLabel(segment, true), tone: "gold" }
     : { key: "segment", label: "Lead", tone: "lead" };
   return [type, ...(keys ?? []).filter((key) => !(possible && key === "marked_buyer")).map(customerTag)];
 }

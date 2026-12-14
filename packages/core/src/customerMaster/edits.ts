@@ -29,6 +29,8 @@ export type CustomerEditForm = Readonly<{
   names: readonly Readonly<{ name: string; source: string; person: boolean }>[];
   phones: readonly Readonly<{ phone: string; kind: CustomerPhoneKind }>[];
   segment: "buyer" | "lead" | string | null;
+  /** Migration 0555: not a client but marked a buyer elsewhere. */
+  probable_buyer?: boolean;
   segment_correction: "buyer" | "lead" | null;
   billing_purchase: boolean;
   buyer_marks: readonly string[] | null;

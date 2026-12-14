@@ -199,6 +199,8 @@ export type CustomerReviewSide = Readonly<{
   client_code: string; name: string | null; other_names: readonly string[]; phones: readonly string[];
   franchise: string | null; segment: string | null; city: string | null; first_source: string | null; first_origin: string | null;
   first_seen_at: string | null; last_contacted_at: string | null; interaction_count: number | null; sheet_rows: number;
+  /** Migration 0555: not a client but marked a buyer elsewhere. */
+  probable_buyer?: boolean;
 }>;
 
 /** A pair waiting for a verdict: a flag ("possible") or a join made automatically ("joined", b is the record joined into a). */
