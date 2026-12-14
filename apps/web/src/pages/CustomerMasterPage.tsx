@@ -308,7 +308,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
           <span>Last contact</span><span>Next follow-up</span><span className="hidden text-right xl:block">Contacts</span>
         </li>
         {result?.rows.map((row) => {
-          const { stores, other } = splitTags(row.tags);
+          const { stores, other } = splitTags(row.tags, row.segment);
           const place = row.place ?? row.city;
           const where = [stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean);
           return (
