@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, Users, User } from "lucide-react";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
@@ -23,6 +23,7 @@ import {
 import { loadTaskPenaltySettings } from "@jewelos/data/tasks/delegation";
 import { fetchTaskPerformance, fetchTaskPerformanceOptions, fetchTaskPerformanceRecords } from "@jewelos/data/analytics/index";
 import { useAuth } from "@/auth/AuthContext";
+import { lazyPage } from "@/lib/lazyPage";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Panel } from "../components";
 import { usePerformanceRequest } from "./usePerformanceRequest";
@@ -37,7 +38,7 @@ import { QuickDelegationAccess } from "./QuickDelegationAccess";
 import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 
 // Quick delegation is a granted extra; it loads only for people who have it.
-const HomeDelegationSection = lazy(() => import("@/features/home/HomeDelegation").then((module) => ({ default: module.HomeDelegationSection })));
+const HomeDelegationSection = lazyPage("dashboard-quick-delegation", () => import("@/features/home/HomeDelegation").then((module) => ({ default: module.HomeDelegationSection })));
 
 const REALTIME_TOPICS = ["tasks", "fms"] as const;
 const time = (date: Date) => date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });

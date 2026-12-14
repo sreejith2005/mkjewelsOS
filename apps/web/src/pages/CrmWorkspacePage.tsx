@@ -1,19 +1,20 @@
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { crmLegacyWalkinRedirect, hasPermission, parseCrmWorkspacePath, type CrmWorkspaceRoute } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { CrmNavigation } from "@/features/crm/CrmNavigation";
 
 // Each section loads when it is opened, so the Dashboard does not carry the
 // walk-in form engine or the Client database.
-const CustomerMasterPage = lazy(() => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterPage })));
-const CrmDashboardView = lazy(() => import("@/features/crm/CrmDashboardView").then((module) => ({ default: module.CrmDashboardView })));
-const CrmPurchaseShiftedView = lazy(() => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
-const CrmNotBoughtView = lazy(() => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
-const CrmReferralsView = lazy(() => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
-const CrmGiftsView = lazy(() => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
+const CustomerMasterPage = lazyPage("crm-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterPage })));
+const CrmDashboardView = lazyPage("crm-dashboard", () => import("@/features/crm/CrmDashboardView").then((module) => ({ default: module.CrmDashboardView })));
+const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
+const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
+const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
+const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
 // CRM V2 (owner, 2026-12-10): its own screens over the same customer master.
-const CrmV2Workspace = lazy(() => import("@/features/crmV2/CrmV2Workspace").then((module) => ({ default: module.CrmV2Workspace })));
+const CrmV2Workspace = lazyPage("crm-v2", () => import("@/features/crmV2/CrmV2Workspace").then((module) => ({ default: module.CrmV2Workspace })));
 
 const SECTION_PERMISSION = { referrals: "crm.referrals", gifts: "crm.gift_entries", v2: "crm.version_two" } as const;
 

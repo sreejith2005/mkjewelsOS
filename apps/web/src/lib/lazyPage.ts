@@ -7,11 +7,12 @@ const STALE_CHUNK_PATTERNS = [
   "importing a module script failed",
   "loading chunk",
   "chunkloaderror",
+  "unable to preload css for",
 ] as const;
 
 const guardKey = (page: string) => `${RELOAD_GUARD_PREFIX}${page}`;
 
-function isStaleLazyPageChunk(error: unknown): boolean {
+export function isStaleLazyPageChunk(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
   return STALE_CHUNK_PATTERNS.some((pattern) => normalized.includes(pattern));
@@ -20,8 +21,13 @@ function isStaleLazyPageChunk(error: unknown): boolean {
 export function recoverFromStaleLazyPageChunk(page: string, error: unknown, reload: () => void): boolean {
   if (typeof window === "undefined" || !isStaleLazyPageChunk(error)) return false;
   const key = guardKey(page);
-  if (window.sessionStorage.getItem(key) === "attempted") return false;
-  window.sessionStorage.setItem(key, "attempted");
+  try {
+    if (window.sessionStorage.getItem(key) === "attempted") return false;
+    window.sessionStorage.setItem(key, "attempted");
+  } catch {
+    // A blocked storage API cannot protect against a reload loop.
+    return false;
+  }
   reload();
   return true;
 }
@@ -42,10 +48,17 @@ export function lazyPage<T extends ComponentType<any>>(page: string, loader: () 
   const component = lazy(async () => {
     try {
       const module = await load();
-      if (typeof window !== "undefined") window.sessionStorage.removeItem(guardKey(page));
+      try {
+        window.sessionStorage.removeItem(guardKey(page));
+      } catch {
+        // Loading succeeded even when browser storage is unavailable.
+      }
       return module;
     } catch (error) {
-      recoverFromStaleLazyPageChunk(page, error, () => window.location.reload());
+      if (recoverFromStaleLazyPageChunk(page, error, () => window.location.reload())) {
+        // Keep Suspense loading while the replacement document takes over.
+        return new Promise<{ default: T }>(() => {});
+      }
       throw error;
     }
   }) as PreloadablePage<T>;
