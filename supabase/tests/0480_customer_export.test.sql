@@ -50,7 +50,7 @@ create function pg_temp.codes(p_id uuid) returns text language sql as $$
 create function pg_temp.run(p_request text) returns uuid language plpgsql as $$
 declare v_id uuid; v jsonb;
 begin
-  v_id := (public.customer_export_start(p_request::jsonb) ->> 'id')::uuid;
+  v_id := (public.customer_export_start(p_request::jsonb || '{"reason": "Test export 0480"}') ->> 'id')::uuid;
   loop v := public.customer_export_prepare(v_id); exit when (v ->> 'done')::boolean; end loop;
   return v_id;
 end $$;
@@ -68,7 +68,7 @@ select throws_ok($$select public.customer_export_start('{"columns": ["name", "na
 select throws_ok($$select public.customer_export_start('{"columns": ["name"], "file_type": "pdf"}')$$, '22023', null, 'only the four file types');
 
 -- The table's own filter: Mumbai, in the table's sort.
-create temp table s as select public.customer_export_start('{"table": {"franchise": "all", "filter": {"match": "all", "items": [{"field": "city", "op": "contains", "value": "mumbai"}]},
+create temp table s as select public.customer_export_start('{"reason": "Test export 0480", "table": {"franchise": "all", "filter": {"match": "all", "items": [{"field": "city", "op": "contains", "value": "mumbai"}]},
   "sort": [{"field": "last_contacted_at", "dir": "desc"}]}, "columns": ["name", "phone", "city"], "file_type": "xlsx", "name": "Mumbai list"}') as r;
 select is((select (r ->> 'total')::integer from s), 3, 'the count follows the filter and leaves set-aside customers out');
 select is((select r -> 'columns' -> 2 ->> 'label' from s), 'City', 'the chosen columns come back with their labels, in order');
@@ -106,7 +106,7 @@ insert into customer.households (id, tenant_id) values ('00000000-0000-0000-0000
 insert into customer.clients (tenant_id, household_id, primary_name, franchise_group_id)
 select (select id from fx where label = 'tenant'), '00000000-0000-0000-0000-000000000480', 'Zzq Bulk ' || g, (select id from fx where label = 'mumbai')
   from generate_series(1, 20050) g;
-create temp table big as select (public.customer_export_start('{"table": {"franchise": "all"}, "columns": ["name"], "file_type": "csv"}') ->> 'id')::uuid as id;
+create temp table big as select (public.customer_export_start('{"reason": "Test export 0480", "table": {"franchise": "all"}, "columns": ["name"], "file_type": "csv"}') ->> 'id')::uuid as id;
 select is((select public.customer_export_prepare(id) from big), jsonb_build_object('prepared', 20000, 'total', 20054, 'done', false), 'the first step saves 20,000');
 select is((select public.customer_export_prepare(id) ->> 'done' from big), 'true', 'the second step finishes');
 select is((select count(distinct client_id)::integer from customer.export_members where export_id = (select id from big)), 20054, 'everyone once');

@@ -306,6 +306,8 @@ export type CustomerExportHistoryItem = Readonly<{
 /** Starts an export of the table as it stands. The server checks the permission, every column and the filter again. */
 export async function startCustomerExport(input: Readonly<{
   state: CustomerTableState; pick: CustomerExportPick; columns: readonly string[]; settings: CustomerExportSettings; name: string;
+  /** Why the export is needed, 5-300 characters (migration 0558). */
+  reason: string;
 }>): Promise<CustomerExportStart> {
   const { columns: _columns, limit: _limit, offset: _offset, ...table } = customerTableRequest(input.state, 0);
   const request = {
@@ -320,6 +322,7 @@ export async function startCustomerExport(input: Readonly<{
     file_type: input.settings.fileType,
     purpose: input.settings.purpose,
     name: input.name,
+    reason: input.reason,
     options: { phone_style: input.settings.phoneStyle, every_number: input.settings.everyNumber },
   };
   const { data, error } = await db().rpc("customer_export_start", { p_request: request as unknown as Json });

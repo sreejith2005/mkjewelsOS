@@ -69,6 +69,8 @@ it("exports the ticked rows as a WhatsApp list", async () => {
   fireEvent.click(screen.getByRole("button", { name: /WhatsApp list/ }));
   expect(screen.getByRole("checkbox", { name: /Only customers with a phone number \(always/ })).toHaveProperty("disabled", true);
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Mumbai list" } });
+  expect((screen.getByRole("button", { name: "Export 1 customers" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText(/Why is this export needed/), { target: { value: "Diwali calling list" } });
   fireEvent.click(screen.getByRole("button", { name: "Export 1 customers" }));
   expect(await screen.findByText(/Downloaded mumbai-list-\d{4}-\d{2}-\d{2}\.csv: 1 customers, 1 rows\./)).toBeTruthy();
   expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({
@@ -92,9 +94,11 @@ it("ticks every match with unticked exceptions and exports chosen columns as CSV
   fireEvent.click(screen.getByRole("button", { name: /^CSV/ }));
   fireEvent.click(screen.getByRole("radio", { name: /Choose columns/ }));
   fireEvent.click(screen.getByRole("button", { name: "Remove City" }));
+  expect((screen.getByRole("button", { name: "Export 119 customers" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText(/Why is this export needed/), { target: { value: "Diwali calling list" } });
   fireEvent.click(screen.getByRole("button", { name: "Export 119 customers" }));
   await waitFor(() => expect(mocks.finish).toHaveBeenCalled());
-  expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ pick: { exceptCodes: ["MKC-100002"] }, columns: ["name", "phone"] }));
+  expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ pick: { exceptCodes: ["MKC-100002"] }, columns: ["name", "phone"], reason: "Diwali calling list" }));
   const text = await readBlob(downloaded[0]!.blob);
   expect(text).toContain("Customer code,Name,Phone");
   expect(text).toContain("MKC-100001,Asha Shah,+91 98200 54001");

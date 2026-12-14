@@ -50,10 +50,10 @@ select is(pg_temp.list('{"data_problems": ["staff"]}'), 1, 'the Data problems fi
 select is((public.customer_table('{"q": "vexa probtest", "columns": ["name"]}') ->> 'total')::int, 9, 'the table search finds them too');
 select is((public.customer_table('{"data": [{"q": "vexburg"}], "columns": ["name"]}') ->> 'total')::int, 2, '... and with "Search all data"');
 select is((public.customer_table('{"q": "vexa probtest", "include_data_problems": true, "columns": ["name"]}') ->> 'total')::int, 9, '... and includes them when asked');
-select is((public.customer_export_start('{"columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest"}}') ->> 'total')::int, 9, 'an export of a search exports what the search shows');
-select is((public.customer_export_start(jsonb_build_object('columns', jsonb_build_array('name'), 'file_type', 'csv',
+select is((public.customer_export_start('{"reason": "Test export 0544", "columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest"}}') ->> 'total')::int, 9, 'an export of a search exports what the search shows');
+select is((public.customer_export_start(jsonb_build_object('reason', 'Test export 0544', 'columns', jsonb_build_array('name'), 'file_type', 'csv',
   'table', jsonb_build_object('codes', jsonb_build_array(pg_temp.code('clean'), pg_temp.code('staff'))))) ->> 'total')::int, 1, '... and so does an export of ticked rows');
-select is((public.customer_export_start('{"columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest", "include_data_problems": true}}') ->> 'total')::int, 9, '... unless included');
+select is((public.customer_export_start('{"reason": "Test export 0544", "columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest", "include_data_problems": true}}') ->> 'total')::int, 9, '... unless included');
 select is(public.customer_search_data_counts('[{"q": "vexburg"}]') ->> 'total', '2', '"Search all data" counts leave them out');
 select is((public.customer_search_data_counts('[{"q": "vexburg"}]', null, true) ->> 'total')::int, 9, '... and count them when included');
 

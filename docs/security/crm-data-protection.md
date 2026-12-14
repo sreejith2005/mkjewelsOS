@@ -1,8 +1,9 @@
 # CRM customer data protection
 
-Status: **step A (this document) and step B (migration 0557, server-side
-masking, reveal and lookup limits) are written; neither is live until the
-owner applies them.** The rest of the plan is not built yet. It records what the effective database and the app allow **today**,
+Status: steps A (this document), B (migration 0557: masking, reveal, lookup
+limits) and C (migration 0558: limits, security events, export reason) are
+built; each is live once its migration is applied. Steps D (settings screens)
+and E (watermark, Android screen protection) are not built yet. It records what the effective database and the app allow **today**,
 what is wrong, and the order of the fixes. Each later step is its own pull
 request and its own owner-approved production release.
 
@@ -258,3 +259,26 @@ select p.oid::regprocedure from pg_proc p
   can still write a number down; the log and the daily limit are the control.
   Exports, budgets on searches and profile opens, the security event store
   and the settings screens are steps C and D.
+
+## Appendix C. Step C as built (migration 0558)
+
+- **Limits** per person and tenant (`customer.security_limits`, defaults 30
+  searches a minute, 100 customer pages an hour, 50 reveals a day). Holders of
+  `customers.export` are not limited. Counted in `customer.access_counts`
+  (one row per person, kind and minute or hour; rows older than a day are
+  removed as new ones start).
+- **Security events** (`customer.security_events`): refusals (`refused`,
+  `rate_limited`) of every masked customer function and export starts with
+  the reason. They hold the function, code and message only: never a number,
+  an address or the searched text.
+- **Keeping a refusal:** Postgres undoes everything in a failed request, so for
+  the web app (`x-client-info: supabase-js-web/...`) the wrapper returns the
+  refusal as a 200 answer marked `jewelos_refused`; `databaseFetch` turns it
+  back into a 403 or 429 error. Edge Functions and SQL callers still get the
+  raised error, and their refusals are not kept.
+- **Exports** need a reason (5-300 characters), kept on `customer.exports`
+  and in the events; the file's About sheet names the exporter and the reason.
+  CSV cells were already protected against formulas and Excel cells are text.
+- **Not done:** files are still built in the browser from the masked, audited
+  rows (a server-built file with a proxy download is a later step); no
+  step-up sign-in for exports; budgets on rows per page.
