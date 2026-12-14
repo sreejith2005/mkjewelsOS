@@ -83,16 +83,37 @@ const CRM_V2_CLIENT_CODE = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
 
 /** CRM V2's own Client database (owner 2026-12-14: its own section, like the main Client database). */
 export const CRM_V2_CLIENTS_PATH = `${CRM_V2_PATH}/clients`;
+/** CRM V2's walk-in tabs (owner 2026-12-14: walk-ins live in CRM V2, no longer in CRM). */
+export const CRM_V2_AVAILABILITY_PATH = `${CRM_V2_PATH}/availability`;
+export const CRM_V2_FORM_SETUP_PATH = `${CRM_V2_PATH}/form-setup`;
+/** CRM's lists, also inside CRM V2 (the same CRM V2 data). */
+export const CRM_V2_PURCHASE_SHIFTED_PATH = `${CRM_V2_PATH}/purchase-shifted`;
+export const CRM_V2_NOT_BOUGHT_PATH = `${CRM_V2_PATH}/not-bought`;
+export const CRM_V2_REFERRALS_PATH = `${CRM_V2_PATH}/referrals`;
+export const CRM_V2_GIFTS_PATH = `${CRM_V2_PATH}/offer-gifts`;
+
+/** Purchase shifted inside CRM V2, for one destination store. */
+export function crmV2PurchaseShiftedPath(branchId?: string | null): string {
+  return branchId ? `${CRM_V2_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_V2_PURCHASE_SHIFTED_PATH;
+}
 
 /** A customer's Client 360 in CRM V2. */
 export function crmV2ClientPath(clientCode: string): string {
   return `${CRM_V2_CLIENTS_PATH}/${encodeURIComponent(clientCode)}`;
 }
 
-/** CRM V2's walk-in page, with the number or name already typed (from a Client 360's "Add walk-in"). */
-export function crmV2WalkinPath(query?: string | null): string {
+/**
+ * CRM V2's walk-in page with the number or name already typed (a Client 360's "Add walk-in"), and for a
+ * Purchase shifted visit the store and the earlier visit it continues.
+ */
+export function crmV2WalkinPath(query?: string | null, extra: Readonly<{ branch?: string | null; origin?: string | null }> = {}): string {
+  const params = new URLSearchParams();
   const q = (query ?? "").trim();
-  return q ? `${CRM_V2_PATH}?q=${encodeURIComponent(q)}` : CRM_V2_PATH;
+  if (q) params.set("q", q);
+  if (extra.branch) params.set("branch", extra.branch);
+  if (extra.origin) params.set("origin", extra.origin);
+  const text = params.toString().replace(/\+/g, "%20");
+  return text ? `${CRM_V2_PATH}?${text}` : CRM_V2_PATH;
 }
 
 /** A walk-in's visit form inside CRM V2. */
@@ -151,18 +172,22 @@ export function crmPurchaseShiftedPath(branchId?: string | null): string {
   return branchId ? `${CRM_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_PURCHASE_SHIFTED_PATH;
 }
 
-export type CrmWorkspaceSection = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database" | "v2";
+export type CrmWorkspaceSection = "dashboard" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database" | "v2";
 
 export type CrmWorkspaceRoute =
   | Readonly<{ section: "dashboard" }>
-  | Readonly<{ section: "walkin"; view: "register" | "queue" | "availability" }>
-  | Readonly<{ section: "walkin"; view: "visit"; queueId: string }>
   | Readonly<{ section: "purchase_shifted"; branchId: string | null }>
   | Readonly<{ section: "not_bought" }>
   | Readonly<{ section: "referrals" }>
   | Readonly<{ section: "gifts" }>
   | Readonly<{ section: "database" }>
   | Readonly<{ section: "v2"; view: "home" }>
+  | Readonly<{ section: "v2"; view: "availability" }>
+  | Readonly<{ section: "v2"; view: "form_setup" }>
+  | Readonly<{ section: "v2"; view: "purchase_shifted"; branchId: string | null }>
+  | Readonly<{ section: "v2"; view: "not_bought" }>
+  | Readonly<{ section: "v2"; view: "referrals" }>
+  | Readonly<{ section: "v2"; view: "gifts" }>
   | Readonly<{ section: "v2"; view: "clients" }>
   | Readonly<{ section: "v2"; view: "visit"; queueId: string }>
   | Readonly<{ section: "v2"; view: "client"; clientCode: string }>;
@@ -181,11 +206,11 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
   const [part, sub, id] = trimmed.slice(CRM_HOME_PATH.length + 1).split("/");
   let decoded = "";
   try { decoded = decodeURIComponent(id ?? sub ?? ""); } catch { decoded = ""; }
+  // Walk-ins moved to CRM V2 (2026-12-14); these older addresses (notifications, bookmarks) open there.
   if (part === "walk-in") {
-    if (sub === "queue") return { section: "walkin", view: "queue" };
-    if (sub === "availability") return { section: "walkin", view: "availability" };
-    if (sub === "visit" && UUID.test(decoded)) return { section: "walkin", view: "visit", queueId: decoded.toLowerCase() };
-    return { section: "walkin", view: "register" };
+    if (sub === "availability") return { section: "v2", view: "availability" };
+    if (sub === "visit" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
+    return { section: "v2", view: "home" };
   }
   if (part === "purchase-shifted") return { section: "purchase_shifted", branchId: sub && UUID.test(decoded) ? decoded.toLowerCase() : null };
   if (part === "not-bought") return { section: "not_bought" };
@@ -196,7 +221,27 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
     if (sub === "clients" && id && CRM_V2_CLIENT_CODE.test(code)) return { section: "v2", view: "client", clientCode: code };
     if (sub === "clients") return { section: "v2", view: "clients" };
     if (sub === "walk-in" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
+    if (sub === "availability") return { section: "v2", view: "availability" };
+    if (sub === "form-setup") return { section: "v2", view: "form_setup" };
+    if (sub === "purchase-shifted") return { section: "v2", view: "purchase_shifted", branchId: id && UUID.test(decoded) ? decoded.toLowerCase() : null };
+    if (sub === "not-bought") return { section: "v2", view: "not_bought" };
+    if (sub === "referrals") return { section: "v2", view: "referrals" };
+    if (sub === "offer-gifts") return { section: "v2", view: "gifts" };
     return { section: "v2", view: "home" };
   }
   return { section: "dashboard" };
+}
+
+/**
+ * The CRM V2 address of an older CRM walk-in address (/crm/walk-in...), with what it carried: the
+ * register's phone becomes the typed number. Null for any other address.
+ */
+export function crmLegacyWalkinRedirect(path: string, search: string): string | null {
+  const trimmed = path.replace(/\/+$/, "");
+  if (trimmed !== CRM_WALKIN_PATH && !trimmed.startsWith(`${CRM_WALKIN_PATH}/`)) return null;
+  const route = parseCrmWorkspacePath(trimmed);
+  if (route?.section === "v2" && route.view === "visit") return crmV2WalkinVisitPath(route.queueId);
+  if (route?.section === "v2" && route.view === "availability") return CRM_V2_AVAILABILITY_PATH;
+  const params = new URLSearchParams(search);
+  return crmV2WalkinPath(params.get("phone") ?? params.get("q"), { branch: params.get("branch"), origin: params.get("origin") });
 }

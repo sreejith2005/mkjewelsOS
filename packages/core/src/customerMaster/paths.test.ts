@@ -40,11 +40,12 @@ describe("customer master links", () => {
     expect(parseCrmWorkspacePath("/crm")).toEqual({ section: "dashboard" });
     expect(parseCrmWorkspacePath("/crm/")).toEqual({ section: "dashboard" });
     expect(parseCrmWorkspacePath("/crm/unknown")).toEqual({ section: "dashboard" });
-    expect(parseCrmWorkspacePath("/crm/walk-in")).toEqual({ section: "walkin", view: "register" });
-    expect(parseCrmWorkspacePath("/crm/walk-in/queue")).toEqual({ section: "walkin", view: "queue" });
-    expect(parseCrmWorkspacePath("/crm/walk-in/availability")).toEqual({ section: "walkin", view: "availability" });
-    expect(parseCrmWorkspacePath(crmWalkinVisitPath(id.toUpperCase()))).toEqual({ section: "walkin", view: "visit", queueId: id });
-    expect(parseCrmWorkspacePath("/crm/walk-in/visit/not-an-id")).toEqual({ section: "walkin", view: "register" });
+    // Walk-ins live in CRM V2 since 2026-12-14: the older addresses open there.
+    expect(parseCrmWorkspacePath("/crm/walk-in")).toEqual({ section: "v2", view: "home" });
+    expect(parseCrmWorkspacePath("/crm/walk-in/queue")).toEqual({ section: "v2", view: "home" });
+    expect(parseCrmWorkspacePath("/crm/walk-in/availability")).toEqual({ section: "v2", view: "availability" });
+    expect(parseCrmWorkspacePath(crmWalkinVisitPath(id.toUpperCase()))).toEqual({ section: "v2", view: "visit", queueId: id });
+    expect(parseCrmWorkspacePath("/crm/walk-in/visit/not-an-id")).toEqual({ section: "v2", view: "home" });
     expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(id))).toEqual({ section: "purchase_shifted", branchId: id });
     expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(null))).toEqual({ section: "purchase_shifted", branchId: null });
     expect(parseCrmWorkspacePath("/crm/not-bought")).toEqual({ section: "not_bought" });
@@ -69,13 +70,31 @@ describe("CRM V2 paths", () => {
   });
 
   it("opens CRM V2's walk-in, a walk-in's visit form and its Client database (0556)", async () => {
-    const { CRM_V2_CLIENTS_PATH, crmV2WalkinPath, crmV2WalkinVisitPath, crmWalkinRegisterPath } = await import("./paths");
+    const { CRM_V2_CLIENTS_PATH, crmV2WalkinPath, crmV2WalkinVisitPath } = await import("./paths");
     const id = "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a";
     expect(parseCrmWorkspacePath(CRM_V2_CLIENTS_PATH)).toEqual({ section: "v2", view: "clients" });
     expect(parseCrmWorkspacePath(crmV2WalkinVisitPath(id.toUpperCase()))).toEqual({ section: "v2", view: "visit", queueId: id });
     expect(parseCrmWorkspacePath("/crm/v2/walk-in/not-an-id")).toEqual({ section: "v2", view: "home" });
     expect(crmV2WalkinPath(" 98200 12345 ")).toBe("/crm/v2?q=98200%2012345");
     expect(crmV2WalkinPath("")).toBe("/crm/v2");
+    expect(crmV2WalkinPath("9820012345", { branch: "b1", origin: "i1" })).toBe("/crm/v2?q=9820012345&branch=b1&origin=i1");
+  });
+
+  it("puts CRM's lists inside CRM V2 and moves older walk-in addresses there", async () => {
+    const { crmLegacyWalkinRedirect, crmV2PurchaseShiftedPath, crmWalkinRegisterPath } = await import("./paths");
+    const id = "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a";
+    expect(parseCrmWorkspacePath("/crm/v2/availability")).toEqual({ section: "v2", view: "availability" });
+    expect(parseCrmWorkspacePath("/crm/v2/form-setup")).toEqual({ section: "v2", view: "form_setup" });
+    expect(parseCrmWorkspacePath(crmV2PurchaseShiftedPath(id))).toEqual({ section: "v2", view: "purchase_shifted", branchId: id });
+    expect(parseCrmWorkspacePath("/crm/v2/purchase-shifted")).toEqual({ section: "v2", view: "purchase_shifted", branchId: null });
+    expect(parseCrmWorkspacePath("/crm/v2/not-bought")).toEqual({ section: "v2", view: "not_bought" });
+    expect(parseCrmWorkspacePath("/crm/v2/referrals")).toEqual({ section: "v2", view: "referrals" });
+    expect(parseCrmWorkspacePath("/crm/v2/offer-gifts")).toEqual({ section: "v2", view: "gifts" });
+    expect(crmLegacyWalkinRedirect(`/crm/walk-in/visit/${id}`, "")).toBe(`/crm/v2/walk-in/${id}`);
+    expect(crmLegacyWalkinRedirect("/crm/walk-in/availability", "")).toBe("/crm/v2/availability");
+    expect(crmLegacyWalkinRedirect("/crm/walk-in", "?phone=98200%2012345&name=Asha&branch=b1&origin=i1")).toBe("/crm/v2?q=98200%2012345&branch=b1&origin=i1");
+    expect(crmLegacyWalkinRedirect("/crm/walk-in/queue", "")).toBe("/crm/v2");
+    expect(crmLegacyWalkinRedirect("/crm/not-bought", "")).toBeNull();
     expect(crmWalkinRegisterPath({ phone: "98200 53101", name: "Asha Mehta" })).toBe("/crm/walk-in?phone=98200+53101&name=Asha+Mehta");
     expect(crmWalkinRegisterPath()).toBe("/crm/walk-in");
   });

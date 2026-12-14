@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { ArrowRightLeft, ClipboardList, Database, Gauge, Gift, UserPlus, UserX, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Database, Gauge, Gift, UserPlus, UserX, type LucideIcon } from "lucide-react";
 import {
-  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_WALKIN_PATH,
+  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_PURCHASE_SHIFTED_PATH,
   CUSTOMER_MASTER_PATH, hasPermission, type CrmWorkspaceSection, type PermissionKey,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -11,13 +11,12 @@ type Item = Readonly<{ id: CrmWorkspaceSection; label: string; href: string; Ico
 
 const ITEMS: readonly Item[] = [
   { id: "dashboard", label: "Dashboard", href: CRM_HOME_PATH, Icon: Gauge },
-  { id: "walkin", label: "Client walk-in", href: CRM_WALKIN_PATH, Icon: ClipboardList, permission: "crm.walkin" },
   { id: "purchase_shifted", label: "Purchase shifted", href: CRM_PURCHASE_SHIFTED_PATH, Icon: ArrowRightLeft },
   { id: "not_bought", label: "Not bought", href: CRM_NOT_BOUGHT_PATH, Icon: UserX },
   { id: "referrals", label: "Add referrals", href: CRM_ADD_REFERRALS_PATH, Icon: UserPlus, permission: "crm.referrals" },
   { id: "gifts", label: "Offer gift data", href: CRM_GIFTS_PATH, Icon: Gift, permission: "crm.gift_entries" },
   { id: "database", label: "Client database", href: CUSTOMER_MASTER_PATH, Icon: Database },
-  // CRM V2 is its own menu entry since 2026-12-14, with its own bar (CrmV2Layout).
+  // CRM V2 is its own menu entry since 2026-12-14, with its own bar; walk-ins moved there the same day.
 ];
 
 /** The sections a person may open; every RPC behind them checks again. */

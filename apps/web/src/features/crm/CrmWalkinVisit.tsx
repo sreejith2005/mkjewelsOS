@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import {
-  CRM_QUEUE_PATH, crmInteractionPath, crmCustomerPath, type FormTemplateDefinition,
+  CRM_V2_PATH, crmInteractionPath, crmCustomerPath, isCrmV2ClientCode, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { formCompletionProgress, resolveFormOptions } from "@jewelos/core";
 import { crmLinkedQuestions } from "@jewelos/core/crmForms";
@@ -12,12 +12,14 @@ import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/customers/format";
 import { BackButton, CrmPageHeader, EmptyState, Panel, Pill } from "@/features/customers/crmUi";
 import { FormRenderer } from "@/features/forms/FormRenderer";
-import { loadFormDynamicOptions } from "@/features/forms/api";
+import type { loadFormDynamicOptions } from "@/features/forms/api";
+import { CrmV2ClientContext } from "@/features/crmV2/CrmV2ClientContext";
 import {
-  loadCrmWalkinEntry, loadFormVersion, requestKey, saveCrmWalkinDraft, submitCrmWalkin,
+  loadCrmWalkinEntry, requestKey, saveCrmWalkinDraft, submitCrmWalkin,
   type CrmSubmitResult, type CrmWalkinEntryDetail,
 } from "./api";
-import { AppLink, ReadState, formatPhone, useServerRead } from "./CrmShared";
+import { AppLink, ReadState, formatPhone, useCrmWorkspace, useServerRead } from "./CrmShared";
+import { loadWalkinForm } from "./walkinFormCache";
 import { CrmClientContext } from "./CrmClientContext";
 
 type Answers = Record<string, unknown>;
@@ -32,16 +34,19 @@ const DRAFT_DELAY_MS = 1500;
  * filled, and submitted once. The server records the form, the client and the
  * visit in one transaction; a repeated submit returns the first result.
  */
-export function CrmWalkinVisit({ queueId, navigate, backPath = CRM_QUEUE_PATH }: {
+export function CrmWalkinVisit({ queueId, navigate, backPath = CRM_V2_PATH }: {
   queueId: string; navigate: (to: string) => void;
   /** Where "Walk-ins" goes back to: CRM's queue, or CRM V2's walk-in page. */
   backPath?: string;
 }) {
+  // The form is read alongside the entry, not after it: the workspace already names the bound form.
+  const boundTemplate = useCrmWorkspace().info?.walkin_form.published_template_id ?? null;
+  useEffect(() => { if (boundTemplate) loadWalkinForm(boundTemplate).catch(() => undefined); }, [boundTemplate]);
   const entryRead = useServerRead(() => loadCrmWalkinEntry(queueId), [queueId]);
   const entry = entryRead.data;
   const templateId = entry?.binding.published_template_id ?? null;
   const formRead = useServerRead(
-    () => templateId && entry?.status === "pending" ? Promise.all([loadFormVersion(templateId), loadFormDynamicOptions()]) : Promise.resolve(null),
+    () => templateId && entry?.status === "pending" ? loadWalkinForm(templateId) : Promise.resolve(null),
     [templateId, entry?.status],
   );
   const back = <BackButton label="Walk-ins" onClick={() => navigate(backPath)} />;
@@ -52,7 +57,7 @@ export function CrmWalkinVisit({ queueId, navigate, backPath = CRM_QUEUE_PATH }:
         {entry ? (
           entry.status === "completed" ? <Completed backPath={backPath} entry={entry} navigate={navigate} />
             : entry.status === "cancelled" ? <EmptyState title="This entry was cancelled">{entry.cancel_reason ?? ""}</EmptyState>
-            : !entry.binding.configured || !templateId ? <EmptyState title="No walk-in form yet">A Super Admin chooses the Forms Library form under Client walk-in → Form setup.</EmptyState>
+            : !entry.binding.configured || !templateId ? <EmptyState title="No walk-in form yet">A Super Admin chooses the Forms Library form under CRM V2 → Walk-in → Form setup.</EmptyState>
             : (
               <ReadState error={formRead.error} hasData={!!formRead.data} label="Loading the form" loading={formRead.loading} onRetry={formRead.reload}>
                 {formRead.data ? (
@@ -197,7 +202,12 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
           submitLabel="Complete visit" templateId={templateId}
         />
       </div>
-      {entry.is_existing_client && entry.client_code ? <div className="order-first lg:sticky lg:top-20 lg:order-none"><CrmClientContext clientCode={entry.client_code} /></div> : null}
+      {entry.is_existing_client && entry.client_code ? (
+        <div className="order-first lg:sticky lg:top-20 lg:order-none">
+          {/* A CRM V2 customer (MKV-) is read from CRM V2; the main database's page cannot see them. */}
+          {isCrmV2ClientCode(entry.client_code) ? <CrmV2ClientContext clientCode={entry.client_code} /> : <CrmClientContext clientCode={entry.client_code} />}
+        </div>
+      ) : null}
     </div>
   );
 }
