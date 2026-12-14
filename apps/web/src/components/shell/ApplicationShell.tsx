@@ -24,7 +24,19 @@ export type ShellNavItem = Readonly<{
   id: PageId;
   label: string;
   path: string;
+  /**
+   * A second menu entry inside one section (CRM V2 inside CRM, 2026-12-14) has its own key, description and
+   * selected state; without them an entry is keyed, described and selected by its section.
+   */
+  navKey?: string;
+  description?: string;
+  selected?: boolean;
 }>;
+
+/** Whether a menu entry is the one being shown. */
+export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolean {
+  return item.selected ?? item.id === currentPage;
+}
 
 export function ApplicationShell({
   badges,
@@ -86,7 +98,7 @@ export function ApplicationShell({
     navigate(nextPath);
   };
   const branchName = branch?.name ?? "Branch unavailable";
-  const current = nav.find((item) => item.id === currentPage);
+  const current = nav.find((item) => navItemSelected(item, currentPage));
   const group = navigationGroupLabel(currentPage);
 
   useEffect(() => prefetchPagesWhenIdle([NavigationDrawer.preload]), []);
@@ -172,7 +184,7 @@ export function ApplicationShell({
             currentPage={currentPage}
             navigate={navigate}
             onClose={() => setSwitcherOpen(false)}
-            sections={nav.filter((item) => item.id !== "notifications").map((item) => ({ ...item, description: descriptions.get(item.id) }))}
+            sections={nav.filter((item) => item.id !== "notifications").map((item) => ({ ...item, description: item.description ?? descriptions.get(item.id) }))}
           />
         </Suspense>
       ) : null}

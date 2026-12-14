@@ -30,6 +30,14 @@ export function CrmWorkspacePage({ path, search, navigate }: { path: string; sea
   const route: CrmWorkspaceRoute = useMemo(() => parseCrmWorkspacePath(path) ?? { section: "dashboard" }, [path]);
   const needed = route.section in SECTION_PERMISSION ? SECTION_PERMISSION[route.section as keyof typeof SECTION_PERMISSION] : null;
   const allowed = !needed || (!!auth?.access && hasPermission(auth.access, needed));
+  // CRM V2 is its own menu entry with its own bar (2026-12-14), not a page of CRM's.
+  if (route.section === "v2") {
+    return (
+      <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
+        {!allowed ? <EmptyState title="You cannot open CRM V2">Ask an admin if you need it.</EmptyState> : <CrmV2Workspace navigate={navigate} route={route} search={search} />}
+      </Suspense>
+    );
+  }
   return (
     <CrmNavigation current={route.section} navigate={navigate}>
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
@@ -50,8 +58,6 @@ function renderSection(route: CrmWorkspaceRoute, path: string, search: string, n
     case "referrals": return <CrmReferralsView navigate={navigate} />;
     case "gifts": return <CrmGiftsView navigate={navigate} />;
     case "dashboard": return <CrmDashboardView navigate={navigate} />;
-    case "v2": return route.view === "client"
-      ? <CrmV2Workspace clientCode={route.clientCode} navigate={navigate} view="client" />
-      : <CrmV2Workspace navigate={navigate} view="home" />;
+    case "v2": return <CrmV2Workspace navigate={navigate} route={route} search={search} />;
   }
 }

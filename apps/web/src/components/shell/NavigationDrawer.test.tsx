@@ -29,6 +29,20 @@ describe("NavigationDrawer", () => {
     expect(screen.getByRole("button", { name: /^Forms Library/ }).querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
 
+  it("shows CRM and CRM V2 as two entries of one section, with only the open one selected", async () => {
+    const onNavigate = vi.fn();
+    const crm: readonly ShellNavItem[] = [
+      { Icon: Home, id: "crm", label: "CRM", path: "/crm", selected: false },
+      { Icon: Home, id: "crm", label: "CRM V2", path: "/crm/v2", navKey: "crm_v2", description: "Walk-ins and CRM V2 clients", selected: true },
+    ];
+    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    const v2 = screen.getByRole("button", { name: /^CRM V2/ });
+    expect(v2.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: /^CRM$/ }).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(v2);
+    expect(onNavigate).toHaveBeenCalledWith("/crm/v2");
+  });
+
   it("navigates through the drawer and closes it", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

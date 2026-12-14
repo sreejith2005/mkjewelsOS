@@ -70,18 +70,21 @@ export type CustomerProfile = Readonly<{
 
 export const CUSTOMER_LIST_PAGE_SIZE = 50;
 
-export async function loadCustomerList(filters: CustomerListFilters, page: number): Promise<CustomerListPage> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_list", {
-    p_filters: customerListFilterPayload(filters), p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE,
-  }));
+/** Which customer store a Client database reads: the main database, or CRM V2's own (migration 0556). */
+export type CustomerStore = "main" | "v2";
+
+export async function loadCustomerList(filters: CustomerListFilters, page: number, store: CustomerStore = "main"): Promise<CustomerListPage> {
+  const args = { p_filters: customerListFilterPayload(filters), p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE };
+  const { data, error } = await retryInterruptedRead(() => store === "v2" ? db().rpc("crm_v2_customer_list", args) : db().rpc("customer_list", args));
   if (error) throw error;
   // The RPC returns one JSON document whose shape is fixed by migration 0408.
   return data as unknown as CustomerListPage;
 }
 
 /** Counts for the list's filters, for the chosen franchise ("" = own, "all", or an id; migration 0433). */
-export async function loadCustomerListFilters(franchise = ""): Promise<CustomerListFilterOptions> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_list_filters", { p_franchise: franchise || null }));
+export async function loadCustomerListFilters(franchise = "", store: CustomerStore = "main"): Promise<CustomerListFilterOptions> {
+  const args = { p_franchise: franchise || null };
+  const { data, error } = await retryInterruptedRead(() => store === "v2" ? db().rpc("crm_v2_customer_list_filters", args) : db().rpc("customer_list_filters", args));
   if (error) throw error;
   // Shape fixed by migration 0408.
   return data as unknown as CustomerListFilterOptions;

@@ -9,6 +9,8 @@ export type SwitcherSection = Readonly<{
   label: string;
   path: string;
   description?: string | undefined;
+  navKey?: string | undefined;
+  selected?: boolean | undefined;
 }>;
 
 export type SwitcherAction = Readonly<{
@@ -50,7 +52,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
   const entries = useMemo<readonly Entry[]>(() => {
     const sectionEntries = groupNavigation(sections).flatMap((group) => group.items
       .filter((item) => matchesNavigationQuery(query, item.label, item.description))
-      .map((item) => ({ key: `section-${item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: item.id === currentPage, run: () => navigate(item.path) })));
+      .map((item) => ({ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: item.selected ?? item.id === currentPage, run: () => navigate(item.path) })));
     const actionEntries = actions
       .filter((action) => matchesNavigationQuery(query, action.label, action.description))
       .map((action) => ({ key: `action-${action.id}`, group: "Actions", label: action.label, description: action.description, Icon: action.Icon, current: false, run: action.run }));

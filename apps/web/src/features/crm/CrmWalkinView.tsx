@@ -183,7 +183,10 @@ const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { 
 
 const STATUS_TONE = { pending: "warning", completed: "success", cancelled: "muted" } as const;
 
-function QueuePanel({ info, navigate, refresh }: { info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number }) {
+/** The day's walk-ins. CRM V2 opens an entry's visit form inside CRM V2 (visitPath). */
+export function QueuePanel({ info, navigate, refresh, visitPath = crmWalkinVisitPath }: {
+  info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number; visitPath?: (queueId: string) => string;
+}) {
   const auth = useOptionalAuth();
   const canManage = !!auth?.access && hasPermission(auth.access, "crm.manage_queue");
   const [scope, setScope] = useState<CrmQueueFilters["scope"]>(canManage ? "all" : "mine");
@@ -237,7 +240,7 @@ function QueuePanel({ info, navigate, refresh }: { info: CrmWorkspaceInfo; navig
                   </span>
                 </span>
                 <span className="flex flex-wrap gap-2">
-                  {entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(crmWalkinVisitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? (entry.has_draft ? "Continue" : "Open") : "View"}</Button> : null}
+                  {entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(visitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? (entry.has_draft ? "Continue" : "Open") : "View"}</Button> : null}
                   {read.data?.can_manage && entry.status === "pending" ? <Button className="min-h-9" onClick={() => setActing(entry)} variant="secondary">Manage</Button> : null}
                 </span>
               </li>

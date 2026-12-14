@@ -17,11 +17,12 @@ import {
   Loader2,
   Settings,
   Sparkles,
+  UserPlus,
   Users,
   Wrench,
 } from "lucide-react";
 import {
-  ALL_MENU_ITEMS, DEFAULT_SECTION_CONTROLS, validateSectionControls,
+  ALL_MENU_ITEMS, CRM_V2_PATH, DEFAULT_SECTION_CONTROLS, validateSectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -312,11 +313,18 @@ function AppShell() {
   // 2026-12-09, so it leaves the menu; /ask-kiara stays for chats and Kiara tools.
   const kiaraFloating = menu.some((item) => item.id === "ask_kiara");
   const inMenu = useCallback((id: PageId) => !(homeIncludesDashboard && id === "dashboard") && !(kiaraFloating && id === "ask_kiara"), [homeIncludesDashboard, kiaraFloating]);
-  const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).map((item) => ({
-    ...item,
-    Icon: PAGE_ICONS[item.id],
-    label: item.label,
-  })), [menu, inMenu]);
+  // CRM V2 is its own menu entry (owner 2026-12-14) inside the CRM section: same section switch and page,
+  // shown to people with CRM V2. The database checks CRM V2 on every read and write; this only shows the entry.
+  const crmV2InMenu = effectiveAccess !== null && hasPermission(effectiveAccess, "crm.version_two");
+  const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
+  const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
+    const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
+    if (item.id !== "crm" || !crmV2InMenu) return [entry];
+    return [
+      { ...entry, selected: !onCrmV2 },
+      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2 },
+    ];
+  }), [menu, inMenu, crmV2InMenu, onCrmV2]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its

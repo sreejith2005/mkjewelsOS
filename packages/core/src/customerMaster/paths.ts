@@ -81,9 +81,23 @@ export const CRM_GIFTS_PATH = `${CRM_HOME_PATH}/offer-gifts`;
 export const CRM_V2_PATH = `${CRM_HOME_PATH}/v2`;
 const CRM_V2_CLIENT_CODE = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
 
+/** CRM V2's own Client database (owner 2026-12-14: its own section, like the main Client database). */
+export const CRM_V2_CLIENTS_PATH = `${CRM_V2_PATH}/clients`;
+
 /** A customer's Client 360 in CRM V2. */
 export function crmV2ClientPath(clientCode: string): string {
-  return `${CRM_V2_PATH}/clients/${encodeURIComponent(clientCode)}`;
+  return `${CRM_V2_CLIENTS_PATH}/${encodeURIComponent(clientCode)}`;
+}
+
+/** CRM V2's walk-in page, with the number or name already typed (from a Client 360's "Add walk-in"). */
+export function crmV2WalkinPath(query?: string | null): string {
+  const q = (query ?? "").trim();
+  return q ? `${CRM_V2_PATH}?q=${encodeURIComponent(q)}` : CRM_V2_PATH;
+}
+
+/** A walk-in's visit form inside CRM V2. */
+export function crmV2WalkinVisitPath(queueId: string): string {
+  return `${CRM_V2_PATH}/walk-in/${encodeURIComponent(queueId)}`;
 }
 
 /**
@@ -149,6 +163,8 @@ export type CrmWorkspaceRoute =
   | Readonly<{ section: "gifts" }>
   | Readonly<{ section: "database" }>
   | Readonly<{ section: "v2"; view: "home" }>
+  | Readonly<{ section: "v2"; view: "clients" }>
+  | Readonly<{ section: "v2"; view: "visit"; queueId: string }>
   | Readonly<{ section: "v2"; view: "client"; clientCode: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -178,6 +194,8 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
   if (part === "v2") {
     const code = decoded.toUpperCase();
     if (sub === "clients" && id && CRM_V2_CLIENT_CODE.test(code)) return { section: "v2", view: "client", clientCode: code };
+    if (sub === "clients") return { section: "v2", view: "clients" };
+    if (sub === "walk-in" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
     return { section: "v2", view: "home" };
   }
   return { section: "dashboard" };

@@ -78,6 +78,10 @@ export type CustomerMasterFunctions = {
   customer_view_prefs: { Args: Record<string, never>; Returns: Json };
   customer_view_prefs_save: { Args: { p_prefs: Json }; Returns: Json };
   customer_sources_summary: { Args: { p_client_code: string }; Returns: Json };
+  // Migration 0556: CRM V2 as its own section.
+  crm_v2_customer_list: { Args: { p_filters: Json; p_limit?: number; p_offset?: number }; Returns: Json };
+  crm_v2_customer_list_filters: { Args: { p_franchise?: string | null }; Returns: Json };
+  crm_v2_walkin_lookup: { Args: { p_q: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };

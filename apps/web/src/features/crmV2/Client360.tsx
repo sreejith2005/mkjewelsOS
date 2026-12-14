@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarClock, CalendarPlus, ClipboardList, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
-import { CRM_V2_PATH, crmV2ClientPath, crmWalkinRegisterPath, hasPermission } from "@jewelos/core";
+import { CRM_V2_CLIENTS_PATH, crmV2ClientPath, crmV2WalkinPath, hasPermission } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -40,7 +40,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   useEffect(() => { if (merged) navigate(crmV2ClientPath(merged)); }, [merged, navigate]);
   useEffect(() => { setTab("overview"); }, [clientCode]);
 
-  const back = <BackButton label="CRM V2" onClick={() => navigate(CRM_V2_PATH)} />;
+  const back = <BackButton label="Client database" onClick={() => navigate(CRM_V2_CLIENTS_PATH)} />;
   if (read.error && !read.data) {
     const notFound = /not found/i.test(read.error);
     return <div>{back}{notFound
@@ -119,7 +119,7 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
       </dl>
       <div className="flex flex-col gap-2">
         {canWalkin ? (
-          <Button onClick={() => navigate(crmWalkinRegisterPath({ phone: primary ? primary.replace(/^91(?=\d{10}$)/, "") : null, name: client.name }))} type="button">
+          <Button onClick={() => navigate(crmV2WalkinPath(primary ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
           </Button>
         ) : null}

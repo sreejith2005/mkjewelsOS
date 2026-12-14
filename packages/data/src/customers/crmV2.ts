@@ -295,3 +295,29 @@ export async function loadCrmV2Clients(query: Readonly<{ search?: string | null;
   // Shape fixed by migration 0539.
   return (data ?? { total: 0, rows: [] }) as unknown as CrmV2ClientList;
 }
+
+/* ---------------------------------------------------------------------------
+ * CRM V2 as its own section (migration 0556).
+ * ------------------------------------------------------------------------- */
+
+/** One person the walk-in lookup offers: a CRM V2 customer, or someone in the main client database. */
+export type CrmV2LookupPerson = Readonly<{
+  store: "v2" | "main";
+  client_code: string;
+  name: string | null;
+  phone: string | null;
+  city: string | null;
+  type: "Client" | "Probable buyer" | "Lead";
+  last_contacted_at: string | null;
+  verify_status: string | null;
+  franchise: string | null;
+}>;
+export type CrmV2Lookup = Readonly<{ q: string; people: readonly CrmV2LookupPerson[]; phone?: string | null }>;
+
+/** At most three people for a number (from 6 digits), a name (from 2 letters) or an ID: CRM V2 first. */
+export async function lookupCrmV2Walkin(q: string): Promise<CrmV2Lookup> {
+  const { data, error } = await db().rpc("crm_v2_walkin_lookup", { p_q: q });
+  if (error) throw error;
+  // Shape fixed by migration 0556.
+  return data as unknown as CrmV2Lookup;
+}
