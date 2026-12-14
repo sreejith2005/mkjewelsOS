@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, ExternalLink, GitMerge, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Columns2, ExternalLink, GitMerge, Link2, List, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -12,8 +12,9 @@ import {
   askCustomerDupAi, decideCustomerRule, decideCustomerRuleItems, loadCustomerRuleItems, loadCustomerRuleMergeItems, loadCustomerRuleReview,
   mergeCustomerRulePairs, undoCustomerRuleBatch, unmergeCustomerRulePairs, type CustomerRuleAction,
 } from "./api";
-import { invalidateSharedListFilters } from "./crmSession";
-import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
+import { invalidateSharedListFilters, recallView, rememberView } from "./crmSession";
+import { Drawer, EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
+import { Comparison, ProfilePreview, profiles, type Item, type Preview } from "./reviewCompare";
 import { formatDateTime } from "./format";
 
 const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-IN");
@@ -217,6 +218,10 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
   const listRef = useRef<HTMLUListElement>(null);
   const [askAi, setAskAi] = useState(false);
   const [aiProgress, setAiProgress] = useState<string | null>(null);
+  // Compare one by one (as the other tabs) or a list to decide many at once; remembered for the visit.
+  const [layout, setLayoutState] = useState<"compare" | "list">(() => recallView<"compare" | "list">("rule-layout") ?? "compare");
+  const setLayout = (next: "compare" | "list") => { rememberView("rule-layout", next); setLayoutState(next); };
+  const [preview, setPreview] = useState<Preview | null>(null);
 
   const load = useCallback(async (offset: number, append: boolean) => {
     const mine = ++request.current;
@@ -241,6 +246,7 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
         const result = await decideCustomerRuleItems(ids.slice(i, i + 1000), action, batch);
         batch = result.batch; done += result.done;
       }
+      for (const item of items) if (ids.includes(item.id)) for (const side of [item.a, item.b]) if (side) profiles.delete(side.client_code);
       const left = items.filter((item) => !ids.includes(item.id));
       setItems(left); setTotal((value) => Math.max(0, value - done)); setSelected(new Set());
       setFocus((value) => Math.min(value, Math.max(0, left.length - 1)));
@@ -305,6 +311,27 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
         </div>
       ) : null}
 
+      <div aria-label="How to review" className="mb-3 ml-0 inline-flex rounded-lg border border-task-border p-0.5 sm:ml-2" role="tablist">
+        {([["compare", "Compare one by one", Columns2], ["list", "List, decide many", List]] as const).map(([key, label, Icon]) => (
+          <button aria-selected={layout === key} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold", layout === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setLayout(key)} role="tab" type="button">
+            <Icon aria-hidden className="h-4 w-4" />{label}
+          </button>
+        ))}
+      </div>
+
+      {layout === "compare" ? (
+        <>
+          {error ? <div className="mb-2"><ErrorPanel message={error} onRetry={() => void load(0, false)} /></div> : null}
+          {loading && !items.length ? <SkeletonRows label="Loading the cases" rows={6} /> : null}
+          {!loading && !items.length && !error ? <EmptyState title="Nothing left here.">{view === "open" && counts?.rejected ? "Rejected suggestions are waiting under the other tab." : "Every case of this rule is decided."}</EmptyState> : null}
+          {items.length ? (
+            <RuleCompare busy={busy} decisions={decisions} focus={Math.min(focus, items.length - 1)} info={info} items={items} loading={loading}
+              manual={manual} onAct={(id, action) => void act([id], action)} onFocus={setFocus} onMore={() => void load(items.length, true)} onPreview={setPreview} rule={rule} total={total} />
+          ) : null}
+          {preview ? <ProfilePreview code={preview.code} note={preview.note} onClose={() => setPreview(null)} onOpenClient={(code) => { setPreview(null); onOpenClient(code); }} /> : null}
+        </>
+      ) : (
+      <>
       <div className="sticky top-16 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-task-border bg-task-bg px-2 py-2">
         <label className="flex min-h-9 items-center gap-2 px-1 text-sm text-task-text">
           <input aria-label="Tick every case on this page" checked={allOnPage} className="h-5 w-5" disabled={!items.length} onChange={(event) => setSelected(event.target.checked ? new Set(items.map((item) => item.id)) : new Set())} type="checkbox" />
@@ -379,7 +406,145 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
           <span className="text-xs text-task-text-muted">{count(items.length)} of {count(total)} shown</span>
         </div>
       ) : null}
+      </>
+      )}
       {busy ? <Notice tone="neutral">Saving…</Notice> : null}
+    </div>
+  );
+}
+
+/** A case of a rule as an item of the shared comparison (same layout as the other tabs). */
+function ruleItem(item: CustomerRuleReviewItem): Item {
+  const side = (s: CustomerRuleReviewSide) => ({
+    client_code: s.client_code, name: s.name, other_names: s.other_names, phones: s.phones, franchise: s.franchise ?? null, segment: s.segment,
+    city: s.city, first_source: s.first_source, first_origin: s.first_origin ?? null, first_seen_at: s.first_seen_at,
+    last_contacted_at: s.last_contacted_at ?? null, interaction_count: s.interaction_count, sheet_rows: s.sheet_rows ?? 0,
+  });
+  return { id: item.id, tab: item.kind, group: "queue", note: null, a: side(item.a), b: item.b ? side(item.b) : null,
+    otherName: item.other_name, otherNameRows: null, linking: null };
+}
+
+/** Whether the case list is shown beside the comparison on a wide screen; kept for the visit only. */
+let ruleQueueShown = true;
+
+/**
+ * One case at a time, laid out like "Same name, different numbers" and "One number, different names": the cases
+ * on the left, the decision on top, why the case is here, then both records side by side field by field.
+ */
+function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisions, busy, loading, onAct, onMore, onPreview }: {
+  rule: CustomerReviewRule; info: (typeof CUSTOMER_REVIEW_RULE_INFO)[CustomerReviewRule]; items: readonly CustomerRuleReviewItem[]; total: number;
+  focus: number; onFocus: (index: number) => void; manual: boolean; decisions: readonly CustomerReviewDecision[]; busy: boolean; loading: boolean;
+  onAct: (id: string, action: CustomerRuleAction) => void; onMore: () => void; onPreview: (preview: Preview) => void;
+}) {
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [showQueue, setShowQueueState] = useState(ruleQueueShown);
+  const setShowQueue = (next: boolean) => { ruleQueueShown = next; setShowQueueState(next); };
+  const item = items[focus];
+  if (!item) return null;
+  const step = (by: number) => { const next = focus + by; if (next >= 0 && next < items.length) onFocus(next); else if (next >= items.length && items.length < total) onMore(); };
+  const relation = reviewRelationLabel(item.evidence?.relation);
+  const facts = item.kind === "same_name" ? sameNameEvidenceFacts(item.evidence) : [];
+  const list = (
+    <nav aria-label={`Cases of ${rule}`}>
+      <ul>
+        {items.map((entry, index) => (
+          <li key={entry.id}>
+            <button aria-current={index === focus ? "true" : undefined} className={cn("block w-full border-b border-l-[3px] border-b-task-border/60 px-4 py-2.5 text-left", index === focus ? "border-l-gold bg-gold/10" : "border-l-transparent hover:bg-task-muted")}
+              onClick={() => { setQueueOpen(false); onFocus(index); }} type="button">
+              <span className="block truncate text-[13px] font-semibold text-task-text">{entry.a.name ?? "Unnamed"} · {entry.b ? entry.b.name ?? "Unnamed" : entry.other_name ?? "Unnamed"}</span>
+              <span className="block truncate text-xs tabular-nums text-task-text-muted">{entry.a.client_code}{entry.b ? ` · ${entry.b.client_code}` : " · other name"}{entry.ai ? " · AI suggested" : ""}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {items.length < total ? <Button className="m-2 min-h-9" disabled={loading} onClick={onMore} variant="secondary">{loading ? "Loading…" : "Show more"}</Button> : null}
+    </nav>
+  );
+  const choices: { action: CustomerRuleAction; label: string; means: string; primary: boolean }[] = manual
+    ? decisions.map((decision, index) => ({ action: decision, label: CUSTOMER_REVIEW_DECISION_LABELS[decision], means: "Recorded as your decision; the case closes.", primary: index === 0 }))
+    : [
+        { action: "approve", label: `Approve: ${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}`, means: `Recorded as "${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}"; the case closes.`, primary: true },
+        { action: "reject", label: "Reject", means: "Moves to \"Rejected, decide yourself\".", primary: false },
+      ];
+  if (manual && item.ai && item.ai.suggestion !== "unsure") choices.push({ action: "accept_ai", label: `Accept AI: ${CUSTOMER_REVIEW_DECISION_LABELS[item.ai.suggestion]}`, means: "Records the AI's suggestion as the decision.", primary: false });
+  const columnShown = showQueue;
+
+  return (
+    <div onKeyDown={(event) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      const key = event.key.toLowerCase();
+      if (key === "j") { event.preventDefault(); step(1); }
+      else if (key === "k") { event.preventDefault(); step(-1); }
+      else if (!busy && !manual && key === "a") { event.preventDefault(); onAct(item.id, "approve"); }
+      else if (!busy && !manual && key === "r") { event.preventDefault(); onAct(item.id, "reject"); }
+      else if (!busy && manual && /^[1-4]$/.test(key) && decisions[Number(key) - 1]) { event.preventDefault(); onAct(item.id, decisions[Number(key) - 1]!); }
+    }} tabIndex={-1}>
+      <div className="-mx-4 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-y border-task-border px-4 py-1.5 sm:-mx-6 sm:px-6">
+        <Button className="min-h-9 px-3 text-[13px] lg:hidden" onClick={() => setQueueOpen(true)} variant="secondary"><ListChecks aria-hidden className="h-4 w-4" />Cases</Button>
+        <Button aria-pressed={showQueue} className="hidden min-h-9 px-3 text-[13px] lg:inline-flex" onClick={() => setShowQueue(!showQueue)} variant="ghost">
+          {showQueue ? <PanelLeftClose aria-hidden className="h-4 w-4" /> : <PanelLeftOpen aria-hidden className="h-4 w-4" />}{showQueue ? "Hide cases" : "Show cases"}
+        </Button>
+        <div className="flex items-center gap-0.5">
+          <Button aria-label="Previous case" className="min-h-9 px-2" disabled={focus <= 0 || busy} onClick={() => step(-1)} variant="ghost"><ChevronLeft aria-hidden className="h-4 w-4" /></Button>
+          <span aria-live="polite" className="min-w-16 text-center text-sm font-semibold tabular-nums text-task-text">{(focus + 1).toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}</span>
+          <Button aria-label="Next case" className="min-h-9 px-2" disabled={(focus >= items.length - 1 && items.length >= total) || busy} onClick={() => step(1)} variant="ghost"><ChevronRight aria-hidden className="h-4 w-4" /></Button>
+        </div>
+        <span className="flex-1" />
+        <span className="hidden text-xs text-task-text-muted sm:inline">Keys: J/K move · {manual ? "1–4 decide" : "A approve · R reject"}</span>
+      </div>
+
+      <div className={cn("grid items-start", columnShown && "lg:grid-cols-[19rem_minmax(0,1fr)]")}>
+        <aside aria-label="Cases" className={cn("-ml-4 hidden h-[calc(100dvh-4rem)] overflow-y-auto border-r border-task-border sm:-ml-6 lg:sticky lg:top-16", columnShown && "lg:block")}>{list}</aside>
+        <article aria-label={`${item.a.client_code} and ${item.b?.client_code ?? item.other_name ?? ""}`} className={cn("min-w-0", columnShown && "lg:pl-6")}>
+          <section aria-label="Decision" className={cn(
+            "fixed bottom-[calc(4.5rem_+_env(safe-area-inset-bottom))] left-0 right-[5.25rem] z-30 rounded-tr-xl border-r border-t border-task-border bg-task-bg py-2 pl-4 pr-2 shadow-card",
+            "md:sticky md:inset-x-auto md:bottom-auto md:right-auto md:top-16 md:z-20 md:flex md:min-h-[4.5rem] md:items-center md:gap-4 md:rounded-none md:border-b md:border-r-0 md:border-t-0 md:px-0 md:py-2 md:shadow-none",
+          )}>
+            <div className="hidden min-w-0 md:block">
+              <h3 className="text-base font-semibold text-task-text">Your decision</h3>
+              <p className="text-xs text-task-text-muted" role={busy ? "status" : undefined}>{busy ? "Saving…" : "Nothing is merged or separated; undo under Recent decisions."}</p>
+            </div>
+            <span className="hidden flex-1 md:block" />
+            <div className="flex flex-wrap items-start gap-2 md:gap-3">
+              {choices.map((choice) => (
+                <div className="min-w-0 flex-1 md:w-48 md:flex-none" key={choice.action}>
+                  <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onAct(item.id, choice.action)} variant={choice.primary ? "primary" : "secondary"}>{choice.label}</Button>
+                  <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
+                </div>
+              ))}
+              <Button aria-label="Skip for now" className="min-h-11 px-2 text-[13px] md:min-h-10 md:px-3" disabled={busy || (focus >= items.length - 1 && items.length >= total)} onClick={() => step(1)} variant="ghost">
+                <span className="hidden md:inline">Skip for now</span><span className="md:hidden">Skip</span><ChevronRight aria-hidden className="h-4 w-4" />
+              </Button>
+            </div>
+          </section>
+
+          <section aria-label="Evidence" className="flex items-start gap-3 border-b border-task-border py-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Link2 aria-hidden className="h-4 w-4" /></span>
+            <div className="min-w-0">
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-task-text">
+                Why these two are here <span className="rounded bg-task-muted px-1.5 text-xs font-bold">{rule}</span> {info.title} <ProposalPill proposal={info.proposal} />
+              </h3>
+              <ul className="mt-0.5 space-y-0.5 text-sm text-task-text">
+                <li>{info.catches}</li>
+                {item.kind === "shared_phone" ? <li>"{item.other_name ?? "Unnamed"}" is written with {item.a.client_code}'s number{relation ? `; how the names differ: ${relation}` : ""}{item.other_name_source ? `; second name from ${item.other_name_source}` : ""}.</li> : null}
+                {facts.length ? (
+                  <li className="flex flex-wrap gap-1">{facts.map((fact) => (
+                    <span className={cn("rounded px-1.5 text-[11px] font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>
+                  ))}</li>
+                ) : null}
+                {item.ai ? (
+                  <li className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded bg-gold/10 px-1.5 font-semibold"><Sparkles aria-hidden className="h-3 w-3" />AI: {item.ai.suggestion === "unsure" ? "Not sure" : CUSTOMER_REVIEW_DECISION_LABELS[item.ai.suggestion]}{item.ai.confidence === "low" ? " (low confidence)" : ""}</span>
+                    {item.ai.reason ? <span className="text-task-text-muted">{item.ai.reason}</span> : null}
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          </section>
+          <Comparison item={ruleItem(item)} key={item.id} onPreview={onPreview} />
+        </article>
+      </div>
+      {queueOpen ? <Drawer onClose={() => setQueueOpen(false)} title={`Cases of ${rule}`}>{list}</Drawer> : null}
     </div>
   );
 }

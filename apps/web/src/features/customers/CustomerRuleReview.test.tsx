@@ -5,10 +5,10 @@ import type { CustomerRuleReviewItem, CustomerRuleReviewOverview, CustomerRuleRe
 
 const mocks = vi.hoisted(() => ({
   overview: vi.fn(), items: vi.fn(), decide: vi.fn(), decideRule: vi.fn(), undo: vi.fn(),
-  ask: vi.fn(), mergeItems: vi.fn(), merge: vi.fn(), unmerge: vi.fn(),
+  ask: vi.fn(), mergeItems: vi.fn(), merge: vi.fn(), unmerge: vi.fn(), page: vi.fn(),
 }));
 vi.mock("./api", () => ({
-  loadCustomerRuleReview: mocks.overview, loadCustomerRuleItems: mocks.items, decideCustomerRuleItems: mocks.decide,
+  loadCustomerClientPage: mocks.page, loadCustomerRuleReview: mocks.overview, loadCustomerRuleItems: mocks.items, decideCustomerRuleItems: mocks.decide,
   decideCustomerRule: mocks.decideRule, undoCustomerRuleBatch: mocks.undo, loadCustomerListFilters: vi.fn().mockResolvedValue({}),
   askCustomerDupAi: mocks.ask, loadCustomerRuleMergeItems: mocks.mergeItems, mergeCustomerRulePairs: mocks.merge, unmergeCustomerRulePairs: mocks.unmerge,
 }));
@@ -68,6 +68,7 @@ it("approves ticked cases from a rule's list, and undoes the batch", async () =>
   render(<CustomerRuleReview onOpenClient={vi.fn()} />);
   const card = (await screen.findByText("Same name once tidied")).closest("li")!;
   fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /List, decide many/ }));
   expect(await screen.findByText("ASHA MEHTA INSTA")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick every case on this page" }));
   fireEvent.click(screen.getByRole("button", { name: /Approve 2/ }));
@@ -82,6 +83,7 @@ it("decides one case with the keyboard", async () => {
   render(<CustomerRuleReview onOpenClient={vi.fn()} />);
   const card = (await screen.findByText("Same name once tidied")).closest("li")!;
   fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /List, decide many/ }));
   const list = await screen.findByRole("list", { name: "Cases of R1" });
   await screen.findByText("ASHA MEHTA INSTA");
   fireEvent.keyDown(list, { key: "j" });
@@ -97,6 +99,7 @@ it("asks the AI about ticked No-rule cases after a confirmation, and accepts its
   render(<CustomerRuleReview onOpenClient={vi.fn()} />);
   const card = (await screen.findByText("No rule fits")).closest("li")!;
   fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /List, decide many/ }));
   expect(await screen.findByText("Same surname")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick every case on this page" }));
   fireEvent.click(screen.getByRole("button", { name: /Ask AI \(1\)/ }));
@@ -122,4 +125,46 @@ it("merges confirmed pairs after a confirmation and can undo a merge", async () 
   fireEvent.click(screen.getByRole("tab", { name: /Merged/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   await waitFor(() => expect(mocks.unmerge).toHaveBeenCalledWith(["m2"]));
+});
+
+it("compares a case one by one like the other tabs: both records side by side, the rule's decision on top", async () => {
+  const same: CustomerRuleReviewItem[] = [
+    { id: "s1", kind: "same_name", rule: "S1", proposal: "same", evidence: { dob: "same", address: "different" }, other_name: null, other_name_source: null,
+      a: { ...side("MKC-11", "Kiran Shah"), franchise: "Mumbai", sheet_rows: 3 }, b: { ...side("MKC-12", "Kiran Shah"), city: "Thane", franchise: "Mumbai", sheet_rows: 1 } },
+    { id: "s2", kind: "same_name", rule: "S1", proposal: "same", evidence: null, other_name: null, other_name_source: null, a: side("MKC-13", "Ravi Jain"), b: side("MKC-14", "Ravi Jain") },
+  ];
+  mocks.items.mockResolvedValue({ total: 2, items: same });
+  mocks.page.mockRejectedValue(new Error("not needed"));
+  mocks.decide.mockResolvedValue({ done: 1, batch: "b2" });
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  const card = (await screen.findByText("S1")).closest("li")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  // Opens on Compare one by one.
+  expect(await screen.findByRole("tab", { name: /Compare one by one/, selected: true })).toBeTruthy();
+  const compare = await screen.findByRole("region", { name: "Comparison" });
+  expect(within(compare).getAllByText("Kiran Shah")).toHaveLength(2);
+  expect(within(compare).getByText("MKC-11")).toBeTruthy();
+  expect(within(compare).getByText("MKC-12")).toBeTruthy();
+  expect(within(compare).getByText("Thane")).toBeTruthy();
+  expect(within(compare).getAllByText("Differs").length).toBeGreaterThan(0);
+  expect(screen.getByText("1 of 2")).toBeTruthy();
+  // A decided case leaves the server's list.
+  mocks.items.mockResolvedValue({ total: 1, items: [same[1]!] });
+  fireEvent.click(screen.getByRole("button", { name: /^Approve: / }));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["s1"], "approve", null));
+  // The next case is shown.
+  expect(await within(await screen.findByRole("region", { name: "Comparison" })).findAllByText("Ravi Jain")).toHaveLength(2);
+});
+
+it("compares a one-number case with the other name as Record B, and steps with Next", async () => {
+  mocks.page.mockRejectedValue(new Error("not needed"));
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  const card = (await screen.findByText("R1")).closest("li")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Review" }));
+  const compare = await screen.findByRole("region", { name: "Comparison" });
+  expect(within(compare).getByText("ASHA MEHTA INSTA")).toBeTruthy();
+  expect(within(compare).getByText("Other name")).toBeTruthy();
+  expect(screen.getByText(/is written with MKC-1's number/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next case" }));
+  expect(await within(await screen.findByRole("region", { name: "Comparison" })).findByText("asha mehta 12-08")).toBeTruthy();
 });

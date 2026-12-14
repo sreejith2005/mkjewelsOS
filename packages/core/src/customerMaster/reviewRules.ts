@@ -67,6 +67,8 @@ export type CustomerRuleReviewSide = Readonly<{
   client_code: string; name: string | null; other_names: readonly string[]; phones: readonly string[];
   city: string | null; pincode: string | null; segment: string | null; first_source: string | null;
   first_seen_at: string | null; interaction_count: number | null;
+  /** Migration 0553: the same facts the other Review duplicates tabs show. */
+  franchise?: string | null; first_origin?: string | null; last_contacted_at?: string | null; sheet_rows?: number;
 }>;
 
 /** Same name evidence: each field same / different / missing (one side has nothing). */
