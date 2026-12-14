@@ -41,20 +41,23 @@ export function Tags({ segment, keys, className }: { segment: string | null | un
  * the ticket size, the stores, the franchise, and every other category
  * (data problems, Do not call, Referred…) in the order the database gives.
  */
-export function splitTags(keys: readonly string[] | null | undefined) {
+export function splitTags(keys: readonly string[] | null | undefined, segment?: string | null) {
   const tier: CustomerTag[] = []; const stores: string[] = []; const other: CustomerTag[] = []; let franchise: string | null = null;
   for (const key of keys ?? []) {
     if (key.startsWith("tier:")) tier.push(customerTag(key));
     else if (key.startsWith("store:")) stores.push(key.slice("store:".length));
     else if (key.startsWith("franchise:")) franchise = key.slice("franchise:".length);
+    // A probable buyer (0555) says so in the Type column, not again as a category.
+    else if (key === "marked_buyer" && segment !== undefined && segment !== "buyer") continue;
     else other.push(customerTag(key));
   }
   return { tier, stores, franchise, other };
 }
 
-/** Client or Lead, with the ticket size beside it. */
+/** Client, Probable buyer or Lead, with the ticket size beside it. */
 export function SegmentTags({ segment, keys, className }: { segment: string | null | undefined; keys: readonly string[] | null | undefined; className?: string }) {
-  const [type] = customerTags(segment, []);
+  // The type reads the categories too: "marked_buyer" makes a non-client a probable buyer (0555).
+  const [type] = customerTags(segment, keys);
   const { tier } = splitTags(keys);
   return <span className={cn("flex min-w-0 flex-wrap gap-1", className)}>{type ? <Tag tag={type} /> : null}{tier.map((tag) => <Tag key={tag.key} tag={tag} />)}</span>;
 }
