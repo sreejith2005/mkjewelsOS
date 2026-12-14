@@ -111,6 +111,11 @@ users, tasks, FMS, forms and the customer master database.
   and 0557's pgTAP test fails. A new customer function needs the same wrapper.
   Masked numbers sent back by the app are resolved on the server
   (`customer.unmask_for_client`); never put one into a form or a new record.
+  Since 0558 the same wrappers count searches and page opens
+  (`customer.count_access`, limits in `customer.security_limits`) and keep
+  refusals in `customer.security_events`: for the web app a refusal is a
+  normal answer marked `jewelos_refused`, turned back into the error by
+  `databaseFetch`, so the log survives the failed request.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`

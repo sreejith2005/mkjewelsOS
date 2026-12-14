@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,10 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
   });
   const [onlyTicked, setOnlyTicked] = useState(tick.mode === "some");
   const [name, setName] = useState(`Customers ${today()}`);
+  // Every export says why it is needed (migration 0558); kept on the export and in the security events.
+  const [reason, setReason] = useState("");
+  const exporter = useOptionalAuth()?.profile?.employee_name ?? null;
+  const reasonOk = reason.trim().length >= 5;
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -117,7 +122,7 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
     writeRemembered({ settings, columnsMode, chosen });
     try {
       setProgress({ step: "start", done: 0, total: who });
-      const started = await startCustomerExport({ state, pick, columns: exportColumns, settings: effective, name: name.trim() || `Customers ${today()}` });
+      const started = await startCustomerExport({ state, pick, columns: exportColumns, settings: effective, name: name.trim() || `Customers ${today()}`, reason: reason.trim() });
       let prepared = { prepared: 0, total: started.total, done: started.status !== "preparing" };
       while (!prepared.done) {
         if (stopped.current) return;
@@ -151,6 +156,7 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
         else {
           const about: [string, string][] = [
             ["Export", started.name], ["Made on", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+            ["Exported by", exporter ?? "—"], ["Reason", reason.trim()],
             ["Customers", n(rows.length)], ["Rows in the file", n(fileRows)],
             ["Search", state.query.trim() || "None"], ["Data problems included", state.includeDataProblems ? "Yes" : "No"],
             ["Do not call left out", effective.skipDoNotCall ? "Yes" : "No"], ["Only customers with a number", effective.onlyWithPhone ? "Yes" : "No"],
@@ -243,6 +249,11 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
             <span className="mb-1 block font-medium">Name</span>
             <input className="field" maxLength={120} onChange={(event) => setName(event.target.value)} value={name} />
           </label>
+          <label className="block max-w-md">
+            <span className="mb-1 block font-medium">Why is this export needed?</span>
+            <input className="field" maxLength={300} onChange={(event) => setReason(event.target.value)} placeholder="For example: Diwali calling list for Bandra" value={reason} />
+            <span className="mt-1 block text-xs text-task-text-muted">Kept with the export and in the security log.</span>
+          </label>
           <Check checked={settings.purpose === "list"} label="Keep it as a calling or broadcast list (who was on it is remembered, so later lists can leave them out)"
             onChange={(value) => set({ purpose: value ? "list" : "file" })} />
         </Section>
@@ -261,7 +272,7 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
           )}
           <div className="flex gap-2">
             <Button onClick={running ? () => { stopped.current = true; } : onClose} variant="secondary">{running ? "Stop" : done ? "Close" : "Cancel"}</Button>
-            {!running ? <Button disabled={who === 0 || (sheetFile && columns.length === 0)} onClick={() => { void run(); }}>Export {n(who)} customers</Button> : null}
+            {!running ? <Button disabled={who === 0 || (sheetFile && columns.length === 0) || !reasonOk} onClick={() => { void run(); }} title={reasonOk ? undefined : "Say why this export is needed"}>Export {n(who)} customers</Button> : null}
           </div>
         </div>
 
