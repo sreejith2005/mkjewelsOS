@@ -41,11 +41,29 @@ technical and computed fields out. Sensitive fields carry `restricted =
 
 Row triggers on client field values, names, answers, interactions, sheet rows, value
 interpretations and the searched client columns put the customer in
-`customer.search_queue`. The `customer-search-index` job (every minute, about 35 seconds
-of work) rebuilds queued customers in batches of 500. Merges, splits and archiving rebuild
-both customers. The first build queues every customer at migration time;
+`customer.search_queue`. The `customer-search-index` job (every minute) rebuilds one batch of
+queued customers per run (200; halved after a batch slower than 15 seconds, growing back when
+quick), so every batch is kept as soon as it is done (migration 0549). Merges, splits and
+archiving rebuild both customers. The first build queues every customer at migration time;
 `public.customer_search_index_status()` and the search box show progress.
-`customer-search-words` rebuilds the word list for close spellings nightly.
+`customer-search-words` (every minute) recounts the word list a slice at a time: once a day it
+counts the words of 1,000 customers per run into `customer.search_words_next`, and when every
+customer is counted the new counts replace the old ones (only changed words are written).
+
+### Background job rules (production outage, 12 December 2026)
+
+The word recount used to count the whole index in one statement. After 0544 asked for a
+recount, each run (every 15 minutes) sorted more than the free disk; the disk filled, the
+database went read-only and then shut down three times (5:42, 5:55, 6:10 pm IST). Since 0549:
+
+- No background job reads or sorts the whole index in one statement; each run does one small,
+  independently committed step under a 40-second limit.
+- Both jobs stop by themselves while the database is read-only or recovering.
+- Pause and resume: `update customer.search_state set paused = true;` (`false` to resume).
+  Search keeps answering while paused; new changes reach it when the jobs resume.
+- Measured on a production-size synthetic copy (140,000 customers, 4.6 million facts): a
+  recount step takes about half a second and about 5 MB of temporary space; the old recount
+  wrote about 535 MB of temporary files at once on the same copy (production data has more words).
 
 Full rebuild if ever needed: `insert into customer.search_queue (client_id) select id from
 customer.clients_all where archived_at is null and merged_into_client_id is null on conflict do nothing;`
@@ -74,8 +92,8 @@ customer.clients_all where archived_at is null and merged_into_client_id is null
 - `customer_search_data_suggest` (as you type), `customer_search_data_words` (all
   spellings of a term with customers), `customer_search_data_counts`,
   `customer_search_data_why`. The word list holds customers per word; new words join as
-  customers are indexed and are counted by `customer-search-words` (every 15 minutes when
-  due: first build, after the first full build, then daily).
+  customers are indexed and are counted by `customer-search-words` (a slice a minute, a full
+  recount at most once a day; migration 0549).
 - Data-problem customers are shown in a data search (as in any search); the counts say how many.
 
 ## Data problems are left out of every search (migration 0544, owner 2026-12-12)
