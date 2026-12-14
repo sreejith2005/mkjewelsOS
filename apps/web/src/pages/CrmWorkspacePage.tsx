@@ -4,6 +4,7 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { CrmNavigation } from "@/features/crm/CrmNavigation";
+import { CustomerWatermark } from "@/features/customers/CustomerWatermark";
 
 // Each section loads when it is opened, so the Dashboard does not carry the
 // walk-in form engine or the Client database.
@@ -24,7 +25,12 @@ const SECTION_PERMISSION = { referrals: "crm.referrals", gifts: "crm.gift_entrie
  * beside the Client database (/crm/master, unchanged). Hiding a section is a
  * convenience: every RPC behind it checks permission again.
  */
-export function CrmWorkspacePage({ path, search, navigate }: { path: string; search: string; navigate: (to: string) => void }) {
+export function CrmWorkspacePage(props: { path: string; search: string; navigate: (to: string) => void }) {
+  // Every CRM and customer page carries the viewer's watermark (CRM data protection, step E).
+  return <><CustomerWatermark /><CrmWorkspaceContent {...props} /></>;
+}
+
+function CrmWorkspaceContent({ path, search, navigate }: { path: string; search: string; navigate: (to: string) => void }) {
   const auth = useOptionalAuth();
   const route: CrmWorkspaceRoute = useMemo(() => parseCrmWorkspacePath(path) ?? { section: "dashboard" }, [path]);
   const needed = route.section in SECTION_PERMISSION ? SECTION_PERMISSION[route.section as keyof typeof SECTION_PERMISSION] : null;
