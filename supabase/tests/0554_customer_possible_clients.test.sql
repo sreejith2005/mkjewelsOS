@@ -41,7 +41,7 @@ select ok(not pg_temp.code('possible') = any (pg_temp.codes('{"segment": "lead"}
 select is(cardinality(pg_temp.codes('{"segment": "lead"}')), 2, 'Leads include lead and non-buyer customers');
 select ok((public.customer_list_filters(null) ->> 'possible_clients')::int >= 1, 'the counts say how many possible clients there are');
 
-select is((public.customer_table(jsonb_build_object('q', 'possy', 'columns', jsonb_build_array('segment'), 'sort', 'name')) -> 'rows') @> '[{"values": {"segment": "Possible client"}}]', true, 'the table shows Possible client');
+select is((public.customer_table(jsonb_build_object('q', 'possy', 'columns', jsonb_build_array('segment'), 'sort', 'name')) -> 'rows') @> '[{"values": {"segment": "Probable buyer"}}]', true, 'the table shows Probable buyer (0555)');
 
 select * from finish();
 rollback;

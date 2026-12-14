@@ -151,7 +151,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
     return () => { current = false; };
   }, [attempt]);
   const setAside = options?.with_data_problems ?? 0;
-  // Possible clients (0554) count with Clients, not Leads.
+  // Probable buyers (0554, 0555) count with Clients, not Leads.
   const possible = options?.possible_clients ?? 0;
   const clients = (options?.segments.buyer ?? 0) + possible;
   const leads = Math.max(0, (options?.segments.lead ?? 0) + (options?.segments["non-buyer"] ?? 0) - possible);
@@ -175,7 +175,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
 
       <div className="mb-6 grid grid-cols-2 divide-task-border border-y border-task-border max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*:nth-child(odd)]:border-r lg:grid-cols-4 lg:divide-x">
         <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />
-        <StatTile Icon={Gem} caption={options ? (possible ? `${count(possible)} of them possible clients` : `${clientShare.toLocaleString("en-IN")}% have bought`) : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
+        <StatTile Icon={Gem} caption={options ? (possible ? `${count(possible)} of them probable buyers` : `${clientShare.toLocaleString("en-IN")}% have bought`) : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
         <StatTile Icon={UserPlus} caption="Not bought yet" label="Leads" onOpen={() => onOpenList({ segment: "lead" })} value={options ? count(leads) : pending} />
         <StatTile Icon={CalendarClock} caption="Today or overdue" label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined}
           value={followUps === null ? (error ? "—" : pending) : count(followUps)} />

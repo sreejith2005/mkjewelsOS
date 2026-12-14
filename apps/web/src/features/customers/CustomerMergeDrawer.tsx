@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GitMerge, Undo2 } from "lucide-react";
 import {
-  customerMergeRows, customerMergeTake, formatPhone,
+  customerMergeRows, customerMergeTake, customerTypeLabel, formatPhone,
   type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeEntry, type CustomerMergeField, type CustomerMergeSide,
 } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
@@ -184,7 +184,7 @@ function SideSummary({ side, suggested }: { side: CustomerMergeSide; suggested: 
       {suggested ? <p className="text-[11px] font-semibold text-gold-secondary">Older record (suggested)</p> : null}
       <p className="tabular-nums text-task-text">{side.phones.map((phone) => formatPhone(phone.phone)).join(", ") || "No number"}</p>
       <p className="text-xs text-task-text-muted">
-        {side.segment === "buyer" ? "Client" : side.segment === "lead" ? "Lead" : "—"} · {side.interactions ?? 0} contacts · {side.purchases} purchases
+        {side.segment ? customerTypeLabel(side.segment, side.probable_buyer) : "—"} · {side.interactions ?? 0} contacts · {side.purchases} purchases
         {side.first_seen_at ? ` · first seen ${formatDate(side.first_seen_at)}` : ""}
       </p>
       <p className="text-xs text-task-text-muted">

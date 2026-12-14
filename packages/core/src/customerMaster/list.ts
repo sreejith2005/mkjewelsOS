@@ -15,7 +15,7 @@ export type CustomerContactWindow = "any" | "not_30" | "not_90" | "not_180" | "w
 export type CustomerListFilters = Readonly<{
   query: string;
   segment: CustomerSegment | "";
-  /** Migration 0554: with Clients, only clients in the billing data (possible clients left out). */
+  /** Migration 0554: with Clients, only clients in the billing data (probable buyers left out). */
   clientsOnly?: boolean;
   lifecycleStage: CustomerLifecycleStage | "";
   city: string;

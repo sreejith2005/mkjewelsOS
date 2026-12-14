@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Undo2 } from "lucide-react";
 import {
-  CUSTOMER_PHONE_KIND_LABELS, customerEditDateInput, customerEditSummary, formatPhone,
+  CUSTOMER_PHONE_KIND_LABELS, customerEditDateInput, customerEditSummary, customerTypeLabel, formatPhone,
   type CustomerEditChange, type CustomerEditField, type CustomerEditForm, type CustomerEditHistory, type CustomerEditValue, type CustomerPhoneKind,
 } from "@jewelos/core";
 import { Button } from "@/components/ui";
@@ -170,7 +170,7 @@ export function CustomerEditDrawer({ clientCode, onClose, onSaved }: { clientCod
           ) : null}
           <Panel title="Client or lead">
             <p className="py-2 text-xs text-task-text-muted">
-              Now: <span className="font-semibold text-task-text">{form.segment === "buyer" ? "Client" : "Lead"}</span>
+              Now: <span className="font-semibold text-task-text">{customerTypeLabel(form.segment, form.probable_buyer)}</span>
               {form.segment_correction ? " (set by a person)" : " (from the billing data)"} ·
               {form.billing_purchase ? " the billing data shows a purchase" : " the billing data shows no purchase"}
               {form.buyer_marks?.length ? ` · marked as buyer in ${form.buyer_marks.join(", ")}` : ""}

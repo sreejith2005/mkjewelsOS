@@ -203,7 +203,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   // The franchise buttons: only for people who may read more than one franchise.
   const activeFranchise = filters.franchise || (options?.franchise_view?.length === 1 ? options.franchise_view[0] : "all");
   const showingSeveralFranchises = franchises.length > 1 && activeFranchise === "all";
-  // Possible clients (0554) are counted with Clients, not Leads; "Billing clients only" leaves them out.
+  // Probable buyers (0554, 0555) are counted with Clients, not Leads; "Billing clients only" leaves them out.
   const possibleCount = options?.possible_clients ?? 0;
   const leadCount = options ? Math.max(0, (options.segments.lead ?? 0) + (options.segments["non-buyer"] ?? 0) - possibleCount) : undefined;
   const clientCount = options ? (options.segments.buyer ?? 0) + (filters.clientsOnly ? 0 : possibleCount) : undefined;
@@ -245,9 +245,9 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
           { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: clientCount }, { value: "lead", label: "Leads", count: leadCount },
         ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
         {filters.segment === "buyer" ? (
-          <label className="col-span-3 flex min-h-10 items-center gap-2 text-[13px] text-task-text sm:col-span-1" title="Clients in the billing data only; possible clients (marked a buyer elsewhere, such as the billing account list) are left out.">
+          <label className="col-span-3 flex min-h-10 items-center gap-2 text-[13px] text-task-text sm:col-span-1" title="Clients in the billing data only; probable buyers (marked a buyer elsewhere, such as the billing software account list) are left out.">
             <input checked={Boolean(filters.clientsOnly)} className="h-4 w-4" onChange={(event) => change({ clientsOnly: event.target.checked })} type="checkbox" />
-            Billing clients only{possibleCount && !filters.clientsOnly ? <span className="text-task-text-muted">({possibleCount.toLocaleString("en-IN")} possible included)</span> : null}
+            Billing clients only{possibleCount && !filters.clientsOnly ? <span className="text-task-text-muted">({possibleCount.toLocaleString("en-IN")} probable buyers included)</span> : null}
           </label>
         ) : null}
         {franchises.length > 1 ? wide ? (

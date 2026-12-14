@@ -3,7 +3,7 @@ import { Equal, EqualNot, ExternalLink, Eye, History, Phone, UserCheck } from "l
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { formatPhone } from "@jewelos/core";
+import { customerTypeLabel, formatPhone } from "@jewelos/core";
 import { loadCustomerClientPage, type CustomerClientPage, type CustomerReviewItem, type CustomerReviewSide } from "./api";
 import { recallView, rememberView } from "./crmSession";
 import { onCrmSessionReset } from "./crmSessionReset";
@@ -63,7 +63,7 @@ function sideRows(item: Item, kindB: SideKind, pageA: CustomerClientPage | null,
     { key: "other_names", group: "Identity", label: "Other names", a: { text: a.other_names.join(", ") || null }, b: cell(b, (side) => side.other_names.join(", ") || null) },
     { key: "phones", group: "Contact", label: "Numbers", key_field: true, a: { text: a.phones.map((phone) => formatPhone(phone)).join(", ") || null },
       b: kindB === "alternate" ? { text: a.phones.map((phone) => formatPhone(phone)).join(", ") || null } : cell(b, (side) => side.phones.map((phone) => formatPhone(phone)).join(", ") || null) },
-    { key: "segment", group: "Classification", label: "Type", a: { text: a.segment === "buyer" ? "Client" : a.segment ? "Lead" : null }, b: cell(b, (side) => side.segment === "buyer" ? "Client" : side.segment ? "Lead" : null) },
+    { key: "segment", group: "Classification", label: "Type", a: { text: a.segment ? customerTypeLabel(a.segment, a.probable_buyer) : null }, b: cell(b, (side) => side.segment ? customerTypeLabel(side.segment, side.probable_buyer) : null) },
     { key: "city", group: "Location", label: "City", key_field: true, a: { text: a.city }, b: cell(b, (side) => side.city) },
     { key: "franchise", group: "Location", label: "Franchise", a: { text: a.franchise }, b: cell(b, (side) => side.franchise) },
     { key: "first_source", group: "Source", label: "First source", a: { text: a.first_origin ?? a.first_source }, b: cell(b, (side) => side.first_origin ?? side.first_source) },

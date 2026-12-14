@@ -23,6 +23,8 @@ export type CustomerMergeSide = Readonly<{
   names: readonly string[];
   phones: readonly Readonly<{ phone: string; kind: string }>[];
   segment: string | null;
+  /** Migration 0555. */
+  probable_buyer?: boolean;
   verify_status: string | null;
   data_problems: readonly string[] | null;
   household_code: string | null;
