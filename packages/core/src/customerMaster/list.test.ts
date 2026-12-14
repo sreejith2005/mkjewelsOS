@@ -45,3 +45,11 @@ describe("data problems filter (migration 0451)", () => {
     expect(activeCustomerFilterCount({ ...EMPTY_CUSTOMER_LIST_FILTERS, dataProblem: "staff" })).toBe(1);
   });
 });
+
+describe("Clients with or without possible clients (migration 0554)", () => {
+  it("asks for billing clients only when ticked, and only with Clients", () => {
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, segment: "buyer", clientsOnly: true })).toMatchObject({ segment: "buyer", clients_only: true });
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, segment: "buyer" })).not.toHaveProperty("clients_only");
+    expect(customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, segment: "lead", clientsOnly: true })).not.toHaveProperty("clients_only");
+  });
+});

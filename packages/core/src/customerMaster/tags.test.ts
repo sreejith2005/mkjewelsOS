@@ -24,3 +24,14 @@ describe("customer tags", () => {
     expect(customerTag("do_not_contact").label).toBe("Do not contact");
   });
 });
+
+describe("possible clients (migration 0554)", () => {
+  it("shows a lead marked a buyer elsewhere as a possible client, without the separate tag", () => {
+    expect(customerTags("lead", ["marked_buyer", "abroad"]).map((tag) => tag.label)).toEqual(["Possible client", "Abroad"]);
+    expect(customerTags("non-buyer", ["marked_buyer"]).map((tag) => tag.label)).toEqual(["Possible client"]);
+  });
+  it("keeps a client a client and a lead without marks a lead", () => {
+    expect(customerTags("buyer", ["marked_buyer"]).map((tag) => tag.label)).toEqual(["Client", "Marked buyer elsewhere"]);
+    expect(customerTags("lead", []).map((tag) => tag.label)).toEqual(["Lead"]);
+  });
+});

@@ -52,10 +52,16 @@ export function customerTag(key: string): CustomerTag {
   return known ? { key, ...known } : { key, label: key.replace(/_/g, " "), tone: "neutral" };
 }
 
-/** Client or lead first, then the categories in the order the database gives them. */
+/**
+ * Client, possible client or lead first, then the categories in the order the database gives them.
+ * A possible client (owner 2026-12-14, migration 0554) is not a client in the billing data but was marked
+ * a buyer elsewhere (the "marked_buyer" category, 0501): shown as "Possible client" instead of "Lead".
+ */
 export function customerTags(segment: string | null | undefined, keys: readonly string[] | null | undefined): CustomerTag[] {
+  const possible = segment !== "buyer" && (keys ?? []).includes("marked_buyer");
   const type: CustomerTag = segment === "buyer"
     ? { key: "segment", label: "Client", tone: "client" }
+    : possible ? { key: "segment", label: "Possible client", tone: "gold" }
     : { key: "segment", label: "Lead", tone: "lead" };
-  return [type, ...(keys ?? []).map(customerTag)];
+  return [type, ...(keys ?? []).filter((key) => !(possible && key === "marked_buyer")).map(customerTag)];
 }
