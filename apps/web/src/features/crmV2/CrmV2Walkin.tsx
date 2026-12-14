@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClipboardList, Search, UserPlus, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission } from "@jewelos/core";
+import {
+  CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission,
+} from "@jewelos/core";
 import { lookupCrmV2Walkin, type CrmV2Lookup, type CrmV2LookupPerson } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CrmPageHeader, Pill, type PillTone } from "@/features/customers/crmUi";
+import { CrmPageHeader, Pill, Segmented, type PillTone } from "@/features/customers/crmUi";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { registerCrmWalkin, requestKey, type CrmRegisterResult, type CrmWorkspaceInfo } from "@/features/crm/api";
 import { ReadState, formatPhone, useCrmWorkspace } from "@/features/crm/CrmShared";
-import { QueuePanel } from "@/features/crm/CrmWalkinView";
+import { AvailabilityPanel, FormSetupPanel, QueuePanel } from "@/features/crm/CrmWalkinView";
+import { prefetchWalkinForm } from "@/features/crm/walkinFormCache";
 
 const LOOKUP_DELAY_MS = 250;
 const TYPE_TONE: Record<CrmV2LookupPerson["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
@@ -37,19 +40,37 @@ type Pending = Readonly<{ name: string; phone: string; result: Extract<CrmRegist
  * walk-in and opens its form here) and Open 360. A new number adds a new client with just a name.
  * Registering goes through the audited walk-in register (0513, CRM V2 store since 0535).
  */
-export function CrmV2Walkin({ navigate, search }: { navigate: (to: string) => void; search: string }) {
+export type CrmV2WalkinTab = "walkins" | "availability" | "setup";
+
+export function CrmV2Walkin({ navigate, search, tab = "walkins" }: { navigate: (to: string) => void; search: string; tab?: CrmV2WalkinTab }) {
   const auth = useOptionalAuth();
+  const canManageForms = !!auth?.access && hasPermission(auth.access, "crm.manage_forms");
   const workspace = useCrmWorkspace();
   const info = workspace.info;
   const [refresh, setRefresh] = useState(0);
+  const params = new URLSearchParams(search);
+  // The walk-in form is read as this page opens, so Open and Continue show it at once.
+  const boundTemplate = info?.walkin_form.published_template_id ?? null;
+  useEffect(() => { prefetchWalkinForm(boundTemplate); }, [boundTemplate]);
+  // The three walk-in tabs moved here from CRM (2026-12-14).
+  const tabs = [
+    { value: "walkins" as const, label: "Walk-ins" },
+    { value: "availability" as const, label: "CRM on duty" },
+    ...(canManageForms ? [{ value: "setup" as const, label: "Form setup" }] : []),
+  ];
+  const shown: CrmV2WalkinTab = tab === "setup" && !canManageForms ? "walkins" : tab;
+  const open = (next: CrmV2WalkinTab) => navigate(next === "availability" ? CRM_V2_AVAILABILITY_PATH : next === "setup" ? CRM_V2_FORM_SETUP_PATH : CRM_V2_PATH);
   return (
     <div>
       <CrmPageHeader meta={info ? `Today ${formatDate(info.today)}` : undefined} title="Walk-in" />
+      <Segmented className="mb-4" label="Walk-in views" onChange={open} options={tabs} value={shown} />
       <ReadState error={workspace.error} hasData={!!info} label="Loading" loading={!info && !workspace.error} onRetry={workspace.reload}>
-        {info ? (
+        {info && shown === "availability" ? <AvailabilityPanel info={info} />
+          : info && shown === "setup" ? <FormSetupPanel info={info} onSaved={workspace.reload} />
+          : info ? (
           <>
-            <WalkinBox canRegister={!!auth?.access && hasPermission(auth.access, "crm.walkin")} info={info} initial={new URLSearchParams(search).get("q") ?? ""}
-              navigate={navigate} onRegistered={() => setRefresh((value) => value + 1)} />
+            <WalkinBox branch={params.get("branch")} canRegister={!!auth?.access && hasPermission(auth.access, "crm.walkin")} info={info} initial={params.get("q") ?? ""}
+              navigate={navigate} onRegistered={() => setRefresh((value) => value + 1)} origin={params.get("origin")} />
             {info.register_branches.length ? (
               <section aria-labelledby="crm-v2-today" className="mt-8">
                 <h2 className="mb-2 text-base font-semibold text-task-text" id="crm-v2-today">Today's walk-ins</h2>
@@ -63,11 +84,13 @@ export function CrmV2Walkin({ navigate, search }: { navigate: (to: string) => vo
   );
 }
 
-function WalkinBox({ info, initial, canRegister, navigate, onRegistered }: {
+function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, navigate, onRegistered }: {
   info: CrmWorkspaceInfo; initial: string; canRegister: boolean; navigate: (to: string) => void; onRegistered: () => void;
+  /** From Purchase shifted: the destination store, and the earlier visit this one continues. */
+  branch?: string | null; origin?: string | null;
 }) {
   const stores = info.register_branches;
-  const [branch, setBranch] = useState(() => stores.find((item) => item.id === info.home_branch_id)?.id ?? stores[0]?.id ?? "");
+  const [branch, setBranch] = useState(() => stores.find((item) => item.id === wantedBranch)?.id ?? stores.find((item) => item.id === info.home_branch_id)?.id ?? stores[0]?.id ?? "");
   const [text, setText] = useState(initial);
   const [lookup, setLookup] = useState<CrmV2Lookup | null>(null);
   const [looking, setLooking] = useState(false);
@@ -99,7 +122,10 @@ function WalkinBox({ info, initial, canRegister, navigate, onRegistered }: {
     if (registerPhone(phone).length < 10) { setError("Type the client's full mobile number."); return; }
     setBusy(key); setError(null);
     try {
-      const result = await registerCrmWalkin({ branch_id: branch, client_name: name.trim(), phone: registerPhone(phone), idempotency_key: requestKey(), confirmation_key: confirmationKey });
+      const result = await registerCrmWalkin({
+        branch_id: branch, client_name: name.trim(), phone: registerPhone(phone), idempotency_key: requestKey(), confirmation_key: confirmationKey,
+        ...(origin ? { origin_interaction_id: origin } : {}),
+      });
       if (result.result === "registered") {
         onRegistered();
         toast.success(`${result.entry.client_name} added${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
@@ -136,6 +162,7 @@ function WalkinBox({ info, initial, canRegister, navigate, onRegistered }: {
         ) : null}
       </div>
 
+      {origin ? <Notice>This walk-in is linked to the earlier Purchase shifted visit.</Notice> : null}
       {!canRegister || !stores.length ? <Notice>You can look people up and open their 360. Adding walk-ins needs walk-in access at a store.</Notice> : null}
       {lookupError ? <Notice tone="danger">{lookupError}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}

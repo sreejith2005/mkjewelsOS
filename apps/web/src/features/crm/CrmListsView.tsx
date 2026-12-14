@@ -2,7 +2,7 @@ import { VerificationBadge } from "@/features/customers/CustomerVerificationPane
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import {
-  CRM_WALKIN_PATH, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission,
+  crmV2WalkinPath, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -16,9 +16,14 @@ import { AppLink, LifecycleExtra, ReadState, VisitRows, formatPhone, useCrmWorks
  * buy at another store, grouped by that store, with whether the client has
  * walked in there since. Registering the walk-in links it to this visit.
  */
-export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: string | null; navigate: (to: string) => void }) {
+export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurchaseShiftedPath }: {
+  branchId: string | null; navigate: (to: string) => void;
+  /** A destination store's list: in CRM, or inside CRM V2. */
+  storePath?: (branchId: string | null) => string;
+}) {
   const auth = useOptionalAuth();
-  const canRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin");
+  // Walk-ins are added in CRM V2 since 2026-12-14.
+  const canRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin") && hasPermission(auth.access, "crm.version_two");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [text, setText] = useState("");
@@ -29,8 +34,8 @@ export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: strin
   const data = read.data;
   const verified = useVerifyStatuses(data?.rows.map((row) => row.client_code) ?? []);
   const register = (row: { client_name: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
-    const params = new URLSearchParams({ name: row.client_name ?? "", phone: row.phone ?? "", branch: row.destination_branch_id, origin: row.interaction_id });
-    navigate(`${CRM_WALKIN_PATH}?${params.toString()}`);
+    // Walk-ins are added in CRM V2 (2026-12-14): its box opens with the number, the store and the earlier visit.
+    navigate(crmV2WalkinPath(row.phone ?? row.client_name, { branch: row.destination_branch_id, origin: row.interaction_id }));
   };
   return (
     <div>
@@ -38,9 +43,9 @@ export function CrmPurchaseShiftedView({ branchId, navigate }: { branchId: strin
       {data && data.destinations.length ? (
         <nav aria-label="Destination stores" className="scroll-x no-scrollbar mb-3">
           <ul className="flex min-w-max gap-1.5">
-            <li><Button className="min-h-9" onClick={() => navigate(crmPurchaseShiftedPath(null))} variant={branchId ? "secondary" : "primary"}>All stores</Button></li>
+            <li><Button className="min-h-9" onClick={() => navigate(storePath(null))} variant={branchId ? "secondary" : "primary"}>All stores</Button></li>
             {data.destinations.map((item) => (
-              <li key={item.branch_id}><Button className="min-h-9" onClick={() => navigate(crmPurchaseShiftedPath(item.branch_id))} variant={branchId === item.branch_id ? "primary" : "secondary"}>{item.name} · {item.count}</Button></li>
+              <li key={item.branch_id}><Button className="min-h-9" onClick={() => navigate(storePath(item.branch_id))} variant={branchId === item.branch_id ? "primary" : "secondary"}>{item.name} · {item.count}</Button></li>
             ))}
           </ul>
         </nav>

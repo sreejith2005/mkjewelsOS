@@ -3,12 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  entry: vi.fn(), version: vi.fn(), save: vi.fn(), submit: vi.fn(), options: vi.fn(), context: vi.fn(),
+  entry: vi.fn(), version: vi.fn(), save: vi.fn(), submit: vi.fn(), options: vi.fn(), context: vi.fn(), workspace: vi.fn(), v2: vi.fn(),
 }));
 vi.mock("./api", () => ({
   loadCrmWalkinEntry: mocks.entry, loadFormVersion: mocks.version, saveCrmWalkinDraft: mocks.save, submitCrmWalkin: mocks.submit,
-  requestKey: () => "key-1", loadCrmClientContext: mocks.context,
+  requestKey: () => "key-1", loadCrmClientContext: mocks.context, loadCrmWorkspace: mocks.workspace,
 }));
+vi.mock("@jewelos/data/customers/crmV2", () => ({ loadCrmV2Client360: mocks.v2, isCrmV2Merged: (value: object) => "merged_into" in value }));
 vi.mock("@/features/forms/api", () => ({ loadFormDynamicOptions: mocks.options }));
 // The renderer is tested on its own; here a stub reports answers the way it does.
 vi.mock("@/features/forms/FormRenderer", () => ({
@@ -21,6 +22,8 @@ vi.mock("@/features/forms/FormRenderer", () => ({
 }));
 
 import { CrmWalkinVisit } from "./CrmWalkinVisit";
+import { resetCrmWorkspaceCache } from "./CrmShared";
+import { resetWalkinFormCache } from "./walkinFormCache";
 
 const TEMPLATE = "44444444-4444-4444-8444-444444444444";
 const definition = {
@@ -42,6 +45,8 @@ const baseEntry = {
 
 const navigate = vi.fn();
 beforeEach(() => {
+  resetCrmWorkspaceCache(); resetWalkinFormCache();
+  mocks.workspace.mockResolvedValue({ today: "2026-12-07", register_branches: [], branches: [], staff: [], walkin_form: { purpose: "walkin", configured: true, published_template_id: TEMPLATE } });
   mocks.version.mockResolvedValue({ definition });
   mocks.options.mockResolvedValue({ users: [], branches: [], departments: [], masters: [] });
   mocks.save.mockResolvedValue({ result: "saved", version: 2, saved_at: "2026-12-07T12:11:00Z" });
@@ -69,6 +74,31 @@ it("saves each change and saves at once when the page is left", async () => {
   expect(mocks.save).not.toHaveBeenCalled(); // still inside the typing pause
   view.unmount();
   expect(mocks.save).toHaveBeenCalledWith(baseEntry.id, TEMPLATE, expect.objectContaining({ budget: "2 lakh", name: "Asha" }), 0);
+});
+
+it("reads the walk-in form alongside the entry, not after it, and once", async () => {
+  let release: (value: unknown) => void = () => undefined;
+  mocks.entry.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+  render(<CrmWalkinVisit navigate={navigate} queueId={baseEntry.id} />);
+  await waitFor(() => expect(mocks.version).toHaveBeenCalledWith(TEMPLATE));
+  release(baseEntry);
+  expect(await screen.findByText(/Form with/)).toBeTruthy();
+  expect(mocks.version).toHaveBeenCalledTimes(1);
+  expect(mocks.options).toHaveBeenCalledTimes(1);
+});
+
+it("shows a CRM V2 customer's history from CRM V2 beside the form", async () => {
+  mocks.entry.mockResolvedValue({ ...baseEntry, client_code: "MKV-100021", is_existing_client: true });
+  mocks.v2.mockResolvedValue({
+    client: { client_code: "MKV-100021" }, journey: { total: 3 }, categories: [{ category: "Bangles", seen: 1, bought: 0 }],
+    recent_visit: { occurred_at: "2026-12-01T06:00:00Z", branch: "Bandra", outcome: "Liked bangles", interaction_code: "I1" }, latest_purchase: null, next_follow_up: null,
+  });
+  render(<CrmWalkinVisit navigate={navigate} queueId={baseEntry.id} />);
+  const card = await screen.findByRole("complementary", { name: "About this client" });
+  expect(await within(card).findByText(/Liked bangles/)).toBeTruthy();
+  expect(card.textContent).toContain("Bangles");
+  expect(mocks.v2).toHaveBeenCalledWith("MKV-100021");
+  expect(mocks.context).not.toHaveBeenCalled();
 });
 
 it("shows a known client's latest contacts and last purchase beside the form", async () => {

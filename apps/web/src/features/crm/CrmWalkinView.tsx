@@ -1,190 +1,34 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  CRM_AVAILABILITY_PATH, CRM_WALKIN_PATH, crmWalkinVisitPath, crmCustomerPath, hasPermission, type FormTemplateDefinition,
+  crmV2WalkinVisitPath, hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { formatDate, formatDateTime } from "@/features/customers/format";
-import { CrmPageHeader, Drawer, EmptyState, Pager, Panel, Pill, Segmented } from "@/features/customers/crmUi";
+import { Drawer, EmptyState, Pager, Panel, Pill, Segmented } from "@/features/customers/crmUi";
 import {
-  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin, registerCrmWalkin,
-  requestKey, saveCrmAvailability, saveCrmBranchPool, saveCrmFormBinding, saveCrmSettings,
-  type CrmQueueEntry, type CrmQueueFilters, type CrmRegisterResult, type CrmWorkspaceInfo,
+  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin,
+  saveCrmAvailability, saveCrmBranchPool, saveCrmFormBinding, saveCrmSettings,
+  type CrmQueueEntry, type CrmQueueFilters, type CrmWorkspaceInfo,
 } from "./api";
-import { AppLink, ReadState, formatPhone, indiaToday, resetCrmWorkspaceCache, useCrmWorkspace, useServerRead } from "./CrmShared";
+import { ReadState, formatPhone, indiaToday, resetCrmWorkspaceCache, useServerRead } from "./CrmShared";
 
-type WalkinTab = "walkins" | "availability" | "setup";
-
-/**
- * Client walk-in (owner brief 2026-12-07): register a client at the door, the
- * day's queue, who is on duty, and (Super Admin) which Forms Library form CRM
- * fills. Every action is an audited RPC of migration 0513.
+/*
+ * Client walk-in panels (owner brief 2026-12-07; every action an audited RPC of migration 0513). Since
+ * 2026-12-14 they are CRM V2's walk-in tabs: the day's queue, CRM on duty and Form setup.
  */
-export function CrmWalkinView({ view, search, navigate }: { view: "register" | "queue" | "availability"; search: string; navigate: (to: string) => void }) {
-  const auth = useOptionalAuth();
-  const canManageForms = !!auth?.access && hasPermission(auth.access, "crm.manage_forms");
-  const workspace = useCrmWorkspace();
-  const [setupOpen, setSetupOpen] = useState(false);
-  // Register and the day's queue are one page (owner 2026-12-07); /crm/walk-in/queue opens it too.
-  const tab: WalkinTab = setupOpen ? "setup" : view === "availability" ? "availability" : "walkins";
-  const tabs = [
-    { value: "walkins" as const, label: "Walk-ins" },
-    { value: "availability" as const, label: "CRM on duty" },
-    ...(canManageForms ? [{ value: "setup" as const, label: "Form setup" }] : []),
-  ];
-  const open = (next: WalkinTab) => {
-    if (next === "setup") { setSetupOpen(true); return; }
-    setSetupOpen(false);
-    navigate(next === "walkins" ? CRM_WALKIN_PATH : CRM_AVAILABILITY_PATH);
-  };
-  const info = workspace.info;
-  return (
-    <div>
-      <CrmPageHeader title="Client walk-in" meta={info ? `Today ${formatDate(info.today)}` : undefined} />
-      <Segmented className="mb-4" label="Walk-in views" onChange={open} options={tabs} value={tab} />
-      <ReadState error={workspace.error} hasData={!!info} label="Loading" loading={!info && !workspace.error} onRetry={workspace.reload}>
-        {info ? (
-          tab === "walkins" ? <WalkinsPage info={info} navigate={navigate} search={search} />
-            : tab === "availability" ? <AvailabilityPanel info={info} />
-            : <FormSetupPanel info={info} onSaved={workspace.reload} />
-        ) : null}
-      </ReadState>
-    </div>
-  );
-}
-
-function defaultBranch(info: CrmWorkspaceInfo): string {
-  return info.register_branches.find((item) => item.id === info.home_branch_id)?.id ?? info.register_branches[0]?.id ?? "";
-}
-
-/** The register form on the left and the day's queue on the right (stacked on a phone). */
-function WalkinsPage({ info, search, navigate }: { info: CrmWorkspaceInfo; search: string; navigate: (to: string) => void }) {
-  const [registered, setRegistered] = useState(0);
-  return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
-      <RegisterPanel info={info} navigate={navigate} onRegistered={() => setRegistered((count) => count + 1)} search={search} />
-      <section aria-label="Today's walk-ins" className="min-w-0">
-        <h2 className="mb-2 text-base font-semibold text-task-text">Walk-in queue</h2>
-        <QueuePanel info={info} navigate={navigate} refresh={registered} />
-      </section>
-    </div>
-  );
-}
-
-function RegisterPanel({ info, search, navigate, onRegistered }: { info: CrmWorkspaceInfo; search: string; navigate: (to: string) => void; onRegistered: () => void }) {
-  const params = useMemo(() => new URLSearchParams(search), [search]);
-  const [branch, setBranch] = useState(() => {
-    const wanted = params.get("branch");
-    return info.register_branches.some((item) => item.id === wanted) ? wanted! : defaultBranch(info);
-  });
-  const [name, setName] = useState(() => params.get("name") ?? "");
-  const [phone, setPhone] = useState(() => params.get("phone") ?? "");
-  const origin = params.get("origin");
-  const [key, setKey] = useState(requestKey);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Extract<CrmRegisterResult, { result: "needs_confirmation" | "confirmation_expired" }> | null>(null);
-  const [done, setDone] = useState<CrmQueueEntry | null>(null);
-
-  if (!info.register_branches.length) {
-    return <EmptyState title="You cannot register walk-ins">No store is in your work area. Ask an admin to check your store or location access.</EmptyState>;
-  }
-
-  const send = async (confirmationKey: string | null) => {
-    setBusy(true); setError(null);
-    try {
-      const result = await registerCrmWalkin({
-        branch_id: branch, client_name: name.trim(), phone: phone.trim(), idempotency_key: confirmationKey ? requestKey() : key,
-        confirmation_key: confirmationKey, origin_interaction_id: origin,
-      });
-      if (result.result === "registered") {
-        setDone(result.entry); setPending(null); setName(""); setPhone(""); setKey(requestKey()); onRegistered();
-        toast.success(`${result.entry.client_name} registered${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
-      } else {
-        setPending(result);
-      }
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) { setError("Enter the client's name."); return; }
-    if (phone.replace(/\D/g, "").length < 10) { setError("Enter the client's mobile number."); return; }
-    void send(null);
-  };
-
-  return (
-    <div className="space-y-4">
-      <form className="space-y-3" noValidate onSubmit={submit}>
-        {info.register_branches.length > 1 ? (
-          <label className="block"><span className="label">Store</span>
-            <select className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
-              {info.register_branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-        ) : <p className="text-sm text-task-text-muted">Store: <span className="font-semibold text-task-text">{info.register_branches[0]?.name}</span></p>}
-        <label className="block"><span className="label">Client name</span>
-          <input autoComplete="off" className="field" maxLength={120} onChange={(event) => setName(event.target.value)} value={name} />
-        </label>
-        <label className="block"><span className="label">Mobile</span>
-          <input autoComplete="off" className="field" inputMode="tel" maxLength={20} onChange={(event) => setPhone(event.target.value)} placeholder="98200 12345" type="tel" value={phone} />
-        </label>
-        {origin ? <Notice>This visit is linked to the earlier Purchase Shifted visit.</Notice> : null}
-        {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button className="min-h-11 w-full" disabled={busy} type="submit">{busy ? "Registering…" : "Register walk-in"}</Button>
-        <p className="text-xs text-task-text-muted">The next CRM on duty at the store is given the client. With nobody on duty the entry waits as Unassigned.</p>
-      </form>
-
-      <div aria-live="polite" className="space-y-4">
-        {pending ? (
-          <Panel title="Already registered today">
-            <p className="mb-2 text-sm text-task-text">
-              {pending.result === "confirmation_expired" ? "The confirmation timed out. Check again: " : ""}
-              This number was registered today. Register it again only for a separate visit.
-            </p>
-            <ul className="mb-3 divide-y divide-task-border text-sm">
-              {pending.entries.map((item) => (
-                <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
-                  <span><span className="font-semibold">{item.client_name}</span> · {item.branch}</span>
-                  <span className="text-task-text-muted">{item.assigned_name ?? "Unassigned"} · {formatDateTime(item.registered_at)} · {item.status}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap gap-2">
-              <Button className="min-h-10" disabled={busy || !pending.confirmation_key} onClick={() => void send(pending.confirmation_key)}>Register a separate visit</Button>
-              <Button className="min-h-10" disabled={busy} onClick={() => setPending(null)} variant="secondary">Do not register</Button>
-            </div>
-          </Panel>
-        ) : null}
-        {done ? (
-          <div className="rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm">
-            <p className="font-semibold text-task-text">Registered {done.client_name} · {formatPhone(done.phone)}</p>
-            <p className="mt-0.5 text-task-text-muted">
-              {done.assigned_name ? `Given to ${done.assigned_name}` : "Unassigned: a manager gives it to a CRM from the queue."}
-              {done.is_existing_client && done.client_code ? <> · Known client <AppLink href={crmCustomerPath(done.client_code)} navigate={navigate}>{done.client_code}</AppLink></> : " · New client"}
-            </p>
-            <Button className="mt-2 min-h-10" onClick={() => navigate(crmWalkinVisitPath(done.id))}>Open the visit form</Button>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
 const STATUS_TONE = { pending: "warning", completed: "success", cancelled: "muted" } as const;
 
 /** The day's walk-ins. CRM V2 opens an entry's visit form inside CRM V2 (visitPath). */
-export function QueuePanel({ info, navigate, refresh, visitPath = crmWalkinVisitPath }: {
+export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVisitPath }: {
   info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number; visitPath?: (queueId: string) => string;
 }) {
   const auth = useOptionalAuth();
@@ -288,7 +132,7 @@ function ManageEntry({ entry, info, onClose, onDone }: { entry: CrmQueueEntry; i
   );
 }
 
-function AvailabilityPanel({ info }: { info: CrmWorkspaceInfo }) {
+export function AvailabilityPanel({ info }: { info: CrmWorkspaceInfo }) {
   const [branch, setBranch] = useState(() => info.branches.find((item) => item.id === info.home_branch_id)?.id ?? info.branches[0]?.id ?? "");
   const read = useServerRead(() => branch ? loadCrmAvailability(branch) : Promise.resolve(null), [branch]);
   const data = read.data;
@@ -357,7 +201,7 @@ function AvailabilityPanel({ info }: { info: CrmWorkspaceInfo }) {
   );
 }
 
-function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSaved: () => void }) {
+export function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSaved: () => void }) {
   const forms = useServerRead(loadPublishedForms, []);
   const families = useMemo(() => {
     const seen = new Map<string, { id: string; familyId: string; name: string; version: number }>();

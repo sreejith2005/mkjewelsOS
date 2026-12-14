@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(),
-  lookup: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(),
+  lookup: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -24,6 +24,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
 }));
 vi.mock("@/features/crm/api", () => ({
   loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25,
+  loadCrmPurchaseShifted: mocks.shifted, loadCrmAvailability: mocks.availability,
 }));
 vi.mock("@/features/customers/api", async (importOriginal) => ({
   ...await importOriginal<object>(), loadCustomerList: mocks.list, loadCustomerListFilters: mocks.listFilters,
@@ -123,7 +124,7 @@ describe("CRM V2 access", () => {
   it("is its own section with its own bar, only for people with CRM V2", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Client database"]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase shifted", "Not bought", "Client database"]);
     expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
     expect(await screen.findByRole("heading", { name: "Walk-in" })).toBeTruthy();
     cleanup();
@@ -219,6 +220,58 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="?q=9820053101" />);
     expect(await screen.findByRole("article")).toBeTruthy();
     expect(mocks.lookup).toHaveBeenCalledWith("9820053101");
+  });
+});
+
+describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
+  const BANDRA = "11111111-1111-4111-8111-111111111111";
+  const queued = {
+    id: "22222222-2222-4222-8222-222222222222", token: "BAN-001", branch_id: BANDRA, branch: "Bandra", business_day: "2026-12-10", client_name: "Asha", phone: "919820012345",
+    client_code: "MKV-100021", is_existing_client: true, assigned_user_id: "u1", assigned_name: "Riya", status: "pending", registered_at: "2026-12-10T05:00:00Z", registered_by: null,
+    has_draft: true, draft_version: 1, draft_saved_at: null, completed_at: null, interaction_code: null, cancel_reason: null, origin_interaction_code: null,
+  };
+
+  it("has Walk-ins, CRM on duty and Form setup, and opens a queued visit inside CRM V2", async () => {
+    mocks.access.permissions = { "crm.view": true, "crm.walkin": true, "crm.version_two": true, "crm.manage_forms": true, "crm.referrals": true, "crm.gift_entries": true };
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
+    mocks.queue.mockResolvedValue({ total: 1, rows: [queued], counts: { unassigned: 0 }, can_manage: false });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    const bar = await screen.findByRole("navigation", { name: "CRM V2" });
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase shifted", "Not bought", "Add referrals", "Offer gift data", "Client database"]);
+    const views = await screen.findByLabelText("Walk-in views");
+    expect(views.textContent).toContain("Walk-ins");
+    expect(views.textContent).toContain("CRM on duty");
+    expect(views.textContent).toContain("Form setup");
+    const queue = await screen.findByRole("region", { name: "Today's walk-ins" });
+    fireEvent.click(await within(queue).findByRole("button", { name: "Continue" }));
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/walk-in/22222222-2222-4222-8222-222222222222");
+  });
+
+  it("hides Form setup from people who cannot choose the form", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    const views = await screen.findByLabelText("Walk-in views");
+    expect(views.textContent).not.toContain("Form setup");
+  });
+
+  it("adds a Purchase shifted walk-in linked to the earlier visit, at its store", async () => {
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: "b0", name: "Andheri" }, { id: BANDRA, name: "Bandra" }] });
+    mocks.lookup.mockResolvedValue({ q: "9820099999", people: [], phone: "919820099999" });
+    mocks.register.mockResolvedValue({ result: "registered", repeated_request: false, entry: { ...queued, client_name: "Leena" } });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search={`?q=9820099999&branch=${BANDRA}&origin=33333333-3333-4333-8333-333333333333`} />);
+    expect(await screen.findByText("This walk-in is linked to the earlier Purchase shifted visit.")).toBeTruthy();
+    const storeBox = screen.getAllByLabelText("Store").find((item) => !item.textContent?.includes("All my stores")) as HTMLSelectElement;
+    expect(storeBox.value).toBe(BANDRA);
+    fireEvent.change(await screen.findByLabelText("Client name"), { target: { value: "Leena" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add walk-in" })); });
+    expect(mocks.register).toHaveBeenCalledWith(expect.objectContaining({ branch_id: BANDRA, origin_interaction_id: "33333333-3333-4333-8333-333333333333", phone: "9820099999" }));
+  });
+
+  it("shows Purchase shifted inside CRM V2 and keeps its store links there", async () => {
+    mocks.shifted.mockResolvedValue({ from: "2026-12-01", to: null, total: 0, rows: [], destinations: [{ branch_id: BANDRA, name: "Bandra", count: 2 }] });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/purchase-shifted" search="" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Bandra · 2/ }));
+    expect(navigate).toHaveBeenCalledWith(`/crm/v2/purchase-shifted/${BANDRA}`);
+    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Purchase shifted" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
