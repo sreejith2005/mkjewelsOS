@@ -203,7 +203,10 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   // The franchise buttons: only for people who may read more than one franchise.
   const activeFranchise = filters.franchise || (options?.franchise_view?.length === 1 ? options.franchise_view[0] : "all");
   const showingSeveralFranchises = franchises.length > 1 && activeFranchise === "all";
-  const leadCount = options ? (options.segments.lead ?? 0) + (options.segments["non-buyer"] ?? 0) : undefined;
+  // Possible clients (0554) are counted with Clients, not Leads; "Billing clients only" leaves them out.
+  const possibleCount = options?.possible_clients ?? 0;
+  const leadCount = options ? Math.max(0, (options.segments.lead ?? 0) + (options.segments["non-buyer"] ?? 0) - possibleCount) : undefined;
+  const clientCount = options ? (options.segments.buyer ?? 0) + (filters.clientsOnly ? 0 : possibleCount) : undefined;
   const mainTotal = options ? options.total - (options.with_data_problems ?? 0) : undefined;
   type Chip = { label: string; clear: Partial<CustomerListFilters> };
   const chips: Chip[] = [];
@@ -239,8 +242,14 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
           <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
         </div>
         <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
-          { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: options?.segments.buyer }, { value: "lead", label: "Leads", count: leadCount },
+          { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: clientCount }, { value: "lead", label: "Leads", count: leadCount },
         ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
+        {filters.segment === "buyer" ? (
+          <label className="col-span-3 flex min-h-10 items-center gap-2 text-[13px] text-task-text sm:col-span-1" title="Clients in the billing data only; possible clients (marked a buyer elsewhere, such as the billing account list) are left out.">
+            <input checked={Boolean(filters.clientsOnly)} className="h-4 w-4" onChange={(event) => change({ clientsOnly: event.target.checked })} type="checkbox" />
+            Billing clients only{possibleCount && !filters.clientsOnly ? <span className="text-task-text-muted">({possibleCount.toLocaleString("en-IN")} possible included)</span> : null}
+          </label>
+        ) : null}
         {franchises.length > 1 ? wide ? (
           <Segmented<string> label="Franchise" onChange={(franchise) => change({ franchise, city: "", community: "", firstSource: "" })} options={[
             { value: "all", label: "All franchises" }, ...franchises.map((item) => ({ value: item.id, label: item.name })),

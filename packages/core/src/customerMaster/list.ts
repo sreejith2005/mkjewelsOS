@@ -15,6 +15,8 @@ export type CustomerContactWindow = "any" | "not_30" | "not_90" | "not_180" | "w
 export type CustomerListFilters = Readonly<{
   query: string;
   segment: CustomerSegment | "";
+  /** Migration 0554: with Clients, only clients in the billing data (possible clients left out). */
+  clientsOnly?: boolean;
   lifecycleStage: CustomerLifecycleStage | "";
   city: string;
   community: string;
@@ -119,6 +121,8 @@ export type CustomerListFilterOptions = Readonly<{
   communities: readonly CustomerFilterValue[];
   first_sources: readonly CustomerFilterValue[];
   segments: Readonly<Partial<Record<CustomerSegment, number>>>;
+  /** Migration 0554: non-clients marked a buyer elsewhere (also in the lead counts of segments). */
+  possible_clients?: number;
   import: readonly Readonly<{
     source: string; last_run_at: string | null; rows_received: number; failed: boolean;
     /** 0444; absent before that migration. */
@@ -148,6 +152,7 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   const query = filters.query.trim();
   if (query) payload.q = query;
   if (filters.segment) payload.segment = filters.segment;
+  if (filters.segment === "buyer" && filters.clientsOnly) payload.clients_only = true;
   if (filters.lifecycleStage) payload.lifecycle_stage = filters.lifecycleStage;
   if (filters.city) payload.cities = [filters.city];
   if (filters.community) payload.communities = [filters.community];
