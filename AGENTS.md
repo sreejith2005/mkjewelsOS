@@ -100,6 +100,17 @@ users, tasks, FMS, forms and the customer master database.
   cannot be altered or carry row triggers) and recreate the view when adding a
   column. Links from CRM screens go through `crmCustomerPath` /
   `crmInteractionPath` in `@jewelos/core`.
+- **Customer numbers are masked on the server (migration 0557,
+  `docs/security/crm-data-protection.md`).** Every staff-callable `crm_*` /
+  `customer_*` function that returns JSON returns through `customer.mask_out`:
+  without `customers.view_full_phone` a number is `••••••1234`;
+  `customer_reveal_phone` (permission `customers.reveal_phone`) shows it for 30
+  seconds, logged in `customer.phone_reveals` and budgeted. The body of a
+  non-CRM-V2 function is `public.<name>__unmasked`: change it there (or the
+  `__v2` body for CRM V2 entries); replacing the public name drops the masking
+  and 0557's pgTAP test fails. A new customer function needs the same wrapper.
+  Masked numbers sent back by the app are resolved on the server
+  (`customer.unmask_for_client`); never put one into a form or a new record.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`

@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, GitMerge, MessageCircle, Pencil, Phone, SlidersHorizontal } from "lucide-react";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { PhoneRevealControl, usePhoneReveal } from "./usePhoneReveal";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FOLLOW_UP_GROUP_LABELS, CUSTOMER_STAGE_LABELS, customerBusinessDay, daysAgoLabel, formatPhone, groupCustomerFollowUps, hasPermission,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FOLLOW_UP_GROUP_LABELS, CUSTOMER_STAGE_LABELS, customerBusinessDay, daysAgoLabel, formatPhone, groupCustomerFollowUps, hasPermission, isMaskedPhone,
   customerPageLayout, type CustomerDataProblem, type CustomerFollowUpGroup, type CustomerLifecycleStage, type CustomerTimelineSort,
 } from "@jewelos/core";
 import { loadCustomerClientPage, setCustomerDataReview, type CustomerAppointment, type CustomerClientPage, type CustomerFollowUp } from "./api";
@@ -206,6 +207,8 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const canEdit = Boolean(auth?.access && hasPermission(auth.access, "customers.edit"));
   const canMerge = Boolean(auth?.access && hasPermission(auth.access, "customers.merge"));
   const canSeeHistory = Boolean(auth?.access && (hasPermission(auth.access, "customers.view_edit_history") || hasPermission(auth.access, "customers.edit")));
+  const canReveal = Boolean(auth?.access && (hasPermission(auth.access, "customers.reveal_phone") || hasPermission(auth.access, "customers.view_full_phone")));
+  const phoneReveal = usePhoneReveal(data ? clientText(data, "client_code") : null, data?.phones ?? []);
   // After a save or an undo the page reads the customer again in place (no blank page, the scroll stays).
   useEffect(() => {
     if (edits === 0) return;
@@ -248,8 +251,9 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
   const client = data.client;
   const name = clientText(data, "primary_name") ?? "Unnamed customer";
-  const primaryPhone = data.phones.find((item) => item.kind === "primary")?.phone ?? null;
-  const otherPhones = data.phones.filter((item) => item.kind !== "primary");
+  const primaryPhone = phoneReveal.phones.find((item) => item.kind === "primary")?.phone ?? null;
+  const otherPhones = phoneReveal.phones.filter((item) => item.kind !== "primary");
+  const canContact = primaryPhone !== null && !isMaskedPhone(primaryPhone);
   const buyerMarks = Array.isArray(client.buyer_marks) ? client.buyer_marks.filter((item): item is string => typeof item === "string") : [];
   const otherNames = data.names.filter((item) => item.name !== clientText(data, "primary_name"));
   const today = customerBusinessDay(Date.now());
@@ -408,7 +412,8 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
                   <GitMerge aria-hidden className="h-4 w-4" />Merge
                 </Button>
               ) : null}
-{primaryPhone ? <>
+<PhoneRevealControl canReveal={canReveal} reveal={phoneReveal} />
+{canContact ? <>
               <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold sm:min-h-10" href={`tel:+${digits}`}>
                 <Phone aria-hidden className="h-4 w-4" />Call
               </a>

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(14);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -59,9 +59,15 @@ select is(current_setting('customer.book', true), 'main', 'the caller is left in
 select is(jsonb_array_length(public.crm_v2_walkin_lookup('98200') -> 'people'), 0, 'five digits are not looked up yet');
 select is(public.crm_v2_walkin_lookup('9820055611') #>> '{people,0,name}', 'Zzq Asha Mehta', 'a full number finds the CRM V2 customer');
 select is(public.crm_v2_walkin_lookup('982005560') #>> '{people,0,store}', 'v2', 'part of a number: CRM V2 first');
+select is((select count(*)::int from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') p where p ->> 'store' = 'main'), 0,
+          'without main database lookup (0557), a name does not search the main database');
+insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+select id, tenant_id, 'customers.lookup_main', 'grant' from public.user_profiles where email = 'crm-0556@test.local';
 select ok((select count(*) from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') p where p ->> 'store' = 'main') = 1
           and jsonb_array_length(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') <= 3,
-          'a name finds the main database too, not twice for a number already in CRM V2, and three at most');
+          'with it, a name finds the main database too, not twice for a number already in CRM V2, and three at most');
+delete from public.user_permission_overrides where permission_key = 'customers.lookup_main'
+   and user_profile_id = (select id from public.user_profiles where email = 'crm-0556@test.local');
 select is(public.crm_v2_walkin_lookup('9820055699') ->> 'phone', '919820055699', 'a full new number comes back to start a walk-in');
 
 select * from finish();

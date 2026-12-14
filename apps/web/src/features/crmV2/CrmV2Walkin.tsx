@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClipboardList, Search, UserPlus, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import {
-  CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission,
+  CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
 import { lookupCrmV2Walkin, type CrmV2Lookup, type CrmV2LookupPerson } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -32,7 +32,7 @@ function registerPhone(phone: string): string {
   return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
 }
 
-type Pending = Readonly<{ name: string; phone: string; result: Extract<CrmRegisterResult, { result: "needs_confirmation" | "confirmation_expired" }> }>;
+type Pending = Readonly<{ name: string; phone: string; clientCode: string | null; result: Extract<CrmRegisterResult, { result: "needs_confirmation" | "confirmation_expired" }> }>;
 
 /**
  * CRM V2 walk-in (owner 2026-12-14): one box. Type a number, a name or an ID; up to three people show while
@@ -117,13 +117,16 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
     return () => window.clearTimeout(timer);
   }, [text, ready]);
 
-  const register = async (key: string, name: string, phone: string, confirmationKey: string | null = null) => {
+  // A person found in the lookup may show a masked number (0557): the server reads the real one from their Client ID.
+  const register = async (key: string, name: string, phone: string, confirmationKey: string | null = null, clientCode: string | null = null) => {
+    const masked = isMaskedPhone(phone) && !!clientCode;
     if (!name.trim()) { setError("Type the client's name."); return; }
-    if (registerPhone(phone).length < 10) { setError("Type the client's full mobile number."); return; }
+    if (!masked && registerPhone(phone).length < 10) { setError("Type the client's full mobile number."); return; }
     setBusy(key); setError(null);
     try {
       const result = await registerCrmWalkin({
-        branch_id: branch, client_name: name.trim(), phone: registerPhone(phone), idempotency_key: requestKey(), confirmation_key: confirmationKey,
+        branch_id: branch, client_name: name.trim(), phone: masked ? phone : registerPhone(phone), idempotency_key: requestKey(), confirmation_key: confirmationKey,
+        ...(masked ? { client_code: clientCode } : {}),
         ...(origin ? { origin_interaction_id: origin } : {}),
       });
       if (result.result === "registered") {
@@ -131,7 +134,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
         toast.success(`${result.entry.client_name} added${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
         navigate(crmV2WalkinVisitPath(result.entry.id));
       } else {
-        setPending({ name, phone, result });
+        setPending({ name, phone, clientCode, result });
       }
     } catch (caught) {
       setError(errorMessage(caught));
@@ -181,7 +184,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
               ))}
             </ul>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button className="min-h-10" disabled={!!busy || !pending.result.confirmation_key} onClick={() => void register("again", pending.name, pending.phone, pending.result.confirmation_key)}>
+              <Button className="min-h-10" disabled={!!busy || !pending.result.confirmation_key} onClick={() => void register("again", pending.name, pending.phone, pending.result.confirmation_key, pending.clientCode)}>
                 {busy === "again" ? "Adding…" : "Add a separate visit"}
               </Button>
               <Button className="min-h-10" disabled={!!busy} onClick={() => setPending(null)} variant="ghost">Cancel</Button>
@@ -210,7 +213,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
               </span>
               <span className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                 <Button className="min-h-11" disabled={!canRegister || !stores.length || !phone || !person.name || !!busy}
-                  onClick={() => void register(key, person.name ?? "", phone ?? "")} title={!phone ? "No mobile number: type it in the box" : undefined}>
+                  onClick={() => void register(key, person.name ?? "", phone ?? "", null, person.client_code)} title={!phone ? "No mobile number: type it in the box" : undefined}>
                   <ClipboardList aria-hidden className="h-4 w-4" />{busy === key ? "Adding…" : "Add walk-in"}
                 </Button>
                 <Button className="min-h-11" onClick={() => navigate(person.store === "v2" ? crmV2ClientPath(person.client_code) : customerProfilePath(person.client_code))} variant="secondary">

@@ -25,8 +25,8 @@ update customer.ingest_state set last_error = null, last_run_at = '2026-11-27 10
 select ok((select error_since is null and last_ok_at = '2026-11-27 10:00+00' from customer.ingest_state where source = 'walkin' and tenant_id = customer.ingest_tenant()), 'a good read clears the problem');
 
 select customer_ingest_note_error('walkin', 'sheet_tab_not_found:Walk in');
-select ok(pg_get_functiondef('public.customer_list_filters(text)'::regprocedure) ~ '''error_since'', i.error_since', 'the Customers page gets the details');
-select ok(pg_get_functiondef('public.customer_list_filters(text)'::regprocedure) ~ '''label'', coalesce\(s.label, i.source\)', '... with the sheet name');
+select ok(pg_get_functiondef('public.customer_list_filters__unmasked(text)'::regprocedure) ~ '''error_since'', i.error_since', 'the Customers page gets the details');
+select ok(pg_get_functiondef('public.customer_list_filters__unmasked(text)'::regprocedure) ~ '''label'', coalesce\(s.label, i.source\)', '... with the sheet name');
 select is((select last_error from customer.ingest_state where source = 'walkin' and tenant_id = customer.ingest_tenant()), 'sheet_tab_not_found:Walk in', 'a code may carry the tab name');
 
 -- 12 months of automatic customer history.

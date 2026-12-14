@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarClock, CalendarPlus, ClipboardList, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
-import { CRM_V2_CLIENTS_PATH, crmV2ClientPath, crmV2WalkinPath, hasPermission } from "@jewelos/core";
+import { CRM_V2_CLIENTS_PATH, crmV2ClientPath, crmV2WalkinPath, hasPermission, isMaskedPhone } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -14,6 +14,7 @@ import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from 
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { MainDatabaseNote } from "./MainDatabaseNote";
+import { PhoneRevealControl, usePhoneReveal } from "@/features/customers/usePhoneReveal";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -92,7 +93,10 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
 function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void }) {
   const auth = useOptionalAuth();
   const canWalkin = !!auth?.access && hasPermission(auth.access, "crm.walkin");
+  const canReveal = !!auth?.access && (hasPermission(auth.access, "customers.reveal_phone") || hasPermission(auth.access, "customers.view_full_phone"));
   const { client } = data;
+  const reveal = usePhoneReveal(client.client_code, client.phones);
+  const phones = reveal.phones;
   const primary = client.phones[0]?.phone ?? null;
   const place = [client.locality, client.city, client.state, client.pincode].filter(Boolean).join(", ");
   return (
@@ -109,7 +113,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
       </div>
       <dl className="space-y-3 text-sm">
         <Fact icon={<Phone />} label="Mobile">
-          {client.phones.length ? client.phones.map((item) => <span className="block tabular-nums" key={item.phone}>{formatPhone(item.phone)}{item.kind !== "primary" ? <span className="text-task-text-muted"> · {titleCase(item.kind)}</span> : null}</span>) : "—"}
+          {phones.length ? phones.map((item, index) => <span className="block tabular-nums" key={`${item.kind}-${index}`}>{formatPhone(item.phone)}{item.kind !== "primary" ? <span className="text-task-text-muted"> · {titleCase(item.kind)}</span> : null}</span>) : "—"}
+          <span className="mt-1 block"><PhoneRevealControl canReveal={canReveal} reveal={reveal} /></span>
         </Fact>
         <Fact icon={<MapPin />} label="Location">{place || "—"}</Fact>
         <Fact label="Original source">{client.original_source ?? "—"}</Fact>
@@ -119,7 +124,7 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
       </dl>
       <div className="flex flex-col gap-2">
         {canWalkin ? (
-          <Button onClick={() => navigate(crmV2WalkinPath(primary ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
+          <Button onClick={() => navigate(crmV2WalkinPath(primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
           </Button>
         ) : null}
