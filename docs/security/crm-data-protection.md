@@ -1,11 +1,11 @@
 # CRM customer data protection
 
-Status: steps A (this document), B (migration 0557: masking, reveal, lookup
-limits) and C (migration 0558: limits, security events, export reason) are
-built; each is live once its migration is applied. Steps D (settings screens)
-and E (watermark, Android screen protection) are not built yet. It records what the effective database and the app allow **today**,
-what is wrong, and the order of the fixes. Each later step is its own pull
-request and its own owner-approved production release.
+Status: steps A (this document), B (0557: masking, reveal, lookup limits),
+C (0558: limits, security events, export reason), D (0559: Settings >
+Customer data security) and the web part of E (watermark) are built; each is
+live once its migration is applied and the web app deployed. Android screen
+protection (FLAG_SECURE) is not built: it needs a signed APK release from the
+owner's machine.
 
 Evidence level: the inventory was taken from `origin/main` at `d1c4b83`
 (migrations up to `0556_crm_v2_section.sql`), applied to a local, hosted-like
@@ -282,3 +282,13 @@ select p.oid::regprocedure from pg_proc p
 - **Not done:** files are still built in the browser from the masked, audited
   rows (a server-built file with a proxy download is a later step); no
   step-up sign-in for exports; budgets on rows per page.
+## Appendix D. Steps D and E as built (migration 0559, web)
+
+- **Settings > Customer data security** (`settings.manage_organization`):
+  today's counts, the limits, the security log (events and reveals), and
+  **Pause customer access**: a deny override on `crm.view`, effective on the
+  person's next request, with a reason, kept in `customer.security_pauses`;
+  **Restore access** puts back the override they had. Yourself and Super
+  Admins cannot be paused. All changes in `audit_logs`.
+- **Watermark** on every CRM and customer page: name, employee code and date,
+  faint, on screen and in print, never blocking clicks. A deterrent only.
