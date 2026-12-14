@@ -358,13 +358,13 @@ describe("Client 360 phase 2", () => {
     fireEvent.click(within(screen.getByRole("main", { name: "Customer workspace" })).getByRole("button", { name: "Create follow-up" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Kind"), { target: { value: "call_later" } });
-    fireEvent.change(within(dialog).getByLabelText("Date"), { target: { value: "2026-12-12" } });
+    fireEvent.change(within(dialog).getByLabelText("Date"), { target: { value: "2030-12-12" } });
     fireEvent.change(within(dialog).getByLabelText("Time"), { target: { value: "16:30" } });
     fireEvent.change(within(dialog).getByLabelText("What is it for"), { target: { value: "Share the ring sketch" } });
     await waitFor(() => expect(within(dialog).getByRole("option", { name: "Neha Jaiswal" })).toBeTruthy());
     fireEvent.change(within(dialog).getByLabelText("Who follows up"), { target: { value: "u2" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save follow-up" })); });
-    expect(mocks.createFollowUp).toHaveBeenCalledWith({ clientCode: "MKC-000123", kind: "call_later", dueAt: "2026-12-12T11:00:00.000Z", reason: "Share the ring sketch", assignedTo: "u2" });
+    expect(mocks.createFollowUp).toHaveBeenCalledWith({ clientCode: "MKC-000123", kind: "call_later", dueAt: "2030-12-12T11:00:00.000Z", reason: "Share the ring sketch", assignedTo: "u2" });
     await waitFor(() => expect(mocks.tab.mock.calls.filter((call) => call[1] === "follow_ups").length).toBeGreaterThan(before));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
