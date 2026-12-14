@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { CRM_V2_CLIENTS_PATH, CRM_V2_PATH, type PageId } from "@jewelos/core";
 import { Home } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserProfile } from "@/types";
@@ -32,14 +33,21 @@ const nav: readonly ShellNavItem[] = [
 
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
-function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask }: { navigate: (path: string) => void; onLogout?: () => Promise<void>; onQuickCreateTask?: () => void }) {
+function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, currentPage = "checklist_tasks", path = "/tasks", items = nav }: {
+  navigate: (path: string) => void;
+  onLogout?: () => Promise<void>;
+  onQuickCreateTask?: () => void;
+  currentPage?: PageId;
+  path?: string;
+  items?: readonly ShellNavItem[];
+}) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <ApplicationShell
-      branch={null} currentPage="checklist_tasks" drawerOpen={drawerOpen} launcherItems={[]}
-      logoDarkUrl="/logo-dark.svg" logoLightUrl="/logo-light.svg" nav={nav}
+      branch={null} currentPage={currentPage} drawerOpen={drawerOpen} launcherItems={[]}
+      logoDarkUrl="/logo-dark.svg" logoLightUrl="/logo-light.svg" nav={items}
       navigate={navigate} onDrawerOpenChange={setDrawerOpen} onLogout={onLogout} onQuickCreateTask={onQuickCreateTask}
-      path="/tasks" profile={profile}
+      path={path} profile={profile}
       theme="dark" onThemeChange={vi.fn()}
     >
       Section content
@@ -75,6 +83,40 @@ describe("account menu", () => {
 });
 
 describe("application navigation drawer", () => {
+  it.each([
+    { path: "/users", page: "users", trail: "TeamUsers", label: "Users" },
+    { path: "/tasks/import", page: "checklist_tasks", trail: "WorkTasks", label: "Tasks" },
+    { path: "/task-templates", page: "task_templates", trail: "WorkTask Control", label: "Task Control" },
+    { path: "/settings/permissions", page: "settings", trail: "AdministrationSettings", label: "Settings" },
+    { path: "/crm/master", page: "crm", trail: "CustomersCRM", label: "CRM" },
+    { path: CRM_V2_PATH, page: "crm", trail: "CustomersCRM V2", label: "CRM V2" },
+    { path: CRM_V2_CLIENTS_PATH, page: "crm", trail: "CustomersCRM V2", label: "CRM V2" },
+  ] as const)("shows $label as the only current section at $path", async ({ path, page, trail, label }) => {
+    const user = userEvent.setup();
+    const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
+    const items: readonly ShellNavItem[] = [
+      { Icon: Home, id: "crm", label: "CRM", path: "/crm", selected: !onCrmV2 },
+      { Icon: Home, id: "crm", label: "CRM V2", path: CRM_V2_PATH, navKey: "crm_v2", selected: onCrmV2 },
+      { Icon: Home, id: "task_templates", label: "Task Control", path: "/task-templates" },
+      ...nav,
+    ];
+    render(<ShellHarness currentPage={page} items={items} navigate={vi.fn()} path={path} />);
+
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+    const selected = within(drawer).getAllByRole("button", { current: "page" });
+    expect(selected.map((item) => item.textContent)).toEqual([label]);
+
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(crumbs.textContent).toBe(`MK Jewels${trail}`);
+    expect(crumbs.querySelector('[aria-current="page"]')?.textContent).toBe(label);
+
+    await user.click(within(drawer).getByRole("button", { name: "Find a section" }));
+    await screen.findByRole("combobox", { name: "Search sections and actions" });
+    const currentOptions = screen.getAllByRole("option").filter((item) => within(item).queryByText("Current"));
+    expect(currentOptions.map((item) => item.textContent)).toEqual([`${label}Current`]);
+  });
+
   it("starts closed, even with an old saved sidebar preference", () => {
     window.localStorage.setItem("jewelos:sidebar", "expanded");
     render(<ShellHarness navigate={vi.fn()} />);
