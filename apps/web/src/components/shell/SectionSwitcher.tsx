@@ -2,16 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type K
 import { CornerDownLeft, Search } from "lucide-react";
 import { groupNavigation, matchesNavigationQuery, type PageId } from "@jewelos/core";
 import { cn } from "@/lib/utils";
-
-export type SwitcherSection = Readonly<{
-  Icon: ComponentType<{ className?: string }>;
-  id: PageId;
-  label: string;
-  path: string;
-  description?: string | undefined;
-  navKey?: string | undefined;
-  selected?: boolean | undefined;
-}>;
+import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
 
 export type SwitcherAction = Readonly<{
   id: string;
@@ -34,7 +25,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
   currentPage: PageId;
   navigate: (path: string) => void;
   onClose: () => void;
-  sections: readonly SwitcherSection[];
+  sections: readonly ShellNavItem[];
 }>) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -52,7 +43,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
   const entries = useMemo<readonly Entry[]>(() => {
     const sectionEntries = groupNavigation(sections).flatMap((group) => group.items
       .filter((item) => matchesNavigationQuery(query, item.label, item.description))
-      .map((item) => ({ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: item.selected ?? item.id === currentPage, run: () => navigate(item.path) })));
+      .map((item) => ({ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: navItemSelected(item, currentPage), run: () => navigate(item.path) })));
     const actionEntries = actions
       .filter((action) => matchesNavigationQuery(query, action.label, action.description))
       .map((action) => ({ key: `action-${action.id}`, group: "Actions", label: action.label, description: action.description, Icon: action.Icon, current: false, run: action.run }));

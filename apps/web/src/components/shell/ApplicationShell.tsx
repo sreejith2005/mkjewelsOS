@@ -25,17 +25,17 @@ export type ShellNavItem = Readonly<{
   label: string;
   path: string;
   /**
-   * A second menu entry inside one section (CRM V2 inside CRM, 2026-12-14) has its own key, description and
-   * selected state; without them an entry is keyed, described and selected by its section.
+   * Entries that share a page id can use their own key, description, and selection
+   * within that page.
    */
   navKey?: string;
-  description?: string;
+  description?: string | undefined;
   selected?: boolean;
 }>;
 
 /** Whether a menu entry is the one being shown. */
 export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolean {
-  return item.selected ?? item.id === currentPage;
+  return item.id === currentPage && (item.selected ?? true);
 }
 
 export function ApplicationShell({
