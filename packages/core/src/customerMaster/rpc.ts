@@ -160,6 +160,8 @@ export type CustomerMasterFunctions = {
   crm_v2_main_matches: { Args: { p_phone?: string | null; p_client_code?: string | null }; Returns: Json };
   // CRM V2 customer list (migration 0539): only CRM V2's own customers.
   crm_v2_clients: { Args: { p_search?: string | null; p_limit?: number; p_offset?: number }; Returns: Json };
+  // CRM data protection (migration 0557): a customer's full numbers for 30 seconds, logged and budgeted.
+  customer_reveal_phone: { Args: { p_client_code: string }; Returns: Json };
   // CRM V2 phase 3 (migration 0534): marketing consent.
   crm_v2_consent: { Args: { p_client_code: string; p_history_limit?: number }; Returns: Json };
   crm_v2_record_consent: {

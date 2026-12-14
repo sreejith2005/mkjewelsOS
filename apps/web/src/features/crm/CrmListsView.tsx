@@ -2,7 +2,7 @@ import { VerificationBadge } from "@/features/customers/CustomerVerificationPane
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import {
-  crmV2WalkinPath, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission,
+  crmV2WalkinPath, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -33,9 +33,11 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurc
   const read = useServerRead(() => loadCrmPurchaseShifted({ destination: branchId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(q ? { q } : {}) }, page), [branchId, from, to, q, page]);
   const data = read.data;
   const verified = useVerifyStatuses(data?.rows.map((row) => row.client_code) ?? []);
-  const register = (row: { client_name: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
+  const register = (row: { client_name: string | null; client_code?: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
     // Walk-ins are added in CRM V2 (2026-12-14): its box opens with the number, the store and the earlier visit.
-    navigate(crmV2WalkinPath(row.phone ?? row.client_name, { branch: row.destination_branch_id, origin: row.interaction_id }));
+    // A masked number (0557) cannot be looked up, so the box opens with the Client ID instead.
+    const typed = row.phone && !isMaskedPhone(row.phone) ? row.phone : row.client_code ?? row.client_name;
+    navigate(crmV2WalkinPath(typed, { branch: row.destination_branch_id, origin: row.interaction_id }));
   };
   return (
     <div>

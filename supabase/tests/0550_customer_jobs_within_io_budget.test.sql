@@ -27,7 +27,7 @@ select ok((select refreshed_at > now() - interval '1 minute' from customer.table
             where wanted_at is not null and tenant_id = (select id from tenants where slug = 'customer-0550')), '... and its counts are new');
 update customer.table_value_fields set wanted_at = now() where tenant_id = (select id from tenants where slug = 'customer-0550');
 select ok((public.customer_table_values_pass() ->> 'fields')::int <= 6, 'a run counts a few lists at most');
-select ok(position('interval ''6 hours''' in (select prosrc from pg_proc where proname = 'customer_table_values')) > 0, 'opening a list asks for new counts only after 6 hours');
+select ok(position('interval ''6 hours''' in (select string_agg(prosrc, ' ') from pg_proc where proname in ('customer_table_values', 'customer_table_values__unmasked'))) > 0, 'opening a list asks for new counts only after 6 hours');
 select ok(public.customer_trim_job_history() >= 0, 'the job history trim runs');
 
 select * from finish();

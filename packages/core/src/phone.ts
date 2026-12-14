@@ -283,8 +283,20 @@ export function splitPhone(stored: string | null | undefined): { countryCode: st
     : { countryCode: DEFAULT_COUNTRY_CODE, number: digitsOf(stored ?? "") };
 }
 
-/** "+91 9987323456" for display; the value as stored when it is not a phone. */
+/**
+ * A number the server masked (migration 0557): six dots and the last 4 digits, "••••••3456".
+ * Staff without customers.view_full_phone get these; customers.reveal_phone shows the full
+ * number for 30 seconds. A masked number is never typed into a form or sent as a new number.
+ */
+export const MASKED_PHONE_PATTERN = /^•{6}\d{4}$/;
+
+export function isMaskedPhone(value: string | null | undefined): boolean {
+  return typeof value === "string" && MASKED_PHONE_PATTERN.test(value);
+}
+
+/** "+91 9987323456" for display; the value as stored when it is not a phone (a masked one stays masked). */
 export function formatPhone(stored: string | null | undefined): string {
+  if (isMaskedPhone(stored)) return stored ?? "";
   const digits = storedPhone(stored);
   const countryCode = countryCodeOf(digits);
   if (!digits) return stored ?? "";

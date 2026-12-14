@@ -1,7 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { crmInteractionPath, crmCustomerPath } from "@jewelos/core";
+import { crmInteractionPath, crmCustomerPath, isMaskedPhone } from "@jewelos/core";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
@@ -70,6 +70,7 @@ export function indiaToday(): string {
 /** A phone number as people read it: +91 98200 12345. */
 export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return "—";
+  if (isMaskedPhone(phone)) return phone;
   if (/^91\d{10}$/.test(phone)) return `+91 ${phone.slice(2, 7)} ${phone.slice(7)}`;
   return `+${phone}`;
 }

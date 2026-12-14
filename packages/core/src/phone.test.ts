@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composePhone, formPhoneParts, isCompletePhone, phoneError } from "./phone";
+import { composePhone, formatPhone, formPhoneParts, isCompletePhone, isMaskedPhone, phoneError } from "./phone";
 
 describe("form phone answers", () => {
   it("never re-guesses a legacy answer into another country", () => {
@@ -23,5 +23,16 @@ describe("form phone answers", () => {
     expect(isCompletePhone("+919876543210")).toBe(true);
     expect(isCompletePhone("+6591234567")).toBe(true);
     expect(isCompletePhone("9876543210")).toBe(true);
+  });
+});
+
+describe("masked numbers (migration 0557)", () => {
+  it("knows a masked number and leaves it as it is", () => {
+    expect(isMaskedPhone("••••••3456")).toBe(true);
+    expect(isMaskedPhone("919987323456")).toBe(false);
+    expect(isMaskedPhone("• note")).toBe(false);
+    expect(isMaskedPhone(null)).toBe(false);
+    expect(formatPhone("••••••3456")).toBe("••••••3456");
+    expect(formatPhone("919987323456")).toBe("+91 9987323456");
   });
 });

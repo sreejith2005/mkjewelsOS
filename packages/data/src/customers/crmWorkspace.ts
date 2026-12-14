@@ -132,6 +132,8 @@ export type CrmRegisterResult =
 export type CrmRegisterRequest = Readonly<{
   branch_id: string; client_name: string; phone: string; idempotency_key: string;
   confirmation_key?: string | null; origin_interaction_id?: string | null;
+  /** With a masked phone (someone found in the lookup), the server reads the real number from this customer (0557). */
+  client_code?: string | null;
 }>;
 
 export async function registerCrmWalkin(request: CrmRegisterRequest): Promise<CrmRegisterResult> {

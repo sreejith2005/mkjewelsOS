@@ -1,7 +1,8 @@
 # CRM customer data protection
 
-Status: **Phase 1, step A: inventory and plan.** Nothing in this document is
-live yet. It records what the effective database and the app allow **today**,
+Status: **step A (this document) and step B (migration 0557, server-side
+masking, reveal and lookup limits) are written; neither is live until the
+owner applies them.** The rest of the plan is not built yet. It records what the effective database and the app allow **today**,
 what is wrong, and the order of the fixes. Each later step is its own pull
 request and its own owner-approved production release.
 
@@ -116,7 +117,7 @@ numbers. This is the most important finding.
 | F7 | Medium | Refused requests are not logged; no security dashboard | C, D |
 | F8 | Medium | Access UI fails open to role defaults when the access RPC fails | D |
 | F9 | Medium | Android shell allows screenshots of customer screens | E |
-| F10 | Low | Two `SECURITY DEFINER` functions without `search_path = ''` | B |
+| F10 | Low | `notify_fms_stage_assignment` had no fixed `search_path` (fixed in 0557); `customer_std_set_policy` uses `public` | B |
 | F11 | Low | Form answer exports can carry customer contact data outside CRM permissions | C |
 
 ## 3. Target design
@@ -171,7 +172,27 @@ release following `PRODUCTION_SWITCH_PLAYBOOK.md`. No customer record is
 changed or deleted by any step. There is no indefinite transition mode: any
 temporary broad grant carries an expiry.
 
-## 5. Owner decisions needed before step B
+## 5. Owner decisions
+
+Decided on 2026-12-14:
+
+- **Full numbers without Reveal:** Super Admin, Admin, Director, Manager, and
+  any department, designation or person the owner grants
+  (`customers.view_full_phone`; default roles super_admin, admin, manager;
+  Directors and others through the existing permission overrides).
+- **Main database search from the walk-in lookup:** the same group
+  (`customers.lookup_main`). Others see only "already in the main database"
+  with a masked number.
+- **Franchise scope:** all franchises, as today. `readable_franchise_ids()`
+  stays open; no scope change in step B.
+- **Reveal:** not answered. Interim default is `customers.reveal_phone` for
+  the crm role (30 seconds, logged, 50 a day); it can be changed with an
+  override.
+
+Still open (needed before step C): step-up method for exports, and which named
+users are Directors.
+
+Original questions:
 
 1. Which roles keep **full phone numbers** without a reveal (proposed: none;
    Super Admin and granted Admins reveal with an audit like everyone else).
@@ -204,3 +225,36 @@ select p.oid::regprocedure from pg_proc p
  where p.prosecdef and p.pronamespace = 'public'::regnamespace
    and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%');
 ```
+
+## Appendix B. Step B as built (migration 0557)
+
+- **Keys:** `customers.view_full_phone` (super_admin, admin, manager),
+  `customers.reveal_phone` (crm), `customers.lookup_main` (super_admin, admin,
+  manager); `customers.view_sensitive` restated to super_admin, admin, manager.
+  Directors, departments and people get them through the existing overrides.
+- **Masking:** `customer.mask_out` masks string values under phone-like keys
+  (`phone`, `phones`, `primary_phone`, `mobile`, `whatsapp`, `number`, ...,
+  but not product, repair, invoice or similar numbers) and form answers whose
+  label names a phone. A number the caller typed stays readable. Every
+  staff-callable `crm_*` / `customer_*` JSON function returns through it;
+  `customer_search` (rows) has its own wrapper.
+- **Not masked, on purpose:** the walk-in visit a CRM person is handling
+  (`crm_walkin_entry`, `_save_draft`, `_submit`: the visit form needs the
+  number) and the Super Admin data-quality jobs (`customer_dup_ai_*`,
+  `customer_std_ai_*`).
+- **Masked numbers coming back** (verify, profile edits, walk-in register from
+  the lookup, the main-database note) are resolved on the server from the
+  customer and the last 4 digits. A walk-in registered this way counts as a
+  reveal. Forms skip masked values when filling, and a form answer or profile
+  edit holding a masked number is refused by the database.
+- **Reveal:** `customer_reveal_phone(client_code)`; 30 seconds in the app; 50 a
+  day per person (India day), logged in `customer.phone_reveals` and
+  `audit_logs` (`customer_phone_revealed`) without the number.
+- **Walk-in lookup:** without `customers.lookup_main`, names and partial numbers
+  search only CRM V2; a full typed number also finds a main-database person
+  (name, Client ID and type only).
+- **Known limits:** masking is by key and value shape, so a number written
+  inside free text (a remark, a note) is not masked. A person who can reveal
+  can still write a number down; the log and the daily limit are the control.
+  Exports, budgets on searches and profile opens, the security event store
+  and the settings screens are steps C and D.
