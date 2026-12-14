@@ -6,12 +6,13 @@ import { defaultTaskSearch, taskSearchActive, TASK_SUBSECTION_LABELS, type TaskS
 import { isInterruptedRead } from "@jewelos/api-client/readRetry";
 import { TaskSearchControls } from "@/features/tasks/TaskSearchControls";
 import { FmsTaskWorkspace } from "@/features/tasks/fms/FmsTaskWorkspace";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Plus, RefreshCw, ShieldCheck, Upload, UserRoundPlus } from "lucide-react";
 import { defaultSupervisedWorkFilter } from "@jewelos/core/processCoordinators";
 import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { TASK_IN_LOOP_PATH, canReviewTask, deriveTaskMutationCapability, hasPermission, type TaskFeedStatusFilter } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
+import { lazyPage } from "@/lib/lazyPage";
 import { Button, Modal, Notice } from "@/components/ui";
 import {
   createDelegationTask,
@@ -49,7 +50,7 @@ import { cn } from "@/lib/utils";
 import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
 
 const TASK_TOPICS = ["tasks", "forms", "fms", "organization"] as const;
-const SupervisingPanel = lazy(() => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
+const SupervisingPanel = lazyPage("tasks-supervising", () => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
 const SUPERVISING_SEARCH = "?view=supervising";
 
 export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {

@@ -1,10 +1,11 @@
-import {lazy,Suspense,useEffect,useState} from "react";
+import { Suspense, useEffect, useState } from "react";
 import {hasPermission} from "@jewelos/core";
 import {fetchSupervisionOptions} from "@jewelos/data/analytics/index";
 import {useAuth} from "@/auth/AuthContext";
+import { lazyPage } from "@/lib/lazyPage";
 import {PerformanceDashboard} from "./performance/PerformanceDashboard";
-const ManagementDashboard=lazy(()=>import("./insights/ManagementDashboard").then(m=>({default:m.ManagementDashboard})));
-const SupervisionDashboard=lazy(()=>import("./supervision/SupervisionDashboard").then(m=>({default:m.SupervisionDashboard})));
+const ManagementDashboard = lazyPage("dashboard-insights", () => import("./insights/ManagementDashboard").then((module) => ({ default: module.ManagementDashboard })));
+const SupervisionDashboard = lazyPage("dashboard-supervision", () => import("./supervision/SupervisionDashboard").then((module) => ({ default: module.SupervisionDashboard })));
 
 export type DashboardSection="performance"|"insights"|"supervision";
 /** Keys only a Management insights link carries. Such a link (or a saved view) still opens insights. */

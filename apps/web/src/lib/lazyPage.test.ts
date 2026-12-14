@@ -22,6 +22,27 @@ describe("recoverFromStaleLazyPageChunk", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("reloads when Vite cannot preload a section stylesheet", () => {
+    const reload = vi.fn();
+
+    expect(recoverFromStaleLazyPageChunk("crm", new Error("Unable to preload CSS for /assets/Section-old.css"), reload)).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("leaves recovery to the user when the browser cannot persist a reload guard", () => {
+    const reload = vi.fn();
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage access denied", "SecurityError");
+    });
+    try {
+      const error = new TypeError("Failed to fetch dynamically imported module: /assets/Section-old.js");
+      expect(recoverFromStaleLazyPageChunk("crm", error, reload)).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
   it("recovers Firefox's stale dynamic-module error", () => {
     const reload = vi.fn();
 

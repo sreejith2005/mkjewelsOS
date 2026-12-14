@@ -1,21 +1,22 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import {
   CRM_V2_CLIENTS_PATH, CRM_V2_GIFTS_PATH, CRM_V2_NOT_BOUGHT_PATH, CRM_V2_PATH, CRM_V2_PURCHASE_SHIFTED_PATH, CRM_V2_REFERRALS_PATH,
   crmV2ClientPath, crmV2PurchaseShiftedPath, hasPermission, type CrmWorkspaceRoute, type PermissionKey,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { SectionBar } from "@/features/crm/CrmNavigation";
 import { CrmV2Walkin } from "./CrmV2Walkin";
 import { Client360 } from "./Client360";
 
 // Each page loads when it is opened.
-const CustomerMasterList = lazy(() => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterList })));
-const CrmWalkinVisit = lazy(() => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
-const CrmPurchaseShiftedView = lazy(() => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
-const CrmNotBoughtView = lazy(() => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
-const CrmReferralsView = lazy(() => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
-const CrmGiftsView = lazy(() => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
+const CustomerMasterList = lazyPage("crm-v2-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterList })));
+const CrmWalkinVisit = lazyPage("crm-v2-walkin-visit", () => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
+const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
+const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
+const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
+const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
 
 export type CrmV2View = Extract<CrmWorkspaceRoute, { section: "v2" }>;
 type Page = "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "clients";
