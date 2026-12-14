@@ -32,7 +32,11 @@ const DRAFT_DELAY_MS = 1500;
  * filled, and submitted once. The server records the form, the client and the
  * visit in one transaction; a repeated submit returns the first result.
  */
-export function CrmWalkinVisit({ queueId, navigate }: { queueId: string; navigate: (to: string) => void }) {
+export function CrmWalkinVisit({ queueId, navigate, backPath = CRM_QUEUE_PATH }: {
+  queueId: string; navigate: (to: string) => void;
+  /** Where "Walk-ins" goes back to: CRM's queue, or CRM V2's walk-in page. */
+  backPath?: string;
+}) {
   const entryRead = useServerRead(() => loadCrmWalkinEntry(queueId), [queueId]);
   const entry = entryRead.data;
   const templateId = entry?.binding.published_template_id ?? null;
@@ -40,19 +44,19 @@ export function CrmWalkinVisit({ queueId, navigate }: { queueId: string; navigat
     () => templateId && entry?.status === "pending" ? Promise.all([loadFormVersion(templateId), loadFormDynamicOptions()]) : Promise.resolve(null),
     [templateId, entry?.status],
   );
-  const back = <BackButton label="Walk-ins" onClick={() => navigate(CRM_QUEUE_PATH)} />;
+  const back = <BackButton label="Walk-ins" onClick={() => navigate(backPath)} />;
   return (
     <div>
       <CrmPageHeader back={back} meta={entry ? [formatPhone(entry.phone), entry.branch, entry.client_code].filter(Boolean).join(" · ") : undefined} title={entry ? entry.client_name : "Walk-in"} />
       <ReadState error={entryRead.error} hasData={!!entry} label="Loading the walk-in" loading={entryRead.loading} onRetry={entryRead.reload}>
         {entry ? (
-          entry.status === "completed" ? <Completed entry={entry} navigate={navigate} />
+          entry.status === "completed" ? <Completed backPath={backPath} entry={entry} navigate={navigate} />
             : entry.status === "cancelled" ? <EmptyState title="This entry was cancelled">{entry.cancel_reason ?? ""}</EmptyState>
             : !entry.binding.configured || !templateId ? <EmptyState title="No walk-in form yet">A Super Admin chooses the Forms Library form under Client walk-in → Form setup.</EmptyState>
             : (
               <ReadState error={formRead.error} hasData={!!formRead.data} label="Loading the form" loading={formRead.loading} onRetry={formRead.reload}>
                 {formRead.data ? (
-                  <VisitForm definition={formRead.data[0].definition} entry={entry} navigate={navigate} onCompleted={entryRead.reload} options={formRead.data[1]} templateId={templateId} />
+                  <VisitForm backPath={backPath} definition={formRead.data[0].definition} entry={entry} navigate={navigate} onCompleted={entryRead.reload} options={formRead.data[1]} templateId={templateId} />
                 ) : null}
               </ReadState>
             )
@@ -77,9 +81,9 @@ function startingAnswers(entry: CrmWalkinEntryDetail, definition: FormTemplateDe
   return answers;
 }
 
-function VisitForm({ entry, definition, templateId, options, navigate, onCompleted }: {
+function VisitForm({ entry, definition, templateId, options, navigate, onCompleted, backPath }: {
   entry: CrmWalkinEntryDetail; definition: FormTemplateDefinition; templateId: string; options: FormOptions;
-  navigate: (to: string) => void; onCompleted: () => void;
+  navigate: (to: string) => void; onCompleted: () => void; backPath: string;
 }) {
   const initial = useMemo(() => startingAnswers(entry, definition), [entry, definition]);
   const formChanged = !!entry.draft && (entry.draft.template_id !== templateId || entry.draft.template_stamp !== entry.template_stamp);
@@ -159,7 +163,7 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
         <p className="text-sm text-task-text">{entry.client_name} is saved{result.client_code ? <> as <AppLink href={crmCustomerPath(result.client_code)} navigate={navigate}>{result.client_code}</AppLink></> : null}.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {result.interaction_code ? <Button className="min-h-10" onClick={() => navigate(crmInteractionPath(result.interaction_code!, result.client_code))} variant="secondary">Open the visit</Button> : null}
-          <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}>Back to walk-ins</Button>
+          <Button className="min-h-10" onClick={() => navigate(backPath)}>Back to walk-ins</Button>
           <Button className="min-h-10" onClick={onCompleted} variant="ghost">Done</Button>
         </div>
       </Panel>
@@ -198,14 +202,14 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
   );
 }
 
-function Completed({ entry, navigate }: { entry: CrmWalkinEntryDetail; navigate: (to: string) => void }) {
+function Completed({ entry, navigate, backPath }: { entry: CrmWalkinEntryDetail; navigate: (to: string) => void; backPath: string }) {
   return (
     <Panel title="Visit completed">
       <p className="text-sm text-task-text">Completed {entry.completed_at ? formatDateTime(entry.completed_at) : ""}{entry.assigned_name ? ` by ${entry.assigned_name}` : ""}.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {entry.client_code ? <Button className="min-h-10" onClick={() => navigate(crmCustomerPath(entry.client_code!))} variant="secondary">Client profile</Button> : null}
         {entry.interaction_code ? <Button className="min-h-10" onClick={() => navigate(crmInteractionPath(entry.interaction_code!, entry.client_code))} variant="secondary">The visit</Button> : null}
-        <Button className="min-h-10" onClick={() => navigate(CRM_QUEUE_PATH)}><ArrowLeft aria-hidden className="h-4 w-4" />Walk-ins</Button>
+        <Button className="min-h-10" onClick={() => navigate(backPath)}><ArrowLeft aria-hidden className="h-4 w-4" />Walk-ins</Button>
       </div>
     </Panel>
   );

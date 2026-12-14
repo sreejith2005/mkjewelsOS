@@ -15,6 +15,11 @@ describe("groupNavigation", () => {
     ]);
   });
 
+  it("keeps every entry of a section with more than one (CRM and CRM V2), in order", () => {
+    const groups = groupNavigation([{ id: "sales_recording", key: "si" }, { id: "crm", key: "crm" }, { id: "crm", key: "crm_v2" }] as const);
+    expect(groups[0]?.items.map((item) => item.key)).toEqual(["crm", "crm_v2", "si"]);
+  });
+
   it("keeps a page no group names, in Main, so it never disappears", () => {
     const groups = groupNavigation([{ id: "dashboard" }, { id: "meeting_ai" }] as const);
     expect(groups[0]?.items.map((item) => item.id)).toEqual(["dashboard", "meeting_ai"]);

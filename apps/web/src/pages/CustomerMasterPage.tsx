@@ -4,7 +4,7 @@ import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList } from "@/features/customers/api";
+import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
 import { CustomerDataSearchBox, CustomerDataSearchSummary, CustomerSearchWhyLine, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
@@ -35,10 +35,13 @@ const SEARCH_DEBOUNCE_MS = 350;
  * and page are kept in memory while the app is open (never stored), and
  * forgotten on sign-out.
  */
-let remembered: { filters: CustomerListFilters; searchText: string; page: number } | null = null;
-onCrmSessionReset(() => { remembered = null; });
+type RememberedList = { filters: CustomerListFilters; searchText: string; page: number };
+let remembered: RememberedList | null = null;
+/** CRM V2's Client database keeps its own (0556): the two lists are different customers. */
+let rememberedV2: RememberedList | null = null;
+onCrmSessionReset(() => { remembered = null; rememberedV2 = null; });
 /** Test hook: forget the remembered list state and everything the CRM session holds. */
-export function resetCustomerMasterListState(): void { remembered = null; clearCrmSession(); }
+export function resetCustomerMasterListState(): void { remembered = null; rememberedV2 = null; clearCrmSession(); }
 
 const SECTION_LABEL: Record<"home" | "list" | "review" | "table" | "standards" | "verified", string> = {
   home: "Overview", list: "Client database", review: "Review duplicates", table: "Table view", standards: "Clean up data", verified: "Verified data",
@@ -132,12 +135,22 @@ function FollowUpCell({ iso, today }: { iso: string | null; today: string }) {
   );
 }
 
-/** Every client and lead in one filtered list (/crm/master). */
-function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: string) => void }) {
-  const [filters, setFilters] = useState<CustomerListFilters>(() => ({ ...EMPTY_CUSTOMER_LIST_FILTERS, ...remembered?.filters, franchise: remembered?.filters?.franchise || "all" }));
-  const [searchText, setSearchText] = useState(() => remembered?.searchText ?? "");
-  const [page, setPage] = useState(() => remembered?.page ?? 0);
-  useEffect(() => { remembered = { filters, searchText, page }; }, [filters, searchText, page]);
+/**
+ * Every client and lead in one filtered list (/crm/master). The same list, types, tags, filters and sort
+ * show CRM V2's own customers in CRM V2's Client database (store "v2", migration 0556).
+ */
+export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenClient: (clientCode: string) => void; store?: "main" | "v2" }) {
+  const v2 = store === "v2";
+  const [filters, setFilters] = useState<CustomerListFilters>(() => {
+    const kept = v2 ? rememberedV2 : remembered;
+    return { ...EMPTY_CUSTOMER_LIST_FILTERS, ...kept?.filters, franchise: kept?.filters?.franchise || "all" };
+  });
+  const [searchText, setSearchText] = useState(() => (v2 ? rememberedV2 : remembered)?.searchText ?? "");
+  const [page, setPage] = useState(() => (v2 ? rememberedV2 : remembered)?.page ?? 0);
+  useEffect(() => {
+    if (v2) rememberedV2 = { filters, searchText, page };
+    else remembered = { filters, searchText, page };
+  }, [v2, filters, searchText, page]);
   const [result, setResult] = useState<CustomerListPage | null>(null);
   const [options, setOptions] = useState<CustomerListFilterOptions | null>(null);
   const [loading, setLoading] = useState(true);
@@ -151,14 +164,14 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
     const request = ++requestRef.current;
     setLoading(true); setError(null);
     try {
-      const next = await loadCustomerList(filters, page);
+      const next = await (v2 ? loadCustomerList(filters, page, "v2") : loadCustomerList(filters, page));
       if (request === requestRef.current) setResult(next);
     } catch (reason) {
       if (request === requestRef.current) setError(errorMessage(reason));
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [filters, page]);
+  }, [filters, page, v2]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -166,6 +179,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   useEffect(() => {
     if (restored.current || !result) return;
     restored.current = true;
+    if (v2) return;
     const y = takePendingScroll(CUSTOMER_MASTER_PATH);
     if (y) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
   }, [result]);
@@ -174,9 +188,10 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   // and the read is shared with the section bar's (same franchise, same moment).
   useEffect(() => {
     let current = true;
-    loadSharedListFilters(filters.franchise).then((value) => { if (current) setOptions(value); }).catch(() => undefined);
+    (v2 ? loadCustomerListFilters(filters.franchise, "v2") : loadSharedListFilters(filters.franchise))
+      .then((value) => { if (current) setOptions(value); }).catch(() => undefined);
     return () => { current = false; };
-  }, [filters.franchise]);
+  }, [v2, filters.franchise]);
 
   useEffect(() => {
     // Nothing to do when the box already matches the applied search (first load, or coming back to the list).
@@ -223,8 +238,9 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
   return (
     <section className="w-full">
       <CrmPageHeader
-        actions={options ? <DataHealth items={options.import} /> : null}
+        actions={options && !v2 ? <DataHealth items={options.import} /> : null}
         meta={<>
+          {v2 ? "CRM V2 · " : ""}
           {mainTotal !== undefined ? `${mainTotal.toLocaleString("en-IN")} clients and leads` : "Every client and lead"}
           {options?.with_data_problems ? ` · ${options.with_data_problems.toLocaleString("en-IN")} set aside for data problems` : ""}
         </>}
@@ -236,11 +252,13 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Find a customer: name, phone, MKC, MKF or MKREF" type="search" value={searchText} />
+            placeholder={v2 ? "Find a customer: name, phone or MKV" : "Find a customer: name, phone, MKC, MKF or MKREF"} type="search" value={searchText} />
         </label>
-        <div className="col-span-3 min-w-0 sm:max-w-md sm:flex-1">
-          <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
-        </div>
+        {v2 ? null : (
+          <div className="col-span-3 min-w-0 sm:max-w-md sm:flex-1">
+            <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
+          </div>
+        )}
         <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
           { value: "", label: "All", count: mainTotal }, { value: "buyer", label: "Clients", count: clientCount }, { value: "lead", label: "Leads", count: leadCount },
         ]} value={filters.segment === "non-buyer" ? "lead" : filters.segment} />
@@ -276,8 +294,10 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         </label>
       </div>
 
-      <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false} onScope={(searchScope) => change({ searchScope })}
-        onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} scope={filters.searchScope ?? ""} terms={dataTerms} />
+      {v2 ? null : (
+        <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false} onScope={(searchScope) => change({ searchScope })}
+          onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} scope={filters.searchScope ?? ""} terms={dataTerms} />
+      )}
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         <p aria-live="polite" className="mr-2 text-[13px] font-medium tabular-nums text-task-text">
@@ -353,7 +373,7 @@ function CustomerMasterList({ onOpenClient }: { onOpenClient: (clientCode: strin
         {result && result.rows.length === 0 && !loading ? (
           <li>{activeFilters > 0
             ? <EmptyState action={<Button onClick={clear} variant="secondary">Clear all filters</Button>} title="No customers match these filters.">Remove a filter or change the search to see more.</EmptyState>
-            : <EmptyState title="No customers yet.">They appear here as the sheets are read.</EmptyState>}</li>
+            : <EmptyState title="No customers yet.">{v2 ? "They appear here as walk-ins and forms add them." : "They appear here as the sheets are read."}</EmptyState>}</li>
         ) : null}
         {result === null && loading ? <li><SkeletonRows label="Loading customers" rows={8} /></li> : null}
         {result === null && !loading && error ? <li><EmptyState title="The list could not be loaded.">Retry above; nothing is shown until it loads.</EmptyState></li> : null}

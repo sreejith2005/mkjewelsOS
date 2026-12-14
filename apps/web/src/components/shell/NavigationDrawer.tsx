@@ -5,7 +5,7 @@ import { groupNavigation, type PageId } from "@jewelos/core";
 import { initials } from "@/lib/format";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
-import type { ShellNavItem } from "./ApplicationShell";
+import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
 import { NavCountBadge } from "./NavCountBadge";
 
 export function NavigationDrawer({
@@ -82,9 +82,10 @@ export function NavigationDrawer({
     onNavigate(path);
   };
 
-  const renderItem = ({ Icon, id, label, path }: ShellNavItem) => {
-    const selected = id === currentPage;
-    const description = descriptions?.get(id);
+  const renderItem = (item: ShellNavItem) => {
+    const { Icon, id, label, path } = item;
+    const selected = navItemSelected(item, currentPage);
+    const description = item.description ?? descriptions?.get(id);
     return (
       <button
         aria-current={selected ? "page" : undefined}
@@ -97,7 +98,6 @@ export function NavigationDrawer({
             ? (selected ? "bg-gold/10 text-task-text" : "text-task-text hover:bg-task-muted")
             : (selected ? "bg-gold-sheen font-semibold text-on-gold shadow-gold" : "text-champagne hover:bg-gold/10 hover:text-gold-secondary"),
         )}
-        key={id}
         onClick={() => select(path)}
         type="button"
       >
@@ -186,7 +186,7 @@ export function NavigationDrawer({
             <div aria-label={group.label} className="pt-2" key={group.id} role="group">
               <p aria-hidden className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-soft-grey">{group.label}</p>
               <ul className="space-y-0.5">
-                {group.items.map((item) => <li key={item.id}>{renderItem(item)}</li>)}
+                {group.items.map((item) => <li key={item.navKey ?? item.id}>{renderItem(item)}</li>)}
               </ul>
             </div>
           ))}

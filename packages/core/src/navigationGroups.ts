@@ -29,13 +29,12 @@ export type NavigationGroup<T> = Readonly<{ id: NavigationGroupId; label: string
  */
 export function groupNavigation<T extends Readonly<{ id: PageId }>>(items: readonly T[]): readonly NavigationGroup<T>[] {
   const listed = new Set<PageId>(NAVIGATION_GROUPS.flatMap((group) => group.pages));
-  const byId = new Map(items.map((item) => [item.id, item]));
+  // One section can have more than one entry (CRM and CRM V2); they stay together, in the order given.
+  const byId = new Map<PageId, T[]>();
+  for (const item of items) byId.set(item.id, [...(byId.get(item.id) ?? []), item]);
   const unlisted = items.filter((item) => !listed.has(item.id) && !OUTSIDE_SIDEBAR.has(item.id));
   return NAVIGATION_GROUPS.flatMap((group) => {
-    const grouped = group.pages.flatMap((id) => {
-      const item = byId.get(id);
-      return item && !OUTSIDE_SIDEBAR.has(id) ? [item] : [];
-    });
+    const grouped = group.pages.flatMap((id) => OUTSIDE_SIDEBAR.has(id) ? [] : byId.get(id) ?? []);
     const groupItems = group.id === "main" ? [...grouped, ...unlisted] : grouped;
     return groupItems.length ? [{ id: group.id, label: group.label, items: groupItems }] : [];
   });

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { ArrowRightLeft, ClipboardList, Database, Gauge, Gift, Sparkles, UserPlus, UserX, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, ClipboardList, Database, Gauge, Gift, UserPlus, UserX, type LucideIcon } from "lucide-react";
 import {
-  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_V2_PATH, CRM_WALKIN_PATH,
+  CRM_ADD_REFERRALS_PATH, CRM_GIFTS_PATH, CRM_HOME_PATH, CRM_NOT_BOUGHT_PATH, CRM_PURCHASE_SHIFTED_PATH, CRM_WALKIN_PATH,
   CUSTOMER_MASTER_PATH, hasPermission, type CrmWorkspaceSection, type PermissionKey,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -17,8 +17,7 @@ const ITEMS: readonly Item[] = [
   { id: "referrals", label: "Add referrals", href: CRM_ADD_REFERRALS_PATH, Icon: UserPlus, permission: "crm.referrals" },
   { id: "gifts", label: "Offer gift data", href: CRM_GIFTS_PATH, Icon: Gift, permission: "crm.gift_entries" },
   { id: "database", label: "Client database", href: CUSTOMER_MASTER_PATH, Icon: Database },
-  // CRM V2 (owner, 2026-12-10): Super Admin and people granted crm.version_two.
-  { id: "v2", label: "CRM V2", href: CRM_V2_PATH, Icon: Sparkles, permission: "crm.version_two" },
+  // CRM V2 is its own menu entry since 2026-12-14, with its own bar (CrmV2Layout).
 ];
 
 /** The sections a person may open; every RPC behind them checks again. */
@@ -32,10 +31,16 @@ export function CrmNavigation({ current, navigate, children }: {
   current: CrmWorkspaceSection; navigate: (to: string) => void; children: ReactNode;
 }) {
   const items = useCrmSections();
+  return <SectionBar current={current} items={items} label="CRM sections" navigate={navigate}>{children}</SectionBar>;
+}
 
+/** A section's own bar of pages above its content: CRM's, and CRM V2's. */
+export function SectionBar<T extends string>({ items, current, label, navigate, children }: {
+  items: readonly Readonly<{ id: T; label: string; href: string }>[]; current: T; label: string; navigate: (to: string) => void; children: ReactNode;
+}) {
   return (
     <div className="-m-4 min-h-[calc(100dvh-4rem)] sm:-m-6">
-      <nav aria-label="CRM sections" className="border-b border-task-border bg-task-bg px-4 py-2 sm:px-6">
+      <nav aria-label={label} className="border-b border-task-border bg-task-bg px-4 py-2 sm:px-6">
         <ul className="flex flex-wrap gap-x-1 gap-y-1">
           {items.map(({ id, label, href }) => {
             const active = id === current;

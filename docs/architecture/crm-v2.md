@@ -176,3 +176,20 @@ found only in the main database gets the read-only note.
 | 8 | Exhibition entry (no exhibition flow exists yet) | New |
 
 Not built until an integration exists: WhatsApp / DoubleTick sending.
+
+## Its own section (2026-12-14, migration 0556)
+
+Owner: CRM V2 is used by the CRM team for walk-ins and its own client list, so it is its own entry in the
+main menu, not a page of CRM's bar.
+
+- **Menu.** A second entry of the CRM section (same section switch and page id `crm`), shown with
+  `crm.version_two`. `ShellNavItem.navKey` / `selected` keep the two entries apart; `groupNavigation` keeps
+  both. CRM's own bar no longer lists CRM V2.
+- **Bar.** Walk-in (`/crm/v2`) and Client database (`/crm/v2/clients`); Client 360 stays at
+  `/crm/v2/clients/<code>`; a walk-in's form opens at `/crm/v2/walk-in/<queue id>`.
+- **Walk-in.** One box. `crm_v2_walkin_lookup(q)` returns at most three people while typing: CRM V2 first,
+  then the main database (read only, for the name and type; a number already in CRM V2 is not shown twice).
+  Add walk-in calls the existing audited `crm_walkin_register` (CRM V2 store) and opens the form; the
+  registering person may always fill it (`walkin_can_work`). Nothing is merged or copied between the stores.
+- **Client database.** `crm_v2_customer_list` / `crm_v2_customer_list_filters` run the main list functions
+  with the store switched to CRM V2, so types, tags, filters and sort are the same.
