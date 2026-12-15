@@ -6,7 +6,10 @@ import { normalizeRecordName } from "./recordNaming";
 export type FmsReceivedField = Readonly<{ sourceStageKey: string; submissionId: string; formTemplateId: string;
   formName: string; formVersion: number; field: FormFieldDefinition; value: FormAnswer | null; userName?: string | null; valueLabel?: string | null | undefined;
   attachment?: Readonly<{ id: string; name: string; mimeType: string; sizeBytes: number }> | null | undefined }>;
+import type { FmsImportedField } from "./dataUpload";
+
 export type FmsWorkContext = Readonly<{
+  importedFields?: readonly FmsImportedField[] | undefined;
   recordName?: string | null | undefined;
   workflowName: string; stageName: string; reference: string; referenceKey?: string | null | undefined; instructions: string; expectedResult: string;
   dueAt: string | null; assignedNames: readonly string[]; titleTemplate: string; shortDescription: string; dueLabel: string;

@@ -67,7 +67,7 @@ export function FmsWorkflowTransfer({ data, definition, currentFlowId, selectedK
     const keys = chosen.size ? [...chosen] : flowDefinition.stages.map((stage) => stage.key);
     const whole = keys.length === flowDefinition.stages.length;
     const fragment = createFmsFragment(flowDefinition, keys, new Map(flowDefinition.stages.flatMap((stage) => stage.position ? [[stage.key, stage.position] as const] : [])));
-    return whole ? { kind: "workflow", name: flowDefinition.name, description: flowDefinition.description, stages: fragment.stages } : { kind: "fragment", name: flowDefinition.name, stages: fragment.stages };
+    return whole ? { kind: "workflow", name: flowDefinition.name, description: flowDefinition.description, ...(flowDefinition.startMode === "data_upload" ? { uploadSchema: flowDefinition.uploadSchema } : {}), stages: fragment.stages } : { kind: "fragment", name: flowDefinition.name, stages: fragment.stages };
   })() : null;
   const ready = source === "flow" ? fromFlow : payload;
   const apply = (replace: boolean) => {

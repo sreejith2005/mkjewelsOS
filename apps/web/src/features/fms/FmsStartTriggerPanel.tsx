@@ -1,6 +1,8 @@
+import { FmsUploadSchemaEditor } from "./FmsUploadSchemaEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, FlaskConical, Plus, Trash2 } from "lucide-react";
 import {
+  validateFmsUploadSchema, type FmsUploadSchema,
   FMS_TRIGGER_OPERATOR_LABELS, fmsTriggerFieldTypeForQuestion, fmsTriggerOperatorsFor, fmsTriggerSource,
   fmsTriggerSourcePersonLabel, newFmsStartTrigger, validateFmsStartTrigger,
   type FmsFlowDefinition, type FmsStartMode, type FmsStartTrigger, type FmsTriggerField, type FmsTriggerGroup, type FmsTriggerNode,
@@ -68,21 +70,24 @@ export function fmsTriggerFields(trigger: FmsStartTrigger | undefined, data: Fms
   }), ...fixed];
 }
 
-const MODES: ReadonlyArray<Readonly<{ mode: FmsStartMode; title: string; body: string }>> = [
+export const MODES: ReadonlyArray<Readonly<{ mode: FmsStartMode; title: string; body: string }>> = [
   { mode: "form", title: "Start with Form", body: "Someone fills the starting form; submitting it starts the workflow. This is how existing workflows work." },
   { mode: "automatic", title: "Automatic Trigger", body: "A saved form or CRM entry starts the workflow when your conditions match. No starting form." },
   { mode: "manual", title: "Manual Start Without Form", body: "An authorized person starts it from the FMS list with a title and a short note." },
+  { mode: "data_upload", title: "Start with Data Upload", body: "Upload Excel or CSV files to start workflows for new records. Configure the headers once." },
 ];
 
 type Props = Readonly<{
   definition: FmsFlowDefinition;
   data: FmsData;
   flowId: string | null;
-  onApply: (next: Readonly<{ startMode: FmsStartMode; startTrigger: FmsStartTrigger | undefined }>) => void;
+  onApply: (next: Readonly<{ startMode: FmsStartMode; startTrigger: FmsStartTrigger | undefined; uploadSchema?: FmsUploadSchema | undefined }>) => void;
   onClose: () => void;
+  canConfigureUpload?: boolean;
 }>;
 
-export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClose }: Props) {
+export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClose, canConfigureUpload = true }: Props) {
+  const [uploadSchema, setUploadSchema] = useState<FmsUploadSchema>(() => definition.uploadSchema ?? { fields: [] });
   const [mode, setMode] = useState<FmsStartMode>(definition.startMode ?? "form");
   const [trigger, setTrigger] = useState<FmsStartTrigger>(() => definition.startTrigger ?? newFmsStartTrigger("crm_walkin", newId));
   const fields = useMemo(() => fmsTriggerFields(trigger, data), [trigger, data]);
@@ -90,11 +95,12 @@ export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClos
   const [crmForms, setCrmForms] = useState<CrmFormFamilies>({});
   const [stepForms, setStepForms] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
+    if (mode !== "automatic") return;
     let active = true;
     void loadCrmFormFamilies().then((loaded) => { if (active) setCrmForms(loaded); });
     void loadFmsStepFormFamilies().then((loaded) => { if (active) setStepForms(loaded); });
     return () => { active = false; };
-  }, []);
+  }, [mode]);
   const chosenFamily = triggerFormFamily(trigger.source, crmForms);
   const supportsCase = fmsTriggerSource(trigger.source.type)?.supportsCase || (trigger.source.type === "crm_linked_form" && trigger.source.purpose === "walkin");
   // Forms built inside FMS steps belong to their workflow, not the Form Builder list (owner 2026-11-07); one already chosen stays visible.
@@ -119,14 +125,16 @@ export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClos
       <fieldset className="space-y-2">
         <legend className="label">How does this workflow start?</legend>
         <div className="grid gap-2 md:grid-cols-3">
-          {MODES.map((item) => <label className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 text-sm ${mode === item.mode ? "border-gold bg-gold/10" : "border-gold/20"}`} key={item.mode}>
-            <input checked={mode === item.mode} className="mt-1" name="fms-start-mode" onChange={() => setMode(item.mode)} type="radio" />
+          {MODES.filter(item => item.mode !== "data_upload" || canConfigureUpload || mode === "data_upload").map((item) => <label className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 text-sm ${mode === item.mode ? "border-gold bg-gold/10" : "border-gold/20"}`} key={item.mode}>
+            <input checked={mode === item.mode} disabled={!canConfigureUpload && mode === "data_upload"} className="mt-1" name="fms-start-mode" onChange={() => setMode(item.mode)} type="radio" />
             <span><b className="block text-white">{item.title}</b><span className="text-xs text-soft-grey">{item.body}</span></span>
           </label>)}
         </div>
         {mode !== "form" && firstIsStartForm ? <Notice>The current first step is a Form. Without a starting form it becomes an ordinary step that someone is assigned to fill. Give it an assignee in its settings.</Notice> : null}
       </fieldset>
 
+      {mode === "data_upload" && canConfigureUpload ? <FmsUploadSchemaEditor schema={uploadSchema} onChange={setUploadSchema} /> : null}
+      {mode === "data_upload" && !canConfigureUpload ? <Notice>A Super Admin configures upload schemas.</Notice> : null}
       {mode === "automatic" ? <>
         <section className="space-y-3 rounded-2xl border border-gold/20 p-4">
           <h4 className="font-semibold text-white">When</h4>
@@ -190,7 +198,7 @@ export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClos
 
       <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gold/15 bg-obsidian pt-3">
         <Button onClick={onClose} variant="ghost">Cancel</Button>
-        <Button onClick={() => { onApply({ startMode: mode, startTrigger: mode === "automatic" ? trigger : undefined }); onClose(); }}>Use these start settings</Button>
+        <Button disabled={mode === "data_upload" && (!canConfigureUpload || validateFmsUploadSchema(uploadSchema).length > 0)} onClick={() => { onApply({ startMode: mode, startTrigger: mode === "automatic" ? trigger : undefined, ...(mode === "data_upload" ? { uploadSchema } : {}) }); onClose(); }}>Use these start settings</Button>
       </div>
     </div>
   </Modal>;

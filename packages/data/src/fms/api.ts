@@ -1,7 +1,7 @@
 import { loadFmsVisitHistory, readAllFmsRows } from "./visitHistory";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { FmsFlowDefinition, FmsFormFieldRef, FmsFormFieldRow, FmsFormSectionRef, Json } from "@jewelos/core";
-import { fmsFormQuestionIndex } from "@jewelos/core";
+import { fmsFormQuestionIndex, validateFmsUploadSchema } from "@jewelos/core";
 import { loadMasterOptions } from "../dropdowns/api";
 import { newRequestKey, uploadBody, type UploadSource } from "../runtime";
 
@@ -102,10 +102,14 @@ async function formQuestionIndex(forms: readonly FormRef[]): Promise<Pick<FmsDat
 }
 
 export async function saveFmsDraft(flowId: string | null, definition: FmsFlowDefinition): Promise<string> {
+  if (definition.startMode === "data_upload") {
+    const [error] = validateFmsUploadSchema(definition.uploadSchema);
+    if (error) throw new Error(error);
+  }
   const metadata = { assignment_version: definition.assignmentVersion ?? (flowId ? 1 : 2), name: definition.name, description: definition.description ?? "", scope_type: definition.scope, branch_id: definition.branchId ?? "", department_id: definition.departmentId ?? "", module_context: definition.moduleContext ?? "", trigger_type: "manual", is_active: true };
   const { data, error } = await db().rpc("save_fms_flow_draft_with_audit", { p_flow_id: flowId as string, p_metadata: metadata as Json, p_stages: definition.stages as unknown as Json }); fail("Save FMS draft", error); if (!data) throw new Error("Save FMS draft returned no ID"); const { error: contextError } = await db().rpc("set_fms_flow_context_with_audit", { p_flow_id: data, ...(definition.moduleContext ? { p_module_context: definition.moduleContext } : {}) }); fail("Save FMS workflow context", contextError);
   // 0374: the start settings travel with the draft; a form-started draft keeps start_mode = form.
-  const { error: startError } = await db().rpc("set_fms_flow_start_with_audit", { p_flow_id: data, p_start_mode: definition.startMode ?? "form", ...(definition.startMode === "automatic" && definition.startTrigger ? { p_start_trigger: definition.startTrigger as unknown as Json } : {}) });
+  const { error: startError } = await db().rpc("set_fms_flow_start_with_audit", { p_flow_id: data, p_start_mode: definition.startMode ?? "form", ...(definition.startMode === "data_upload" && definition.uploadSchema ? { p_start_trigger: definition.uploadSchema as unknown as Json } : definition.startMode === "automatic" && definition.startTrigger ? { p_start_trigger: definition.startTrigger as unknown as Json } : {}) });
   fail("Save FMS start trigger", startError); return data;
 }
 export const saveFmsContextAssigneeDefault = async (moduleContext: string, userProfileId: string) => { const { error } = await db().rpc("save_fms_context_assignee_default_with_audit", { p_module_context: moduleContext, p_user_profile_id: userProfileId }); fail("Save FMS default assignee", error); };

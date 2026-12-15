@@ -1,3 +1,4 @@
+import { ImportedFields } from "./FmsImportedFields";
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ChevronDown, ClipboardList, FileText, History, Paperclip } from "lucide-react";
 import { describeDue, fmsEmployeeStatusLabel, formatKolkataDateTime, presentFmsWorkContext, type FmsWorkContext as WorkContext, type FmsPreviousForm, type FmsPreviousFormsPage } from "@jewelos/core";
@@ -59,6 +60,7 @@ export function FmsWorkContext({ instanceId, instanceStageId, onReady, onRecordN
       {showExpected ? <p className="text-sm text-task-text-muted">Expected result: {work.expectedResult}</p> : null}
     </div> : null}
 
+    {context.importedFields?.length ? <section className="space-y-3 rounded-2xl border border-task-border p-4"><h2 className="text-lg font-semibold text-task-text">Imported Data</h2><ImportedFields fields={context.importedFields} /></section> : null}
     {previous.forms.length ? <details className="group" open={expandAll || !collapsed}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-1 group-[:not([open])]:border group-[:not([open])]:border-task-border group-[:not([open])]:bg-task-bg group-[:not([open])]:px-4">
         <span className="min-w-0"><h2 className="text-lg font-semibold text-task-text">Previous form answers</h2><span className="block text-xs text-task-text-muted group-open:hidden">{previous.forms.length === 1 ? "1 earlier form" : `${previous.forms.length} earlier forms`} · tap to read</span></span>

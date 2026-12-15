@@ -24,6 +24,7 @@ export function FmsSimulation({ definition, data, onClose }: { definition: FmsFl
   const [answers, setAnswers] = useState<Record<string, Record<string, FormAnswer>>>({});
   const [outcomes, setOutcomes] = useState<Record<string, string>>({});
   const [handoffs, setHandoffs] = useState<Record<string, string>>({});
+  const [importedValues, setImportedValues] = useState<Record<string, string | number | boolean>>({});
   const [starter, setStarter] = useState("");
   const [forms, setForms] = useState<Readonly<Record<string, FormTemplateDefinition>> | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -47,7 +48,7 @@ export function FmsSimulation({ definition, data, onClose }: { definition: FmsFl
     setSimulationError("");
     try {
       setResult(simulateFmsDefinition(definition, {
-        forms: forms ?? {}, starterId: starter,
+        forms: forms ?? {}, starterId: starter, importedValues,
         answers: Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, [value]])),
         outcomes: Object.fromEntries(Object.entries(outcomes).map(([key, value]) => [key, [value]])),
         handoffs: Object.fromEntries(Object.entries(handoffs).filter(([, value]) => !!value).map(([key, value]) => [key, [value]])),
@@ -57,7 +58,16 @@ export function FmsSimulation({ definition, data, onClose }: { definition: FmsFl
   };
   return <Modal title="Simulate workflow" onClose={onClose} wide>
     <div className="space-y-4"><Notice>Use sample answers to inspect a route. This preview creates no submissions, assignments or notifications. Employee permissions and availability are checked again by the server.</Notice>
-      <Field label="Sample workflow starter"><select className="field" value={starter} onChange={event => setStarter(event.target.value)}><option value="">Choose employee</option>{data.users.map(user => <option key={user.id} value={user.id}>{user.employee_name}</option>)}</select></Field>
+      {definition.startMode === "data_upload" ? <fieldset className="space-y-2"><legend className="label">Sample Imported Data</legend>
+        {definition.uploadSchema?.fields.filter(field => field.condition).map(field => <Field key={field.id} label={field.label}>
+          {field.type === "boolean" ? <select className="field" value={String(importedValues[field.id] ?? "")} onChange={event => setImportedValues(values => ({ ...values, [field.id]: event.target.value === "" ? "" : event.target.value === "true" }))}>
+            <option value="">No value</option><option value="true">Yes</option><option value="false">No</option>
+          </select> : <input className="field" type={field.type === "number" || field.type === "decimal" ? "number" : field.type === "date" ? "date" : "text"}
+            step={field.type === "decimal" ? "any" : undefined} value={String(importedValues[field.id] ?? "")} onChange={event => setImportedValues(values => ({
+              ...values, [field.id]: event.target.type === "number" && event.target.value !== "" ? event.target.valueAsNumber : event.target.value,
+            }))} />}
+        </Field>)}
+      </fieldset> : <Field label="Sample workflow starter"><select className="field" value={starter} onChange={event => setStarter(event.target.value)}><option value="">Choose employee</option>{data.users.map(user => <option key={user.id} value={user.id}>{user.employee_name}</option>)}</select></Field>}
       {definition.stages.map(stage => <details className="rounded-xl border border-gold/20 p-3" key={stage.key}><summary className="cursor-pointer font-semibold text-champagne">{stage.name}</summary><div className="mt-3 space-y-3">
         {fieldsFor(stage).map(field => <SampleAnswer key={field.key} field={field} value={answers[stage.key]?.[field.key]} data={data} onChange={value => setAnswer(stage.key, field.key, value)} />)}
         {stage.sla.decisionOptions?.length ? <Field label="Sample decision"><select className="field" value={outcomes[stage.key] ?? ""} onChange={event => setOutcomes(current => ({...current,[stage.key]:event.target.value}))}><option value="">Choose outcome</option>{stage.sla.decisionOptions.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}</select></Field> : null}

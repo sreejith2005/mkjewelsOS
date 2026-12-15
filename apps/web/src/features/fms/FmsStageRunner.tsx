@@ -3,12 +3,13 @@ import { FmsCrmHandover } from "./FmsCrmHandover";
 import { fmsOutcomeReplacesStage } from "@jewelos/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, FileText, History, Paperclip } from "lucide-react";
-import { deriveFmsTransitionCapability, describeDue, fmsPlannedRuleFormSectionKey, fmsStageFormDefinition, fmsStageCompletionChecklist, fmsEmployeeStatusLabel, hasFmsFormAssignmentSource, type FmsStageDefinition, type FmsWorkResult, type FmsTransitionRequest } from "@jewelos/core";
+import { deriveFmsTransitionCapability, describeDue, fmsPlannedRuleFormSectionKey, fmsStageFormDefinition, fmsStageCompletionChecklist, fmsEmployeeStatusLabel, hasFmsFormAssignmentSource, type FmsStageDefinition, type FormAnswers, type FmsWorkResult, type FmsTransitionRequest } from "@jewelos/core";
 import { FmsWorkOutcome } from "./FmsWorkOutcome";
 import { useFmsHandoffConfirmation } from "./useFmsHandoffConfirmation";
 import { useFmsEarlierAnswers } from "./earlierAnswers";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { AssigneePicker } from "@/components/assignees/AssigneePicker";
+import { loadFmsWorkContext } from "@jewelos/data/fms/work";
 import { FormRenderer, type DynamicOptions } from "@/features/forms/FormRenderer";
 import { type FormBundle } from "@/features/forms/api";
 import {
@@ -107,6 +108,26 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
   const linkedForm = forms.find((form) => form.id === definition.form_template_id);
   /** The doer answers only the stage's linked section; the server enforces the same scope. */
   const stageForm = useMemo(() => linkedForm ? fmsStageFormDefinition({ sla: { dueDate: "", formSectionKey: fmsPlannedRuleFormSectionKey(definition.planned_time_rule) } }, { name: linkedForm.name, description: linkedForm.description ?? undefined, sections: linkedForm.sections, fields: linkedForm.fields }) : undefined, [definition.planned_time_rule, linkedForm]);
+  const hasUpload = !!instance.context && typeof instance.context === "object" && !Array.isArray(instance.context) && !!instance.context.upload;
+  const [uploadPrefill, setUploadPrefill] = useState<{ visitId: string; answers: FormAnswers } | null>(null);
+  useEffect(() => {
+    if (!hasUpload || !showForm || !stageForm) return;
+    let active = true;
+    void loadFmsWorkContext(instance.id,stage.id).then(work => {
+      if (!active) return;
+      const answers = Object.fromEntries((work.importedFields ?? []).flatMap(item => {
+        const field = stageForm.fields.find(field => field.key === item.prefillKey);
+        if (!field) return [];
+        const scalarText = (item.type === "text" || item.type === "identifier") && ["text","textarea"].includes(field.type);
+        const scalarNumber = (item.type === "number" || item.type === "decimal") && ["number","currency"].includes(field.type);
+        const date = (item.type === "date" && field.type === "date") || (item.type === "datetime" && field.type === "datetime");
+        if (scalarText || scalarNumber || date) return [[field.key,item.value]];
+        return [];
+      }));
+      setUploadPrefill({ visitId: stage.id, answers });
+    }).catch(() => { if (active) setUploadPrefill({ visitId: stage.id, answers: {} }); });
+    return () => { active = false; };
+  }, [hasUpload, instance.id, showForm, stage.id, stageForm]);
   const sectionUnavailable = !!linkedForm && !stageForm;
   const sectionTitle = fmsPlannedRuleFormSectionKey(definition.planned_time_rule) ? stageForm?.sections?.[0]?.title : undefined;
   const formTitle = linkedForm ? `${linkedForm.name}${sectionTitle ? ` · ${sectionTitle}` : ""}` : "";
@@ -211,7 +232,9 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     </details> : null}
     {showForm && linkedForm && stageForm ? (() => {
       const title = requiresLinkedForm ? formTitle : `Optional form: ${formTitle}`;
-      const renderer = <FormRenderer definition={stageForm} dynamicOptions={formOptions} templateId={linkedForm.id} onSubmit={async (answers) => {
+      const renderer = hasUpload && uploadPrefill?.visitId !== stage.id
+        ? <p role="status" className="p-3 text-sm text-soft-grey">Loading imported form values?</p>
+        : <FormRenderer definition={stageForm} {...(hasUpload && uploadPrefill ? { initialAnswers: uploadPrefill.answers } : {})} dynamicOptions={formOptions} templateId={linkedForm.id} onSubmit={async (answers) => {
         if (!await completeWork({ kind: "stage_form", formTemplateId: linkedForm.id, answers, instanceStageId: stage.id, outcome, remark, checklist: checklistPayload, ...(nextAssignee ? { nextAssigneeId: nextAssignee } : {}) })) return false;
         setShowForm(false); await onRefresh(); return true;
       }} {...(inlineForm && openEarlier ? { extraAction: <Button aria-label="See earlier answers" className="min-h-12 shrink-0 px-3" onClick={openEarlier} title="Earlier answers" type="button" variant="secondary"><History aria-hidden="true" className="size-5" /><span className="hidden sm:inline">Earlier answers</span></Button> } : {})} />;

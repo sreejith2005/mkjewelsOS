@@ -9645,9 +9645,27 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      append_fms_upload_rows: {
+        Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
+        Returns: number
+      }
+      begin_fms_upload: {
+        Args: {
+          p_batch_id: string
+          p_file_name: string
+          p_flow_id: string
+          p_total_rows: number
+        }
+        Returns: string
+      }
+      confirm_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       expire_notification_backlog_v1: {
         Args: { p_before: string }
         Returns: number
+      }
+      get_fms_upload_batch: {
+        Args: { p_batch_id: string; p_offset?: number; p_status?: string }
+        Returns: Json
       }
       get_notification_health_v1: { Args: never; Returns: Json }
       get_notification_policy_v1: { Args: never; Returns: Json }
@@ -9674,6 +9692,19 @@ export type Database = {
         Returns: Json
       }
       is_task_supervisor: { Args: { p_task_id: string }; Returns: boolean }
+      list_fms_upload_batches: {
+        Args: { p_flow_id: string; p_offset?: number }
+        Returns: Json
+      }
+      list_fms_upload_records: {
+        Args: {
+          p_flow_id: string
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       pc_add_responsibility_v1: { Args: { p_payload: Json }; Returns: string }
       pc_assign_manual_v1: {
         Args: { p_coordinator: string; p_supervision_id: string }
@@ -9739,6 +9770,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       recording_activate_rubric_version: {
         Args: { p_rubric_version_id: string }
@@ -9945,6 +9977,7 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: Json
       }
+      retry_fms_upload: { Args: { p_batch_id: string }; Returns: undefined }
       retry_notification_event_v1: {
         Args: { p_event_id: string }
         Returns: undefined

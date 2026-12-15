@@ -24,6 +24,8 @@ import {
 import { FmsFlowBuilder } from "@/features/fms/FmsFlowBuilder";
 import { FmsFlowAccessDialog } from "@/features/fms/FmsFlowAccessDialog";
 import { loadMyFmsFlowAccess } from "@/features/fms/flowAccessApi";
+import { parseFmsUploadSchema } from "@jewelos/core";
+import { FmsUploadWorkspace, downloadFmsUploadTemplate, type UploadView } from "@/features/fms/FmsUploadWorkspace";
 import { FmsManualStart } from "@/features/fms/FmsManualStart";
 import { FmsTriggerHistory } from "@/features/fms/FmsTriggerHistory";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -55,6 +57,8 @@ const flowState = (flow: FmsFlowRow): FlowState => flow.status === "draft" ? "dr
 
 export function FMSBuilderPage() {
   const { access, profile } = useAuth();
+  const [uploadPanel, setUploadPanel] = useState<{ flow: FmsFlowRow; view: UploadView } | null>(null);
+  const [uploadRunId, setUploadRunId] = useState<string>();
   const canManage = hasPermission(access, "fms.manage");
   // Managers, admins and super admins see the stage board; staff keep the run list.
   const canSeeTeam = hasPermission(access, "tasks.manage_team") || hasPermission(access, "tasks.view_all");
@@ -251,7 +255,7 @@ export function FMSBuilderPage() {
   if (edit !== undefined) return (
     <section>
       {/* The builder carries its own Back to FMS control in its toolbar and details screen. */}
-      {builderData ? <FmsFlowBuilder canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} readOnly={!editCaps.edit}
+      {builderData ? <FmsFlowBuilder canConfigureUpload={access?.baseRole === "super_admin"} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} readOnly={!editCaps.edit}
         {...(aiSettings && aiEnabled && editCaps.edit ? { ai: { settings: aiSettings, published: publishedFor(edit) } } : {})} />
         : <><Button onClick={closeBuilder} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button><p role="status" className="p-4 text-soft-grey">Loading workflow editor...</p></> }
     </section>
@@ -259,11 +263,11 @@ export function FMSBuilderPage() {
 
   if (tasksFor) return (
     <section className="mx-auto w-full max-w-7xl space-y-4">
-      <Button onClick={() => { setTasksFor(null); void refresh(); }} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button>
+      <Button onClick={() => { setTasksFor(null); setUploadRunId(undefined); void refresh(); }} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button>
       <FMSTasksPage
         key={tasksFor === "all" ? "linked" : tasksFor.key}
         people={data?.users ?? []}
-        {...(tasksFor === "all" ? { initialInstanceId: linkedInstanceId } : { familyId: tasksFor.key, workflowName: tasksFor.primary.name, versions: tasksFor.versions })}
+        {...(tasksFor === "all" ? { initialInstanceId: linkedInstanceId } : { ...(uploadRunId ? { initialInstanceId: uploadRunId } : {}), familyId: tasksFor.key, workflowName: tasksFor.primary.name, versions: tasksFor.versions })}
       />
     </section>
   );
@@ -286,6 +290,14 @@ export function FMSBuilderPage() {
       </header>
       {historyOpen ? <FmsTriggerHistory onClose={() => setHistoryOpen(false)} /> : null}
       {accessFor ? <FmsFlowAccessDialog currentUserId={profile?.id} flowId={accessFor.id} onClose={() => setAccessFor(null)} people={data?.users ?? []} workflowName={accessFor.name} /> : null}
+      {uploadPanel ? (() => {
+        const schema = parseFmsUploadSchema(uploadPanel.flow.start_trigger);
+        if (!schema) return null;
+        return <FmsUploadWorkspace flow={uploadPanel.flow} schema={schema} view={uploadPanel.view} onClose={() => setUploadPanel(null)} onOpenRun={(instanceId) => {
+          const family = families.find(item => item.key === uploadPanel.flow.family_id);
+          if (family) { setUploadPanel(null); setUploadRunId(instanceId); setTasksFor(family); }
+        }} />;
+      })() : null}
       {manualStart ? <FmsManualStart flow={manualStart} onClose={() => setManualStart(null)} onStarted={() => void refresh()} /> : null}
       {aiSettingsOpen && aiSettings ? <FmsAiSettingsDialog onClose={() => setAiSettingsOpen(false)} onSaved={setAiSettings} settings={aiSettings} /> : null}
 
@@ -327,9 +339,18 @@ export function FMSBuilderPage() {
             const historyOpen = openHistory === family.key;
             const canStart = flow.start_mode === "manual" && flow.status === "published" && flow.is_active;
             const caps = capsFor(family.key);
+            const uploadSchema = caps.publish && flow.start_mode === "data_upload" ? parseFmsUploadSchema(flow.start_trigger) : undefined;
+            const uploadHistoryFlow = caps.publish ? family.versions.find(item => item.status !== "draft" && item.start_mode === "data_upload") : undefined;
             // One row per workflow: name and a short description, status, run counts, then the
             // actions in a fixed place. Less frequent actions sit in the row's "⋯" menu.
             const more: ActionMenuItem[] = [
+              ...(uploadHistoryFlow ? [
+                { label: "View Imported Records", icon: ListChecks, onSelect: () => setUploadPanel({ flow: uploadHistoryFlow, view: "records" }) },
+                { label: "Upload History", icon: History, onSelect: () => setUploadPanel({ flow: uploadHistoryFlow, view: "history" }) },
+              ] : []),
+              ...(uploadSchema && flow.status === "published" ? [
+                { label: "Download Template", icon: ListChecks, onSelect: () => downloadFmsUploadTemplate(uploadSchema) },
+              ] : []),
               ...(caps.publish && flow.status === "published" ? [{ label: flow.is_active ? "Pause" : "Resume", icon: flow.is_active ? Pause : Play, onSelect: () => toggleActive(flow), disabled: busy }] : []),
               ...(canManage ? [{ label: "Access", icon: UserCog, onSelect: () => setAccessFor(flow) }] : []),
               ...(canManage ? [
@@ -347,7 +368,7 @@ export function FMSBuilderPage() {
                       <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${STATE_STYLES[state]}`}>{state}</span>
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-soft-grey">
-                      {flow.start_mode === "automatic" ? <span className="inline-flex items-center gap-1 text-gold-secondary"><Zap className="size-3" />Starts automatically</span> : flow.start_mode === "manual" ? <span className="text-gold-secondary">Manual start</span> : null}
+                      {flow.start_mode === "automatic" ? <span className="inline-flex items-center gap-1 text-gold-secondary"><Zap className="size-3" />Starts automatically</span> : flow.start_mode === "data_upload" ? <span className="text-gold-secondary">Starts with data upload</span> : flow.start_mode === "manual" ? <span className="text-gold-secondary">Manual start</span> : null}
                       <span>v{flow.version} · used {flow.usage_count} times</span>
                       {draft && draft.id !== flow.id ? <span className="text-champagne">· draft v{draft.version} in progress</span> : null}
                     </div>
@@ -360,6 +381,7 @@ export function FMSBuilderPage() {
                   </dl>
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-task-border pt-3">
                     {/* Managers: Tasks opens the stage board, Runs the run list. Staff: Tasks keeps the run list as before. */}
+                    {uploadSchema && flow.status === "published" && flow.is_active ? <Button className="min-h-10 px-3" onClick={() => setUploadPanel({ flow, view: "upload" })}>Upload Data</Button> : null}
                     {canStart ? <Button className="min-h-10 px-3" onClick={() => setManualStart(flow)}><Play className="size-4" />Start</Button> : null}
                     <Button className="min-h-10 px-3" onClick={() => canSeeTeam ? openUrl(fmsTaskBoardPath(family.key)) : setTasksFor(family)} variant="secondary"><ListChecks className="size-4" />Tasks{countsAvailable && counts.mine ? ` (${counts.mine})` : ""}</Button>
                     {canSeeTeam ? <Button className="min-h-10 px-3" onClick={() => setTasksFor(family)} variant="secondary"><BarChart3 className="size-4" />Runs</Button> : null}

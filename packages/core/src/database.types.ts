@@ -10759,6 +10759,20 @@ export type Database = {
       }
     }
     Functions: CustomerMasterFunctions & {
+      append_fms_upload_rows: {
+        Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
+        Returns: number
+      }
+      begin_fms_upload: {
+        Args: {
+          p_batch_id: string
+          p_file_name: string
+          p_flow_id: string
+          p_total_rows: number
+        }
+        Returns: string
+      }
+      confirm_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       consume_google_calendar_link: {
         Args: { p_state: string }
         Returns: {
@@ -10791,6 +10805,10 @@ export type Database = {
       forget_task_calendar_event: {
         Args: { p_profile: string; p_task: string }
         Returns: undefined
+      }
+      get_fms_upload_batch: {
+        Args: { p_batch_id: string; p_offset?: number; p_status?: string }
+        Returns: Json
       }
       get_google_calendar_overview: { Args: never; Returns: Json }
       get_notification_health_v1: { Args: never; Returns: Json }
@@ -10866,6 +10884,19 @@ export type Database = {
         }[]
       }
       is_task_supervisor: { Args: { p_task_id: string }; Returns: boolean }
+      list_fms_upload_batches: {
+        Args: { p_flow_id: string; p_offset?: number }
+        Returns: Json
+      }
+      list_fms_upload_records: {
+        Args: {
+          p_flow_id: string
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       mark_google_calendar_reconnect: {
         Args: { p_profile: string }
         Returns: undefined
@@ -10957,6 +10988,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       recording_analytics: { Args: { p_filters: Json }; Returns: Json }
       recording_analytics_options: { Args: never; Returns: Json }
@@ -11043,6 +11075,7 @@ export type Database = {
       }
       get_franchise_admin_context: { Args: never; Returns: Json }
       get_section_access_matrix: { Args: never; Returns: Json }
+      retry_fms_upload: { Args: { p_batch_id: string }; Returns: undefined }
       retry_notification_event_v1: {
         Args: { p_event_id: string }
         Returns: undefined

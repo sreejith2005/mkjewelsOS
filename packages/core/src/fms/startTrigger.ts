@@ -17,7 +17,7 @@
  * pgTAP file 0374_fms_start_triggers.test.sql.
  */
 
-export const FMS_START_MODES = ["form", "automatic", "manual"] as const;
+export const FMS_START_MODES = ["form", "automatic", "manual", "data_upload"] as const;
 export type FmsStartMode = typeof FMS_START_MODES[number];
 
 export const FMS_TRIGGER_SOURCE_TYPES = ["jewelos_form", "crm_walkin", "crm_queue", "crm_lead", "crm_linked_form"] as const;

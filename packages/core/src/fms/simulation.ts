@@ -8,6 +8,7 @@ import type { FormAnswers, FormTemplateDefinition } from "../forms/types.ts";
 
 export type FmsSimulationInput = Readonly<{
   answers: Readonly<Record<string, readonly FormAnswers[]>>;
+  importedValues?: Readonly<Record<string, string | number | boolean>>;
   forms?: Readonly<Record<string, FormTemplateDefinition>>;
   outcomes?: Readonly<Record<string, readonly string[]>>;
   handoffs?: Readonly<Record<string, readonly string[]>>;
@@ -43,8 +44,12 @@ export function simulateFmsDefinition(raw: FmsFlowDefinition, input: FmsSimulati
   let serial = 0;
   let terminal: FmsSimulationTerminal | null = null;
   const limit = Math.max(1, Math.min(input.maxEvents ?? 100, 500));
+  const context = flow.startMode === "data_upload" ? Object.fromEntries((flow.uploadSchema?.fields ?? []).flatMap(field => {
+    const value = input.importedValues?.[field.id];
+    return field.condition && value !== undefined && value !== "" ? [["upload." + field.id, value]] : [];
+  })) : undefined;
   const route = (stage: FmsStageDefinition, answers: Readonly<Record<string, unknown>>, outcome: string | null) =>
-    resolveFmsBranch(stage.branchRules, { formAnswers: answers, outcome })?.nextStageKey ?? fmsFallbackStageKey(stage);
+    resolveFmsBranch(stage.branchRules, { formAnswers: answers, outcome, ...(context ? { context } : {}) })?.nextStageKey ?? fmsFallbackStageKey(stage);
   while (queue.length && events.length < limit) {
     const token = queue.shift()!; const stage = byKey.get(token.key);
     if (!stage) throw new Error(`Simulation route points to missing step ${token.key}`);
@@ -136,7 +141,7 @@ export function simulateFmsDefinition(raw: FmsFlowDefinition, input: FmsSimulati
       break;
     }
     visits.set(stage.key, visit);
-    const index = events.push({ stageKey: stage.key, stageName: stage.name, visit, status, assignmentMethod: method, selectedUserId: selected, selectedUserIds: selectedIds, routeRuleId: skipped ? null : resolveFmsBranch(stage.branchRules, { formAnswers: answers, outcome })?.id ?? null, formTemplateId: stage.formTemplateId ?? null, outcome, answers: skipped ? {} : answers, note }) - 1;
+    const index = events.push({ stageKey: stage.key, stageName: stage.name, visit, status, assignmentMethod: method, selectedUserId: selected, selectedUserIds: selectedIds, routeRuleId: skipped ? null : resolveFmsBranch(stage.branchRules, { formAnswers: answers, outcome, ...(context ? { context } : {}) })?.id ?? null, formTemplateId: stage.formTemplateId ?? null, outcome, answers: skipped ? {} : answers, note }) - 1;
     eventScopes.set(index, { cohort: token.cohort, branch: token.branch });
     if (status === "waiting" || status === "held" || stage.type === "end") continue;
     const path = [...token.path, index];

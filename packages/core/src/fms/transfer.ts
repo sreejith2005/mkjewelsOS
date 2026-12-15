@@ -1,3 +1,4 @@
+import { parseFmsUploadSchema, validateFmsUploadSchema, type FmsUploadSchema } from "./dataUpload.ts";
 import { fmsOutgoingStageKeys, normalizeFmsFollowUpGroupTag } from "./engine.ts";
 import { FMS_ASSIGNEE_TYPES, FMS_AUTHORING_STAGE_TYPES, FMS_TERMINAL_OUTCOMES, FMS_BRANCH_OPERATORS, type FmsAssigneeRule, type FmsBranchRule, type FmsFlowDefinition, type FmsSlaRule, type FmsStageDefinition } from "./types.ts";
 import { FMS_ASSIGNMENT_MODES, type FmsAssignmentConfig, type FmsAssignmentSource, type FmsTaskDisplay } from "./workContracts.ts";
@@ -26,9 +27,9 @@ export type FmsFragment = Readonly<{ format: typeof FMS_FRAGMENT_FORMAT; version
 /** A whole workflow definition. Tenant scope, ids and lifecycle are not exported. */
 export type FmsWorkflowExport = Readonly<{
   format: typeof FMS_WORKFLOW_FORMAT; version: typeof FMS_TRANSFER_VERSION; exportedAt: string;
-  workflow: Readonly<{ name: string; description?: string | undefined; assignmentVersion?: 1 | 2 | undefined; stages: readonly FmsStageDefinition[] }>;
+  workflow: Readonly<{ name: string; description?: string | undefined; assignmentVersion?: 1 | 2 | undefined; uploadSchema?: FmsUploadSchema | undefined; stages: readonly FmsStageDefinition[] }>;
 }>;
-export type FmsTransferPayload = Readonly<{ kind: "fragment" | "workflow"; name?: string | undefined; description?: string | undefined; assignmentVersion?: 1 | 2 | undefined; stages: readonly FmsStageDefinition[] }>;
+export type FmsTransferPayload = Readonly<{ kind: "fragment" | "workflow"; name?: string | undefined; description?: string | undefined; assignmentVersion?: 1 | 2 | undefined; uploadSchema?: FmsUploadSchema | undefined; stages: readonly FmsStageDefinition[] }>;
 
 export class FmsTransferError extends Error {
   constructor(message: string) { super(message); this.name = "FmsTransferError"; }
@@ -94,6 +95,7 @@ export function exportFmsWorkflow(definition: FmsFlowDefinition, positions: Read
     format: FMS_WORKFLOW_FORMAT, version: FMS_TRANSFER_VERSION, exportedAt: now.toISOString(),
     workflow: {
       name: definition.name, ...(definition.description ? { description: definition.description } : {}),
+      ...(definition.startMode === "data_upload" && definition.uploadSchema ? { uploadSchema: definition.uploadSchema } : {}),
       ...(definition.assignmentVersion ? { assignmentVersion: definition.assignmentVersion } : {}),
       stages: stages.map((stage, order) => ({ ...withoutPrivateDraft(stage), order, position: positions.get(stage.key) ?? stage.position })),
     },
@@ -171,7 +173,7 @@ function parseBranchRule(raw: unknown, path: string): FmsBranchRule {
   return {
     id: textValue(raw.id, `${path}.id`, 64) ?? "",
     source: oneOf(raw.source, ["outcome", "context", "form_answer"] as const, `${path}.source`),
-    ...(raw.sourceKey !== undefined ? { sourceKey: textValue(raw.sourceKey, `${path}.sourceKey`, 64) } : {}),
+    ...(raw.sourceKey !== undefined ? { sourceKey: textValue(raw.sourceKey, `${path}.sourceKey`, 71) } : {}),
     operator: oneOf(raw.operator, FMS_BRANCH_OPERATORS, `${path}.operator`),
     ...(raw.value !== undefined ? { value: parseRuleValue(raw.value, `${path}.value`) } : {}),
     ...(raw.nextStageKey !== undefined ? { nextStageKey: textValue(raw.nextStageKey, `${path}.nextStageKey`, 64) } : {}),
@@ -357,7 +359,7 @@ export function parseFmsTransfer(text: string): FmsTransferPayload {
   onlyKeys(raw, fragment ? ["format", "version", "source", "stages"] : ["format", "version", "exportedAt", "workflow"], "File");
   const container = fragment ? raw : raw.workflow;
   if (!isRecord(container)) throw new FmsTransferError("File: the workflow is missing");
-  if (!fragment) onlyKeys(container, ["name", "description", "assignmentVersion", "stages"], "Workflow");
+  if (!fragment) onlyKeys(container, ["name", "description", "assignmentVersion", "stages", "uploadSchema"], "Workflow");
   const items = list(container.stages, "Steps", FMS_TRANSFER_LIMITS.maxStages);
   if (!items.length) throw new FmsTransferError("The file contains no steps");
   const stages = items.map((item, index) => parseStage(item, index));
@@ -369,9 +371,11 @@ export function parseFmsTransfer(text: string): FmsTransferPayload {
     const source = isRecord(raw.source) ? textValue(raw.source.workflowName, "File.source.workflowName", 150) : undefined;
     return { kind: "fragment", ...(source ? { name: source } : {}), stages };
   }
+  const uploadSchema = parseFmsUploadSchema(container.uploadSchema);
+  if (container.uploadSchema !== undefined && validateFmsUploadSchema(uploadSchema).length) fail("Workflow.uploadSchema", "invalid upload schema");
   const assignmentVersion = container.assignmentVersion === undefined ? undefined : container.assignmentVersion === 1 || container.assignmentVersion === 2 ? container.assignmentVersion : fail("Workflow.assignmentVersion", "must be 1 or 2");
   return {
-    kind: "workflow", name: textValue(container.name, "Workflow.name", 150, true),
+    kind: "workflow", ...(uploadSchema ? { uploadSchema } : {}), name: textValue(container.name, "Workflow.name", 150, true),
     ...(container.description !== undefined ? { description: textValue(container.description, "Workflow.description", 2000) } : {}),
     ...(assignmentVersion ? { assignmentVersion } : {}),
     stages,

@@ -69,6 +69,31 @@ describe("new automatic workflow", () => {
   });
 });
 
+describe("data upload workflow", () => {
+  it("configures a key and saves a workflow without a starting form", async () => {
+    const user = userEvent.setup();
+    mocks.saveFmsDraft.mockResolvedValue("upload-flow");
+    render(<FmsFlowBuilder data={data} flow={null} onClose={() => undefined} onSaved={async () => undefined} />);
+    await user.type(screen.getByLabelText("Workflow name *"), "Sample records");
+    await user.type(screen.getByLabelText("Purpose *"), "Follow up new records");
+    await user.click(screen.getByRole("radio", { name: /Start with Data Upload/ }));
+    await user.click(screen.getByRole("button", { name: /Open builder/ }));
+    const panel = within(await screen.findByTestId("fms-start-trigger"));
+    const apply = panel.getByRole("button", { name: "Use these start settings" });
+    expect(apply).toHaveProperty("disabled", true);
+    await user.click(panel.getByRole("button", { name: "Add header" }));
+    await user.type(panel.getByLabelText("Header Name"), "Order ID");
+    await user.click(panel.getByLabelText("Unique Key"));
+    await user.click(apply);
+    expect(screen.getByTestId("fms-start-anchor").textContent).toContain("Order ID");
+    await user.click(screen.getByRole("button", { name: /Save draft/ }));
+    const saved = mocks.saveFmsDraft.mock.calls[0]![1] as FmsFlowDefinition;
+    expect(saved.startMode).toBe("data_upload");
+    expect(saved.uploadSchema?.fields[0]).toMatchObject({ label: "Order ID", unique: true });
+    expect(saved.stages[0]?.type).toBe("task");
+  });
+});
+
 describe("Start trigger panel", () => {
   const definition: FmsFlowDefinition = { name: "Not bought", scope: "tenant", manualTrigger: true, startMode: "automatic", startTrigger: newFmsStartTrigger("crm_walkin", () => crypto.randomUUID().slice(0, 8)), stages: [] };
   it("adds, nests, switches off and removes conditions and applies them", async () => {
