@@ -202,5 +202,10 @@ main menu, not a page of CRM's bar.
   dialer is open. Matching from the 1st digit, or an index for number prefixes, needs a migration. When CRM V2
   is linked, main-database people show in the dialer only for a whole number. The search box and the dialer
   share `useWalkinRegister`.
+- **Page design (owner design 2026-12-15, web only).** `CrmV2Frame` (heading, New Walk-in, icon tabs) holds every
+  CRM V2 page; a client's page and a visit's form keep the tabs only. `CrmV2Walkin` is the day's list: the counts
+  Mine, All I Can See and Waiting are `crm_walkin_queue` totals for the chosen status, store and day, read beside
+  the list, and pressing one shows what it counts. The search box (`WalkinBox`) is now inside the New Walk-in
+  dialog (`NewWalkin`); `?q=` on `/crm/v2` opens it there.
 - **Client database.** `crm_v2_customer_list` / `crm_v2_customer_list_filters` run the main list functions
   with the store switched to CRM V2, so types, tags, filters and sort are the same.

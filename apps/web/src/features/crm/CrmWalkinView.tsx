@@ -1,6 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   crmV2WalkinVisitPath, hasPermission, type FormTemplateDefinition,
@@ -9,8 +10,9 @@ import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetC
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
-import { Drawer, EmptyState, Pager, Panel, Pill, Segmented } from "@/features/customers/crmUi";
+import { Drawer, EmptyState, Pager, Panel, Pill } from "@/features/customers/crmUi";
 import {
   CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin, takeOverCrmWalkin,
   saveCrmAvailability, saveCrmBranchPool, saveCrmFormBinding, saveCrmSettings,
@@ -28,8 +30,20 @@ const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { 
 const STATUS_TONE = { pending: "warning", completed: "success", cancelled: "muted" } as const;
 
 /** The day's walk-ins. CRM V2 opens an entry's visit form inside CRM V2 (visitPath). */
-export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVisitPath }: {
+type QueueCounts = Readonly<{ mine: number; all: number; waitingMine: number; waitingAll: number }>;
+
+/** What each count card opens: the entries of the chosen status, mine and all, and the waiting ones. */
+async function readQueueCounts(filters: Omit<CrmQueueFilters, "scope">): Promise<QueueCounts> {
+  const total = (scope: CrmQueueFilters["scope"], status: CrmQueueFilters["status"]) => loadCrmQueue({ ...filters, scope, status }, 0).then((page) => page.total);
+  const [mine, all] = await Promise.all([total("mine", filters.status), total("all", filters.status)]);
+  if (filters.status === "pending") return { mine, all, waitingMine: mine, waitingAll: all };
+  const [waitingMine, waitingAll] = await Promise.all([total("mine", "pending"), total("all", "pending")]);
+  return { mine, all, waitingMine, waitingAll };
+}
+
+export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVisitPath, heading, subheading, emptyAction }: {
   info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number; visitPath?: (queueId: string) => string;
+  heading?: string; subheading?: string | null; emptyAction?: ReactNode;
 }) {
   const auth = useOptionalAuth();
   const canManage = !!auth?.access && hasPermission(auth.access, "crm.manage_queue");
@@ -48,37 +62,54 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
       navigate(visitPath(entry.id));
     } catch (caught) {
       setTakeError(caught instanceof Error ? caught.message : "The visit could not be taken over.");
-      read.reload();
+      reload();
     } finally {
       setTaking(null);
     }
   };
   const filters: CrmQueueFilters = { scope, status, branch_id: branch || null, day };
   const read = useServerRead(() => loadCrmQueue(filters, page), [scope, status, branch, day, page, refresh]);
+  // The numbers on the cards; the list never waits for them.
+  const cards = useServerRead(() => readQueueCounts({ status, branch_id: branch || null, day }), [status, branch, day, refresh]);
+  const reload = () => { read.reload(); cards.reload(); };
   const verified = useVerifyStatuses(read.data?.rows.map((entry) => entry.client_code) ?? []);
   useEffect(() => { setPage(0); }, [scope, status, branch, day]);
   const counts = read.data?.counts;
   return (
-    <div>
-      <div className="mb-3 grid gap-2 sm:grid-cols-2">
-        <Segmented label="Whose entries" onChange={setScope} options={[{ value: "mine", label: "Mine" }, { value: "all", label: "All I can see" }]} value={scope} />
-        <label className="block"><span className="sr-only">Status</span>
-          <select aria-label="Status" className="field" onChange={(event) => setStatus(event.target.value as CrmQueueFilters["status"])} value={status}>
-            <option value="pending">Waiting{counts ? ` (${counts.pending})` : ""}</option>
-            <option value="completed">Completed{counts ? ` (${counts.completed})` : ""}</option>
-            <option value="cancelled">Cancelled{counts ? ` (${counts.cancelled})` : ""}</option>
-            <option value="all">All</option>
-          </select>
-        </label>
-        <label className="block"><span className="sr-only">Store</span>
-          <select aria-label="Store" className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
-            <option value="">All my stores</option>
-            {info.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-        <label className="block"><span className="sr-only">Day</span>
-          <input aria-label="Day" className="field" max={info.today} onChange={(event) => setDay(event.target.value || info.today)} type="date" value={day} />
-        </label>
+    <section aria-label={heading ?? "Walk-ins"}>
+      <div className="mb-4 grid gap-4 md:border-b md:border-task-border md:pb-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+        {heading ? (
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-task-text">{heading}</h2>
+            {subheading ? <p className="mt-0.5 hidden text-sm text-task-text-muted md:block">{subheading}</p> : null}
+          </div>
+        ) : null}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:col-span-2 xl:row-start-2 xl:max-w-2xl">
+          <div aria-label="Whose entries" className="col-span-2 grid grid-cols-2 gap-2 sm:gap-3" role="group">
+            <CountCard Icon={UserRound} label="Mine" onClick={() => setScope("mine")} pressed={scope === "mine"} tone="bg-success/10" value={cards.data?.mine} />
+            <CountCard Icon={Users} label="All I Can See" onClick={() => setScope("all")} pressed={scope === "all"} tone="bg-gold/10" value={cards.data?.all} />
+          </div>
+          <CountCard Icon={Hourglass} label="Waiting" onClick={() => setStatus("pending")} pressed={status === "pending"} tone="bg-task-accent/10" value={scope === "mine" ? cards.data?.waitingMine : cards.data?.waitingAll} />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3 sm:gap-3 xl:col-start-2 xl:row-start-1">
+          <FilterField label="Status">
+            <select aria-label="Status" className="field" onChange={(event) => setStatus(event.target.value as CrmQueueFilters["status"])} value={status}>
+              <option value="pending">Waiting{counts ? ` (${counts.pending})` : ""}</option>
+              <option value="completed">Completed{counts ? ` (${counts.completed})` : ""}</option>
+              <option value="cancelled">Cancelled{counts ? ` (${counts.cancelled})` : ""}</option>
+              <option value="all">All</option>
+            </select>
+          </FilterField>
+          <FilterField label="Store / Branch">
+            <select aria-label="Store" className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
+              <option value="">All my stores</option>
+              {info.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </FilterField>
+          <FilterField label="Date">
+            <input aria-label="Day" className="field" max={info.today} onChange={(event) => setDay(event.target.value || info.today)} type="date" value={day} />
+          </FilterField>
+        </div>
       </div>
       {takeError ? <div className="mb-3"><Notice tone="danger">{takeError}</Notice></div> : null}
       {counts && counts.unassigned > 0 ? <div className="mb-3"><Notice tone="task">{counts.unassigned} waiting {counts.unassigned === 1 ? "entry has" : "entries have"} no CRM yet.</Notice></div> : null}
@@ -108,11 +139,43 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
               </li>
             ))}
           </ul>
-        ) : <EmptyState title="No entries">Nothing matches these choices.</EmptyState>}
+        ) : (
+          <div className="flex flex-col items-center px-4 pb-10 pt-8 text-center">
+            <ClipboardList aria-hidden className="h-14 w-14 text-task-text-muted/60" strokeWidth={1.25} />
+            <p className="mt-3 text-lg font-semibold text-task-text">No Walk-ins Found</p>
+            <p className="mt-1 text-sm text-task-text-muted">Nothing matches these choices.</p>
+            {emptyAction ? <div className="mt-4">{emptyAction}</div> : null}
+          </div>
+        )}
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={read.data?.total ?? 0} />
       </ReadState>
-      {acting ? <ManageEntry entry={acting} info={info} onClose={() => setActing(null)} onDone={() => { setActing(null); read.reload(); }} /> : null}
-    </div>
+      {acting ? <ManageEntry entry={acting} info={info} onClose={() => setActing(null)} onDone={() => { setActing(null); reload(); }} /> : null}
+    </section>
+  );
+}
+
+/** One count that is also a filter: pressing it shows exactly the entries it counts. */
+function CountCard({ Icon, label, value, tone, pressed, onClick }: { Icon: LucideIcon; label: string; value: number | undefined; tone: string; pressed: boolean; onClick: () => void }) {
+  return (
+    <button aria-pressed={pressed} className={cn(
+      "flex min-h-16 min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:px-4",
+      tone, pressed ? "border-gold/70" : "border-transparent",
+    )} onClick={onClick} type="button">
+      <Icon aria-hidden className="hidden h-5 w-5 shrink-0 text-gold-secondary sm:block" />
+      <span className="min-w-0">
+        <span className="block truncate text-xs font-medium text-task-text">{label}</span>
+        <span className="block text-xl font-semibold tabular-nums leading-tight text-task-text">{value === undefined ? "–" : value.toLocaleString("en-IN")}</span>
+      </span>
+    </button>
+  );
+}
+
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 sm:block xl:w-44">
+      <span className="text-xs font-semibold text-task-text sm:mb-1 sm:block">{label}</span>
+      {children}
+    </label>
   );
 }
 

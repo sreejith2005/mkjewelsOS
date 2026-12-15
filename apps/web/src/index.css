@@ -214,6 +214,12 @@
 
   }
 
+  /* The floating buttons live outside the shell, so they would sit on top of an open dialog and cover its
+     controls (the New Walk-in keypad's right-hand keys on a phone, 2026-12-15). They step aside until it closes. */
+  html:has([role="dialog"][aria-modal="true"]) .floating-action {
+    display: none;
+  }
+
   /* While the phone keyboard is up, give its few remaining lines to the field being
      typed in: the Submit bar stops floating and the bottom navigation steps aside. */
   @media (max-width: 767px) {

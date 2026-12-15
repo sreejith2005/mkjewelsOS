@@ -88,6 +88,9 @@ person prefers reduced motion.
   desktop, and the icon-and-description drawer on phones. It starts closed and closes when a section is selected or the
   drawer is dismissed. Groups come from `groupNavigation` in `@jewelos/core`.
   The accessible menu supplies the destinations.
+- **Docked sidebar** (`DockedNavigation`, `ApplicationShell docked`): from 1024 px up the same sections stay open on
+  the left, on `.surface-dark`. Only CRM V2 asks for it (owner design 2026-12-15).
+- **Floating buttons** (`.floating-action`) are hidden while a modal dialog is open, so they never cover its controls.
 - **Top bar:** a floating bar whose bottom edge is 4 rem from the top (pages' own sticky bars
   use `top-16`): breadcrumb (MK Jewels › group › section), Search (Ctrl K / Cmd K), **New
   task** (only for people who may assign tasks; opens the existing task composer), branch,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Delete, LoaderCircle, UserPlus } from "lucide-react";
 import { daysAgoLabel, isMaskedPhone } from "@jewelos/core";
 import { DIAL_LENGTH, DIAL_MIN_DIGITS, dialComplete, dialDigits, dialPhoneParts, dialSpaced, dialValidMobile, type DialResult } from "@jewelos/core/walkinDial";
@@ -20,10 +20,13 @@ const facts = (values: readonly (string | null | undefined)[]) => [...new Set(va
  * client with a name. On a phone it is a sheet with the keypad always in place and the matches scrolling above
  * it; from a tablet up the matches sit beside the keypad.
  */
-export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onRegistered, onClose }: {
+export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onRegistered, onClose, find, startOnFind = false }: {
   stores: readonly Readonly<{ id: string; name: string }>[]; branch: string; onBranch: (branch: string) => void; origin?: string | null | undefined;
   navigate: (to: string) => void; onRegistered: () => void; onClose: () => void;
+  /** The search by name, Client ID or a foreign number, in the same dialog. */
+  find?: ReactNode; startOnFind?: boolean;
 }) {
+  const [finding, setFinding] = useState(startOnFind);
   const [digits, setDigits] = useState("");
   const [chosen, setChosen] = useState<DialResult | null>(null);
   const [newName, setNewName] = useState("");
@@ -40,7 +43,7 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
   const press = (key: string) => { if (digits.length < DIAL_LENGTH) change(digits + key); };
   const choose = (person: DialResult | null) => { setChosen(person); walkin.reset(); };
   // The chosen client takes the focus, not the button: a held Enter must not add the walk-in too.
-  useEffect(() => { if (chosen) chosenRef.current?.focus(); else numberRef.current?.focus(); }, [chosen]);
+  useEffect(() => { if (chosen) chosenRef.current?.focus(); else numberRef.current?.focus(); }, [chosen, finding]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -51,8 +54,16 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
   };
   const ready = !walkin.pending && (chosen ? !!chosen.name && !!chosen.phone : exact.length === 1 || (canAddNew && !!newName.trim()));
 
+  if (finding && find) return (
+    <Modal fitted onClose={onClose} title="Create New Walk-in" tone="light" wide>
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1 sm:h-[26rem] sm:flex-none sm:shrink">
+        <Button className="-ml-3 mb-2" onClick={() => setFinding(false)} type="button" variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" />Back to the number</Button>
+        {find}
+      </div>
+    </Modal>
+  );
   return (
-    <Modal fitted onClose={onClose} title="New walk-in" tone="light" wide>
+    <Modal fitted onClose={onClose} title="Create New Walk-in" tone="light" wide>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         {walkin.pending ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><SameDayVisits navigate={navigate} walkin={walkin} /></div>
           : chosen ? <ChosenClient focusRef={chosenRef} onBack={() => choose(null)} person={chosen} />
@@ -70,7 +81,7 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
                 {dial.loading ? <LoaderCircle aria-hidden className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-gold-secondary motion-reduce:animate-none" /> : null}
               </div>
               <div className="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-task-border sm:col-start-2 sm:row-span-2 sm:row-start-1" data-testid="walkin-dial-results">
-                <Matches dial={dial} digits={digits} isNew={isNew} newName={newName} onChoose={choose} onNewName={setNewName} />
+                <Matches dial={dial} digits={digits} isNew={isNew} newName={newName} onChoose={choose} onFind={find ? () => setFinding(true) : undefined} onNewName={setNewName} />
               </div>
               <Keypad canDelete={!!digits} full={complete} onClear={() => change("")} onDelete={() => change(digits.slice(0, -1))} onKey={press} />
             </div>
@@ -110,20 +121,21 @@ function Keypad({ full, canDelete, onKey, onDelete, onClear }: { full: boolean; 
   );
 }
 
-function Matches({ dial, digits, isNew, newName, onNewName, onChoose }: {
-  dial: WalkinDial; digits: string; isNew: boolean; newName: string; onNewName: (name: string) => void; onChoose: (person: DialResult) => void;
+function Matches({ dial, digits, isNew, newName, onNewName, onChoose, onFind }: {
+  dial: WalkinDial; digits: string; isNew: boolean; newName: string; onNewName: (name: string) => void; onChoose: (person: DialResult) => void; onFind?: (() => void) | undefined;
 }) {
   const { results, settled, loading, error, more } = dial;
   const short = digits.length < DIAL_MIN_DIGITS;
   const left = DIAL_MIN_DIGITS - digits.length;
   const severalFranchises = new Set(results.map((person) => person.franchise)).size > 1;
-  const status = short ? digits ? `${left} more digit${left === 1 ? "" : "s"} to see matching clients.` : "Type the client's mobile number. Matching clients show from the 3rd digit."
+  const status = short ? digits ? `${left} more digit${left === 1 ? "" : "s"} to see matching clients.` : "Enter the mobile number to find or add a client. Matches show from the 3rd digit."
     : results.length ? `${more ? `${results.length} of ${results.length + more}` : results.length} matching client${results.length + more === 1 ? "" : "s"}`
     : loading || !settled ? error ? "" : "Looking for matching clients…"
     : isNew ? "" : `No client's number starts with ${dialSpaced(digits)}. Keep typing.`;
   return (
     <div aria-busy={loading}>
       <p aria-live="polite" className={cn("text-task-text-muted", results.length ? "sticky top-0 z-10 border-b border-task-border bg-task-bg px-3 py-1.5 text-xs font-semibold" : status ? "px-3 py-4 text-center text-sm" : "sr-only")} id="walkin-dial-status">{status}</p>
+      {!digits && onFind ? <p className="-mt-3 pb-2 text-center"><Button className="min-h-9 text-gold-secondary" onClick={onFind} type="button" variant="ghost">Search by name or client ID</Button></p> : null}
       {error ? <div className="p-2"><ErrorPanel message={error} onRetry={dial.retry} /></div> : null}
       {results.length ? (
         <ul aria-label="Matching clients" className="divide-y divide-task-border">

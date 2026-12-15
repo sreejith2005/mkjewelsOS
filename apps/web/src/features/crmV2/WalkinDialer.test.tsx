@@ -191,13 +191,22 @@ describe("New walk-in dialer", () => {
     expect(mocks.register).toHaveBeenCalledWith(expect.objectContaining({ phone: "••••••2345", client_code: "MKV-2345" }));
   });
 
+  it("swaps to the search by name and back, in the same dialog", () => {
+    open({ find: <p>Search here</p> });
+    fireEvent.click(action("Search by name or client ID"));
+    expect(screen.getByText("Search here")).toBeTruthy();
+    expect(screen.queryByLabelText("Mobile number")).toBeNull();
+    fireEvent.click(action("Back to the number"));
+    expect(document.activeElement).toBe(number());
+  });
+
   it("asks before a second visit on the same day", async () => {
     mocks.register.mockResolvedValueOnce({ result: "needs_confirmation", confirmation_key: "k1", entries: [{ id: "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4c", branch: "Bandra", client_name: "Zzq Asha", assigned_name: null, status: "pending", registered_at: "2026-12-10T05:00:00Z" }] });
     open({ origin: "o1" });
     tap("80803");
     fireEvent.click(await screen.findByRole("button", { name: /Zzq Asha/ }));
     await act(async () => { fireEvent.click(action("Add walk-in")); });
-    const dialog = screen.getByRole("dialog", { name: "New walk-in" });
+    const dialog = screen.getByRole("dialog", { name: "Create New Walk-in" });
     expect(within(dialog).getByText(/already in today's walk-ins/)).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(action("Add a separate visit")); });
