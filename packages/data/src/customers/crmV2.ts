@@ -152,7 +152,7 @@ export type CrmV2FollowUpRow = Readonly<{
 
 export type CrmV2AppointmentRow = Readonly<{ code: string; type: string; scheduled_at: string; status: string; branch: string | null }>;
 
-/** A family member (migration 0561 adds the numbers, visits and type). */
+/** A family member (migration 0562 adds the numbers, visits and type). */
 export type CrmV2FamilyMember = Readonly<{
   client_code: string; name: string | null; is_main: boolean; is_this: boolean;
   phone?: string | null; billing_phone?: string | null; used_phones?: readonly string[];
@@ -164,7 +164,7 @@ export type CrmV2IdentityCheck = Readonly<{
 
 export type CrmV2Family = Readonly<{
   household: Readonly<{ household_code: string; members: readonly CrmV2FamilyMember[] }> | null;
-  /** Open who-is-who checks this person is in (migration 0561); absent before it. */
+  /** Open who-is-who checks this person is in (migration 0562); absent before it. */
   checks?: readonly CrmV2IdentityCheck[];
   referred_by: Readonly<{ client_code: string; name: string | null; relation: string | null }> | null;
   referred_by_entries: readonly Readonly<{ name: string | null; client_code: string | null; created_at: string }>[];
@@ -335,7 +335,7 @@ export async function lookupCrmV2Walkin(q: string): Promise<CrmV2Lookup> {
 }
 
 /* ---------------------------------------------------------------------------
- * One timeline entry's whole record (migration 0561).
+ * One timeline entry's whole record (migration 0562).
  * ------------------------------------------------------------------------- */
 
 export type CrmV2ActivityAnswer = Readonly<{
@@ -376,6 +376,6 @@ export type CrmV2Activity = Readonly<{
 export async function loadCrmV2Activity(clientCode: string, interactionCode: string): Promise<CrmV2Activity> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_activity", { p_client_code: clientCode, p_interaction_code: interactionCode }));
   if (error) throw error;
-  // Shape fixed by migration 0561.
+  // Shape fixed by migration 0562.
   return data as unknown as CrmV2Activity;
 }

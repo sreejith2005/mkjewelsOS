@@ -343,7 +343,7 @@ describe("Client 360", () => {
     expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
     expect(within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent)).toEqual(["Saturday, 5 December 2026", "Monday, 30 November 2026"]);
     fireEvent.click(within(journey).getByRole("button", { name: "Expand all" }));
-    // Each opened entry reads its whole record (0561): the form's questions and answers, and where it came from.
+    // Each opened entry reads its whole record (0562): the form's questions and answers, and where it came from.
     await waitFor(() => expect(mocks.activity).toHaveBeenCalledTimes(2));
     expect(mocks.activity).toHaveBeenCalledWith("MKC-000123", "INT-a");
     const record = (await within(journey).findAllByRole("region", { name: "Captured in the form: Walk-in form · v4" }))[0]!;

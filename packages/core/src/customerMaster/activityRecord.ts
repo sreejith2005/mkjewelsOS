@@ -3,7 +3,7 @@ import { parseFormOptions } from "../forms/options";
 import { FORM_DRAFT_FIELD_TYPES, type FormFieldDefinition, type FormFieldType, type FormValidation } from "../forms/types";
 
 /**
- * A CRM V2 timeline entry's captured form (migration 0561): the server sends every question of the
+ * A CRM V2 timeline entry's captured form (migration 0562): the server sends every question of the
  * submission as it was when sent, with the stored answer and the names of the people, stores and
  * departments it points to; this turns them into readable rows, grouped by the form's sections.
  */

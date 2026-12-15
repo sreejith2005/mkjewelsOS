@@ -207,7 +207,7 @@ export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clien
   );
 }
 
-/** Who-is-who checks (migration 0561), one sentence each around the other person's name. */
+/** Who-is-who checks (migration 0562), one sentence each around the other person's name. */
 const CHECK_TEXT: Record<"ambiguous" | "shared_phone_check" | "same_name_check", (other: ReactNode) => ReactNode> = {
   shared_phone_check: (other) => <>Shares a mobile number with {other}.</>,
   same_name_check: (other) => <>Same name as {other} in another family: possibly the same person.</>,

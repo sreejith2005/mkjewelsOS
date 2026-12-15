@@ -1,4 +1,4 @@
--- 0561: CRM V2 identity (Sanket / Sahil brief), the full activity record and the family tab (synthetic only).
+-- 0562: CRM V2 identity (Sanket / Sahil brief), the full activity record and the family tab (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,18 +8,18 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0561 test', 'crm-v2-0561') returning id into t;
+  insert into tenants(name, slug) values ('0562 test', 'crm-v2-0562') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK561') returning id into m;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 561', 'S0561', m) returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0561') returning id into d;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 561', 'S0562', m) returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0562') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', m), ('bandra', b);
   for p in select * from (values ('crm', 'crm'), ('sales', 'staff')) as x(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0561@test.local', 'x', now(), now())
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0562@test.local', 'x', now(), now())
     returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0561 ' || p.name, 'E0561-' || p.name, p.name || '-0561@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, d, '0562 ' || p.name, 'E0562-' || p.name, p.name || '-0562@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth);
   end loop;
 end $$;
@@ -99,17 +99,17 @@ select ok(customer.same_person_name('Sanket', 'sanket  kadam'), 'a shorter name 
 select ok(not customer.same_person_name('Sahil Kadam', 'Sanket Kadam'), 'two family members do not match');
 select set_config('customer.book', 'main', true);
 select set_config('customer.current_franchise', pg_temp.fid('mumbai')::text, true);
-select customer.find_or_create_client(pg_temp.fid('tenant'), '9820056101', 'Zzq Main Person', 'walkin', now());
-select is(customer.find_or_create_client(pg_temp.fid('tenant'), '9820056101', 'Zzq Other Name', 'walkin', now()),
-          customer.find_or_create_client(pg_temp.fid('tenant'), '9820056101', 'Zzq Main Person', 'walkin', now()),
+select customer.find_or_create_client(pg_temp.fid('tenant'), '9820056201', 'Zzq Main Person', 'walkin', now());
+select is(customer.find_or_create_client(pg_temp.fid('tenant'), '9820056201', 'Zzq Other Name', 'walkin', now()),
+          customer.find_or_create_client(pg_temp.fid('tenant'), '9820056201', 'Zzq Main Person', 'walkin', now()),
           'the main database keeps one number = one client');
 select set_config('customer.current_franchise', '', true);
 
 -- The activity record: a Forms Library submission with its questions.
 insert into public.form_submissions (tenant_id, branch_id, data, submitted_by, submitted_at, template_snapshot)
 select pg_temp.fid('tenant'), pg_temp.fid('bandra'),
-       jsonb_build_object('mobile', '919004980520', 'category', 'gold_chain', 'budget', 150000, 'who', (select id::text from user_profiles where email = 'crm-0561@test.local'), 'remark', 'Wants a lighter chain'),
-       (select id from user_profiles where email = 'crm-0561@test.local'), now(),
+       jsonb_build_object('mobile', '919004980520', 'category', 'gold_chain', 'budget', 150000, 'who', (select id::text from user_profiles where email = 'crm-0562@test.local'), 'remark', 'Wants a lighter chain'),
+       (select id from user_profiles where email = 'crm-0562@test.local'), now(),
        jsonb_build_object('template', jsonb_build_object('name', 'Zzq Store visit', 'version', 3),
          'fields', jsonb_build_array(
            jsonb_build_object('field_key', 'mobile', 'field_name', 'Customer mobile', 'field_type', 'phone', 'sort_order', 1),
@@ -128,12 +128,15 @@ select set_config('customer.book', 'main', true);
 
 select pg_temp.sign_in('sales');
 select throws_ok(format($$ select public.crm_v2_activity(%L, %L) $$, pg_temp.code('sanket'), (select interaction_code from visit_code)), '42501', null, 'without CRM V2 the record is refused');
+-- A CRM person without full-number access (0561 gives CRM full numbers by default; denied here).
+insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+select id, tenant_id, 'customers.view_full_phone', 'deny' from public.user_profiles where email = 'crm-0562@test.local';
 select pg_temp.sign_in('crm');
 create temp table act as select public.crm_v2_activity(pg_temp.code('sanket'), (select interaction_code from visit_code)) as j;
 select is((select jsonb_array_length(j -> 'answers') from act), 5, 'every question with its answer, section titles left out');
 select is((select j #>> '{source,submission,form_name}' from act), 'Zzq Store visit', 'the form''s name as it was sent');
 select is((select j #>> '{answers,0,value}' from act), '••••••0520', 'a customer number in the answers is masked');
-select is((select a -> 'names' ->> (a ->> 'value') from act, jsonb_array_elements(j -> 'answers') a where a ->> 'key' = 'who'), '0561 crm', 'a person question comes with the person''s name');
+select is((select a -> 'names' ->> (a ->> 'value') from act, jsonb_array_elements(j -> 'answers') a where a ->> 'key' = 'who'), '0562 crm', 'a person question comes with the person''s name');
 select throws_ok(format($$ select public.crm_v2_activity(%L, %L) $$, pg_temp.code('sahil'), (select interaction_code from visit_code)), 'P0002', null, 'another customer''s activity is not shown on this one');
 
 create temp table fam as select public.crm_v2_client_tab(pg_temp.code('sanket'), 'family') as j;

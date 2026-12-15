@@ -1,10 +1,10 @@
-# CRM V2: who is this person, the activity record, the family (migration 0561)
+# CRM V2: who is this person, the activity record, the family (migration 0562)
 
 Owner brief 2026-12-15 ("Customer 360°, advanced timeline, intelligent family mapping"). Phase 1:
 identity resolution, the full activity record on the timeline, and the family section. The main
 client database is unchanged.
 
-## Audit (before 0561)
+## Audit (before 0562)
 
 | Area | Finding |
 |---|---|
@@ -54,7 +54,7 @@ refused. Web: `CrmV2ActivityDetail` under "View details" on each timeline entry;
 
 ## Acceptance tests
 
-`supabase/tests/0561_crm_v2_identity_and_activity.test.sql` runs the brief's tests 1–6 and 8 (Sanket /
+`supabase/tests/0562_crm_v2_identity_and_activity.test.sql` runs the brief's tests 1–6 and 8 (Sanket /
 Sahil), the main database's unchanged rule, the activity record (answers, masking, names, refusals)
 and the family tab.
 

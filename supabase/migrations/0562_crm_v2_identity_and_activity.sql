@@ -1,4 +1,4 @@
--- 0561 CRM V2: who is this person, the full activity record, the family (owner brief 2026-12-15,
+-- 0562 CRM V2: who is this person, the full activity record, the family (owner brief 2026-12-15,
 -- docs/architecture/crm-v2-identity.md).
 --
 -- 1. Identity in CRM V2 only (the main database keeps "one number is one client" until it is cleaned).
@@ -42,7 +42,7 @@ create index person_phones_phone_idx on customer.person_phones (tenant_id, phone
 alter table customer.person_phones enable row level security;
 revoke all on customer.person_phones from public, anon, authenticated, service_role;
 comment on table customer.person_phones is
-  'CRM V2 (0561): numbers tied to a person without owning them: the family billing number, and numbers used on a visit that belong to another person.';
+  'CRM V2 (0562): numbers tied to a person without owning them: the family billing number, and numbers used on a visit that belong to another person.';
 
 -- The same-name check reads CRM V2 customers by name; the main database (~128k) is left out of the index.
 create index clients_v2_name_key_idx on customer.clients_all (tenant_id, customer.name_key(primary_name)) where book = 'v2';
@@ -231,21 +231,21 @@ end $$;
 revoke all on function customer.v2_person(uuid, text, text, text, text, timestamptz, text[], uuid, uuid) from public, anon, authenticated, service_role;
 
 -- Exact-text patch of an existing function; fails unless the text is found exactly as expected.
-create function customer._patch_0561(p_function regprocedure, p_old text, p_new text) returns void
+create function customer._patch_0562(p_function regprocedure, p_old text, p_new text) returns void
 language plpgsql as $$
 declare body text := replace(pg_get_functiondef(p_function), E'\r', ''); found integer;
 begin
   found := (length(body) - length(replace(body, p_old, ''))) / length(p_old);
-  if found <> 1 then raise exception '0561: expected 1 match in %, found %', p_function, found; end if;
+  if found <> 1 then raise exception '0562: expected 1 match in %, found %', p_function, found; end if;
   execute replace(body, p_old, p_new);
 end $$;
 
 -- Every CRM V2 capture (walk-in, Forms Library / FMS forms, referrals, gifts) finds people this way.
-select customer._patch_0561('customer.find_or_create_client(uuid,text,text,text,timestamptz,text[],text,uuid,uuid)'::regprocedure,
+select customer._patch_0562('customer.find_or_create_client(uuid,text,text,text,timestamptz,text[],text,uuid,uuid)'::regprocedure,
 $old$  if v_phone is null then raise exception 'Not a valid phone number' using errcode = '22023'; end if;
 $old$,
 $new$  if v_phone is null then raise exception 'Not a valid phone number' using errcode = '22023'; end if;
-  -- CRM V2 (0561): family-aware matching; the main database keeps one number = one client.
+  -- CRM V2 (0562): family-aware matching; the main database keeps one number = one client.
   if customer.current_book() = 'v2' then
     return customer.v2_person(p_tenant_id, v_phone, p_name, p_billing_phone, p_source, v_at, p_other_phones, p_actor_user_id, p_source_row);
   end if;
@@ -257,7 +257,7 @@ language sql immutable set search_path = '' as $$
   select p_type in ('phone', 'text') and coalesce(customer.question_words(p_label), '') ~ 'billing';
 $$;
 
-select customer._patch_0561('customer.v2_capture_submission(uuid)'::regprocedure,
+select customer._patch_0562('customer.v2_capture_submission(uuid)'::regprocedure,
 $old$customer.find_or_create_client(s.tenant_id, v_phone, v_name, v_source, v_at, '{}'::text[], null, s.submitted_by, null)$old$,
 $new$customer.find_or_create_client(s.tenant_id, v_phone, v_name, v_source, v_at, '{}'::text[],
     (select nullif(btrim(s.data ->> ff.field_key), '') from public.form_fields ff
@@ -421,20 +421,20 @@ language sql stable security definer set search_path = '' as $$
     'segment', p_member.segment);
 $$;
 
-select customer._patch_0561('public.crm_v2_client_tab__v2(text,text,integer,integer)'::regprocedure,
+select customer._patch_0562('public.crm_v2_client_tab__v2(text,text,integer,integer)'::regprocedure,
 $old$                        select coalesce(jsonb_agg(jsonb_build_object('client_code', m.client_code, 'name', m.primary_name, 'is_main', m.id = h.main_client_id, 'is_this', m.id = k.id)
                                                   order by (m.id = h.main_client_id) desc, m.primary_name), '[]'::jsonb)$old$,
 $new$                        select coalesce(jsonb_agg(customer.family_member_json(m, h, k.id)
                                                   order by (m.id = h.main_client_id) desc, m.primary_name), '[]'::jsonb)$new$);
 
-select customer._patch_0561('public.crm_v2_client_tab__v2(text,text,integer,integer)'::regprocedure,
+select customer._patch_0562('public.crm_v2_client_tab__v2(text,text,integer,integer)'::regprocedure,
 $old$  elsif p_tab = 'family' then
     v_total := null;
     v_rows := jsonb_build_object($old$,
 $new$  elsif p_tab = 'family' then
     v_total := null;
     v_rows := jsonb_build_object(
-      -- Who-is-who checks this person is in (0561): never merged without a person deciding.
+      -- Who-is-who checks this person is in (0562): never merged without a person deciding.
       'checks', (select coalesce(jsonb_agg(jsonb_build_object(
                      'reason', r.reason, 'created_at', r.created_at,
                      'other_code', (select o.client_code from customer.clients o where o.id = case when r.client_a = k.id then r.client_b else r.client_a end),
@@ -444,7 +444,7 @@ $new$  elsif p_tab = 'family' then
                   where r.status = 'open' and (r.client_a = k.id or r.client_b = k.id)
                     and r.reason in ('ambiguous', 'shared_phone_check', 'same_name_check')),$new$);
 
-drop function customer._patch_0561(regprocedure, text, text);
+drop function customer._patch_0562(regprocedure, text, text);
 
 -- ---------------------------------------------------------------------------
 -- 6. The staff entry point, with the 0557/0558 wrapper
