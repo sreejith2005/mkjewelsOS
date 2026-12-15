@@ -15,6 +15,7 @@ import { useAppTheme, useTheme } from "@/theme/ThemeProvider";
 import { ErrorState, LoadingState } from "@/ui/states";
 import { recorderBridgeToken, sendRecorderCommand, subscribeRecorder } from "./nativeRecorder";
 import { saveWebDownload } from "./saveDownload";
+import { protectScreenFor } from "./screenProtection";
 import {
   WEB_SHELL_USER_AGENT_TOKEN,
   incomingWebPath,
@@ -114,8 +115,9 @@ function WebApp({ origin }: { origin: string }) {
 
   const onNavigationStateChange = useCallback((state: WebViewNavigation) => {
     currentPage.current = state.url;
+    protectScreenFor(state.url, origin);
     canGoBack.current = state.canGoBack;
-  }, []);
+  }, [origin]);
 
   const onMessage = useCallback((event: WebViewMessageEvent) => {
     if (!isFromWebOrigin(event.nativeEvent.url, origin)) {
