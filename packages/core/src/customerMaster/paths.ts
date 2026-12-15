@@ -83,6 +83,8 @@ const CRM_V2_CLIENT_CODE = /^[A-Z0-9][A-Z0-9-]{1,39}$/;
 
 /** CRM V2's own Client database (owner 2026-12-14: its own section, like the main Client database). */
 export const CRM_V2_CLIENTS_PATH = `${CRM_V2_PATH}/clients`;
+/** CRM V2's dashboard (owner 2026-12-15); CRM V2 itself still opens on Walk-in. */
+export const CRM_V2_DASHBOARD_PATH = `${CRM_V2_PATH}/dashboard`;
 /** CRM V2's walk-in tabs (owner 2026-12-14: walk-ins live in CRM V2, no longer in CRM). */
 export const CRM_V2_AVAILABILITY_PATH = `${CRM_V2_PATH}/availability`;
 export const CRM_V2_FORM_SETUP_PATH = `${CRM_V2_PATH}/form-setup`;
@@ -182,6 +184,7 @@ export type CrmWorkspaceRoute =
   | Readonly<{ section: "gifts" }>
   | Readonly<{ section: "database" }>
   | Readonly<{ section: "v2"; view: "home" }>
+  | Readonly<{ section: "v2"; view: "dashboard" }>
   | Readonly<{ section: "v2"; view: "availability" }>
   | Readonly<{ section: "v2"; view: "form_setup" }>
   | Readonly<{ section: "v2"; view: "purchase_shifted"; branchId: string | null }>
@@ -221,6 +224,7 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
     if (sub === "clients" && id && CRM_V2_CLIENT_CODE.test(code)) return { section: "v2", view: "client", clientCode: code };
     if (sub === "clients") return { section: "v2", view: "clients" };
     if (sub === "walk-in" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
+    if (sub === "dashboard") return { section: "v2", view: "dashboard" };
     if (sub === "availability") return { section: "v2", view: "availability" };
     if (sub === "form-setup") return { section: "v2", view: "form_setup" };
     if (sub === "purchase-shifted") return { section: "v2", view: "purchase_shifted", branchId: id && UUID.test(decoded) ? decoded.toLowerCase() : null };

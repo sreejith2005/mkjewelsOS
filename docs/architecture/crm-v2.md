@@ -202,6 +202,11 @@ main menu, not a page of CRM's bar.
   dialer is open. Matching from the 1st digit, or an index for number prefixes, needs a migration. When CRM V2
   is linked, main-database people show in the dialer only for a whole number. The search box and the dialer
   share `useWalkinRegister`.
+- **Dashboard (2026-12-15, web only).** `/crm/v2/dashboard` (`CrmV2Dashboard`): the retired CRM's dashboard over CRM
+  V2, from the same `crm_dashboard` / `crm_dashboard_drill` as `/crm`. `crmDashboardParts` holds the filters, the read
+  and the cards both screens share. `customer.crm_visits` counts CRM V2 only while isolated; when linked it also
+  counts main-database visits from before the switch day, on both screens. Counting rules are 0513's, not the retired
+  CRM's: there Not Bought also took in store visits and price calculations.
 - **Page design (owner design 2026-12-15, web only).** `CrmV2Frame` (heading, New Walk-in, icon tabs) holds every
   CRM V2 page; a client's page and a visit's form keep the tabs only. `CrmV2Walkin` is the day's list: the counts
   Mine, All I Can See and Waiting are `crm_walkin_queue` totals for the chosen status, store and day, read beside

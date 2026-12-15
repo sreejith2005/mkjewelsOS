@@ -34,14 +34,14 @@ export function CrmV2Frame<T extends string>({ items, current, navigate, compact
             return (
               <li className="md:flex-1" key={id}>
                 <a aria-current={active ? "page" : undefined} className={cn(
-                  "flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none md:gap-1.5 md:px-1 md:text-xs lg:text-[13px] xl:gap-2 xl:px-2 xl:text-sm",
+                  "flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none md:gap-1.5 md:px-1.5 md:text-[13px] xl:gap-2 xl:px-2 xl:text-sm",
                   active ? "bg-gold/25 text-task-text ring-1 ring-inset ring-gold/50" : "text-task-text-muted hover:bg-task-muted hover:text-task-text",
                 )} href={href} onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                   event.preventDefault();
                   navigate(href);
                 }} ref={active ? activeRef : undefined}>
-                  <Icon aria-hidden className={cn("hidden h-4 w-4 shrink-0 md:block xl:h-[18px] xl:w-[18px]", active && "text-gold-secondary")} />{label}
+                  <Icon aria-hidden className={cn("hidden h-[18px] w-[18px] shrink-0 xl:block", active && "text-gold-secondary")} />{label}
                 </a>
               </li>
             );

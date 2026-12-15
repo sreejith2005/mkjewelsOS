@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
-import { Ban, Database, Gift, ShoppingBag, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { Ban, Database, Gauge, Gift, ShoppingBag, UserPlus, Users, type LucideIcon } from "lucide-react";
 import {
-  CRM_V2_CLIENTS_PATH, CRM_V2_GIFTS_PATH, CRM_V2_NOT_BOUGHT_PATH, CRM_V2_PATH, CRM_V2_PURCHASE_SHIFTED_PATH, CRM_V2_REFERRALS_PATH,
+  CRM_V2_CLIENTS_PATH, CRM_V2_DASHBOARD_PATH, CRM_V2_GIFTS_PATH, CRM_V2_NOT_BOUGHT_PATH, CRM_V2_PATH, CRM_V2_PURCHASE_SHIFTED_PATH, CRM_V2_REFERRALS_PATH,
   crmV2ClientPath, crmV2PurchaseShiftedPath, hasPermission, type CrmWorkspaceRoute, type PermissionKey,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -15,6 +15,7 @@ import { Client360 } from "./Client360";
 
 // Each page loads when it is opened.
 const CustomerMasterList = lazyPage("crm-v2-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterList })));
+const CrmV2Dashboard = lazyPage("crm-v2-dashboard", () => import("./CrmV2Dashboard").then((module) => ({ default: module.CrmV2Dashboard })));
 const CrmWalkinVisit = lazyPage("crm-v2-walkin-visit", () => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
 const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
 const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
@@ -22,9 +23,10 @@ const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/
 const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
 
 export type CrmV2View = Extract<CrmWorkspaceRoute, { section: "v2" }>;
-type Page = "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "clients";
+type Page = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "clients";
 
 const PAGES: readonly Readonly<{ id: Page; label: string; href: string; Icon: LucideIcon; permission?: PermissionKey }>[] = [
+  { id: "dashboard", label: "Dashboard", href: CRM_V2_DASHBOARD_PATH, Icon: Gauge },
   { id: "walkin", label: "Walk-in", href: CRM_V2_PATH, Icon: Users },
   { id: "purchase_shifted", label: "Purchase Shifted", href: CRM_V2_PURCHASE_SHIFTED_PATH, Icon: ShoppingBag },
   { id: "not_bought", label: "Not Bought", href: CRM_V2_NOT_BOUGHT_PATH, Icon: Ban },
@@ -63,6 +65,7 @@ export function CrmV2Workspace({ route, search, navigate }: { route: CrmV2View; 
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {!allowed ? <EmptyState title="You cannot open this page">Ask an admin if you need it.</EmptyState>
           : route.view === "client" ? <Client360 clientCode={route.clientCode} key={route.clientCode} navigate={navigate} />
+          : route.view === "dashboard" ? <CrmV2Dashboard navigate={navigate} />
           : route.view === "clients" ? <CustomerMasterList onOpenClient={(code) => navigate(crmV2ClientPath(code))} store="v2" />
           : route.view === "visit" ? <CrmWalkinVisit backPath={CRM_V2_PATH} key={route.queueId} navigate={navigate} queueId={route.queueId} />
           : route.view === "purchase_shifted" ? <CrmPurchaseShiftedView branchId={route.branchId} navigate={navigate} storePath={crmV2PurchaseShiftedPath} />
