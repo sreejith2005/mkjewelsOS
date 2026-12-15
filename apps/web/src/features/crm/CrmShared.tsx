@@ -92,8 +92,10 @@ export function AppLink({ href, navigate, children, className }: { href: string;
 }
 
 /** A visit as one row on a computer and a card on a phone, with the client and visit links. */
-export function VisitRows({ rows, navigate, extra, empty }: {
+export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
   rows: readonly CrmVisitRow[]; navigate: (to: string) => void; extra?: (row: CrmVisitRow) => ReactNode; empty: string;
+  /** The visit status in plain words; as recorded without it. */
+  statusLabel?: ((status: string) => string | null) | undefined;
 }) {
   const verified = useVerifyStatuses(rows.map((row) => row.client_code));
   if (!rows.length) return <EmptyState title={empty} />;
@@ -112,7 +114,7 @@ export function VisitRows({ rows, navigate, extra, empty }: {
           <span className="truncate text-task-text-muted">{row.branch}</span>
           <span className="truncate text-task-text-muted">CRM {row.crm} · {row.salesperson}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {row.status ? <Pill tone="neutral">{row.status}</Pill> : <Pill tone="muted">No status</Pill>}
+            {row.status ? <Pill tone="neutral">{statusLabel?.(row.status) ?? row.status}</Pill> : <Pill tone="muted">No status</Pill>}
             {extra?.(row)}
           </span>
         </li>

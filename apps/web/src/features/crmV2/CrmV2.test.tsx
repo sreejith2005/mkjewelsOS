@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(), integration: vi.fn(),
-  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(),
+  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmIntegration", () => ({ loadCrmIntegrationMode: mocks.integration }));
@@ -24,7 +24,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
-  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25,
+  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
   loadCrmPurchaseShifted: mocks.shifted, loadCrmAvailability: mocks.availability,
 }));
 vi.mock("@/features/customers/api", async (importOriginal) => ({
@@ -142,7 +142,7 @@ describe("CRM V2 access", () => {
   it("is its own section with its own bar, only for people with CRM V2", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase Shifted", "Not Bought", "Client Database"]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Walk-in", "Purchase Shifted", "Not Bought", "Client Database"]);
     expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
     expect(await screen.findByRole("heading", { name: "Walk-in" })).toBeTruthy();
     cleanup();
@@ -276,7 +276,7 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     mocks.queue.mockResolvedValue({ total: 1, rows: [queued], counts: { unassigned: 0 }, can_manage: false });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase Shifted", "Not Bought", "Add Referrals", "Offer Gift Data", "Client Database"]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Walk-in", "Purchase Shifted", "Not Bought", "Add Referrals", "Offer Gift Data", "Client Database"]);
     const views = await screen.findByLabelText("Walk-in views");
     expect(views.textContent).toContain("Walk-ins");
     expect(views.textContent).toContain("CRM on Duty");
@@ -339,6 +339,50 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Bandra · 2/ }));
     expect(navigate).toHaveBeenCalledWith(`/crm/v2/purchase-shifted/${BANDRA}`);
     expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Purchase Shifted" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("CRM V2 dashboard (the old CRM's, 2026-12-15)", () => {
+  const BANDRA = "11111111-1111-4111-8111-111111111111";
+  const visit = { client_code: "MKV-100021", client_name: "Asha Mehta", interaction_code: "MKI-1", occurred_at: "2026-12-10T05:00:00Z", branch: "Bandra", crm: "Riya", salesperson: "Neha", status: "NO" };
+  const numbers = {
+    period: { from: "2026-12-01", to: "2026-12-10", today: "2026-12-10" },
+    totals: { walkins: 20, bought: 8, not_bought: 6, order_placed: 3, order_pickup: 1, repair_placed: 2, repair_pickup: 0, upsale: 1, product_return: 1, unclassified: 0, unique_clients: 18, new_clients: 12, repeat_clients: 6 },
+    branches: [{ key: BANDRA, label: "Bandra", walkins: 20, bought: 8, not_bought: 6 }], crms: [{ key: "u1", label: "Riya", walkins: 20, bought: 8, not_bought: 6 }], salespeople: [],
+    trend: { by: "day", rows: [{ day: "2026-12-09", walkins: 9, bought: 3, not_bought: 3 }, { day: "2026-12-10", walkins: 11, bought: 5, not_bought: 3 }] }, recent: [visit],
+    lifecycle: { open_today: 1, open_total: 4, cohort_clients: 6, cohort_converted: 2, conversion_pct: 33.3, converted_clients: 2, avg_days_to_convert: 5, repeat_buyers: 1, avg_days_between: 30, buckets: { d0to30: 4, d31to60: 0, d61to90: 0, d90plus: 0 }, from: "2026-09-09" },
+    options: { branches: [{ id: BANDRA, name: "Bandra" }] },
+  };
+  beforeEach(() => { mocks.dashboard.mockResolvedValue(numbers); mocks.drill.mockResolvedValue({ total: 1, rows: [visit] }); });
+
+  it("opens on this month with the old CRM's totals, charts, breakdowns and recent visits", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/dashboard" search="" />);
+    const totals = await screen.findByRole("list", { name: "Totals" });
+    expect(mocks.dashboard).toHaveBeenCalledWith({ period: "this_month" });
+    expect(within(totals).getAllByRole("button").map((item) => item.textContent)).toEqual(["Total Walk-ins20", "Bought8", "Not Bought6", "New Clients12", "Order Placed3", "Order Pickup1", "Repair Placed2", "Repair Pickup0", "Upsale1", "Product Return1"]);
+    for (const title of ["Walk-ins by day", "Walk-in Status Distribution", "Not Bought clients", "Branch Breakdown", "CRM Breakdown", "Salesperson Breakdown", "Recent Visits"]) expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Order Placed: 3, 15% of walk-ins. Show the list" })).toBeTruthy();
+    expect(screen.getByText("Did not buy")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Asha Mehta" }));
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
+    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("opens the visits behind a total with the filters on screen", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/dashboard" search="" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Bandra/ }));
+    await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "this_month", branches: [BANDRA] }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Totals" })).getByRole("button", { name: /^Not Bought/ }));
+    expect(within(await screen.findByRole("dialog")).getByRole("heading", { name: "Not Bought" })).toBeTruthy();
+    await waitFor(() => expect(mocks.drill).toHaveBeenCalledWith({ period: "this_month", branches: [BANDRA] }, "not_bought", 0));
+  });
+
+  it("says when a period has no walk-ins, and keeps the open Not Bought clients", async () => {
+    mocks.dashboard.mockResolvedValue({ ...numbers, totals: {}, branches: [], crms: [], recent: [], trend: { by: "day", rows: [] } });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/dashboard" search="" />);
+    expect(await screen.findByText("No walk-ins in this period")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Not Bought clients" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Recent Visits" })).toBeNull();
   });
 });
 

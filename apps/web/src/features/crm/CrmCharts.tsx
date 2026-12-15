@@ -106,7 +106,7 @@ export function TrendColumns({ points, onPick, height = 168 }: { points: readonl
   const top = Math.ceil(max / step) * step;
   const ticks = Array.from({ length: top / step + 1 }, (_, at) => at * step);
   const shown = hover === null ? null : points[hover];
-  const labelEvery = Math.max(1, Math.ceil(points.length / 10));
+  const labelEvery = Math.max(1, Math.ceil(points.length / 6));
   return (
     <div className="relative">
       <div className="flex gap-2">
@@ -138,7 +138,7 @@ export function TrendColumns({ points, onPick, height = 168 }: { points: readonl
             })}
           </ul>
           <div aria-hidden className="mt-1 flex gap-0.5 text-[10px] text-task-text-muted">
-            {points.map((point, index) => <span className="min-w-0 flex-1 truncate text-center" key={point.key}>{index % labelEvery === 0 ? point.short : ""}</span>)}
+            {points.map((point, index) => <span className="flex min-w-0 flex-1 justify-center whitespace-nowrap" key={point.key}>{index % labelEvery === 0 ? point.short : ""}</span>)}
           </div>
           {shown ? (
             <div aria-hidden className="pointer-events-none absolute -top-2 z-10 min-w-[10rem] -translate-x-1/2 -translate-y-full rounded-lg border border-task-border bg-task-bg px-3 py-2 text-xs shadow-lg"
