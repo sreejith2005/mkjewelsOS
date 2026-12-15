@@ -48,6 +48,18 @@ export function isFromWebOrigin(senderUrl: string | undefined, origin: string): 
   try { return new URL(senderUrl).origin === origin; } catch { return false; }
 }
 
+/**
+ * Pages whose screen is kept out of screenshots, recordings and the recent-apps preview
+ * (CRM data protection, 2026-12-15): CRM, CRM V2 and the Client database, all under /crm.
+ * Decided from the WebView's own address, never from a message the page sends.
+ */
+export function screenProtectedPath(rawUrl: string, origin: string): boolean {
+  let url: URL;
+  try { url = new URL(rawUrl); } catch { return false; }
+  if (url.origin !== origin) return false;
+  return url.pathname === "/crm" || url.pathname.startsWith("/crm/");
+}
+
 /** RN WebView's legacy JavaScript bridge reports the top URL for iframe messages. */
 export function isRecorderBridgeAuthorized(raw: string, expectedNonce: string | null): boolean {
   if (!expectedNonce || !/^[a-f0-9]{64}$/.test(expectedNonce)) return false;

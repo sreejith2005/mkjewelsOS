@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  screenProtectedPath,
   WEB_SHELL_MAX_DOWNLOAD_BYTES,
   WEB_SHELL_MESSAGE_NAMESPACE,
   incomingWebPath,
@@ -146,5 +147,19 @@ describe("webShellInjectedScript", () => {
     expect(() => new Function(script)).not.toThrow();
     expect(script).toContain(WEB_SHELL_MESSAGE_NAMESPACE);
     expect(script.trimEnd().endsWith("true;")).toBe(true);
+  });
+});
+
+describe("screen protection (CRM data protection, 2026-12-15)", () => {
+  const origin = "https://mkjewels-os.vercel.app";
+  it("protects CRM, CRM V2 and the Client database", () => {
+    for (const path of ["/crm", "/crm/", "/crm/master", "/crm/v2/clients/MKV-00012", "/crm/master?q=asha"]) {
+      expect(screenProtectedPath(`${origin}${path}`, origin)).toBe(true);
+    }
+  });
+  it("leaves other pages, other sites and broken addresses alone", () => {
+    for (const url of [`${origin}/`, `${origin}/tasks`, `${origin}/crmx`, `${origin}/settings?crm=1`, "https://evil.example/crm", "not a url"]) {
+      expect(screenProtectedPath(url, origin)).toBe(false);
+    }
   });
 });
