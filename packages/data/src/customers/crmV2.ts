@@ -152,8 +152,20 @@ export type CrmV2FollowUpRow = Readonly<{
 
 export type CrmV2AppointmentRow = Readonly<{ code: string; type: string; scheduled_at: string; status: string; branch: string | null }>;
 
+/** A family member (migration 0561 adds the numbers, visits and type). */
+export type CrmV2FamilyMember = Readonly<{
+  client_code: string; name: string | null; is_main: boolean; is_this: boolean;
+  phone?: string | null; billing_phone?: string | null; used_phones?: readonly string[];
+  visits?: number; last_visit_at?: string | null; segment?: string | null;
+}>;
+export type CrmV2IdentityCheck = Readonly<{
+  reason: "ambiguous" | "shared_phone_check" | "same_name_check"; created_at: string; other_code: string | null; other_name: string | null;
+}>;
+
 export type CrmV2Family = Readonly<{
-  household: Readonly<{ household_code: string; members: readonly Readonly<{ client_code: string; name: string | null; is_main: boolean; is_this: boolean }>[] }> | null;
+  household: Readonly<{ household_code: string; members: readonly CrmV2FamilyMember[] }> | null;
+  /** Open who-is-who checks this person is in (migration 0561); absent before it. */
+  checks?: readonly CrmV2IdentityCheck[];
   referred_by: Readonly<{ client_code: string; name: string | null; relation: string | null }> | null;
   referred_by_entries: readonly Readonly<{ name: string | null; client_code: string | null; created_at: string }>[];
   referrals_given: readonly Readonly<{ name: string | null; client_code: string | null; phone: string | null; created_at: string; branch: string | null }>[];
@@ -320,4 +332,50 @@ export async function lookupCrmV2Walkin(q: string): Promise<CrmV2Lookup> {
   if (error) throw error;
   // Shape fixed by migration 0556.
   return data as unknown as CrmV2Lookup;
+}
+
+/* ---------------------------------------------------------------------------
+ * One timeline entry's whole record (migration 0561).
+ * ------------------------------------------------------------------------- */
+
+export type CrmV2ActivityAnswer = Readonly<{
+  key: string; label: string | null; type: string | null; section: string | null;
+  /** As stored in the submission (numbers masked on the server without full-number access). */
+  value: Json | null;
+  options: Json | null; validation: Json | null;
+  /** Names of the people, stores or departments the answer points to. */
+  names: Readonly<Record<string, string>>;
+}>;
+
+export type CrmV2Activity = Readonly<{
+  activity: Readonly<{
+    interaction_code: string; kind: string | null; occurred_at: string; date_given: boolean;
+    channel: string; direction: string | null; purpose: string; outcome: string | null; result: string | null;
+    successful: boolean | null; non_contact_reason: string | null; notes: string | null;
+    branch: string | null; staff: string | null; attended_by: string | null; recorded_by: string | null; assigned_by: string | null;
+    process_name: string | null; contact_role: string | null;
+    call: Readonly<{ started_at: string | null; duration_seconds: number | null; type: string | null; status: string | null; tag: string | null }> | null;
+    products: readonly Readonly<{ code: string | null; category: string | null; interest: string | null }>[];
+    follow_ups: readonly Readonly<{ code: string; kind: string; due_at: string; status: string; reason: string | null }>[];
+    appointments: readonly Readonly<{ code: string; type: string; scheduled_at: string; status: string }>[];
+    parent_interaction_code: string | null;
+  }>;
+  source: Readonly<{
+    source: string | null; label: string | null; module: "walk_in" | "form" | "fms" | "sheet" | "other"; reference: string | null;
+    walkin_token: string | null; walkin_registered_at: string | null; walkin_registered_by: string | null;
+    fms: Readonly<{ name: string | null; reference: string | null; title: string | null; status: string | null; stage: string | null }> | null;
+    submission: Readonly<{
+      id: string; form_name: string | null; version: number | null; current_version: number | null; submitted_at: string | null;
+      status: string | null; submitted_by: string | null; branch: string | null; sections: Json;
+    }> | null;
+  }>;
+  answers: readonly CrmV2ActivityAnswer[];
+  record: Readonly<{ created_at: string; updated_at: string | null; origin: string | null; archived_at: string | null }>;
+}>;
+
+export async function loadCrmV2Activity(clientCode: string, interactionCode: string): Promise<CrmV2Activity> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_activity", { p_client_code: clientCode, p_interaction_code: interactionCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0561.
+  return data as unknown as CrmV2Activity;
 }

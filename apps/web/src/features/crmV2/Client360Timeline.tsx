@@ -6,6 +6,7 @@ import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { TimelineEntry } from "@/features/customers/CustomerTimeline";
+import { CrmV2ActivityDetail } from "./CrmV2ActivityDetail";
 import { indiaToday } from "@/features/crm/CrmShared";
 
 export type TimelinePeriod = "all" | "today" | "yesterday" | "7" | "30" | "90" | "custom";
@@ -168,7 +169,8 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
                   <h3 className="sticky top-28 z-10 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
                     {group.entries.map((entry) => (
-                      <TimelineEntry entry={entry} expanded={expanded.has(entry.interaction_id)} key={entry.interaction_id}
+                      <TimelineEntry details={<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} />}
+                        entry={entry} expanded={expanded.has(entry.interaction_id)} key={entry.interaction_id}
                         onToggle={() => toggle(entry.interaction_id)} />
                     ))}
                   </ol>

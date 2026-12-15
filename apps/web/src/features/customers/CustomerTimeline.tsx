@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, CalendarOff, ChevronDown, ExternalLink, MessageCircle, Package, Phone, ShoppingBag, Store, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -67,9 +67,11 @@ function titleOf(entry: CustomerTimelineEntry, tier: CustomerActivityTier): stri
  * not reach the customer are one quiet line. Everything else about the
  * contact opens under it, and the interaction's own page holds the rest.
  */
-export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }: {
+export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle, details }: {
   // Without onOpen the code is shown as text: a CRM V2 customer's visits have no page of their own (migration 0535).
   entry: CustomerTimelineEntry; onOpen?: ((code: string) => void) | undefined; expanded?: boolean; onToggle?: () => void;
+  /** CRM V2 (0561): the entry's whole record, shown in place of the short details when opened. */
+  details?: ReactNode;
 }) {
   const [own, setOwn] = useState(false);
   const expanded = controlled ?? own;
@@ -86,7 +88,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }:
   const parts = callPartsLabel(entry);
   const date = undated ? <span className="inline-flex items-center gap-1"><CalendarOff aria-hidden className="h-3.5 w-3.5" />No date (sheet read {formatDate(entry.occurred_at)})</span> : when(entry.occurred_at);
   const source = entry.sheets && entry.sheets.length > 1 ? `In ${entry.sheets.length} sheets: ${entry.sheets.join(", ")}` : entry.source_label ? `From: ${entry.source_label}` : null;
-  const hasMore = Boolean(entry.notes || led.length || (products.length && tier !== 1) || parts || source || who);
+  const hasMore = details !== undefined || Boolean(entry.notes || led.length || (products.length && tier !== 1) || parts || source || who);
   const detailsId = `timeline-${entry.interaction_id}`;
   return (
     <li className={cn("relative pl-8", tier === 3 ? "py-0.5" : "py-1")} id={`entry-${entry.interaction_code}`}>
@@ -115,7 +117,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }:
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
           {hasMore ? (
             <button aria-controls={detailsId} aria-expanded={expanded} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={toggle} type="button">
-              <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} />{expanded ? "Less" : "More"}
+              <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} />{details !== undefined ? expanded ? "Hide details" : "View details" : expanded ? "Less" : "More"}
             </button>
           ) : null}
           {onOpen ? (
@@ -124,7 +126,8 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle }:
             </button>
           ) : <span className="inline-flex min-h-8 items-center text-xs text-task-text-muted">{entry.interaction_code}</span>}
         </div>
-        {expanded ? (
+        {expanded && details !== undefined ? <div className="mb-1 border-t border-task-border/70 pt-2" id={detailsId}>{details}</div> : null}
+        {expanded && details === undefined ? (
           <div className="mb-1 space-y-1 border-t border-task-border/70 pt-1.5 text-[13px]" id={detailsId}>
             {tier === 3 && who ? <p className="text-task-text-muted">{channelLabel(entry.channel)} · {who}</p> : null}
             {tier !== 1 && products.length ? <p className="text-task-text">{purchase ? "Bought" : "Looked at"}: {products.join("; ")}</p> : null}
