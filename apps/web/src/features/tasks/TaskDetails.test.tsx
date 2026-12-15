@@ -151,3 +151,16 @@ describe("TaskDetails", () => {
     }
   });
 });
+
+describe("a CRM V2 follow-up's task (migration 0563)", () => {
+  it("opens the client from the card, and no other task offers it", async () => {
+    const onAction = vi.fn().mockResolvedValue(undefined);
+    const followUp: TaskBundle = { ...fullTask, source: "crm", title: "Hot follow-up: Zzq Asha (MKV-100021)", requires_upload: false, hasAttachment: false, checklists: [], task_template_id: null };
+    const { unmount } = render(<TaskCard capability={capability} categoryLabel={null} onAction={onAction} task={followUp} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Open client/ }));
+    await vi.waitFor(() => expect(onAction).toHaveBeenCalledWith({ kind: "open_client", path: "/crm/v2/clients/MKV-100021" }));
+    unmount();
+    render(<TaskCard capability={capability} categoryLabel={null} onAction={onAction} task={{ ...followUp, source: "manual" }} />);
+    expect(screen.queryByRole("button", { name: /^Open client/ })).toBeNull();
+  });
+});

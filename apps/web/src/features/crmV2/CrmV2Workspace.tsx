@@ -4,6 +4,7 @@ import {
   CRM_V2_CLIENTS_PATH, CRM_V2_DASHBOARD_PATH, CRM_V2_GIFTS_PATH, CRM_V2_NOT_BOUGHT_PATH, CRM_V2_PATH, CRM_V2_PURCHASE_SHIFTED_PATH, CRM_V2_REFERRALS_PATH,
   crmV2ClientPath, crmV2PurchaseShiftedPath, hasPermission, type CrmWorkspaceRoute, type PermissionKey,
 } from "@jewelos/core";
+import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
@@ -69,7 +70,7 @@ export function CrmV2Workspace({ route, search, navigate }: { route: CrmV2View; 
           : route.view === "clients" ? <CustomerMasterList onOpenClient={(code) => navigate(crmV2ClientPath(code))} store="v2" />
           : route.view === "visit" ? <CrmWalkinVisit backPath={CRM_V2_PATH} key={route.queueId} navigate={navigate} queueId={route.queueId} />
           : route.view === "purchase_shifted" ? <CrmPurchaseShiftedView branchId={route.branchId} navigate={navigate} storePath={crmV2PurchaseShiftedPath} />
-          : route.view === "not_bought" ? <CrmNotBoughtView navigate={navigate} />
+          : route.view === "not_bought" ? <CrmNotBoughtView navigate={navigate} statusLabel={visitResultLabel} />
           : route.view === "referrals" ? <CrmReferralsView navigate={navigate} />
           : route.view === "gifts" ? <CrmGiftsView navigate={navigate} />
           : <CrmV2Walkin canRegister={canRegister} navigate={navigate} onNew={onNew} tab={route.view === "availability" ? "availability" : route.view === "form_setup" ? "setup" : "walkins"} />}

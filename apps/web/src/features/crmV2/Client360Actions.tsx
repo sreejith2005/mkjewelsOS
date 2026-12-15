@@ -118,7 +118,7 @@ export function RemarksCard({ clientCode, round, onAdd, onChanged }: { clientCod
     <section className="rounded-xl border border-task-border bg-task-bg p-3" data-testid="crm-v2-remarks">
       <div className="mb-2 flex items-center gap-1.5">
         <h2 className="flex-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Remarks{read.data ? ` (${read.data.total})` : ""}</h2>
-        <Button className="min-h-8 px-2 text-xs" onClick={onAdd} type="button" variant="ghost"><MessageSquarePlus aria-hidden className="h-3.5 w-3.5" />Add remark</Button>
+        <Button className="min-h-11 px-2 text-xs sm:min-h-8" onClick={onAdd} type="button" variant="ghost"><MessageSquarePlus aria-hidden className="h-3.5 w-3.5" />Add remark</Button>
       </div>
       {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} /> : null}
       {error ? <ErrorPanel message={error} /> : null}
@@ -131,7 +131,7 @@ export function RemarksCard({ clientCode, round, onAdd, onChanged }: { clientCod
             </p>
             <p className="text-xs text-task-text-muted">
               {[remark.created_by, formatDateTime(remark.created_at)].filter(Boolean).join(" · ")}
-              {remark.can_withdraw ? <> · <button className="font-semibold hover:text-danger hover:underline" onClick={() => void withdraw(remark)} type="button">Withdraw</button></> : null}
+              {remark.can_withdraw ? <> · <button className="inline-flex min-h-11 items-center font-semibold hover:text-danger hover:underline sm:min-h-0" onClick={() => void withdraw(remark)} type="button">Withdraw</button></> : null}
             </p>
           </li>
         ))}

@@ -98,9 +98,10 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
   const { client } = data;
   const phones = client.phones;
   const primary = client.phones[0]?.phone ?? null;
+  const canCall = primary !== null && !isMaskedPhone(primary) && !client.do_not_call;
   const place = [client.locality, client.city, client.state, client.pincode].filter(Boolean).join(", ");
   return (
-    <aside aria-label="Customer identity" className="min-w-0 space-y-4">
+    <aside aria-label="Customer identity" className="flex min-w-0 flex-col gap-4">
       <div>
         <h1 className="page-title break-words">{client.name ?? "Name not given"}</h1>
         <p className="mt-0.5 text-sm font-semibold tabular-nums text-task-text-muted">{client.client_code}</p>
@@ -111,7 +112,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
           {client.franchise ? <Pill tone="muted">{client.franchise}</Pill> : null}
         </div>
       </div>
-      <dl className="space-y-3 text-sm">
+      {/* On a phone: what to do first, then the facts in two columns, so the Client summary is near the top. */}
+      <dl className="order-3 grid grid-cols-2 gap-3 text-sm lg:order-2 lg:block lg:space-y-3">
         <Fact icon={<Phone />} label="Mobile">
           {phones.length ? phones.map((item, index) => <span className="block tabular-nums" key={`${item.kind}-${index}`}>{formatPhone(item.phone)}{item.kind !== "primary" ? <span className="text-task-text-muted"> · {titleCase(item.kind)}</span> : null}</span>) : "—"}
         </Fact>
@@ -121,7 +123,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
         <Fact label="Last interaction">{client.last_contacted_at ? formatDate(client.last_contacted_at) : "—"}</Fact>
         <Fact label="First seen">{client.first_seen_at ? formatDate(client.first_seen_at) : "—"}</Fact>
       </dl>
-      <div className="flex flex-col gap-2">
+      <div className="order-2 grid grid-cols-2 gap-2 lg:order-3 lg:flex lg:flex-col [&>*]:min-h-11 [&>*]:px-2 lg:[&>*]:min-h-10">
+        {canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
         {canWalkin ? (
           <Button onClick={() => navigate(crmV2WalkinPath(primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
@@ -130,7 +133,7 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
         <Button onClick={onFollowUp} type="button" variant="secondary"><CalendarPlus aria-hidden className="h-4 w-4" />Create follow-up</Button>
         <Button onClick={onRemark} type="button" variant="secondary"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
       </div>
-      <MainDatabaseNote clientCode={client.client_code} navigate={navigate} />
+      <div className="order-4 empty:hidden"><MainDatabaseNote clientCode={client.client_code} navigate={navigate} /></div>
     </aside>
   );
 }

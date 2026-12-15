@@ -213,7 +213,7 @@ function StatusBars({ totals, walkins, onOpen }: { totals: CrmDashboard["totals"
         const value = totals[key] ?? 0;
         return (
           <li key={key}>
-            <button aria-label={`${label}: ${value}, ${share(value, walkins)}% of walk-ins. Show the list`} className="grid w-full grid-cols-[6.75rem_minmax(0,1fr)_4.75rem] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(key, label)} title={`${label}: ${nf(value)} of ${nf(walkins)} walk-ins`} type="button">
+            <button aria-label={`${label}: ${value}, ${share(value, walkins)}% of walk-ins. Show the list`} className="grid min-h-11 w-full grid-cols-[6.75rem_minmax(0,1fr)_4.75rem] items-center gap-2 rounded-lg px-2 py-1.5 sm:min-h-0 text-left text-sm hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(key, label)} title={`${label}: ${nf(value)} of ${nf(walkins)} walk-ins`} type="button">
               <span className="truncate text-task-text">{label}</span>
               <span aria-hidden className="h-3 overflow-hidden rounded-r-[4px] bg-task-muted">{value ? <span className="block h-full min-w-1 rounded-r-[4px] bg-gold-secondary" style={{ width: `${(value / walkins) * 100}%` }} /> : null}</span>
               <span className="text-right tabular-nums text-task-text"><span className="font-semibold">{nf(value)}</span> <span className="text-xs text-task-text-muted">{share(value, walkins)}%</span></span>

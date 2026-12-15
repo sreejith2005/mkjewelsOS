@@ -288,6 +288,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const openTask = (taskId: string) => navigateTo(`/tasks?task_id=${encodeURIComponent(taskId)}`);
 
   const handleAction = async (task: TaskBundle, action: TaskCardAction) => {
+    if (action.kind === "open_client") { navigateTo(action.path); return; }
     if (!task.id || !profile) throw new Error("Task identifier is missing");
     const capability = deriveTaskMutationCapability({
       assigneeIds: task.assignees.map((assignee) => assignee.id),

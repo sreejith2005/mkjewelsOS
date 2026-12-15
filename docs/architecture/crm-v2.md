@@ -214,3 +214,12 @@ main menu, not a page of CRM's bar.
   dialog (`NewWalkin`); `?q=` on `/crm/v2` opens it there.
 - **Client database.** `crm_v2_customer_list` / `crm_v2_customer_list_filters` run the main list functions
   with the store switched to CRM V2, so types, tags, filters and sort are the same.
+- **Follow-ups are tasks (migration 0563, owner 2026-12-15).** Each pending CRM V2 follow-up with a person on it has
+  one `task_instances` row (`source` 'crm', `source_ref_id` the follow-up), linked in `customer.follow_up_tasks`.
+  Triggers keep them one piece of work: closing the follow-up (Mark done, or the visit that answers it) completes the
+  task, completing the task closes the follow-up, cancelling removes the task, a new date or person moves it. The
+  title ends with the Client ID, which Tasks' **Open client** reads (`crmFollowUpTaskClientPath`); numbers are never
+  put in a task. If the task cannot be written the follow-up is still saved, and `audit_logs` has
+  `crm_follow_up_task_failed`. Main-database follow-ups get no task.
+- **Shifted clients on Home** (`HomeShiftedClients`): `crm_purchase_shifted` for the person's own store, 60 days back,
+  without those who came or are in the queue. Shown to everyone with CRM V2 at that store; nobody is assigned.

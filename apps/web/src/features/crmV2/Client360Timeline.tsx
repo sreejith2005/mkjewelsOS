@@ -157,8 +157,8 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-task-text-muted">
             <span>Showing {current.entries.length} of {current.page.total}</span>
             <span className="flex-1" />
-            <Button disabled={!allIds.length} onClick={() => setExpanded(new Set(allIds))} type="button" variant="ghost"><ChevronsUpDown aria-hidden className="h-4 w-4" />Expand all</Button>
-            <Button disabled={!expanded.size} onClick={() => setExpanded(new Set())} type="button" variant="ghost"><ChevronsDownUp aria-hidden className="h-4 w-4" />Collapse all</Button>
+            <Button disabled={!allIds.length} onClick={() => setExpanded(new Set(allIds))} className="px-2 sm:px-4" type="button" variant="ghost"><ChevronsUpDown aria-hidden className="hidden h-4 w-4 sm:block" />Expand all</Button>
+            <Button disabled={!expanded.size} onClick={() => setExpanded(new Set())} className="px-2 sm:px-4" type="button" variant="ghost"><ChevronsDownUp aria-hidden className="hidden h-4 w-4 sm:block" />Collapse all</Button>
           </div>
           {!current.entries.length ? (
             <EmptyState title="No contacts in this view">Change the period, kind or branch to see more of the journey.</EmptyState>
@@ -166,7 +166,7 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
             <div className="mt-2 space-y-4">
               {groups.map((group) => (
                 <section aria-label={group.title} key={group.key}>
-                  <h3 className="sticky top-28 z-10 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
+                  <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 md:top-16 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
                     {group.entries.map((entry) => (
                       <TimelineEntry details={<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} />}

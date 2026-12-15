@@ -24,6 +24,8 @@ import type {DelegatedWork} from "@jewelos/core";
 
 // The reports (former Dashboard) load only when Home shows them, after the personal sections.
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
+// Clients shifted to the person's store, for people with CRM V2 only.
+const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShiftedClients").then((module)=>({default:module.HomeShiftedClients})));
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
@@ -51,7 +53,7 @@ const calendarPath=(item:CalendarItem)=>taskListPath({taskId:item.id,view:item.d
  * grant, 0517) with the Tasks section open; the pinned-people RPCs check the
  * same permission. `canVoice` (tasks.voice_assign) decides mic or Type.
  */
-export function HomeView({canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,focusReports=false,onNavigate}:{canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
+export function HomeView({canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,crmV2=false,focusReports=false,onNavigate}:{canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** CRM V2 access: clients shifted to the person's store show here. */crmV2?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
   const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
   const [layout,changeLayout]=useHomeLayout(profile?.id); const [workRange,setWorkRange]=useState<"overall"|"today">("today"); const myWork=useMyWork(profile?.id,workRange,refreshSignal); const [followTab,setFollowTab]=useState<HomeFollowTab>("delegated");
@@ -131,7 +133,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
     </header>
 
     <div className="space-y-6">
-      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}</Fragment>)}
+      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&crmV2&&branch?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
     </div>
     {person&&profile?<Suspense fallback={null}><PersonReportSheet onClose={()=>setPerson(null)} onNavigate={onNavigate} person={person} selfId={profile.id}/></Suspense>:null}
   </section>;

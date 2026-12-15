@@ -102,8 +102,8 @@ export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
   return (
     <ul className="divide-y divide-task-border">
       {rows.map((row) => (
-        <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" key={`${row.interaction_code}-${row.client_code}`}>
-          <span className="min-w-0">
+        <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" key={`${row.interaction_code}-${row.client_code}`}>
+          <span className="col-span-2 min-w-0 lg:col-span-1">
             <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
             <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
             <span className="block truncate text-xs text-task-text-muted">{row.client_code}{row.phone ? ` · ${formatPhone(row.phone)}` : ""}</span>
@@ -112,8 +112,8 @@ export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
             <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
           </span>
           <span className="truncate text-task-text-muted">{row.branch}</span>
-          <span className="truncate text-task-text-muted">CRM {row.crm} · {row.salesperson}</span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="col-span-2 truncate text-task-text-muted lg:col-span-1">CRM {row.crm} · {row.salesperson}</span>
+          <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-1">
             {row.status ? <Pill tone="neutral">{statusLabel?.(row.status) ?? row.status}</Pill> : <Pill tone="muted">No status</Pill>}
             {extra?.(row)}
           </span>

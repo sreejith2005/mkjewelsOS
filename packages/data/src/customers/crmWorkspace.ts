@@ -105,6 +105,8 @@ export type CrmShiftRow = Readonly<{
   occurred_at: string; visit_day: string; source_branch: string; destination_branch_id: string; destination_branch: string; wanted: string;
   crm: string; salesperson: string; requirement: string | null; visited_code: string | null; visited_at: string | null;
   queue_id: string | null; queue_status: string | null;
+  /** The client's next open follow-up (migration 0563; absent before it). */
+  follow_up?: Readonly<{ due_at: string; kind: string; assigned_to: string | null }> | null;
 }>;
 export type CrmShiftPage = CrmPage<CrmShiftRow> & Readonly<{ destinations: readonly Readonly<{ branch_id: string; name: string; count: number }>[]; from: string; to: string | null }>;
 export type CrmShiftFilters = Readonly<{ destination?: string | null; from?: string; to?: string; q?: string }>;

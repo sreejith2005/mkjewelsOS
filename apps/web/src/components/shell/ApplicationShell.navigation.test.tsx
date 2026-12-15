@@ -33,14 +33,13 @@ const nav: readonly ShellNavItem[] = [
 
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
-function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, currentPage = "checklist_tasks", path = "/tasks", items = nav, docked = false }: {
+function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, currentPage = "checklist_tasks", path = "/tasks", items = nav }: {
   navigate: (path: string) => void;
   onLogout?: () => Promise<void>;
   onQuickCreateTask?: () => void;
   currentPage?: PageId;
   path?: string;
   items?: readonly ShellNavItem[];
-  docked?: boolean;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (
@@ -49,24 +48,19 @@ function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, 
       logoDarkUrl="/logo-dark.svg" logoLightUrl="/logo-light.svg" nav={items}
       navigate={navigate} onDrawerOpenChange={setDrawerOpen} onLogout={onLogout} onQuickCreateTask={onQuickCreateTask}
       path={path} profile={profile}
-      theme="dark" onThemeChange={vi.fn()} docked={docked}
+      theme="dark" onThemeChange={vi.fn()}
     >
       Section content
     </ApplicationShell>
   );
 }
 
-describe("sidebar that stays open", () => {
-  it("lists the same sections only where a page asks for it", async () => {
-    const navigate = vi.fn();
-    const { rerender } = render(<ShellHarness docked navigate={navigate} />);
-    const sections = await screen.findByRole("navigation", { name: "Sections" });
-    expect([...sections.querySelectorAll("button")].map((item) => item.textContent).sort()).toEqual(nav.map((item) => item.label).sort());
-    expect(sections.querySelector("[aria-current=page]")?.textContent).toBe("Tasks");
-    await userEvent.setup().click([...sections.querySelectorAll("button")].find((item) => item.textContent === "Users")!);
-    expect(navigate).toHaveBeenCalledWith("/users");
-    rerender(<ShellHarness navigate={navigate} />);
+describe("navigation stays behind the menu button", () => {
+  it("keeps the menu closed on CRM V2, at every width, until Open navigation is pressed", () => {
+    render(<ShellHarness currentPage="crm" navigate={vi.fn()} path="/crm/v2" />);
+    expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open navigation" }).className).not.toContain("hidden");
   });
 });
 

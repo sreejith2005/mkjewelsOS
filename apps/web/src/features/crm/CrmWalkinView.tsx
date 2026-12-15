@@ -117,19 +117,19 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
         {read.data && read.data.rows.length ? (
           <ul className="divide-y divide-task-border">
             {read.data.rows.map((entry) => (
-              <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm" key={entry.id}>
-                <span className="min-w-0 flex-1">
+              <li className="flex flex-col gap-2.5 py-3 text-sm sm:flex-row sm:items-center sm:gap-3" key={entry.id}>
+                <span className="min-w-0 sm:flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="truncate font-semibold text-task-text">{entry.client_name}</span>
+                    <span className="break-words font-semibold text-task-text">{entry.client_name}</span>
                     {entry.client_code ? <VerificationBadge status={verified[entry.client_code]} /> : null}
                     <Pill tone={STATUS_TONE[entry.status]}>{entry.status === "pending" ? (entry.has_draft ? "Draft saved" : "Waiting") : entry.status === "completed" ? "Completed" : "Cancelled"}</Pill>
                     {entry.is_existing_client ? null : <Pill tone="gold">New</Pill>}
                   </span>
-                  <span className="block truncate text-xs text-task-text-muted">
+                  <span className="mt-0.5 block text-xs text-task-text-muted sm:truncate">
                     {[formatPhone(entry.phone), entry.client_code, entry.branch, entry.business_day < info.today ? `Waiting since ${entry.business_day}` : formatTime(entry.registered_at), entry.assigned_name ?? "Unassigned"].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className="flex flex-wrap gap-2">
+                <span className="flex gap-2 pr-16 sm:pr-0 [&>*]:min-h-11 [&>*]:flex-1 sm:[&>*]:min-h-9 sm:[&>*]:flex-none">
                   {entry.status === "pending" && entry.can_work === false ? (
                     // A colleague's visit (migration 0560): take it over, then continue the same form and answers.
                     <Button className="min-h-9" disabled={taking === entry.id} onClick={() => void takeOver(entry)} variant="primary">{taking === entry.id ? "Taking over…" : "Take over"}</Button>

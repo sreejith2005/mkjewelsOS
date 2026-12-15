@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CRM_OVERVIEW_PATH, crmCustomerPath, crmInteractionPath, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath,
-  crmV2SourceLabel, isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
+  crmFollowUpTaskClientPath, crmV2SourceLabel, isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
 } from "./paths";
 
 describe("customer master links", () => {
@@ -125,5 +125,13 @@ describe("CRM V2 list sources (migration 0539)", () => {
     expect(crmV2SourceLabel("app_fms")).toBe("FMS");
     expect(crmV2SourceLabel("walkin")).toBe("Other");
     expect(crmV2SourceLabel(null)).toBe("Not recorded");
+  });
+});
+
+describe("a follow-up's task", () => {
+  it("opens the client named at the end of its title, and only for CRM tasks", () => {
+    expect(crmFollowUpTaskClientPath({ source: "crm", title: "Hot follow-up: Zzq (Test) (MKV-100021)" })).toBe("/crm/v2/clients/MKV-100021");
+    expect(crmFollowUpTaskClientPath({ source: "manual", title: "Call (MKV-100021)" })).toBeNull();
+    expect(crmFollowUpTaskClientPath({ source: "crm", title: "Call the client" })).toBeNull();
   });
 });

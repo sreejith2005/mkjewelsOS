@@ -116,7 +116,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle, d
         {parts && !expanded ? <p className="mt-0.5 text-xs text-task-text-muted">{parts} · {callSummary(entry.call)}</p> : null}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
           {hasMore ? (
-            <button aria-controls={detailsId} aria-expanded={expanded} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={toggle} type="button">
+            <button aria-controls={detailsId} aria-expanded={expanded} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-task-text sm:min-h-8" onClick={toggle} type="button">
               <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} />{details !== undefined ? expanded ? "Hide details" : "View details" : expanded ? "Less" : "More"}
             </button>
           ) : null}
