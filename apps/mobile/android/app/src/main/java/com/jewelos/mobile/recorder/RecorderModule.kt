@@ -50,6 +50,6 @@ class RecorderModule(private val context: ReactApplicationContext) : ReactContex
   companion object { var emitter: ((JSONObject) -> Unit)? = null }
 }
 class RecorderPackage : ReactPackage {
-  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(RecorderModule(context))
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(RecorderModule(context), ScreenProtectionModule(context))
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }

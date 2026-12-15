@@ -98,8 +98,8 @@ export function CustomerSecurityCard() {
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}
 
         {today ? (
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[["Refused today", today.refused], ["Limits reached", today.rate_limited], ["Exports", today.exports], ["Numbers shown", today.revealed]].map(([label, value]) => (
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[["Refused today", today.refused], ["Limits reached", today.rate_limited], ["Exports", today.exports]].map(([label, value]) => (
               <div className="rounded-lg border border-task-border px-3 py-2" key={label}>
                 <dt className="text-xs text-task-text-muted">{label}</dt><dd className="text-lg font-semibold tabular-nums">{value}</dd>
               </div>
@@ -109,8 +109,8 @@ export function CustomerSecurityCard() {
 
         <section aria-label="Limits per person">
           <h3 className="mb-2 font-semibold">Limits per person</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {([["searches", "Customer searches a minute"], ["pages", "Customer pages an hour"], ["reveals", "Numbers shown a day"]] as const).map(([key, label]) => (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([["searches", "Customer searches a minute"], ["pages", "Customer pages an hour"]] as const).map(([key, label]) => (
               <label key={key}>
                 <span className="mb-1 block text-xs font-medium text-task-text-muted">{label}</span>
                 <input className="task-field" inputMode="numeric" onChange={(event) => setLimits({ ...limits, [key]: event.target.value.replace(/\D/g, "") })} value={limits[key]} />

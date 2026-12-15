@@ -12,22 +12,29 @@ type SeedRow = { key: string; kind: string; pageId: string | null; defaultRoles:
  * migration carrying the seed markers is read, and rows are ordered by their
  * `sort_order`, which is the order the client catalog lists them in. A later
  * migration may restate an existing key (`on conflict (key) do update`, as
- * 0397 does for the Admin defaults); the latest statement wins.
+ * 0397 does for the Admin defaults); the latest statement wins. A migration that deletes a key says
+ * so with `-- permission-catalog:removed <key>`.
  */
 function seededCatalog(): SeedRow[] {
-  const blocks = readdirSync(migrationsDir)
+  const files = readdirSync(migrationsDir)
     .filter((file) => file.endsWith(".sql"))
     .sort()
-    .map((file) => readFileSync(`${migrationsDir}${file}`, "utf8"))
+    .map((file) => readFileSync(`${migrationsDir}${file}`, "utf8"));
+  const blocks = files
     .filter((sql) => sql.includes("-- permission-catalog:begin"))
     .map((sql) => sql.split("-- permission-catalog:begin")[1]?.split("-- permission-catalog:end")[0] ?? "");
   if (blocks.length === 0 || blocks.some((block) => !block)) throw new Error("Permission catalog seed markers are missing");
   const byKey = new Map<string, { sortOrder: number; row: SeedRow }>();
-  for (const match of blocks.flatMap((block) => [...block.matchAll(/^\('([a-z_.]+)', '([a-z]+)', (?:'([a-z_]+)'|null), '\{([a-z_,]*)\}', (\d+)\)[,;]?$/gm)])) {
-    byKey.set(match[1]!, {
-      sortOrder: Number(match[5]),
-      row: { key: match[1]!, kind: match[2]!, pageId: match[3] ?? null, defaultRoles: match[4]!.split(",").filter(Boolean).sort() },
-    });
+  // Each migration's seed block, then the keys it removes (`-- permission-catalog:removed <key>`, as 0561 does).
+  for (const sql of files) {
+    const block = sql.includes("-- permission-catalog:begin") ? sql.split("-- permission-catalog:begin")[1]?.split("-- permission-catalog:end")[0] ?? "" : "";
+    for (const match of block.matchAll(/^\('([a-z_.]+)', '([a-z]+)', (?:'([a-z_]+)'|null), '\{([a-z_,]*)\}', (\d+)\)[,;]?$/gm)) {
+      byKey.set(match[1]!, {
+        sortOrder: Number(match[5]),
+        row: { key: match[1]!, kind: match[2]!, pageId: match[3] ?? null, defaultRoles: match[4]!.split(",").filter(Boolean).sort() },
+      });
+    }
+    for (const removed of sql.matchAll(/^-- permission-catalog:removed ([a-z_.]+)$/gm)) byKey.delete(removed[1]!);
   }
   return [...byKey.values()]
     .sort((left, right) => left.sortOrder - right.sortOrder)

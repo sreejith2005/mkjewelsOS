@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(22);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -72,11 +72,6 @@ insert into customer.security_limits (tenant_id, profiles_per_hour, reveals_per_
 select lives_ok($$ select public.crm_v2_client_360((select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))) from generate_series(1, 10) $$,
                 '10 customer pages in an hour, the tenant''s limit');
 select is(public.crm_v2_client_360((select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))) ->> 'code', '53400', 'the 11th is refused');
-
--- Reveals follow the setting.
-select lives_ok($$ select public.customer_reveal_phone((select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))) from generate_series(1, 2) $$, 'two reveals');
-select throws_ok($$ select public.customer_reveal_phone((select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))) $$, '42501',
-                 'Daily limit of 2 numbers reached', 'the reveal limit is the tenant''s setting');
 
 -- No permission: refused and kept.
 select pg_temp.sign_in('sales');

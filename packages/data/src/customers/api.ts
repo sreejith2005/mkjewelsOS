@@ -1054,19 +1054,3 @@ export async function loadCustomerSourcesSummary(clientCode: string): Promise<Cu
   // Shape fixed by migration 0548.
   return (data ?? []) as unknown as CustomerSourceSummary[];
 }
-
-/** A customer's full numbers, shown for `seconds` (migration 0557). `left` is the reveals left today, or null without a limit. */
-export type CustomerPhoneReveal = Readonly<{
-  client_code: string;
-  seconds: number;
-  left: number | null;
-  phones: readonly Readonly<{ phone: string; kind: string }>[];
-}>;
-
-/** Each call is recorded on the server and counted against the daily limit. */
-export async function revealCustomerPhones(clientCode: string): Promise<CustomerPhoneReveal> {
-  const { data, error } = await db().rpc("customer_reveal_phone", { p_client_code: clientCode });
-  if (error) throw error;
-  // Shape fixed by migration 0557.
-  return data as unknown as CustomerPhoneReveal;
-}

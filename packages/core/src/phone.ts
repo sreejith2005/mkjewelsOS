@@ -285,8 +285,8 @@ export function splitPhone(stored: string | null | undefined): { countryCode: st
 
 /**
  * A number the server masked (migration 0557): six dots and the last 4 digits, "••••••3456".
- * Staff without customers.view_full_phone get these; customers.reveal_phone shows the full
- * number for 30 seconds. A masked number is never typed into a form or sent as a new number.
+ * People without customers.view_full_phone get these (since 0561 CRM staff and salespeople have it
+ * by default). A masked number is never typed into a form or sent as a new number.
  */
 export const MASKED_PHONE_PATTERN = /^•{6}\d{4}$/;
 

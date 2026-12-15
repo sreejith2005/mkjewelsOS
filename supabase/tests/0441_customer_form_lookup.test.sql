@@ -54,7 +54,7 @@ select is((select city from customer.pincodes where pincode = '380001'), 'Ahmeda
 
 select pg_temp.sign_in('crm_mumbai');
 select is(customer_form_lookup('98200 41001') ->> 'primary_name', 'Leena Shah', 'a typed number finds the customer of the asker''s own franchise');
-select is(customer_form_lookup('9820041001') ->> 'billing_phone', '••••••1009', '... with the billing phone, masked for a CRM person (0557)');
+select is(customer_form_lookup('9820041001') ->> 'billing_phone', '+919820041009', '... with the billing phone, in full for CRM staff (0561)');
 select is(customer_form_lookup('9820041001') ->> 'dob', '1990-04-02', '... a full date of birth');
 select ok(not (customer_form_lookup('9820041001') ? 'anniversary'), '... but no anniversary whose year is unknown');
 select is(customer_form_lookup('+91 98200 41001') ->> 'primary_name', 'Leena Shah', '... the number may carry its country code');
