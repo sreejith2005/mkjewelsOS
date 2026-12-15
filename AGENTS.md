@@ -116,6 +116,16 @@ users, tasks, FMS, forms and the customer master database.
   refusals in `customer.security_events`: for the web app a refusal is a
   normal answer marked `jewelos_refused`, turned back into the error by
   `databaseFetch`, so the log survives the failed request.
+- **CRM V2 is isolated by default (owner brief 2026-12-15, migration 0560,
+  `docs/architecture/crm-v2-isolation.md`).** `customer.integration_mode()`
+  (per tenant: `isolated` default, `linked`, `unified` reserved) is the one
+  switch for every CRM V2 path to the main database: walk-in lookup, the
+  main-database note, form autofill and verification (`crm_form_lookup`,
+  `crm_form_verify_lookup`, `crm_form_verify`), Add walk-in by code,
+  referrals, gifts and the dashboards' switch day (`customer.crm_v2_from`).
+  Only a Super Admin changes it (`settings_crm_integration_mode_set`, with
+  reason and version; history and audit). The mode moves no record. A new
+  CRM V2 read of the main database must check it the same way.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`

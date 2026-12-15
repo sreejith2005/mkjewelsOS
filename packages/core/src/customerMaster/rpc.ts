@@ -163,6 +163,16 @@ export type CustomerMasterFunctions = {
   // CRM data protection (migration 0557): a customer's full numbers for 30 seconds, logged and budgeted.
   customer_reveal_phone: { Args: { p_client_code: string }; Returns: Json };
   // Settings > Customer data security (migration 0559).
+  // CRM V2 isolation (migration 0560).
+  crm_form_lookup: { Args: { p_phone: string }; Returns: Json };
+  crm_form_verify_lookup: { Args: { p_phone: string }; Returns: Json };
+  crm_form_verify: { Args: { p_client_id: string; p_phone: string | null; p_outcome: string; p_fields?: string[]; p_note?: string | null; p_form_template_id?: string | null }; Returns: Json };
+  crm_walkin_take_over: { Args: { p_queue_id: string }; Returns: Json };
+  settings_crm_integration_mode: { Args: Record<string, never>; Returns: Json };
+  settings_crm_integration_mode_set: { Args: { p_mode: string; p_reason: string; p_expected_version: number }; Returns: Json };
+  settings_customer_capture_problems: { Args: { p_limit?: number }; Returns: Json };
+  settings_customer_capture_retry: { Args: { p_submission_id: string }; Returns: Json };
+  settings_crm_v2_store: { Args: { p_action?: string; p_confirm?: string | null; p_reason?: string | null }; Returns: Json };
   settings_customer_security_overview: { Args: Record<string, never>; Returns: Json };
   settings_customer_security_log: { Args: { p_kind?: string | null; p_limit?: number; p_offset?: number }; Returns: Json };
   settings_customer_security_save_limits: { Args: { p_limits: Json }; Returns: Json };

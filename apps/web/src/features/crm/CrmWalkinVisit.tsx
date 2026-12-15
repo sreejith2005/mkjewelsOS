@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   CRM_V2_PATH, crmInteractionPath, crmCustomerPath, isCrmV2ClientCode, type FormTemplateDefinition,
 } from "@jewelos/core";
-import { formCompletionProgress, resolveFormOptions } from "@jewelos/core";
+import { clientDetailsForForm, formChoiceValueFromText, formCompletionProgress, resolveFormOptions } from "@jewelos/core";
 import { crmLinkedQuestions } from "@jewelos/core/crmForms";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -71,6 +71,9 @@ export function CrmWalkinVisit({ queueId, navigate, backPath = CRM_V2_PATH }: {
   );
 }
 
+// Question types a profile detail never fills.
+const PREFILL_SKIP: ReadonlySet<string> = new Set(["repeat", "file", "crm_photo", "multiselect", "checkbox", "number", "currency"]);
+
 function startingAnswers(entry: CrmWalkinEntryDetail, definition: FormTemplateDefinition): Answers {
   const keys = new Set(definition.fields.map((field) => field.key));
   const answers: Answers = {};
@@ -83,6 +86,15 @@ function startingAnswers(entry: CrmWalkinEntryDetail, definition: FormTemplateDe
   };
   fill("primary_name", entry.client_name);
   fill("primary_phone", `+${entry.phone}`);
+  // A returning CRM V2 customer (migration 0560): their stable profile details fill questions still
+  // empty. The order is: saved draft, then what was typed at registration, then the profile. The
+  // visit's own answers (status, products, remarks, files) are never copied from an earlier visit.
+  const known = clientDetailsForForm(definition.fields, entry.prefill ?? {});
+  for (const [key, shown] of Object.entries(known)) {
+    const field = definition.fields.find((item) => item.key === key);
+    if (!field || PREFILL_SKIP.has(field.type) || (answers[key] !== undefined && answers[key] !== "")) continue;
+    answers[key] = field.type === "select" || field.type === "radio" ? formChoiceValueFromText(field.options, shown) : shown;
+  }
   return answers;
 }
 

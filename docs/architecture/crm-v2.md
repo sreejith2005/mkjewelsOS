@@ -11,6 +11,7 @@ took on it, and the plan for the phases still to come.
 | Separate zero-data CRM V2 database, merged later, or one master? | **One customer master.** CRM V2 is new screens over the `customer` schema. No second database, no copy, no later migration between two masters. |
 | Delivery | One PR per phase, built continuously; the owner merges when ready. |
 | Who sees it first | Super Admin, and people a Super Admin grants the permission `crm.version_two` ("Use CRM V2"). |
+| **Isolated (2026-12-15, replaces the main-database hints of 2026-12-11)** | CRM V2 runs as an independent customer database while it is validated: no main-database lookup, autofill, note, history or report figure. One server-side mode per tenant (`isolated` now, `linked` later, `unified` after the merge) switches this without moving data. See `crm-v2-isolation.md` (migration 0560). |
 | **Own store (2026-12-11, replaces the first row for CRM V2)** | The main client database is not clean yet, so customers captured in the app are kept apart and merged later: the CRM section (walk-in form, referrals, gift entries, future CRM forms) and every Forms Library / task / FMS form with a customer phone question go to CRM V2. CRM V2 shows only these, with a read-only note when a number is also in the main database. App walk-ins already in the main database move to V2 in a separate migration. |
 
 The brief's zero-data and historical-migration sections (§3 stages 1–6, §6,

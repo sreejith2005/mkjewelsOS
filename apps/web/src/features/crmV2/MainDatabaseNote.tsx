@@ -1,15 +1,22 @@
 import { Database } from "lucide-react";
 import { customerProfilePath } from "@jewelos/core";
 import { loadCrmV2MainMatches } from "@jewelos/data/customers/crmV2";
+import { loadCrmIntegrationMode } from "@jewelos/data/customers/crmIntegration";
 import { useServerRead } from "@/features/crm/CrmShared";
 
 /**
  * CRM V2 keeps its own customers (migration 0535) apart from the main client database until that is cleaned. When
  * the number is also in the main database this says so, read-only: CRM V2 never shows the main record itself. Says
- * nothing while loading, when there is no match, or if the check fails (it is only a hint).
+ * nothing while loading, when there is no match, or if the check fails (it is only a hint). Shown only while CRM V2
+ * is linked to the main database (migration 0560).
  */
 export function MainDatabaseNote({ phone, clientCode, navigate }: { phone?: string | null; clientCode?: string | null; navigate: (to: string) => void }) {
-  const read = useServerRead(() => (phone || clientCode ? loadCrmV2MainMatches({ phone: phone ?? null, clientCode: clientCode ?? null }) : Promise.resolve([])), [phone ?? "", clientCode ?? ""]);
+  // Isolated (migration 0560, the default): CRM V2 does not ask the main database at all. The server refuses too.
+  const read = useServerRead(async () => {
+    if (!phone && !clientCode) return [];
+    const { mode } = await loadCrmIntegrationMode();
+    return mode === "linked" ? loadCrmV2MainMatches({ phone: phone ?? null, clientCode: clientCode ?? null }) : [];
+  }, [phone ?? "", clientCode ?? ""]);
   const matches = read.data ?? [];
   if (!matches.length) return null;
   return (

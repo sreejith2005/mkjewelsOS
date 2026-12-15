@@ -16,6 +16,7 @@ vi.mock("@/features/forms/FormRenderer", () => ({
   FormRenderer: ({ initialAnswers, onAnswersChange }: { initialAnswers: Record<string, unknown>; onAnswersChange: (answers: Record<string, unknown>) => void }) => (
     <div>
       <p>Form with {Object.keys(initialAnswers).sort().join(", ")}</p>
+      <pre data-testid="answers">{JSON.stringify(initialAnswers)}</pre>
       <button onClick={() => onAnswersChange({ ...initialAnswers, budget: "2 lakh" })} type="button">Answer budget</button>
     </div>
   ),
@@ -121,4 +122,23 @@ it("shows a known client's latest contacts and last purchase beside the form", a
   expect(within(card).getByText("Asked About Price")).toBeTruthy();
   expect(within(card).getByText("Diamond Ring")).toBeTruthy();
   expect(mocks.context).toHaveBeenCalledWith("MKC-000123");
+});
+
+it("fills a returning CRM V2 customer's profile, never over the draft or the registration, and leaves the visit's own questions empty (0560)", async () => {
+  mocks.version.mockResolvedValue({ definition: { fields: [
+    ...definition.fields,
+    { key: "city", label: "City", type: "text", required: false },
+    { key: "gender", label: "Gender", type: "text", required: false },
+  ] } });
+  mocks.entry.mockResolvedValue({ ...baseEntry, client_code: "MKV-100021", is_existing_client: true, has_draft: true, draft_version: 1,
+    draft: { template_id: TEMPLATE, template_stamp: "s1", answers: { gender: "Male" }, saved_at: "2026-12-07T12:00:00Z" },
+    prefill: { primary_name: "Asha Old Name", city: "Mumbai", gender: "Female" } });
+  mocks.v2.mockResolvedValue({ client: { client_code: "MKV-100021" }, journey: { total: 1 }, categories: [], recent_visit: null, latest_purchase: null, next_follow_up: null });
+  render(<CrmWalkinVisit navigate={navigate} queueId={baseEntry.id} />);
+  const answers = JSON.parse((await screen.findByTestId("answers")).textContent ?? "{}") as Record<string, unknown>;
+  expect(answers.city).toBe("Mumbai");
+  expect(answers.gender).toBe("Male");
+  expect(answers.name).toBe("Asha");
+  expect(answers.budget).toBeUndefined();
+  expect(answers.notes).toBeUndefined();
 });

@@ -14,7 +14,8 @@ export const customerFormServices: FormCrmServices = {
       const details: Partial<Record<ClientProfileKey, string | null>> = {};
       // A masked number (0557) is never typed into a form: the person types it themselves.
       for (const [key, text] of Object.entries(found)) if (PROFILE_KEYS.has(key) && !isMaskedPhone(text)) details[key as ClientProfileKey] = text;
-      return { details };
+      const code = found.client_code;
+      return code ? { details, clientCode: code } : { details };
     } catch {
       return null;
     }

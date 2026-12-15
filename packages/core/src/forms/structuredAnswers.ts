@@ -23,6 +23,8 @@ export type FormClientLookup = Readonly<{
   details?: Readonly<Partial<Record<ClientProfileKey, string | null>>> | undefined;
   /** Answers for particular questions (for example the questions a CRM form links to each detail), as people see them. */
   byQuestion?: Readonly<Record<string, string>> | undefined;
+  /** The CRM V2 customer found (migration 0560), so the form can offer their Client 360. */
+  clientCode?: string | undefined;
 }>;
 
 /**

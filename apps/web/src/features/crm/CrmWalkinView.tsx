@@ -12,7 +12,7 @@ import { errorMessage } from "@/lib/format";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { Drawer, EmptyState, Pager, Panel, Pill, Segmented } from "@/features/customers/crmUi";
 import {
-  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin,
+  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin, takeOverCrmWalkin,
   saveCrmAvailability, saveCrmBranchPool, saveCrmFormBinding, saveCrmSettings,
   type CrmQueueEntry, type CrmQueueFilters, type CrmWorkspaceInfo,
 } from "./api";
@@ -39,6 +39,20 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
   const [day, setDay] = useState(info.today);
   const [page, setPage] = useState(0);
   const [acting, setActing] = useState<CrmQueueEntry | null>(null);
+  const [taking, setTaking] = useState<string | null>(null);
+  const [takeError, setTakeError] = useState<string | null>(null);
+  const takeOver = async (entry: CrmQueueEntry) => {
+    setTaking(entry.id); setTakeError(null);
+    try {
+      await takeOverCrmWalkin(entry.id);
+      navigate(visitPath(entry.id));
+    } catch (caught) {
+      setTakeError(caught instanceof Error ? caught.message : "The visit could not be taken over.");
+      read.reload();
+    } finally {
+      setTaking(null);
+    }
+  };
   const filters: CrmQueueFilters = { scope, status, branch_id: branch || null, day };
   const read = useServerRead(() => loadCrmQueue(filters, page), [scope, status, branch, day, page, refresh]);
   const verified = useVerifyStatuses(read.data?.rows.map((entry) => entry.client_code) ?? []);
@@ -66,6 +80,7 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
           <input aria-label="Day" className="field" max={info.today} onChange={(event) => setDay(event.target.value || info.today)} type="date" value={day} />
         </label>
       </div>
+      {takeError ? <div className="mb-3"><Notice tone="danger">{takeError}</Notice></div> : null}
       {counts && counts.unassigned > 0 ? <div className="mb-3"><Notice tone="task">{counts.unassigned} waiting {counts.unassigned === 1 ? "entry has" : "entries have"} no CRM yet.</Notice></div> : null}
       <ReadState error={read.error} hasData={!!read.data} label="Loading the queue" loading={read.loading} onRetry={read.reload}>
         {read.data && read.data.rows.length ? (
@@ -80,11 +95,14 @@ export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVis
                     {entry.is_existing_client ? null : <Pill tone="gold">New</Pill>}
                   </span>
                   <span className="block truncate text-xs text-task-text-muted">
-                    {[formatPhone(entry.phone), entry.client_code, entry.branch, formatTime(entry.registered_at), entry.assigned_name ?? "Unassigned"].filter(Boolean).join(" · ")}
+                    {[formatPhone(entry.phone), entry.client_code, entry.branch, entry.business_day < info.today ? `Waiting since ${entry.business_day}` : formatTime(entry.registered_at), entry.assigned_name ?? "Unassigned"].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="flex flex-wrap gap-2">
-                  {entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(visitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? (entry.has_draft ? "Continue" : "Open") : "View"}</Button> : null}
+                  {entry.status === "pending" && entry.can_work === false ? (
+                    // A colleague's visit (migration 0560): take it over, then continue the same form and answers.
+                    <Button className="min-h-9" disabled={taking === entry.id} onClick={() => void takeOver(entry)} variant="primary">{taking === entry.id ? "Taking over…" : "Take over"}</Button>
+                  ) : entry.status !== "cancelled" ? <Button className="min-h-9" onClick={() => navigate(visitPath(entry.id))} variant={entry.status === "pending" ? "primary" : "secondary"}>{entry.status === "pending" ? (entry.has_draft ? "Continue" : "Open") : "View"}</Button> : null}
                   {read.data?.can_manage && entry.status === "pending" ? <Button className="min-h-9" onClick={() => setActing(entry)} variant="secondary">Manage</Button> : null}
                 </span>
               </li>
