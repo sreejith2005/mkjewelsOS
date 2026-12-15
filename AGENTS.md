@@ -79,6 +79,12 @@ users, tasks, FMS, forms and the customer master database.
   kept (other names, other phones). The same name with a different phone is a
   different client. This replaces the 2026-10-06 phone + name rule.
   `MKC-`/`MKF-`/`MKREF-` identifiers and search are kept.
+  **CRM V2 differs (owner brief 2026-12-15, migration 0562,
+  `docs/architecture/crm-v2-identity.md`):** a registered mobile is not a
+  person there; the billing mobile ties a family, people are matched by name
+  within it (`customer.v2_person`), a number used by someone who does not own
+  it is kept in `customer.person_phones`, and unclear cases open checks,
+  never merges.
 - **CRM V2 has its own customer store (owner decision 2026-12-11, migration
   0535).** The main client database (~128k sheet records) is not clean yet, so
   customers captured in the app go to CRM V2 instead and are merged in later:

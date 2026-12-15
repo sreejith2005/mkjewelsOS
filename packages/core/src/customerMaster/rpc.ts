@@ -82,6 +82,8 @@ export type CustomerMasterFunctions = {
   crm_v2_customer_list: { Args: { p_filters: Json; p_limit?: number; p_offset?: number }; Returns: Json };
   crm_v2_customer_list_filters: { Args: { p_franchise?: string | null }; Returns: Json };
   crm_v2_walkin_lookup: { Args: { p_q: string }; Returns: Json };
+  // Migration 0562: one timeline entry with its whole record.
+  crm_v2_activity: { Args: { p_client_code: string; p_interaction_code: string }; Returns: Json };
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };

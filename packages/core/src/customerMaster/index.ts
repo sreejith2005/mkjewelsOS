@@ -19,3 +19,4 @@ export * from "./relationships";
 export * from "./view";
 // The CRM workspace rules are imported from "@jewelos/core/crmWorkspace", so the
 // lazy CRM pages carry them instead of the startup bundle.
+export * from "./activityRecord";

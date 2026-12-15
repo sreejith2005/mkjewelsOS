@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(), integration: vi.fn(),
-  lookup: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(),
+  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmIntegration", () => ({ loadCrmIntegrationMode: mocks.integration }));
@@ -21,7 +21,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
-  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
   loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25,
@@ -33,6 +33,7 @@ vi.mock("@/features/customers/api", async (importOriginal) => ({
 
 import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
 import { resetCrmWorkspaceCache } from "@/features/crm/CrmShared";
+import { resetCrmV2ActivityRecords } from "./CrmV2ActivityDetail";
 import { periodRange, shiftDay } from "./Client360Timeline";
 import { journeyDays } from "./Client360";
 import { groupConsentHistory } from "./Client360Consent";
@@ -110,8 +111,23 @@ beforeEach(() => {
   mocks.listFilters.mockResolvedValue({ total: 1, segments: { buyer: 1 }, franchises: [], franchise_view: [], cities: [], communities: [], first_sources: [], import: [] });
   mocks.access.permissions = { "crm.view": true, "crm.walkin": true, "crm.version_two": true };
   mocks.tab.mockImplementation((_code: string, tab: string) => Promise.resolve({ tab, ...tabs[tab] }));
-  mocks.family.mockResolvedValue({ household: { household_code: "HH-1", members: [{ client_code: "MKC-000123", name: "Asha Mehta", is_main: false, is_this: true }, { client_code: "MKC-000200", name: "Ravi Mehta", is_main: true, is_this: false }] }, referred_by: { client_code: "MKC-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
+  mocks.family.mockResolvedValue({ household: { household_code: "HH-1", members: [
+    { client_code: "MKC-000123", name: "Asha Mehta", is_main: false, is_this: true, phone: "919820053101", billing_phone: "919820053102", used_phones: [], visits: 2, last_visit_at: "2026-12-05T07:00:00Z" },
+    { client_code: "MKC-000200", name: "Ravi Mehta", is_main: true, is_this: false, phone: "919820053102", visits: 1 }] },
+    checks: [{ reason: "shared_phone_check", created_at: "2026-12-05T07:00:00Z", other_code: "MKC-000200", other_name: "Ravi Mehta" }], referred_by: { client_code: "MKC-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
   mocks.workspace.mockResolvedValue(workspaceInfo);
+  resetCrmV2ActivityRecords();
+  mocks.activity.mockImplementation((_code: string, interaction: string) => Promise.resolve({
+    activity: { interaction_code: interaction, kind: "visit", occurred_at: "2026-12-05T07:00:00Z", date_given: true, channel: "walk_in", direction: "in_person", purpose: "visit",
+      outcome: "NO", result: "neutral", successful: true, non_contact_reason: null, notes: "demo", branch: "Bandra", staff: "Neha Jaiswal", attended_by: null, recorded_by: "Riya",
+      assigned_by: null, process_name: "Walk-in form", contact_role: null, call: null, products: [{ code: null, category: "Chain Gold", interest: "looked" }], follow_ups: [], appointments: [], parent_interaction_code: null },
+    source: { source: "crm_walkin", label: "JewelOS walk-in form", module: "walk_in", reference: "q1", walkin_token: "BAN-001", walkin_registered_at: null, walkin_registered_by: "Riya", fms: null,
+      submission: { id: "5c0a1f7e-0000-4000-8000-000000000001", form_name: "Walk-in form", version: 4, current_version: 4, submitted_at: "2026-12-05T07:05:00Z", status: "submitted", submitted_by: "Riya", branch: "Bandra", sections: [] } },
+    answers: [
+      { key: "category", label: "Product category", type: "select", section: null, value: "chain_gold", options: [{ value: "chain_gold", label: "Chain Gold" }], validation: null, names: {} },
+      { key: "budget", label: "Budget", type: "currency", section: null, value: null, options: null, validation: null, names: {} }],
+    record: { created_at: "2026-12-05T07:05:00Z", updated_at: "2026-12-05T07:05:00Z", origin: null, archived_at: null },
+  }));
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
   mocks.mainMatches.mockResolvedValue([]);
@@ -327,8 +343,14 @@ describe("Client 360", () => {
     expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
     expect(within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent)).toEqual(["Saturday, 5 December 2026", "Monday, 30 November 2026"]);
     fireEvent.click(within(journey).getByRole("button", { name: "Expand all" }));
-    expect(journey.textContent).toContain("Notes a");
-    expect(journey.textContent).toContain("Notes b");
+    // Each opened entry reads its whole record (0562): the form's questions and answers, and where it came from.
+    await waitFor(() => expect(mocks.activity).toHaveBeenCalledTimes(2));
+    expect(mocks.activity).toHaveBeenCalledWith("MKC-000123", "INT-a");
+    const record = (await within(journey).findAllByRole("region", { name: "Captured in the form: Walk-in form · v4" }))[0]!;
+    expect(within(record).getByText("Product category").nextElementSibling?.textContent).toBe("Chain Gold");
+    expect(within(record).getByText("Budget").nextElementSibling?.textContent).toBe("Not captured");
+    expect(journey.textContent).toContain("Submission ID");
+    expect(journey.textContent).toContain("demo");
     fireEvent.change(within(journey).getByLabelText("Branch"), { target: { value: "Bandra" } });
     fireEvent.click(within(journey).getByRole("button", { name: "Oldest first" }));
     await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
@@ -404,7 +426,11 @@ describe("Client 360 phase 2", () => {
     expect(await screen.findByText(/Stage: Call back/)).toBeTruthy();
     expect(screen.getByText(/Next: Visit/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Family & referrals" }));
-    expect(await screen.findByText("Asha Mehta (this customer)")).toBeTruthy();
+    const me = (await screen.findByText("This customer")).closest("li")!;
+    expect(me.textContent).toContain("Asha Mehta");
+    expect(me.textContent).toContain("Billing mobile");
+    expect(me.textContent).toContain("Visits2");
+    expect(screen.getByRole("region", { name: "Needs a check" }).textContent).toContain("Shares a mobile number with Ravi Mehta");
     expect(screen.getByText("· Brother")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Ravi Mehta" })[0]!);
     expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKC-000200");
