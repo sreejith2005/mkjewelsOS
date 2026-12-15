@@ -1,6 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
+import { Phone } from "lucide-react";
 import {
   crmV2WalkinPath, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
@@ -52,10 +53,10 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurc
           </ul>
         </nav>
       ) : null}
-      <div className="mb-3 grid gap-2 sm:grid-cols-3">
-        <input aria-label="Search name, number or code" className="field" onChange={(event) => setText(event.target.value)} placeholder="Search name, number or code" type="search" value={text} />
-        <input aria-label="From" className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
-        <input aria-label="To" className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} />
+      <div className="mb-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-3">
+        <input aria-label="Search name, number or code" className="field col-span-2 sm:col-span-1" onChange={(event) => setText(event.target.value)} placeholder="Search name, number or code" type="search" value={text} />
+        <label className="block"><span className="label">From</span><input aria-label="From" className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
+        <label className="block"><span className="label">To</span><input aria-label="To" className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
       </div>
       <ReadState error={read.error} hasData={!!data} label="Loading" loading={read.loading} onRetry={read.reload}>
         {data && data.rows.length ? (
@@ -71,13 +72,15 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurc
                   <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
                   <span className="block truncate text-xs">{row.source_branch} → <span className="font-semibold text-task-text">{row.destination_branch}</span></span>
                 </span>
-                <span className="min-w-0 truncate text-task-text-muted" title={row.requirement ?? undefined}>{row.requirement || row.wanted}</span>
+                <span className="line-clamp-2 min-w-0 break-words text-task-text-muted" title={row.requirement ?? undefined}>{row.requirement || row.wanted}</span>
                 <span className="truncate text-task-text-muted">CRM {row.crm} · {row.salesperson}</span>
                 <span className="flex flex-wrap items-center gap-1.5 lg:justify-end">
                   {row.visited_code ? <Pill tone="success">Came {row.visited_at ? formatDate(row.visited_at) : ""}</Pill>
                     : row.queue_status === "pending" ? <Pill tone="warning">In today's queue</Pill>
                     : <Pill tone="muted">Not yet</Pill>}
-                  {canRegister && !row.visited_code && row.queue_status !== "pending" ? <Button className="min-h-9" onClick={() => register(row)} variant="secondary">Register walk-in</Button> : null}
+                  {row.follow_up && !row.visited_code ? <Pill tone="gold">Follow-up {formatDate(row.follow_up.due_at)}{row.follow_up.assigned_to ? ` · ${row.follow_up.assigned_to}` : ""}</Pill> : null}
+                  {row.phone && !row.visited_code && !isMaskedPhone(row.phone) ? <a aria-label={`Call ${row.client_name || row.client_code}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 bg-task-bg px-4 text-sm font-semibold text-task-text lg:hidden" href={`tel:+${row.phone.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
+                  {canRegister && !row.visited_code && row.queue_status !== "pending" ? <Button className="min-h-11 lg:min-h-9" onClick={() => register(row)} variant="secondary">Register walk-in</Button> : null}
                 </span>
               </li>
             ))}
@@ -94,7 +97,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurc
  * purchase since the configured start date; a visit is converted once the
  * same client later buys in any store.
  */
-export function CrmNotBoughtView({ navigate }: { navigate: (to: string) => void }) {
+export function CrmNotBoughtView({ navigate, statusLabel }: { navigate: (to: string) => void; statusLabel?: (status: string) => string | null }) {
   const workspace = useCrmWorkspace();
   const [status, setStatus] = useState<CrmNotBoughtFilters["status"]>("open");
   const [branch, setBranch] = useState("");
@@ -111,19 +114,19 @@ export function CrmNotBoughtView({ navigate }: { navigate: (to: string) => void 
   return (
     <div>
       <CrmPageHeader title="Not bought" meta={data ? `Visits since ${formatDate(data.from)} · ${data.counts.open_clients.toLocaleString("en-IN")} clients still open` : "Visits that ended without a purchase"} />
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
-        <Segmented label="Lifecycle" onChange={setStatus} options={[
+      <div className="mb-3 grid grid-cols-2 items-end gap-2 lg:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
+        <Segmented className="col-span-2 lg:col-span-1" label="Lifecycle" onChange={setStatus} options={[
           { value: "open", label: "Open", count: data?.counts.open },
           { value: "converted", label: "Bought later", count: data?.counts.converted },
           { value: "all", label: "All", count: data?.counts.all },
         ]} value={status} />
-        <input aria-label="Search name, number or code" className="field" onChange={(event) => setText(event.target.value)} placeholder="Search name, number or code" type="search" value={text} />
-        <select aria-label="Store" className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
+        <input aria-label="Search name, number or code" className="field col-span-2 sm:col-span-1" onChange={(event) => setText(event.target.value)} placeholder="Search name, number or code" type="search" value={text} />
+        <select aria-label="Store" className="field col-span-2 sm:col-span-1" onChange={(event) => setBranch(event.target.value)} value={branch}>
           <option value="">All stores</option>
           {(workspace.info?.branches ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <input aria-label="From" className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
-        <input aria-label="To" className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} />
+        <label className="block"><span className="label">From</span><input aria-label="From" className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
+        <label className="block"><span className="label">To</span><input aria-label="To" className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
       </div>
       <ReadState error={read.error} hasData={!!data} label="Loading" loading={read.loading} onRetry={read.reload}>
         <VisitRows empty="No Not Bought visits match." extra={(row) => (
@@ -131,7 +134,7 @@ export function CrmNotBoughtView({ navigate }: { navigate: (to: string) => void 
             <LifecycleExtra row={row} />
             {"reasons" in row && row.reasons ? <span className="w-full truncate text-xs text-task-text-muted" title={String(row.reasons)}>{String(row.reasons)}</span> : null}
           </>
-        )} navigate={navigate} rows={data?.rows ?? []} />
+        )} navigate={navigate} rows={data?.rows ?? []} statusLabel={statusLabel} />
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={data?.total ?? 0} />
       </ReadState>
     </div>

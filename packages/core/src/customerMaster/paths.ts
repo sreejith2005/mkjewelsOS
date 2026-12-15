@@ -249,3 +249,12 @@ export function crmLegacyWalkinRedirect(path: string, search: string): string | 
   const params = new URLSearchParams(search);
   return crmV2WalkinPath(params.get("phone") ?? params.get("q"), { branch: params.get("branch"), origin: params.get("origin") });
 }
+
+/**
+ * The client of a CRM V2 follow-up's task. The database writes the Client ID at the end of these tasks' titles
+ * (customer.follow_up_task_title, migration 0563); null for any other task.
+ */
+export function crmFollowUpTaskClientPath(task: Readonly<{ source?: string | null; title?: string | null }>): string | null {
+  const code = task.source === "crm" ? /\((MKV-\d+)\)$/.exec(task.title ?? "")?.[1] : undefined;
+  return code ? crmV2ClientPath(code) : null;
+}

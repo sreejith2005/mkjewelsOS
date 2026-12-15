@@ -1,6 +1,6 @@
-import { canReviewTask, describeDue, fmsWorkTitle, presentFmsWorkContext } from "@jewelos/core";
+import { canReviewTask, crmFollowUpTaskClientPath, describeDue, fmsWorkTitle, presentFmsWorkContext } from "@jewelos/core";
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "lucide-react";
 import { calculateTaskChecklistProgress, effectiveTaskDeadline, isTaskFeedItemOverdue, TASK_EVIDENCE_ACCEPT, taskEvidenceFileError, type Enums, type TaskMutationCapability } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export type TaskCardAction =
   | { kind: "fill_form" }
   | { kind: "fill_fms_form" }
   | { kind: "open_fms_stage" }
+  | { kind: "open_client"; path: string }
   | { datetime: string; kind: "revise"; reason: string };
 
 const PRIORITY_CLASS: Record<Enums<"task_priority">, string> = {
@@ -163,6 +164,8 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
     : fmsStageAction ? { label: "Open work", name: `Open FMS work: ${titleText}`, action: { kind: "open_fms_stage" } as const, disabled: false, Icon: ArrowRight }
     : formOnlyAction && !readOnly ? { label: "Fill form", name: `Fill form: ${titleText}`, action: { kind: "fill_form" } as const, disabled: !task.form_template_id, Icon: FileText }
     : null;
+  // A CRM V2 follow-up: the client's page has the number, the history and the next follow-up.
+  const clientPath = crmFollowUpTaskClientPath(task);
   const StatusIcon = completed ? CheckCircle2 : blocked ? PauseCircle : overdue ? AlertTriangle : Clock;
 
   return <article className={cn("overflow-hidden rounded-2xl border bg-task-bg shadow-card transition-shadow duration-200 hover:shadow-lift", completed ? "border-success/40 opacity-80" : blocked ? "border-task-warning/60" : overdue ? "border-task-overdue/50" : task.isWatchedByViewer ? "border-task-accent/50" : "border-task-border")}>
@@ -191,6 +194,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
         </span>
         <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-task-text-muted"><span className="sr-only sm:not-sr-only">{expanded ? "Hide details" : "View details"}</span><ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} /></span>
       </button>
+      {clientPath ? <Button aria-label={`Open client: ${titleText}`} className="min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto" onClick={() => void act({ kind: "open_client", path: clientPath })} type="button" variant="secondary"><UserRound />Open client</Button> : null}
       {checklistPending && !readOnly && !blocked ? <Button aria-expanded={expanded} aria-label={`Open checklist: ${titleText}`} className={FACE_ACTION_CLASS} onClick={expanded ? () => setChecklistRequested(true) : openChecklist} type="button"><ListChecks />{checklistProgress.completedItems > 0 ? `Checklist ${checklistProgress.completedItems}/${checklistProgress.totalItems}` : "Checklist"}</Button>
         : canShowDirectUpload ? <label className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition active:scale-[0.97]", FACE_ACTION_CLASS)}><FileUp className="size-4" />Upload<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${task.title ?? "task"}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label> : canShowDirectComplete ? <Button aria-label={`Complete task: ${task.title ?? "task"}`} className={FACE_ACTION_CLASS} disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />{busy ? "Saving…" : "Complete"}</Button>
         : faceAction ? <Button aria-label={faceAction.name} className={FACE_ACTION_CLASS} disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button> : null}
