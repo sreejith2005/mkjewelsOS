@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CrmV2ModeNote } from "./CrmV2ModeNote";
 import {
   CRM_V2_CLIENTS_PATH, CRM_V2_GIFTS_PATH, CRM_V2_NOT_BOUGHT_PATH, CRM_V2_PATH, CRM_V2_PURCHASE_SHIFTED_PATH, CRM_V2_REFERRALS_PATH,
   crmV2ClientPath, crmV2PurchaseShiftedPath, hasPermission, type CrmWorkspaceRoute, type PermissionKey,
@@ -50,6 +51,7 @@ export function CrmV2Workspace({ route, search, navigate }: { route: CrmV2View; 
   const allowed = pages.some((item) => item.id === current);
   return (
     <SectionBar current={current} items={pages} label="CRM V2" navigate={navigate}>
+      <CrmV2ModeNote />
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {!allowed ? <EmptyState title="You cannot open this page">Ask an admin if you need it.</EmptyState>
           : route.view === "client" ? <Client360 clientCode={route.clientCode} key={route.clientCode} navigate={navigate} />

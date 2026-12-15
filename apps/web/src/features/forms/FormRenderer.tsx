@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmV2ClientPath } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signedFormFileUrl, uploadFormFile } from "./api";
@@ -11,7 +11,7 @@ import { FormUserField } from "./FormUserField";
 import { FormPhoneInput } from "./FormPhoneInput";
 import { CustomerVerifyInForm } from "./CustomerVerifyInForm";
 import { useOptionalAuth } from "@/auth/AuthContext";
-import { verifyCustomer } from "@jewelos/data/customers/api";
+import { verifyCustomerInForm } from "@jewelos/data/customers/api";
 
 /**
  * Choices for Users, branch and department questions. A person carries what a Users question's
@@ -238,7 +238,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
         const chosen = Object.entries(checks).filter((entry): entry is [string, CustomerFormCheck] => entry[1] !== null && visibleKeys.has(entry[0]));
         const failed: string[] = [];
         for (const [, check] of chosen) {
-          try { await verifyCustomer(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null); }
+          try { await verifyCustomerInForm(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null); }
           catch (caught) { failed.push(caught instanceof Error ? caught.message : "unknown error"); }
         }
         if (failed.length) setCheckWarning(`The form is saved, but the customer check could not be recorded: ${failed.join("; ")}. Record it on the customer's page.`);
@@ -249,6 +249,11 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   // CRM lookups (client history by mobile, address by pincode) fill other questions as people type.
   const lookupFields = useMemo(() => crm ? resolved.fields.filter((field) => isClientPhoneQuestion(field) || isPincodeQuestion(field)) : [], [crm, resolved]);
   const lookedUp = useRef(new Map<string, string>());
+  // The latest answers, so a lookup that comes back after the number changed is ignored (0560).
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const [foundClients, setFoundClients] = useState<Readonly<Record<string, string>>>({});
+  const canOpenClient = Boolean(auth?.access && hasPermission(auth.access, "crm.version_two"));
   useEffect(() => {
     if (!crm || readOnly || preview || !lookupFields.length) return;
     const timers: number[] = [];
@@ -261,6 +266,14 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       timers.push(window.setTimeout(() => {
         lookedUp.current.set(field.key, text);
         void crm.lookup(kind, text).then((found) => {
+          const now = answersRef.current[field.key];
+          const nowText = typeof now === "string" ? now.trim() : typeof now === "number" ? String(now) : "";
+          if (nowText !== text) return;
+          if (kind === "client_phone") setFoundClients((current) => {
+            const next = { ...current };
+            if (found?.clientCode) next[field.key] = found.clientCode; else delete next[field.key];
+            return next;
+          });
           if (!found) return;
           // CRM's own links first, then every other question that asks for a known detail.
           const fill = { ...clientDetailsForForm(resolved.fields, found.details ?? {}), ...(found.byQuestion ?? {}) };
@@ -289,7 +302,18 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   }, [answers, crm, initialAnswers, lookupFields, preview, readOnly, resolved]);
 
   const renderField = (field: FormFieldDefinition) => {
-    const element = renderQuestion(field);
+    const question = renderQuestion(field);
+    // An existing CRM V2 customer (0560): their Client 360 opens in a new tab, so the form keeps its answers.
+    const found = isClientPhoneQuestion(field) ? foundClients[field.key] : undefined;
+    const element = found && canOpenClient ? (
+      <div key={field.key}>
+        {question}
+        <p className="-mt-2 mb-3 text-xs text-task-text-muted">
+          Existing CRM V2 customer {found} ·{" "}
+          <a className="font-semibold text-task-text underline underline-offset-2" href={crmV2ClientPath(found)} rel="noopener" target="_blank">Open Client 360</a>
+        </p>
+      </div>
+    ) : question;
     if (!canVerify || !isClientPhoneQuestion(field)) return element;
     const raw = answers[field.key];
     const phoneText = typeof raw === "string" ? raw : typeof raw === "number" ? String(raw) : "";

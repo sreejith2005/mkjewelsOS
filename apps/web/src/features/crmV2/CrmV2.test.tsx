@@ -6,10 +6,11 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
-  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(),
+  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(), integration: vi.fn(),
   lookup: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
+vi.mock("@jewelos/data/customers/crmIntegration", () => ({ loadCrmIntegrationMode: mocks.integration }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
   CRM_V2_TIMELINE_PAGE_SIZE: 40,
   findCrmV2ByPhone: mocks.find,
@@ -114,6 +115,7 @@ beforeEach(() => {
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
   mocks.mainMatches.mockResolvedValue([]);
+  mocks.integration.mockResolvedValue({ mode: "isolated", can_change: false });
   mocks.clients.mockResolvedValue({ total: 0, rows: [] });
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
@@ -356,7 +358,16 @@ describe("Client 360 phase 2", () => {
     await screen.findByRole("heading", { name: "Asha Mehta" });
   }
 
-  it("shows the main-database note instead of a link into the Client database", async () => {
+  it("isolated (0560): asks the main database nothing and shows no note", async () => {
+    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Asha M", franchise: null }]);
+    await open360();
+    await waitFor(() => expect(mocks.integration).toHaveBeenCalled());
+    expect(mocks.mainMatches).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("crm-v2-main-note")).toBeNull();
+  });
+
+  it("linked: shows the main-database note instead of a link into the Client database", async () => {
+    mocks.integration.mockResolvedValue({ mode: "linked", can_change: false });
     mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Asha M", franchise: null }]);
     await open360();
     expect(await screen.findByTestId("crm-v2-main-note")).toBeTruthy();

@@ -19,6 +19,10 @@ describe("automatic client details in any form", () => {
   it("knows which questions hold the client's phone number and pincode", () => {
     expect(isClientPhoneQuestion(q("any", "Their number", "phone"))).toBe(true);
     expect(isClientPhoneQuestion(q("billing", "Billing phone", "phone"))).toBe(false);
+    // Someone else's number is not the customer's (migration 0560).
+    for (const label of ["Employee phone", "Staff mobile", "Emergency contact number", "Supplier phone", "Karigar phone", "Salesperson mobile"]) {
+      expect(isClientPhoneQuestion(q("x", label, "phone"))).toBe(false);
+    }
     expect(isClientPhoneQuestion(q("ref", "Reference phone", "phone"))).toBe(false);
     expect(isClientPhoneQuestion(q("m", "Mobile number"))).toBe(true);
     expect(isClientPhoneQuestion(q("m", "Remarks"))).toBe(false);

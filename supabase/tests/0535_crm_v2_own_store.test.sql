@@ -31,6 +31,10 @@ begin
   insert into form_fields (form_template_id, field_name, field_type, field_key, sort_order) values (f2, 'Pieces counted', 'number', 'pieces', 1);
   insert into fx values ('lead_form', f), ('stock_form', f2);
 end $$;
+-- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
+insert into customer.integration_settings (tenant_id, mode, version, reason)
+select id, 'linked', 1, 'linked-mode regression test' from public.tenants
+on conflict (tenant_id) do update set mode = 'linked';
 insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
 values ((select id from fx where label = 'crm_profile'), (select id from fx where label = 'tenant'), 'crm.version_two', 'grant');
 

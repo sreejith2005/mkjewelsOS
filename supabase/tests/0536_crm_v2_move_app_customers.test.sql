@@ -19,6 +19,10 @@ begin
   values (t, v_auth, b, d, '0536 crm', 'E0536-crm', 'crm-0536@test.local', 'crm', 'active', 'active', true) returning id into v_id;
   insert into fx values ('tenant', t), ('mumbai', m), ('bandra', b), ('crm_profile', v_id);
 end $$;
+-- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
+insert into customer.integration_settings (tenant_id, mode, version, reason)
+select id, 'linked', 1, 'linked-mode regression test' from public.tenants
+on conflict (tenant_id) do update set mode = 'linked';
 
 create function pg_temp.fid(p_label text) returns uuid language sql as $$ select id from fx where label = p_label $$;
 create function pg_temp.book(p text) returns void language sql as $$ select set_config('customer.book', p, true) $$;

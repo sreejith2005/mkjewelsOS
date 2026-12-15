@@ -127,7 +127,7 @@ select ok(pg_temp.r('r2') ->> 'result' = 'needs_confirmation' and jsonb_array_le
           'the same number on the same day asks for confirmation, whatever the name');
 select is(pg_temp.reg('bandra', 'Someone Else', '9820051001', gen_random_uuid(), 'stale') ->> 'result', 'confirmation_expired', 'a confirmation of other entries is refused');
 select pg_temp.save('r3', pg_temp.reg('bandra', 'Riya Mehta', '9820051001', gen_random_uuid(), pg_temp.r('r2') ->> 'confirmation_key'));
-select is(pg_temp.r('r3') #>> '{entry,assigned_name}', '0512 crm2', 'a confirmed separate visit is registered, for the next CRM in turn');
+select is(pg_temp.r('r3') #>> '{entry,assigned_name}', '0512 crm1', 'a confirmed separate visit is registered, for the CRM who registered it (0560)');
 select throws_ok($$ select pg_temp.reg('ahd', 'Riya Mehta', '9820051001', gen_random_uuid()) $$, '42501', null, 'a CRM cannot register at another franchise''s store');
 select pg_temp.sign_in('crm_ahd');
 select is(pg_temp.reg('ahd', 'Riya Mehta', '9820051001', gen_random_uuid()) ->> 'result', 'registered', 'the other franchise''s same-day entries do not count');
@@ -148,11 +148,11 @@ select is(pg_temp.reg('bandra', 'Duty Test', '9820051003', gen_random_uuid()) #>
 
 -- Queue -----------------------------------------------------------------------------------------
 select pg_temp.sign_in('crm1');
-select is((crm_walkin_queue('{"scope":"mine"}') ->> 'total')::int, 3, 'a CRM''s queue holds what they registered or were given');
+select is((crm_walkin_queue('{"scope":"mine"}') ->> 'total')::int, 4, 'a CRM''s queue holds every waiting visit of their branch, to take one over (0560)');
 select pg_temp.sign_in('manager');
 select is((crm_walkin_queue('{"scope":"all"}') ->> 'total')::int, 4, 'the store manager sees every waiting entry of their store, and not other stores''');
 select throws_ok($$ select crm_walkin_cancel((pg_temp.r('r3') #>> '{entry,id}')::uuid, ' ') $$, '22023', null, 'cancelling needs a reason');
-select is(crm_walkin_reassign((pg_temp.r('r3') #>> '{entry,id}')::uuid, pg_temp.fx('crm1_profile'), 'Covering') ->> 'assigned_name', '0512 crm1', 'the manager reassigns an entry');
+select is(crm_walkin_reassign((pg_temp.r('r3') #>> '{entry,id}')::uuid, pg_temp.fx('crm2_profile'), 'Covering') ->> 'assigned_name', '0512 crm2', 'the manager reassigns an entry');
 select is((select count(*)::int from customer.walkin_queue_events where queue_id = (pg_temp.r('r3') #>> '{entry,id}')::uuid and kind = 'reassigned'), 1, '... and the change is kept');
 select pg_temp.sign_in('crm_ahd');
 select throws_ok($$ select crm_walkin_entry((pg_temp.r('r1') #>> '{entry,id}')::uuid) $$, 'P0002', null, 'another franchise''s CRM cannot open the entry');

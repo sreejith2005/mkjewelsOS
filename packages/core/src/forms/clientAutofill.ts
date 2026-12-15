@@ -58,11 +58,15 @@ export function clientProfileKeyFor(field: FormFieldDefinition): ClientProfileKe
   return null;
 }
 
+const NOT_CLIENT_PHONE = ["billing", "reference", "referral", "employee", "staff", "emergency", "supplier", "vendor", "karigar", "salesperson"];
+
 const PHONE_WORDING = ["mobile", "mobile number", "mobile no", "phone", "phone number", "contact number", "whatsapp number", "client mobile", "customer mobile", "client phone", "customer phone", "primary phone"];
 
 /** A question that holds the client's phone number: any phone question, or a text question worded as one. */
 export function isClientPhoneQuestion(field: FormFieldDefinition): boolean {
-  if (field.type === "phone") return !words(field.label).includes("billing") && !words(field.label).includes("reference") && !words(field.label).includes("referral");
+  // Someone else's number (billing, a referrer, an employee, an emergency contact, a supplier) is not
+  // the customer's; kept in step with customer.is_client_phone_question (migration 0560).
+  if (field.type === "phone") return !NOT_CLIENT_PHONE.some((word) => words(field.label).includes(word));
   return field.type === "text" && (PHONE_WORDING.includes(words(field.label)) || PHONE_WORDING.includes(words(field.key)));
 }
 

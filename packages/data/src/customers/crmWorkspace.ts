@@ -122,6 +122,8 @@ export type CrmQueueEntry = Readonly<{
   status: "pending" | "completed" | "cancelled"; registered_at: string; registered_by: string | null;
   has_draft: boolean; draft_version: number; draft_saved_at: string | null; completed_at: string | null;
   interaction_code: string | null; cancel_reason: string | null; origin_interaction_code: string | null;
+  /** False when a colleague holds the visit: take it over before continuing (migration 0560). */
+  can_work?: boolean | null;
 }>;
 
 export type CrmSameDayEntry = Readonly<{ id: string; token: string; branch: string; client_name: string; assigned_name: string | null; status: string; registered_at: string }>;
@@ -160,6 +162,13 @@ export async function reassignCrmWalkin(queueId: string, userId: string | null, 
   return data as unknown as CrmQueueEntry;
 }
 
+/** Continue a colleague's waiting visit: you become its CRM; its saved answers stay (migration 0560). */
+export async function takeOverCrmWalkin(queueId: string): Promise<CrmQueueEntry> {
+  const { data, error } = await db().rpc("crm_walkin_take_over", { p_queue_id: queueId });
+  if (error) throw error;
+  return data as unknown as CrmQueueEntry;
+}
+
 export async function cancelCrmWalkin(queueId: string, reason: string): Promise<CrmQueueEntry> {
   const { data, error } = await db().rpc("crm_walkin_cancel", { p_queue_id: queueId, p_reason: reason });
   if (error) throw error;
@@ -173,6 +182,8 @@ export type CrmWalkinEntryDetail = CrmQueueEntry & Readonly<{
   draft: CrmWalkinDraft | null;
   history: readonly Readonly<{ kind: string; from: string | null; to: string | null; at: string; note: string | null; by: string | null }>[];
   can_manage: boolean;
+  /** A returning CRM V2 customer's stable profile details for the new visit (migration 0560); never the last visit's answers. */
+  prefill?: Readonly<Record<string, string | null>> | null;
 }>;
 
 export async function loadCrmWalkinEntry(queueId: string): Promise<CrmWalkinEntryDetail> {
