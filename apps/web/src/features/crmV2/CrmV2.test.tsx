@@ -21,7 +21,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
-  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, loadCrmV2Activity: mocks.activity,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
   loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25,
@@ -230,6 +230,18 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     const card = await screen.findByRole("article");
     expect((within(card).getByRole("button", { name: "Add walk-in" }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(card).getByRole("button", { name: "Open 360" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("opens the New walk-in dialer from the Walk-ins tab, only for people who may add walk-ins", async () => {
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [store] });
+    const { unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    fireEvent.click(await screen.findByRole("button", { name: "New walk-in" }));
+    expect(screen.getByRole("dialog", { name: "New walk-in" })).toBeTruthy();
+    unmount();
+    mocks.access.permissions = { "crm.view": true, "crm.version_two": true };
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    await screen.findByLabelText("Mobile number, name or client ID");
+    expect(screen.queryByRole("button", { name: "New walk-in" })).toBeNull();
   });
 
   it("opens with the number typed in from a Client 360", async () => {

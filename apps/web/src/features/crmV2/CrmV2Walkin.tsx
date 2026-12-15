@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ClipboardList, Search, UserPlus, UserRound } from "lucide-react";
-import { toast } from "sonner";
+import { ClipboardList, Grip, Search, UserPlus, UserRound } from "lucide-react";
 import {
-  CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission, isMaskedPhone,
+  CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2ClientPath, crmV2WalkinVisitPath, customerProfilePath, daysAgoLabel, hasPermission,
 } from "@jewelos/core";
 import { lookupCrmV2Walkin, type CrmV2Lookup, type CrmV2LookupPerson } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -10,11 +9,13 @@ import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CrmPageHeader, Pill, Segmented, type PillTone } from "@/features/customers/crmUi";
-import { formatDate, formatDateTime } from "@/features/customers/format";
-import { registerCrmWalkin, requestKey, type CrmRegisterResult, type CrmWorkspaceInfo } from "@/features/crm/api";
+import { formatDate } from "@/features/customers/format";
+import type { CrmWorkspaceInfo } from "@/features/crm/api";
 import { ReadState, formatPhone, useCrmWorkspace } from "@/features/crm/CrmShared";
 import { AvailabilityPanel, FormSetupPanel, QueuePanel } from "@/features/crm/CrmWalkinView";
 import { prefetchWalkinForm } from "@/features/crm/walkinFormCache";
+import { WalkinDialer } from "./WalkinDialer";
+import { SameDayVisits, useWalkinRegister } from "./walkinRegister";
 
 const LOOKUP_DELAY_MS = 250;
 const TYPE_TONE: Record<CrmV2LookupPerson["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
@@ -25,14 +26,6 @@ export function crmV2LookupReady(text: string): boolean {
   if (!typed) return false;
   return /[a-z]/i.test(typed) ? typed.length >= 3 : typed.replace(/\D/g, "").length >= 7;
 }
-
-/** The 10-digit Indian number the walk-in register takes, from a typed or stored one. */
-function registerPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-}
-
-type Pending = Readonly<{ name: string; phone: string; clientCode: string | null; result: Extract<CrmRegisterResult, { result: "needs_confirmation" | "confirmation_expired" }> }>;
 
 /**
  * CRM V2 walk-in (owner 2026-12-14): one box. Type a number, a name or an ID; up to three people show while
@@ -48,7 +41,16 @@ export function CrmV2Walkin({ navigate, search, tab = "walkins" }: { navigate: (
   const workspace = useCrmWorkspace();
   const info = workspace.info;
   const [refresh, setRefresh] = useState(0);
+  const [dialing, setDialing] = useState(false);
   const params = new URLSearchParams(search);
+  const origin = params.get("origin");
+  const wantedBranch = params.get("branch");
+  const stores = info?.register_branches ?? [];
+  // The store is one choice for the search box and the dialer.
+  const [chosenBranch, setBranch] = useState<string | null>(null);
+  const branch = [chosenBranch, wantedBranch, info?.home_branch_id].find((id) => stores.some((item) => item.id === id)) ?? stores[0]?.id ?? "";
+  const canRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin");
+  const registered = () => setRefresh((value) => value + 1);
   // The walk-in form is read as this page opens, so Open and Continue show it at once.
   const boundTemplate = info?.walkin_form.published_template_id ?? null;
   useEffect(() => { prefetchWalkinForm(boundTemplate); }, [boundTemplate]);
@@ -62,15 +64,16 @@ export function CrmV2Walkin({ navigate, search, tab = "walkins" }: { navigate: (
   const open = (next: CrmV2WalkinTab) => navigate(next === "availability" ? CRM_V2_AVAILABILITY_PATH : next === "setup" ? CRM_V2_FORM_SETUP_PATH : CRM_V2_PATH);
   return (
     <div>
-      <CrmPageHeader meta={info ? `Today ${formatDate(info.today)}` : undefined} title="Walk-in" />
+      <CrmPageHeader actions={shown === "walkins" && canRegister && stores.length
+        ? <Button className="min-h-11 w-full sm:w-auto" onClick={() => setDialing(true)} type="button"><Grip aria-hidden className="h-4 w-4" />New walk-in</Button> : undefined}
+        meta={info ? `Today ${formatDate(info.today)}` : undefined} title="Walk-in" />
       <Segmented className="mb-4" label="Walk-in views" onChange={open} options={tabs} value={shown} />
       <ReadState error={workspace.error} hasData={!!info} label="Loading" loading={!info && !workspace.error} onRetry={workspace.reload}>
         {info && shown === "availability" ? <AvailabilityPanel info={info} />
           : info && shown === "setup" ? <FormSetupPanel info={info} onSaved={workspace.reload} />
           : info ? (
           <>
-            <WalkinBox branch={params.get("branch")} canRegister={!!auth?.access && hasPermission(auth.access, "crm.walkin")} info={info} initial={params.get("q") ?? ""}
-              navigate={navigate} onRegistered={() => setRefresh((value) => value + 1)} origin={params.get("origin")} />
+            <WalkinBox branch={branch} canRegister={canRegister} initial={params.get("q") ?? ""} navigate={navigate} onBranch={setBranch} onRegistered={registered} origin={origin} stores={stores} />
             {info.register_branches.length ? (
               <section aria-labelledby="crm-v2-today" className="mt-8">
                 <h2 className="mb-2 text-base font-semibold text-task-text" id="crm-v2-today">Today's walk-ins</h2>
@@ -80,24 +83,23 @@ export function CrmV2Walkin({ navigate, search, tab = "walkins" }: { navigate: (
           </>
         ) : null}
       </ReadState>
+      {dialing ? <WalkinDialer branch={branch} navigate={navigate} onBranch={setBranch} onClose={() => setDialing(false)} onRegistered={registered} origin={origin} stores={stores} /> : null}
     </div>
   );
 }
 
-function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, navigate, onRegistered }: {
-  info: CrmWorkspaceInfo; initial: string; canRegister: boolean; navigate: (to: string) => void; onRegistered: () => void;
-  /** From Purchase shifted: the destination store, and the earlier visit this one continues. */
-  branch?: string | null; origin?: string | null;
+function WalkinBox({ stores, initial, branch, onBranch, origin, canRegister, navigate, onRegistered }: {
+  stores: CrmWorkspaceInfo["register_branches"]; initial: string; canRegister: boolean; navigate: (to: string) => void; onRegistered: () => void;
+  branch: string; onBranch: (branch: string) => void;
+  /** From Purchase shifted: the earlier visit this one continues. */
+  origin?: string | null;
 }) {
-  const stores = info.register_branches;
-  const [branch, setBranch] = useState(() => stores.find((item) => item.id === wantedBranch)?.id ?? stores.find((item) => item.id === info.home_branch_id)?.id ?? stores[0]?.id ?? "");
   const [text, setText] = useState(initial);
   const [lookup, setLookup] = useState<CrmV2Lookup | null>(null);
   const [looking, setLooking] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const walkin = useWalkinRegister({ branch, origin, navigate, onRegistered });
+  const { busy, error, pending, register, reset } = walkin;
   const [newName, setNewName] = useState("");
   const latest = useRef(0);
   const ready = crmV2LookupReady(text);
@@ -105,7 +107,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
   useEffect(() => {
     // Every keystroke makes the answer in flight obsolete; only the newest is shown.
     const request = ++latest.current;
-    setPending(null); setError(null);
+    reset();
     if (!ready) { setLookup(null); setLooking(false); setLookupError(null); return; }
     setLooking(true);
     const timer = window.setTimeout(() => {
@@ -115,33 +117,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
         .finally(() => { if (request === latest.current) setLooking(false); });
     }, LOOKUP_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [text, ready]);
-
-  // A person found in the lookup may show a masked number (0557): the server reads the real one from their Client ID.
-  const register = async (key: string, name: string, phone: string, confirmationKey: string | null = null, clientCode: string | null = null) => {
-    const masked = isMaskedPhone(phone) && !!clientCode;
-    if (!name.trim()) { setError("Type the client's name."); return; }
-    if (!masked && registerPhone(phone).length < 10) { setError("Type the client's full mobile number."); return; }
-    setBusy(key); setError(null);
-    try {
-      const result = await registerCrmWalkin({
-        branch_id: branch, client_name: name.trim(), phone: masked ? phone : registerPhone(phone), idempotency_key: requestKey(), confirmation_key: confirmationKey,
-        ...(masked ? { client_code: clientCode } : {}),
-        ...(origin ? { origin_interaction_id: origin } : {}),
-      });
-      if (result.result === "registered") {
-        onRegistered();
-        toast.success(`${result.entry.client_name} added${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
-        navigate(crmV2WalkinVisitPath(result.entry.id));
-      } else {
-        setPending({ name, phone, clientCode, result });
-      }
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(null);
-    }
-  };
+  }, [text, ready, reset]);
 
   const people = lookup?.people ?? [];
   const typedPhone = lookup?.phone ?? null;
@@ -159,7 +135,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
             maxLength={80} onChange={(event) => setText(event.target.value)} placeholder="Mobile number, name or client ID" type="search" value={text} />
         </label>
         {stores.length > 1 ? (
-          <select aria-label="Store" className="field min-h-12 sm:w-56" onChange={(event) => setBranch(event.target.value)} value={branch}>
+          <select aria-label="Store" className="field min-h-12 sm:w-56" onChange={(event) => onBranch(event.target.value)} value={branch}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         ) : null}
@@ -171,26 +147,7 @@ function WalkinBox({ info, initial, branch: wantedBranch, origin, canRegister, n
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
       <div aria-busy={looking} aria-live="polite" className={cn("space-y-2 transition-opacity motion-reduce:transition-none", looking && people.length > 0 && "opacity-70")}>
-        {pending ? (
-          <div className="rounded-xl border border-warning/45 bg-warning/10 p-4">
-            <p className="font-semibold text-task-text">{pending.result.result === "confirmation_expired" ? "Check again: " : ""}{pending.name} is already in today's walk-ins</p>
-            <ul className="mt-2 divide-y divide-task-border text-sm">
-              {pending.result.entries.map((item) => (
-                <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
-                  <span className="min-w-0 text-task-text">{item.branch} · {item.assigned_name ?? "Unassigned"} · {formatDateTime(item.registered_at)}</span>
-                  {item.status === "pending" || item.status === "completed"
-                    ? <Button className="min-h-9" onClick={() => navigate(crmV2WalkinVisitPath(item.id))} variant="secondary">Open</Button> : null}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button className="min-h-10" disabled={!!busy || !pending.result.confirmation_key} onClick={() => void register("again", pending.name, pending.phone, pending.result.confirmation_key, pending.clientCode)}>
-                {busy === "again" ? "Adding…" : "Add a separate visit"}
-              </Button>
-              <Button className="min-h-10" disabled={!!busy} onClick={() => setPending(null)} variant="ghost">Cancel</Button>
-            </div>
-          </div>
-        ) : null}
+        {pending ? <SameDayVisits navigate={navigate} walkin={walkin} /> : null}
 
         {ready ? people.map((person) => {
           const phone = person.phone ?? typedPhone;
