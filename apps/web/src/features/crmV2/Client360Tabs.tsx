@@ -207,6 +207,13 @@ export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clien
   );
 }
 
+/** Who-is-who checks (migration 0561), one sentence each around the other person's name. */
+const CHECK_TEXT: Record<"ambiguous" | "shared_phone_check" | "same_name_check", (other: ReactNode) => ReactNode> = {
+  shared_phone_check: (other) => <>Shares a mobile number with {other}.</>,
+  same_name_check: (other) => <>Same name as {other} in another family: possibly the same person.</>,
+  ambiguous: (other) => <>A visit could also have been {other}&apos;s.</>,
+};
+
 export function FamilyTab({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
   const read = useServerRead<CrmV2Family>(() => loadCrmV2Family(clientCode), [clientCode]);
   if (read.error && !read.data) return <ErrorPanel message={read.error} onRetry={read.reload} />;
@@ -215,18 +222,44 @@ export function FamilyTab({ clientCode, navigate }: { clientCode: string; naviga
   const link = (code: string | null, name: string | null) => code
     ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => navigate(crmV2ClientPath(code))} type="button">{name ?? code}</button>
     : <span className="font-semibold text-task-text">{name ?? "—"}</span>;
-  const nothing = !family.household && !family.referred_by && !family.referred_by_entries.length && !family.referrals_given.length;
+  const nothing = !family.checks?.length && !family.household && !family.referred_by && !family.referred_by_entries.length && !family.referrals_given.length;
   if (nothing) return <EmptyState title="No family or referrals recorded">Household members and referrals appear here once they are recorded (Add referrals in the CRM navigation).</EmptyState>;
   return (
     <div className="space-y-6 text-sm">
+      {family.checks?.length ? (
+        <section aria-label="Needs a check" className="rounded-xl border border-warning/45 bg-warning/10 px-3 py-2">
+          <h3 className="text-sm font-semibold text-task-text">Needs a check</h3>
+          <ul className="mt-1 space-y-1">
+            {family.checks.map((check, index) => (
+              <li className="text-task-text" key={`${check.reason}-${check.other_code ?? index}`}>
+                {CHECK_TEXT[check.reason](check.other_code ? link(check.other_code, check.other_name) : <span className="font-semibold">{check.other_name ?? "another person"}</span>)}
+                <span className="text-task-text-muted"> · {formatDate(check.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-task-text-muted">Nothing was merged. They stay separate people until someone checks.</p>
+        </section>
+      ) : null}
       {family.household ? (
         <section>
-          <h3 className="text-sm font-semibold text-task-text">Household <span className="font-normal text-task-text-muted">{family.household.household_code}</span></h3>
-          <ul className="mt-1 space-y-1">
+          <h3 className="text-sm font-semibold text-task-text">
+            Family <span className="font-normal text-task-text-muted">{family.household.household_code} · {family.household.members.length} {family.household.members.length === 1 ? "member" : "members"}</span>
+          </h3>
+          <ul className="mt-2 grid gap-2 md:grid-cols-2">
             {family.household.members.map((member) => (
-              <li className="flex items-center gap-2" key={member.client_code}>
-                {member.is_this ? <span className="font-semibold text-task-text">{member.name ?? member.client_code} (this customer)</span> : link(member.client_code, member.name)}
-                {member.is_main ? <Pill tone="muted">Main member</Pill> : null}
+              <li className={cn("rounded-xl border px-3 py-2", member.is_this ? "border-gold/50 bg-gold/5" : "border-task-border bg-task-bg")} key={member.client_code}>
+                <p className="flex flex-wrap items-center gap-2">
+                  {member.is_this ? <span className="font-semibold text-task-text">{member.name ?? member.client_code}</span> : link(member.client_code, member.name)}
+                  <span className="text-xs text-task-text-muted">{member.client_code}</span>
+                  {member.is_this ? <Pill tone="gold">This customer</Pill> : null}
+                  {member.is_main ? <Pill tone="muted">Main member</Pill> : null}
+                </p>
+                <dl className="mt-1 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-[13px]">
+                  <dt className="text-task-text-muted">Mobile</dt><dd className="text-task-text">{member.phone ? formatPhone(member.phone) : "None of their own"}</dd>
+                  {member.billing_phone ? <><dt className="text-task-text-muted">Billing mobile</dt><dd className="text-task-text">{formatPhone(member.billing_phone)}</dd></> : null}
+                  {member.used_phones?.length ? <><dt className="text-task-text-muted">Also used</dt><dd className="text-task-text">{member.used_phones.map(formatPhone).join(", ")} <span className="text-task-text-muted">(shared)</span></dd></> : null}
+                  {member.visits !== undefined ? <><dt className="text-task-text-muted">Visits</dt><dd className="text-task-text">{member.visits}{member.last_visit_at ? <span className="text-task-text-muted"> · last {formatDate(member.last_visit_at)}</span> : null}</dd></> : null}
+                </dl>
               </li>
             ))}
           </ul>
