@@ -103,9 +103,9 @@ users, tasks, FMS, forms and the customer master database.
 - **Customer numbers are masked on the server (migration 0557,
   `docs/security/crm-data-protection.md`).** Every staff-callable `crm_*` /
   `customer_*` function that returns JSON returns through `customer.mask_out`:
-  without `customers.view_full_phone` a number is `••••••1234`;
-  `customer_reveal_phone` (permission `customers.reveal_phone`) shows it for 30
-  seconds, logged in `customer.phone_reveals` and budgeted. The body of a
+  without `customers.view_full_phone` a number is `••••••1234` (since 0561
+  CRM staff and salespeople have it by default; the 30-second reveal was
+  removed, access is on or off per person in Permission Management). The body of a
   non-CRM-V2 function is `public.<name>__unmasked`: change it there (or the
   `__v2` body for CRM V2 entries); replacing the public name drops the masking
   and 0557's pgTAP test fails. A new customer function needs the same wrapper.

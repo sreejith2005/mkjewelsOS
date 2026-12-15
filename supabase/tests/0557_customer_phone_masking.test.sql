@@ -1,9 +1,10 @@
 -- 0557: customer numbers are masked on the server unless the caller may see
--- them; reveal is permitted, logged and budgeted (synthetic data only).
+-- them (synthetic data only). Since 0561 CRM staff see numbers by default, so
+-- the masked person here is a CRM whose access the owner switched off.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(45);
+select plan(39);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -24,9 +25,10 @@ begin
             (case when p.name = 'gone' then 'inactive' else 'active' end)::user_account_status, true) returning id into v_id;
     insert into fx values (p.name, v_auth), ('profile_' || p.name, v_id);
   end loop;
-  -- crm2 may not reveal (an owner override).
+  -- The owner switched full numbers and main-database search off for crm and crm2 (0561 gives them to CRM staff by default).
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
-  values ((select id from fx where label = 'profile_crm2'), t, 'customers.reveal_phone', 'deny');
+  select (select id from fx where label = w.who), t, k.k, 'deny'
+    from (values ('profile_crm'), ('profile_crm2')) w(who) cross join (values ('customers.view_full_phone'), ('customers.lookup_main')) k(k);
 end $$;
 -- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
 insert into customer.integration_settings (tenant_id, mode, version, reason)
@@ -48,10 +50,10 @@ select set_config('customer.book', 'main', true);
 select set_config('customer.current_franchise', '', true);
 
 -- Defaults (owner decision 2026-12-14).
-select is((select default_roles::text from permission_catalog where key = 'customers.view_full_phone'), '{super_admin,admin,manager}', 'full numbers: Super Admin, Admin, Manager by default');
-select is((select default_roles::text from permission_catalog where key = 'customers.lookup_main'), '{super_admin,admin,manager}', 'main database lookup: the same group');
-select is((select default_roles::text from permission_catalog where key = 'customers.reveal_phone'), '{crm}', 'reveal: CRM staff');
-select is((select default_roles::text from permission_catalog where key = 'customers.view_sensitive'), '{super_admin,admin,manager}', 'sensitive fields are no longer given to every role');
+select is((select default_roles::text from permission_catalog where key = 'customers.view_full_phone'), '{super_admin,admin,manager,crm,staff}', 'full numbers: Super Admin, Admin, Manager, CRM and sales staff by default (0561)');
+select is((select default_roles::text from permission_catalog where key = 'customers.lookup_main'), '{super_admin,admin,manager,crm,staff}', 'main database lookup: the same group');
+select ok(not exists (select 1 from permission_catalog where key = 'customers.reveal_phone'), 'Show number is gone: access is on or off (0561)');
+select is((select default_roles::text from permission_catalog where key = 'customers.view_sensitive'), '{super_admin,admin,manager,crm,staff}', 'sensitive fields: the same group');
 
 -- Every staff entry point that returns customer data masks it.
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(crm|customer)_' and p.proname !~ '__'
@@ -61,7 +63,7 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '__(unmasked|v2)$'
             and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE'))), 0,
           'no unmasked body can be called by staff or signed-out callers');
-select ok(not has_function_privilege('anon', 'public.customer_reveal_phone(text)', 'EXECUTE'), 'signed-out callers cannot reveal');
+select ok(not exists (select 1 from pg_proc where proname = 'customer_reveal_phone'), 'the reveal function is gone');
 select ok(not has_function_privilege('authenticated', 'customer.mask_out(jsonb,text[])', 'EXECUTE')
           and not has_function_privilege('authenticated', 'customer.note_reveal(customer.clients_all,text)', 'EXECUTE'), 'helpers are internal');
 select ok(position('customer.unmask_walkin_request' in (select prosrc from pg_proc where proname = 'crm_walkin_register')) > 0,
@@ -111,25 +113,15 @@ reset role;
 select ok(exists (select 1 from pg_trigger where tgname = 'a_form_submission_refuse_masked_numbers' and tgrelid = 'public.form_submissions'::regclass),
           'form answers holding a masked number are refused');
 
--- Reveal.
-select is(jsonb_array_length(public.customer_reveal_phone(pg_temp.code(pg_temp.fid('main_ravi'))) -> 'phones'), 1, 'reveal returns the customer''s numbers');
-select is(public.customer_reveal_phone(pg_temp.code(pg_temp.fid('v2_asha'))) #>> '{phones,0,phone}', '919820057011', '... in full, for CRM V2 too');
-select is((select count(*)::int from customer.phone_reveals where user_profile_id = pg_temp.fid('profile_crm')), 2, 'each reveal is logged');
-select is((select count(*)::int from audit_logs where action = 'customer_phone_revealed' and actor_user_id = pg_temp.fid('profile_crm')
-            and new_value::text !~ '98200570'), 2, '... in the audit log, without the number');
-select is((customer.unmask_walkin_request(jsonb_build_object('phone', '••••••7011', 'client_code', pg_temp.code(pg_temp.fid('v2_asha'))))) ->> 'phone',
-          '919820057011', 'a walk-in for a looked-up person gets the real number');
-select is((select count(*)::int from customer.phone_reveals where user_profile_id = pg_temp.fid('profile_crm') and reason = 'walkin_register'), 1, '... counted as a reveal');
-insert into customer.phone_reveals (tenant_id, user_profile_id, client_id, book, reason)
-select pg_temp.fid('tenant'), pg_temp.fid('profile_crm'), pg_temp.fid('main_ravi'), 'main', 'reveal' from generate_series(1, 47);
-select throws_ok($$ select public.customer_reveal_phone(pg_temp.code(pg_temp.fid('main_ravi'))) $$, '42501', 'Daily limit of 50 numbers reached', 'the 51st reveal of the day is refused');
-
-select pg_temp.sign_in('crm2');
-select throws_ok($$ select public.customer_reveal_phone(pg_temp.code(pg_temp.fid('main_ravi'))) $$, '42501', 'You cannot see customer numbers', 'a denied override cannot reveal');
+-- Add walk-in for someone found with a masked number needs full-number access (0561).
+select throws_ok($$ select customer.unmask_walkin_request(jsonb_build_object('phone', '••••••7011', 'client_code', pg_temp.code(pg_temp.fid('v2_asha')))) $$,
+                 '22023', 'Type the client''s full mobile number', 'without full numbers, the CRM types the customer''s full number');
 select pg_temp.sign_in('sales');
-select throws_ok($$ select public.customer_reveal_phone(pg_temp.code(pg_temp.fid('main_ravi'))) $$, '42501', null, 'staff without CRM cannot reveal');
-select pg_temp.sign_in('gone');
-select throws_ok($$ select public.customer_reveal_phone(pg_temp.code(pg_temp.fid('main_ravi'))) $$, '42501', null, 'an inactive account cannot reveal');
+select is((customer.unmask_walkin_request(jsonb_build_object('phone', '••••••7011', 'client_code', pg_temp.code(pg_temp.fid('v2_asha'))))) ->> 'phone',
+          '919820057011', 'with full numbers (sales staff by default), a looked-up person''s walk-in gets the real number');
+select ok(public.has_permission('customers.view_full_phone'), 'sales staff have full numbers by default (0561); CRM itself still needs the CRM section');
+select pg_temp.sign_in('crm2');
+select is((select primary_phone from public.customer_search('Zzq Ravi', 5) limit 1), '••••••7001', 'a CRM whose access the owner switched off sees the last 4 digits');
 
 -- A manager sees full numbers and searches the main database.
 select pg_temp.sign_in('manager');

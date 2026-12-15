@@ -51,7 +51,7 @@ select is((public.crm_v2_clients() ->> 'total')::int, 3, 'CRM V2 lists its three
 select ok((select bool_and(r ->> 'client_code' like 'MKV-%') from jsonb_array_elements(public.crm_v2_clients() -> 'rows') r), '... all with MKV- codes');
 select is(public.crm_v2_clients() #>> '{rows,0,name}', 'Zzq Asha Mehta', 'the most recent activity comes first');
 select is(public.crm_v2_clients() #>> '{rows,0,branch}', 'Zzq Bandra 539', '... with the branch of that visit');
-select is(public.crm_v2_clients() #>> '{rows,0,phone}', '••••••3911', '... and the number, masked to its last 4 digits for a CRM person (0557)');
+select is(public.crm_v2_clients() #>> '{rows,0,phone}', '919820053911', '... and the number, in full for CRM staff (0561)');
 select is((public.crm_v2_clients('neel') ->> 'total')::int, 1, 'search by name');
 select is(public.crm_v2_clients('53912') #>> '{rows,0,name}', 'Zzq Neel Form', 'search by part of the number');
 select is((public.crm_v2_clients((select client_code from customer.clients_all where id = pg_temp.fid('v_same'))) ->> 'total')::int, 1, 'search by Client ID');

@@ -292,3 +292,15 @@ select p.oid::regprocedure from pg_proc p
   Admins cannot be paused. All changes in `audit_logs`.
 - **Watermark** on every CRM and customer page: name, employee code and date,
   faint, on screen and in print, never blocking clicks. A deterrent only.
+
+## Appendix E. Owner change 2026-12-15 (migration 0561)
+
+- CRM staff and salespeople (roles crm and staff) see full numbers, sensitive
+  fields and may search the main database from CRM V2 by default, like Super
+  Admin, Admin and Manager. Anyone is switched on or off in Permission
+  Management (person > designation / department > role).
+- "Show number" (the 30-second reveal) is removed with its permission;
+  `customer.phone_reveals` keeps past reveals.
+- Android: the screen-protection module was missing from the committed Android
+  project (a `.gitignore` rule hid the new file), so APK 1.0.18 had no
+  protection. It is now in the project; the next APK carries it.
