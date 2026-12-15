@@ -192,5 +192,15 @@ main menu, not a page of CRM's bar.
   then the main database (read only, for the name and type; a number already in CRM V2 is not shown twice).
   Add walk-in calls the existing audited `crm_walkin_register` (CRM V2 store) and opens the form; the
   registering person may always fill it (`walkin_can_work`). Nothing is merged or copied between the stores.
+- **New walk-in dialer (2026-12-15, web only).** `WalkinDialer` + `useWalkinDial`, rules in
+  `@jewelos/core/walkinDial`. Digits 3 to 9 ask `crm_v2_customer_list` (all franchises the person may read,
+  50 a page) with `+91` in front: numbers are stored with their country code and
+  `customer.search_client_ids` answers from 5 digits, so the 3rd typed digit is the first it can answer. The
+  `+` matters: without it `91` and 8 digits read as a whole 10-digit number and find the wrong client. The
+  whole number asks `crm_v2_walkin_lookup`, as the box does. Both count as a customer search (30 a minute
+  without export rights), so a fully loaded answer is narrowed in the browser and answers are kept while the
+  dialer is open. Matching from the 1st digit, or an index for number prefixes, needs a migration. When CRM V2
+  is linked, main-database people show in the dialer only for a whole number. The search box and the dialer
+  share `useWalkinRegister`.
 - **Client database.** `crm_v2_customer_list` / `crm_v2_customer_list_filters` run the main list functions
   with the store switched to CRM V2, so types, tags, filters and sort are the same.

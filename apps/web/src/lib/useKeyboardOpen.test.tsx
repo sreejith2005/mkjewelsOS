@@ -37,4 +37,7 @@ it("knows which controls open a keyboard", () => {
   expect(opensKeyboard(date)).toBe(false);
   expect(opensKeyboard(phoneNumber)).toBe(true);
   expect(opensKeyboard(document.createElement("select"))).toBe(false);
+  // The walk-in dialer shows its own keys.
+  phoneNumber.setAttribute("inputmode", "none");
+  expect(opensKeyboard(phoneNumber)).toBe(false);
 });

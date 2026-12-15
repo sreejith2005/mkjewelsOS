@@ -9,6 +9,8 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
+import { customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
+import { DIAL_PAGE_SIZE, dialPerson, dialQuery, type DialPage } from "@jewelos/core/walkinDial";
 import type { CustomerTimelineEntry, CustomerTimelineFilter } from "./api";
 import type {
   MarketingConsentChannel, MarketingConsentDecision, MarketingConsentMethod, MarketingConsentPurpose, MarketingConsentStatus,
@@ -327,11 +329,25 @@ export type CrmV2LookupPerson = Readonly<{
 export type CrmV2Lookup = Readonly<{ q: string; people: readonly CrmV2LookupPerson[]; phone?: string | null }>;
 
 /** At most three people for a number (from 6 digits), a name (from 2 letters) or an ID: CRM V2 first. */
-export async function lookupCrmV2Walkin(q: string): Promise<CrmV2Lookup> {
-  const { data, error } = await db().rpc("crm_v2_walkin_lookup", { p_q: q });
+export async function lookupCrmV2Walkin(q: string, signal?: AbortSignal): Promise<CrmV2Lookup> {
+  const request = db().rpc("crm_v2_walkin_lookup", { p_q: q });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   // Shape fixed by migration 0556.
   return data as unknown as CrmV2Lookup;
+}
+
+/**
+ * The CRM V2 customers whose mobile starts with these digits, a page at a time (New walk-in dialer). It is
+ * the CRM V2 client list's own search, so who may be seen, masked numbers and the search limit are the same.
+ */
+export async function dialCrmV2Clients(digits: string, offset: number, signal: AbortSignal): Promise<DialPage> {
+  const filters = customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, query: dialQuery(digits), includeDataProblems: true });
+  const { data, error } = await db().rpc("crm_v2_customer_list", { p_filters: filters, p_limit: DIAL_PAGE_SIZE, p_offset: offset }).abortSignal(signal);
+  if (error) throw error;
+  // Shape fixed by migration 0408.
+  const page = data as unknown as CustomerListPage;
+  return { digits, people: page.rows.map(dialPerson), total: page.total, loaded: offset + page.rows.length };
 }
 
 /* ---------------------------------------------------------------------------

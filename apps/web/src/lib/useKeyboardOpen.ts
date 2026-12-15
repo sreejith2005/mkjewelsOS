@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 
-/** Inputs that open the on-screen keyboard. Choices and pickers open their own sheet instead. */
+/** Inputs that open the on-screen keyboard. Choices and pickers open their own sheet instead; inputmode="none" has its own keys. */
 const NO_KEYBOARD_INPUTS = new Set(["checkbox", "radio", "file", "button", "submit", "reset", "range", "color", "date", "datetime-local", "time", "month", "week", "hidden"]);
 
 export function opensKeyboard(element: Element | null): boolean {
   if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;
-  if (element instanceof HTMLInputElement) return !element.readOnly && !element.disabled && !NO_KEYBOARD_INPUTS.has(element.type);
+  if (element instanceof HTMLInputElement) return !element.readOnly && !element.disabled && !NO_KEYBOARD_INPUTS.has(element.type) && element.getAttribute("inputmode") !== "none";
   return element instanceof HTMLElement && element.isContentEditable === true;
 }
 

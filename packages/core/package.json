@@ -30,6 +30,10 @@
       "types": "./src/customerMaster/activityBrief.ts",
       "import": "./src/customerMaster/activityBrief.ts"
     },
+    "./walkinDial": {
+      "types": "./src/customerMaster/walkinDial.ts",
+      "import": "./src/customerMaster/walkinDial.ts"
+    },
     "./crmForms": {
       "types": "./src/crmForms.ts",
       "import": "./src/crmForms.ts"

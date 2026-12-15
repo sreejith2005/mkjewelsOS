@@ -39,6 +39,7 @@ export function Modal({
   wide = false,
   stickyHeader = true,
   mobileFullscreen = false,
+  fitted = false,
 }: {
   title: string;
   children: ReactNode;
@@ -48,6 +49,8 @@ export function Modal({
   stickyHeader?: boolean;
   /** A keyboard-aware full-screen form on phones; desktop dialogs keep their size. */
   mobileFullscreen?: boolean;
+  /** The dialog itself never scrolls: its content shares the height (a flex column) and scrolls its own part. */
+  fitted?: boolean;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -57,7 +60,7 @@ export function Modal({
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!mobileFullscreen || !window.visualViewport) return;
+    if ((!mobileFullscreen && !fitted) || !window.visualViewport) return;
     const viewport = window.visualViewport;
     let focusFrame = 0;
     const fitViewport = () => {
@@ -84,7 +87,7 @@ export function Modal({
       viewport.removeEventListener("resize", fitViewport);
       viewport.removeEventListener("scroll", fitViewport);
     };
-  }, [mobileFullscreen]);
+  }, [mobileFullscreen, fitted]);
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -148,6 +151,7 @@ export function Modal({
           wide ? "sm:max-w-4xl" : "sm:max-w-lg",
           // Duration utilities otherwise transition every property, including
           // height: that delay hides the focused field during keyboard resize.
+          fitted && "flex max-h-[min(92dvh,100%)] flex-col overflow-hidden transition-none sm:max-h-[min(90dvh,100%)] [@media(max-height:640px)]:max-h-full",
           mobileFullscreen && "h-full max-h-full rounded-none pt-0 scroll-pb-24 scroll-pt-20 transition-none sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl",
         )}
       >
@@ -161,6 +165,7 @@ export function Modal({
             // Full-screen forms start at the scrollport edge. Avoid a negative
             // vertical margin on this sticky header, including its paint area.
             mobileFullscreen && "mt-0",
+            fitted && "mb-3 shrink-0 [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:pb-0 [@media(max-height:480px)]:pt-2",
             tone === "light" ? "bg-task-bg" : "bg-charcoal",
           )}
         >
