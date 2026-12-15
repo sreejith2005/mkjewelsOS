@@ -49,8 +49,12 @@ kept, numbers masked). It returns the activity (type, time, branch, salesperson,
 products, follow-ups, appointments, call), every question and answer of the submission from its
 snapshot (with names for people, stores and departments), the source (walk-in, Forms Library, FMS name
 and step, submission ID, sent by and when), and the record times. An activity of another customer is
-refused. Web: `CrmV2ActivityDetail` under "View details" on each timeline entry; formatting is
-`activityAnswerGroups` in `@jewelos/core`.
+refused. Web: `CrmV2ActivityDetail` under "View details" on each timeline entry shows a short summary
+(owner request 2026-12-15) and keeps every answered question under "All form answers";
+`ClientBriefCard` above the tabs sums up the client from the newest 40 contacts and the forms of at
+most 6 of them. Both use the rules in `@jewelos/core/activityBrief` (no AI): a question is recognised
+by its key or its wording, and empty facts are left out. A question worded in a way the rules do not
+know is still under "All form answers"; add its wording to `TOPICS` to bring it into the summary.
 
 ## Acceptance tests
 

@@ -323,6 +323,33 @@ describe("Client 360", () => {
     expect(navigate).toHaveBeenCalledWith("/crm/v2?q=9820053101");
   });
 
+  it("sums up the client for the CRM above every tab, without waiting for it", async () => {
+    const answer = (key: string, value: unknown) => ({ key, label: key, type: "select", section: null, value, options: null, validation: null, names: {} });
+    const read = mocks.activity.getMockImplementation()!;
+    mocks.activity.mockImplementation(async (code: string, interaction: string) => {
+      if (interaction === "INT-b") throw new Error("Not now");
+      const record = await read(code, interaction);
+      return { ...record, answers: [answer("not_bought_reasons", "price_too_high"), answer("beverage", "masala_tea"), answer("engagement_instagram", "yes"), answer("snack", null)] };
+    });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    const card = await screen.findByRole("region", { name: "Client summary" });
+    expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
+    expect(card.textContent).toContain("4 contacts · Bought 1 time, last on 5 Dec 2026 · Last contact 5 Dec 2026");
+    const facts: Record<string, string> = { "Last remark": "demo", "Last visit": "Did not buy", "Looking for": "Chain Gold", "Why not bought": "Price too high", "Beverage & snack": "Masala tea", Instagram: "Follows us" };
+    for (const [label, value] of Object.entries(facts)) expect((await within(card).findByText(label)).nextElementSibling?.textContent).toBe(value);
+    expect(card.textContent).toContain("Some entries could not be read");
+    fireEvent.click(screen.getByRole("button", { name: "View full timeline" }));
+    expect(screen.getByRole("region", { name: "Client summary" })).toBeTruthy();
+  });
+
+  it("keeps the page usable when the client summary cannot be read", async () => {
+    mocks.timeline.mockRejectedValueOnce(new Error("Timeline is down"));
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    const card = await screen.findByRole("region", { name: "Client summary" });
+    await waitFor(() => expect(card.textContent).toContain("Timeline is down"));
+    expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
+  });
+
   it("opens the customer who absorbed a merged code", async () => {
     mocks.client360.mockResolvedValue({ merged_into: "MKC-000777" });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
@@ -346,11 +373,16 @@ describe("Client 360", () => {
     // Each opened entry reads its whole record (0562): the form's questions and answers, and where it came from.
     await waitFor(() => expect(mocks.activity).toHaveBeenCalledTimes(2));
     expect(mocks.activity).toHaveBeenCalledWith("MKC-000123", "INT-a");
-    const record = (await within(journey).findAllByRole("region", { name: "Captured in the form: Walk-in form · v4" }))[0]!;
-    expect(within(record).getByText("Product category").nextElementSibling?.textContent).toBe("Chain Gold");
-    expect(within(record).getByText("Budget").nextElementSibling?.textContent).toBe("Not captured");
-    expect(journey.textContent).toContain("Submission ID");
-    expect(journey.textContent).toContain("demo");
+    // Only useful facts, in plain words; a question left empty and the record's IDs are not shown.
+    const summary = (await within(journey).findAllByLabelText("Summary"))[0]!;
+    expect(within(summary).getByText("Remark").nextElementSibling?.textContent).toBe("demo");
+    expect(within(summary).getByText("Result").nextElementSibling?.textContent).toBe("Did not buy");
+    expect(within(summary).getByText("Looking for").nextElementSibling?.textContent).toBe("Chain Gold");
+    for (const gone of ["Not captured", "Budget", "Submission ID", "Activity ID"]) expect(journey.textContent).not.toContain(gone);
+    // Every answered question stays one press away.
+    const all = within(journey).getAllByText("All form answers (1)")[0]!.closest("details")!;
+    expect(all.open).toBe(false);
+    expect(within(all).getByText("Product category").nextElementSibling?.textContent).toBe("Chain Gold");
     fireEvent.change(within(journey).getByLabelText("Branch"), { target: { value: "Bandra" } });
     fireEvent.click(within(journey).getByRole("button", { name: "Oldest first" }));
     await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
@@ -411,7 +443,8 @@ describe("Client 360 phase 2", () => {
     const workspace = screen.getByRole("main", { name: "Customer workspace" });
     await waitFor(() => expect(within(workspace).getByText("Looked only")).toBeTruthy());
     expect(within(workspace).getByText("Bought")).toBeTruthy();
-    expect(within(workspace).getByText("Did not buy")).toBeTruthy();
+    // The client summary above the tabs says it too; the tab marks its own row.
+    expect(within(workspace).getAllByText("Did not buy").filter((item) => !item.closest("[aria-label='Client summary']"))).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: /^Purchases/ }));
     const purchases = await screen.findByRole("heading", { name: /^Purchases/ });
     expect(purchases.textContent).toContain("1");

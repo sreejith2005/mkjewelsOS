@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarClock, CalendarPlus, ClipboardList, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
 import { CRM_V2_CLIENTS_PATH, crmV2ClientPath, crmV2WalkinPath, hasPermission, isMaskedPhone } from "@jewelos/core";
+import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -13,6 +14,7 @@ import { Client360Timeline } from "./Client360Timeline";
 import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from "./Client360Tabs";
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
+import { ClientBriefCard } from "./ClientBriefCard";
 import { MainDatabaseNote } from "./MainDatabaseNote";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
@@ -58,6 +60,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
       <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]">
         <Identity data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} />
         <main aria-label="Customer workspace" className="min-w-0">
+          <ClientBriefCard data={data} key={code} />
           <Segmented label="Client 360 view" onChange={setTab} options={[
             { value: "overview", label: "Overview" },
             { value: "timeline", label: "Timeline", count: data.journey.total },
@@ -225,7 +228,7 @@ function MiniEvent({ at, branch, outcome, onOpen }: { at: string; branch: string
   return (
     <button className="w-full rounded-lg text-left text-sm hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
       <span className="block font-semibold text-task-text">{formatDate(at)}{branch ? ` · ${branch}` : ""}</span>
-      {outcome ? <span className="block text-task-text-muted">{outcome}</span> : null}
+      {outcome ? <span className="block text-task-text-muted">{visitResultLabel(outcome)}</span> : null}
     </button>
   );
 }
