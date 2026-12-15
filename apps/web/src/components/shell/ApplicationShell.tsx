@@ -15,6 +15,8 @@ import type { SwitcherAction } from "./SectionSwitcher";
 
 // Loaded in the background after startup so opening the menu does not wait.
 const NavigationDrawer = lazyPage("app-navigation", () => import("./NavigationDrawer").then((module) => ({ default: module.NavigationDrawer })));
+// The sidebar that stays open, on the sections that ask for it.
+const DockedNavigation = lazyPage("docked-navigation", () => import("./DockedNavigation").then((module) => ({ default: module.DockedNavigation })));
 
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
 const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
@@ -60,6 +62,7 @@ export function ApplicationShell({
   theme,
   onThemeChange,
   fullBleed = false,
+  docked = false,
 }: {
   /** Counts shown next to navigation items, by page id. */
   badges?: Readonly<Record<string, number>> | undefined;
@@ -84,6 +87,8 @@ export function ApplicationShell({
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   fullBleed?: boolean;
+  /** Keep the sidebar open beside the page from 1024 px up; smaller screens use Open navigation. */
+  docked?: boolean;
 }) {
   useKeyboardOpen();
   const roleLabel = useRoleLabel(profile);
@@ -129,7 +134,12 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      <div>
+      {docked ? (
+        <aside className="surface-dark fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-gold/15 bg-obsidian text-champagne dark:bg-charcoal lg:flex">
+          <Suspense fallback={null}><DockedNavigation badges={badges} currentPage={currentPage} items={nav} logoUrl={logoDarkUrl} onNavigate={navigateFromDrawer} /></Suspense>
+        </aside>
+      ) : null}
+      <div className={cn(docked && "lg:pl-56")}>
         {/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
         <header className={cn(
           "sticky top-0 z-30 flex items-center bg-task-bg/90 md:top-3 px-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl supports-[backdrop-filter]:bg-task-bg/75",
@@ -137,7 +147,7 @@ export function ApplicationShell({
           developerModeActive ? "min-h-[calc(3.5rem_+_env(safe-area-inset-top))] flex-wrap pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))] md:min-h-[3.25rem] md:py-2" : "h-[calc(3.5rem_+_env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-[3.25rem] md:pt-0",
         )}>
           <div className="flex w-full min-w-0 items-center gap-2">
-            <Button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className="-ml-1 size-11 shrink-0 p-0 md:ml-0" onClick={() => onDrawerOpenChange(true)} variant="ghost">
+            <Button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("-ml-1 size-11 shrink-0 p-0 md:ml-0", docked && "lg:hidden")} onClick={() => onDrawerOpenChange(true)} variant="ghost">
               <Menu aria-hidden />
             </Button>
             {/* Phones: the wordmark. It gives way first, so the controls on the right never overlap it. */}

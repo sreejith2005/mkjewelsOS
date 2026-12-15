@@ -316,6 +316,7 @@ function AppShell() {
   // CRM V2 is its own menu entry (owner 2026-12-14) inside the CRM section: same section switch and page,
   // shown to people with CRM V2. The database checks CRM V2 on every read and write; this only shows the entry.
   const crmV2InMenu = effectiveAccess !== null && hasPermission(effectiveAccess, "crm.version_two");
+  const isPhone = useIsMobile();
   const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
@@ -398,6 +399,10 @@ function AppShell() {
                 : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
+  // Create Task on Tasks, and on a phone the round + of CRM V2's Walk-in page, take the corner; Kiara moves up. Three
+  // buttons would cover that page's filters, so voice tasks wait there for the next page (owner design 2026-12-15).
+  const walkinAdd = isPhone && path === CRM_V2_PATH && effectiveAccess !== null && hasPermission(effectiveAccess, "crm.walkin");
+  const pageHasFloatingAction = currentPage === "checklist_tasks" || walkinAdd;
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell
@@ -421,12 +426,13 @@ function AppShell() {
       theme={theme}
       onThemeChange={setTheme}
       fullBleed={FULL_WIDTH_PAGES.has(currentPage)}
+      docked={onCrmV2}
     >
       <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
-    {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={currentPage === "checklist_tasks"} /> : null}
-    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((currentPage === "checklist_tasks" ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
+    {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
+    {canUseGlobalVoice && !walkinAdd ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>

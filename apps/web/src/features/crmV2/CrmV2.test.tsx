@@ -142,7 +142,7 @@ describe("CRM V2 access", () => {
   it("is its own section with its own bar, only for people with CRM V2", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase shifted", "Not bought", "Client database"]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase Shifted", "Not Bought", "Client Database"]);
     expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
     expect(await screen.findByRole("heading", { name: "Walk-in" })).toBeTruthy();
     cleanup();
@@ -166,7 +166,12 @@ describe("CRM V2 walk-in (migration 0556)", () => {
   async function open(text: string, branches: unknown[] = [store]) {
     mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: branches, home_branch_id: "b1" });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    fireEvent.change(await screen.findByLabelText("Mobile number, name or client ID"), { target: { value: text } });
+    // The search is inside the New Walk-in dialog; without walk-in access the same button only finds people.
+    if (branches.length) {
+      fireEvent.click((await screen.findAllByRole("button", { name: "New Walk-in" }))[0]!);
+      fireEvent.click(screen.getByRole("button", { name: "Search by name or client ID" }));
+    } else fireEvent.click((await screen.findAllByRole("button", { name: "Find a client" }))[0]!);
+    fireEvent.change(screen.getByLabelText("Mobile number, name or client ID"), { target: { value: text } });
   }
 
   it("shows at most the people found while typing, each with Add walk-in and Open 360", async () => {
@@ -232,16 +237,20 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     expect((within(card).getByRole("button", { name: "Open 360" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("opens the New walk-in dialer from the Walk-ins tab, only for people who may add walk-ins", async () => {
+  it("opens the New Walk-in dialer from the page, and only a search for people who may not add walk-ins", async () => {
     mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [store] });
-    const { unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    fireEvent.click(await screen.findByRole("button", { name: "New walk-in" }));
-    expect(screen.getByRole("dialog", { name: "New walk-in" })).toBeTruthy();
+    const { rerender, unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "New Walk-in" }))[0]!);
+    expect(within(screen.getByRole("dialog", { name: "Create New Walk-in" })).getByLabelText("Mobile number")).toBeTruthy();
+    // Opening a visit's form closes it.
+    rerender(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "New Walk-in" })).toBeNull();
     unmount();
     mocks.access.permissions = { "crm.view": true, "crm.version_two": true };
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    await screen.findByLabelText("Mobile number, name or client ID");
-    expect(screen.queryByRole("button", { name: "New walk-in" })).toBeNull();
+    expect((await screen.findAllByRole("button", { name: "Find a client" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "New Walk-in" })).toBeNull();
   });
 
   it("opens with the number typed in from a Client 360", async () => {
@@ -267,20 +276,48 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     mocks.queue.mockResolvedValue({ total: 1, rows: [queued], counts: { unassigned: 0 }, can_manage: false });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase shifted", "Not bought", "Add referrals", "Offer gift data", "Client database"]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Walk-in", "Purchase Shifted", "Not Bought", "Add Referrals", "Offer Gift Data", "Client Database"]);
     const views = await screen.findByLabelText("Walk-in views");
     expect(views.textContent).toContain("Walk-ins");
-    expect(views.textContent).toContain("CRM on duty");
-    expect(views.textContent).toContain("Form setup");
-    const queue = await screen.findByRole("region", { name: "Today's walk-ins" });
+    expect(views.textContent).toContain("CRM on Duty");
+    expect(views.textContent).toContain("Form Setup");
+    const queue = await screen.findByRole("region", { name: "Today's Walk-ins" });
     fireEvent.click(await within(queue).findByRole("button", { name: "Continue" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2/walk-in/22222222-2222-4222-8222-222222222222");
+  });
+
+  it("counts Mine, All I can see and Waiting, and each card shows exactly what it counts", async () => {
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
+    const totals: Record<string, number> = { "mine pending": 2, "all pending": 5, "mine completed": 3, "all completed": 9 };
+    mocks.queue.mockImplementation(({ scope, status }: { scope: string; status: string }) => Promise.resolve({ total: totals[`${scope} ${status}`], rows: [], counts: { pending: 0, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false }));
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    const panel = await screen.findByRole("region", { name: "Today's Walk-ins" });
+    const card = (name: RegExp) => within(panel).getByRole("button", { name });
+    await waitFor(() => expect(card(/^Mine/).textContent).toBe("Mine2"));
+    expect([card(/^All I Can See/).textContent, card(/^Waiting/).textContent]).toEqual(["All I Can See5", "Waiting2"]);
+    expect(within(panel).getByText("No Walk-ins Found")).toBeTruthy();
+    fireEvent.change(within(panel).getByLabelText("Status"), { target: { value: "completed" } });
+    await waitFor(() => expect(card(/^Mine/).textContent).toBe("Mine3"));
+    expect([card(/^All I Can See/).textContent, card(/^Waiting/).textContent]).toEqual(["All I Can See9", "Waiting2"]);
+    fireEvent.click(card(/^All I Can See/));
+    await waitFor(() => expect(card(/^Waiting/).textContent).toBe("Waiting5"));
+    expect(mocks.queue).toHaveBeenCalledWith(expect.objectContaining({ scope: "all", status: "completed" }), 0);
+    fireEvent.click(card(/^Waiting/));
+    expect((within(panel).getByLabelText("Status") as HTMLSelectElement).value).toBe("pending");
+  });
+
+  it("shows the list when only the counts fail", async () => {
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
+    mocks.queue.mockResolvedValueOnce({ total: 1, rows: [queued], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false }).mockRejectedValue(new Error("Down"));
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Mine/ }).textContent).toBe("Mine–");
   });
 
   it("hides Form setup from people who cannot choose the form", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const views = await screen.findByLabelText("Walk-in views");
-    expect(views.textContent).not.toContain("Form setup");
+    expect(views.textContent).not.toContain("Form Setup");
   });
 
   it("adds a Purchase shifted walk-in linked to the earlier visit, at its store", async () => {
@@ -301,7 +338,7 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/purchase-shifted" search="" />);
     fireEvent.click(await screen.findByRole("button", { name: /Bandra · 2/ }));
     expect(navigate).toHaveBeenCalledWith(`/crm/v2/purchase-shifted/${BANDRA}`);
-    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Purchase shifted" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Purchase Shifted" }).getAttribute("aria-current")).toBe("page");
   });
 });
 

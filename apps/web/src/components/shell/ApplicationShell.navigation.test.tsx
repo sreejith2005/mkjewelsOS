@@ -33,13 +33,14 @@ const nav: readonly ShellNavItem[] = [
 
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
-function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, currentPage = "checklist_tasks", path = "/tasks", items = nav }: {
+function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, currentPage = "checklist_tasks", path = "/tasks", items = nav, docked = false }: {
   navigate: (path: string) => void;
   onLogout?: () => Promise<void>;
   onQuickCreateTask?: () => void;
   currentPage?: PageId;
   path?: string;
   items?: readonly ShellNavItem[];
+  docked?: boolean;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (
@@ -48,12 +49,26 @@ function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, 
       logoDarkUrl="/logo-dark.svg" logoLightUrl="/logo-light.svg" nav={items}
       navigate={navigate} onDrawerOpenChange={setDrawerOpen} onLogout={onLogout} onQuickCreateTask={onQuickCreateTask}
       path={path} profile={profile}
-      theme="dark" onThemeChange={vi.fn()}
+      theme="dark" onThemeChange={vi.fn()} docked={docked}
     >
       Section content
     </ApplicationShell>
   );
 }
+
+describe("sidebar that stays open", () => {
+  it("lists the same sections only where a page asks for it", async () => {
+    const navigate = vi.fn();
+    const { rerender } = render(<ShellHarness docked navigate={navigate} />);
+    const sections = await screen.findByRole("navigation", { name: "Sections" });
+    expect([...sections.querySelectorAll("button")].map((item) => item.textContent).sort()).toEqual(nav.map((item) => item.label).sort());
+    expect(sections.querySelector("[aria-current=page]")?.textContent).toBe("Tasks");
+    await userEvent.setup().click([...sections.querySelectorAll("button")].find((item) => item.textContent === "Users")!);
+    expect(navigate).toHaveBeenCalledWith("/users");
+    rerender(<ShellHarness navigate={navigate} />);
+    expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+  });
+});
 
 describe("account menu", () => {
   it("opens the account menu, dismisses with Escape, and signs out", async () => {
