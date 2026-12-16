@@ -486,8 +486,10 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
         { action: info.proposal === "family" ? "family" : "approve", label: `Approve: ${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}`, means: info.proposal === "family" ? decisionMeans("family") : `Recorded as "${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}"; the case closes.`, primary: true },
         { action: "reject", label: "Reject", means: "Moves to \"Rejected, decide yourself\".", primary: false },
       ];
-  // With a suggestion, the other answers stay one press away.
-  const others = manual ? [] : decisions.filter((decision) => decision !== info.proposal);
+  // With a suggestion, the other answers sit in the same bar, one press away.
+  if (!manual) for (const decision of decisions.filter((value) => value !== info.proposal)) {
+    choices.push({ action: decision, label: CUSTOMER_REVIEW_DECISION_LABELS[decision], means: decisionMeans(decision), primary: false });
+  }
   if (manual && item.ai && item.ai.suggestion !== "unsure") choices.push({ action: "accept_ai", label: `Accept AI: ${CUSTOMER_REVIEW_DECISION_LABELS[item.ai.suggestion]}`, means: "Records the AI's suggestion as the decision.", primary: false });
   const columnShown = showQueue;
 
@@ -529,7 +531,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
             <span className="hidden flex-1 md:block" />
             <div className="flex flex-wrap items-start gap-2 md:gap-3">
               {choices.map((choice) => (
-                <div className="min-w-0 flex-1 md:w-48 md:flex-none" key={choice.action}>
+                <div className={cn("min-w-0 flex-1 md:flex-none", choices.length > 3 ? "md:w-40" : "md:w-48")} key={choice.action}>
                   <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onAct(item.id, choice.action)} variant={choice.primary ? "primary" : "secondary"}>{choice.label}</Button>
                   <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
                 </div>
@@ -539,14 +541,6 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
               </Button>
             </div>
           </section>
-          {others.length ? (
-            <p className="flex flex-wrap items-center gap-1.5 border-b border-task-border py-2 text-xs text-task-text-muted">
-              Or decide yourself:
-              {others.map((decision) => (
-                <Button className="min-h-8 px-2 text-xs" disabled={busy} key={decision} onClick={() => onAct(item.id, decision)} variant="secondary">{CUSTOMER_REVIEW_DECISION_LABELS[decision]}</Button>
-              ))}
-            </p>
-          ) : null}
           {familyPanel ? <div className="mt-3">{familyPanel}</div> : null}
 
           <section aria-label="Evidence" className="flex items-start gap-3 border-b border-task-border py-3">
