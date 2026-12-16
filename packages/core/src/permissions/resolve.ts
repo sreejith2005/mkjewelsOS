@@ -3,6 +3,7 @@ import { ALL_MENU_ITEMS, USER_ROLES, canAccessPage, isImplementedPage, type Menu
 import type { SectionControls } from "../settings/sectionAvailability.ts";
 import {
   DASHBOARD_AUTHORITIES,
+  EXPLICIT_GRANT_ONLY,
   PAGE_VIEW_PERMISSION,
   PERMISSION_CATALOG,
   SECTION_PARENT,
@@ -52,12 +53,9 @@ export function effectiveRoleFor(subject: Pick<AccessSubject, "role" | "dashboar
   return subject.dashboardAuthority ?? subject.role;
 }
 
-/** Granted only by an explicit user override, never by role (Super Admin included): 0181, 0517. */
-const EXPLICIT_GRANT_ONLY: ReadonlySet<string> = new Set(["availability.apply_leave_exception", "tasks.quick_delegation"]);
-
 /**
  * Mirrors `permission_effective_for()` as evolved through migrations 0156, 0171,
- * 0181, 0199, 0385 and 0517. The database is the
+ * 0181, 0199, 0385, 0517 and 0572: the person, then the designation, the department and the role. The database is the
  * authority; this copy exists for live previews and must stay in parity.
  */
 export function explainPermission(subject: AccessSubject, key: PermissionKey): PermissionExplanation {
@@ -83,7 +81,7 @@ export function explainPermission(subject: AccessSubject, key: PermissionKey): P
   const user = subject.userOverrides?.[key] ?? null;
   const scopeDefault = !user && !department && !designation && !roleDefault && subject.scopeEnforced === true
     && (definition.scopeAuthorities ?? []).some((authority) => subject.scopeAuthorities?.includes(authority) ?? false);
-  const effective = user ? user === "grant" : department ? department === "grant" : designation ? designation === "grant" : roleDefault || scopeDefault;
+  const effective = user ? user === "grant" : designation ? designation === "grant" : department ? department === "grant" : roleDefault || scopeDefault;
   return {
     key,
     effectiveRole,
@@ -93,7 +91,7 @@ export function explainPermission(subject: AccessSubject, key: PermissionKey): P
     designation,
     user,
     effective,
-    decidedBy: user ? "user" : department ? "department" : designation ? "designation" : scopeDefault ? "scope" : "role",
+    decidedBy: user ? "user" : designation ? "designation" : department ? "department" : scopeDefault ? "scope" : "role",
   };
 }
 

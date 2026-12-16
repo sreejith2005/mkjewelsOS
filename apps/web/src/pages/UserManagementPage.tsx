@@ -34,7 +34,7 @@ import { refreshSessionForSensitiveAction } from "@/lib/edgeSession";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
 import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
-import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase } from "@/lib/format";
+import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase, roleTitle } from "@/lib/format";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
 
 /** A System role choice: a stored role, or Director (the Admin role limited to chosen franchises and stores). */
@@ -43,7 +43,9 @@ function toRoleChoice(value: string): RoleChoice | null {
   if (value === DIRECTOR_CHOICE) return DIRECTOR_CHOICE;
   return (USER_ROLES as readonly string[]).includes(value) ? (value as UserRole) : null;
 }
-const roleChoiceLabel = (role: RoleChoice) => (role === DIRECTOR_CHOICE ? "Director" : titleCase(role));
+const roleChoiceLabel = (role: RoleChoice) => (role === DIRECTOR_CHOICE ? "Director" : roleTitle(role));
+/** The roles a person can be given. CRM is not one since 0572: Staff of the CRM department have its access by themselves. */
+const GIVEN_ROLES: readonly UserRole[] = USER_ROLES.filter((role) => role !== "crm");
 /** Role choices in hierarchy order, with Director right after Admin when offered. */
 function roleChoices(roles: readonly UserRole[], director: boolean): RoleChoice[] {
   return roles.flatMap((role): RoleChoice[] => (director && role === "admin" ? [role, DIRECTOR_CHOICE] : [role]));
@@ -127,6 +129,7 @@ export function EditUser({
   const canSetUpDirectors = hasPermission(access, "users.manage") && data.scope?.companyScope === true;
   const wasDirector = directorScope !== null;
   const [scopeDraft, setScopeDraft] = useState<DirectorScope>(directorScope ?? EMPTY_DIRECTOR_SCOPE);
+  const oldCrmRole = user.user_role === "crm" && !data.departments.some((item) => item.id === user.department_id && (item.is_crm ?? /crm/i.test(item.name)));
   const initialRole: RoleChoice = wasDirector ? DIRECTOR_CHOICE : user.user_role;
   const [editorTab, setEditorTab] = useState<"details" | "access">("details");
   const canDelete = hasPermission(access, "users.delete");
@@ -155,7 +158,8 @@ export function EditUser({
   const isDirector = draft.user_role === DIRECTOR_CHOICE;
   // Super Admin changes any role; an Admin may only turn a Director into an Admin. Others see the current role.
   const roleOptions: RoleChoice[] = superAdmin
-    ? roleChoices(USER_ROLES, canSetUpDirectors || wasDirector)
+    // Someone with the stored role crm keeps it on a save; it reads Staff. Outside the CRM department it is an old choice that can be set to Staff.
+    ? roleChoices(user.user_role === "crm" ? USER_ROLES.filter((role) => role !== "staff" || oldCrmRole) : GIVEN_ROLES, canSetUpDirectors || wasDirector)
     : wasDirector && canSetUpDirectors ? ["admin", DIRECTOR_CHOICE] : [initialRole];
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -482,7 +486,7 @@ export function EditUser({
             >
               {roleOptions.map((role) => (
                   <option key={role} value={role}>
-                    {roleChoiceLabel(role)}
+                    {role === "crm" && oldCrmRole ? "CRM (old role)" : roleChoiceLabel(role)}
                   </option>
                 ))}
             </select>
@@ -948,8 +952,8 @@ export function AddUserForm({
             >
               {roleChoices(
                 role === "super_admin"
-                  ? USER_ROLES
-                  : USER_ROLES.filter((item) => item !== "super_admin" && (companyUserManagement || item !== "admin")),
+                  ? GIVEN_ROLES
+                  : GIVEN_ROLES.filter((item) => item !== "super_admin" && (companyUserManagement || item !== "admin")),
                 companyUserManagement,
               ).map((item) => (
                 <option key={item} value={item}>
@@ -1010,7 +1014,7 @@ function Organization({ profiles }: { profiles: UserProfile[] }) {
                 {user.employee_name}
               </p>
               <p className="text-xs text-soft-grey">
-                {titleCase(user.user_role)}
+                {roleTitle(user.user_role)}
               </p>
             </div>
             <Status value={user.account_status} />
@@ -1181,7 +1185,7 @@ export function UserManagementPage() {
                 ) : null}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded bg-gold/10 px-2 py-1 text-xs text-gold-secondary">{titleCase(user.user_role)}</span>
+                <span className="rounded bg-gold/10 px-2 py-1 text-xs text-gold-secondary">{roleTitle(user.user_role)}</span>
                 <Status value={user.account_status} />
               </div>
               <dl className="mt-3 grid gap-1.5 border-t border-gold/10 pt-3 text-sm">
@@ -1251,7 +1255,7 @@ export function UserManagementPage() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded bg-gold/10 px-2 py-1 text-xs text-gold-secondary">
-                      {titleCase(user.user_role)}
+                      {roleTitle(user.user_role)}
                     </span>
                   </td>
                   <td className="px-4 py-3">

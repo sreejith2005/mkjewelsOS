@@ -1,14 +1,9 @@
 import { isImplementedPage, type UserRole } from "../roleMenu";
-import { DEPARTMENT_ACTION_PERMISSIONS, PERMISSION_CATALOG, type PermissionKey, type PermissionDefinition } from "./catalog";
+import { PERMISSION_CATALOG, isDepartmentConfigurablePermission, type PermissionKey, type PermissionDefinition } from "./catalog";
 import type { PermissionEffect, PermissionOverrides } from "./resolve";
 
 export const SECTION_PERMISSIONS = PERMISSION_CATALOG.filter(item => item.kind === "module" && item.pageId !== null && isImplementedPage(item.pageId));
-export const DEPARTMENT_PERMISSIONS = PERMISSION_CATALOG.filter(item => SECTION_PERMISSIONS.some(section => section.key === item.key) || DEPARTMENT_ACTION_PERMISSIONS.includes(item.key));
-export const ASSIGNMENT_ACCESS_OPTIONS = [
-  { value: "inherit", label: "Inherit" },
-  { value: "grant", label: "Allow" },
-  { value: "deny", label: "Deny" },
-] as const;
+export const DEPARTMENT_PERMISSIONS = PERMISSION_CATALOG.filter(item => item.kind === "module" ? SECTION_PERMISSIONS.some(section => section.key === item.key) : isDepartmentConfigurablePermission(item.key));
 export const SECTION_ACCESS_OPTIONS = [
   { value: "inherit", label: "Inherit" },
   { value: "grant", label: "Enable" },
@@ -24,8 +19,8 @@ export type SectionAccessRow = Readonly<{
 export function previewSectionAccess(row: SectionAccessRow, pending: PermissionEffect | null | undefined, effectiveRole: UserRole): Readonly<{ effective: boolean; source: string }> {
   if (effectiveRole === "super_admin") return { effective: true, source: "Super Admin" };
   const individual = pending === undefined ? row.user : pending;
-  const effect = individual ?? row.department ?? row.designation;
-  return { effective: effect ? effect === "grant" : row.roleDefault, source: individual ? "Individual" : row.department ? "Department" : row.designation ? "Designation" : "Role" };
+  const effect = individual ?? row.designation ?? row.department;
+  return { effective: effect ? effect === "grant" : row.roleDefault, source: individual ? "Individual" : row.designation ? "Designation" : row.department ? "Department" : "Role" };
 }
 
 export function sectionOverrideChanges(saved: PermissionOverrides, draft: SectionAccessDraft, permissions: readonly (PermissionDefinition & { key: PermissionKey })[] = SECTION_PERMISSIONS): SectionAccessDraft {
@@ -44,8 +39,8 @@ export function sectionShortLabel(item: Readonly<{ label: string; category: stri
 
 /**
  * One cell of the Users section-access matrix: the saved or pending individual
- * choice over the inherited state the server reports (department, then
- * designation, then role default). Super Admin always has every section.
+ * choice over the inherited state the server reports (designation, then
+ * department, then role default). Super Admin always has every section.
  */
 export function sectionMatrixCell(inherited: boolean, choice: PermissionEffect | null, effectiveRole: UserRole): Readonly<{ effective: boolean; inherited: boolean; choice: SectionAccessChoice }> {
   if (effectiveRole === "super_admin") return { effective: true, inherited: true, choice: choice ?? "inherit" };

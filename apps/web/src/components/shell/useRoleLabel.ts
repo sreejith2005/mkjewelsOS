@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadMyOrgScope } from "@jewelos/data/users/franchise";
-import { titleCase } from "@/lib/format";
+import { roleTitle } from "@/lib/format";
 import type { UserProfile } from "@/types";
 
 /**
@@ -9,7 +9,7 @@ import type { UserProfile } from "@/types";
  * once to name them "Director". Display only: the database decides access.
  */
 export function useRoleLabel(profile: Pick<UserProfile, "id" | "user_role">): string {
-  const base = titleCase(profile.user_role);
+  const base = roleTitle(profile.user_role);
   const [director, setDirector] = useState(false);
   useEffect(() => {
     setDirector(false);

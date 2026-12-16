@@ -6,7 +6,7 @@ import {
 import { Button } from "@/components/ui";
 import type { DynamicOptions } from "./FormRenderer";
 
-const ROLE_LABELS: Record<(typeof FORM_USER_FILTER_ROLES)[number], string> = { super_admin: "Super Admin", admin: "Admin", manager: "Manager", hr: "HR", crm: "CRM", staff: "Staff" };
+const ROLE_LABELS: Record<(typeof FORM_USER_FILTER_ROLES)[number], string> = { super_admin: "Super Admin", admin: "Admin", manager: "Manager", hr: "HR", crm: "CRM department", staff: "Staff" };
 const MULTI: ReadonlySet<FormUserFilterOperator> = new Set(["in", "not_in"]);
 const NO_VALUE: ReadonlySet<FormUserFilterOperator> = new Set(["is_empty", "is_not_empty"]);
 

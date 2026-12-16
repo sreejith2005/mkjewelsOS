@@ -1,3 +1,4 @@
+import { roleGroupTitle } from "@/lib/format";
 import { returnFromFmsWork } from "@/features/tasks/fms/boardReturn";
 import { FmsStartingForm } from "@/features/forms/FmsStartingForm";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -119,7 +120,7 @@ const LIFECYCLE_BADGE: Readonly<Record<string, { label: string; tone: string }>>
   draft: { label: "Draft", tone: "bg-gold/15 text-gold-secondary" },
   archived: { label: "Archived", tone: "bg-task-muted text-task-text-muted" },
 };
-const roleList = (item: FormBundle) => Array.isArray((item.permissions as { roles?: unknown })?.roles) ? ((item.permissions as { roles: string[] }).roles.map((role) => role.replaceAll("_", " ")).join(", ") || "none") : "none";
+const roleList = (item: FormBundle) => Array.isArray((item.permissions as { roles?: unknown })?.roles) ? ((item.permissions as { roles: string[] }).roles.map(roleGroupTitle).join(", ") || "none") : "none";
 
 type LibraryActions = Readonly<{ author: boolean; built: ReadonlyMap<string, FmsBuiltForm> | null; onVisibilitySaved: () => Promise<void>; onVisibilityError: (message: string) => void; onFill: (item: FormBundle) => void; onEdit: (item: FormBundle) => void; onPublish: (id: string) => void; onPublishAsNew: (id: string) => void; onEditPublished: (id: string) => void; onCreateVersion: (id: string) => void; onArchive: (id: string) => void; onDelete: (item: FormBundle) => void }>;
 type LibraryListProps = LibraryActions & { families: FormBundle[][]; /** FMS forms: the tile opens the live version, whose Save changes reaches every step using it. */ editLive?: boolean; place?: (familyId: string) => FmsFormPlace; emptyText: string; selectedId: string | null; onSelect: (familyId: string | null) => void; inlineDetails: boolean };

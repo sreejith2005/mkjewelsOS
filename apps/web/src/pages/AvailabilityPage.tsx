@@ -7,7 +7,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button, Modal, Notice } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { normalizeAvailabilityRange } from "@/features/availability/dateRange";
-import { initials, titleCase } from "@/lib/format";
+import { initials, roleTitle } from "@/lib/format";
 import { loadAvailabilityForDate, loadAvailabilityUsers, recordAvailabilityRange, type AvailabilityEntry, type TaskUser } from "@/features/tasks/api";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { LeaveApplications } from "@/features/availability/LeaveApplications";
@@ -147,7 +147,7 @@ export function AvailabilityPage() {
         <tbody>{visibleUsers.map((user) => {
           const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const saving = savingId === user.id; const coverageNames = coverageOf(user);
           return <tr className={status === "absent" ? "bg-danger/5" : "hover:bg-gold/5"} key={user.id}>
-            <td className="border-b border-task-border px-3 py-2"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-semibold text-on-gold">{initials(user.employee_name)}</span><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {titleCase(user.user_role)}</p></div></div></td>
+            <td className="border-b border-task-border px-3 py-2"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-semibold text-on-gold">{initials(user.employee_name)}</span><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {roleTitle(user.user_role)}</p></div></div></td>
             <td className="border-b border-task-border px-3 py-2 text-task-text">{departmentNames.get(user.department_id) ?? "Unassigned department"}</td>
             <td className="max-w-[18rem] border-b border-task-border px-3 py-2 text-xs">{coverageNames.length ? <span className="line-clamp-2 text-task-text-muted" title={coverageNames.join(" → ")}>{coverageNames.join(" → ")}</span> : <span className="text-warning">No coverage chain configured</span>}</td>
             <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${statusTone(status)}`}>{statusLabels[status]}</span>{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>

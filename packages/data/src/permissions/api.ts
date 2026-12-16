@@ -30,16 +30,19 @@ export type PermissionAdminUser = Readonly<{
   employeeCode: string;
   role: UserRole;
   designationId: string | null;
+  departmentId: string | null;
   accountStatus: string;
   dashboardAuthority: DashboardAuthority | null;
   overrideCount: number;
 }>;
 
-export type PermissionDepartment = Readonly<{ id: string; name: string; branchName: string | null }>;
+export type PermissionDepartment = Readonly<{ id: string; name: string; branchName: string | null; /** A CRM team department: all of them share one set of permissions (0572). */ isCrm: boolean }>;
 
 export type Designation = Readonly<{ id: string; label: string }>;
 
 export type PermissionAdminContext = Readonly<{
+  /** Migration 0572: the CRM role follows the department, and a department can set every action. */
+  crmByDepartment: boolean;
   departments: readonly PermissionDepartment[];
   departmentOverrides: Readonly<Record<string, PermissionOverrides>>;
   roles: readonly UserRole[];
@@ -102,7 +105,7 @@ export async function fetchPermissionAdminContext(): Promise<PermissionAdminCont
   }
   const departments = asArray(value.departments).map(asRecord).flatMap((row): PermissionDepartment[] => {
     const id = asString(row.id); const name = asString(row.name);
-    return id && name ? [{ id, name, branchName: asString(row.branch_name) }] : [];
+    return id && name ? [{ id, name, branchName: asString(row.branch_name), isCrm: row.is_crm === true }] : [];
   });
   const users = asArray(value.users).map(asRecord).flatMap((row): PermissionAdminUser[] => {
     const id = asString(row.id);
@@ -114,12 +117,14 @@ export async function fetchPermissionAdminContext(): Promise<PermissionAdminCont
       employeeCode: asString(row.employee_code) ?? "",
       role: row.user_role,
       designationId: asString(row.designation_id),
+      departmentId: asString(row.department_id),
       accountStatus: asString(row.account_status) ?? "",
       dashboardAuthority: isAuthority(row.dashboard_authority) ? row.dashboard_authority : null,
       overrideCount: typeof row.override_count === "number" ? row.override_count : 0,
     }];
   });
-  return { departments, departmentOverrides, roles: roles.length ? roles : USER_ROLES, rolePermissions, designations, designationOverrides, users };
+  const crmByDepartment = roles.length > 0 && !roles.includes("crm");
+  return { crmByDepartment, departments, departmentOverrides, roles: roles.length ? roles : USER_ROLES, rolePermissions, designations, designationOverrides, users };
 }
 
 function parseBreakdown(data: unknown): UserAccessBreakdown {

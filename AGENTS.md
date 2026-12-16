@@ -383,6 +383,15 @@ changes all of them. Inventory consumers across `apps/web`, `packages/core`,
   `packages/core/src/permissions` mirrors it for previews, kept in parity by
   `catalog.migration.test.ts`. Use `has_permission('<key>')` in SQL and
   `hasPermission(access, "<key>")` in clients instead of role lists.
+- What wins (migration 0572, owner decision 2026-12-16): the person's own setting,
+  then the designation, the department, the role. A department can set every
+  section and action except the two given only person by person.
+- The role `crm` is not chosen by anyone: Staff of a CRM department
+  (`departments.is_crm`) get it by trigger and lose it on leaving, so code and
+  stored rules that name the role `crm` mean the CRM department. All CRM
+  departments of a tenant share one set of permissions. Show it as "Staff"
+  (`roleTitle`) or "CRM department" (`roleGroupTitle`). `crm.view` and the other
+  CRM permissions are about the CRM section, not the team.
 - Dashboard authority comes from `current_profile()` / `current_role_level()`;
   resolve actors through `current_profile()`, never an inline
   `user_profiles where auth_user_id = auth.uid()` lookup.

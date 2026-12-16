@@ -22,8 +22,9 @@ import { QuickDelegationAccess } from "@/features/analytics/performance/QuickDel
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Button, Notice } from "@/components/ui";
 import { ErrorPanel, LoadingPanels, PageHeading, PageSurface, Panel } from "@/features/analytics/components";
-import { titleCase } from "@/lib/format";
+import { roleTitle, titleCase } from "@/lib/format";
 import { useSyncedDraft } from "@/lib/useSyncedDraft";
+import { EffectSelect, OverrideGroups, permissionCategoryTitle } from "./OverrideGroups";
 import {
   fetchPermissionAdminContext,
   fetchUserAccessBreakdown,
@@ -57,14 +58,6 @@ function Allowed({ value }: { value: boolean }) {
   return <span className={value ? "text-xs font-semibold text-success" : "text-xs font-semibold text-task-overdue"}>{value ? "Allowed" : "Denied"}</span>;
 }
 
-function EffectSelect({ label, value, onChange, disabled }: { label: string; value: PermissionEffect | null; onChange: (value: PermissionEffect | null) => void; disabled?: boolean }) {
-  return <select aria-label={label} className="task-field w-auto min-w-28 py-1 text-xs" disabled={disabled} onChange={(event) => onChange(event.target.value === "grant" || event.target.value === "deny" ? event.target.value : null)} value={value ?? "inherit"}>
-    <option value="inherit">Inherit</option>
-    <option value="grant">Grant</option>
-    <option value="deny">Deny</option>
-  </select>;
-}
-
 function FeedbackNotice({ feedback }: { feedback: Feedback }) {
   return feedback ? <div className="mb-4"><Notice tone={feedback.tone}>{feedback.text}</Notice></div> : null;
 }
@@ -89,19 +82,19 @@ function RolePermissionsTab({ context, onSaved }: { context: PermissionAdminCont
       await saveRolePermissions(role, Object.fromEntries(changes) as RolePermissionChanges);
       setDraft({});
       await onSaved();
-      setFeedback({ tone: "success", text: `${titleCase(role)} permissions saved. Affected users update on their next request.` });
+      setFeedback({ tone: "success", text: `${roleTitle(role)} permissions saved. Affected users update on their next request.` });
     } catch (cause) { setFeedback({ tone: "danger", text: errorText(cause) }); } finally { setSaving(false); }
   };
   return <div className="flex flex-col gap-4">
-    <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Role">{context.roles.map((item) => <Pill active={item === role} key={item} onClick={() => setRole(item)}>{titleCase(item)}</Pill>)}</div>
+    <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Role">{context.roles.map((item) => <Pill active={item === role} key={item} onClick={() => setRole(item)}>{roleTitle(item)}</Pill>)}</div>
     <FeedbackNotice feedback={feedback} />
-    <p className="text-sm text-task-text-muted">{role === "super_admin" ? "Super Admin has every implemented capability. Configured denies do not reduce this authority." : <>These are the defaults for everyone whose effective role is <strong>{titleCase(role)}</strong> (their role, or their dashboard authority when one is set). Department, designation and user overrides still apply on top.</>}</p>
-    {GROUPS.map((group) => <Panel key={group.category} title={group.category}><ul className="-mx-4 -my-3 divide-y divide-task-border">{group.items.map((item) => <li className="flex items-start justify-between gap-3 px-4 py-3" key={item.key}>
+    <p className="text-sm text-task-text-muted">{role === "super_admin" ? "Super Admin has every implemented capability. Configured denies do not reduce this authority." : <>These are the defaults for everyone whose effective role is <strong>{roleTitle(role)}</strong> (their role, or their dashboard authority when one is set). Department, designation and user overrides still apply on top.</>}</p>
+    {GROUPS.map((group) => <Panel key={group.category} title={permissionCategoryTitle(group.category)}><ul className="-mx-4 -my-3 divide-y divide-task-border">{group.items.map((item) => <li className="flex items-start justify-between gap-3 px-4 py-3" key={item.key}>
       <div className="min-w-0"><p className="text-sm font-medium">{item.label}</p><p className="text-xs text-task-text-muted">{item.description}</p></div>
       {isConfigurablePermission(item.key) && role !== "super_admin" ? <div className="flex shrink-0 items-center gap-2">
         <span className="text-[11px] text-task-text-muted">{isCustomised(item.key) ? "Customised" : "Default"}</span>
         {isCustomised(item.key) ? <button aria-label={`Reset ${item.label} to default`} className="rounded p-1 text-task-text-muted hover:bg-task-muted" onClick={() => setDraft((current) => ({ ...current, [item.key]: null }))} type="button"><RotateCcw className="size-3.5" /></button> : null}
-        <input aria-label={`${item.label} for ${titleCase(role)}`} checked={valueFor(item.key)} className="size-4 accent-gold" onChange={(event) => setDraft((current) => ({ ...current, [item.key]: event.target.checked }))} type="checkbox" />
+        <input aria-label={`${item.label} for ${roleTitle(role)}`} checked={valueFor(item.key)} className="size-4 accent-gold" onChange={(event) => setDraft((current) => ({ ...current, [item.key]: event.target.checked }))} type="checkbox" />
       </div> : <span className="flex shrink-0 items-center gap-1.5 text-xs text-task-text-muted"><Lock className="size-3.5" />{role === "super_admin" ? "Super Admin authority" : lockedReason(item)} · <Allowed value={explainPermission({ role, dashboardAuthority: null }, item.key).effective} /></span>}
     </li>)}</ul></Panel>)}
     <div className="flex justify-end"><Button disabled={saving || changes.length === 0} onClick={() => void save()}><Save />{saving ? "Saving…" : `Save ${changes.length || ""} change${changes.length === 1 ? "" : "s"}`}</Button></div>
@@ -130,14 +123,8 @@ function DesignationPermissionsTab({ context, onSaved }: { context: PermissionAd
   return <div className="flex flex-col gap-4">
     <label className="max-w-md"><span className="mb-1 block text-xs font-medium text-task-text-muted">Designation</span><select className="task-field" onChange={(event) => setDesignationId(event.target.value)} value={designationId}>{context.designations.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
     <FeedbackNotice feedback={feedback} />
-    <p className="text-sm text-task-text-muted">Grant or deny a permission for everyone with this designation, whatever their role. A user override still wins.</p>
-    {GROUPS.map((group) => {
-      const items = group.items.filter((item) => isConfigurablePermission(item.key));
-      return items.length ? <Panel key={group.category} title={group.category}><ul className="-mx-4 -my-3 divide-y divide-task-border">{items.map((item) => <li className="flex items-center justify-between gap-3 px-4 py-3" key={item.key}>
-        <div className="min-w-0"><p className="text-sm font-medium">{item.label}</p><p className="text-xs text-task-text-muted">{item.description}</p></div>
-        <EffectSelect label={`${item.label} override`} onChange={(value) => setDraft((current) => ({ ...current, [item.key]: value }))} value={valueFor(item.key)} />
-      </li>)}</ul></Panel> : null;
-    })}
+    <OverrideGroups inheritLabel={() => context.crmByDepartment ? "Follow department" : "Inherit"} items={CATALOG.filter((item) => isConfigurablePermission(item.key))} labelFor={(item) => `${item.label} override`}
+      onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))} valueFor={valueFor} />
     <div className="flex justify-end"><Button disabled={saving || changes.length === 0} onClick={() => void save()}><Save />{saving ? "Saving…" : "Save designation"}</Button></div>
   </div>;
 }
@@ -223,19 +210,19 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
       <label className="relative mb-3 block"><Search className="absolute left-3 top-2.5 size-4 text-task-text-muted" /><input aria-label="Search users" className="task-field pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="Name or employee code" value={query} /></label>
       {users.length > shownUsers.length ? <p className="mb-2 text-xs text-task-text-muted">Showing {shownUsers.length} of {users.length}. Search by name or employee code to find others.</p> : null}
       <ul className="-mx-4 -mb-3 divide-y divide-task-border">{shownUsers.map((user) => <li key={user.id}><button aria-current={user.id === selectedId} className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-task-muted ${user.id === selectedId ? "bg-task-accent-soft" : ""}`} onClick={() => void select(user.id)} type="button">
-        <span className="min-w-0"><span className="block truncate text-sm font-medium">{user.employeeName}</span><span className="block truncate text-xs text-task-text-muted">{titleCase(user.role)}{user.dashboardAuthority ? ` · ${titleCase(user.dashboardAuthority)} authority` : ""}{user.employeeCode ? ` · ${user.employeeCode}` : ""}</span></span>
+        <span className="min-w-0"><span className="block truncate text-sm font-medium">{user.employeeName}</span><span className="block truncate text-xs text-task-text-muted">{roleTitle(user.role)}{user.dashboardAuthority ? ` · ${titleCase(user.dashboardAuthority)} authority` : ""}{user.employeeCode ? ` · ${user.employeeCode}` : ""}</span></span>
         {user.overrideCount ? <span className="shrink-0 rounded-full bg-task-muted px-2 py-0.5 text-[11px] text-task-text-muted">{user.overrideCount}</span> : null}
       </button></li>)}</ul>
     </Panel>
     <div className="min-w-0 scroll-mt-32" ref={detailsRef}>
       <FeedbackNotice feedback={feedback} />
       {loading ? <LoadingPanels count={2} /> : !breakdown || !subject ? <Notice>Select a user to see and change their access.</Notice> : <div className="flex flex-col gap-4">
-        <Panel title={breakdown.employeeName} description={`Role: ${titleCase(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${titleCase(authority ?? breakdown.baseRole)}`}>
+        <Panel title={breakdown.employeeName} description={`Role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(authority ?? breakdown.baseRole)}`}>
           {isSelf ? <div className="mb-3"><Notice>You cannot change your own access. Ask another Super Admin.</Notice></div> : null}
           <fieldset disabled={isSelf}><legend className="mb-2 text-xs font-medium text-task-text-muted">Dashboard authority</legend><div className="flex flex-wrap gap-2">
             {[null, ...DASHBOARD_AUTHORITIES].map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-task-accent-soft" : "border-task-border"}`} key={level ?? "inherit"}>
               <input checked={authority === level} className="accent-gold" name="dashboard-authority" onChange={() => setAuthority(level)} type="radio" />
-              {level ? titleCase(level) : `Inherit (${titleCase(breakdown.baseRole)})`}
+              {level ? titleCase(level) : `Inherit (${roleTitle(breakdown.baseRole)})`}
             </label>)}
           </div></fieldset>
         </Panel>
