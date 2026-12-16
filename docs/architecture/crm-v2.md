@@ -223,3 +223,17 @@ main menu, not a page of CRM's bar.
   `crm_follow_up_task_failed`. Main-database follow-ups get no task.
 - **Shifted clients on Home** (`HomeShiftedClients`): `crm_purchase_shifted` for the person's own store, 60 days back,
   without those who came or are in the queue. Shown to everyone with CRM V2 at that store; nobody is assigned.
+- **Marketing analytics and CRM performance (migration 0565, owner 2026-12-16).** `crm_v2_analytics`,
+  `crm_v2_analytics_drill` (the list behind a figure) and `crm_v2_analytics_options` (what the filters offer).
+  - *Where it comes from.* `customer.visit_facts` / `customer.visit_people` hold what one walk-in's form says, written
+    by a trigger when the queue entry is completed (`build_visit_facts`; a failure is in `audit_logs` as
+    `crm_visit_facts_failed` and never stops the visit). Categories are read from the answers, not from
+    `interaction_products`, which keeps one row per category and visit: a category seen and bought is there as "seen".
+  - *Filters.* `customer.crm_visits` applies them (`customer.visit_filters`, a transaction setting each dashboard call
+    sets and clears), so `crm_dashboard`, its lists and the analytics count the same visits.
+  - *Definitions.* New client (NBD): first store visit CRM V2 knows and the form does not say Existing Client
+    (`visit_is_first`; also the Overview's New Clients since 0565). Non-buyer: left without buying and did not buy in
+    the same view; order, repair and other visits are neither. Lead: a client added to CRM V2 in the period.
+    New buyer: first purchase in the view. Birthday / anniversary: only when the visit added it. A referral is one
+    person per giver, from Add Referrals or a walk-in form.
+  - *Not recorded, so not shown:* sale amounts; religion apart from the Community / caste answer, shown as written.

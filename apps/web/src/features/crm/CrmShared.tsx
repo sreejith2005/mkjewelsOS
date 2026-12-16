@@ -109,12 +109,12 @@ export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
             <span className="block truncate text-xs text-task-text-muted">{row.client_code}{row.phone ? ` · ${formatPhone(row.phone)}` : ""}</span>
           </span>
           <span className="text-task-text-muted lg:text-task-text">
-            <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
+            {row.interaction_code ? <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink> : <>Added {formatDate(row.occurred_at)}</>}
           </span>
           <span className="truncate text-task-text-muted">{row.branch}</span>
           <span className="col-span-2 truncate text-task-text-muted lg:col-span-1">CRM {row.crm} · {row.salesperson}</span>
           <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-1">
-            {row.status ? <Pill tone="neutral">{statusLabel?.(row.status) ?? row.status}</Pill> : <Pill tone="muted">No status</Pill>}
+            {row.status ? <Pill tone="neutral">{statusLabel?.(row.status) ?? row.status}</Pill> : row.interaction_code ? <Pill tone="muted">No status</Pill> : null}
             {extra?.(row)}
           </span>
         </li>

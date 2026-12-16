@@ -25,6 +25,8 @@ function sourceRootAlias(): Plugin {
 
 export default defineConfig({
   build: { manifest: true },
+  // ExcelJS without its shims for browsers too old to run this app (20 KB gzip less). Tests keep its Node build.
+  resolve: { alias: process.env.VITEST ? [] : [{ find: /^exceljs$/, replacement: "exceljs/dist/exceljs.bare.min.js" }] },
   plugins: [sourceRootAlias(), react()],
   test: {
     env: {

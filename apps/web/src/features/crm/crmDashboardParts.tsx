@@ -19,7 +19,7 @@ export const QUICK_PERIODS: readonly CrmDashboardPeriod[] = ["today", "yesterday
 export const nf = (value: number) => value.toLocaleString("en-IN");
 const monthLabel = (day: string, style: "short" | "long") => new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", style === "short" ? { month: "short" } : { month: "long", year: "numeric" });
 const dayLabel = (day: string, style: "short" | "long") => new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", style === "short" ? { day: "numeric", month: "short" } : { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-function monthEnd(day: string): string {
+export function monthEnd(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
 }
@@ -218,7 +218,7 @@ export function keyOptions(rows: readonly CrmBreakdownRow[] | undefined, current
   return options;
 }
 
-export function periodText(data: CrmDashboard): string {
+export function periodText(data: Pick<CrmDashboard, "period">): string {
   const { from, to } = data.period;
   if (!from && !to) return "Every walk-in recorded";
   if (from === to) return `Walk-ins on ${formatDate(from)}`;

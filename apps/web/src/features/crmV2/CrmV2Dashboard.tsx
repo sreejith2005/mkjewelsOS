@@ -1,18 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useState } from "react";
 import {
-  AlertTriangle, Hammer, PackageCheck, PackageOpen, RefreshCw, RotateCcw, ShoppingBag, Sparkles, TrendingUp, Users, UserX, Wrench, X, type LucideIcon,
+  AlertTriangle, Hammer, PackageCheck, PackageOpen, RefreshCw, RotateCcw, ShoppingBag, Sparkles, TrendingUp, Users, UserX, Wrench, type LucideIcon,
 } from "lucide-react";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
-import { CRM_DASHBOARD_PERIOD_LABELS } from "@jewelos/core/crmWorkspace";
+import type { CrmFilterList } from "@jewelos/core/crmAnalytics";
+import { loadCrmAnalytics, loadCrmAnalyticsOptions, type CrmFilterOptions } from "@jewelos/data/customers/crmAnalytics";
 import { Button } from "@/components/ui";
+import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
-import type { CrmDashboard } from "@/features/crm/api";
+import { loadCrmDashboard, type CrmBreakdownRow, type CrmDashboard } from "@/features/crm/api";
 import { LegendRow, RankRow, ShareRing, SplitBar, share, type TrendPoint } from "@/features/crm/CrmCharts";
 import {
-  Card, ClientsCard, DrillDrawer, NotBoughtCard, QUICK_PERIODS, TrendCard, keyOptions, nf, outcomeParts, periodText, trendPoints, useCrmDashboard,
-  type Breakdown, type Drill,
+  Card, ClientsCard, DrillDrawer, NotBoughtCard, TrendCard, monthEnd, nf, outcomeParts, periodText, trendPoints, type Breakdown, type Drill,
 } from "@/features/crm/crmDashboardParts";
-import { ReadState, VisitRows } from "@/features/crm/CrmShared";
+import { ReadState, VisitRows, useServerRead } from "@/features/crm/CrmShared";
+import { Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import type { AnalyticsTab } from "./CrmV2Analytics";
+import { FilterCard, useCrmV2Filters } from "./CrmV2Filters";
+
+// The marketing and performance views, loaded when one is opened.
+const CrmV2Analytics = lazyPage("crm-v2-analytics", () => import("./CrmV2Analytics").then((module) => ({ default: module.CrmV2Analytics })));
 
 type Tone = "gold" | "success" | "danger" | "plain";
 /** The old CRM's nine totals, in its order, and new clients. Each opens the visits it counts. */
@@ -37,88 +44,68 @@ const BREAKDOWNS: readonly Readonly<{ kind: Breakdown; title: string }>[] = [
 ];
 const ROWS_SHOWN = 8;
 
+type Tab = "overview" | AnalyticsTab;
+const TABS: readonly Readonly<{ value: Tab; label: string }>[] = [
+  { value: "overview", label: "Overview" }, { value: "performance", label: "CRM Performance" }, { value: "clients", label: "Clients & Walk-ins" },
+  { value: "sources", label: "Sources & Places" }, { value: "products", label: "Products & Reasons" }, { value: "referrals", label: "Referrals & Family" },
+];
+const BREAKDOWN_LIST: Readonly<Record<Breakdown, CrmFilterList>> = { branches: "branches", crms: "crms", salespeople: "salespeople" };
+
 /**
- * CRM V2's dashboard (owner 2026-12-15): the old CRM's dashboard (its totals, walk-in trend, status distribution,
- * branch and CRM breakdowns, recent visits; this month first) over CRM V2, with the Not Bought follow-up of the
- * CRM dashboard. One read (crm_dashboard) counts everything; every figure opens the visits behind it. It counts
- * CRM V2 visits only while CRM V2 is isolated (customer.crm_visits, migration 0560).
+ * CRM V2's dashboard. Overview (owner 2026-12-15) is the old CRM's dashboard: its totals, walk-in trend, status
+ * distribution, breakdowns and recent visits, with the Not Bought follow-up (crm_dashboard). The other tabs
+ * (owner brief 2026-12-16, migration 0565) are CRM performance and the marketing analytics (crm_v2_analytics).
+ * One set of filters for all of them, kept when the tab changes; only the open tab's read runs. It counts CRM V2
+ * visits only while CRM V2 is isolated (customer.crm_visits, migration 0560).
  */
 export function CrmV2Dashboard({ navigate }: { navigate: (to: string) => void }) {
+  const [tab, setTab] = useState<Tab>("overview");
   const [drill, setDrill] = useState<Drill | null>(null);
-  const { period, setPeriod, from, setFrom, to, setTo, branch, setBranch, crm, setCrm, salesperson, setSalesperson, names, remember,
-    filters, customReady, read, data, pick, pickPeriod, chips, clearAll } = useCrmDashboard("this_month");
-  const open = (key: string, label: string) => setDrill({ key, label });
-  // On a phone the periods scroll sideways; the chosen one is brought into view.
-  const chosen = useRef<HTMLButtonElement>(null);
-  useEffect(() => { chosen.current?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [period]);
+  const filters = useCrmV2Filters();
+  const { server, ready } = filters;
+  const overview = tab === "overview";
+  const main = useServerRead(() => ready && overview ? loadCrmDashboard(server) : Promise.resolve(null), [JSON.stringify(server), ready, overview]);
+  const analytics = useServerRead(() => ready && !overview ? loadCrmAnalytics(server) : Promise.resolve(null), [JSON.stringify(server), ready, overview]);
+  const choices = useServerRead(loadCrmAnalyticsOptions, []);
+  const read = overview ? main : analytics;
+  // Without migration 0565 the stores and people of the dashboard itself are offered, as before.
+  const counted = (rows: readonly CrmBreakdownRow[]) => rows.filter((row) => row.key !== "none").map((row) => ({ value: row.key, label: row.label, count: row.walkins }));
+  const options: CrmFilterOptions = choices.data ?? (main.data ? {
+    branches: main.data.options.branches.map((item) => ({ value: item.id, label: item.name, count: main.data?.branches.find((row) => row.key === item.id)?.walkins ?? 0 })),
+    crms: counted(main.data.crms), salespeople: counted(main.data.salespeople),
+  } : {});
+  const period = read.data?.period;
+  const pickPeriod = (point: TrendPoint) => filters.setRange(point.key, main.data?.trend.by === "month" ? monthEnd(point.key) : point.key);
   return (
     <div className="space-y-4">
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-task-text">Dashboard</h1>
-          <p className="text-sm text-task-text-muted">{data ? periodText(data) : "Walk-ins, purchases and Not Bought clients"}</p>
+          <p className="text-sm text-task-text-muted">{period ? periodText({ period }) : "Walk-ins, purchases, marketing and CRM performance"}</p>
         </div>
-        <Button className="min-h-10 rounded-xl" disabled={read.loading} onClick={read.reload} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
+        <Button className="min-h-10 rounded-xl" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
       </header>
+      <Segmented className="flex w-full" label="Dashboard views" onChange={setTab} options={TABS} value={tab} />
+      <FilterCard filters={filters} loading={choices.loading} many={!!choices.data} options={options} />
 
-      <section aria-label="Filters" className="space-y-3 ds-card p-3 sm:p-4">
-        <div aria-label="Period" className="scroll-x no-scrollbar -mx-1 flex gap-1.5 px-1" role="group">
-          {QUICK_PERIODS.map((value) => (
-            <button aria-pressed={period === value} className={cn(
-              "min-h-10 shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-              period === value ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text hover:border-gold/45",
-            )} key={value} onClick={() => setPeriod(value)} ref={period === value ? chosen : undefined} type="button">{CRM_DASHBOARD_PERIOD_LABELS[value]}</button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-          {period === "custom" ? (
-            <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-3 sm:gap-3">
-              <Choice label="From"><input className="field" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></Choice>
-              <Choice label="To"><input className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></Choice>
-            </div>
+      {!ready ? <p className="text-sm text-task-text-muted">Choose both dates.</p> : (
+        <ReadState error={read.error} hasData={!!read.data} label="Loading the dashboard" loading={read.loading} onRetry={read.reload}>
+          {overview && main.data ? (
+            <Body data={main.data} navigate={navigate} onOpen={(key, label) => setDrill({ key, label })} onPick={(kind, row) => filters.pick(BREAKDOWN_LIST[kind], row.key, row.label)} onPickPeriod={pickPeriod}
+              picked={(kind, key) => (filters.state.lists[BREAKDOWN_LIST[kind]] ?? []).includes(key)} />
+          ) : !overview && analytics.data ? (
+            <Suspense fallback={<SkeletonRows label="Loading the report" rows={6} />}><CrmV2Analytics data={analytics.data} filters={server} navigate={navigate} pick={filters.pick} tab={tab} /></Suspense>
           ) : null}
-          <Choice label="Store / Branch">
-            <select className="field" onChange={(event) => setBranch(event.target.value)} value={branch}>
-              <option value="">All stores</option>
-              {(data?.options.branches ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </Choice>
-          <Choice label="CRM">
-            <select className="field" onChange={(event) => { setCrm(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={crm}>
-              <option value="">Every CRM</option>
-              {keyOptions(data?.crms, crm, names)}
-            </select>
-          </Choice>
-          <Choice className="col-span-2 sm:col-span-1" label="Salesperson">
-            <select className="field" onChange={(event) => { setSalesperson(event.target.value); remember(event.target.value, event.target.selectedOptions[0]?.text ?? ""); }} value={salesperson}>
-              <option value="">Every salesperson</option>
-              {keyOptions(data?.salespeople, salesperson, names)}
-            </select>
-          </Choice>
-        </div>
-        {chips.length ? (
-          <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
-            {chips.map((chip) => (
-              <li key={chip.label}><button aria-label={`Remove ${chip.label}`} className="flex min-h-8 items-center gap-1.5 rounded-full bg-gold/15 px-3 text-xs font-semibold text-task-text hover:bg-gold/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={chip.clear} type="button">{chip.label}<X aria-hidden className="h-3.5 w-3.5" /></button></li>
-            ))}
-            <li><button className="min-h-8 px-2 text-xs font-semibold text-gold-secondary hover:underline" onClick={clearAll} type="button">Clear all</button></li>
-          </ul>
-        ) : null}
-      </section>
-
-      {!customReady ? <p className="text-sm text-task-text-muted">Choose both dates.</p> : (
-        <ReadState error={read.error} hasData={!!data} label="Loading the dashboard" loading={read.loading} onRetry={read.reload}>
-          {data ? <Body data={data} navigate={navigate} onOpen={open} onPick={pick} onPickPeriod={pickPeriod} picked={{ branches: branch, crms: crm, salespeople: salesperson }} /> : null}
         </ReadState>
       )}
-      {drill ? <DrillDrawer drill={drill} filters={filters} navigate={navigate} onClose={() => setDrill(null)} statusLabel={visitResultLabel} /> : null}
+      {drill ? <DrillDrawer drill={drill} filters={server} navigate={navigate} onClose={() => setDrill(null)} statusLabel={visitResultLabel} /> : null}
     </div>
   );
 }
 
 function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
   data: CrmDashboard; navigate: (to: string) => void; onOpen: (key: string, label: string) => void;
-  onPick: ReturnType<typeof useCrmDashboard>["pick"]; onPickPeriod: (point: TrendPoint) => void; picked: Readonly<Record<Breakdown, string>>;
+  onPick: (kind: Breakdown, row: CrmBreakdownRow) => void; onPickPeriod: (point: TrendPoint) => void; picked: (kind: Breakdown, key: string) => boolean;
 }) {
   const t = data.totals;
   const walkins = t.walkins ?? 0, bought = t.bought ?? 0, decided = bought + (t.not_bought ?? 0);
@@ -188,7 +175,7 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
                 <Card key={kind} subtitle="Press a row to show only it; press again to show everyone" title={title}>
                   <ul className="-mx-3 space-y-0.5">
                     {rows.map((row) => (
-                      <li key={row.key}><RankRow active={picked[kind] === row.key} bought={row.bought} label={row.label} max={max} notBought={row.not_bought} onPick={row.key === "none" ? undefined : () => onPick(kind, row)} walkins={row.walkins} /></li>
+                      <li key={row.key}><RankRow active={picked(kind, row.key)} bought={row.bought} label={row.label} max={max} notBought={row.not_bought} onPick={row.key === "none" ? undefined : () => onPick(kind, row)} walkins={row.walkins} /></li>
                     ))}
                   </ul>
                   {data[kind].length > rows.length ? <p className="mt-2 text-xs text-task-text-muted">The {ROWS_SHOWN} with the most walk-ins, of {data[kind].length}.</p> : null}
@@ -223,8 +210,4 @@ function StatusBars({ totals, walkins, onOpen }: { totals: CrmDashboard["totals"
       })}
     </ul>
   );
-}
-
-function Choice({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <label className={cn("block", className)}><span className="mb-1 block text-xs font-semibold text-task-text">{label}</span>{children}</label>;
 }

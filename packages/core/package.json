@@ -26,6 +26,10 @@
       "types": "./src/customerMaster/crmWorkspace.ts",
       "import": "./src/customerMaster/crmWorkspace.ts"
     },
+    "./crmAnalytics": {
+      "types": "./src/customerMaster/crmAnalytics.ts",
+      "import": "./src/customerMaster/crmAnalytics.ts"
+    },
     "./activityBrief": {
       "types": "./src/customerMaster/activityBrief.ts",
       "import": "./src/customerMaster/activityBrief.ts"
