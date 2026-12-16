@@ -285,7 +285,7 @@ export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
   useTenantRealtimeRefresh({ tenantId: hasPermission(access, "permissions.manage") ? profile?.tenant_id : null, topics: ["settings", "organization"], refresh: load });
   if (!hasPermission(access, "permissions.manage")) return <PageSurface><Notice tone="danger">Permission management is available to Super Admins only.</Notice></PageSurface>;
   return <PageSurface>
-    <PageHeading title="Permission management" description="Role defaults, department, designation and user overrides, and dashboard authority. Enforced by the database; every change is audited." actions={<Button onClick={onBack} variant="secondary"><ArrowLeft />Settings</Button>} />
+    <PageHeading title="Permission management" actions={<Button onClick={onBack} variant="secondary"><ArrowLeft />Settings</Button>} />
     <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Permission scope">
       <Pill active={tab === "roles"} onClick={() => setTab("roles")}>Roles</Pill>
       <Pill active={tab === "departments"} onClick={() => setTab("departments")}>Departments</Pill>

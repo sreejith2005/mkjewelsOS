@@ -356,7 +356,6 @@ function DelegationRow({ active, canVoice, disabled, first, last, onCancel, onMi
           <CardMenu disabled={disabled || state !== "idle"} first={first} last={last} name={person.name} onMove={onMove} onRemove={onRemove} />
         </div>
       </div>
-      {stats === null ? <p className="mt-1 pl-[3.25rem] text-xs text-task-text-muted">Counts show only for people in your Task Control scope</p> : null}
 
       {active && state !== "idle" ? (
         <div className="mt-3 rounded-xl border border-task-border bg-task-bg p-3" data-testid="delegation-recorder">

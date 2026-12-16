@@ -77,7 +77,6 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-champagne"><ShieldCheck className="size-4" /> Process Coordinators</h2>
-          <p className="text-xs text-soft-grey">Who supervises each department's work. The Doer still does the work; the Process Coordinator follows it up.</p>
         </div>
         <Button onClick={() => (onClose ? onClose() : setOpen((value) => !value))} type="button" variant="secondary">{open ? "Close" : "Manage"}</Button>
       </div>

@@ -187,7 +187,8 @@ under the Git tag `mobile-native-archive` and are not a reference.
    A necessary cast stays narrow and says why it is safe.
 7. **Use design tokens.** Consume `@jewelos/ui-tokens` and the existing semantic
    utilities/components. No arbitrary colours, blue accents, or second design
-   system.
+   system. Pages do not explain themselves to users: see "Words on a page" in
+   `docs/DESIGN_SYSTEM.md`.
 8. **Storage is private by default.** Validate MIME type, size, path scope,
    authorization, signed URL use, lifecycle/cleanup, and audit linkage.
 9. **Do not weaken security to unblock UI.** Optional maintenance metadata may

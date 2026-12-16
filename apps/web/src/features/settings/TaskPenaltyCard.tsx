@@ -42,7 +42,7 @@ export function TaskPenaltyCard() {
   };
 
   return (
-    <Panel description="How many points each delayed or overdue task adds to a person's total on the Dashboard. Points are a score only; no salary is changed." id="settings-task-penalty" title="Task penalty points">
+    <Panel info="How many points each delayed or overdue task adds to a person's total on the Dashboard. Points are a score only; no salary is changed." id="settings-task-penalty" title="Task penalty points">
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <label>

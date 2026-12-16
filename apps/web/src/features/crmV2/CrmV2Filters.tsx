@@ -44,7 +44,7 @@ export type CrmV2Filters = ReturnType<typeof useCrmV2Filters>;
  * Period, month, stores, people and, with the analytics of migration 0565, the marketing filters. `options` is what
  * CRM V2 has recorded; without it (`many` off) only the filters the dashboard always had are offered, one at a time.
  */
-export function FilterCard({ filters, options, many, loading }: { filters: CrmV2Filters; options: CrmFilterOptions; many: boolean; loading: boolean }) {
+export function FilterCard({ filters, options, many }: { filters: CrmV2Filters; options: CrmFilterOptions; many: boolean }) {
   const { state, names } = filters;
   const [more, setMore] = useState(false);
   const chosen = useRef<HTMLButtonElement>(null);
@@ -97,7 +97,7 @@ export function FilterCard({ filters, options, many, loading }: { filters: CrmV2
         <button aria-expanded={more} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-task-border px-3.5 text-sm font-semibold text-task-text hover:border-gold/45" onClick={() => setMore((value) => !value)} type="button">
           <SlidersHorizontal aria-hidden className="size-4" />{more ? "Fewer filters" : "More filters"}{moreCount ? <span className="rounded-full bg-gold/20 px-2 text-xs tabular-nums">{moreCount}</span> : null}
         </button>
-      ) : loading ? null : <p className="text-xs text-task-text-muted">City, source and the other marketing filters appear after the database update 0565.</p>}
+      ) : null}
       {many && more ? (
         <div className="grid grid-cols-2 gap-2 border-t border-task-border pt-3 sm:gap-3 lg:grid-cols-4">
           {MORE_LISTS.map(picker)}

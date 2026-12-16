@@ -186,13 +186,13 @@ function Lifecycle({ data, onOpen }: { data: SupervisionPayload; onOpen: Open })
   const done = completed(s);
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-      <Panel className="min-w-0 lg:col-span-2 2xl:col-span-1" description="Rates from the summed supervised assignments in this view." title="Supervised work">
+      <Panel className="min-w-0 lg:col-span-2 2xl:col-span-1" info="Rates from the summed supervised assignments in this view." title="Supervised work">
         <EmRates counts={s} onOpen={(selector, title) => onOpen(selector, title)} />
       </Panel>
       <Panel className="min-w-0" title="Completed vs Pending">
         <Donut centerLabel="Total Task" onSelect={(key) => onOpen(key)} segments={[{ key: "completed", label: "Completed", value: done }, { key: "remaining", label: "Pending", value: remaining(s) }]} title="Completed vs Pending" total={s.assigned} variant="ring" />
       </Panel>
-      <Panel className="min-w-0" description="Completed work only; no completion time stays separate." title="On-Time vs Delayed">
+      <Panel className="min-w-0" info="Completed work only; no completion time stays separate." title="On-Time vs Delayed">
         <Donut centerLabel="Completed" onSelect={(key) => onOpen(key)} segments={timingSegments(s).map((seg) => ({ ...seg, label: seg.key === "on_time" ? "On Time" : seg.key === "late" ? "Delayed" : seg.label }))} title="On-Time vs Delayed" total={done} variant="ring" />
       </Panel>
     </div>
@@ -207,9 +207,9 @@ function CountButton({ value, onClick, tone }: { value: number; onClick: () => v
 
 const pct = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "No data");
 
-function Table({ title, description, head, children, empty }: { title: string; description: string; head: string[]; children: ReactNode; empty: boolean }) {
+function Table({ title, info, head, children, empty }: { title: string; info?: string | undefined; head: string[]; children: ReactNode; empty: boolean }) {
   return (
-    <Panel className="min-w-0" description={description} title={title}>
+    <Panel className="min-w-0" info={info} title={title}>
       {empty ? <EmptyMessage>No supervised work in this view.</EmptyMessage> : (
         <div className="overflow-x-auto rounded-xl border border-task-border" role="region" aria-label={title} tabIndex={0}>
           <table className="w-full min-w-[44rem] text-sm">
@@ -239,7 +239,7 @@ const COUNT_HEAD = ["Total", "Completed", "Not done", "Overdue", "Completion %",
 
 function CoordinatorTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void }) {
   return (
-    <Table description="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "Followed up", "Overdue, no follow-up", "Escalated", "Covering"]} title="Process Coordinator performance">
+    <Table info="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "Followed up", "Overdue, no follow-up", "Escalated", "Covering"]} title="Process Coordinator performance">
       {data.coordinators.map((c) => {
         const scope = { coordinator_id: c.coordinator_id };
         return (
@@ -259,7 +259,7 @@ function CoordinatorTable({ data, onOpen, onNarrow }: { data: SupervisionPayload
 
 function EmployeeTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void }) {
   return (
-    <Table description="Each Doer's supervised work. Click a name to focus the dashboard on that person." empty={!data.employees.length} head={["Employee", ...COUNT_HEAD, "Followed up"]} title="Employees">
+    <Table info="Each Doer's supervised work. Click a name to focus the dashboard on that person." empty={!data.employees.length} head={["Employee", ...COUNT_HEAD, "Followed up"]} title="Employees">
       {data.employees.map((e) => {
         const scope = { user_profile_id: e.user_profile_id };
         return (
@@ -276,7 +276,7 @@ function EmployeeTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; o
 
 function DepartmentTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void }) {
   return (
-    <Table description="By the Doer's department." empty={!data.departments.length} head={["Department", ...COUNT_HEAD]} title="Departments">
+    <Table empty={!data.departments.length} head={["Department", ...COUNT_HEAD]} title="Departments">
       {data.departments.map((d) => {
         const scope = d.id ? { department_id: d.id } : {};
         return (
@@ -292,7 +292,7 @@ function DepartmentTable({ data, onOpen, onNarrow }: { data: SupervisionPayload;
 
 function FlowTable({ data, onOpen }: { data: SupervisionPayload; onOpen: Open }) {
   return (
-    <Table description="Supervised FMS steps by workflow." empty={!data.flows.length} head={["FMS workflow", ...COUNT_HEAD]} title="FMS workflows">
+    <Table empty={!data.flows.length} head={["FMS workflow", ...COUNT_HEAD]} title="FMS workflows">
       {data.flows.map((f) => {
         const scope = { flow_id: f.flow_id, kind: "fms" as const };
         return (

@@ -114,7 +114,6 @@ export function PurchasesTab({ clientCode }: { clientCode: string; navigate?: (t
     <div className="space-y-6">
       <TabFrame empty="No completed purchase recorded." tab={purchases} title="Purchases">{(rows) => <ContactRows kind="purchases" rows={rows} />}</TabFrame>
       <TabFrame empty="No order placed." tab={orders} title="Orders placed">{(rows) => <ContactRows kind="orders" rows={rows} />}</TabFrame>
-      <p className="text-xs text-task-text-muted">Orders are kept apart from purchases: an order counts as a purchase only when it is billed.</p>
     </div>
   );
 }

@@ -279,7 +279,6 @@ export function FMSBuilderPage() {
           <span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><GitBranch className="size-5" /></span>
           <div className="min-w-0">
             <h1 className="page-title">FMS</h1>
-            <p className="text-sm text-soft-grey">Start a workflow, run its tasks, edit, pause, or remove it.</p>
           </div>
         </div>
         {canManage ? <div className="flex w-full flex-wrap gap-2 sm:w-auto">

@@ -174,7 +174,6 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
           <Row label="Latest source" value={sources.latest_source} />
           <Row label="Conversion branch" value={sources.conversion_branch} hint="Where the first purchase happened" />
         </dl>
-        <p className="mt-2 text-xs text-task-text-muted">The original source is kept from the first contact; later visits never replace it.</p>
       </section>
       {journey.total ? <Button onClick={onTimeline} type="button" variant="secondary">View full timeline</Button> : null}
     </div>

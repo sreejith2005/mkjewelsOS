@@ -75,7 +75,7 @@ export function FormsPage() {
     : <SubmissionList bundles={data.bundles} onView={setView} submissions={data.submissions} />;
   return <><section className="flex min-h-[calc(100dvh-10rem)] w-full flex-col">
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0"><h1 className="page-title">Forms Library</h1>{author ? null : <p className="mt-0.5 text-sm text-soft-grey">Pick a form, answer the questions, and press Submit.</p>}</div>
+      <div className="min-w-0"><h1 className="page-title">Forms Library</h1></div>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <div aria-label="Forms views" className="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-task-border bg-task-muted p-1 sm:flex-none" role="group">
           {([["templates", "Forms to fill", ClipboardList], ["submissions", "My submissions", History]] as const).map(([key, label, Icon]) => <button aria-pressed={tab === key} className={cn("inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition", tab === key ? "bg-task-bg text-task-text shadow-sm ring-1 ring-gold/40" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setTab(key)} type="button"><Icon aria-hidden="true" className="size-4" />{label}</button>)}

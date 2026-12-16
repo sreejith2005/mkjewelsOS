@@ -125,7 +125,6 @@ export function CustomerVerifiedView({ onOpenList }: { onOpenList: (filters: Par
               <Bar label="Staff checks" max={Math.max(data.by_method.staff, data.by_method.trusted_source)} value={data.by_method.staff} />
               <Bar label="Trusted sheets" max={Math.max(data.by_method.staff, data.by_method.trusted_source)} value={data.by_method.trusted_source} />
             </ul>
-            <p className="px-0 pt-1 text-xs text-task-text-muted">A customer verified both ways is in both.</p>
           </Panel>
           <Panel count={data.weeks.length || undefined} title="Customers first verified, by week">
             {data.weeks.length ? (

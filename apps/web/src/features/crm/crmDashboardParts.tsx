@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useMemo, useState, type ReactNode } from "react";
 import { Clock3, Hourglass, Repeat2, Sparkles, UserCheck, UserPlus, type LucideIcon } from "lucide-react";
 import { CRM_DASHBOARD_PERIOD_LABELS, NOT_BOUGHT_AGE_BUCKETS, type CrmDashboardPeriod } from "@jewelos/core/crmWorkspace";
@@ -92,7 +93,7 @@ export function outcomeParts(data: CrmDashboard, onOpen: (key: string, label: st
 /** Walk-ins over time, with the numbers as a table. */
 export function TrendCard({ by, points, items, onPick }: { by: "day" | "month"; points: readonly TrendPoint[]; items: readonly OutcomePart[]; onPick: (point: TrendPoint) => void }) {
   return (
-    <Card action={<LegendRow items={items.map(({ onOpen: _ignored, ...rest }) => rest)} />} subtitle="Hover a column for its numbers; press it to show only that period"
+    <Card action={<LegendRow items={items.map(({ onOpen: _ignored, ...rest }) => rest)} />} info="Hover a column for its numbers; press it to show only that period"
       title={by === "month" ? "Walk-ins by month" : "Walk-ins by day"}>
       {points.length > 1 ? (
         <>
@@ -115,7 +116,7 @@ export function TrendCard({ by, points, items, onPick }: { by: "day" | "month"; 
 /** The Not Bought lifecycle: who came back to buy, and who is still open by age. */
 export function NotBoughtCard({ life, onOpen }: { life: CrmDashboard["lifecycle"]; onOpen: (key: string, label: string) => void }) {
   return (
-    <Card subtitle={`Clients who left without buying since ${formatDate(life.from)}, and how many came back to buy`} title="Not Bought clients">
+    <Card info={`Clients who left without buying since ${formatDate(life.from)}, and how many came back to buy`} title="Not Bought clients">
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="flex items-center gap-5">
           <ShareRing label="came back" percent={Math.round(life.conversion_pct)} size={120} />
@@ -195,13 +196,13 @@ export function Fact({ Icon, label, value, onOpen }: { Icon: LucideIcon; label: 
   );
 }
 
-export function Card({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
+/** `info` says how the card is counted, behind an "i" beside its title. */
+export function Card({ title, info, action, children }: { title: string; info?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="ds-card p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-task-text">{title}</h2>
-          {subtitle ? <p className="text-xs text-task-text-muted">{subtitle}</p> : null}
+          <div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-semibold text-task-text">{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>
         </div>
         {action}
       </div>

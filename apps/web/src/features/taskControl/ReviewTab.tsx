@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import {
@@ -172,9 +173,7 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
           </button>
         ))}
       </div>
-      <p className="text-xs text-task-text-muted">
-        Recurring occurrences planned in the selected dates. Each occurrence counts once; Performance counts each assignee of a shared occurrence.
-      </p>
+      <div className="flex flex-wrap items-center"><InfoNote caption="How this is counted" label="How this is counted" text="Recurring occurrences planned in the selected dates. Each occurrence counts once; Performance counts each assignee of a shared occurrence." /></div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <nav aria-label="Review lists" className="no-scrollbar flex w-full min-w-0 gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-1">

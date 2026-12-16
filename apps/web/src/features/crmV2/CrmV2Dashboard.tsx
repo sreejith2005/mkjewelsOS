@@ -86,7 +86,7 @@ export function CrmV2Dashboard({ navigate }: { navigate: (to: string) => void })
         <Button className="min-h-10 rounded-xl" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
       </header>
       <Segmented className="flex w-full" label="Dashboard views" onChange={setTab} options={TABS} value={tab} />
-      <FilterCard filters={filters} loading={choices.loading} many={!!choices.data} options={options} />
+      <FilterCard filters={filters} many={!!choices.data} options={options} />
 
       {!ready ? <p className="text-sm text-task-text-muted">Choose both dates.</p> : (
         <ReadState error={read.error} hasData={!!read.data} label="Loading the dashboard" loading={read.loading} onRetry={read.reload}>
@@ -137,12 +137,12 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
         <>
           <div className="grid gap-4 lg:grid-cols-2">
             <TrendCard by={data.trend.by} items={outcomes} onPick={onPickPeriod} points={trendPoints(data)} />
-            <Card subtitle="Out of all walk-ins. A visit can count in more than one; press a status to see its visits" title="Walk-in Status Distribution">
+            <Card info="Out of all walk-ins. A visit can count in more than one; press a status to see its visits" title="Walk-in Status Distribution">
               <StatusBars onOpen={onOpen} totals={t} walkins={walkins} />
             </Card>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card subtitle="Of the visits with a bought / not bought answer" title="How visits ended">
+            <Card info="Of the visits with a bought / not bought answer" title="How visits ended">
               <div className="flex flex-wrap items-center gap-5">
                 <ShareRing label="bought" percent={share(bought, decided)} size={120} />
                 <div className="min-w-40 flex-1 space-y-2">
@@ -172,7 +172,7 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
               const rows = data[kind].slice(0, ROWS_SHOWN);
               const max = Math.max(1, ...rows.map((row) => row.walkins));
               return (
-                <Card key={kind} subtitle="Press a row to show only it; press again to show everyone" title={title}>
+                <Card key={kind} title={title}>
                   <ul className="-mx-3 space-y-0.5">
                     {rows.map((row) => (
                       <li key={row.key}><RankRow active={picked(kind, row.key)} bought={row.bought} label={row.label} max={max} notBought={row.not_bought} onPick={row.key === "none" ? undefined : () => onPick(kind, row)} walkins={row.walkins} /></li>
@@ -183,7 +183,7 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
               );
             })}
           </div>
-          <Card subtitle="The newest walk-ins in this view. Press a client to open their Client 360" title="Recent Visits">
+          <Card title="Recent Visits">
             <VisitRows empty="No visits in this period." navigate={navigate} rows={data.recent} statusLabel={visitResultLabel} />
           </Card>
         </>

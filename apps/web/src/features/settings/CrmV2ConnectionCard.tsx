@@ -48,12 +48,10 @@ export function CrmV2ConnectionCard() {
 
   const confirmWords = storeAction === "archive" ? "ARCHIVE CRM V2" : "RESTORE CRM V2";
   return (
-    <Panel description="A check of CRM V2's own clients, a fresh start for testing, and forms whose customer was not captured. Super Admin only; every change is audited."
+    <Panel info="A check of CRM V2's own clients, a fresh start for testing, and forms whose customer was not captured. Super Admin only; every change is audited."
       id="settings-crm-v2-connection" title="CRM V2 data">
       <div className="flex flex-col gap-5 text-sm">
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}
-
-        <p className="text-task-text-muted">CRM V1 (the main client database) and CRM V2 keep separate client databases. New walk-ins in CRM V2, and forms and FMS entries with a customer's number, are saved in both. Nothing from CRM V1 goes to CRM V2.</p>
 
         <section aria-label="CRM V2 store">
           <h3 className="mb-2 font-semibold">CRM V2 store</h3>

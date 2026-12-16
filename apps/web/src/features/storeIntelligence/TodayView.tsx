@@ -96,11 +96,11 @@ export function TodayView({ navigate, canRecordUi }: { navigate: (path: string) 
       </Panel> : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Next actions" description="Follow-ups suggested from your reviewed conversations.">
+        <Panel title="Next actions">
           {data.next_actions.length ? <ul className="space-y-2">{data.next_actions.map((item) => <NextActionItem item={item} key={`${item.analysis_id}-${item.action_index}`} onOpen={() => navigate(siPath.conversation(item.session_id, "actions"))} />)}</ul>
             : <p className="text-sm text-task-text-muted">Nothing to follow up right now.</p>}
         </Panel>
-        <Panel title="My coaching" description="From the last 30 days of reviewed conversations.">
+        <Panel title="My coaching" info="From the last 30 days of reviewed conversations.">
           {data.coaching.reviewed ? <div className="space-y-3">
             <div className="flex items-baseline justify-between gap-3"><span className="text-sm text-task-text-muted">Average score · {data.coaching.reviewed} reviewed</span><ScoreBadge score={data.coaching.average_score} /></div>
             {data.coaching.strength ? <p className="text-sm text-task-text"><span className="font-semibold">Doing well:</span> {data.coaching.strength.label} ({data.coaching.strength.average}/10)</p> : null}

@@ -183,7 +183,7 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
             <PersonalWork filter={filter} onOpen={open} />
           )}
           {employee ? <EmployeeDetail employee={employee} filter={filter} onClose={() => setEmployee(null)} onOpen={open} penalty={penalty} /> : null}
-          <Panel description="Every configured FMS workflow. Click a workflow for stage-wise performance and who is responsible." id="fms-performance" title="FMS performance">
+          <Panel info="Every configured FMS workflow. Click a workflow for stage-wise performance and who is responsible." id="fms-performance" title="FMS performance">
             <FmsPerformance filter={filter} flows={data.flows} onOpen={(selector, title, count, flowId, stageKey) => open(selector, title, count, { flow_id: flowId, kind: "fms" }, stageKey)} />
           </Panel>
           <Comparisons data={data} filter={filter} onOpen={open} onGranularity={(granularity) => update({ ...filter, granularity })} />
@@ -321,7 +321,6 @@ function EmployeeDetail({ employee, filter, onClose, onOpen, penalty }: { employ
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-task-text-muted">Each list shows the task or FMS step, its status, deadline, completion time, how long it is overdue or how late it was, and opens the work itself.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <RecordPreview empty="Nothing left to do in this period." filter={personFilter} onOpen={(selector, title, expected) => onOpen(selector, `${employee.employee_name} · ${title}`, expected, narrow)} selector="remaining" title="Not done yet" />
         <RecordPreview empty="Nothing completed in this period yet." filter={personFilter} onOpen={(selector, title, expected) => onOpen(selector, `${employee.employee_name} · ${title}`, expected, narrow)} selector="completed" title="Completed" />
@@ -359,7 +358,7 @@ function Comparisons({ data, filter, onOpen, onGranularity }: { data: Performanc
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
-      <Panel description={`Assigned work by deadline (${data.granularity}). Cohort measure: each bar is work due in that ${data.granularity}, split by its outcome now.`} title="Task trend">
+      <Panel info={`Assigned work by deadline (${data.granularity}). Cohort measure: each bar is work due in that ${data.granularity}, split by its outcome now.`} title="Task trend">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Legend items={[["on_time", "On time"], ["late", "Late"], ["completed_untimed", "No completion time"], ["remaining", "Remaining"]]} />
           <div className="flex gap-1 rounded-lg bg-task-muted p-0.5" role="group" aria-label="Trend interval">
@@ -380,12 +379,12 @@ function Comparisons({ data, filter, onOpen, onGranularity }: { data: Performanc
       {team ? (
         <>
           {data.branches.length > 1 ? (
-            <Panel description="Assignments grouped by each employee's branch." title="By branch">
+            <Panel title="By branch">
               <StackedBars onSelect={(id, key) => openRollup(data.branches, id, key, "branch_id")} rows={rollupRows(data.branches, "b")} />
             </Panel>
           ) : null}
           {data.departments.length > 1 ? (
-            <Panel description="Assignments grouped by each employee's department." title="By department">
+            <Panel title="By department">
               <StackedBars onSelect={(id, key) => openRollup(data.departments, id, key, "department_id")} rows={rollupRows(data.departments, "d")} />
             </Panel>
           ) : null}

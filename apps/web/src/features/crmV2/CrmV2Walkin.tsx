@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { Plus } from "lucide-react";
 import { CRM_STORE_PATHS, crmStoreVisitPath, hasPermission, type CrmStore } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
-import { Button, Notice } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/features/customers/crmUi";
 import { formatDate } from "@/features/customers/format";
 import { ReadState, useCrmWorkspace } from "@/features/crm/CrmShared";
 import { AvailabilityPanel, FormSetupPanel, QueuePanel } from "@/features/crm/CrmWalkinView";
@@ -26,6 +27,7 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
 }) {
   const auth = useOptionalAuth();
   const canManageForms = !!auth?.access && hasPermission(auth.access, "crm.manage_forms");
+  const mayRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin");
   const workspace = useCrmWorkspace();
   const info = workspace.info;
   const away = useFloatingAutoHide();
@@ -60,7 +62,9 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
             : info && info.register_branches.length ? (
               <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={(id) => crmStoreVisitPath(store, id)} />
             ) : info ? (
-              <div className="space-y-3"><Notice>You can look people up and open their 360. Adding walk-ins needs walk-in access at a store.</Notice><NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} /></div>
+              <EmptyState action={<NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} />} title="You cannot add walk-ins yet">
+                {mayRegister ? "Ask an admin to set your store." : "Ask an admin to give you walk-in access."}
+              </EmptyState>
             ) : null}
         </ReadState>
       </div>

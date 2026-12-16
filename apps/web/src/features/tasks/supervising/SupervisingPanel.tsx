@@ -90,7 +90,6 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
         <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-task-accent" />
         <div className="min-w-0 text-sm">
           <p className="font-semibold">Work you supervise</p>
-          <p className="text-task-text-muted">Tasks and FMS steps done by others in the departments you coordinate. Your own work stays in My Tasks and FMS. Open an item to remind, follow up or escalate.</p>
         </div>
       </div>
 

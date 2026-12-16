@@ -202,14 +202,14 @@ function ConversationsAnalytics({ data }: { data: SiAnalytics }) {
       <Figure definition={SI_DEFINITIONS.retention_removed} value={c.retention_removed} />
       <Figure definition={SI_DEFINITIONS.average_duration} sample={`Total ${formatRecordedTotal(c.recorded_ms)}`} value={c.average_duration_ms === null ? "—" : formatDuration(c.average_duration_ms)} />
     </div>
-    <Panel description="Highest confirmed conversion with at least the minimum sample; average score when too few are CRM-checked." title="Top associate">
+    <Panel info="Highest confirmed conversion with at least the minimum sample; average score when too few are CRM-checked." title="Top associate">
       {top ? <p className="text-sm text-task-text"><span className="font-semibold">{top.name}</span>: {top.text}.</p> : <p className="text-sm text-task-text-muted">No one has {min} or more scored or CRM-checked conversations yet.</p>}
     </Panel>
     <div className="grid gap-4 lg:grid-cols-2">
-      <Panel description={`From what was said, ${c.analysed} analysed conversations. Not CRM records.`} title="What the AI heard">
+      <Panel info={`From what was said, ${c.analysed} analysed conversations. Not CRM records.`} title="What the AI heard">
         <BreakdownList empty="Nothing analysed yet." items={SALES_OUTCOMES.map((o) => ({ key: o, label: OUTCOME_LABEL[o], value: c.outcomes[o], drill: { title: `AI: ${OUTCOME_LABEL[o]}`, metric: `outcome:${o}` } }))} label="AI outcomes" />
       </Panel>
-      <Panel description="Each CRM purchase visit is credited to one conversation." title="What the CRM shows">
+      <Panel info="Each CRM purchase visit is credited to one conversation." title="What the CRM shows">
         <BreakdownList empty="No conversations." items={SI_CRM_CLASSES.map((k) => ({ key: k, label: SI_CRM_CLASS_LABEL[k], value: c.crm[k], drill: { title: SI_CRM_CLASS_LABEL[k], metric: `crm:${k}` } }))} label="CRM outcomes" />
       </Panel>
     </div>
@@ -233,7 +233,7 @@ function DeviceTime({ filters, server }: { filters: SiFilters; server: SiServerF
         drill={false} sample={`${data.totals.devices} phones`} value={formatRecordedTotal(data.totals.connected_ms)} />
       <Figure definition={{ label: "Recorded time", meaning: "Saved audio from conversations started that day.", calculation: "Sum of saved audio.", metric: "with_audio" }} sample={`${data.totals.sessions} conversations`} value={formatRecordedTotal(data.totals.recorded_ms)} />
     </div>
-    <Panel description="Live status (recording now, idle, not seen) is on the Devices tab." title="Daily time per phone">
+    <Panel title="Daily time per phone">
       {data.rows.length ? <div className="scroll-x -mx-1 px-1"><table className="w-full min-w-[36rem] text-sm">
         <caption className="sr-only">Connected and recorded time per phone and day, India time</caption>
         <thead><tr className="text-left text-xs text-task-text-muted"><th className="py-2 pr-2 font-semibold" scope="col">Day</th><th className="py-2 pr-2 font-semibold" scope="col">Salesperson</th>

@@ -94,7 +94,7 @@ export function ReportsView(){
     await loadHistory();}catch(caught){setError(caught instanceof Error?caught.message:"Export request failed");}finally{setExporting(false);}};
   const lifecycle=async(action:"cancel"|"retry"|"download",id:string)=>{setMessage(null);try{if(action==="cancel")await cancelExport(id);else if(action==="retry")await retryExport(id);else{window.location.assign(await signedExportUrl(id));return;}setMessage(action==="cancel"?"Export cancelled.":"Export queued again.");await loadHistory();}catch(caught){setError(caught instanceof Error?caught.message:"Export action failed");}};
 
-  if(!definition)return <PageSurface><PageHeading title="Reports" description="Business reports and CSV exports."/><EmptyMessage>No reports are available for your access. Ask an administrator if you need one.</EmptyMessage></PageSurface>;
+  if(!definition)return <PageSurface><PageHeading title="Reports"/><EmptyMessage>No reports are available for your access. Ask an administrator if you need one.</EmptyMessage></PageSurface>;
 
   const has=(key:ReportFilterKey)=>definition.filters.includes(key);
   const category=definition.category??"operations";
@@ -117,7 +117,7 @@ export function ReportsView(){
   // then the report itself across the full width, in the design system's cards.
   return <PageSurface>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><h1 className="page-title">Reports</h1><p className="mt-1 text-sm text-task-text-muted">Pick a report and set its filters. Export CSV prepares the report with the same filters.</p></div>
+      <div className="min-w-0"><h1 className="page-title">Reports</h1></div>
       <div className="flex flex-wrap items-center gap-2"><Button className="border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>{setExportsOpen(true);void loadHistory();}} variant="secondary"><History/>Your exports{pendingExports?<span className="rounded-full bg-gold/20 px-1.5 text-xs text-gold-secondary tabular-nums">{pendingExports}</span>:null}</Button>{canExport?<Button disabled={exportDisabled} onClick={()=>void doExport()}><FileSpreadsheet/>{exporting?"Preparing…":"Export CSV"}</Button>:null}</div>
     </header>
 

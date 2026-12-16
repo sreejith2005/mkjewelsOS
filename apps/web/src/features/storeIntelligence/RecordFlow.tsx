@@ -123,7 +123,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
   // ----- Ready to start.
   const blocked = !rec.supported || !canRecord || !online || mic === "denied";
   return <div className="mx-auto max-w-lg space-y-4">
-    <div><h1 className="page-title">New conversation</h1><p className="mt-1 text-sm text-task-text-muted">Record a customer conversation to get a summary and coaching.</p></div>
+    <div><h1 className="page-title">New conversation</h1></div>
     {rec.error ? <Notice tone="danger">{rec.error}</Notice> : null}
     {!rec.supported ? <Notice tone="neutral">This device or browser cannot safely record here. Open JewelOS in Chrome over HTTPS, or use the updated Android app. No microphone was started.</Notice> : null}
     {rec.inAppWithoutNative ? <Notice tone="neutral">This app version can record only while this page stays open. Update JewelOS to keep recording with the screen off.</Notice> : null}
