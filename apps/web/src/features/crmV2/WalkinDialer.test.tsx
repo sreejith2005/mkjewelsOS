@@ -48,12 +48,30 @@ describe("New walk-in dialer", () => {
     expect(screen.getByText("2 matching clients")).toBeTruthy();
   });
 
-  it("waits for the 3rd digit and says so", async () => {
+  it("shows matches from the first digit", async () => {
     open();
-    tap("80");
-    expect(screen.getByText("1 more digit to see matching clients.")).toBeTruthy();
-    await pause();
-    expect(mocks.dial).not.toHaveBeenCalled();
+    expect(screen.getByText("Enter the mobile number to find or add a client.")).toBeTruthy();
+    tap("8");
+    await waitFor(() => expect(names()).toHaveLength(3));
+    expect(mocks.dial).toHaveBeenCalledWith("8", 0, expect.any(AbortSignal));
+  });
+
+  it("does not say nobody has it after one or two digits: a database without 0573 does not read them", async () => {
+    open();
+    tap("70");
+    expect(await screen.findByText("Keep typing the number.")).toBeTruthy();
+    expect(screen.queryByText(/No client's number/)).toBeNull();
+    tap("7");
+    expect(await screen.findByText(/No client's number starts with 707/)).toBeTruthy();
+  });
+
+  it("still finds clients at the 3rd digit when one digit got no answer", async () => {
+    mocks.dial.mockImplementation((digits: string) => Promise.resolve(digits.length < 3 ? answer(digits, []) : answer(digits)));
+    open();
+    tap("8"); await pause();
+    expect(screen.getByText("Keep typing the number.")).toBeTruthy();
+    tap("08");
+    await waitFor(() => expect(names()).toHaveLength(3));
   });
 
   it("B: narrows with the next digit, with no new request when everyone is already loaded", async () => {

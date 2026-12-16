@@ -84,6 +84,8 @@ export type CustomerListRow = Readonly<{
   household_code: string | null;
   primary_name: string | null;
   primary_phone: string | null;
+  /** The number that starts with the digits asked for by the New Walk-in dialer (migration 0573). */
+  matched_phone?: string | null;
   segment: CustomerSegment;
   lifecycle_stage: CustomerLifecycleStage;
   city: string | null;

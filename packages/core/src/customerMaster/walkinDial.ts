@@ -8,11 +8,10 @@ import { customerTypeLabel } from "./tags";
  * the question, put the answer in order, and say when the next digit needs no new question.
  */
 export const DIAL_LENGTH = 10;
-/**
- * Numbers are stored with their country code, and the client list answers from 5 digits of a number: with
- * 91 in front, that is the third digit typed. Fewer digits are not answered by the server.
- */
-export const DIAL_MIN_DIGITS = 3;
+/** The client list answers "+91" and the digits typed from the first one (migration 0573; before it, from the third). */
+export const DIAL_MIN_DIGITS = 1;
+/** Fewer digits than this and no answer says nothing about who exists: a database without 0573 does not read them. */
+export const DIAL_SURE_DIGITS = 3;
 export const DIAL_PAGE_SIZE = 50;
 
 /** A typed or pasted mobile as up to 10 digits: "+91 98200 53101", "098200 53101" and "9820053101" are the same. */
@@ -40,7 +39,7 @@ export type DialResult = DialPerson & Readonly<{ match: DialMatch }>;
 
 export function dialPerson(row: CustomerListRow): DialPerson {
   return {
-    client_code: row.client_code, name: row.primary_name, phone: row.primary_phone, place: row.place ?? row.city,
+    client_code: row.client_code, name: row.primary_name, phone: row.matched_phone ?? row.primary_phone, place: row.place ?? row.city,
     type: customerTypeLabel(row.segment, row.tags?.includes("marked_buyer")), last_contacted_at: row.last_contacted_at, franchise: row.franchise ?? null,
   };
 }
@@ -71,6 +70,8 @@ export function dialKnown(pages: ReadonlyMap<string, DialPage>, digits: string):
     const page = pages.get(digits.slice(0, length));
     if (!page) continue;
     if (length === digits.length) return page;
+    // An empty answer for one or two digits can be a database that does not read them: ask again.
+    if (!page.total && length < DIAL_SURE_DIGITS) continue;
     if (page.loaded < page.total || !page.people.every((person) => dialMatch(person.phone, page.digits) === "starts")) continue;
     const people = page.people.filter((person) => dialMatch(person.phone, digits) === "starts" || dialMatch(person.phone, digits) === "exact");
     return { digits, people, total: people.length, loaded: people.length };
