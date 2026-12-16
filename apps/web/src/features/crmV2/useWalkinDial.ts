@@ -15,11 +15,11 @@ export type WalkinDial = Readonly<{
   retry: () => void;
 }>;
 
-/** The whole number: the walk-in lookup, as the search box asks it (with the main database when CRM V2 is linked to it). */
+/** The whole number: the walk-in lookup, as the search box asks it. */
 async function exactPage(digits: string, signal: AbortSignal): Promise<DialPage> {
   const { people, phone } = await lookupCrmV2Walkin(digits, signal);
   const found = people.filter((person) => person.phone === (phone ?? `91${digits}`)).map((person): DialPerson => ({
-    store: person.store, client_code: person.client_code, name: person.name, phone: person.phone, place: person.city, type: person.type,
+    client_code: person.client_code, name: person.name, phone: person.phone, place: person.city, type: person.type,
     last_contacted_at: person.last_contacted_at, franchise: person.franchise,
   }));
   return { digits, people: found, total: found.length, loaded: found.length };
