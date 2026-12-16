@@ -6,7 +6,7 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { useCrmWorkspace } from "@/features/crm/CrmShared";
-import { CrmV2Frame, NewWalkinButton } from "./CrmV2Frame";
+import { CrmV2Frame } from "./CrmV2Frame";
 import { CrmV2Walkin } from "./CrmV2Walkin";
 import { NewWalkin, type NewWalkinStart } from "./NewWalkin";
 import { Client360 } from "./Client360";
@@ -60,7 +60,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
   // the search; moving to another page closes it.
   const [adding, setAdding] = useState<NewWalkinStart | null>(null);
   const view = route.section === "database" ? "database" : route.view;
-  useEffect(() => { setAdding(view === "home" && new URLSearchParams(search).get("q") ? "find" : null); }, [view, search]);
+  useEffect(() => { setAdding(view === "home" && new URLSearchParams(search).get("q") ? "find" : null); }, [view, path, search]);
   const onNew = () => setAdding("dial");
   const shiftedPath = (branchId: string | null) => (branchId ? `${paths.purchaseShifted}/${encodeURIComponent(branchId)}` : paths.purchaseShifted);
   const page = (): ReactNode => {
@@ -79,7 +79,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
     }
   };
   return (
-    <CrmV2Frame action={info ? <NewWalkinButton canRegister={canRegister} onClick={onNew} /> : null} compact={view === "client" || view === "visit"} current={current} items={pages} navigate={navigate} store={store}>
+    <CrmV2Frame current={current} items={pages} navigate={navigate} store={store} walkin={info ? { canRegister, onNew } : null}>
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {allowed ? page() : <EmptyState title="You cannot open this page">Ask an admin if you need it.</EmptyState>}
       </Suspense>
