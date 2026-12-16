@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
-  find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
+  find: vi.fn(), client360: vi.fn(), timeline: vi.fn(), persona: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), clients: vi.fn(),
   lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   CRM_V2_TIMELINE_PAGE_SIZE: 40,
   findCrmV2ByPhone: mocks.find,
   loadCrmV2Client360: mocks.client360,
-  loadCrmV2Timeline: mocks.timeline,
+  loadCrmV2Timeline: mocks.timeline, loadCrmClientPersona: mocks.persona,
   isCrmV2Merged: (value: object) => "merged_into" in value,
   CRM_V2_TAB_PAGE_SIZE: 30,
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
@@ -33,7 +33,8 @@ vi.mock("@/features/customers/api", async (importOriginal) => ({
 import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
 import { resetCrmWorkspaceCache } from "@/features/crm/CrmShared";
 import { resetCrmV2ActivityRecords } from "./CrmV2ActivityDetail";
-import { periodRange, shiftDay } from "./Client360Timeline";
+import type { ClientPersona } from "@jewelos/core/clientPersona";
+import { periodRange, shiftDay, withEvents } from "./Client360Timeline";
 import { journeyDays } from "./Client360";
 import { groupConsentHistory } from "./Client360Consent";
 
@@ -130,6 +131,7 @@ beforeEach(() => {
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
   mocks.clients.mockResolvedValue({ total: 0, rows: [] });
+  mocks.persona.mockResolvedValue(null);
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
 });
@@ -475,6 +477,84 @@ describe("Client 360", () => {
     fireEvent.change(within(journey).getByLabelText("Branch"), { target: { value: "Bandra" } });
     fireEvent.click(within(journey).getByRole("button", { name: "Oldest first" }));
     await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
+  });
+});
+
+const event = (id: string, at: string, over: Partial<ClientPersona["events"][number]> = {}): ClientPersona["events"][number] =>
+  ({ id, at, type: "remark", text: `Remark ${id}`, by: "Riya", state: null, due_at: null, kind: null, ...over });
+const persona: ClientPersona = {
+  facts: { beverage: { label: "Beverage", value: "Masala tea", at: "2026-12-05T07:00:00Z" }, client_category: { label: "Ticket size", value: "5 - 10 Lakh", at: "2026-12-05T07:00:00Z" } },
+  birthday: null, anniversary: { month: 11, day: 2, year: null },
+  journey: { first_contact_at: "2026-11-30T07:00:00Z", first_source: "Walk-in form", last_contact_at: "2026-12-05T07:00:00Z", last_reached_at: "2026-12-05T07:00:00Z", first_visit_at: "2026-11-30T07:00:00Z",
+    last_visit_at: "2026-12-05T07:00:00Z", first_purchase_at: null, last_purchase_at: null, purchases: 0, visits: 2, calls: 0, calls_reached: 0, messages: 0, undated: 0 },
+  bought_days: 0, last_came_at: "2026-12-05T07:00:00Z", came_days: 2, stores: [{ name: "Bandra", n: 2 }], staff: [], reasons: [{ name: "Price", n: 2 }],
+  times: { n: 2, weekend: 1, morning: 2, afternoon: 0, evening: 0 }, reached: [], categories: [], family: 1, referred_by: null, referrals: 0, do_not_call: false, segment: null,
+  events: [event("r1", "2026-12-02T07:00:00Z", { text: "Likes temple designs", state: "important" })],
+};
+
+describe("client persona on the timeline", () => {
+  const openTimeline = async (code = "MKV-000123") => {
+    render(<CrmWorkspacePage navigate={navigate} path={code.startsWith("MKC-") ? `/crm/clients/${code}` : `/crm/v2/clients/${code}`} search="" />);
+    fireEvent.click(await screen.findByRole("button", { name: "View full timeline" }));
+    return screen.findByRole("region", { name: "Customer journey" });
+  };
+
+  it("tells who the client is, then shows their remarks between the contacts", async () => {
+    mocks.persona.mockResolvedValue(persona);
+    const journey = await openTimeline();
+    const card = await within(journey).findByRole("region", { name: "Client persona" });
+    expect(card.textContent).toContain("Looks, not bought yet");
+    expect(within(card).getByText("Beverage & snack").nextElementSibling?.textContent).toBe("Masala tea");
+    expect(within(card).getByText("Store visits").nextElementSibling?.textContent).toBe("Came 2 times, bought nothing yet");
+    expect(within(within(journey).getByRole("region", { name: "Journey" })).getByText("2 visits")).toBeTruthy();
+    expect(mocks.persona).toHaveBeenCalledTimes(1);
+    const days = () => within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent).filter((text) => /2026/.test(text ?? ""));
+    await waitFor(() => expect(days()).toEqual(["Saturday, 5 December 2026", "Wednesday, 2 December 2026", "Monday, 30 November 2026"]));
+    expect(within(journey).getByText("Likes temple designs")).toBeTruthy();
+    // Only contacts have a kind: the remark goes when one is chosen. The persona stays and is not read again.
+    fireEvent.click(within(within(journey).getByRole("group", { name: "Kind of contact" })).getByRole("button", { name: /Store visits/ }));
+    await waitFor(() => expect(within(journey).queryByText("Likes temple designs")).toBeNull());
+    expect(mocks.persona).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(card).getByRole("button", { name: "Hide persona" }));
+    expect(within(card).queryByText("Beverage & snack")).toBeNull();
+  });
+
+  it("opens without the persona before migration 0569, and says when it cannot be read", async () => {
+    let journey = await openTimeline();
+    await waitFor(() => expect(within(journey).getByText("Showing 2 of 2")).toBeTruthy());
+    expect(within(journey).queryByRole("region", { name: "Client persona" })).toBeNull();
+    cleanup();
+    mocks.persona.mockRejectedValue(new Error("Profile is down"));
+    journey = await openTimeline();
+    await waitFor(() => expect(journey.textContent).toContain("The client persona could not be read. Profile is down"));
+    expect(await within(journey).findByText("Showing 2 of 2")).toBeTruthy();
+  });
+
+  it("names the form, the FMS and the step of an entry filled in JewelOS", async () => {
+    const base = { timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 0, call: 0, message: 0, other: 2 } };
+    const filled = (id: string, over: Record<string, unknown>) => ({ ...entry(id, "2026-12-05T07:00:00Z"), kind: "other", purpose: "other", channel: "not_recorded", outcome: null, notes: null, result: "neutral", products: [], ...over });
+    mocks.timeline.mockResolvedValue({ ...base, entries: [
+      filled("f", { source: "app_fms", process_name: "Feedback form", fms: { name: "Feedback FMS", reference: "FB-7", stage: "Call the client" } }), filled("g", { source: "app_form", process_name: "Exhibition enquiry" })] });
+    const journey = await openTimeline();
+    const row = (id: string) => document.getElementById(`entry-INT-${id}`)!.textContent!;
+    await within(journey).findByText("Showing 2 of 2");
+    expect(row("f")).toContain("FMS · Feedback FMS");
+    expect(row("f")).toContain("Form: Feedback form · Step: Call the client · FB-7");
+    expect(row("g")).toContain("Form · Exhibition enquiry");
+    for (const gone of ["Not recorded in the sheet", "Neutral", "Other · Reached"]) expect(row("f") + row("g")).not.toContain(gone);
+  });
+
+  it("keeps what is older than the loaded contacts for the next page", () => {
+    // The fixture's result is a plain string; the rows are whole timeline entries otherwise.
+    const entries = [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] as unknown as Parameters<typeof withEvents>[0];
+    const events = [event("old", "2026-11-01T07:00:00Z"), event("new", "2026-12-10T07:00:00Z"), event("mid", "2026-12-02T07:00:00Z")];
+    const ids = (order: "newest" | "oldest", more: boolean, list = entries) => withEvents(list, events, order, more).map((item) => item.entry?.interaction_id ?? item.event!.id);
+    const [a, b] = entries.map((item) => item.interaction_id);
+    expect(ids("newest", true)).toEqual(["new", a, "mid", b]);
+    expect(ids("newest", false)).toEqual(["new", a, "mid", b, "old"]);
+    expect(ids("oldest", false, [...entries].reverse())).toEqual(["old", b, "mid", a, "new"]);
+    // Contacts without a date come after everything dated.
+    expect(ids("newest", true, [entries[0]!, { ...entries[1]!, date_given: false }])).toEqual(["new", a, "mid", "old", b]);
   });
 });
 

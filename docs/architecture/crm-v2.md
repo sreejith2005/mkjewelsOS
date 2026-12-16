@@ -218,6 +218,14 @@ main menu, not a page of CRM's bar.
   dialog (`NewWalkin`); `?q=` on `/crm/v2` opens it there.
 - **Client database.** `crm_v2_customer_list` / `crm_v2_customer_list_filters` run the main list functions
   with the store switched to CRM V2, so types, tags, filters and sort are the same.
+- **Client persona on the Timeline (migration 0569, owner 2026-12-16), both CRMs.** `crm_v2_client_tab` /
+  `crm_v1_client_tab` answer `persona` (`customer.client_persona`): the profile answers listed in
+  `customer.persona_fields()` (newest of the best source, standardized where the Client Database does), the journey,
+  counts, and what is not part of a contact (remarks, follow-ups, appointments, referrals, gifts). Store visits and
+  purchases are counted in days, since one visit can be in the form, a sheet and billing. Sensitive fields need
+  `customers.view_sensitive`, gifts `crm.gift_entries`. The wording and the limits (a habit needs at least three
+  timed visits and 60% of them) are in `@jewelos/core/clientPersona`; no AI. `crm_v2_timeline` entries also carry
+  `call`, `sheets`, `fms` and the `answers` given in that contact.
 - **Follow-ups are tasks (migration 0563, owner 2026-12-15).** Each pending CRM V2 follow-up with a person on it has
   one `task_instances` row (`source` 'crm', `source_ref_id` the follow-up), linked in `customer.follow_up_tasks`.
   Triggers keep them one piece of work: closing the follow-up (Mark done, or the visit that answers it) completes the

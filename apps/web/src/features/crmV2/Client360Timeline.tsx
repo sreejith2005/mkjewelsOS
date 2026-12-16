@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
-import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
+import { timelineEntryFacts, type ClientPersonaEvent } from "@jewelos/core/clientPersona";
+import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmClientPersona, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
-import { TimelineEntry } from "@/features/customers/CustomerTimeline";
+import { Milestones, TimelineEntry } from "@/features/customers/CustomerTimeline";
 import { CrmV2ActivityDetail } from "./CrmV2ActivityDetail";
-import { indiaToday } from "@/features/crm/CrmShared";
+import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
+import { ClientPersonaCard, PersonaEventRow } from "./ClientPersonaCard";
 
 export type TimelinePeriod = "all" | "today" | "yesterday" | "7" | "30" | "90" | "custom";
 
@@ -43,11 +45,29 @@ const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZ
 const dayTitle = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 type Loaded = Readonly<{ scope: string; page: CrmV2TimelinePage; entries: CrmV2TimelinePage["entries"] }>;
+type TimelineItem = Readonly<{ entry: CrmV2TimelinePage["entries"][number]; event?: undefined } | { event: ClientPersonaEvent; entry?: undefined }>;
+
+/**
+ * Contacts with the remarks, follow-ups, appointments, referrals and gifts (migration 0569) put between them by
+ * time. While older (or, oldest first, newer) contacts are still to be loaded, what lies beyond the last one
+ * loaded waits for them. Contacts without a date stay last.
+ */
+export function withEvents(entries: CrmV2TimelinePage["entries"], events: readonly ClientPersonaEvent[], order: "newest" | "oldest", hasMore: boolean): TimelineItem[] {
+  const before = (a: string, b: string) => order === "newest" ? Date.parse(a) > Date.parse(b) : Date.parse(a) < Date.parse(b);
+  const waiting = [...events].sort((a, b) => before(a.at, b.at) ? -1 : before(b.at, a.at) ? 1 : 0);
+  const out: TimelineItem[] = [];
+  for (const entry of entries) {
+    while (waiting.length && (entry.date_given === false || before(waiting[0]!.at, entry.occurred_at))) out.push({ event: waiting.shift()! });
+    out.push({ entry });
+  }
+  if (!hasMore) out.push(...waiting.map((event) => ({ event })));
+  return out;
+}
 
 /**
  * The customer journey (CRM V2): every contact on the customer, grouped by
  * day, newest or oldest first, filtered by period, kind and branch on the
- * server, a page at a time. Contacts whose sheet gave no date come last, as
+ * server, a page at a time, under who the customer is (migration 0569). Contacts whose sheet gave no date come last, as
  * on the Client database Timeline.
  */
 export function Client360Timeline({ clientCode, branches }: { clientCode: string; branches: readonly string[]; navigate?: (to: string) => void }) {
@@ -62,6 +82,8 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
   const [round, setRound] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
+  // Read once for the client, whatever the list below is filtered to; null until migration 0569 is applied.
+  const persona = useServerRead(() => loadCrmClientPersona(clientCode), [clientCode]);
   const range = useMemo(() => periodRange(period, indiaToday(), custom), [period, custom]);
   const filters: CrmV2TimelineFilters = useMemo(() => ({ kind, from: range.from, to: range.to, branch: branch || null, order }), [kind, range, branch, order]);
   const scope = `${clientCode}|${JSON.stringify(filters)}`;
@@ -100,16 +122,21 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
   }, [clientCode, current, filters, loadingMore]);
 
   const groups = useMemo(() => {
-    const out: { key: string; title: string; entries: CrmV2TimelinePage["entries"][number][] }[] = [];
-    for (const entry of current?.entries ?? []) {
-      const undated = entry.date_given === false;
-      const key = undated ? "undated" : dayOf(entry.occurred_at);
+    const out: { key: string; title: string; items: TimelineItem[] }[] = [];
+    if (!current) return out;
+    // They have no kind of contact, and not every one has a branch, so they show only without those filters.
+    const events = kind === "all" && !branch
+      ? (persona.data?.events ?? []).filter((event) => (!range.from || dayOf(event.at) >= range.from) && (!range.to || dayOf(event.at) <= range.to)) : [];
+    for (const item of withEvents(current.entries, events, order, hasMore)) {
+      const undated = item.entry?.date_given === false;
+      const at = item.entry ? item.entry.occurred_at : item.event.at;
+      const key = undated ? "undated" : dayOf(at);
       const last = out.at(-1);
-      if (last && last.key === key) last.entries.push(entry);
-      else out.push({ key, title: undated ? "Date not given in the sheet" : dayTitle(entry.occurred_at), entries: [entry] });
+      if (last && last.key === key) last.items.push(item);
+      else out.push({ key, title: undated ? "Date not given in the sheet" : dayTitle(at), items: [item] });
     }
     return out;
-  }, [current]);
+  }, [current, persona.data, kind, branch, range, order, hasMore]);
 
   const counts = current?.page.counts;
   const allIds = (current?.entries ?? []).map((entry) => entry.interaction_id);
@@ -121,6 +148,9 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
 
   return (
     <section aria-label="Customer journey">
+      {persona.data ? <ClientPersonaCard persona={persona.data} />
+        : persona.error ? <div className="mb-4"><ErrorPanel message={`The client persona could not be read. ${persona.error}`} onRetry={persona.reload} /></div>
+        : persona.loading ? <div className="mb-4"><SkeletonRows label="Loading the client persona" rows={3} /></div> : null}
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[10rem]">
           <span className="label">Period</span>
@@ -160,7 +190,8 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
             <Button disabled={!allIds.length} onClick={() => setExpanded(new Set(allIds))} className="px-2 sm:px-4" type="button" variant="ghost"><ChevronsUpDown aria-hidden className="hidden h-4 w-4 sm:block" />Expand all</Button>
             <Button disabled={!expanded.size} onClick={() => setExpanded(new Set())} className="px-2 sm:px-4" type="button" variant="ghost"><ChevronsDownUp aria-hidden className="hidden h-4 w-4 sm:block" />Collapse all</Button>
           </div>
-          {!current.entries.length ? (
+          {kind === "all" ? <div className="mt-2"><Milestones entries={current.entries} total={current.page.total} /></div> : null}
+          {!groups.length ? (
             <EmptyState title="No contacts in this view">Change the period, kind or branch to see more of the journey.</EmptyState>
           ) : (
             <div className="mt-2 space-y-4">
@@ -168,9 +199,9 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
                 <section aria-label={group.title} key={group.key}>
                   <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 md:top-16 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
-                    {group.entries.map((entry) => (
+                    {group.items.map(({ entry, event }) => event ? <PersonaEventRow event={event} key={event.id} /> : (
                       <TimelineEntry details={<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} />}
-                        entry={entry} expanded={expanded.has(entry.interaction_id)} key={entry.interaction_id}
+                        entry={entry} expanded={expanded.has(entry.interaction_id)} facts={timelineEntryFacts(entry)} key={entry.interaction_id}
                         onToggle={() => toggle(entry.interaction_id)} />
                     ))}
                   </ol>
