@@ -1,11 +1,30 @@
 # CRM V1 and CRM V2 are two separate CRMs
 
-Owner decision 16 December 2026 (migration **0566**,
-`supabase/migrations/0566_crm_v1_v2_separate.sql`): CRM V2 uses only CRM V2's
-clients, CRM V1 only the main client database, and their data is never linked,
-copied or merged, in either direction. CRM V1 has every feature of CRM V2. This
-replaces the "linked" mode and the future merge of the 15 December brief
-(migration 0560).
+Owner decisions 16 December 2026 (migrations **0566** and **0567**): CRM V2 and
+CRM V1 (the main client database) keep separate clients; no record is linked,
+moved or merged. CRM V1 has every feature of CRM V2. What CRM V2 collects also
+reaches CRM V1, never the reverse. This replaces the "linked" mode and the future
+merge of the 15 December brief (migration 0560).
+
+| Entry | CRM V2 | CRM V1 |
+|---|---|---|
+| Walk-in completed in CRM V2 | yes | yes, recorded from the same form |
+| Walk-in completed in CRM V1 | no | yes |
+| Forms Library, task or FMS form with a customer's number | yes | yes |
+| Step of an FMS that a CRM V1 walk-in started | no | yes |
+| Google Sheets imports | no | yes |
+| Referrals, gift entries, follow-ups, remarks, consent | where added | where added |
+
+**How a copy is made (0567).** `crm_walkin_submit` records the visit with
+`customer.record_walkin_visit`, then `customer.copy_walkin_to_v1` runs the same
+function in the main store for CRM V1's own client, with a completed queue entry
+(`walkin_queue.copied_from`). `customer.v2_capture_form` (the trigger on
+`form_submissions`) captures into CRM V2, then `customer.copy_form_to_v1`. Both are
+repeatable, never fail the CRM V2 save, and log to `customer.v1_copy_log`
+(`copied` / `failed`, with the client and interaction made). Failures are in
+Settings > CRM V2 data with Retry. Copies make no second task for a follow-up.
+Forms already in CRM V2 were copied when 0567 ran; earlier CRM V2 walk-ins were
+not.
 
 ## 1. How it works
 
@@ -27,15 +46,15 @@ replaces the "linked" mode and the future merge of the 15 December brief
   the CRM a walk-in was opened in for its saves, else by the address
   (`/crm/v2/...` is CRM V2, other `/crm/...` is CRM V1, everything outside CRM is
   CRM V2). Addresses: `CRM_STORE_PATHS` in `@jewelos/core`.
-- **Shared on purpose:** staff, stores, CRM on duty, the walk-in form and its
-  question links, the Not Bought start date, and gift certificate numbers (one
-  paper certificate is given once).
+- **Own per CRM (0567):** the walk-in form and its question links, and the Not
+  Bought start date (`store` on `crm_form_bindings` and `crm_settings`).
+- **Shared on purpose:** staff, stores, CRM on duty, and gift certificate numbers
+  (one paper certificate is given once).
 - **Closed:** `customer.integration_mode()` always answers `isolated`;
   `settings_crm_integration_mode_set('linked')` is refused;
   `customer.v2_move_app_customers` and `v2_move_undo` (0536) refuse;
   `crm_v2_main_matches` answers nothing; `customers.lookup_main` is removed.
-- **Forms, tasks and FMS** capture into CRM V2 only, as since 0535. CRM V1 gets
-  its FMS data from the sheets it imports.
+- **Form autofill** outside CRM reads CRM V2 only, as before.
 - **Reports.** `customer.visit_facts` holds what each walk-in's form says.
   CRM V1's sheet walk-ins are read by the job `customer-visit-facts`
   (`customer.visit_facts_catch_up`, every 5 minutes, 5,000 visits, newest first;

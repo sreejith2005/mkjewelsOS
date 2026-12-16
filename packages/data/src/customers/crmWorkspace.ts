@@ -32,8 +32,12 @@ export type CrmWorkspaceInfo = Readonly<{
   walkin_form: CrmFormBinding;
 }>;
 
+/** The CRM on screen: its people and stores (the same in both), its own walk-in form and Not Bought start date. */
 export async function loadCrmWorkspace(): Promise<CrmWorkspaceInfo> {
-  const { data, error } = await db().rpc("crm_workspace", {});
+  const own = crmRpc("crm_workspace");
+  let { data, error } = await db().rpc(own, {});
+  // Before migration 0567 both CRMs had one walk-in form; CRM V1 keeps working until it is applied.
+  if (error?.code === "PGRST202" && own !== "crm_workspace") ({ data, error } = await db().rpc("crm_workspace", {}));
   if (error) throw error;
   // Shape fixed by migration 0513 (crm_workspace).
   return data as unknown as CrmWorkspaceInfo;
@@ -212,7 +216,7 @@ export async function submitCrmWalkin(queueId: string, templateId: string, answe
 }
 
 export async function saveCrmFormBinding(formFamilyId: string, fieldMap: Readonly<Record<string, string | readonly string[]>>): Promise<CrmFormBinding> {
-  const { data, error } = await db().rpc("crm_form_binding_save", { p_form_family_id: formFamilyId, p_field_map: asJson(fieldMap) });
+  const { data, error } = await db().rpc(crmRpc("crm_form_binding_save"), { p_form_family_id: formFamilyId, p_field_map: asJson(fieldMap) });
   if (error) throw error;
   return data as unknown as CrmFormBinding;
 }
@@ -306,6 +310,6 @@ export async function loadCrmGifts(filters: CrmGiftFilters, page: number): Promi
 }
 
 export async function saveCrmSettings(notBoughtFrom: string): Promise<void> {
-  const { error } = await db().rpc("crm_settings_save", { p_not_bought_from: notBoughtFrom });
+  const { error } = await db().rpc(crmRpc("crm_settings_save"), { p_not_bought_from: notBoughtFrom });
   if (error) throw error;
 }

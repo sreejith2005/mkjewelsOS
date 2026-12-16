@@ -103,10 +103,10 @@ insert into form_submissions (tenant_id, branch_id, form_template_id, data, subm
 values (pg_temp.fid('tenant'), pg_temp.fid('bandra'), pg_temp.fid('lead_form'),
         '{"client_name":"Zzq Neel Lead","mobile":"98200 53502","billing":"9820053599"}', pg_temp.fid('sales_profile'));
 select is((select result from customer.v2_capture_log where tenant_id = pg_temp.fid('tenant') order by id desc limit 1), 'captured', 'a lead form is captured');
-select is((select c.primary_name from customer.clients_all c join customer.client_phones_all p on p.client_id = c.id where p.phone = '919820053502'),
+select is((select c.primary_name from customer.clients_all c join customer.client_phones_all p on p.client_id = c.id where p.phone = '919820053502' and c.book = 'v2'),
   'Zzq Neel Lead', '... into a V2 customer named from the name question, found by the customer phone (not billing)');
-select is((select c.book from customer.clients_all c join customer.client_phones_all p on p.client_id = c.id where p.phone = '919820053502'), 'v2', '... in V2');
-select is((select count(*)::int from customer.client_phones where phone = '919820053502'), 0, '... and not in the main database');
+select is((select string_agg(c.book, ',' order by c.book) from customer.clients_all c join customer.client_phones_all p on p.client_id = c.id where p.phone = '919820053502'), 'main,v2', '... in V2, and (0567) as its own client in the main database');
+select is((select client_code ~ '^MKC-' from customer.clients c join customer.client_phones p on p.client_id = c.id where p.phone = '919820053502'), true, '... with its own MKC- code there');
 select is((select i.source || '/' || i.process_name from customer.interactions_all i join customer.v2_capture_log l on l.interaction_id = i.id
             where l.tenant_id = pg_temp.fid('tenant') order by l.id desc limit 1), 'app_form/Zzq lead form', '... with the form as a visit of theirs');
 select is(current_setting('customer.book', true), 'main', 'the capture leaves the caller in its own store');

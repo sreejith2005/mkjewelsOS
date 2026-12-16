@@ -56,7 +56,7 @@ it("gives CRM V1 the same pages as CRM V2, at its own addresses, without needing
     ["Dashboard", "/crm"], ["Walk-in", "/crm/walkins"], ["Purchase Shifted", "/crm/purchase-shifted"], ["Not Bought", "/crm/not-bought"], ["Client Database", "/crm/master"],
   ]);
   expect(within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByText("Main client database only. Separate from CRM V2.")).toBeTruthy();
+  expect(screen.getByText("Main client database, with new walk-ins, forms and FMS from CRM V2.")).toBeTruthy();
   fireEvent.click(within(nav).getByRole("link", { name: "Not Bought" }));
   expect(navigate).toHaveBeenCalledWith("/crm/not-bought");
   rerender(<CrmWorkspacePage navigate={navigate} path="/crm/not-bought" search="" />);
