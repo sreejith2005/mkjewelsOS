@@ -123,6 +123,8 @@ describe("Start trigger panel", () => {
     const user = userEvent.setup();
     mocks.test.mockResolvedValue({ matched: true, rules: [{ id: "r", field: "visit_status", operator: "equals", passed: true }], title: "Not bought · Asha", context: { client_code: "MKC-1" }, dueAt: "2026-11-10T15:30:00Z", firstStage: { key: "f1", name: "Follow-Up 1", type: "task" }, assignee: { method: "source_staff", name: "Synthetic Seller" } });
     render(<FmsStartTriggerPanel data={data} definition={definition} flowId="flow-1" onApply={vi.fn()} onClose={() => undefined} />);
+    // The dialog takes the focus a frame after it opens; typing before that loses a letter.
+    await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true));
     await user.type(screen.getByLabelText("Sample Visit status (bought?)"), "NO");
     await user.click(screen.getByRole("button", { name: /Test conditions/ }));
     const result = await screen.findByTestId("trigger-test-result");
