@@ -131,6 +131,10 @@ export type CustomerMasterFunctions = {
   crm_workspace: { Args: Record<string, never>; Returns: Json };
   crm_dashboard: { Args: { p_filters?: Json }; Returns: Json };
   crm_dashboard_drill: { Args: { p_filters: Json; p_key: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  // CRM V2 marketing analytics and CRM performance (migration 0565).
+  crm_v2_analytics: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_analytics_drill: { Args: { p_filters: Json; p_key: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_analytics_options: { Args: { p_franchise?: string | null }; Returns: Json };
   crm_not_bought: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_purchase_shifted: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_availability: { Args: { p_branch_id: string }; Returns: Json };

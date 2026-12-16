@@ -3,7 +3,7 @@
 // audited, permission-checked RPC; nothing here reads a table directly.
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { CrmDashboardPeriod } from "@jewelos/core/crmWorkspace";
+import type { CrmServerFilters } from "@jewelos/core/crmAnalytics";
 import type { CustomerClientPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
 
 const asJson = (value: unknown): Json => value as Json;
@@ -40,18 +40,14 @@ export async function loadCrmWorkspace(): Promise<CrmWorkspaceInfo> {
 }
 
 // Dashboard ------------------------------------------------------------------------------------
-export type CrmDashboardFilters = Readonly<{
-  period: CrmDashboardPeriod;
-  from?: string;
-  to?: string;
-  branches?: readonly string[];
-  crm?: string;
-  salesperson?: string;
-}>;
+/** Period, stores, people, and (with migration 0565) the marketing filters. */
+export type CrmDashboardFilters = CrmServerFilters;
 
 export type CrmBreakdownRow = Readonly<{ key: string; label: string; walkins: number; bought: number; not_bought: number }>;
 export type CrmVisitRow = Readonly<{
-  client_code: string; client_name: string | null; phone?: string | null; interaction_code: string; occurred_at: string; visit_day?: string;
+  client_code: string; client_name: string | null; phone?: string | null;
+  /** Null for a client with no visit yet (CRM analytics, migration 0565). */
+  interaction_code: string | null; occurred_at: string; visit_day?: string;
   branch: string; crm: string; salesperson: string; status: string | null;
   is_new?: boolean; conversion_day?: string | null; conversion_code?: string | null; days_to_convert?: number | null;
   previous_day?: string | null; gap_days?: number | null; age_days?: number | null;
