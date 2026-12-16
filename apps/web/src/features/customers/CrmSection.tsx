@@ -28,6 +28,9 @@ export function reviewCount(options: CustomerListFilterOptions | null): number {
   return (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
 }
 
+/** Brings the open page's tab into sight where the tabs scroll sideways. */
+const showActive = (item: HTMLElement | null) => { item?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); };
+
 /** The Client database destinations use the access and counts returned by its own read. */
 export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
   const items: { id: CrmSubsection; label: string; href: string; badge?: number }[] = [
@@ -40,13 +43,14 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
   if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview });
   return (
     <nav aria-label="Client database pages" className="-mx-4 -mt-4 mb-5 border-b border-task-border bg-task-muted/50 px-4 py-1.5 sm:-mx-6 sm:-mt-6 sm:px-6">
-      <ul className="flex flex-wrap gap-x-1">
+      {/* One row that scrolls sideways on a phone. */}
+      <ul className="scroll-x no-scrollbar flex gap-x-1 md:flex-wrap">
         {items.map(({ id, label, href, badge }) => {
           const active = id === current;
           return (
-            <li key={id}>
+            <li className="shrink-0" key={id} ref={active ? showActive : undefined}>
               <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : undefined} className={cn(
-                "flex min-h-11 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
+                "flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
                 active ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:border-task-border hover:text-task-text",
               )} href={href} onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;

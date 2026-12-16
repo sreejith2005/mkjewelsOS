@@ -240,10 +240,10 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     const { rerender, unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     fireEvent.click((await screen.findAllByRole("button", { name: "New Walk-in" }))[0]!);
     expect(within(screen.getByRole("dialog", { name: "Create New Walk-in" })).getByLabelText("Mobile number")).toBeTruthy();
-    // Opening a visit's form closes it.
+    // Opening another page closes it; the sidebar offers it there too.
     rerender(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.queryByRole("button", { name: "New Walk-in" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "New Walk-in" })).toHaveLength(1);
     unmount();
     mocks.access.permissions = { "crm.view": true, "crm.version_two": true };
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);

@@ -169,8 +169,10 @@ const openDrawers: HTMLElement[] = [];
  * focus inside while open, closes on Escape, and gives focus back to the
  * control that opened it.
  */
-export function Drawer({ title, onClose, children, footer, width = "md", description }: {
+export function Drawer({ title, onClose, children, footer, width = "md", side = "right", description }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: "md" | "lg" | "xl"; description?: ReactNode;
+  /** "left" is a menu: never as wide as the phone, so the page stays in sight beside it. */
+  side?: "left" | "right";
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -204,10 +206,11 @@ export function Drawer({ title, onClose, children, footer, width = "md", descrip
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-obsidian/60" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section aria-labelledby={titleId} aria-modal="true" className={cn(
-        "flex h-full w-full flex-col border-l border-task-border bg-task-bg pt-[env(safe-area-inset-top)] text-task-text shadow-2xl outline-none",
-        width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
+        "flex h-full w-full flex-col border-task-border bg-task-bg pt-[env(safe-area-inset-top)] text-task-text shadow-2xl outline-none",
+        side === "left" ? "max-w-[min(20rem,85vw)] border-r pl-[env(safe-area-inset-left)]" : "border-l",
+        side === "left" ? null : width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
       )} onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
         <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-task-border px-4">
           <div className="min-w-0 flex-1">

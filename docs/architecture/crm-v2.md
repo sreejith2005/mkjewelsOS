@@ -211,6 +211,10 @@ main menu, not a page of CRM's bar.
   and the cards both screens share. `customer.crm_visits` counts CRM V2 only while isolated; when linked it also
   counts main-database visits from before the switch day, on both screens. Counting rules are 0513's, not the retired
   CRM's: there Not Bought also took in store visits and price calculations.
+- **Sidebar (owner 2026-12-16, web only).** `CrmV2Frame` shows each CRM's pages and New Walk-in in a sidebar of its
+  own, not in the bar of tabs described below. From 768 px it stays beside the page: narrow (icon with its name
+  under it) or wide from 1440 px; from 1280 px a person folds or opens it, kept on the device. On a phone it opens
+  from the left (`Drawer` with `side="left"`). Client Database keeps its own tabs inside the page.
 - **Page design (owner design 2026-12-15, web only).** `CrmV2Frame` (heading, New Walk-in, icon tabs) holds every
   CRM V2 page; a client's page and a visit's form keep the tabs only. `CrmV2Walkin` is the day's list: the counts
   Mine, All I Can See and Waiting are `crm_walkin_queue` totals for the chosen status, store and day, read beside

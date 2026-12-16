@@ -249,13 +249,13 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
 
       {/* One row on a computer (kept in view while scrolling); three tidy rows on a phone. */}
       <div className="z-20 -mx-4 mb-3 grid grid-cols-3 gap-2 border-b border-task-border bg-task-bg px-4 pb-3 sm:-mx-6 sm:flex sm:flex-wrap sm:items-center sm:px-6 md:sticky md:top-16 md:pt-3">
-        <label className="relative col-span-3 block min-w-0 sm:max-w-sm sm:flex-1">
+        <label className="relative col-span-3 block min-w-0 sm:min-w-[9rem] sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
             placeholder={v2 ? "Find a customer: name, phone or MKV" : "Find a customer: name, phone, MKC, MKF or MKREF"} type="search" value={searchText} />
         </label>
         {v2 ? null : (
-          <div className="col-span-3 min-w-0 sm:max-w-md sm:flex-1">
+          <div className="col-span-3 min-w-0 sm:min-w-[9rem] sm:max-w-md sm:flex-1">
             <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
           </div>
         )}

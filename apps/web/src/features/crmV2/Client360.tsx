@@ -56,7 +56,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   return (
     <div>
       {back}
-      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]">
+      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_17rem]">
         <Identity data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} />
         <main aria-label="Customer workspace" className="min-w-0">
           <ClientBriefCard data={data} key={code} />
@@ -184,7 +184,7 @@ function Related({ data, onTimeline, remarks, consent }: { data: CrmV2Client360;
   // A CRM V2 visit has no page of its own (migration 0535): the card opens the Timeline, which holds it.
   const open = (_code: string) => onTimeline();
   return (
-    <aside aria-label="Related information" className="min-w-0 space-y-4">
+    <aside aria-label="Related information" className="min-w-0 space-y-4 lg:max-xl:col-start-2">
       {remarks}
       {consent}
       <Card icon={<Store />} title="Recent visit">
