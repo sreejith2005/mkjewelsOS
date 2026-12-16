@@ -161,7 +161,7 @@ export type CrmV2FamilyMember = Readonly<{
   visits?: number; last_visit_at?: string | null; segment?: string | null;
 }>;
 export type CrmV2IdentityCheck = Readonly<{
-  reason: "ambiguous" | "shared_phone_check" | "same_name_check"; created_at: string; other_code: string | null; other_name: string | null;
+  reason: "ambiguous" | "shared_phone_check" | "same_name_check" | "possible_same_person"; created_at: string; other_code: string | null; other_name: string | null;
 }>;
 
 export type CrmV2Family = Readonly<{

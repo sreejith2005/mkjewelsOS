@@ -208,10 +208,11 @@ export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clien
 }
 
 /** Who-is-who checks (migration 0562), one sentence each around the other person's name. */
-const CHECK_TEXT: Record<"ambiguous" | "shared_phone_check" | "same_name_check", (other: ReactNode) => ReactNode> = {
+const CHECK_TEXT: Record<"ambiguous" | "shared_phone_check" | "same_name_check" | "possible_same_person", (other: ReactNode) => ReactNode> = {
   shared_phone_check: (other) => <>Shares a mobile number with {other}.</>,
   same_name_check: (other) => <>Same name as {other} in another family: possibly the same person.</>,
   ambiguous: (other) => <>A visit could also have been {other}&apos;s.</>,
+  possible_same_person: (other) => <>Could be the same person as {other}.</>,
 };
 
 export function FamilyTab({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
