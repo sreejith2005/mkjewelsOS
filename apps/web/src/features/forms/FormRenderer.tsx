@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signedFormFileUrl, uploadFormFile } from "./api";
@@ -115,7 +115,10 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       remove: async () => undefined,
     };
   }, [crm, preview, readOnly, templateId]);
-  const [answers, setAnswers] = useState<Record<string, FormAnswer>>(() => Object.fromEntries(Object.entries(initialAnswers).filter((entry): entry is [string, FormAnswer] => entry[1] !== null && entry[1] !== undefined)));
+  const profileBranch = auth?.branch;
+  const openingAnswers = () => openingFormAnswers(readOnly ? [] : definition.fields, initialAnswers, dynamicOptions.masters,
+    profileBranch?.id === auth?.profile?.branch_id ? profileBranch ?? undefined : undefined, new Date());
+  const [answers, setAnswers] = useState(openingAnswers);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -413,7 +416,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       {navigation.routes.map((route, i) => <p key={i}>{route.name || (route.fieldKey ? resolved.fields.find(f => f.key === route.fieldKey)?.label : resolved.sections?.find(s => s.key === route.sectionKey)?.title)} -&gt; {route.target === "__submit__" ? "Submit form" : route.target === "__stage_end__" ? "End current form stage" : resolved.sections?.find(s => s.key === route.target)?.title ?? resolved.fields.find(f => "__question__:" + f.key === route.target)?.label ?? route.target}</p>)}
       <p>{navigation.submissionAllowed ? "The selected path ends with form submission." : "Waiting for a routing answer."}</p>
       {navigation.issues.map((issue, i) => <p className="text-danger" key={i}>{issue.message}</p>)}
-      <Button type="button" variant="secondary" onClick={() => { setAnswers({}); setStepKey(null); setFieldErrors({}); setError(null); setPreviewChecked(false); }}>Reset simulation</Button>
+      <Button type="button" variant="secondary" onClick={() => { setAnswers(openingAnswers()); setStepKey(null); setFieldErrors({}); setError(null); setPreviewChecked(false); }}>Reset simulation</Button>
     </div></details></> : null}
     {preview && previewChecked ? <Notice>Validation passed for this path. Nothing was saved.</Notice> : null}
     {resolved.fields.length === 0 ? <Notice tone="danger">This form version has no saved questions. Close it and edit the draft before publishing.</Notice> : null}

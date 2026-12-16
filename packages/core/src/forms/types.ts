@@ -92,7 +92,11 @@ export type FormRuleGroup = Readonly<{
 
 export type FormRule = FormRulePredicate | FormRuleGroup;
 
+export type FormPrefill = "current_datetime" | "profile_branch";
+
 export type FormValidation = Readonly<{
+  /** An editable starting answer calculated when the respondent opens the form. */
+  prefill?: FormPrefill | undefined;
   minLength?: number | undefined;
   maxLength?: number | undefined;
   min?: number | undefined;

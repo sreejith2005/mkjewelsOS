@@ -152,6 +152,8 @@ who build workflows, the designs.
 - [ ] Open a stage: tap it from Home or Tasks. It opens that exact stage. **My work** at the top goes back to Tasks.
 
 ## Forms Library
+
+- [ ] In the form builder, open the question's **Advanced settings**. For **Date and time**, enable **Prefill current date and time (IST)**. For a **Dropdown** using the branch list in Dropdown Master, enable **Prefill assigned branch**. Open a new response, verify both values, then change them and submit. A branch with no matching choice starts blank. Kiara explains the settings through app help.
 **What it is:** published forms you can fill, and forms you sent.
 - [ ] Edit with a live preview (2026-10-24): the form editor shows the real form beside the questions on wide screens (**Live preview**, **Desktop preview** / **Mobile preview**, **Start preview again**, **Hide preview** / **Show preview**); on phones press **Preview form** and **Edit** to switch. Every change shows immediately; sample answers are never submitted.
 - [ ] Fill a form: open Forms Library, find the form under **Forms to fill** (or **Search forms**), press **Fill form** (full screen on a phone). Questions marked * must be answered (the bar at the top counts them). Long forms go one step at a time with **Next** / **Back**; tap an earlier step to change it, and open **Check your answers before submitting** on the last step before **Submit form**. A missing answer is marked in red under its question. Choice questions may end with **Other**: pick it and type an answer.

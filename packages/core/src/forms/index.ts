@@ -22,4 +22,5 @@ export * from "./formUsage";
 export * from "./library";
 export * from "./sectionImport";
 export * from "./previewAnswers";
+export * from "./prefill";
 export * from "./userFilter";

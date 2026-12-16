@@ -1,3 +1,4 @@
+import { supportedFormPrefill } from "./prefill";
 import { FORM_QUESTION_TARGET_PREFIX } from "./sections";
 import { type FormFieldDefinition, type FormFieldType, type FormOption, type FormSectionDefinition, type FormTemplateDefinition } from "./types";
 import { OPTION_FIELD_TYPES, pruneOptionValueReferences } from "./fieldTypes";
@@ -47,7 +48,10 @@ export function updateFormField(definition: FormTemplateDefinition, key: string,
   const rename = patch.key !== undefined && patch.key !== key ? patch.key : null;
   const destination = (target: string | undefined) => rename !== null && target === FORM_QUESTION_TARGET_PREFIX + key ? FORM_QUESTION_TARGET_PREFIX + rename : target;
   let fields: readonly FormFieldDefinition[] = definition.fields.map((field, position): FormFieldDefinition => {
-    const next = position === index ? { ...field, ...patch } : field;
+    let next = position === index ? { ...field, ...patch } : field;
+    if (position === index && next.validation?.prefill && next.validation.prefill !== supportedFormPrefill(next)) {
+      next = { ...next, validation: { ...next.validation, prefill: undefined } };
+    }
     if (rename === null) return next;
     return { ...next, rule: renameFormRuleField(next.rule, key, rename),
       condition: next.condition?.fieldKey === key ? { ...next.condition, fieldKey: rename } : next.condition,
