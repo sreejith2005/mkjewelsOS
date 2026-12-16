@@ -1,4 +1,8 @@
-# CRM V2: who is this person, the activity record, the family (migration 0562)
+# Who is this person, the activity record, the family (migrations 0562 and 0568)
+
+> Since 16 December 2026 (migration 0568) the identity rules below also decide for CRM V1, for what is
+> entered in the app: sources `crm_walkin`, `crm_referral`, `app_form`, `app_fms`. Rows imported from
+> Google Sheets keep "one number, one client" (0405). See "CRM V1" below.
 
 Owner brief 2026-12-15 ("Customer 360°, advanced timeline, intelligent family mapping"). Phase 1:
 identity resolution, the full activity record on the timeline, and the family section. The main
@@ -13,7 +17,7 @@ client database is unchanged.
 | Identity | `customer.find_or_create_client`: one number = one client per franchise and store (unique `client_phones` per store). Families = `customer.households`; billing numbers were stored as a `billing` phone of the first person only; `phone_name_routes` (0453) splits a shared number by name. |
 | Counts | CRM V2 counts customers by Client ID; visits are interactions. Unchanged. |
 
-## Identity rules (CRM V2 only)
+## Identity rules
 
 `customer.find_or_create_client` hands every CRM V2 capture to `customer.v2_person` (walk-in, Forms
 Library / FMS forms, referrals, gifts). A registered mobile is not a person; the billing mobile ties a
@@ -23,7 +27,8 @@ family (household) together.
 |---|---|
 | Billing number known; one family member has this name | That member (even on another member's number). |
 | Billing number known; several members match | The likeliest (owner of the number, then oldest) and an `ambiguous` check. |
-| Billing number known; nobody in the family has this name | A new member of that family. |
+| Billing number known; nobody in the family has this name, but the number's person does (0568) | That person, who joins the family if alone in their own. Two families are never joined by one number. |
+| Billing number known; nobody has this name | A new member of that family. |
 | No family decision; the number's person has this name | That person. |
 | The number's person has another name | Someone who used the number before with that name; else a new person in the same family and a `shared_phone_check`. Never merged. |
 | Nothing known | A new person in a new family; a `same_name_check` when someone elsewhere has exactly this name. |
@@ -41,6 +46,21 @@ visit; `v2_person` finds the same person again, so no customer is added.
 
 Checks go to `customer.identity_review` (store `v2`), shown on the customer's Family tab as "Needs a
 check". Deciding them (merge or keep apart) in CRM V2 is phase 2.
+
+## CRM V1 (migration 0568)
+
+- `customer.find_or_create_client` hands app entries to `customer.v2_person` in either store.
+- A main-database client also carries names of other people who used the number (the sheets' rule). Such a
+  name counts as that client's only when its first name is the same, a person typed it, or the review
+  decided "same" (`customer.person_has_name`). A number with no name yet takes the first name given
+  (`customer.owner_is`).
+- A person kept apart from a number's owner gets a `phone_name_routes` row, so later sheet rows with that
+  number and name reach them. "Different people" in the shared-number review gives the old name to that
+  person instead of making a third record (`customer.split_shared_phone_name`).
+- Questions go to "Possibly same person" in Review duplicates (`possible_same_person`), only where names
+  are close, a visit could be two members', or both numbers of one name had records. Clearly different
+  names raise none. A decided pair is not asked again, and a family removal by a person is respected.
+- Existing records are not changed by the migration.
 
 ## Activity record
 
