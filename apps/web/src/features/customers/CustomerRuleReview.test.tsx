@@ -72,7 +72,7 @@ it("approves ticked cases from a rule's list, and undoes the batch", async () =>
   expect(await screen.findByText("ASHA MEHTA INSTA")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: "Tick every case on this page" }));
   fireEvent.click(screen.getByRole("button", { name: /Approve 2/ }));
-  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i1", "i2"], "approve", null));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i1", "i2"], "approve", null, null));
   expect(await screen.findByText("Approved 2 cases.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Undo the last decision" }));
   await waitFor(() => expect(mocks.undo).toHaveBeenCalledWith("b1"));
@@ -88,7 +88,7 @@ it("decides one case with the keyboard", async () => {
   await screen.findByText("ASHA MEHTA INSTA");
   fireEvent.keyDown(list, { key: "j" });
   fireEvent.keyDown(list, { key: "r" });
-  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i2"], "reject", null));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["i2"], "reject", null, null));
 });
 
 it("asks the AI about ticked No-rule cases after a confirmation, and accepts its suggestion", async () => {
@@ -107,7 +107,7 @@ it("asks the AI about ticked No-rule cases after a confirmation, and accepts its
   fireEvent.click(screen.getByRole("button", { name: "Ask AI" }));
   await waitFor(() => expect(mocks.ask).toHaveBeenCalledWith(["n1"], expect.any(Function)));
   fireEvent.click(await screen.findByRole("button", { name: /Accept AI \(1\)/ }));
-  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["n1"], "accept_ai", null));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["n1"], "accept_ai", null, null));
 });
 
 it("merges confirmed pairs after a confirmation and can undo a merge", async () => {
@@ -151,9 +151,29 @@ it("compares a case one by one like the other tabs: both records side by side, t
   // A decided case leaves the server's list.
   mocks.items.mockResolvedValue({ total: 1, items: [same[1]!] });
   fireEvent.click(screen.getByRole("button", { name: /^Approve: / }));
-  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["s1"], "approve", null));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["s1"], "approve", null, null));
   // The next case is shown.
   expect(await within(await screen.findByRole("region", { name: "Comparison" })).findAllByText("Ravi Jain")).toHaveLength(2);
+});
+
+it("keeps every answer one press away beside a suggestion, and records a family member with its relation (migration 0571)", async () => {
+  const cases: CustomerRuleReviewItem[] = [
+    { id: "s9", kind: "same_name", rule: "S1", proposal: "different", evidence: null, other_name: null, other_name_source: null, a: side("MKC-21", "Kiran Shah"), b: side("MKC-22", "Kiran Shah") },
+  ];
+  mocks.items.mockResolvedValue({ total: 1, items: cases });
+  mocks.page.mockRejectedValue(new Error("not needed"));
+  mocks.decide.mockResolvedValue({ done: 1, batch: "b9" });
+  render(<CustomerRuleReview onOpenClient={vi.fn()} />);
+  fireEvent.click(within((await screen.findByText("S1")).closest("li")!).getByRole("button", { name: "Review" }));
+  expect(await screen.findByRole("button", { name: "Approve: Different people" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Same person" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Family member" }));
+  expect(mocks.decide).not.toHaveBeenCalled();
+  const picker = within(screen.getByRole("region", { name: "Family member" }));
+  fireEvent.click(picker.getByRole("radio", { name: "Father" }));
+  fireEvent.click(picker.getByRole("button", { name: "Save as family" }));
+  await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith(["s9"], "family", null, { relation: "father", sure: true }));
 });
 
 it("compares a one-number case with the other name as Record B, and steps with Next", async () => {

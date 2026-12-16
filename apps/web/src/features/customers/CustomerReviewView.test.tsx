@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerClientPage, CustomerReviewItem, CustomerReviewSide } from "./api";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn(), queue: vi.fn(), clientPage: vi.fn(), filters: vi.fn() }));
-vi.mock("./api", () => ({ loadCustomerReviewList: mocks.list, decideCustomerReview: mocks.decide, loadCustomerReviewQueue: mocks.queue, loadCustomerClientPage: mocks.clientPage, loadCustomerListFilters: mocks.filters }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), decide: vi.fn(), queue: vi.fn(), clientPage: vi.fn(), filters: vi.fn(), rule: vi.fn() }));
+vi.mock("./api", () => ({ loadCustomerReviewList: mocks.list, decideCustomerReview: mocks.decide, decideCustomerRuleItems: mocks.rule, loadCustomerReviewQueue: mocks.queue, loadCustomerClientPage: mocks.clientPage, loadCustomerListFilters: mocks.filters }));
 
 import { CustomerReviewView } from "./CustomerReviewView";
 import { resetCrmSessionState } from "./crmSessionReset";
@@ -93,8 +93,8 @@ it("same person merges once, however often it is pressed, and moves to the next 
   render(<CustomerReviewView {...handlers()} />);
   fireEvent.click(within(await screen.findByRole("navigation", { name: "Review queue" })).getByRole("button", { name: /Mohan Das · Mohan Das/ }));
   const pair = within(screen.getByRole("article", { name: "MKC-100020 and MKC-100021" }));
-  fireEvent.click(pair.getByRole("button", { name: "Same person" }));
-  fireEvent.click(pair.getByRole("button", { name: "Same person" }));
+  fireEvent.click(pair.getByRole("button", { name: "Same person (merge)" }));
+  fireEvent.click(pair.getByRole("button", { name: "Same person (merge)" }));
   expect(mocks.decide).toHaveBeenCalledTimes(1);
   expect(mocks.decide).toHaveBeenCalledWith("r2", true);
   await act(async () => saving.resolve({ result: "merged", client_code: "MKC-100020" }));
@@ -145,9 +145,29 @@ it("same name, different numbers: merge or keep separate (migration 0453)", asyn
   // Only the chosen kind is read.
   expect(mocks.queue).not.toHaveBeenCalledWith("shared_phone");
   expect(screen.getByText("1 to decide")).toBeTruthy();
-  fireEvent.click(within(pair).getByRole("button", { name: "Merge" }));
+  fireEvent.click(within(pair).getByRole("button", { name: "Same person (merge)" }));
   expect(await screen.findByText("MKC-100030 and MKC-100031: Merged into one customer.")).toBeTruthy();
   expect(mocks.decide).toHaveBeenCalledWith("q1", true);
+});
+
+it("same name, different numbers: family member asks how they are related, then records it (migration 0571)", async () => {
+  mocks.queue.mockResolvedValue({ total: 1, items: [{ id: "q1", kind: "same_name", note: null, created_at: "2026-11-28T06:00:00Z", other_name: null, other_name_rows: null,
+    a: side("MKC-100030", "Meera Kapoor", "919820053001"), b: side("MKC-100031", "Meera Kapoor", "919820053002") }] });
+  mocks.rule.mockResolvedValue({ done: 1, batch: "b1" });
+  render(<CustomerReviewView {...handlers()} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Same name, different numbers" }));
+  const pair = await screen.findByRole("article", { name: "MKC-100030 and MKC-100031" });
+  expect(within(pair).getByRole("button", { name: "Different people" })).toBeTruthy();
+  fireEvent.click(within(pair).getByRole("button", { name: "Family member" }));
+  expect(mocks.rule).not.toHaveBeenCalled();
+  const picker = within(within(pair).getByRole("region", { name: "Family member" }));
+  fireEvent.click(picker.getByRole("radio", { name: "Son" }));
+  fireEvent.click(picker.getByRole("radio", { name: "Not sure" }));
+  expect(picker.getByText(/is .*'s son \(not sure\)/)).toBeTruthy();
+  fireEvent.click(picker.getByRole("button", { name: "Save as family" }));
+  await waitFor(() => expect(mocks.rule).toHaveBeenCalledWith(["q1"], "family", null, { relation: "son", sure: false }));
+  expect(mocks.decide).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Saved as family/)).toBeTruthy();
 });
 
 it("one number, different names: shows the other name as no separate record, and splits it off", async () => {

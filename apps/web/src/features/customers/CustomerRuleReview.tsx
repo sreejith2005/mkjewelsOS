@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Columns2, ExternalLink, GitMerge, Link2, List, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   CUSTOMER_REVIEW_DECISION_LABELS, CUSTOMER_REVIEW_RULE_INFO, customerTypeLabel, CUSTOMER_REVIEW_RULE_ORDER, DUP_AI_DAILY_LIMIT, dupAiCostEstimate, formatPhone,
-  reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts, type CustomerRuleMergeItem,
+  reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts, type CustomerFamilyDetails, type CustomerRuleMergeItem,
   type CustomerReviewDecision, type CustomerReviewRule, type CustomerRuleReviewItem, type CustomerRuleReviewOverview, type CustomerRuleReviewSide,
 } from "@jewelos/core";
 import {
@@ -15,11 +15,12 @@ import {
 import { invalidateSharedListFilters, recallView, rememberView } from "./crmSession";
 import { Drawer, EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
 import { Comparison, ProfilePreview, profiles, type Item, type Preview } from "./reviewCompare";
+import { FamilyPicker } from "./FamilyPicker";
 import { formatDateTime } from "./format";
 
 const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-IN");
 const PAGE = 50;
-const NOTHING_CHANGES = "Nothing is merged, separated or split: the decision is recorded and the case closes. Every decision can be undone.";
+const NOTHING_CHANGES = "Nothing is merged, separated or split: the decision is recorded and the case closes (a family decision also puts two records in one family). Every decision can be undone.";
 
 /**
  * Review duplicates by rule (migration 0537): every case sorted into a rule
@@ -236,21 +237,25 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
   }, [rule, view]);
   useEffect(() => { setSelected(new Set()); setFocus(0); void load(0, false); }, [load]);
 
-  const act = async (ids: readonly string[], action: CustomerRuleAction) => {
+  // Migration 0571: "Family member" first asks how they are related; the cases waiting for that answer.
+  const [familyFor, setFamilyFor] = useState<readonly string[] | null>(null);
+  const act = async (ids: readonly string[], action: CustomerRuleAction, family: CustomerFamilyDetails | null = null) => {
     if (!ids.length || busy) return;
+    if (action === "family" && !family) { setFamilyFor([...ids]); return; }
     setBusy(true); setError(null);
     try {
       let batch: string | null = null;
       let done = 0;
       for (let i = 0; i < ids.length; i += 1000) {
-        const result = await decideCustomerRuleItems(ids.slice(i, i + 1000), action, batch);
+        const result = await decideCustomerRuleItems(ids.slice(i, i + 1000), action, batch, family);
         batch = result.batch; done += result.done;
       }
       for (const item of items) if (ids.includes(item.id)) for (const side of [item.a, item.b]) if (side) profiles.delete(side.client_code);
       const left = items.filter((item) => !ids.includes(item.id));
-      setItems(left); setTotal((value) => Math.max(0, value - done)); setSelected(new Set());
+      setItems(left); setTotal((value) => Math.max(0, value - done)); setSelected(new Set()); setFamilyFor(null);
       setFocus((value) => Math.min(value, Math.max(0, left.length - 1)));
       const verb = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : action === "accept_ai" ? "Accepted the AI's suggestion for" : `Decided "${CUSTOMER_REVIEW_DECISION_LABELS[action]}" for`;
+      if (done === 0) { setError("Nothing was saved: these cases were already decided. Reading them again."); void load(0, false); return; }
       onDecided(`${verb} ${count(done)} ${done === 1 ? "case" : "cases"}.`, batch);
       // Keep the page full.
       if (left.length < PAGE / 2) void load(0, false);
@@ -272,7 +277,15 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
   const allOnPage = items.length > 0 && items.every((item) => selected.has(item.id));
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const chosen = [...selected];
-  const decisions: CustomerReviewDecision[] = info.list === "shared_phone" ? ["same", "different", "not_a_person", "family"] : ["same", "different"];
+  // Since 0571 "Family member" is a decision in both lists; "Not a person" only for a name on someone's number.
+  const decisions: CustomerReviewDecision[] = info.list === "shared_phone" ? ["same", "different", "not_a_person", "family"] : ["same", "different", "family"];
+  const familyItems = familyFor ? items.filter((item) => familyFor.includes(item.id)) : [];
+  const familyPanel = familyFor && familyItems.length ? (
+    <FamilyPicker busy={busy} className="mb-3" count={familyItems.length} key={familyFor.join(",")}
+      of={familyItems[0]!.a.name ?? familyItems[0]!.a.client_code} onCancel={() => setFamilyFor(null)}
+      onSave={(details) => void act(familyFor, "family", details)}
+      other={familyItems[0]!.b ? familyItems[0]!.b.name ?? familyItems[0]!.b.client_code : familyItems[0]!.other_name ?? "The other person"} />
+  ) : null;
 
   // Keyboard: J/K or arrows move, X or space ticks, A approves, R rejects, 1-4 decide by hand.
   const onKey = (event: KeyboardEvent<HTMLUListElement>) => {
@@ -325,8 +338,8 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
           {loading && !items.length ? <SkeletonRows label="Loading the cases" rows={6} /> : null}
           {!loading && !items.length && !error ? <EmptyState title="Nothing left here.">{view === "open" && counts?.rejected ? "Rejected suggestions are waiting under the other tab." : "Every case of this rule is decided."}</EmptyState> : null}
           {items.length ? (
-            <RuleCompare busy={busy} decisions={decisions} focus={Math.min(focus, items.length - 1)} info={info} items={items} loading={loading}
-              manual={manual} onAct={(id, action) => void act([id], action)} onFocus={setFocus} onMore={() => void load(items.length, true)} onPreview={setPreview} rule={rule} total={total} />
+            <RuleCompare busy={busy} decisions={decisions} familyPanel={familyPanel} focus={Math.min(focus, items.length - 1)} info={info} items={items} loading={loading}
+              manual={manual} onAct={(id, action) => void act([id], action)} onFocus={(index) => { setFamilyFor(null); setFocus(index); }} onMore={() => void load(items.length, true)} onPreview={setPreview} rule={rule} total={total} />
           ) : null}
           {preview ? <ProfilePreview code={preview.code} note={preview.note} onClose={() => setPreview(null)} onOpenClient={(code) => { setPreview(null); onOpenClient(code); }} /> : null}
         </>
@@ -350,6 +363,10 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
           <>
             <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "approve")}><Check aria-hidden className="h-4 w-4" />Approve {count(selected.size)}</Button>
             <Button className="min-h-9" disabled={busy} onClick={() => void act(chosen, "reject")} variant="danger"><X aria-hidden className="h-4 w-4" />Reject {count(selected.size)}</Button>
+            <span className="text-xs text-task-text-muted">or decide:</span>
+            {decisions.map((decision) => (
+              <Button className="min-h-9 px-2 text-xs" disabled={busy} key={decision} onClick={() => void act(chosen, decision)} variant="ghost">{CUSTOMER_REVIEW_DECISION_LABELS[decision]}</Button>
+            ))}
           </>
         )) : <span className="hidden text-xs text-task-text-muted sm:inline">Keys: J/K move · X tick · {manual ? "1–4 decide" : "A approve · R reject"}</span>}
       </div>
@@ -368,6 +385,7 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
           )}
         </div>
       ) : null}
+      {familyPanel}
       {error ? <div className="mb-2"><ErrorPanel message={error} onRetry={() => void load(0, false)} /></div> : null}
       {loading && !items.length ? <SkeletonRows label="Loading the cases" rows={6} /> : null}
       {!loading && !items.length && !error ? <EmptyState title="Nothing left here.">{view === "open" && counts?.rejected ? "Rejected suggestions are waiting under the other tab." : "Every case of this rule is decided."}</EmptyState> : null}
@@ -431,8 +449,8 @@ let ruleQueueShown = true;
  * One case at a time, laid out like "Same name, different numbers" and "One number, different names": the cases
  * on the left, the decision on top, why the case is here, then both records side by side field by field.
  */
-function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisions, busy, loading, onAct, onMore, onPreview }: {
-  rule: CustomerReviewRule; info: (typeof CUSTOMER_REVIEW_RULE_INFO)[CustomerReviewRule]; items: readonly CustomerRuleReviewItem[]; total: number;
+function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisions, busy, loading, onAct, onMore, onPreview, familyPanel }: {
+  rule: CustomerReviewRule; info: (typeof CUSTOMER_REVIEW_RULE_INFO)[CustomerReviewRule]; items: readonly CustomerRuleReviewItem[]; total: number; familyPanel: ReactNode;
   focus: number; onFocus: (index: number) => void; manual: boolean; decisions: readonly CustomerReviewDecision[]; busy: boolean; loading: boolean;
   onAct: (id: string, action: CustomerRuleAction) => void; onMore: () => void; onPreview: (preview: Preview) => void;
 }) {
@@ -460,12 +478,16 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
       {items.length < total ? <Button className="m-2 min-h-9" disabled={loading} onClick={onMore} variant="secondary">{loading ? "Loading…" : "Show more"}</Button> : null}
     </nav>
   );
+  const decisionMeans = (decision: CustomerReviewDecision) => decision === "family" ? "Asks how they are related, then records it on the customer." : "Recorded as your decision; the case closes.";
+  // A family suggestion is approved with its relation: it asks how they are related first.
   const choices: { action: CustomerRuleAction; label: string; means: string; primary: boolean }[] = manual
-    ? decisions.map((decision, index) => ({ action: decision, label: CUSTOMER_REVIEW_DECISION_LABELS[decision], means: "Recorded as your decision; the case closes.", primary: index === 0 }))
+    ? decisions.map((decision, index) => ({ action: decision, label: CUSTOMER_REVIEW_DECISION_LABELS[decision], means: decisionMeans(decision), primary: index === 0 }))
     : [
-        { action: "approve", label: `Approve: ${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}`, means: `Recorded as "${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}"; the case closes.`, primary: true },
+        { action: info.proposal === "family" ? "family" : "approve", label: `Approve: ${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}`, means: info.proposal === "family" ? decisionMeans("family") : `Recorded as "${CUSTOMER_REVIEW_DECISION_LABELS[info.proposal!]}"; the case closes.`, primary: true },
         { action: "reject", label: "Reject", means: "Moves to \"Rejected, decide yourself\".", primary: false },
       ];
+  // With a suggestion, the other answers stay one press away.
+  const others = manual ? [] : decisions.filter((decision) => decision !== info.proposal);
   if (manual && item.ai && item.ai.suggestion !== "unsure") choices.push({ action: "accept_ai", label: `Accept AI: ${CUSTOMER_REVIEW_DECISION_LABELS[item.ai.suggestion]}`, means: "Records the AI's suggestion as the decision.", primary: false });
   const columnShown = showQueue;
 
@@ -475,7 +497,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
       const key = event.key.toLowerCase();
       if (key === "j") { event.preventDefault(); step(1); }
       else if (key === "k") { event.preventDefault(); step(-1); }
-      else if (!busy && !manual && key === "a") { event.preventDefault(); onAct(item.id, "approve"); }
+      else if (!busy && !manual && key === "a") { event.preventDefault(); onAct(item.id, info.proposal === "family" ? "family" : "approve"); }
       else if (!busy && !manual && key === "r") { event.preventDefault(); onAct(item.id, "reject"); }
       else if (!busy && manual && /^[1-4]$/.test(key) && decisions[Number(key) - 1]) { event.preventDefault(); onAct(item.id, decisions[Number(key) - 1]!); }
     }} tabIndex={-1}>
@@ -517,6 +539,15 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
               </Button>
             </div>
           </section>
+          {others.length ? (
+            <p className="flex flex-wrap items-center gap-1.5 border-b border-task-border py-2 text-xs text-task-text-muted">
+              Or decide yourself:
+              {others.map((decision) => (
+                <Button className="min-h-8 px-2 text-xs" disabled={busy} key={decision} onClick={() => onAct(item.id, decision)} variant="secondary">{CUSTOMER_REVIEW_DECISION_LABELS[decision]}</Button>
+              ))}
+            </p>
+          ) : null}
+          {familyPanel ? <div className="mt-3">{familyPanel}</div> : null}
 
           <section aria-label="Evidence" className="flex items-start gap-3 border-b border-task-border py-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Link2 aria-hidden className="h-4 w-4" /></span>

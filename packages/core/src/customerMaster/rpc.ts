@@ -30,7 +30,7 @@ export type CustomerMasterFunctions = {
   // Migration 0537: review duplicates by rule.
   customer_rule_review_overview: { Args: Record<string, never>; Returns: Json };
   customer_rule_review_items: { Args: { p_rule: string; p_view?: string; p_offset?: number; p_limit?: number }; Returns: Json };
-  customer_rule_review_decide: { Args: { p_ids: string[]; p_action: string; p_batch?: string | null }; Returns: Json };
+  customer_rule_review_decide: { Args: { p_ids: string[]; p_action: string; p_batch?: string | null; p_family?: Json | null }; Returns: Json };
   customer_rule_review_decide_rule: { Args: { p_rule: string; p_action: string; p_batch?: string | null }; Returns: Json };
   customer_rule_review_undo: { Args: { p_batch: string }; Returns: Json };
   // Migration 0538: AI on request and the merge step.
@@ -74,6 +74,9 @@ export type CustomerMasterFunctions = {
   customer_family_change: { Args: { p_client_code: string; p_action: string; p_other_code: string; p_reason?: string | null }; Returns: Json };
   customer_referrer_set: { Args: { p_client_code: string; p_referrer_code: string | null; p_reason?: string | null }; Returns: Json };
   customer_relationship_undo: { Args: { p_edit: string }; Returns: Json };
+  // Migration 0571: family decided in Review duplicates, on the customer.
+  customer_family_links: { Args: { p_client_code: string }; Returns: Json };
+  customer_family_link_update: { Args: { p_link: string; p_relation: string; p_sure?: boolean; p_remove?: boolean }; Returns: Json };
   // Migration 0548: each person's page view and the sources of a customer.
   customer_view_prefs: { Args: Record<string, never>; Returns: Json };
   customer_view_prefs_save: { Args: { p_prefs: Json }; Returns: Json };

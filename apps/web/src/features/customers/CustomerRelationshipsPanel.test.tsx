@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerRelationships } from "@jewelos/core";
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), family: vi.fn(), referrer: vi.fn(), undo: vi.fn(), find: vi.fn() }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), family: vi.fn(), referrer: vi.fn(), undo: vi.fn(), find: vi.fn(), links: vi.fn(), linkUpdate: vi.fn() }));
 vi.mock("./api", () => ({
   loadCustomerRelationships: mocks.load, changeCustomerFamily: mocks.family, setCustomerReferrer: mocks.referrer,
+  loadCustomerFamilyLinks: mocks.links, updateCustomerFamilyLink: mocks.linkUpdate,
   undoCustomerRelationshipEdit: mocks.undo, loadCustomerMergeCandidates: mocks.find,
 }));
 
@@ -28,7 +29,7 @@ const data: CustomerRelationships = {
   history: [{ id: "e1", kind: "family_confirm", at: "2026-12-12T10:00:00Z", reason: null, change: "c1", other_code: "MKC-100001", member_code: "MKC-100002", by: "Owner", undone_at: null, can_undo: true }],
 };
 
-beforeEach(() => { mocks.load.mockResolvedValue(data); mocks.family.mockResolvedValue({ change: "x" }); mocks.referrer.mockResolvedValue({ change: "y" }); mocks.undo.mockResolvedValue({ reversed: true }); });
+beforeEach(() => { mocks.links.mockResolvedValue({ can_edit: false, links: [] }); mocks.linkUpdate.mockResolvedValue(undefined); mocks.load.mockResolvedValue(data); mocks.family.mockResolvedValue({ change: "x" }); mocks.referrer.mockResolvedValue({ change: "y" }); mocks.undo.mockResolvedValue({ reversed: true }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it("shows the family with how each member is linked, possible members, the Family ID note and referrals", async () => {
@@ -64,4 +65,20 @@ it("confirms a member, takes one out with a reason, sets the referrer and undoes
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(mocks.undo).toHaveBeenCalledWith("e1"));
   expect(onChanged).toHaveBeenCalledTimes(4);
+});
+
+it("shows the relations decided in Review duplicates and lets an allowed person set one (migration 0571)", async () => {
+  mocks.links.mockResolvedValue({ can_edit: true, links: [
+    { id: "l1", relation: "wife", sure: false, of_this: true, other_code: null, other_name: "Seema Mehta", on_this_number: true, made_by: "Neha", made_at: "2026-12-16T06:00:00Z", edited_at: null },
+    { id: "l2", relation: "unknown", sure: null, of_this: true, other_code: "MKC-100099", other_name: "Kiran Rao", on_this_number: false, made_by: "Neha", made_at: "2026-12-16T06:00:00Z", edited_at: null },
+  ] });
+  render(<CustomerRelationshipsPanel clientCode="MKC-100001" onChanged={() => undefined} onOpenClient={() => undefined} refresh={0} />);
+  const section = within((await screen.findByText(/Relations decided in Review duplicates/)).closest("section")!);
+  expect(section.getByText("Wife")).toBeTruthy();
+  expect(section.getByText("Not sure")).toBeTruthy();
+  expect(section.getByText("On this customer's number")).toBeTruthy();
+  fireEvent.click(section.getByRole("button", { name: "Set relation" }));
+  fireEvent.click(section.getByRole("radio", { name: "Brother" }));
+  fireEvent.click(section.getByRole("button", { name: "Save relation" }));
+  await waitFor(() => expect(mocks.linkUpdate).toHaveBeenCalledWith("l2", { relation: "brother", sure: true }));
 });
