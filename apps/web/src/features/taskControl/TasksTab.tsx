@@ -271,7 +271,7 @@ export function TasksTab({
       ) : null}
 
       <Panel
-        description={`${evidence.tasks_total.toLocaleString("en-IN")} task${evidence.tasks_total === 1 ? "" : "s"} in this view, of ${(evidence.kind_counts?.all ?? evidence.stats.tasks_total).toLocaleString("en-IN")} in scope. ${evidence.stats.evidence_files.toLocaleString("en-IN")} file${evidence.stats.evidence_files === 1 ? "" : "s"} uploaded, ${fileSize(evidence.stats.evidence_bytes)} total. Files open in a new tab through a 60-second signed link.`}
+        description={`${evidence.tasks_total.toLocaleString("en-IN")} task${evidence.tasks_total === 1 ? "" : "s"} in this view, of ${(evidence.kind_counts?.all ?? evidence.stats.tasks_total).toLocaleString("en-IN")} in scope. ${evidence.stats.evidence_files.toLocaleString("en-IN")} file${evidence.stats.evidence_files === 1 ? "" : "s"} uploaded, ${fileSize(evidence.stats.evidence_bytes)} total.`}
         title="Assigned tasks"
       >
         {evidence.tasks.length === 0 ? (

@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useMemo, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import {
@@ -68,9 +69,7 @@ export function FmsPerformance({ flows, filter, onOpen }: { flows: PerformanceFl
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-task-text-muted">
-        Counts are person-step assignments (form, task and approval steps) due in the period; a step shared by two people counts for both. End, branch and notification nodes, skipped or stopped steps and cancelled runs are not counted.
-      </p>
+      <div className="flex flex-wrap items-center"><InfoNote caption="How this is counted" label="How this is counted" text="Counts are person-step assignments (form, task and approval steps) due in the period; a step shared by two people counts for both. End, branch and notification nodes, skipped or stopped steps and cancelled runs are not counted." /></div>
       {selected ? <StagePanel filter={filter} flow={selected} onClose={() => setSelected(null)} onOpen={onOpen} /> : null}
     </div>
   );
@@ -130,7 +129,7 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-task-text-muted">Activated = distinct stage visits; a looped stage counts each visit. Median time runs from activation to completion over completed visits.</p>
+            <div className="flex flex-wrap items-center"><InfoNote caption="How this is counted" label="How this is counted" text="Activated = distinct stage visits; a looped stage counts each visit. Median time runs from activation to completion over completed visits." /></div>
           </div>
         ) : <p className="py-4 text-center text-sm text-task-text-muted">No step work due in this period for this workflow.</p>
       ) : null}

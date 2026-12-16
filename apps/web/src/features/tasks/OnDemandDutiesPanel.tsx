@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, Hand, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -83,7 +84,7 @@ export function OnDemandDutiesPanel({ reloadKey, onOpenTask, onLoaded }: Readonl
         <ChevronDown aria-hidden className={`size-5 shrink-0 text-task-text-muted transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? <div className="border-t border-task-border px-3 pb-3 sm:px-4" id="on-demand-duties-list">
-        <p className="pt-3 text-xs text-task-text-muted">Do them whenever you can; they come back every day. A started duty also appears in your task list so you can finish it later. If a manager assigns one, it moves up your list as high priority.</p>
+        <div className="flex flex-wrap items-center pt-1"><InfoNote caption="How anytime duties work" label="How anytime duties work" text="Do them whenever you can; they come back every day. A started duty also appears in your task list so you can finish it later. If a manager assigns one, it moves up your list as high priority." /></div>
         {duties.length >= SEARCH_FROM ? <input
           aria-label="Search anytime duties"
           className="mt-3 min-h-11 w-full rounded-lg border border-task-border bg-task-bg px-3 text-sm text-task-text placeholder:text-task-text-muted"

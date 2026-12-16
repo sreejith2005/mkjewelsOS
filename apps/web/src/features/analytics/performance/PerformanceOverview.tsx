@@ -47,7 +47,7 @@ function Attention({ data, onOpen }: { data: PerformancePayload; onOpen: Open })
   const followUpClass = "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-task-accent";
   return (
     <section aria-label="Needs attention" className="min-w-0">
-      <Panel description="Start with older backlog, then follow up on overdue work due in this period." title="Needs attention">
+      <Panel title="Needs attention">
         <div className="grid items-start gap-3 md:grid-cols-3">
           {data.backlog.overdue_before_period > 0 ? <button className="w-full rounded-xl border border-task-overdue/25 bg-task-overdue/5 p-3 text-left hover:border-task-overdue/50 focus-visible:outline-task-accent" onClick={() => onOpen("backlog", "Overdue from before this period", data.backlog.overdue_before_period)} type="button">
             <span className="text-2xl font-semibold tabular-nums text-task-overdue">{number(data.backlog.overdue_before_period)}</span>
@@ -58,7 +58,6 @@ function Attention({ data, onOpen }: { data: PerformancePayload; onOpen: Open })
             <p className="mb-1 px-2 text-xs font-semibold">Workflow follow-up</p>
             {flows.map((flow) => <button className={followUpClass} key={flow.flow_id} onClick={() => onOpen("overdue", `${flow.flow_name} · Overdue work`, flow.overdue, { flow_id: flow.flow_id, kind: "fms" })} type="button"><span className="min-w-0 break-words text-sm font-medium">{flow.flow_name}</span><span className="shrink-0 text-xs text-task-accent">Review overdue →</span></button>)}
           </div> : null}
-          {flows.length ? <p className="text-xs text-task-text-muted md:col-span-3">Highest overdue counts first. Use the tables below for the full comparison.</p> : null}
           {data.pendingStartForms > 0 ? <p className="border-t border-task-border pt-3 text-xs leading-relaxed text-task-text-muted md:col-span-3"><span className="font-semibold text-task-text">{number(data.pendingStartForms)} FMS start forms waiting.</span> Current standing assignments; outside the period’s scores.</p> : null}
         </div>
       </Panel>

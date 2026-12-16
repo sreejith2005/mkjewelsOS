@@ -37,7 +37,7 @@ export function SalesAnalytics({ data }: { data: SiAnalytics }) {
       <Panel><BarChart points={dailyPoints(data, (d) => d?.sessions ?? 0)} title="Conversations per day" valueLabel="Conversations" /></Panel>
       <Panel><BarChart points={dailyPoints(data, (d) => d?.confirmed ?? 0)} title="CRM-confirmed conversions per day (by conversation date)" valueLabel="Confirmed" /></Panel>
     </div>
-    <Panel description="Stages count only when the AI's reading cites transcript evidence. Drop-off = previous stage − this stage." title="Conversation stages">
+    <Panel info="Stages count only when the AI's reading cites transcript evidence. Drop-off = previous stage − this stage." title="Conversation stages">
       <table className="w-full text-sm">
         <caption className="sr-only">Conversation stages with counts and drop-off</caption>
         <thead><tr className="text-left text-xs text-task-text-muted"><th className="py-2 pr-2 font-semibold" scope="col">Stage</th><th className="py-2 pr-2 text-right font-semibold" scope="col">Conversations</th>
@@ -53,15 +53,14 @@ export function SalesAnalytics({ data }: { data: SiAnalytics }) {
       </table>
       <p className="mt-2 text-xs text-task-text-muted">{SI_DEFINITIONS.funnel_confirmed.meaning} {incompleteNote(data) ?? ""}</p>
     </Panel>
-    <Panel description="When customers came in (India time). Tap a cell for those conversations." title="Visits by day and hour">
+    <Panel info="When customers came in (India time). Tap a cell for those conversations." title="Visits by day and hour">
       <Heatmap onSelect={(dow, hour) => api.open({ title: `${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][dow - 1]} ${hour}:00`, metric: siSlotKey(dow, hour), filters: api.base })} slots={data.by_slot} />
-      <p className="mt-2 text-xs text-task-text-muted">Staffing comparison is not shown: rostered hours are not connected to recordings, so visits per person on duty cannot be calculated honestly.</p>
     </Panel>
     <div className="grid gap-4 lg:grid-cols-2">
-      <Panel description="Conversations mentioning each product (words as said)." title="Top product requests">
+      <Panel info="Conversations mentioning each product (words as said)." title="Top product requests">
         <BreakdownList empty="No products mentioned yet." items={data.products.map((p) => ({ key: p.text, label: p.text, value: p.sessions, detail: `${p.confirmed ?? 0} confirmed`, drill: { title: `“${p.text}”`, metric: `product:${p.text}` } }))} label="Top product requests" />
       </Panel>
-      <Panel description={`Confirmed ÷ CRM-checked, shown from ${min} CRM-checked conversations.`} title="Conversion by product type">
+      <Panel info={`Confirmed ÷ CRM-checked, shown from ${min} CRM-checked conversations.`} title="Conversion by product type">
         <BreakdownTable rows={data.categories.map((r) => ({ ...r, label: label(SI_CATEGORY_LABEL, r.key), metric: `category:${r.key}` }))} min={min} empty="No product types recognised yet." />
       </Panel>
     </div>
@@ -120,7 +119,7 @@ export function CoachingAnalytics({ data, navigate }: { data: SiAnalytics; navig
       <Figure definition={SI_DEFINITIONS.flagged} value={c.flagged} />
       <Figure definition={SI_DEFINITIONS.unscored} sample={`of ${c.analysed} analysed`} value={c.unscored} />
     </div>
-    <Panel description="Average rating out of 10 per scored area; lowest first. Change is against the prior period." title="Areas needing coaching">
+    <Panel info="Average rating out of 10 per scored area; lowest first. Change is against the prior period." title="Areas needing coaching">
       {data.dimensions.length ? <table className="w-full text-sm">
         <thead><tr className="text-left text-xs text-task-text-muted"><th className="py-2 pr-2 font-semibold" scope="col">Area</th><th className="py-2 pr-2 text-right font-semibold" scope="col">Average (N)</th><th className="py-2 text-right font-semibold" scope="col">Change</th></tr></thead>
         <tbody>{data.dimensions.map((d) => <tr className="border-t border-task-border" key={d.key}><th className="py-2 pr-2 text-left font-normal" scope="row">{d.label}</th>
@@ -132,16 +131,16 @@ export function CoachingAnalytics({ data, navigate }: { data: SiAnalytics; navig
       <label className="mb-3 block max-w-xs"><span className="label">Area</span><select className="field" onChange={(e) => setDimension(e.target.value)} value={dimension}>{data.dimensions.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select></label>
       <LineChart format={(v) => `${v.toFixed(1)}/10`} max={10} points={weeks.map((w) => ({ key: w.week, label: `Week of ${dayLabel(w.week)} (${w.assessed})`, value: w.average }))} title="Average rating per week (0–10)" valueLabel="Average rating" />
     </Panel> : null}
-    <Panel description={`Tiers need at least ${min} scored conversations.`} title="Performance tiers">
+    <Panel info={`Tiers need at least ${min} scored conversations.`} title="Performance tiers">
       <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">{(Object.keys(tiers) as SiTier[]).map((t) => <li className="rounded-lg border border-task-border p-2" key={t}><span className="block text-xs text-task-text-muted">{SI_TIER_LABEL[t]}</span><span className="text-lg font-semibold tabular-nums">{tiers[t]}</span></li>)}</ul>
       <PeopleTable min={min} rows={data.by_employee} />
     </Panel>
-    <Panel description="One dot per person with enough scored and CRM-checked conversations." title="Score vs confirmed conversion">
+    <Panel info="One dot per person with enough scored and CRM-checked conversations." title="Score vs confirmed conversion">
       <p className="mb-2 text-sm text-task-text">{siCorrelationText(data.correlation.employees.r, data.correlation.employees.n, min)}</p>
       <p className="mb-2 text-xs text-task-text-muted">Per conversation: {siCorrelationText(data.correlation.sessions.r, data.correlation.sessions.n, min)}</p>
       <Scatter caption="People: average score vs confirmed conversion" points={points} />
     </Panel>
-    <Panel description="Strengths the AI cited in conversations scoring 80 or more. The Coaching tab lists the strongest examples to share." title="What good looks like">
+    <Panel info="Strengths the AI cited in conversations scoring 80 or more. The Coaching tab lists the strongest examples to share." title="What good looks like">
       <BreakdownList empty="No strong, scored conversations in this period." items={data.mentions.strengths.map((m) => ({ key: m.text, label: m.text, value: m.sessions, drill: { title: "Strong conversations", metric: "scored" } }))} label="Strengths" />
       <a className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-gold-secondary hover:underline" href={siPath.coaching()} onClick={(e) => { e.preventDefault(); navigate(siPath.coaching()); }}>Open Coaching (review queue and strongest examples)</a>
     </Panel>
@@ -171,9 +170,9 @@ export function CustomerAnalytics({ data }: { data: SiAnalytics }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel title="Product type"><BreakdownTable empty="No product types recognised yet." min={min} rows={data.categories.map((r) => ({ ...r, label: label(SI_CATEGORY_LABEL, r.key), metric: `category:${r.key}` }))} /></Panel>
       <Panel title="Metal and design"><BreakdownTable empty="No metal or design words recognised yet." min={min} rows={data.elements.map((r) => ({ ...r, label: label(SI_ELEMENT_LABEL, r.key), metric: `element:${r.key}` }))} /></Panel>
-      <Panel description="From the budget the customer stated, with evidence." title="Price band"><BreakdownList empty="No budgets stated." items={bands} label="Price bands" /></Panel>
+      <Panel info="From the budget the customer stated, with evidence." title="Price band"><BreakdownList empty="No budgets stated." items={bands} label="Price bands" /></Panel>
       <Panel title="What came up"><BreakdownList empty="Nothing analysed yet." items={["customer_questions", "price_concern", "objection", "stock_gap", "competitor_mention", "upsell_opportunity", "drop_off"].map(signal)} label="Signals" /></Panel>
-      <Panel description="Concerns and reasons not to buy, grouped by the words used." title="Objections">
+      <Panel info="Concerns and reasons not to buy, grouped by the words used." title="Objections">
         <BreakdownList empty="No concerns recorded." items={data.mentions.concerns.map((m) => ({ key: m.text, label: m.text, value: m.sessions, drill: { title: `“${m.text}”`, metric: `concern:${m.text}` } }))} label="Objections" />
       </Panel>
       <Panel title="Other stores mentioned">
@@ -198,14 +197,14 @@ export function LeadershipAnalytics({ data }: { data: SiAnalytics }) {
       <Figure change={conversion.state === "ok" && prior.state === "ok" ? siChange(conversion.value, prior.value, "rate") : null} definition={SI_DEFINITIONS.conversion_rate} sample={`${c.crm.confirmed} of ${c.crm.eligible}`} value={siRateText(conversion)} />
       <Figure definition={SI_DEFINITIONS.at_risk} sample={data.meta.ticket_inr === null ? "No ticket set" : undefined} value={c.at_risk} />
     </div>
-    <Panel description="Rules, most urgent first. Tap one for the conversations behind it." title="Branch priorities">
+    <Panel info="Rules, most urgent first. Tap one for the conversations behind it." title="Branch priorities">
       {actions.length ? <ol className="space-y-2">{actions.map((a, i) => <li key={`${a.branch_id}-${a.metric}-${i}`}>
         <button className="block w-full rounded-lg border border-task-border p-3 text-left hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => api.open({ title: `${a.branch_name}: ${a.title}`, metric: a.metric, filters: { ...api.base, branch_ids: [a.branch_id] } })} type="button">
           <span className="text-xs font-semibold text-task-text-muted">{a.priority === 1 ? "Now" : a.priority === 2 ? "This week" : "When you can"} · {a.branch_name}</span>
           <span className="block text-sm font-semibold text-task-text">{a.title}</span><span className="block text-xs text-task-text-muted">{a.detail}</span>
         </button></li>)}</ol> : <p className="text-sm text-task-text-muted">Nothing needs attention by these rules.</p>}
     </Panel>
-    <Panel description="Score change is the demonstrated coaching trend: same people and branch, this period vs the one before." title="Branches"><BranchTable min={min} rows={data.by_branch} /></Panel>
+    <Panel info="Score change is the demonstrated coaching trend: same people and branch, this period vs the one before." title="Branches"><BranchTable min={min} rows={data.by_branch} /></Panel>
     <Panel title="Opportunity at risk (hypothetical)"><p className="text-sm text-task-text-muted">{opportunityText(siOpportunity(c.at_risk, c.crm.confirmed, c.crm.eligible, data.meta.ticket_inr, min), c.at_risk, data.meta.ticket_inr)}</p></Panel>
     <More title="Data quality">
       <ul className="divide-y divide-task-border text-sm">{([["Removed after retention", c.retention_removed], ["No summary yet", c.not_analysed], ["Recording interrupted", c.interrupted], ["Audio hard to hear", q.low_audio],

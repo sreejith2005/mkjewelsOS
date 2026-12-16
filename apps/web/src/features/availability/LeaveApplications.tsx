@@ -121,7 +121,6 @@ export function LeaveApplications() {
 
   if (!profile) return null;
   return <section aria-label="Leave management" className="space-y-4">
-    <p className="text-sm text-soft-grey">Apply, complete your handover, and follow HR's decision.</p>
     {canApply !== null ? <div className="flex flex-wrap gap-2" role="tablist" aria-label="Leave management">
       {tabs.map((item) => <Button aria-selected={tab === item} key={item} onClick={() => switchTab(item)} role="tab" variant={tab === item ? "primary" : "secondary"}>{tabLabels[item]}{item === "handover" && handoverRows.length ? ` (${handoverRows.length})` : ""}</Button>)}
     </div> : null}

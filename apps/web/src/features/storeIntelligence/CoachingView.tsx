@@ -40,16 +40,16 @@ export function CoachingView({ navigate, range }: { navigate: (path: string) => 
     {error && !insights.data ? <ErrorState message={error} onRetry={() => { insights.reload(); lists.reload(); }} />
       : !insights.data || !lists.data ? <SkeletonRows label="Loading coaching" rows={4} />
       : <>
-        <Panel description="Staff see coaching only after you approve it." title="Waiting for your review">
+        <Panel info="Staff see coaching only after you approve it." title="Waiting for your review">
           <CardList cards={lists.data.to_review} empty="Nothing waiting. Well done." navigate={navigate} />
         </Panel>
 
-        <Panel description="Lowest average ratings across the team. Coach these first." title="Team priorities">
+        <Panel info="Lowest average ratings across the team. Coach these first." title="Team priorities">
           {insights.data.dimensions.length ? <RankedBars format={(value) => `${value}/10`} scaleMax={10} items={insights.data.dimensions.slice(0, 3).map((d) => ({ label: d.label, value: d.average }))} label="Weakest areas" />
             : <p className="text-sm text-task-text-muted">Priorities appear once conversations are scored.</p>}
         </Panel>
 
-        <Panel description="Tap a person for their strengths and focus." title="People">
+        <Panel info="Tap a person for their strengths and focus." title="People">
           {insights.data.by_employee.length ? <div className="space-y-2">{insights.data.by_employee.map((person) => <Disclosure key={person.employee_id}
             meta={<span className="shrink-0"><ScoreBadge score={person.average_score} /></span>} onToggle={(value) => setOpen(value ? person.employee_id : null)} open={open === person.employee_id}
             summary={<span className="flex flex-col"><span>{person.employee_name}</span><span className="text-xs font-normal text-task-text-muted">{person.conversations} conversations · {trendWords(person)}</span></span>}>
@@ -66,10 +66,10 @@ export function CoachingView({ navigate, range }: { navigate: (path: string) => 
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel title="Flagged conversations"><CardList cards={lists.data.flagged} empty="No flagged conversations." navigate={navigate} /></Panel>
-          <Panel description="Highest approved scores. Good to share with the team." title="Strongest examples"><CardList cards={lists.data.strongest} empty="Approved, scored conversations appear here." navigate={navigate} /></Panel>
+          <Panel info="Highest approved scores. Good to share with the team." title="Strongest examples"><CardList cards={lists.data.strongest} empty="Approved, scored conversations appear here." navigate={navigate} /></Panel>
         </div>
 
-        <Panel description="Tasks created from suggested next actions." title="Follow-up effectiveness">
+        <Panel info="Tasks created from suggested next actions." title="Follow-up effectiveness">
           {insights.data.follow_ups.created ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Created" value={insights.data.follow_ups.created} /><Stat label="Done" value={insights.data.follow_ups.completed} />
             <Stat label="Open" value={insights.data.follow_ups.open} /><Stat label="Overdue" value={insights.data.follow_ups.overdue} />

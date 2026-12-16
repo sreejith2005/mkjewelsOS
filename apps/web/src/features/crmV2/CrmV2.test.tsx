@@ -492,6 +492,23 @@ const persona: ClientPersona = {
   events: [event("r1", "2026-12-02T07:00:00Z", { text: "Likes temple designs", state: "important" })],
 };
 
+describe("someone without walk-in access", () => {
+  it("is told in a few words what to ask for, and can still find a client", async () => {
+    mocks.access.permissions = { "crm.view": true };
+    const { unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/walkins" search="" />);
+    expect(await screen.findByText("You cannot add walk-ins yet")).toBeTruthy();
+    expect(screen.getByText("Ask an admin to give you walk-in access.")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Find a client" })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).not.toMatch(/look people up|needs walk-in access/);
+    unmount();
+    // Allowed, but with no store of their own.
+    mocks.access.permissions = { "crm.view": true, "crm.walkin": true };
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/walkins" search="" />);
+    expect(await screen.findByText("Ask an admin to set your store.")).toBeTruthy();
+  });
+});
+
 describe("client persona on the timeline", () => {
   const openTimeline = async (code = "MKV-000123") => {
     render(<CrmWorkspacePage navigate={navigate} path={code.startsWith("MKC-") ? `/crm/clients/${code}` : `/crm/v2/clients/${code}`} search="" />);

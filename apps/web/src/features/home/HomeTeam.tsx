@@ -50,7 +50,6 @@ export function HomeTeamSection({ team, onNavigate, onOpenPerson }: Readonly<{ t
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold" id="team-today-heading">Team today</h2>
-          <p className="mt-1 text-sm text-task-text-muted">Tasks scheduled today for the people you oversee.</p>
         </div>
         <button className="group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={() => onNavigate("/task-templates?tab=overview")} type="button">
           Task Control<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />

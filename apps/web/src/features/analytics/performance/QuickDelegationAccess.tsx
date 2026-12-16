@@ -96,7 +96,6 @@ export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, self
                 ))}
                 {!visible.length ? <li className="px-3 py-6 text-center text-sm text-task-text-muted">Nobody matches.</li> : null}
               </ul>
-              <p className="mt-2 text-xs text-task-text-muted">People you turn on see Quick delegation on Home and here on the Dashboard. Every change is recorded.</p>
             </>
           )}
         </div>

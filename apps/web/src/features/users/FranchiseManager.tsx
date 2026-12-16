@@ -299,7 +299,7 @@ export function FranchiseManager({ people, onChanged }: { people: readonly Perso
   ] : [];
   return <section aria-label="Franchises" className="glass-card mb-4 rounded-xl p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold text-champagne">Franchises</h2><p className="text-xs text-soft-grey">Company → Franchise → Store → Department → Employee. Group stores into franchises and decide who covers which franchise or store.</p></div>
+      <div><h2 className="font-semibold text-champagne">Franchises</h2></div>
       <Button onClick={() => setEditor({ kind: "franchise", franchise: null })} type="button">Add franchise</Button>
     </div>
     <div className="mt-4 space-y-5">

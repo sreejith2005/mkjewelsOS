@@ -37,7 +37,7 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
   const rowHeader = "sticky left-0 z-10 bg-task-accent-soft px-3 py-4 text-center text-xs font-bold tracking-wide";
   // One lifecycle panel: the two donuts that repeated its counts were removed (owner, 2026-12-09: no duplicate reports).
   return <div className="min-w-0">
-    <Panel className="min-w-0" description="Task and FMS assignments due in this period. Click a value for its records." title="Task work lifecycle">
+    <Panel className="min-w-0" info="Task and FMS assignments due in this period. Click a value for its records." title="Task work lifecycle">
       <p className="mb-2 text-xs text-task-text-muted md:hidden">Swipe across the table for all measures →</p>
       <div aria-label="Scroll task work lifecycle" className="overflow-x-auto rounded-xl border border-task-border" role="region" tabIndex={0}>
         <table aria-label="Task work lifecycle" className="w-full min-w-[32rem] table-fixed text-sm">

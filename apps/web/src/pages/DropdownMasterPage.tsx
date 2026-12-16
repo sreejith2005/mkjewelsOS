@@ -200,7 +200,7 @@ export function DropdownMasterPage() {
   /** "New list" starts a list even while another list is open. */
   const [newList, setNewList] = useState(false);
   if (!hasPermission(access, "dropdowns.manage")) {
-    return <Notice tone="danger">Changing dropdown values requires the Dropdown Master permission. The database rejects writes from everyone else.</Notice>;
+    return <Notice tone="danger">You cannot change dropdown values. Ask an admin if you need to.</Notice>;
   }
 
   const currentRows = category ? byList.get(category) ?? [] : [];

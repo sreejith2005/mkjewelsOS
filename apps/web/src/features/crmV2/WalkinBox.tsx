@@ -78,7 +78,6 @@ export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegist
       </div>
 
       {origin ? <Notice>This walk-in is linked to the earlier Purchase shifted visit.</Notice> : null}
-      {!canRegister || !stores.length ? <Notice>You can look people up and open their 360. Adding walk-ins needs walk-in access at a store.</Notice> : null}
       {lookupError ? <Notice tone="danger">{lookupError}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
 

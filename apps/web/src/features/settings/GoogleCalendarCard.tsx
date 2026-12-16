@@ -92,7 +92,7 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
 
   const disabled = busy !== null || unavailable;
   return (
-    <Panel description="Connect your Google account to synchronize your tasks and calendar events." id="settings-google-calendar" title="Google Calendar">
+    <Panel id="settings-google-calendar" title="Google Calendar">
       <div className="space-y-4">
         {unavailable ? (
           <p className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="status">

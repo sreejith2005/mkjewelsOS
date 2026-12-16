@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, Inbox, Loader2, X } from "lucide-react";
 import { scoreBand, SCORE_BAND_LABEL, type ConversationStatusText } from "@jewelos/core";
@@ -5,13 +6,15 @@ import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /** A calm card: the one surface style used across Store Intelligence. */
-export function Panel({ title, action, children, className, titleId, description }: {
+export function Panel({ title, action, children, className, titleId, description, info }: {
   title?: string; action?: ReactNode; children: ReactNode; className?: string; titleId?: string; description?: ReactNode;
+  /** How it is counted, behind an "i". */
+  info?: string;
 }) {
   const generated = useId(); const id = titleId ?? generated;
   return <section aria-labelledby={title ? id : undefined} className={cn("ds-card p-4 shadow-card sm:p-5", className)}>
     {title ? <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0"><h2 className="text-base font-semibold text-task-text" id={id}>{title}</h2>{description ? <p className="mt-0.5 text-sm text-task-text-muted">{description}</p> : null}</div>
+      <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-semibold text-task-text" id={id}>{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>{description ? <p className="mt-0.5 text-sm text-task-text-muted">{description}</p> : null}</div>
       {action}
     </div> : null}
     {children}

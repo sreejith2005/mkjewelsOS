@@ -17,7 +17,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
   if (!s) return <SkeletonRows label="Loading settings" rows={4} />;
   const h = s.health;
   return <div className="space-y-5">
-    <header><h1 className="page-title">Settings</h1><p className="mt-0.5 text-sm text-task-text-muted">Recording access, privacy, scoring and system health.</p></header>
+    <header><h1 className="page-title">Settings</h1></header>
     {flash ? <Notice tone="success">{flash}</Notice> : null}
 
     <Panel action={s.can_configure ? <Button onClick={() => setEditing(true)} type="button" variant="secondary">Change</Button> : null}
@@ -49,7 +49,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
     <CrmOutcomeSettings onSaved={() => { setFlash("CRM outcome settings saved."); settings.reload(); }} settings={s} />
     <IntegrationHealthPanel />
 
-    <Panel description="How the recording pipeline is doing." title="System health">
+    <Panel title="System health">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Waiting for text" value={h.transcription_waiting} hint={h.transcription_failed_7d ? `${h.transcription_failed_7d} failed this week` : "None failed this week"} />
         <Stat label="Waiting for review" value={h.analysis_waiting} hint={h.analysis_failed_7d ? `${h.analysis_failed_7d} failed this week` : "None failed this week"} />
@@ -117,7 +117,7 @@ function CrmOutcomeSettings({ settings, onSaved }: { settings: WorkspaceSettings
     finally { setBusy(false); }
   };
   return <Panel action={current.can_change && !editing ? <Button onClick={() => setEditing(true)} type="button" variant="secondary">Change</Button> : null}
-    description="How a conversation is matched to a purchase recorded in the CRM." title="CRM outcomes">
+    info="How a conversation is matched to a purchase recorded in the CRM." title="CRM outcomes">
     {editing ? <form className="grid gap-3 text-sm sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <label className="block"><span className="label">Count CRM purchases within (days)</span>
         <input className="field" inputMode="numeric" max={90} min={1} onChange={(e) => setDays(e.target.value)} required type="number" value={days} /></label>
@@ -144,7 +144,7 @@ function IntegrationHealthPanel() {
   const health = useLoad(async () => { try { return await fetchIntegrationHealth(); } catch (cause) { if (cause instanceof WorkspaceError && cause.kind === "denied") return null; throw cause; } }, []);
   if (health.data === null && !health.error) return null;
   const h = health.data;
-  return <Panel description="Your branch, last 30 days." title="Integrations">
+  return <Panel info="Your branch, last 30 days." title="Integrations">
     {health.error && !h ? <ErrorState message={health.error} onRetry={health.reload} /> : h ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {HEALTH_ROWS.map(([key, label, items]) => <div className="rounded-xl border border-task-border p-3" key={key}>
         <p className="text-sm font-semibold text-task-text">{label}</p>

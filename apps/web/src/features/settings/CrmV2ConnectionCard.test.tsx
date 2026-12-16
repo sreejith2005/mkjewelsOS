@@ -18,10 +18,10 @@ const report = {
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("says what goes where and offers no way to link the two CRMs (0567)", async () => {
+it("offers no way to link the two CRMs (0567)", async () => {
   mocks.problems.mockResolvedValue([]);
   await act(async () => { render(<CrmV2ConnectionCard />); });
-  expect(screen.getByText(/Nothing from CRM V1 goes to CRM V2/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Check the CRM V2 store" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Link|Isolate/ })).toBeNull();
 });
 

@@ -203,7 +203,6 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
             {savedAt ? <><span aria-hidden>·</span><span>Last saved {formatDateTime(savedAt)}</span></> : null}
           </p>
           <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-task-muted"><div className="h-full rounded-full bg-gold transition-all motion-reduce:transition-none" style={{ width: `${percent}%` }} /></div>
-          <p className="mt-1 text-xs text-task-text-muted">Every answer is saved as you type. Leave and come back any time from the walk-in queue; submit when the client leaves.</p>
         </div>
         {formChanged ? <Notice tone="task">The walk-in form changed after this draft was saved. Answers to questions still in the form are kept; check them before submitting.</Notice> : null}
         {draft === "conflict" ? <Notice tone="danger">Someone else saved this draft. Reload the page to see their answers before you continue.</Notice> : null}

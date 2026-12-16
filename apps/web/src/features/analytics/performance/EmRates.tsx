@@ -22,7 +22,6 @@ export function EmRates({ counts, onOpen }: { counts: PerformanceCounts; onOpen:
   return (
     <section aria-label="EM report rates" className="mt-3 rounded-xl border border-task-border p-3">
       <h3 className="text-xs font-bold tracking-wide">EM REPORT RATES</h3>
-      <p className="text-[0.6875rem] text-task-text-muted">Rates for the EM report. The Task Not Done and Delayed scores above are unchanged.</p>
       <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {RATES.map(([key, selector, tone]) => {
           const value = shown(key);

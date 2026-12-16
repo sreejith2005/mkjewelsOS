@@ -1,3 +1,4 @@
+import { InfoNote } from "@/components/InfoNote";
 import { useState, type ReactNode } from "react";
 import { ArrowDown, Lightbulb } from "lucide-react";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
@@ -191,7 +192,7 @@ function Performance({ data, open, pick }: TabProps) {
         { label: "Referrals taken", value: data.referrals.received, hint: `from ${nf(data.referrals.givers)} clients` },
         ...CRM_PERFORMANCE_FIGURES.map((figure) => ({ label: figure.label, value: sum(figure.key), hint: `${crmRateText(sum(figure.key), t.walkins ?? 0)} of walk-ins`, onOpen: () => open(figure.key, figure.label) })),
       ]} label="Team total" />
-      <Card subtitle="Press a CRM's name to see only their work, a number for its list, or a heading to sort" title="Performance by CRM">
+      <Card info="Press a CRM's name to see only their work, a number for its list, or a heading to sort" title="Performance by CRM">
         <div className="hidden sm:block"><FigureTable columns={columns} empty="No walk-ins or referrals in this view." first="CRM" keyOf={(row) => row.key} label="CRM performance" onName={choose} rows={rows} /></div>
         {/* On a phone: a card for each CRM, so every figure is on the screen. */}
         <ul aria-label="CRM performance" className="space-y-3 sm:hidden">
@@ -208,7 +209,7 @@ function Performance({ data, open, pick }: TabProps) {
           ))}
           {!rows.length ? <li className="py-4 text-center text-sm text-task-text-muted">No walk-ins or referrals in this view.</li> : null}
         </ul>
-        <p className="mt-3 text-xs text-task-text-muted">Birthdays and anniversaries count only when the visit added the date; one already on record is not counted again. A testimonial, feedback form, review or follow counts when the form says Yes. A client two CRMs attended counts for both, and once in the team total.</p>
+        <div className="flex flex-wrap items-center mt-3"><InfoNote caption="How this is counted" label="How this is counted" text="Birthdays and anniversaries count only when the visit added the date; one already on record is not counted again. A testimonial, feedback form, review or follow counts when the form says Yes. A client two CRMs attended counts for both, and once in the team total." /></div>
       </Card>
     </>
   );
@@ -223,7 +224,7 @@ function Clients({ data, open }: TabProps) {
   return (
     <>
       {findings.length ? (
-        <Card action={<Lightbulb aria-hidden className="size-5 text-gold-secondary" />} subtitle="Read from the numbers in this view" title="Key findings">
+        <Card action={<Lightbulb aria-hidden className="size-5 text-gold-secondary" />} title="Key findings">
           <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{findings.map((finding) => <div key={finding.title}><dt className="text-xs font-semibold text-task-text-muted">{finding.title}</dt><dd className="text-sm text-task-text">{finding.text}</dd></div>)}</dl>
         </Card>
       ) : null}
@@ -239,13 +240,13 @@ function Clients({ data, open }: TabProps) {
         ]} label="Walk-ins" />
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card subtitle="New clients are on their first store visit; existing clients came before, or their form says Existing Client" title="NBD and NCRR">
+        <Card info="New clients are on their first store visit; existing clients came before, or their form says Existing Client" title="NBD and NCRR">
           <div className="space-y-5">
             <GroupBar buyers={t("nbd_buyers")} clients={t("new_clients")} label="NBD · New clients" nonBuyers={t("nbd_non_buyers")} onBuyers={() => open("nbd_buyers", "NBD buyers")} onNonBuyers={() => open("nbd_non_buyers", "NBD non-buyers")} />
             <GroupBar buyers={t("ncrr_buyers")} clients={t("existing_clients")} label="NCRR · Existing clients" nonBuyers={t("ncrr_non_buyers")} onBuyers={() => open("ncrr_buyers", "NCRR buyers")} onNonBuyers={() => open("ncrr_non_buyers", "NCRR non-buyers")} />
           </div>
         </Card>
-        <Card subtitle="People added to CRM V2 in this period, by a visit, referral or form, and whether they have bought by today" title="Leads">
+        <Card info="People added to CRM V2 in this period, by a visit, referral or form, and whether they have bought by today" title="Leads">
           <ul className="grid grid-cols-3 gap-2 text-center">
             {([["leads", "Total leads", d.leads], ["leads_converted", "Converted", d.leads_converted], ["leads_open", "Not converted", d.leads_open]] as const).map(([key, label, value]) => (
               <li key={key}><button className="w-full rounded-xl bg-task-muted px-2 py-3 hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => open(key, label)} type="button"><span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(value)}</span><span className="block text-xs text-task-text-muted">{label}</span></button></li>
@@ -268,15 +269,15 @@ function Sources(props: TabProps) {
   const zones = (data.dims.zone ?? []).filter((row) => row.key !== "NONE");
   return (
     <>
-      <Card subtitle="Walk-ins by the source on their form; leads by where the client first came from. Sale amounts are not recorded at a walk-in, so business is counted in buyers" title="Marketing sources"><DimTable {...props} dim="source" leads name="Source" /></Card>
+      <Card info="Walk-ins by the source on their form; leads by where the client first came from. Sale amounts are not recorded at a walk-in, so business is counted in buyers" title="Marketing sources"><DimTable {...props} dim="source" leads name="Source" /></Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card subtitle="By the state on the client's record" title="Maharashtra and other states">
+        <Card title="Maharashtra and other states">
           {zones.length ? <div className="space-y-5">{zones.map((row) => <GroupBar buyers={row.buyers} clients={row.clients} key={row.key} label={row.label} nonBuyers={row.non_buyers} onBuyers={() => open("buyers", `Buyers: ${row.label}`, { dim: "zone", key: row.key })} onNonBuyers={() => open("non_buyers", `Non-buyers: ${row.label}`, { dim: "zone", key: row.key })} />)}</div> : <p className="py-6 text-center text-sm text-task-text-muted">No state is recorded in this view.</p>}
         </Card>
         <Card title="States"><DimTable {...props} dim="state" name="State" /></Card>
       </div>
-      <Card subtitle="Press a heading to sort: by buyers for the top cities, by leads for where interest is" title="Cities"><DimTable {...props} dim="city" leads name="City" /></Card>
-      <Card subtitle="The Community / caste answer as it was recorded. The form has no separate religion question, and none is guessed" title="Religion / community">
+      <Card info="Press a heading to sort: by buyers for the top cities, by leads for where interest is" title="Cities"><DimTable {...props} dim="city" leads name="City" /></Card>
+      <Card info="The Community / caste answer as it was recorded. The form has no separate religion question, and none is guessed" title="Religion / community">
         <DimTable {...props} dim="community" extra={[
           { key: "new_buyers", label: "New buyers", value: (row) => row.new_buyers, onOpen: (row) => open("new_buyers", `New buyers: ${row.label}`, { dim: "community", key: row.key }) },
           { key: "repeat_buyers", label: "Repeat buyers", value: (row) => row.buyers - row.new_buyers, onOpen: (row) => open("repeat_buyers", `Repeat buyers: ${row.label}`, { dim: "community", key: row.key }) },
@@ -302,7 +303,7 @@ function Products({ data, open, pick }: TabProps) {
   const to = (key: string, what: string) => (row: { label: string }) => open(key, `${what}: ${row.label}`, { dim: "category", key: row.label });
   return (
     <>
-      <Card subtitle="People who visited and left without buying. One person can give more than one reason" title="Why clients did not buy">
+      <Card info="People who visited and left without buying. One person can give more than one reason" title="Why clients did not buy">
         <ul className="mb-5 grid grid-cols-3 gap-2 text-center">
           {([["non_buyers", "Non-buyers", nonBuyers], ["nbd_non_buyers", "New clients", t("nbd_non_buyers")], ["ncrr_non_buyers", "Existing clients", t("ncrr_non_buyers")]] as const).map(([key, label, value]) => (
             <li key={key}><button className="w-full rounded-xl bg-task-muted px-2 py-3 hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => open(key, label === "Non-buyers" ? label : `Non-buyers: ${label.toLowerCase()}`)} type="button"><span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(value)}</span><span className="block text-xs text-task-text-muted">{label}</span></button></li>
@@ -323,9 +324,9 @@ function Products({ data, open, pick }: TabProps) {
         {data.reasons_missing ? <p className="mt-2 text-xs text-task-text-muted">{nf(data.reasons_missing)} non-buyers have no reason on their form.</p> : null}
       </Card>
       {data.reasons_by.length ? (
-        <Card action={<Segmented label="Show reasons by" onChange={setBy} options={[{ value: "source", label: "Source" }, { value: "city", label: "City" }, { value: "category", label: "Category" }]} value={by} />} subtitle="Non-buyers who gave the reason, for the five main reasons" title={`Reasons by ${by}`}><ReasonMatrix by={by} data={data} /></Card>
+        <Card action={<Segmented label="Show reasons by" onChange={setBy} options={[{ value: "source", label: "Source" }, { value: "city", label: "City" }, { value: "category", label: "Category" }]} value={by} />} info="Non-buyers who gave the reason, for the five main reasons" title={`Reasons by ${by}`}><ReasonMatrix by={by} data={data} /></Card>
       ) : null}
-      <Card subtitle="People who saw and bought each category. A category bought or ordered counts as seen" title="Category demand">
+      <Card info="People who saw and bought each category. A category bought or ordered counts as seen" title="Category demand">
         {data.categories.length ? <p className="mb-3 text-sm text-task-text">Most seen: <span className="font-semibold">{data.categories[0]!.label}</span>.{mostBought?.bought ? <> Most bought: <span className="font-semibold">{mostBought.label}</span>.</> : null}{low.size ? <> High interest, low conversion: <span className="font-semibold">{[...low].join(", ")}</span>.</> : null}</p> : null}
         <FigureTable<Category> columns={[
           { key: "viewed", label: "Saw it", value: (row) => row.viewed, onOpen: to("viewed", "Saw") },
@@ -335,7 +336,7 @@ function Products({ data, open, pick }: TabProps) {
           { key: "ordered", label: "Ordered", value: (row) => row.ordered, onOpen: to("ordered", "Ordered") },
         ]} first="Category" label="Category demand" onName={(row) => pick("categories", row.label, row.label)} rows={data.categories} />
       </Card>
-      <Card subtitle={`The tag numbers written in walk-in forms${data.products_total > data.products.length ? `: the ${data.products.length} most seen of ${nf(data.products_total)}` : ""}`} title="Products">
+      <Card info={`The tag numbers written in walk-in forms${data.products_total > data.products.length ? `: the ${data.products.length} most seen of ${nf(data.products_total)}` : ""}`} title="Products">
         <FigureTable columns={[
           { key: "viewed", label: "Saw it", value: (row) => row.viewed, onOpen: (row) => open("viewed", `Saw ${row.label}`, { dim: "product", key: row.label }) },
           { key: "bought", label: "Bought it", value: (row) => row.bought, onOpen: (row) => open("bought", `Bought ${row.label}`, { dim: "product", key: row.label }) },
@@ -366,7 +367,7 @@ function Referrals({ data, open, navigate }: TabProps) {
           { label: "Referred people who came", value: r.came, hint: `${crmRateText(r.came, r.received)} of referrals` }, { label: "Referred people who bought", value: r.bought, hint: `${crmRateText(r.bought, r.received)} referral conversion` },
           { label: "Purchases from referrals", value: crmRateText(r.sales, sales), hint: `${nf(r.sales)} of ${nf(sales)} purchases, by any referred client` },
         ]} label="Referrals" />
-        <Card subtitle="The ten who gave the most" title="Top referral givers">
+        <Card title="Top referral givers">
           <PeopleTable columns={["Given", "Came", "Bought"]} empty="No referrals in this view." rows={r.top.map((row) => ({ key: row.client_code, name: client(row), values: [row.given, row.came, row.bought] }))} />
         </Card>
       </section>
@@ -378,7 +379,7 @@ function Referrals({ data, open, navigate }: TabProps) {
           { label: "Family walk-ins", value: f.walkins }, { label: "Family buyers", value: f.buyers, hint: `${crmRateText(f.sales, sales)} of all purchases` },
           { label: "Referrals inside a family", value: r.family }, { label: "Came along", value: f.companions, hint: "family and friends written in walk-in forms", onOpen: () => open("companions", "With family or friends") },
         ]} label="Families" />
-        <Card subtitle="Open the client for each member and their purchase history" title="Families in this period">
+        <Card title="Families in this period">
           <PeopleTable columns={["Members", "Walk-ins", "Buyers"]} empty="No family visited in this view." rows={f.top.map((row) => ({ key: row.household, name: client(row), values: [row.members, row.walkins, row.buyers] }))} />
         </Card>
       </section>

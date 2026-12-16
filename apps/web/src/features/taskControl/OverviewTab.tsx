@@ -47,7 +47,7 @@ export function OverviewTab({
       </div>
 
       <Panel
-        description={`${behind.length} of ${progress.employees.length} people in scope still owe work. Ranked by overdue first, then backlog. Select a row to filter everything to that person.`}
+        description={`${behind.length} of ${progress.employees.length} people in scope still owe work.`}
         title="Needs attention"
       >
         {behind.length === 0 ? (
@@ -98,10 +98,10 @@ export function OverviewTab({
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel description="Every assignment rolled up by the assignee's branch." title="By branch">
+        <Panel title="By branch">
           <ProgressTable columns={["Branch"]} empty="No task data in this range." head={(row) => <td className="px-2 py-2 font-medium">{row.branch_name}</td>} rows={progress.branches} />
         </Panel>
-        <Panel description="Every assignment rolled up by the assignee's department." title="By department">
+        <Panel title="By department">
           <ProgressTable columns={["Department"]} empty="No task data in this range." head={(row) => <td className="px-2 py-2 font-medium">{row.department_name ?? "No department"}</td>} rows={progress.departments} />
         </Panel>
       </div>

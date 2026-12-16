@@ -92,7 +92,7 @@ export function CustomerSecurityCard() {
 
   const today = overview?.today;
   return (
-    <Panel description="Limits on customer searches and numbers, the security log, and pausing someone's customer access. Every change is audited."
+    <Panel info="Limits on customer searches and numbers, the security log, and pausing someone's customer access. Every change is audited."
       id="settings-customer-security" title="Customer data security">
       <div className="flex flex-col gap-5 text-sm">
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}

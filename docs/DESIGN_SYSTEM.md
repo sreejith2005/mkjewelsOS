@@ -80,6 +80,15 @@ writing new card or header markup.
 Motion in these pieces (roll-up numbers, ring fill, card lift on hover) is off when the
 person prefers reduced motion.
 
+## Words on a page (owner decision 2026-12-16)
+
+- A page, card or list shows its title and its data, not a sentence about what it is, where its data comes from or
+  how the app works inside. No migration numbers, databases, audit logs or versions in front of users.
+- How a figure is counted, where that changes how it is read, goes behind the "i" beside the title: `info` on
+  `Panel` / `Card`, or `InfoNote` (`components/InfoNote.tsx`).
+- Always shown: errors, warnings before something is changed or deleted, privacy notes, field hints while filling
+  something in, counts and dates, and empty states (a short title and what to do next).
+
 ## Application shell
 
 `apps/web/src/components/shell/`

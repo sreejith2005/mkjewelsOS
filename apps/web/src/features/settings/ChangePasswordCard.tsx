@@ -33,7 +33,7 @@ export function ChangePasswordCard({ onChange = changeOwnPassword }: Props) {
   };
 
   const type = showPasswords ? "text" : "password";
-  return <Panel title="Change password" description="Choose a new password for signing in to JewelOS.">
+  return <Panel title="Change password">
     <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-task-text-muted">
       <li>Type your current password (the one you used to sign in today).</li>
       <li>Type a new password of {OWN_PASSWORD_MIN_LENGTH} to {OWN_PASSWORD_MAX_LENGTH} characters, then type it again to confirm.</li>

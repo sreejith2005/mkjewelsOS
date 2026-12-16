@@ -63,8 +63,7 @@ export function ConversationsView({ navigate, search, isReviewer }: { navigate: 
 
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="page-title">Conversations</h1>
-        <p className="mt-0.5 text-sm text-task-text-muted">{isReviewer ? "Recorded in your branch." : "Your recorded conversations."}</p></div>
+      <div><h1 className="page-title">Conversations</h1></div>
     </header>
     <div className="flex gap-2">
       <label className="relative min-w-0 flex-1">

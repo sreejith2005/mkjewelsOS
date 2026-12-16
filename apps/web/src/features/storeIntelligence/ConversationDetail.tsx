@@ -331,7 +331,7 @@ function ManagerReview({ analysis, analyses, snapshot, sessionId, onChanged }: {
     try { setMessage(await action()); onChanged(); } catch (cause) { setError(cause instanceof AnalysisActionError ? cause.message : "That could not be saved."); } finally { setBusy(false); }
   };
   const needNote = () => { if (note.trim().length < 3) throw new AnalysisActionError("Add a short reason first."); return note.trim(); };
-  return <Panel description="Staff see the summary and coaching only after you approve or edit it." title="Manager review">
+  return <Panel info="Staff see the summary and coaching only after you approve or edit it." title="Manager review">
     <div className="space-y-3">
       {pending ? <Notice tone="task">A new review is being prepared. This page refreshes on its own.</Notice> : null}
       {dead ? <Notice tone="danger">The last review attempt failed. Request a rescore to try again.</Notice> : null}

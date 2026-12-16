@@ -334,7 +334,6 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             </span>
             <div className="min-w-0">
               <h1 className="page-title">Task Control</h1>
-              <p className="truncate text-xs text-soft-grey sm:text-sm">{TASK_CONTROL_TAB_DESCRIPTIONS[tab]}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -433,9 +432,6 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
                   onSelect: () => setDutiesSelected(true),
                   content: (
                     <div className="space-y-3">
-                      <p className="text-sm text-task-text-muted">
-                        Standing duties without a fixed time (As Required, Per Customer, After Visit and similar). Each person sees them under &quot;Anytime duties&quot; in My Tasks and starts one whenever it applies. Press &quot;Assign now&quot; to give one as high priority, &quot;Edit&quot; to change it, or &quot;Delete&quot; to remove it (open occurrences are removed; completed work is kept).
-                      </p>
                       <TemplatesTab
                         busyId={busyId}
                         onDelete={canDeleteTasks ? remove : undefined}

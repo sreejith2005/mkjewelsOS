@@ -66,7 +66,7 @@ export function FollowUpsPanel({ sessionId, integration, retentionExpired, onCha
       </Panel></li>;
     })}</ul> : <Panel><p className="text-sm text-task-text-muted">No follow-ups were suggested for this conversation.</p></Panel>}
 
-    <Panel description="Every follow-up made from this conversation, with its live status." title="Follow-ups">
+    <Panel info="Every follow-up made from this conversation, with its live status." title="Follow-ups">
       {followUps.length ? <ul className="divide-y divide-task-border">{followUps.map((f) => <FollowUpRow followUp={f} key={f.follow_up_id ?? f.task_id ?? f.created_at} navigate={navigate} sessionId={sessionId} />)}</ul>
         : <p className="text-sm text-task-text-muted">None yet.</p>}
     </Panel>

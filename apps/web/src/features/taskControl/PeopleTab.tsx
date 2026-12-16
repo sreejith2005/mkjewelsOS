@@ -18,7 +18,8 @@ export function PeopleTab({ progress, onSelectUser }: { progress: EmployeeProgre
 
   return (
     <Panel
-      description={`${progress.employees.length} employee${progress.employees.length === 1 ? "" : "s"} in scope, ${behind.length} still owing work. One row is one person; a task shared by two people counts for both.`}
+      description={`${progress.employees.length} employee${progress.employees.length === 1 ? "" : "s"} in scope, ${behind.length} still owing work.`}
+      info="One row is one person; a task shared by two people counts for both."
       title="Employee task progress"
     >
       <ProgressTable
