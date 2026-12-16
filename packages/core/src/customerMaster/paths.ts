@@ -66,9 +66,8 @@ export function parseCustomerMasterPath(path: string): CustomerMasterRoute | nul
 // Purchase shifted, Not bought, Add referrals and Offer gift data beside the
 // Client database (/crm/master, unchanged).
 // ---------------------------------------------------------------------------
+/** The walk-in address before 2026-12-14; it opens CRM V2 (crmLegacyWalkinRedirect). */
 export const CRM_WALKIN_PATH = `${CRM_HOME_PATH}/walk-in`;
-export const CRM_QUEUE_PATH = `${CRM_WALKIN_PATH}/queue`;
-export const CRM_AVAILABILITY_PATH = `${CRM_WALKIN_PATH}/availability`;
 export const CRM_PURCHASE_SHIFTED_PATH = `${CRM_HOME_PATH}/purchase-shifted`;
 export const CRM_NOT_BOUGHT_PATH = `${CRM_HOME_PATH}/not-bought`;
 export const CRM_ADD_REFERRALS_PATH = `${CRM_HOME_PATH}/referrals`;
@@ -99,6 +98,44 @@ export function crmV2PurchaseShiftedPath(branchId?: string | null): string {
   return branchId ? `${CRM_V2_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_V2_PURCHASE_SHIFTED_PATH;
 }
 
+/**
+ * The two CRMs (owner 2026-12-16, migration 0566): the same screens, each over its own customers. CRM V1 is the main
+ * client database (MKC- codes), CRM V2 its own store (MKV- codes). Nothing is shared, linked or moved between them.
+ * CRM V1's walk-ins are at /crm/walkins: /crm/walk-in is an older address whose visits are in CRM V2.
+ */
+export type CrmStore = "v1" | "v2";
+
+export type CrmStorePaths = Readonly<Record<"dashboard" | "walkin" | "visit" | "availability" | "formSetup" | "purchaseShifted" | "notBought" | "referrals" | "gifts" | "database" | "client", string>>;
+
+export const CRM_STORE_PATHS: Readonly<Record<CrmStore, CrmStorePaths>> = {
+  v1: {
+    dashboard: CRM_HOME_PATH, walkin: `${CRM_HOME_PATH}/walkins`, visit: `${CRM_HOME_PATH}/walkins`, availability: `${CRM_HOME_PATH}/availability`, formSetup: `${CRM_HOME_PATH}/form-setup`,
+    purchaseShifted: CRM_PURCHASE_SHIFTED_PATH, notBought: CRM_NOT_BOUGHT_PATH, referrals: CRM_ADD_REFERRALS_PATH, gifts: CRM_GIFTS_PATH,
+    database: CUSTOMER_MASTER_PATH, client: `${CRM_HOME_PATH}/clients`,
+  },
+  v2: {
+    dashboard: CRM_V2_DASHBOARD_PATH, walkin: CRM_V2_PATH, visit: `${CRM_V2_PATH}/walk-in`, availability: CRM_V2_AVAILABILITY_PATH, formSetup: CRM_V2_FORM_SETUP_PATH,
+    purchaseShifted: CRM_V2_PURCHASE_SHIFTED_PATH, notBought: CRM_V2_NOT_BOUGHT_PATH, referrals: CRM_V2_REFERRALS_PATH, gifts: CRM_V2_GIFTS_PATH,
+    database: CRM_V2_CLIENTS_PATH, client: CRM_V2_CLIENTS_PATH,
+  },
+};
+
+/** The CRM an address belongs to. Outside the CRM section (Home, Tasks, forms, FMS) it is CRM V2, which captures them. */
+export function crmStoreOfPath(path: string): CrmStore {
+  return parseCrmWorkspacePath(path)?.section === "v1" || path === CUSTOMER_MASTER_PATH || path.startsWith(`${CUSTOMER_MASTER_PATH}/`) ? "v1" : "v2";
+}
+
+/** The CRM on screen now. */
+export function currentCrmStore(): CrmStore {
+  const { location } = globalThis as { location?: { pathname?: string } };
+  return crmStoreOfPath(location?.pathname ?? "");
+}
+
+/** The CRM a customer is in, from the Client ID. */
+export function crmStoreOfClient(clientCode: string): CrmStore {
+  return isCrmV2ClientCode(clientCode) ? "v2" : "v1";
+}
+
 /** A customer's Client 360 in CRM V2. */
 export function crmV2ClientPath(clientCode: string): string {
   return `${CRM_V2_CLIENTS_PATH}/${encodeURIComponent(clientCode)}`;
@@ -109,18 +146,29 @@ export function crmV2ClientPath(clientCode: string): string {
  * Purchase shifted visit the store and the earlier visit it continues.
  */
 export function crmV2WalkinPath(query?: string | null, extra: Readonly<{ branch?: string | null; origin?: string | null }> = {}): string {
+  return crmStoreWalkinPath("v2", query, extra);
+}
+
+/** The same in either CRM. */
+export function crmStoreWalkinPath(store: CrmStore, query?: string | null, extra: Readonly<{ branch?: string | null; origin?: string | null }> = {}): string {
   const params = new URLSearchParams();
   const q = (query ?? "").trim();
   if (q) params.set("q", q);
   if (extra.branch) params.set("branch", extra.branch);
   if (extra.origin) params.set("origin", extra.origin);
   const text = params.toString().replace(/\+/g, "%20");
-  return text ? `${CRM_V2_PATH}?${text}` : CRM_V2_PATH;
+  const { walkin } = CRM_STORE_PATHS[store];
+  return text ? `${walkin}?${text}` : walkin;
 }
 
 /** A walk-in's visit form inside CRM V2. */
 export function crmV2WalkinVisitPath(queueId: string): string {
-  return `${CRM_V2_PATH}/walk-in/${encodeURIComponent(queueId)}`;
+  return crmStoreVisitPath("v2", queueId);
+}
+
+/** The same in either CRM. */
+export function crmStoreVisitPath(store: CrmStore, queueId: string): string {
+  return `${CRM_STORE_PATHS[store].visit}/${encodeURIComponent(queueId)}`;
 }
 
 /**
@@ -142,9 +190,9 @@ export function crmV2SourceLabel(firstSource: string | null | undefined): string
   }
 }
 
-/** A customer's page from the CRM section: Client 360 for a CRM V2 customer, the Client database otherwise. */
+/** A customer's Client 360, in the CRM the customer is in. */
 export function crmCustomerPath(clientCode: string): string {
-  return isCrmV2ClientCode(clientCode) ? crmV2ClientPath(clientCode.trim().toUpperCase()) : customerProfilePath(clientCode);
+  return `${CRM_STORE_PATHS[crmStoreOfClient(clientCode)].client}/${encodeURIComponent(clean(clientCode))}`;
 }
 
 /**
@@ -155,45 +203,17 @@ export function crmInteractionPath(interactionCode: string, clientCode: string |
   return clientCode && isCrmV2ClientCode(clientCode) ? crmCustomerPath(clientCode) : customerInteractionPath(interactionCode);
 }
 
-/** The walk-in register form, filled in with a number and a name. */
-export function crmWalkinRegisterPath(prefill: Readonly<{ phone?: string | null; name?: string | null }> = {}): string {
-  const params = new URLSearchParams();
-  if (prefill.phone) params.set("phone", prefill.phone);
-  if (prefill.name) params.set("name", prefill.name);
-  const query = params.toString();
-  return query ? `${CRM_WALKIN_PATH}?${query}` : CRM_WALKIN_PATH;
-}
+export type CrmView =
+  | Readonly<{ view: "home" | "dashboard" | "availability" | "form_setup" | "not_bought" | "referrals" | "gifts" }>
+  | Readonly<{ view: "purchase_shifted"; branchId: string | null }>
+  | Readonly<{ view: "visit"; queueId: string }>
+  | Readonly<{ view: "client"; clientCode: string }>;
 
-/** The walk-in visit form of one queue entry. */
-export function crmWalkinVisitPath(queueId: string): string {
-  return `${CRM_WALKIN_PATH}/visit/${encodeURIComponent(queueId)}`;
-}
-
-/** Purchase shifted to one destination store. */
-export function crmPurchaseShiftedPath(branchId?: string | null): string {
-  return branchId ? `${CRM_PURCHASE_SHIFTED_PATH}/${encodeURIComponent(branchId)}` : CRM_PURCHASE_SHIFTED_PATH;
-}
-
-export type CrmWorkspaceSection = "dashboard" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "database" | "v2";
-
+/** `home` is the Walk-in page. CRM V1's Client database is its own section (parseCustomerMasterPath reads it). */
 export type CrmWorkspaceRoute =
-  | Readonly<{ section: "dashboard" }>
-  | Readonly<{ section: "purchase_shifted"; branchId: string | null }>
-  | Readonly<{ section: "not_bought" }>
-  | Readonly<{ section: "referrals" }>
-  | Readonly<{ section: "gifts" }>
   | Readonly<{ section: "database" }>
-  | Readonly<{ section: "v2"; view: "home" }>
-  | Readonly<{ section: "v2"; view: "dashboard" }>
-  | Readonly<{ section: "v2"; view: "availability" }>
-  | Readonly<{ section: "v2"; view: "form_setup" }>
-  | Readonly<{ section: "v2"; view: "purchase_shifted"; branchId: string | null }>
-  | Readonly<{ section: "v2"; view: "not_bought" }>
-  | Readonly<{ section: "v2"; view: "referrals" }>
-  | Readonly<{ section: "v2"; view: "gifts" }>
-  | Readonly<{ section: "v2"; view: "clients" }>
-  | Readonly<{ section: "v2"; view: "visit"; queueId: string }>
-  | Readonly<{ section: "v2"; view: "client"; clientCode: string }>;
+  | (Readonly<{ section: "v1" }> & CrmView)
+  | (Readonly<{ section: "v2" }> & (CrmView | Readonly<{ view: "clients" }>));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -215,25 +235,29 @@ export function parseCrmWorkspacePath(path: string): CrmWorkspaceRoute | null {
     if (sub === "visit" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
     return { section: "v2", view: "home" };
   }
-  if (part === "purchase-shifted") return { section: "purchase_shifted", branchId: sub && UUID.test(decoded) ? decoded.toLowerCase() : null };
-  if (part === "not-bought") return { section: "not_bought" };
-  if (part === "referrals") return { section: "referrals" };
-  if (part === "offer-gifts") return { section: "gifts" };
   if (part === "v2") {
-    const code = decoded.toUpperCase();
-    if (sub === "clients" && id && CRM_V2_CLIENT_CODE.test(code)) return { section: "v2", view: "client", clientCode: code };
-    if (sub === "clients") return { section: "v2", view: "clients" };
-    if (sub === "walk-in" && UUID.test(decoded)) return { section: "v2", view: "visit", queueId: decoded.toLowerCase() };
+    if (sub === "walk-in") return UUID.test(decoded) ? { section: "v2", view: "visit", queueId: decoded.toLowerCase() } : { section: "v2", view: "home" };
+    if (sub === "clients" && !(id && CRM_V2_CLIENT_CODE.test(decoded.toUpperCase()))) return { section: "v2", view: "clients" };
     if (sub === "dashboard") return { section: "v2", view: "dashboard" };
-    if (sub === "availability") return { section: "v2", view: "availability" };
-    if (sub === "form-setup") return { section: "v2", view: "form_setup" };
-    if (sub === "purchase-shifted") return { section: "v2", view: "purchase_shifted", branchId: id && UUID.test(decoded) ? decoded.toLowerCase() : null };
-    if (sub === "not-bought") return { section: "v2", view: "not_bought" };
-    if (sub === "referrals") return { section: "v2", view: "referrals" };
-    if (sub === "offer-gifts") return { section: "v2", view: "gifts" };
-    return { section: "v2", view: "home" };
+    return { section: "v2", ...(sharedView(sub, id, decoded) ?? { view: "home" }) };
   }
-  return { section: "dashboard" };
+  // CRM V1 (migration 0566): the same pages over the main client database.
+  if (part === "walkins") return UUID.test(decoded) ? { section: "v1", view: "visit", queueId: decoded.toLowerCase() } : { section: "v1", view: "home" };
+  return { section: "v1", ...(sharedView(part, sub, decoded) ?? { view: "dashboard" }) };
+}
+
+/** The pages both CRMs have at the same name under their own address. */
+function sharedView(page: string | undefined, id: string | undefined, decoded: string): CrmView | null {
+  switch (page) {
+    case "clients": return id && CRM_V2_CLIENT_CODE.test(decoded.toUpperCase()) ? { view: "client", clientCode: decoded.toUpperCase() } : null;
+    case "availability": return { view: "availability" };
+    case "form-setup": return { view: "form_setup" };
+    case "purchase-shifted": return { view: "purchase_shifted", branchId: id && UUID.test(decoded) ? decoded.toLowerCase() : null };
+    case "not-bought": return { view: "not_bought" };
+    case "referrals": return { view: "referrals" };
+    case "offer-gifts": return { view: "gifts" };
+    default: return null;
+  }
 }
 
 /**
@@ -251,10 +275,10 @@ export function crmLegacyWalkinRedirect(path: string, search: string): string | 
 }
 
 /**
- * The client of a CRM V2 follow-up's task. The database writes the Client ID at the end of these tasks' titles
+ * The client of a CRM follow-up's task, in the CRM the follow-up is in. The database writes the Client ID at the end of these tasks' titles
  * (customer.follow_up_task_title, migration 0563); null for any other task.
  */
 export function crmFollowUpTaskClientPath(task: Readonly<{ source?: string | null; title?: string | null }>): string | null {
-  const code = task.source === "crm" ? /\((MKV-\d+)\)$/.exec(task.title ?? "")?.[1] : undefined;
-  return code ? crmV2ClientPath(code) : null;
+  const code = task.source === "crm" ? /\((MK[CV]-\d+)\)$/.exec(task.title ?? "")?.[1] : undefined;
+  return code ? crmCustomerPath(code) : null;
 }

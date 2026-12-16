@@ -28,9 +28,9 @@ begin
   -- The owner switched full numbers and main-database search off for crm and crm2 (0561 gives them to CRM staff by default).
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
   select (select id from fx where label = w.who), t, k.k, 'deny'
-    from (values ('profile_crm'), ('profile_crm2')) w(who) cross join (values ('customers.view_full_phone'), ('customers.lookup_main')) k(k);
+    from (values ('profile_crm'), ('profile_crm2')) w(who) cross join (values ('customers.view_full_phone')) k(k);
 end $$;
--- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
+-- A tenant still marked linked (0560): the two CRMs stay apart all the same (0566).
 insert into customer.integration_settings (tenant_id, mode, version, reason)
 select id, 'linked', 1, 'linked-mode regression test' from public.tenants
 on conflict (tenant_id) do update set mode = 'linked';
@@ -51,14 +51,14 @@ select set_config('customer.current_franchise', '', true);
 
 -- Defaults (owner decision 2026-12-14).
 select is((select default_roles::text from permission_catalog where key = 'customers.view_full_phone'), '{super_admin,admin,manager,crm,staff}', 'full numbers: Super Admin, Admin, Manager, CRM and sales staff by default (0561)');
-select is((select default_roles::text from permission_catalog where key = 'customers.lookup_main'), '{super_admin,admin,manager,crm,staff}', 'main database lookup: the same group');
+select ok(not exists (select 1 from permission_catalog where key = 'customers.lookup_main'), 'CRM V2 has no way to search the main database (0566)');
 select ok(not exists (select 1 from permission_catalog where key = 'customers.reveal_phone'), 'Show number is gone: access is on or off (0561)');
 select is((select default_roles::text from permission_catalog where key = 'customers.view_sensitive'), '{super_admin,admin,manager,crm,staff}', 'sensitive fields: the same group');
 
 -- Every staff entry point that returns customer data masks it.
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(crm|customer)_' and p.proname !~ '__'
             and has_function_privilege('authenticated', p.oid, 'EXECUTE') and pg_get_function_result(p.oid) = 'jsonb'
-            and not (p.proname = any (customer.mask_exempt())) and p.proname <> 'crm_walkin_register'
+            and not (p.proname = any (customer.mask_exempt())) and p.proname not in ('crm_walkin_register', 'crm_v1_walkin_register')
             and p.prosrc !~ 'customer\.mask_out\('), 0, 'every staff-callable CRM and customer function masks its result');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '__(unmasked|v2)$'
             and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE'))), 0,
@@ -94,9 +94,8 @@ select is(current_setting('customer.book', true), 'main', 'the caller is left in
 select is((select count(*)::int from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Ravi') -> 'people') p where p ->> 'store' = 'main'), 0,
           'a name does not search the main database');
 select is(public.crm_v2_walkin_lookup('Zzq Asha') #>> '{people,0,phone}', '••••••7011', 'a CRM V2 person found by name: masked');
-select is(public.crm_v2_walkin_lookup('9820057001') #>> '{people,0,name}', 'Zzq Ravi Main', 'a full typed number finds the main database person');
-select ok(public.crm_v2_walkin_lookup('9820057001') #>> '{people,0,city}' is null
-          and public.crm_v2_walkin_lookup('9820057001') #>> '{people,0,phone}' = '919820057001', '... with name and code only, and the typed number');
+select is(jsonb_array_length(public.crm_v2_walkin_lookup('9820057001') -> 'people'), 0, 'nor does a full typed number (0566)');
+select is(public.crm_v2_walkin_lookup('9820057001') ->> 'phone', '919820057001', '... it comes back to start a walk-in');
 
 -- Masked numbers sent back by the app are resolved on the server.
 select is(customer.unmask_for_client(pg_temp.fid('main_ravi'), '••••••7001'), '919820057001', 'a masked number is turned back into the customer''s own');
@@ -113,7 +112,8 @@ reset role;
 select ok(exists (select 1 from pg_trigger where tgname = 'a_form_submission_refuse_masked_numbers' and tgrelid = 'public.form_submissions'::regclass),
           'form answers holding a masked number are refused');
 
--- Add walk-in for someone found with a masked number needs full-number access (0561).
+-- Add walk-in for someone found with a masked number needs full-number access (0561). The entry runs in CRM V2 (0566).
+select set_config('customer.book', 'v2', true);
 select throws_ok($$ select customer.unmask_walkin_request(jsonb_build_object('phone', '••••••7011', 'client_code', pg_temp.code(pg_temp.fid('v2_asha')))) $$,
                  '22023', 'Type the client''s full mobile number', 'without full numbers, the CRM types the customer''s full number');
 select pg_temp.sign_in('sales');
@@ -121,13 +121,13 @@ select is((customer.unmask_walkin_request(jsonb_build_object('phone', '•••
           '919820057011', 'with full numbers (sales staff by default), a looked-up person''s walk-in gets the real number');
 select ok(public.has_permission('customers.view_full_phone'), 'sales staff have full numbers by default (0561); CRM itself still needs the CRM section');
 select pg_temp.sign_in('crm2');
+select set_config('customer.book', 'main', true);
 select is((select primary_phone from public.customer_search('Zzq Ravi', 5) limit 1), '••••••7001', 'a CRM whose access the owner switched off sees the last 4 digits');
 
 -- A manager sees full numbers and searches the main database.
 select pg_temp.sign_in('manager');
 select is((select primary_phone from public.customer_search('Zzq Ravi', 5) limit 1), '919820057001', 'a manager sees full numbers');
-select is((select count(*)::int from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Ravi') -> 'people') p where p ->> 'store' = 'main'), 1,
-          'a manager''s name search reaches the main database');
+select is(jsonb_array_length(public.crm_v2_walkin_lookup('Zzq Ravi') -> 'people'), 0, 'not even a manager''s name search in CRM V2 reaches the main database (0566)');
 
 select * from finish();
 rollback;

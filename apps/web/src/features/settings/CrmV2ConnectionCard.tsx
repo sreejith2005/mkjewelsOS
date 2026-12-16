@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Archive, Link2, RefreshCw, RotateCcw, Unlink } from "lucide-react";
+import { Archive, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
-  crmV2Store, loadCrmIntegrationMode, loadCustomerCaptureProblems, retryCustomerCapture, setCrmIntegrationMode,
-  type CrmIntegrationState, type CrmV2StoreReport, type CustomerCaptureProblem,
+  crmV2Store, loadCustomerCaptureProblems, retryCustomerCapture,
+  type CrmV2StoreReport, type CustomerCaptureProblem,
 } from "@jewelos/data/customers/crmIntegration";
 import { Button } from "@/components/ui";
 import { Panel } from "@/features/analytics/components";
@@ -19,14 +19,11 @@ function when(at: string | null | undefined): string {
 }
 
 /**
- * Settings › CRM V2 connection (Super Admin, migration 0560): whether CRM V2 works on its own (isolated) or
- * may look customers up in the main client database (linked); a dry run of the CRM V2 store with an archive for
- * a fresh start and its restore; and forms whose customer could not be captured, with a retry. Every action is
- * checked and audited on the server; switching moves no record.
+ * Settings › CRM V2 data (Super Admin, migration 0560): a dry run of CRM V2's clients with an archive for a fresh
+ * start and its restore, and forms whose customer could not be captured, with a retry. Every action is checked and
+ * audited on the server. CRM V1 and CRM V2 can no longer be linked (owner 2026-12-16, migration 0566).
  */
 export function CrmV2ConnectionCard() {
-  const [state, setState] = useState<CrmIntegrationState | null>(null);
-  const [reason, setReason] = useState("");
   const [report, setReport] = useState<CrmV2StoreReport | null>(null);
   const [storeAction, setStoreAction] = useState<"archive" | "restore" | null>(null);
   const [confirm, setConfirm] = useState("");
@@ -38,8 +35,8 @@ export function CrmV2ConnectionCard() {
   const loadProblems = useCallback(() => loadCustomerCaptureProblems().then(setProblems), []);
   useEffect(() => {
     let live = true;
-    Promise.all([loadCrmIntegrationMode(), loadCustomerCaptureProblems()])
-      .then(([mode, list]) => { if (live) { setState(mode); setProblems(list); } })
+    loadCustomerCaptureProblems()
+      .then((list) => { if (live) setProblems(list); })
       .catch((caught: unknown) => { if (live) setError(errorMessage(caught)); });
     return () => { live = false; };
   }, []);
@@ -49,44 +46,14 @@ export function CrmV2ConnectionCard() {
     try { await action(); } catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
   };
 
-  const target = state?.mode === "linked" ? "isolated" : "linked";
   const confirmWords = storeAction === "archive" ? "ARCHIVE CRM V2" : "RESTORE CRM V2";
   return (
-    <Panel description="How CRM V2 relates to the main client database, a fresh start for testing, and forms whose customer was not captured. Super Admin only; every change is audited."
-      id="settings-crm-v2-connection" title="CRM V2 connection">
+    <Panel description="A check of CRM V2's own clients, a fresh start for testing, and forms whose customer was not captured. Super Admin only; every change is audited."
+      id="settings-crm-v2-connection" title="CRM V2 data">
       <div className="flex flex-col gap-5 text-sm">
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}
 
-        <section aria-label="Connection">
-          <p className="font-semibold">{state?.mode === "linked" ? "Linked" : state?.mode === "unified" ? "Unified" : "Isolated"}</p>
-          <p className="mt-1 text-xs text-task-text-muted">
-            {state?.mode === "linked"
-              ? "CRM V2 may look customers up in the main client database (walk-in search, form autofill, the main-database note and dashboards before the switch day). New customers are still saved in CRM V2."
-              : "CRM V2 works on its own: walk-ins, forms and FMS see and save CRM V2 customers only. The main client database is untouched and works from its own pages."}
-            {state?.changed_at ? ` Changed ${when(state.changed_at)}${state.changed_by ? ` by ${state.changed_by}` : ""}.` : ""}
-          </p>
-          {state?.can_change ? (
-            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
-              <label>
-                <span className="mb-1 block text-xs font-medium text-task-text-muted">Why are you switching to {target}?</span>
-                <input className="task-field" maxLength={300} onChange={(event) => setReason(event.target.value)} value={reason} />
-              </label>
-              <Button className="self-end" disabled={busy || reason.trim().length < 5}
-                onClick={() => void run(async () => {
-                  setState(await setCrmIntegrationMode(target, reason.trim(), state.version ?? 0));
-                  setReason("");
-                  toast.success(target === "linked" ? "CRM V2 is linked to the main client database." : "CRM V2 is isolated again.");
-                })}>
-                {target === "linked" ? <Link2 /> : <Unlink />}{target === "linked" ? "Link to the main database" : "Isolate CRM V2"}
-              </Button>
-            </div>
-          ) : null}
-          {state?.history?.length ? (
-            <ul className="mt-3 space-y-1 text-xs text-task-text-muted">
-              {state.history.map((item) => <li key={item.version}>{when(item.at)} · {item.from} → {item.to} · {item.by ?? "—"} · {item.reason}</li>)}
-            </ul>
-          ) : null}
-        </section>
+        <p className="text-task-text-muted">CRM V1 (the main client database) and CRM V2 are two separate CRMs. Neither reads, links or moves the other's clients, and this cannot be switched on.</p>
 
         <section aria-label="CRM V2 store">
           <h3 className="mb-2 font-semibold">CRM V2 store</h3>

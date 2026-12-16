@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, GitMerge, MessageCircle, Pencil, Phone, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, GitMerge, MessageCircle, Orbit, Pencil, Phone, SlidersHorizontal } from "lucide-react";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -192,7 +192,9 @@ function AppointmentsPanel({ items, onOpenInteraction }: { items: readonly Custo
 }
 
 /** One customer on a full page (/crm/master/c/MKC-...): what matters first, every detail held about them below, and the Timeline. */
-export function CustomerProfileView({ clientCode, onBack, backLabel = "Client database", onOpenClient, onOpenInteraction }: {
+export function CustomerProfileView({ clientCode, onBack, backLabel = "Client database", onOpenClient, onOpen360, onOpenInteraction }: {
+  /** Client 360: the journey, follow-ups, remarks and consent (CRM V1 since migration 0566). */
+  onOpen360?: (() => void) | undefined;
   clientCode: string; onBack: () => void; backLabel?: string; onOpenClient: (code: string) => void; onOpenInteraction: (code: string) => void;
 }) {
   const [data, setData] = useState<CustomerClientPage | null>(null);
@@ -397,8 +399,13 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
               {primaryPhone ? <span className="tabular-nums">{formatPhone(primaryPhone)}</span> : null}
             </p>
           </div>
-          {primaryPhone || canEdit || canMerge ? (
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+          {primaryPhone || canEdit || canMerge || onOpen360 ? (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end">
+              {onOpen360 ? (
+                <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={onOpen360} variant="secondary">
+                  <Orbit aria-hidden className="h-4 w-4" />Client 360
+                </Button>
+              ) : null}
               {canEdit ? (
                 <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={() => setEditing(true)} variant="secondary">
                   <Pencil aria-hidden className="h-4 w-4" />Edit profile

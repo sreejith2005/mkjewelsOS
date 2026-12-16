@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Plus } from "lucide-react";
-import { CRM_V2_AVAILABILITY_PATH, CRM_V2_FORM_SETUP_PATH, CRM_V2_PATH, crmV2WalkinVisitPath, hasPermission } from "@jewelos/core";
+import { CRM_STORE_PATHS, crmStoreVisitPath, hasPermission, type CrmStore } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,12 @@ const longDay = (day: string) => `${new Date(`${day}T00:00:00`).toLocaleDateStri
 export type CrmV2WalkinTab = "walkins" | "availability" | "setup";
 
 /**
- * CRM V2's Walk-in page (owner design 2026-12-15): Walk-ins, CRM on Duty and Form Setup in one panel. Walk-ins is
+ * A CRM's Walk-in page (owner design 2026-12-15): Walk-ins, CRM on Duty and Form Setup in one panel. Walk-ins is
  * the day's list with its counts and filters; adding one is the New Walk-in dialog (NewWalkin), opened from the
  * top right, the empty list, or the round + on a phone.
  */
-export function CrmV2Walkin({ navigate, tab = "walkins", canRegister, onNew }: {
-  navigate: (to: string) => void; tab?: CrmV2WalkinTab; canRegister: boolean; onNew: () => void;
+export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onNew }: {
+  navigate: (to: string) => void; store: CrmStore; tab?: CrmV2WalkinTab; canRegister: boolean; onNew: () => void;
 }) {
   const auth = useOptionalAuth();
   const canManageForms = !!auth?.access && hasPermission(auth.access, "crm.manage_forms");
@@ -32,16 +32,17 @@ export function CrmV2Walkin({ navigate, tab = "walkins", canRegister, onNew }: {
   // The walk-in form is read as this page opens, so Open and Continue show it at once.
   const boundTemplate = info?.walkin_form.published_template_id ?? null;
   useEffect(() => { prefetchWalkinForm(boundTemplate); }, [boundTemplate]);
+  const paths = CRM_STORE_PATHS[store];
   const tabs: readonly Readonly<{ value: CrmV2WalkinTab; label: string; href: string }>[] = [
-    { value: "walkins", label: "Walk-ins", href: CRM_V2_PATH },
-    { value: "availability", label: "CRM on Duty", href: CRM_V2_AVAILABILITY_PATH },
-    ...(canManageForms ? [{ value: "setup" as const, label: "Form Setup", href: CRM_V2_FORM_SETUP_PATH }] : []),
+    { value: "walkins", label: "Walk-ins", href: paths.walkin },
+    { value: "availability", label: "CRM on Duty", href: paths.availability },
+    ...(canManageForms ? [{ value: "setup" as const, label: "Form Setup", href: paths.formSetup }] : []),
   ];
   const shown: CrmV2WalkinTab = tab === "setup" && !canManageForms ? "walkins" : tab;
   const today = info ? longDay(info.today) : null;
   return (
     <div className="md:rounded-[1.375rem] md:border md:border-task-border md:bg-task-bg md:p-5 md:shadow-card">
-      {/* Phones have no CRM V2 title above, so the page names itself. */}
+      {/* Phones have no CRM title above, so the page names itself. */}
       <h1 className="page-title md:sr-only">Walk-in</h1>
       {today ? <p className="mb-3 mt-0.5 text-sm text-task-text-muted md:hidden">{today}</p> : null}
       <div aria-label="Walk-in views" className="scroll-x no-scrollbar flex gap-2 md:border-b md:border-task-border md:pb-4" role="group">
@@ -57,7 +58,7 @@ export function CrmV2Walkin({ navigate, tab = "walkins", canRegister, onNew }: {
           {info && shown === "availability" ? <AvailabilityPanel info={info} />
             : info && shown === "setup" ? <FormSetupPanel info={info} onSaved={workspace.reload} />
             : info && info.register_branches.length ? (
-              <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={crmV2WalkinVisitPath} />
+              <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={(id) => crmStoreVisitPath(store, id)} />
             ) : info ? (
               <div className="space-y-3"><Notice>You can look people up and open their 360. Adding walk-ins needs walk-in access at a store.</Notice><NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} /></div>
             ) : null}

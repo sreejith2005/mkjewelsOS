@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(71);
+select plan(66);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -84,12 +84,13 @@ select is(public.crm_form_lookup('9820060011') ->> 'client_code', pg_temp.code(p
 select is(jsonb_array_length(public.crm_form_verify_lookup('9820060001')), 0, 'A09 form verification finds no main-database customer');
 select throws_ok($$ select public.crm_form_verify(pg_temp.fid('main_old'), null, 'confirmed', '{}', null, null) $$, 'P0002', null,
                  'F06 a main-database customer cannot be verified from a form');
+select is(current_setting('customer.book', true), 'main', 'F08 the caller is left in its own store');
+select set_config('customer.book', 'v2', true);
 select throws_ok($$ select customer.unmask_walkin_request(jsonb_build_object('phone', '••••••0001', 'client_code', pg_temp.code(pg_temp.fid('main_old')))) $$,
                  '22023', 'Type the client''s full mobile number', 'F06 a masked main-database number cannot be registered through its code');
-select is(current_setting('customer.book', true), 'main', 'F08 the caller is left in its own store');
+select set_config('customer.book', 'main', true);
 
--- Dashboards: the main database before the switch counts only when linked.
-select is(customer.crm_v2_from(pg_temp.fid('tenant')), '-infinity'::timestamptz, 'A05 A06 dashboards, Not bought and Purchase shifted read CRM V2 only');
+select ok(to_regprocedure('customer.crm_v2_from(uuid)') is null, 'A05 A06 dashboards, Not bought and Purchase shifted read one store; there is no switch day (0566)');
 
 -- V1 keeps working on its own pages.
 select pg_temp.sign_in('manager');
@@ -103,32 +104,27 @@ select pg_temp.sign_in('crm1');
 select ok(not (public.settings_crm_integration_mode() ? 'history'), 'a CRM sees the mode but not who changed it');
 select pg_temp.sign_in('owner');
 select throws_ok($$ select pg_temp.mode('unified', 'Merge it all now') $$, '22023', null, 'UNIFIED cannot be chosen before the merge');
-select throws_ok($$ select pg_temp.mode('linked', 'no') $$, '22023', 'Say why (5 to 300 characters)', 'a reason is needed');
-select throws_ok($$ select public.settings_crm_integration_mode_set('linked', 'Project manager approved', 99) $$, '40001', null, 'a stale version is refused');
+select throws_ok($$ select pg_temp.mode('isolated', 'no') $$, '22023', 'Say why (5 to 300 characters)', 'a reason is needed');
+select throws_ok($$ select public.settings_crm_integration_mode_set('isolated', 'Project manager approved', 99) $$, '40001', null, 'a stale version is refused');
 create temp table before_switch as select pg_temp.store_rows() as rows;
-select is(pg_temp.mode('linked', 'Project manager approved') ->> 'mode', 'linked', 'E02 a Super Admin links CRM V2');
-select is(pg_temp.store_rows(), (select rows from before_switch), 'E03 E07 no customer record moves');
-select ok(exists (select 1 from audit_logs where action = 'crm_integration_mode_changed' and actor_user_id = pg_temp.fid('profile_owner')), 'F07 the change is audited');
-select is(jsonb_array_length(public.settings_crm_integration_mode() -> 'history'), 1, '... and in the history, with who and why');
+select throws_ok($$ select pg_temp.mode('linked', 'Project manager approved') $$, '22023', 'CRM V1 and CRM V2 are separate and cannot be linked', 'E02 not even a Super Admin can link the two CRMs (0566)');
+-- Even a setting written by hand changes nothing.
+insert into customer.integration_settings (tenant_id, mode, version, reason) values (pg_temp.fid('tenant'), 'linked', 1, 'by hand');
+select is(customer.integration_mode(pg_temp.fid('tenant')), 'isolated', '... nor does a setting written by hand');
 select pg_temp.sign_in('crm1');
-select is(public.crm_v2_walkin_lookup('9820060001') #>> '{people,0,store}', 'main', 'E02 linked: a full typed number finds the main-database customer again');
-select is(public.crm_form_lookup('9820060001') ->> 'primary_name', 'Zzq Vone Oldtimer', '... and form autofill falls back to the main database');
-select ok(customer.crm_v2_from(pg_temp.fid('tenant')) > '-infinity'::timestamptz, '... and dashboards count the main database before the switch');
-select pg_temp.sign_in('owner');
-select is(pg_temp.mode('isolated', 'Back to independent testing') ->> 'mode', 'isolated', 'E04 back to isolated');
-select pg_temp.sign_in('crm1');
-select is(jsonb_array_length(public.crm_v2_walkin_lookup('9820060001') -> 'people'), 0, '... cross-store lookups stop at once');
+select ok(public.crm_form_lookup('9820060001') is null, '... form autofill still finds nobody');
+select is(jsonb_array_length(public.crm_v2_walkin_lookup('9820060001') -> 'people'), 0, '... nor does the walk-in lookup');
 select is(pg_temp.store_rows(), (select rows from before_switch), 'E07 still no record moved');
 
 -- C: the shared walk-in queue ----------------------------------------------------------------------
 insert into customer.walkin_queue (tenant_id, franchise_group_id, branch_id, branch_name, business_day, token_no, token, client_name, phone,
-                                   idempotency_key, assigned_user_id, assigned_name, registered_by, registered_by_name, draft_answers, draft_version)
+                                   idempotency_key, assigned_user_id, assigned_name, registered_by, registered_by_name, draft_answers, draft_version, book)
 values (pg_temp.fid('tenant'), pg_temp.fid('mumbai'), pg_temp.fid('bandra'), 'Zzq Bandra 560', customer.india_today(), 901, 'BAN560-901', 'Zzq Vtwo Asha',
-        '919820060011', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', '{"note":"half done"}', 3),
+        '919820060011', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', '{"note":"half done"}', 3, 'v2'),
        (pg_temp.fid('tenant'), pg_temp.fid('mumbai'), pg_temp.fid('bandra'), 'Zzq Bandra 560', customer.india_today() - 1, 902, 'BAN560-902', 'Zzq Yesterday',
-        '919820060021', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', null, 0),
+        '919820060021', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', null, 0, 'v2'),
        (pg_temp.fid('tenant'), pg_temp.fid('mumbai'), pg_temp.fid('bandra'), 'Zzq Bandra 560', customer.india_today(), 903, 'BAN560-903', 'Zzq Vone Oldtimer',
-        '919820060001', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', null, 0);
+        '919820060001', gen_random_uuid(), pg_temp.fid('profile_crm1'), '0560 crm1', pg_temp.fid('profile_crm1'), '0560 crm1', null, 0, 'v2');
 insert into fx select 'q_today', id from customer.walkin_queue where token = 'BAN560-901';
 insert into fx select 'q_old', id from customer.walkin_queue where token = 'BAN560-902';
 insert into fx select 'q_new', id from customer.walkin_queue where token = 'BAN560-903';

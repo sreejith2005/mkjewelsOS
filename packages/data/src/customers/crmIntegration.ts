@@ -1,36 +1,8 @@
-// How CRM V2 relates to the main client database (migration 0560). The mode is decided and
-// enforced on the server; the app reads it only to avoid asking for what isolation refuses.
+// Settings > CRM V2 data (migrations 0535 and 0560): CRM V2's own clients, and forms whose customer was not captured.
 import { getSupabase as db } from "@jewelos/api-client/client";
-
-export type CrmIntegrationMode = "isolated" | "linked" | "unified";
-
-export type CrmIntegrationState = Readonly<{
-  mode: CrmIntegrationMode;
-  /** True for a Super Admin, who alone may change it; the rest is filled only for them. */
-  can_change: boolean;
-  version?: number;
-  changed_at?: string | null;
-  changed_by?: string | null;
-  reason?: string | null;
-  history?: readonly Readonly<{ from: string; to: string; version: number; at: string; reason: string; by: string | null }>[];
-}>;
-
-export async function loadCrmIntegrationMode(): Promise<CrmIntegrationState> {
-  const { data, error } = await db().rpc("settings_crm_integration_mode");
-  if (error) throw error;
-  // Shape fixed by migration 0560.
-  return data as unknown as CrmIntegrationState;
-}
-
-export async function setCrmIntegrationMode(mode: "isolated" | "linked", reason: string, expectedVersion: number): Promise<CrmIntegrationState> {
-  const { data, error } = await db().rpc("settings_crm_integration_mode_set", { p_mode: mode, p_reason: reason, p_expected_version: expectedVersion });
-  if (error) throw error;
-  return data as unknown as CrmIntegrationState;
-}
 
 export type CrmV2StoreCounts = Readonly<Record<string, number>>;
 export type CrmV2StoreReport = Readonly<{
-  mode: CrmIntegrationMode;
   v2: CrmV2StoreCounts;
   archived: CrmV2StoreCounts;
   v2_by_source: CrmV2StoreCounts;

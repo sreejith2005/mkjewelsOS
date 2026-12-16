@@ -6,11 +6,10 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
-  consent: vi.fn(), recordConsent: vi.fn(), mainMatches: vi.fn(), clients: vi.fn(), integration: vi.fn(),
+  consent: vi.fn(), recordConsent: vi.fn(), clients: vi.fn(),
   lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
-vi.mock("@jewelos/data/customers/crmIntegration", () => ({ loadCrmIntegrationMode: mocks.integration }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
   CRM_V2_TIMELINE_PAGE_SIZE: 40,
   findCrmV2ByPhone: mocks.find,
@@ -21,7 +20,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family,
   createCrmV2FollowUp: mocks.createFollowUp, closeCrmV2FollowUp: mocks.closeFollowUp,
   addCrmV2Remark: mocks.addRemark, withdrawCrmV2Remark: mocks.withdrawRemark,
-  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2MainMatches: mocks.mainMatches, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
+  loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
   loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
@@ -40,7 +39,7 @@ import { groupConsentHistory } from "./Client360Consent";
 
 const c360 = {
   client: {
-    id: "c1", client_code: "MKC-000123", name: "Asha Mehta", phones: [{ phone: "919820053101", kind: "primary" }],
+    id: "c1", client_code: "MKV-000123", name: "Asha Mehta", phones: [{ phone: "919820053101", kind: "primary" }],
     city: "Mumbai", locality: "Khar", state: "Maharashtra", pincode: "400052", customer_type: "buyer", segment: "buyer", lifecycle_stage: null,
     original_source: "Instagram FMS", first_seen_at: "2026-11-20T05:00:00Z", last_contacted_at: "2026-12-05T07:00:00Z", franchise: "Mumbai",
     verify_status: "verified", do_not_call: false, archived: false, archive_reason: null, communication_preference: "whatsapp", has_birthday: true, has_anniversary: false,
@@ -112,9 +111,9 @@ beforeEach(() => {
   mocks.access.permissions = { "crm.view": true, "crm.walkin": true, "crm.version_two": true };
   mocks.tab.mockImplementation((_code: string, tab: string) => Promise.resolve({ tab, ...tabs[tab] }));
   mocks.family.mockResolvedValue({ household: { household_code: "HH-1", members: [
-    { client_code: "MKC-000123", name: "Asha Mehta", is_main: false, is_this: true, phone: "919820053101", billing_phone: "919820053102", used_phones: [], visits: 2, last_visit_at: "2026-12-05T07:00:00Z" },
-    { client_code: "MKC-000200", name: "Ravi Mehta", is_main: true, is_this: false, phone: "919820053102", visits: 1 }] },
-    checks: [{ reason: "shared_phone_check", created_at: "2026-12-05T07:00:00Z", other_code: "MKC-000200", other_name: "Ravi Mehta" }], referred_by: { client_code: "MKC-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
+    { client_code: "MKV-000123", name: "Asha Mehta", is_main: false, is_this: true, phone: "919820053101", billing_phone: "919820053102", used_phones: [], visits: 2, last_visit_at: "2026-12-05T07:00:00Z" },
+    { client_code: "MKV-000200", name: "Ravi Mehta", is_main: true, is_this: false, phone: "919820053102", visits: 1 }] },
+    checks: [{ reason: "shared_phone_check", created_at: "2026-12-05T07:00:00Z", other_code: "MKV-000200", other_name: "Ravi Mehta" }], referred_by: { client_code: "MKV-000200", name: "Ravi Mehta", relation: "Brother" }, referred_by_entries: [], referrals_given: [] });
   mocks.workspace.mockResolvedValue(workspaceInfo);
   resetCrmV2ActivityRecords();
   mocks.activity.mockImplementation((_code: string, interaction: string) => Promise.resolve({
@@ -130,8 +129,6 @@ beforeEach(() => {
   }));
   mocks.client360.mockResolvedValue(c360);
   mocks.consent.mockResolvedValue(consent());
-  mocks.mainMatches.mockResolvedValue([]);
-  mocks.integration.mockResolvedValue({ mode: "isolated", can_change: false });
   mocks.clients.mockResolvedValue({ total: 0, rows: [] });
   mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 2, call: 0, message: 0, other: 0 },
     entries: [entry("a", "2026-12-05T07:00:00Z"), entry("b", "2026-11-30T07:00:00Z")] });
@@ -152,16 +149,16 @@ describe("CRM V2 access", () => {
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
-  it("is no longer a page of CRM's own bar", () => {
+  it("is no longer a page of CRM's own bar", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "CRM sections" })).queryByRole("link", { name: "CRM V2" })).toBeNull();
+    expect(within(await screen.findByRole("navigation", { name: "CRM V1" })).queryByRole("link", { name: "CRM V2" })).toBeNull();
   });
 });
 
 describe("CRM V2 walk-in (migration 0556)", () => {
   const store = { id: "b1", name: "Bandra" };
   const v2Asha = { store: "v2", client_code: "MKV-100021", name: "Asha Mehta", phone: "919820053101", city: "Mumbai", type: "Client", last_contacted_at: null, verify_status: null, franchise: "Mumbai" };
-  const mainRavi = { store: "main", client_code: "MKC-000200", name: "Ravi Mehta", phone: "919820053102", city: "Mumbai", type: "Probable buyer", last_contacted_at: null, verify_status: null, franchise: "Mumbai" };
+  const ravi = { store: "v2", client_code: "MKV-000200", name: "Ravi Mehta", phone: "919820053102", city: "Mumbai", type: "Probable buyer", last_contacted_at: null, verify_status: null, franchise: "Mumbai" };
 
   async function open(text: string, branches: unknown[] = [store]) {
     mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: branches, home_branch_id: "b1" });
@@ -175,18 +172,17 @@ describe("CRM V2 walk-in (migration 0556)", () => {
   }
 
   it("shows at most the people found while typing, each with Add walk-in and Open 360", async () => {
-    mocks.lookup.mockResolvedValue({ q: "9820053", people: [v2Asha, mainRavi] });
+    mocks.lookup.mockResolvedValue({ q: "9820053", people: [v2Asha, ravi] });
     await open("9820053");
     const cards = await screen.findAllByRole("article");
     expect(mocks.lookup).toHaveBeenCalledWith("9820053");
     expect(cards).toHaveLength(2);
     expect(cards[0]!.textContent).toContain("Asha Mehta");
-    expect(cards[1]!.textContent).toContain("Main database");
     expect(cards[1]!.textContent).toContain("Probable buyer");
     fireEvent.click(within(cards[0]!).getByRole("button", { name: "Open 360" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
     fireEvent.click(within(cards[1]!).getByRole("button", { name: "Open 360" }));
-    expect(navigate).toHaveBeenCalledWith("/crm/master/c/MKC-000200");
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-000200");
   });
 
   it("waits for enough of a number or a name", async () => {
@@ -196,7 +192,7 @@ describe("CRM V2 walk-in (migration 0556)", () => {
   });
 
   it("adds the walk-in and opens its form inside CRM V2", async () => {
-    mocks.lookup.mockResolvedValue({ q: "Ravi", people: [mainRavi] });
+    mocks.lookup.mockResolvedValue({ q: "Ravi", people: [ravi] });
     mocks.register.mockResolvedValue({ result: "registered", repeated_request: false, entry: { id: "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a", client_name: "Ravi Mehta", assigned_name: null } });
     await open("Ravi");
     const card = await screen.findByRole("article");
@@ -243,7 +239,7 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New Walk-in" }))[0]!);
     expect(within(screen.getByRole("dialog", { name: "Create New Walk-in" })).getByLabelText("Mobile number")).toBeTruthy();
     // Opening a visit's form closes it.
-    rerender(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    rerender(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByRole("button", { name: "New Walk-in" })).toBeNull();
     unmount();
@@ -400,11 +396,11 @@ describe("CRM V2 Client database (migration 0556)", () => {
 
 describe("Client 360", () => {
   it("shows identity, the journey and what is next", async () => {
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     expect(await screen.findByRole("heading", { name: "Asha Mehta" })).toBeTruthy();
-    expect(mocks.client360).toHaveBeenCalledWith("MKC-000123");
+    expect(mocks.client360).toHaveBeenCalledWith("MKV-000123");
     const identity = screen.getByRole("complementary", { name: "Customer identity" });
-    for (const text of ["MKC-000123", "+91 98200 53101", "Khar, Mumbai, Maharashtra, 400052", "Instagram FMS", "Verified"]) expect(identity.textContent).toContain(text);
+    for (const text of ["MKV-000123", "+91 98200 53101", "Khar, Mumbai, Maharashtra, 400052", "Instagram FMS", "Verified"]) expect(identity.textContent).toContain(text);
     const journey = screen.getByTestId("crm-v2-journey");
     expect(journey.textContent).toContain("Total interactions4");
     expect(journey.textContent).toContain("Branches visited2");
@@ -424,7 +420,7 @@ describe("Client 360", () => {
       const record = await read(code, interaction);
       return { ...record, answers: [answer("not_bought_reasons", "price_too_high"), answer("beverage", "masala_tea"), answer("engagement_instagram", "yes"), answer("snack", null)] };
     });
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     const card = await screen.findByRole("region", { name: "Client summary" });
     expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
     expect(card.textContent).toContain("4 contacts · Bought 1 time, last on 5 Dec 2026 · Last contact 5 Dec 2026");
@@ -437,35 +433,35 @@ describe("Client 360", () => {
 
   it("keeps the page usable when the client summary cannot be read", async () => {
     mocks.timeline.mockRejectedValueOnce(new Error("Timeline is down"));
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     const card = await screen.findByRole("region", { name: "Client summary" });
     await waitFor(() => expect(card.textContent).toContain("Timeline is down"));
     expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
   });
 
   it("opens the customer who absorbed a merged code", async () => {
-    mocks.client360.mockResolvedValue({ merged_into: "MKC-000777" });
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKC-000777"));
+    mocks.client360.mockResolvedValue({ merged_into: "MKV-000777" });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-000777"));
   });
 
   it("says when a code is not found", async () => {
     mocks.client360.mockRejectedValue(Object.assign(new Error("Client not found"), { code: "P0002" }));
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000404" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000404" search="" />);
     expect(await screen.findByText("Customer not found")).toBeTruthy();
   });
 
   it("groups the timeline by day, filters on the server, and expands every contact", async () => {
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     fireEvent.click(await screen.findByRole("button", { name: "View full timeline" }));
     const journey = await screen.findByRole("region", { name: "Customer journey" });
     await waitFor(() => expect(within(journey).getByText("Showing 2 of 2")).toBeTruthy());
-    expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
+    expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
     expect(within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent)).toEqual(["Saturday, 5 December 2026", "Monday, 30 November 2026"]);
     fireEvent.click(within(journey).getByRole("button", { name: "Expand all" }));
     // Each opened entry reads its whole record (0562): the form's questions and answers, and where it came from.
     await waitFor(() => expect(mocks.activity).toHaveBeenCalledTimes(2));
-    expect(mocks.activity).toHaveBeenCalledWith("MKC-000123", "INT-a");
+    expect(mocks.activity).toHaveBeenCalledWith("MKV-000123", "INT-a");
     // Only useful facts, in plain words; a question left empty and the record's IDs are not shown.
     const summary = (await within(journey).findAllByLabelText("Summary"))[0]!;
     expect(within(summary).getByText("Remark").nextElementSibling?.textContent).toBe("demo");
@@ -478,7 +474,7 @@ describe("Client 360", () => {
     expect(within(all).getByText("Product category").nextElementSibling?.textContent).toBe("Chain Gold");
     fireEvent.change(within(journey).getByLabelText("Branch"), { target: { value: "Bandra" } });
     fireEvent.click(within(journey).getByRole("button", { name: "Oldest first" }));
-    await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKC-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
+    await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
   });
 });
 
@@ -501,25 +497,14 @@ describe("timeline periods", () => {
 
 describe("Client 360 phase 2", () => {
   async function open360() {
-    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     await screen.findByRole("heading", { name: "Asha Mehta" });
   }
 
-  it("isolated (0560): asks the main database nothing and shows no note", async () => {
-    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Asha M", franchise: null }]);
-    await open360();
-    await waitFor(() => expect(mocks.integration).toHaveBeenCalled());
-    expect(mocks.mainMatches).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("crm-v2-main-note")).toBeNull();
-  });
-
-  it("linked: shows the main-database note instead of a link into the Client database", async () => {
-    mocks.integration.mockResolvedValue({ mode: "linked", can_change: false });
-    mocks.mainMatches.mockResolvedValue([{ client_code: "MKC-104455", name: "Asha M", franchise: null }]);
-    await open360();
-    expect(await screen.findByTestId("crm-v2-main-note")).toBeTruthy();
-    expect(mocks.mainMatches).toHaveBeenCalledWith({ phone: null, clientCode: "MKC-000123" });
-    expect(screen.queryByRole("button", { name: /Open in Client database/ })).toBeNull();
+  it("does not show a CRM V1 customer, even by address (0566)", async () => {
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
+    expect(await screen.findByText("No CRM V2 customer has the ID MKC-000123.")).toBeTruthy();
+    expect(mocks.client360).not.toHaveBeenCalled();
   });
 
   it("opens the Timeline from the recent visit card, not a Client database page", async () => {
@@ -543,7 +528,7 @@ describe("Client 360 phase 2", () => {
     expect(purchases.textContent).toContain("1");
     expect(await screen.findByText("Bought: Bangles, Tag GB-1")).toBeTruthy();
     expect(screen.getByText("Ordered: Ring")).toBeTruthy();
-    expect(mocks.tab).toHaveBeenCalledWith("MKC-000123", "orders");
+    expect(mocks.tab).toHaveBeenCalledWith("MKV-000123", "orders");
   });
 
   it("shows enquiries with their stage and the family with who referred them", async () => {
@@ -559,7 +544,7 @@ describe("Client 360 phase 2", () => {
     expect(screen.getByRole("region", { name: "Needs a check" }).textContent).toContain("Shares a mobile number with Ravi Mehta");
     expect(screen.getByText("· Brother")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Ravi Mehta" })[0]!);
-    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKC-000200");
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-000200");
   });
 
   it("creates a follow-up for someone else and reads the tab again", async () => {
@@ -577,7 +562,7 @@ describe("Client 360 phase 2", () => {
     await waitFor(() => expect(within(dialog).getByRole("option", { name: "Neha Jaiswal" })).toBeTruthy());
     fireEvent.change(within(dialog).getByLabelText("Who follows up"), { target: { value: "u2" } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save follow-up" })); });
-    expect(mocks.createFollowUp).toHaveBeenCalledWith({ clientCode: "MKC-000123", kind: "call_later", dueAt: "2030-12-12T11:00:00.000Z", reason: "Share the ring sketch", assignedTo: "u2" });
+    expect(mocks.createFollowUp).toHaveBeenCalledWith({ clientCode: "MKV-000123", kind: "call_later", dueAt: "2030-12-12T11:00:00.000Z", reason: "Share the ring sketch", assignedTo: "u2" });
     await waitFor(() => expect(mocks.tab.mock.calls.filter((call) => call[1] === "follow_ups").length).toBeGreaterThan(before));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -611,7 +596,7 @@ describe("Client 360 phase 2", () => {
     fireEvent.change(within(dialog).getByLabelText("Remark"), { target: { value: "Likes antique finish" } });
     fireEvent.click(within(dialog).getByRole("checkbox"));
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save remark" })); });
-    expect(mocks.addRemark).toHaveBeenCalledWith("MKC-000123", "Likes antique finish", true);
+    expect(mocks.addRemark).toHaveBeenCalledWith("MKV-000123", "Likes antique finish", true);
     await act(async () => { fireEvent.click(within(screen.getByTestId("crm-v2-remarks")).getByRole("button", { name: "Withdraw" })); });
     expect(mocks.withdrawRemark).toHaveBeenCalledWith("r1");
   });
@@ -650,7 +635,7 @@ describe("Client 360 phase 2", () => {
     fireEvent.change(within(dialog).getByLabelText("Note (optional)"), { target: { value: "  Asked to stop  " } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Save consent" })); });
     expect(mocks.recordConsent).toHaveBeenCalledWith({
-      clientCode: "MKC-000123", channels: ["whatsapp", "sms"], purposes: ["offers"], status: "opted_out", method: "phone_call", effectiveAt: null, note: "Asked to stop",
+      clientCode: "MKV-000123", channels: ["whatsapp", "sms"], purposes: ["offers"], status: "opted_out", method: "phone_call", effectiveAt: null, note: "Asked to stop",
     });
     await waitFor(() => expect(mocks.consent.mock.calls.length).toBeGreaterThan(before));
     expect(screen.queryByRole("dialog")).toBeNull();

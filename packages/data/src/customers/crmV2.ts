@@ -1,17 +1,17 @@
 /**
- * CRM V2 (migrations 0532–0534). Owner decision 2026-12-10: CRM V2 is new
- * screens over the one customer master, so these read the same customer data
- * as the Client database, as the signed-in person, and need `crm.view` and
- * `crm.version_two`. The writes (follow-ups, remarks, marketing consent) are
+ * Client 360, its tabs and the walk-in look-up (migrations 0532–0534), for CRM V2 and, since 0566, CRM V1: each
+ * reads only its own customers (crmStore.ts chooses), as the signed-in person. CRM V2 needs `crm.version_two`
+ * besides `crm.view`. The writes (follow-ups, remarks, marketing consent) are
  * audited server functions; walk-ins use the existing walk-in register
  * (crmWorkspace.ts).
  */
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
-import { customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
+import { currentCrmStore, customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
 import { DIAL_PAGE_SIZE, dialPerson, dialQuery, type DialPage } from "@jewelos/core/walkinDial";
 import type { CustomerTimelineEntry, CustomerTimelineFilter } from "./api";
+import { clientRpc, crmRpc } from "./crmStore";
 import type {
   MarketingConsentChannel, MarketingConsentDecision, MarketingConsentMethod, MarketingConsentPurpose, MarketingConsentStatus,
 } from "@jewelos/core";
@@ -88,14 +88,14 @@ export type CrmV2TimelinePage = Readonly<{
 export const CRM_V2_TIMELINE_PAGE_SIZE = 40;
 
 export async function findCrmV2ByPhone(phone: string): Promise<CrmV2PhoneSearch> {
-  const { data, error } = await db().rpc("crm_v2_find_by_phone", { p_phone: phone });
+  const { data, error } = await db().rpc(crmRpc("crm_v2_find_by_phone"), { p_phone: phone });
   if (error) throw error;
   // Shape fixed by migration 0532.
   return data as unknown as CrmV2PhoneSearch;
 }
 
 export async function loadCrmV2Client360(clientCode: string): Promise<CrmV2Client360 | CrmV2Merged> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_360", { p_client_code: clientCode }));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_client_360", clientCode), { p_client_code: clientCode }));
   if (error) throw error;
   // Shape fixed by migration 0532.
   return data as unknown as CrmV2Client360 | CrmV2Merged;
@@ -117,7 +117,7 @@ export function crmV2TimelineFilterPayload(filters: CrmV2TimelineFilters): Recor
 }
 
 export async function loadCrmV2Timeline(clientCode: string, filters: CrmV2TimelineFilters, offset = 0): Promise<CrmV2TimelinePage> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_timeline", {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_timeline", clientCode), {
     p_client_code: clientCode, p_filters: crmV2TimelineFilterPayload(filters) as Json, p_offset: offset, p_limit: CRM_V2_TIMELINE_PAGE_SIZE,
   }));
   if (error) throw error;
@@ -184,14 +184,14 @@ export type CrmV2TabPage<T extends keyof TabRows> = Readonly<{ tab: T; total: nu
 export const CRM_V2_TAB_PAGE_SIZE = 30;
 
 export async function loadCrmV2Tab<T extends keyof TabRows>(clientCode: string, tab: T, offset = 0, limit = CRM_V2_TAB_PAGE_SIZE): Promise<CrmV2TabPage<T>> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: tab, p_offset: offset, p_limit: limit }));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_client_tab", clientCode), { p_client_code: clientCode, p_tab: tab, p_offset: offset, p_limit: limit }));
   if (error) throw error;
   // Shape fixed by migration 0533.
   return data as unknown as CrmV2TabPage<T>;
 }
 
 export async function loadCrmV2Family(clientCode: string): Promise<CrmV2Family> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_client_tab", { p_client_code: clientCode, p_tab: "family" }));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_client_tab", clientCode), { p_client_code: clientCode, p_tab: "family" }));
   if (error) throw error;
   // Shape fixed by migration 0533: the family tab answers one object in `rows`.
   return (data as unknown as { rows: CrmV2Family }).rows;
@@ -200,7 +200,7 @@ export async function loadCrmV2Family(clientCode: string): Promise<CrmV2Family> 
 export type CrmV2FollowUpKind = "hot" | "cold" | "three_month" | "call_later" | "retry" | "no_show" | "not_bought" | "other";
 
 export async function createCrmV2FollowUp(request: Readonly<{ clientCode: string; kind: CrmV2FollowUpKind; dueAt: string; reason: string; assignedTo?: string | null }>): Promise<CrmV2FollowUpRow> {
-  const { data, error } = await db().rpc("crm_v2_create_follow_up", {
+  const { data, error } = await db().rpc(clientRpc("crm_v2_create_follow_up", request.clientCode), {
     p_client_code: request.clientCode, p_kind: request.kind, p_due_at: request.dueAt, p_reason: request.reason, p_assigned_to: request.assignedTo ?? null,
   });
   if (error) throw error;
@@ -208,18 +208,18 @@ export async function createCrmV2FollowUp(request: Readonly<{ clientCode: string
 }
 
 export async function closeCrmV2FollowUp(code: string, status: "done" | "cancelled", note?: string | null): Promise<void> {
-  const { error } = await db().rpc("crm_v2_close_follow_up", { p_follow_up_code: code, p_status: status, p_note: note ?? null });
+  const { error } = await db().rpc(crmRpc("crm_v2_close_follow_up"), { p_follow_up_code: code, p_status: status, p_note: note ?? null });
   if (error) throw error;
 }
 
 export async function addCrmV2Remark(clientCode: string, body: string, important: boolean): Promise<CrmV2Remark> {
-  const { data, error } = await db().rpc("crm_v2_add_remark", { p_client_code: clientCode, p_body: body, p_important: important });
+  const { data, error } = await db().rpc(clientRpc("crm_v2_add_remark", clientCode), { p_client_code: clientCode, p_body: body, p_important: important });
   if (error) throw error;
   return data as unknown as CrmV2Remark;
 }
 
 export async function withdrawCrmV2Remark(id: string, reason?: string | null): Promise<void> {
-  const { error } = await db().rpc("crm_v2_withdraw_remark", { p_remark_id: id, p_reason: reason ?? null });
+  const { error } = await db().rpc(crmRpc("crm_v2_withdraw_remark"), { p_remark_id: id, p_reason: reason ?? null });
   if (error) throw error;
 }
 
@@ -248,7 +248,7 @@ export type CrmV2Consent = Readonly<{
 }>;
 
 export async function loadCrmV2Consent(clientCode: string): Promise<CrmV2Consent | CrmV2Merged> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_consent", { p_client_code: clientCode }));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_consent", clientCode), { p_client_code: clientCode }));
   if (error) throw error;
   // Shape fixed by migration 0534.
   return data as unknown as CrmV2Consent | CrmV2Merged;
@@ -267,27 +267,13 @@ export type CrmV2ConsentDecision = Readonly<{
 
 /** Records one decision for every channel and purpose chosen; answers the customer's consent afterwards. */
 export async function recordCrmV2Consent(decision: CrmV2ConsentDecision): Promise<CrmV2Consent> {
-  const { data, error } = await db().rpc("crm_v2_record_consent", {
+  const { data, error } = await db().rpc(clientRpc("crm_v2_record_consent", decision.clientCode), {
     p_client_code: decision.clientCode, p_channels: [...decision.channels], p_purposes: [...decision.purposes],
     p_status: decision.status, p_method: decision.method, p_effective_at: decision.effectiveAt ?? null, p_note: decision.note ?? null,
   });
   if (error) throw error;
   // Shape fixed by migration 0534 (the write answers crm_v2_consent for an unmerged customer).
   return data as unknown as CrmV2Consent;
-}
-
-// ---------------------------------------------------------------------------
-// CRM V2's own store (migration 0535): the read-only note about the main database.
-// ---------------------------------------------------------------------------
-
-export type CrmV2MainMatch = Readonly<{ client_code: string; name: string | null; franchise: string | null }>;
-
-/** Main-database customers holding a number, or the numbers of a CRM V2 customer (by code). At most 10. */
-export async function loadCrmV2MainMatches(query: Readonly<{ phone?: string | null; clientCode?: string | null }>): Promise<readonly CrmV2MainMatch[]> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_main_matches", { p_phone: query.phone ?? null, p_client_code: query.clientCode ?? null }));
-  if (error) throw error;
-  // Shape fixed by migration 0535.
-  return (data ?? []) as unknown as readonly CrmV2MainMatch[];
 }
 
 // ---------------------------------------------------------------------------
@@ -302,7 +288,7 @@ export type CrmV2ClientList = Readonly<{ total: number; rows: readonly CrmV2Clie
 
 /** CRM V2's own customers, newest activity first; `search` matches a name, part of a number, or a Client ID. */
 export async function loadCrmV2Clients(query: Readonly<{ search?: string | null; limit?: number; offset?: number }> = {}): Promise<CrmV2ClientList> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_clients", {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_clients"), {
     p_search: query.search?.trim() || null, p_limit: query.limit ?? 50, p_offset: query.offset ?? 0,
   }));
   if (error) throw error;
@@ -314,7 +300,7 @@ export async function loadCrmV2Clients(query: Readonly<{ search?: string | null;
  * CRM V2 as its own section (migration 0556).
  * ------------------------------------------------------------------------- */
 
-/** One person the walk-in lookup offers: a CRM V2 customer, or someone in the main client database. */
+/** One person the walk-in lookup offers, from the CRM on screen only. */
 export type CrmV2LookupPerson = Readonly<{
   store: "v2" | "main";
   client_code: string;
@@ -328,9 +314,9 @@ export type CrmV2LookupPerson = Readonly<{
 }>;
 export type CrmV2Lookup = Readonly<{ q: string; people: readonly CrmV2LookupPerson[]; phone?: string | null }>;
 
-/** At most three people for a number (from 6 digits), a name (from 2 letters) or an ID: CRM V2 first. */
+/** At most three people for a number (from 6 digits), a name (from 2 letters) or an ID. */
 export async function lookupCrmV2Walkin(q: string, signal?: AbortSignal): Promise<CrmV2Lookup> {
-  const request = db().rpc("crm_v2_walkin_lookup", { p_q: q });
+  const request = db().rpc(crmRpc("crm_v2_walkin_lookup"), { p_q: q });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   // Shape fixed by migration 0556.
@@ -338,12 +324,14 @@ export async function lookupCrmV2Walkin(q: string, signal?: AbortSignal): Promis
 }
 
 /**
- * The CRM V2 customers whose mobile starts with these digits, a page at a time (New walk-in dialer). It is
- * the CRM V2 client list's own search, so who may be seen, masked numbers and the search limit are the same.
+ * The customers of the CRM on screen whose mobile starts with these digits, a page at a time (New walk-in dialer).
+ * It is that CRM's client list's own search, so who may be seen, masked numbers and the search limit are the same.
  */
 export async function dialCrmV2Clients(digits: string, offset: number, signal: AbortSignal): Promise<DialPage> {
   const filters = customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, query: dialQuery(digits), includeDataProblems: true });
-  const { data, error } = await db().rpc("crm_v2_customer_list", { p_filters: filters, p_limit: DIAL_PAGE_SIZE, p_offset: offset }).abortSignal(signal);
+  const args = { p_filters: filters, p_limit: DIAL_PAGE_SIZE, p_offset: offset };
+  const request = currentCrmStore() === "v1" ? db().rpc("customer_list", args) : db().rpc("crm_v2_customer_list", args);
+  const { data, error } = await request.abortSignal(signal);
   if (error) throw error;
   // Shape fixed by migration 0408.
   const page = data as unknown as CustomerListPage;
@@ -390,7 +378,7 @@ export type CrmV2Activity = Readonly<{
 }>;
 
 export async function loadCrmV2Activity(clientCode: string, interactionCode: string): Promise<CrmV2Activity> {
-  const { data, error } = await retryInterruptedRead(() => db().rpc("crm_v2_activity", { p_client_code: clientCode, p_interaction_code: interactionCode }));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_activity", clientCode), { p_client_code: clientCode, p_interaction_code: interactionCode }));
   if (error) throw error;
   // Shape fixed by migration 0562.
   return data as unknown as CrmV2Activity;

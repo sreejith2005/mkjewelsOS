@@ -4,7 +4,7 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import type { CrmServerFilters } from "@jewelos/core/crmAnalytics";
-import type { CustomerClientPage, CustomerTimelineEntry, CustomerTimelinePage } from "./api";
+import { crmRpc, rememberVisitStore, visitRpc } from "./crmStore";
 
 const asJson = (value: unknown): Json => value as Json;
 
@@ -74,13 +74,13 @@ export const CRM_PAGE_SIZE = 50;
 export type CrmPage<Row> = Readonly<{ total: number; rows: readonly Row[] }>;
 
 export async function loadCrmDashboard(filters: CrmDashboardFilters): Promise<CrmDashboard> {
-  const { data, error } = await db().rpc("crm_dashboard", { p_filters: asJson(filters) });
+  const { data, error } = await db().rpc(crmRpc("crm_dashboard"), { p_filters: asJson(filters) });
   if (error) throw error;
   return data as unknown as CrmDashboard;
 }
 
 export async function loadCrmDashboardDrill(filters: CrmDashboardFilters, key: string, page: number): Promise<CrmPage<CrmVisitRow>> {
-  const { data, error } = await db().rpc("crm_dashboard_drill", { p_filters: asJson(filters), p_key: key, p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_dashboard_drill"), { p_filters: asJson(filters), p_key: key, p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmPage<CrmVisitRow>;
 }
@@ -91,7 +91,7 @@ export type CrmNotBoughtPage = CrmPage<CrmNotBoughtRow> & Readonly<{ counts: Rea
 export type CrmNotBoughtFilters = Readonly<{ status: "open" | "converted" | "all"; q?: string; from?: string; to?: string; branches?: readonly string[] }>;
 
 export async function loadCrmNotBought(filters: CrmNotBoughtFilters, page: number): Promise<CrmNotBoughtPage> {
-  const { data, error } = await db().rpc("crm_not_bought", { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_not_bought"), { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmNotBoughtPage;
 }
@@ -108,7 +108,7 @@ export type CrmShiftPage = CrmPage<CrmShiftRow> & Readonly<{ destinations: reado
 export type CrmShiftFilters = Readonly<{ destination?: string | null; from?: string; to?: string; q?: string }>;
 
 export async function loadCrmPurchaseShifted(filters: CrmShiftFilters, page: number): Promise<CrmShiftPage> {
-  const { data, error } = await db().rpc("crm_purchase_shifted", { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_purchase_shifted"), { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmShiftPage;
 }
@@ -137,7 +137,7 @@ export type CrmRegisterRequest = Readonly<{
 }>;
 
 export async function registerCrmWalkin(request: CrmRegisterRequest): Promise<CrmRegisterResult> {
-  const { data, error } = await db().rpc("crm_walkin_register", { p_request: asJson(request) });
+  const { data, error } = await db().rpc(crmRpc("crm_walkin_register"), { p_request: asJson(request) });
   if (error) throw error;
   return data as unknown as CrmRegisterResult;
 }
@@ -149,26 +149,26 @@ export type CrmQueuePage = CrmPage<CrmQueueEntry> & Readonly<{
 export type CrmQueueFilters = Readonly<{ scope: "mine" | "all"; status: "pending" | "completed" | "cancelled" | "all"; branch_id?: string | null; day?: string }>;
 
 export async function loadCrmQueue(filters: CrmQueueFilters, page: number): Promise<CrmQueuePage> {
-  const { data, error } = await db().rpc("crm_walkin_queue", { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_walkin_queue"), { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmQueuePage;
 }
 
 export async function reassignCrmWalkin(queueId: string, userId: string | null, note?: string): Promise<CrmQueueEntry> {
-  const { data, error } = await db().rpc("crm_walkin_reassign", { p_queue_id: queueId, p_user_id: userId, p_note: note ?? null });
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_reassign", queueId), { p_queue_id: queueId, p_user_id: userId, p_note: note ?? null });
   if (error) throw error;
   return data as unknown as CrmQueueEntry;
 }
 
 /** Continue a colleague's waiting visit: you become its CRM; its saved answers stay (migration 0560). */
 export async function takeOverCrmWalkin(queueId: string): Promise<CrmQueueEntry> {
-  const { data, error } = await db().rpc("crm_walkin_take_over", { p_queue_id: queueId });
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_take_over", queueId), { p_queue_id: queueId });
   if (error) throw error;
   return data as unknown as CrmQueueEntry;
 }
 
 export async function cancelCrmWalkin(queueId: string, reason: string): Promise<CrmQueueEntry> {
-  const { data, error } = await db().rpc("crm_walkin_cancel", { p_queue_id: queueId, p_reason: reason });
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_cancel", queueId), { p_queue_id: queueId, p_reason: reason });
   if (error) throw error;
   return data as unknown as CrmQueueEntry;
 }
@@ -185,7 +185,8 @@ export type CrmWalkinEntryDetail = CrmQueueEntry & Readonly<{
 }>;
 
 export async function loadCrmWalkinEntry(queueId: string): Promise<CrmWalkinEntryDetail> {
-  const { data, error } = await db().rpc("crm_walkin_entry", { p_queue_id: queueId });
+  rememberVisitStore(queueId);
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_entry", queueId), { p_queue_id: queueId });
   if (error) throw error;
   return data as unknown as CrmWalkinEntryDetail;
 }
@@ -195,7 +196,7 @@ export type CrmDraftSaveResult =
   | Readonly<{ result: "conflict"; version: number; saved_at: string | null; saved_by: string | null }>;
 
 export async function saveCrmWalkinDraft(queueId: string, templateId: string, answers: unknown, expectedVersion: number): Promise<CrmDraftSaveResult> {
-  const { data, error } = await db().rpc("crm_walkin_save_draft", { p_queue_id: queueId, p_template_id: templateId, p_answers: asJson(answers), p_expected_version: expectedVersion });
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_save_draft", queueId), { p_queue_id: queueId, p_template_id: templateId, p_answers: asJson(answers), p_expected_version: expectedVersion });
   if (error) throw error;
   return data as unknown as CrmDraftSaveResult;
 }
@@ -205,7 +206,7 @@ export type CrmSubmitResult = Readonly<{
 }>;
 
 export async function submitCrmWalkin(queueId: string, templateId: string, answers: unknown, idempotencyKey: string): Promise<CrmSubmitResult> {
-  const { data, error } = await db().rpc("crm_walkin_submit", { p_queue_id: queueId, p_template_id: templateId, p_answers: asJson(answers), p_idempotency_key: idempotencyKey });
+  const { data, error } = await db().rpc(visitRpc("crm_walkin_submit", queueId), { p_queue_id: queueId, p_template_id: templateId, p_answers: asJson(answers), p_idempotency_key: idempotencyKey });
   if (error) throw error;
   return data as unknown as CrmSubmitResult;
 }
@@ -257,13 +258,13 @@ export type CrmReferralRow = Readonly<{
 }>;
 
 export async function addCrmReferrals(request: CrmReferralRequest): Promise<CrmReferralResult> {
-  const { data, error } = await db().rpc("crm_add_referrals", { p_request: asJson(request) });
+  const { data, error } = await db().rpc(crmRpc("crm_add_referrals"), { p_request: asJson(request) });
   if (error) throw error;
   return data as unknown as CrmReferralResult;
 }
 
 export async function loadCrmReferrals(q: string, page: number): Promise<CrmPage<CrmReferralRow>> {
-  const { data, error } = await db().rpc("crm_referrals", { p_filters: asJson({ q }), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_referrals"), { p_filters: asJson({ q }), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmPage<CrmReferralRow>;
 }
@@ -282,24 +283,24 @@ export type CrmGiftPage = CrmPage<CrmGiftRow> & Readonly<{ totals: Readonly<{ en
 export type CrmGiftFilters = Readonly<{ q?: string; from?: string; to?: string; branch_id?: string; salesperson_user_id?: string; unresolved?: boolean }>;
 
 export async function lookupCrmGiftClient(phone: string): Promise<CrmGiftLookup> {
-  const { data, error } = await db().rpc("crm_gift_lookup", { p_phone: phone });
+  const { data, error } = await db().rpc(crmRpc("crm_gift_lookup"), { p_phone: phone });
   if (error) throw error;
   return data as unknown as CrmGiftLookup;
 }
 
 export async function saveCrmGift(request: CrmGiftRequest): Promise<Readonly<{ result: "saved"; entry_code: string; repeated_request: boolean; resolved?: boolean; client_code?: string | null }>> {
-  const { data, error } = await db().rpc("crm_gift_save", { p_request: asJson(request) });
+  const { data, error } = await db().rpc(crmRpc("crm_gift_save"), { p_request: asJson(request) });
   if (error) throw error;
   return data as unknown as { result: "saved"; entry_code: string; repeated_request: boolean; resolved?: boolean; client_code?: string | null };
 }
 
 export async function resolveCrmGift(entryCode: string, clientCode: string): Promise<void> {
-  const { error } = await db().rpc("crm_gift_resolve", { p_entry_code: entryCode, p_client_code: clientCode });
+  const { error } = await db().rpc(crmRpc("crm_gift_resolve"), { p_entry_code: entryCode, p_client_code: clientCode });
   if (error) throw error;
 }
 
 export async function loadCrmGifts(filters: CrmGiftFilters, page: number): Promise<CrmGiftPage> {
-  const { data, error } = await db().rpc("crm_gifts", { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_gifts"), { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw error;
   return data as unknown as CrmGiftPage;
 }
@@ -307,22 +308,4 @@ export async function loadCrmGifts(filters: CrmGiftFilters, page: number): Promi
 export async function saveCrmSettings(notBoughtFrom: string): Promise<void> {
   const { error } = await db().rpc("crm_settings_save", { p_not_bought_from: notBoughtFrom });
   if (error) throw error;
-}
-
-/**
- * Background on a known client for the walk-in form (owner brief 2026-12-07):
- * the client page and the latest contacts, read through the same customer
- * RPCs as the Client database (crm.view, as the signed-in person). Kept here so
- * the walk-in form does not load the Client database screens' code.
- */
-export type CrmClientContext = Readonly<{ page: CustomerClientPage; latest: readonly CustomerTimelineEntry[] }>;
-
-export async function loadCrmClientContext(clientCode: string, latest = 3): Promise<CrmClientContext> {
-  const pageRead = await db().rpc("customer_get_client_page", { p_client_code: clientCode });
-  if (pageRead.error) throw pageRead.error;
-  // Shapes fixed by migrations 0413 and 0508 (see ./api).
-  const page = pageRead.data as unknown as CustomerClientPage;
-  const timeline = await db().rpc("customer_get_timeline_v2", { p_client_id: String(page.client.id), p_kind: "all", p_offset: 0, p_limit: latest });
-  if (timeline.error) throw timeline.error;
-  return { page, latest: (timeline.data as unknown as CustomerTimelinePage).entries.slice(0, latest) };
 }

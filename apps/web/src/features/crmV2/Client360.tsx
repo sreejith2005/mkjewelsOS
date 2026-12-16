@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, CalendarPlus, ClipboardList, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
-import { CRM_V2_CLIENTS_PATH, crmV2ClientPath, crmV2WalkinPath, hasPermission, isMaskedPhone } from "@jewelos/core";
+import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
+import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, crmStoreWalkinPath, customerProfilePath, hasPermission, isMaskedPhone } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -15,7 +15,6 @@ import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from 
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientBriefCard } from "./ClientBriefCard";
-import { MainDatabaseNote } from "./MainDatabaseNote";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -27,7 +26,7 @@ export function journeyDays(first: string | null, latest: string | null): number
 }
 
 /**
- * Client 360° (CRM V2): who the customer is on the left, their journey in the
+ * Client 360° (CRM V2, and CRM V1 since migration 0566): who the customer is on the left, their journey in the
  * middle (Overview and the full Timeline), and what matters next on the
  * right. Everything comes from the one customer master (migration 0532).
  */
@@ -39,10 +38,10 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   const [round, setRound] = useState(0);
   const changed = () => { setRound((value) => value + 1); read.reload(); };
   const merged = read.data && isCrmV2Merged(read.data) ? read.data.merged_into : null;
-  useEffect(() => { if (merged) navigate(crmV2ClientPath(merged)); }, [merged, navigate]);
+  useEffect(() => { if (merged) navigate(crmCustomerPath(merged)); }, [merged, navigate]);
   useEffect(() => { setTab("overview"); }, [clientCode]);
 
-  const back = <BackButton label="Client database" onClick={() => navigate(CRM_V2_CLIENTS_PATH)} />;
+  const back = <BackButton label="Client database" onClick={() => navigate(CRM_STORE_PATHS[crmStoreOfClient(clientCode)].database)} />;
   if (read.error && !read.data) {
     const notFound = /not found/i.test(read.error);
     return <div>{back}{notFound
@@ -126,14 +125,17 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
       <div className="order-2 grid grid-cols-2 gap-2 lg:order-3 lg:flex lg:flex-col [&>*]:min-h-11 [&>*]:px-2 lg:[&>*]:min-h-10">
         {canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
         {canWalkin ? (
-          <Button onClick={() => navigate(crmV2WalkinPath(primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
+          <Button onClick={() => navigate(crmStoreWalkinPath(crmStoreOfClient(client.client_code), primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
           </Button>
         ) : null}
         <Button onClick={onFollowUp} type="button" variant="secondary"><CalendarPlus aria-hidden className="h-4 w-4" />Create follow-up</Button>
         <Button onClick={onRemark} type="button" variant="secondary"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
       </div>
-      <div className="order-4 empty:hidden"><MainDatabaseNote clientCode={client.client_code} navigate={navigate} /></div>
+      {/* CRM V1's own customer page, where the record is corrected, verified and merged. */}
+      {crmStoreOfClient(client.client_code) === "v1" ? (
+        <Button className="order-4 min-h-11 lg:min-h-10" onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="ghost"><Database aria-hidden className="h-4 w-4" />Full record and edits</Button>
+      ) : null}
     </aside>
   );
 }

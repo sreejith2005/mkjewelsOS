@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { crmV2WalkinVisitPath, isMaskedPhone } from "@jewelos/core";
+import { crmStoreVisitPath, currentCrmStore, isMaskedPhone } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { formatDateTime } from "@/features/customers/format";
@@ -38,6 +38,7 @@ export function useWalkinRegister({ branch, origin, navigate, onRegistered }: {
     const masked = isMaskedPhone(phone) && !!clientCode;
     if (!name.trim()) { setError("Type the client's name."); return; }
     if (!masked && registerPhone(phone).length < 10) { setError("Type the client's full mobile number."); return; }
+    const store = currentCrmStore();
     setBusy(key); setError(null);
     try {
       const result = await registerCrmWalkin({
@@ -48,7 +49,7 @@ export function useWalkinRegister({ branch, origin, navigate, onRegistered }: {
       if (result.result === "registered") {
         onRegistered();
         toast.success(`${result.entry.client_name} added${result.entry.assigned_name ? ` for ${result.entry.assigned_name}` : ""}.`);
-        navigate(crmV2WalkinVisitPath(result.entry.id));
+        navigate(crmStoreVisitPath(store, result.entry.id));
       } else {
         setPending({ name, phone, clientCode, result });
       }
@@ -73,7 +74,7 @@ export function SameDayVisits({ walkin, navigate }: { walkin: WalkinRegister; na
           <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
             <span className="min-w-0 text-task-text">{item.branch} · {item.assigned_name ?? "Unassigned"} · {formatDateTime(item.registered_at)}</span>
             {item.status === "pending" || item.status === "completed"
-              ? <Button className="min-h-9" onClick={() => navigate(crmV2WalkinVisitPath(item.id))} type="button" variant="secondary">Open</Button> : null}
+              ? <Button className="min-h-9" onClick={() => navigate(crmStoreVisitPath(currentCrmStore(), item.id))} type="button" variant="secondary">Open</Button> : null}
           </li>
         ))}
       </ul>

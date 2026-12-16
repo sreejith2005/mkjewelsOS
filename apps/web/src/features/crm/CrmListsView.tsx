@@ -3,7 +3,7 @@ import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import { Phone } from "lucide-react";
 import {
-  crmV2WalkinPath, crmPurchaseShiftedPath, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
+  crmStoreWalkinPath, currentCrmStore, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -17,14 +17,13 @@ import { AppLink, LifecycleExtra, ReadState, VisitRows, formatPhone, useCrmWorks
  * buy at another store, grouped by that store, with whether the client has
  * walked in there since. Registering the walk-in links it to this visit.
  */
-export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurchaseShiftedPath }: {
+export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
   branchId: string | null; navigate: (to: string) => void;
-  /** A destination store's list: in CRM, or inside CRM V2. */
-  storePath?: (branchId: string | null) => string;
+  /** A destination store's list, in the CRM on screen. */
+  storePath: (branchId: string | null) => string;
 }) {
   const auth = useOptionalAuth();
-  // Walk-ins are added in CRM V2 since 2026-12-14.
-  const canRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin") && hasPermission(auth.access, "crm.version_two");
+  const canRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [text, setText] = useState("");
@@ -35,10 +34,10 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath = crmPurc
   const data = read.data;
   const verified = useVerifyStatuses(data?.rows.map((row) => row.client_code) ?? []);
   const register = (row: { client_name: string | null; client_code?: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
-    // Walk-ins are added in CRM V2 (2026-12-14): its box opens with the number, the store and the earlier visit.
+    // The walk-in box of the same CRM opens with the number, the store and the earlier visit.
     // A masked number (0557) cannot be looked up, so the box opens with the Client ID instead.
     const typed = row.phone && !isMaskedPhone(row.phone) ? row.phone : row.client_code ?? row.client_name;
-    navigate(crmV2WalkinPath(typed, { branch: row.destination_branch_id, origin: row.interaction_id }));
+    navigate(crmStoreWalkinPath(currentCrmStore(), typed, { branch: row.destination_branch_id, origin: row.interaction_id }));
   };
   return (
     <div>
