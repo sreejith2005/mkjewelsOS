@@ -106,7 +106,8 @@ select is((public.customer_list(jsonb_build_object('q', (select client_code from
 select customer.merge_clients(pg_temp.id('n'), pg_temp.id('b'), '0541 test', null);
 update customer.clients set archived_at = now(), archive_reason = 'test' where id = pg_temp.id('a');
 select public.customer_search_index_pass();
-select ok('n:confirmed' = any (pg_temp.found('zedtown', array['earlier'])) and not ('b:confirmed' = any (pg_temp.found('zedtown'))), 'after a merge the kept customer carries the facts');
+-- Since 0571 a merge also moves the reading of each answer, so b's only city becomes n's current city.
+select ok('n:confirmed' = any (pg_temp.found('zedtown')) and not ('b:confirmed' = any (pg_temp.found('zedtown'))), 'after a merge the kept customer carries the facts');
 select ok(not ('a:confirmed' = any (pg_temp.found('zedtown'))), 'an archived customer is no longer found');
 
 select pg_temp.sign_in('staff');

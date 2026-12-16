@@ -3,11 +3,13 @@ import { ChevronLeft, ChevronRight, Link2, ListChecks, PanelLeftClose, PanelLeft
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { decideCustomerReview, loadCustomerReviewList, loadCustomerReviewQueue, type CustomerReviewItem, type CustomerReviewQueueItem } from "./api";
+import type { CustomerFamilyDetails } from "@jewelos/core";
+import { decideCustomerReview, decideCustomerRuleItems, loadCustomerReviewList, loadCustomerReviewQueue, type CustomerReviewItem, type CustomerReviewQueueItem } from "./api";
 import { invalidateSharedListFilters, loadSharedListFilters, recallView, rememberView } from "./crmSession";
 import { onCrmSessionReset } from "./crmSessionReset";
 import { compactCount, CrmPageHeader, Disclosure, Drawer, EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
 import { CustomerRuleReview } from "./CustomerRuleReview";
+import { FamilyPicker } from "./FamilyPicker";
 import { Comparison, ProfilePreview, profiles, type Item, type Preview, type ReviewTab } from "./reviewCompare";
 
 const RESULT_TEXT: Record<string, string> = {
@@ -31,28 +33,31 @@ const TABS: readonly Readonly<{ key: ReviewTab; label: string; help: string }>[]
 const fromList = (item: CustomerReviewItem): Item => ({ id: item.id, tab: "possible", group: item.kind, note: item.note, a: item.a, b: item.b, otherName: null, otherNameRows: null, linking: item.linking_rows });
 const fromQueue = (item: CustomerReviewQueueItem): Item => ({ id: item.id, tab: item.kind, group: "queue", note: item.note, a: item.a, b: item.b, otherName: item.other_name, otherNameRows: item.other_name_rows, linking: null });
 const pairName = (item: Item) => item.b ? `${item.a.client_code} and ${item.b.client_code}` : `${item.a.client_code} and ${item.otherName ?? ""}`;
-/** The two decisions of each kind, worded as the server carries them out (migrations 0438, 0453). */
-function decisionsOf(item: Item): { same: string; different: string; sameMeans: string; differentMeans: string } {
-  if (item.group === "joined") return {
-    same: "Same person", different: "Different people",
-    sameMeans: "Keeps them joined as one customer.",
-    differentMeans: `Separates ${item.b?.client_code ?? "the joined record"} into its own customer again; the two are never joined again.`,
-  };
-  if (item.tab === "possible") return {
-    same: "Same person", different: "Different people",
-    sameMeans: "Merges the two records into one customer; both numbers and names are kept.",
-    differentMeans: "Keeps them apart for good; the pair is never flagged or joined again.",
-  };
-  if (item.tab === "same_name") return {
-    same: "Merge", different: "Keep separate",
-    sameMeans: "One person with a new number: joins them into one customer and keeps both numbers.",
-    differentMeans: "Different people with the same name: keeps them apart. The pair is not asked again.",
-  };
-  return {
-    same: "Same person (keep name)", different: "Different people (split off)",
-    sameMeans: `Keeps "${item.otherName ?? "the other name"}" as another name of ${item.a.client_code}.`,
-    differentMeans: `Makes "${item.otherName ?? "the other name"}" its own customer in the same family, with the ${item.otherNameRows ?? 0} sheet row${item.otherNameRows === 1 ? "" : "s"} written under it; the number stays with ${item.a.client_code}.`,
-  };
+/**
+ * The decisions of each kind, worded as the server carries them out: Same person / Different people
+ * (migrations 0438, 0453), and since 0571 "Family member" (with the relation) in every kind but an
+ * automatic join, and "Not a person" for a name on someone's number. Family and Not a person only
+ * record the decision (nothing is merged or split) and can be undone under By rule, Recent decisions.
+ */
+type Choice = Readonly<{ key: "same" | "different" | "family" | "not_a_person"; label: string; means: string; primary?: boolean }>;
+function choicesOf(item: Item): Choice[] {
+  const other = item.b?.name ?? item.otherName ?? "the other person";
+  const family: Choice = { key: "family", label: "Family member", means: `Different people in one family: choose how ${other} is related (or "Not known"). Nothing is merged.` };
+  if (item.group === "joined") return [
+    { key: "same", label: "Same person", means: "Keeps them joined as one customer.", primary: true },
+    { key: "different", label: "Different people", means: `Separates ${item.b?.client_code ?? "the joined record"} into its own customer again; the two are never joined again.` },
+  ];
+  if (item.tab === "possible" || item.tab === "same_name") return [
+    { key: "same", label: "Same person (merge)", means: "One person: joins them into one customer; every number, name and detail of both is kept.", primary: true },
+    { key: "different", label: "Different people", means: "Not related: keeps them apart. The pair is not asked again." },
+    { ...family, means: `${family.means} Both go into one family.` },
+  ];
+  return [
+    { key: "same", label: "Same person (keep name)", means: `Keeps "${item.otherName ?? "the other name"}" as another name of ${item.a.client_code}.`, primary: true },
+    { key: "different", label: "Different people (split off)", means: `Makes "${item.otherName ?? "the other name"}" its own customer in the same family, with the ${item.otherNameRows ?? 0} sheet row${item.otherNameRows === 1 ? "" : "s"} written under it; the number stays with ${item.a.client_code}.` },
+    { ...family, means: `${family.means} The name stays on ${item.a.client_code}'s number as family.` },
+    { key: "not_a_person", label: "Not a person", means: "A shop, an address or words that are not a name. Nothing changes; the case closes." },
+  ];
 }
 
 /* ---------------------------------------------------------------------------
@@ -159,30 +164,28 @@ function Evidence({ item }: { item: Item }) {
  * The decision, always in reach: under the page header on a computer, and
  * along the bottom (above the app's own bar) on a phone.
  */
-function DecisionBar({ decisions, busy, onDecide, onSkip, canSkip }: {
-  decisions: ReturnType<typeof decisionsOf>; busy: boolean; onDecide: (same: boolean) => void; onSkip: () => void; canSkip: boolean;
+function DecisionBar({ choices, busy, onDecide, onSkip, canSkip }: {
+  choices: readonly Choice[]; busy: boolean; onDecide: (key: Choice["key"]) => void; onSkip: () => void; canSkip: boolean;
 }) {
   return (
     <section aria-label="Decision" className={cn(
       "fixed bottom-[calc(4.5rem_+_env(safe-area-inset-bottom))] left-0 right-[5.25rem] z-30 rounded-tr-xl border-r border-t border-task-border bg-task-bg py-2 pl-4 pr-2 shadow-card",
-      "md:sticky md:inset-x-auto md:bottom-auto md:right-auto md:top-16 md:z-20 md:flex md:h-[4.5rem] md:items-center md:gap-4 md:rounded-none md:border-b md:border-r-0 md:border-t-0 md:px-0 md:py-0 md:shadow-none",
+      "md:sticky md:inset-x-auto md:bottom-auto md:right-auto md:top-16 md:z-20 md:flex md:min-h-[4.5rem] md:items-center md:gap-4 md:rounded-none md:border-b md:border-r-0 md:border-t-0 md:px-0 md:py-2 md:shadow-none",
     )}>
       <div className="hidden min-w-0 md:block">
         <h3 className="text-base font-semibold text-task-text">Your decision</h3>
-        <p className="text-xs text-task-text-muted" role={busy ? "status" : undefined}>{busy ? "Saving…" : "Takes effect at once; no undo here."}</p>
+        <p className="text-xs text-task-text-muted" role={busy ? "status" : undefined}>{busy ? "Saving…" : "Same person and different people take effect at once."}</p>
       </div>
       <span className="hidden flex-1 md:block" />
-      <div className="grid grid-cols-[1fr_1fr_auto] items-start gap-2 md:flex md:gap-3">
-        <div className="min-w-0 md:w-56">
-          <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onDecide(true)}>{decisions.same}</Button>
-          <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={decisions.sameMeans}>{decisions.sameMeans}</p>
-        </div>
-        <div className="min-w-0 md:w-56">
-          <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onDecide(false)} variant="secondary">{decisions.different}</Button>
-          <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={decisions.differentMeans}>{decisions.differentMeans}</p>
-        </div>
-        <Button aria-label="Skip for now" className="min-h-11 px-2 text-[13px] md:min-h-10 md:px-3" disabled={busy || !canSkip} onClick={onSkip} variant="ghost">
-          <span className="hidden md:inline">Skip for now</span><span className="md:hidden">Skip</span><ChevronRight aria-hidden className="h-4 w-4" />
+      <div className="grid grid-cols-2 items-start gap-2 md:flex md:flex-wrap md:justify-end md:gap-3">
+        {choices.map((choice) => (
+          <div className="min-w-0 md:w-44" key={choice.key}>
+            <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onDecide(choice.key)} variant={choice.primary ? "primary" : "secondary"}>{choice.label}</Button>
+            <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
+          </div>
+        ))}
+        <Button aria-label="Skip for now" className="col-span-2 min-h-10 px-2 text-[13px] md:col-span-1 md:min-h-10 md:px-3" disabled={busy || !canSkip} onClick={onSkip} variant="ghost">
+          Skip for now<ChevronRight aria-hidden className="h-4 w-4" />
         </Button>
       </div>
     </section>
@@ -282,22 +285,34 @@ function Workbench({ tab, onOpenClient }: { tab: QueueTab; onOpenClient: (code: 
   const items = queue.state?.items ?? [];
   const index = items.findIndex((item) => item.id === queue.selectedId);
   const item = index >= 0 ? items[index]! : null;
-  const decisions = useMemo(() => item ? decisionsOf(item) : null, [item]);
+  const choices = useMemo(() => item ? choicesOf(item) : null, [item]);
+  const [familyOpen, setFamilyOpen] = useState(false);
 
-  const select = (id: string) => { setQueueOpen(false); setFailure(null); queue.setSelectedId(id); };
+  const select = (id: string) => { setQueueOpen(false); setFailure(null); setFamilyOpen(false); queue.setSelectedId(id); };
   const step = (by: number) => { const next = items[index + by]; if (next) select(next.id); };
 
-  const decide = async (same: boolean) => {
+  const decide = async (key: Choice["key"], family: CustomerFamilyDetails | null = null) => {
     // One decision at a time: a second press while the first is saving does nothing.
     if (!item || busyRef.current) return;
+    if (key === "family" && !family) { setFamilyOpen(true); return; }
     busyRef.current = true; setBusy(true); setFailure(null); setDone(null);
     try {
-      const result = await decideCustomerReview(item.id, same);
+      let text: string;
+      if (key === "same" || key === "different") {
+        const result = await decideCustomerReview(item.id, key === "same");
+        text = RESULT_TEXT[result.result] ?? "Saved.";
+      } else {
+        // Migration 0571: recorded like a rule decision (undo under By rule, Recent decisions).
+        const result = await decideCustomerRuleItems([item.id], key, null, family);
+        if (!result.done) throw new Error("This case was already decided. The queue is being read again.");
+        text = key === "family" ? "Saved as family. It shows on the customer's page." : "Saved as not a person.";
+      }
       for (const code of [item.a.client_code, item.b?.client_code]) if (code) profiles.delete(code);
       invalidateSharedListFilters();
       queue.remove(item.id);
+      setFamilyOpen(false);
       setDecided((value) => value + 1);
-      setDone(`${pairName(item)}: ${RESULT_TEXT[result.result] ?? "Saved."}`);
+      setDone(`${pairName(item)}: ${text}`);
     } catch (reason) {
       // The answer did not arrive: read the queue again before anything else is decided.
       setFailure(`${errorMessage(reason)} The queue is being read again to check whether it was saved.`);
@@ -353,16 +368,19 @@ function Workbench({ tab, onOpenClient }: { tab: QueueTab; onOpenClient: (code: 
       {queue.state && items.length > 0 ? (
         <div className={cn("grid items-start", columnShown && "lg:grid-cols-[19rem_minmax(0,1fr)]")}>
           <aside aria-label="Queue" className={cn("-ml-4 hidden h-[calc(100dvh-4rem)] overflow-y-auto border-r border-task-border sm:-ml-6 lg:sticky lg:top-16", columnShown && "lg:block")}>{queuePanel}</aside>
-          {item && decisions ? (
+          {item && choices ? (
             <article aria-label={pairName(item)} className={cn("min-w-0", columnShown && "lg:pl-6")}>
-              <DecisionBar busy={busy} canSkip={index < items.length - 1} decisions={decisions} onDecide={(same) => void decide(same)} onSkip={() => step(1)} />
+              <DecisionBar busy={busy} canSkip={index < items.length - 1} choices={choices} onDecide={(key) => void decide(key)} onSkip={() => step(1)} />
+              {familyOpen ? (
+                <FamilyPicker busy={busy} className="mt-3" key={item.id} of={item.a.name ?? item.a.client_code} onCancel={() => setFamilyOpen(false)}
+                  onSave={(details) => void decide("family", details)} other={item.b?.name ?? item.otherName ?? "The other person"} />
+              ) : null}
               <Evidence item={item} />
               <Comparison item={item} key={item.id} onPreview={setPreview} />
               <Disclosure className="mt-4" title="How these decisions work">
                 <ul className="space-y-1 pb-2 text-sm text-task-text-muted">
-                  <li><span className="font-semibold text-task-text">{decisions.same}:</span> {decisions.sameMeans}</li>
-                  <li><span className="font-semibold text-task-text">{decisions.different}:</span> {decisions.differentMeans}</li>
-                  <li>Records are never joined automatically (since 10 December 2026). A pair decided once is not asked again. Merging keeps every number and name; nothing written in the sheets is deleted. A decision takes effect at once; this page has no undo.</li>
+                  {choices.map((choice) => <li key={choice.key}><span className="font-semibold text-task-text">{choice.label}:</span> {choice.means}</li>)}
+                  <li>Records are never joined automatically (since 10 December 2026). A pair decided once is not asked again. Merging keeps every number, name, address, visit, remark and detail of both records; nothing written in the sheets is deleted, and a merge can be undone. "Family member" and "Not a person" can be undone under By rule, Recent decisions.</li>
                 </ul>
               </Disclosure>
             </article>

@@ -15,8 +15,50 @@ export const CUSTOMER_REVIEW_DECISION_LABELS: Record<CustomerReviewDecision, str
   same: "Same person",
   different: "Different people",
   not_a_person: "Not a person",
-  family: "Family on one number",
+  family: "Family member",
 };
+
+/**
+ * Family relations (migration 0571, customer.family_relations()): what the second person is to the first.
+ * "unknown" is "same family, relation not known".
+ */
+export const CUSTOMER_FAMILY_RELATIONS = [
+  "unknown", "husband", "wife", "father", "mother", "son", "daughter", "brother", "sister",
+  "father_in_law", "mother_in_law", "son_in_law", "daughter_in_law", "brother_in_law", "sister_in_law",
+  "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin", "other_relative",
+] as const;
+export type CustomerFamilyRelation = (typeof CUSTOMER_FAMILY_RELATIONS)[number];
+
+export const CUSTOMER_FAMILY_RELATION_LABELS: Record<CustomerFamilyRelation, string> = {
+  unknown: "Relation not known", husband: "Husband", wife: "Wife", father: "Father", mother: "Mother", son: "Son", daughter: "Daughter",
+  brother: "Brother", sister: "Sister", father_in_law: "Father-in-law", mother_in_law: "Mother-in-law", son_in_law: "Son-in-law",
+  daughter_in_law: "Daughter-in-law", brother_in_law: "Brother-in-law", sister_in_law: "Sister-in-law", grandfather: "Grandfather",
+  grandmother: "Grandmother", grandson: "Grandson", granddaughter: "Granddaughter", uncle: "Uncle", aunt: "Aunt", nephew: "Nephew",
+  niece: "Niece", cousin: "Cousin", other_relative: "Other relative",
+};
+
+/** The family details of a "family" decision. sure: false is a best guess; ignored when the relation is unknown. */
+export type CustomerFamilyDetails = Readonly<{ relation: CustomerFamilyRelation; sure: boolean }>;
+export const CUSTOMER_FAMILY_UNKNOWN: CustomerFamilyDetails = { relation: "unknown", sure: true };
+
+/** "Seema Mehta is Rakesh Mehta's wife (not sure)", or "same family, relation not known". */
+export function familyPhrase(other: string, of: string, relation: CustomerFamilyRelation, sure: boolean | null): string {
+  if (relation === "unknown") return `${other} and ${of}: same family, relation not known`;
+  const label = CUSTOMER_FAMILY_RELATION_LABELS[relation].toLowerCase();
+  return `${other} is ${of}'s ${label}${sure === false ? " (not sure)" : ""}`;
+}
+
+/** A family link stored on a customer (customer_family_links, migration 0571). */
+export type CustomerFamilyLink = Readonly<{
+  id: string; relation: CustomerFamilyRelation; sure: boolean | null;
+  /** true: the relation says what the other person is to this customer; false: what this customer is to them. */
+  of_this: boolean;
+  other_code: string | null; other_name: string | null;
+  /** The other person is only a name written with this customer's number. */
+  on_this_number: boolean;
+  made_by: string | null; made_at: string; edited_at: string | null;
+}>;
+export type CustomerFamilyLinks = Readonly<{ can_edit: boolean; links: readonly CustomerFamilyLink[] }>;
 
 export type CustomerReviewRuleInfo = Readonly<{
   rule: CustomerReviewRule;
@@ -33,7 +75,7 @@ export const CUSTOMER_REVIEW_RULE_INFO: Record<CustomerReviewRule, CustomerRevie
   R2: { rule: "R2", list: "shared_phone", title: "Same name, written differently", catches: "Spelling, spacing, word order, initials, a short form, or a middle name added or dropped.", proposal: "same" },
   R3: { rule: "R3", list: "shared_phone", title: "One name is part of the other", catches: "Only the first name, only the surname, or one word of the full name.", proposal: "same" },
   R4: { rule: "R4", list: "shared_phone", title: "The other name is not a person", catches: "A shop, an address or words that are not a name, written in the name column.", proposal: "not_a_person" },
-  R5: { rule: "R5", list: "shared_phone", title: "Same surname, different first name", catches: "Almost always family sharing one number.", proposal: "family" },
+  R5: { rule: "R5", list: "shared_phone", title: "Same surname, different first name", catches: "Almost always family sharing one number. Approving records them as family, relation not known; set the relation by deciding one by one.", proposal: "family" },
   N1: { rule: "N1", list: "shared_phone", title: "No rule fits", catches: "Completely different names, one word different, a name added, or the same first name with another surname. A person decides.", proposal: null },
   S1: { rule: "S1", list: "same_name", title: "Nothing in common but the name", catches: "No date of birth, anniversary, email, address, pincode, number or family in common.", proposal: "different" },
   S2: { rule: "S2", list: "same_name", title: "Same name, details differ", catches: "Both have a date of birth, anniversary or email, and they are different.", proposal: "different" },

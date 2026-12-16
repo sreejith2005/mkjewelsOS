@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, CUSTOMER_REVIEW_RULES, reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts } from "./reviewRules";
+import { CUSTOMER_FAMILY_RELATION_LABELS, CUSTOMER_FAMILY_RELATIONS, CUSTOMER_REVIEW_RULE_INFO, CUSTOMER_REVIEW_RULE_ORDER, CUSTOMER_REVIEW_RULES, familyPhrase, reviewBatchLabel, reviewRelationLabel, sameNameEvidenceFacts } from "./reviewRules";
 
 describe("review duplicates by rule (migration 0537)", () => {
   it("describes every rule the database sorts cases into, in order", () => {
@@ -22,6 +22,18 @@ describe("review duplicates by rule (migration 0537)", () => {
   it("words relations and batches", () => {
     expect(reviewRelationLabel("middle_name_added_or_dropped")).toBe("middle name added or dropped");
     expect(reviewBatchLabel({ action: "approve", rule: "R1", items: 4906 })).toBe("Approved 4,906 cases of R1 (Same name once tidied)");
-    expect(reviewBatchLabel({ action: "family", rule: "R5", items: 1 })).toBe('Decided "Family on one number" for 1 case of R5 (Same surname, different first name)');
+    expect(reviewBatchLabel({ action: "family", rule: "R5", items: 1 })).toBe('Decided "Family member" for 1 case of R5 (Same surname, different first name)');
+  });
+});
+
+describe("family members in Review duplicates (migration 0571)", () => {
+  it("labels every relation the database accepts, unknown first", () => {
+    expect(CUSTOMER_FAMILY_RELATIONS[0]).toBe("unknown");
+    for (const relation of CUSTOMER_FAMILY_RELATIONS) expect(CUSTOMER_FAMILY_RELATION_LABELS[relation]).toBeTruthy();
+  });
+  it("words a relation, saying when it is a guess or not known", () => {
+    expect(familyPhrase("Seema Mehta", "Rakesh Mehta", "wife", true)).toBe("Seema Mehta is Rakesh Mehta's wife");
+    expect(familyPhrase("Seema Mehta", "Rakesh Mehta", "mother_in_law", false)).toBe("Seema Mehta is Rakesh Mehta's mother-in-law (not sure)");
+    expect(familyPhrase("Seema Mehta", "Rakesh Mehta", "unknown", null)).toBe("Seema Mehta and Rakesh Mehta: same family, relation not known");
   });
 });

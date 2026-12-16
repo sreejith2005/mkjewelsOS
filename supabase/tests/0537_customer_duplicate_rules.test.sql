@@ -85,7 +85,8 @@ select ok((pg_temp.item('r5')).status = 'open' and (pg_temp.item('r5')).rule_rej
 select is((public.customer_rule_review_items('R5', 'rejected') ->> 'total')::int, 1, '... under Rejected suggestions');
 select public.customer_rule_review_decide(array[pg_temp.id('r5')], 'family');
 select is((pg_temp.item('r5')).decision, 'family', 'then decided by hand');
-select is((public.customer_rule_review_decide(array[pg_temp.id('s4')], 'family') ->> 'done')::int, 0, 'family is not an answer to same name: nothing is decided');
+-- Since 0571 family is an answer in every list; not a person stays an answer about one number only.
+select is((public.customer_rule_review_decide(array[pg_temp.id('s4')], 'not_a_person') ->> 'done')::int, 0, 'not a person is not an answer to same name: nothing is decided');
 create temp table b2 as select (public.customer_rule_review_decide_rule('S1', 'approve') ->> 'batch')::uuid as batch;
 select is((pg_temp.item('s1')).decision, 'different', 'approve all of a rule');
 select public.customer_rule_review_decide_rule('S3', 'approve');

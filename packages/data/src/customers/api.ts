@@ -6,7 +6,7 @@ import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
-  type CustomerReviewRule, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
+  type CustomerReviewRule, type CustomerFamilyDetails, type CustomerFamilyLinks, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
   type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
 } from "@jewelos/core";
@@ -796,8 +796,12 @@ export async function loadCustomerRuleItems(rule: CustomerReviewRule, view: "ope
 }
 
 /** Decide ticked cases (at most 1,000). Returns how many were decided and the batch, for Undo. */
-export async function decideCustomerRuleItems(ids: readonly string[], action: CustomerRuleAction, batch: string | null = null): Promise<{ done: number; batch: string }> {
-  const { data, error } = await db().rpc("customer_rule_review_decide", { p_ids: [...ids], p_action: action, p_batch: batch });
+export async function decideCustomerRuleItems(ids: readonly string[], action: CustomerRuleAction, batch: string | null = null,
+  family: CustomerFamilyDetails | null = null): Promise<{ done: number; batch: string }> {
+  // Migration 0571: a "family" decision carries the relation and whether the person is sure.
+  const { data, error } = await db().rpc("customer_rule_review_decide", {
+    p_ids: [...ids], p_action: action, p_batch: batch, p_family: action === "family" && family ? { relation: family.relation, sure: family.sure } : null,
+  });
   if (error) throw error;
   // Shape fixed by migration 0537.
   return data as unknown as { done: number; batch: string };
@@ -1015,6 +1019,22 @@ export async function loadCustomerRelationships(clientCode: string): Promise<Cus
   if (error) throw error;
   // Shape fixed by migration 0547.
   return data as unknown as CustomerRelationships;
+}
+
+/** Family decided in Review duplicates, stored on the customer (migration 0571). */
+export async function loadCustomerFamilyLinks(clientCode: string): Promise<CustomerFamilyLinks> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_family_links", { p_client_code: clientCode }));
+  if (error) throw error;
+  // Shape fixed by migration 0571.
+  return data as unknown as CustomerFamilyLinks;
+}
+
+/** Set a family link's relation once known (or mark it a guess), or take the link back. */
+export async function updateCustomerFamilyLink(linkId: string, details: CustomerFamilyDetails | null): Promise<void> {
+  const { error } = await db().rpc("customer_family_link_update", details
+    ? { p_link: linkId, p_relation: details.relation, p_sure: details.sure, p_remove: false }
+    : { p_link: linkId, p_relation: "unknown", p_remove: true });
+  if (error) throw error;
 }
 
 export async function changeCustomerFamily(clientCode: string, action: "add" | "remove" | "confirm", otherCode: string, reason: string | null): Promise<{ change: string }> {

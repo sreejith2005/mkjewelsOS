@@ -6,6 +6,7 @@ import type { CustomerClientPage, CustomerInteractionPage, CustomerTimelineEntry
 
 const mocks = vi.hoisted(() => ({ clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn(), wide: true }));
 vi.mock("./api", () => ({ loadCustomerClientPage: mocks.clientPage, loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimelinePage: mocks.timeline, CUSTOMER_TIMELINE_PAGE_SIZE: 50, loadCustomerMerges: () => Promise.resolve([]), loadCustomerViewPrefs: () => Promise.resolve({}), saveCustomerViewPrefs: (prefs: unknown) => Promise.resolve(prefs), loadCustomerSourcesSummary: () => Promise.resolve([]),
+  loadCustomerFamilyLinks: () => Promise.resolve({ can_edit: false, links: [] }),
   loadCustomerRelationships: () => Promise.resolve({
     client_code: "MKC-100001", household_code: "MKF-100001", can_edit: false,
     members: [{ client_code: "MKC-100001", name: "Asha Jain", self: true, main: true, phone: null, segment: "lead", status: "self", evidence: [] },
