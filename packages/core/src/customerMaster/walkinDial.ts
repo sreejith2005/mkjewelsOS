@@ -3,8 +3,8 @@ import type { CustomerListRow } from "./list";
 import { customerTypeLabel } from "./tags";
 
 /**
- * The New walk-in dialer (owner brief 2026-12-15): which CRM V2 customers match the digits typed so far.
- * The database does the matching (the CRM V2 client list, read as the person); these rules only prepare
+ * The New walk-in dialer (owner brief 2026-12-15): which customers of the CRM on screen match the digits typed so far.
+ * The database does the matching (that CRM's client list, read as the person); these rules only prepare
  * the question, put the answer in order, and say when the next digit needs no new question.
  */
 export const DIAL_LENGTH = 10;
@@ -31,7 +31,7 @@ export const dialValidMobile = (digits: string): boolean => /^[6-9]\d{9}$/.test(
 export const dialQuery = (digits: string): string => `+91${digits}`;
 
 export type DialPerson = Readonly<{
-  store: "v2" | "main"; client_code: string; name: string | null; phone: string | null; place: string | null;
+  client_code: string; name: string | null; phone: string | null; place: string | null;
   type: "Client" | "Probable buyer" | "Lead"; last_contacted_at: string | null; franchise: string | null;
 }>;
 /** How a person matches: the whole number, its first digits, another number of theirs, or a number hidden from this person. */
@@ -40,7 +40,7 @@ export type DialResult = DialPerson & Readonly<{ match: DialMatch }>;
 
 export function dialPerson(row: CustomerListRow): DialPerson {
   return {
-    store: "v2", client_code: row.client_code, name: row.primary_name, phone: row.primary_phone, place: row.place ?? row.city,
+    client_code: row.client_code, name: row.primary_name, phone: row.primary_phone, place: row.place ?? row.city,
     type: customerTypeLabel(row.segment, row.tags?.includes("marked_buyer")), last_contacted_at: row.last_contacted_at, franchise: row.franchise ?? null,
   };
 }

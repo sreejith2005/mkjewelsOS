@@ -15,7 +15,7 @@ const TYPE_TONE: Record<DialResult["type"], PillTone> = { Client: "success", "Pr
 const facts = (values: readonly (string | null | undefined)[]) => [...new Set(values.filter(Boolean))].join(" · ");
 
 /**
- * New walk-in (owner brief 2026-12-15): a dialer that shows matching CRM V2 clients while the mobile is being
+ * New walk-in (owner brief 2026-12-15): a dialer that shows matching clients of the CRM on screen while the mobile is being
  * typed. Choosing one shows who they are and adds the walk-in for them; a whole number nobody has adds a new
  * client with a name. On a phone it is a sheet with the keypad always in place and the matches scrolling above
  * it; from a tablet up the matches sit beside the keypad.
@@ -110,7 +110,7 @@ function Keypad({ full, canDelete, onKey, onDelete, onClear }: { full: boolean; 
   // The number keeps the cursor while the keys are tapped, so a computer's keyboard still works in between.
   const keep = (event: ReactPointerEvent) => event.preventDefault();
   // A phone on its side has room for four rows only when they are lower.
-  const key = "flex min-h-11 [@media(max-height:480px)]:min-h-8 select-none touch-manipulation items-center justify-center rounded-xl border border-task-border bg-task-bg text-xl font-semibold tabular-nums text-task-text transition-colors hover:border-gold/45 active:bg-gold/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none";
+  const key = "flex min-h-11 [@media(max-height:480px)]:min-h-8 [@media(max-height:380px)]:min-h-7 select-none touch-manipulation items-center justify-center rounded-xl border border-task-border bg-task-bg text-xl font-semibold tabular-nums text-task-text transition-colors hover:border-gold/45 active:bg-gold/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none";
   return (
     <div aria-label="Number keys" className="grid grid-cols-3 gap-1.5 [html[data-keyboard=open]_&]:max-md:hidden sm:gap-2 sm:self-stretch [@media(max-height:480px)]:gap-1" onPointerDown={keep} role="group">
       {KEYS.map((value) => <button className={key} disabled={full} key={value} onClick={() => onKey(value)} type="button">{value}</button>)}
@@ -139,7 +139,7 @@ function Matches({ dial, digits, isNew, newName, onNewName, onChoose, onFind }: 
       {error ? <div className="p-2"><ErrorPanel message={error} onRetry={dial.retry} /></div> : null}
       {results.length ? (
         <ul aria-label="Matching clients" className="divide-y divide-task-border">
-          {results.map((person) => <li key={`${person.store}:${person.client_code}`}><MatchRow digits={digits} onChoose={() => onChoose(person)} person={person} withFranchise={severalFranchises} /></li>)}
+          {results.map((person) => <li key={person.client_code}><MatchRow digits={digits} onChoose={() => onChoose(person)} person={person} withFranchise={severalFranchises} /></li>)}
         </ul>
       ) : null}
       {more ? <div className="p-2 text-center"><Button className="min-h-10" disabled={dial.loadingMore} onClick={dial.loadMore} type="button" variant="ghost">{dial.loadingMore ? "Loading…" : "Show more"}</Button></div> : null}
@@ -187,14 +187,13 @@ function ChosenClient({ person, onBack, focusRef }: { person: DialResult; onBack
         <p className="flex flex-wrap items-center gap-2">
           <Pill icon={<CheckCircle2 />} tone="success">Existing client</Pill>
           <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill>
-          {person.store === "main" ? <Pill tone="muted">Main database</Pill> : null}
         </p>
         <h3 className="mt-2 break-words text-lg font-semibold text-task-text">{person.name ?? "No name"}</h3>
         <p className="text-sm tabular-nums text-task-text">{person.phone ? formatPhone(person.phone) : "No mobile number"}{isMaskedPhone(person.phone) ? <span className="text-task-text-muted"> (hidden number)</span> : null}</p>
         <p className="text-sm text-task-text-muted">{facts([person.client_code, person.place, person.franchise, last ? `Last contact ${last.toLowerCase()}` : null])}</p>
       </section>
       {!person.name || !person.phone ? <Notice tone="danger">This client has no {person.name ? "mobile number" : "name"} saved. Add it on their Client 360 first.</Notice> : null}
-      {person.store === "v2" ? <CrmV2ClientContext clientCode={person.client_code} /> : null}
+      <CrmV2ClientContext clientCode={person.client_code} />
     </div>
   );
 }

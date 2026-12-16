@@ -11,7 +11,7 @@ vi.mock("@/features/crm/api", () => ({ registerCrmWalkin: mocks.register, reques
 import { WalkinDialer } from "./WalkinDialer";
 
 const person = (phone: string, name: string, extra: Partial<DialPerson> = {}): DialPerson =>
-  ({ store: "v2", client_code: `MKV-${phone.slice(-4)}`, name, phone, place: "Mumbai", type: "Client", last_contacted_at: null, franchise: "Mumbai", ...extra });
+  ({ client_code: `MKV-${phone.slice(-4)}`, name, phone, place: "Mumbai", type: "Client", last_contacted_at: null, franchise: "Mumbai", ...extra });
 const everyone = [person("918080312345", "Zzq Asha"), person("918080399999", "Zzq Bina"), person("918081100000", "Zzq Chirag")];
 const answer = (digits: string, people = everyone.filter((item) => item.phone!.startsWith(`91${digits}`)), total = people.length): DialPage => ({ digits, people, total, loaded: people.length });
 const STORES = [{ id: "b1", name: "Bandra" }];
@@ -28,7 +28,7 @@ const action = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 
 beforeEach(() => {
   mocks.dial.mockImplementation((digits: string) => Promise.resolve(answer(digits)));
-  mocks.lookup.mockImplementation((q: string) => Promise.resolve({ q, phone: `91${q}`, people: everyone.filter((item) => item.phone === `91${q}`).map((item) => ({ ...item, city: item.place, verify_status: null })) }));
+  mocks.lookup.mockImplementation((q: string) => Promise.resolve({ q, phone: `91${q}`, people: everyone.filter((item) => item.phone === `91${q}`).map((item) => ({ ...item, store: "v2", city: item.place, verify_status: null })) }));
   mocks.register.mockResolvedValue(registered);
   mocks.client360.mockResolvedValue({ merged_into: "x" });
 });
@@ -83,6 +83,18 @@ describe("New walk-in dialer", () => {
     expect(mocks.register).toHaveBeenCalledWith(expect.objectContaining({ branch_id: "b1", client_name: "Zzq Asha", phone: "8080312345" }));
     expect(onRegistered).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith("/crm/v2/walk-in/0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a");
+  });
+
+  it("shows a CRM V1 client's history too when the whole number is typed", async () => {
+    const asha = person("918080312345", "Zzq Asha", { client_code: "MKC-2345" });
+    // In CRM V1 the server names its own client database "main" (0566).
+    mocks.lookup.mockResolvedValue({ q: "8080312345", phone: "918080312345", people: [{ ...asha, store: "main", city: asha.place, verify_status: null }] });
+    open();
+    tap("8080312345");
+    await waitFor(() => expect(action("Continue").disabled).toBe(false));
+    fireEvent.click(action("Continue"));
+    expect(mocks.client360).toHaveBeenCalledWith("MKC-2345");
+    expect(screen.getByRole("region", { name: "Chosen client" }).textContent).not.toContain("Main database");
   });
 
   it("chooses a client before the number is complete, and goes back with the number kept", async () => {

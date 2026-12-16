@@ -3,7 +3,7 @@ import { dialDigits, dialKnown, dialMatch, dialPerson, dialPhoneParts, dialQuery
 import type { CustomerListRow } from "./list";
 
 const person = (phone: string | null, extra: Partial<DialPerson> = {}): DialPerson =>
-  ({ store: "v2", client_code: `MKV-${phone}`, name: "Zzq Test", phone, place: null, type: "Lead", last_contacted_at: null, franchise: null, ...extra });
+  ({ client_code: `MKV-${phone}`, name: "Zzq Test", phone, place: null, type: "Lead", last_contacted_at: null, franchise: null, ...extra });
 const page = (digits: string, people: DialPerson[], total = people.length): DialPage => ({ digits, people, total, loaded: people.length });
 
 describe("New walk-in dialer rules", () => {
@@ -53,6 +53,6 @@ describe("New walk-in dialer rules", () => {
 
   it("reads a client list row", () => {
     const row = { client_code: "MKV-1", primary_name: "Zzq", primary_phone: "918080312345", segment: "lead", tags: ["marked_buyer"], city: "Mumbai", last_contacted_at: null } as unknown as CustomerListRow;
-    expect(dialPerson(row)).toMatchObject({ store: "v2", type: "Probable buyer", place: "Mumbai" });
+    expect(dialPerson(row)).toMatchObject({ type: "Probable buyer", place: "Mumbai" });
   });
 });
