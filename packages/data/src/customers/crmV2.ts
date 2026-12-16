@@ -10,6 +10,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import { currentCrmStore, customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
 import { DIAL_PAGE_SIZE, dialPerson, dialQuery, type DialPage } from "@jewelos/core/walkinDial";
+import type { ClientPersona } from "@jewelos/core/clientPersona";
 import type { CustomerTimelineEntry, CustomerTimelineFilter } from "./api";
 import { clientRpc, crmRpc } from "./crmStore";
 import type {
@@ -76,7 +77,10 @@ export type CrmV2TimelineFilters = Readonly<{
   order?: "newest" | "oldest";
 }>;
 
-export type CrmV2TimelineEntry = CustomerTimelineEntry & Readonly<{ process_name?: string | null; fms_stage?: string | null }>;
+export type CrmV2TimelineEntry = CustomerTimelineEntry & Readonly<{
+  /** Migration 0569: the profile answers given in this contact. */
+  answers?: readonly Readonly<{ key: string; label: string; value: string }>[];
+}>;
 
 export type CrmV2TimelinePage = Readonly<{
   timezone: string;
@@ -195,6 +199,15 @@ export async function loadCrmV2Family(clientCode: string): Promise<CrmV2Family> 
   if (error) throw error;
   // Shape fixed by migration 0533: the family tab answers one object in `rows`.
   return (data as unknown as { rows: CrmV2Family }).rows;
+}
+
+/** Who the client is, for the top of the Timeline (migration 0569). Null until that migration is applied, so the Timeline still opens. */
+export async function loadCrmClientPersona(clientCode: string): Promise<ClientPersona | null> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_client_tab", clientCode), { p_client_code: clientCode, p_tab: "persona" }));
+  if (error?.code === "22023") return null;
+  if (error) throw error;
+  // Shape fixed by migration 0569: like the family tab, one object in `rows`.
+  return (data as unknown as { rows: ClientPersona }).rows;
 }
 
 export type CrmV2FollowUpKind = "hot" | "cold" | "three_month" | "call_later" | "retry" | "no_show" | "not_bought" | "other";

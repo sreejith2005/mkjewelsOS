@@ -39,6 +39,10 @@ export type CustomerTimelineEntry = Readonly<{
   date_given?: boolean;
   kind?: CustomerTimelineKind;
   source_label?: string | null;
+  /** The form or process this contact came from, and (migration 0569) the FMS and the step. */
+  process_name?: string | null;
+  fms_stage?: string | null;
+  fms?: Readonly<{ name: string | null; reference: string | null; stage: string | null }> | null;
 }>;
 
 /** What a contact was (migration 0508): a purchase, a store or exhibition visit, a call, a message, or other. */

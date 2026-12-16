@@ -62,3 +62,14 @@ it("reads consent and records a decision with every argument", async () => {
   mocks.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "Choose at least one channel" } });
   await expect(recordCrmV2Consent({ clientCode: "MKV-1", channels: [], purposes: ["offers"], status: "opted_in", method: "in_person" })).rejects.toMatchObject({ code: "22023" });
 });
+
+it("reads the persona from the CRM the client belongs to, and nothing before migration 0569", async () => {
+  const { loadCrmClientPersona } = await import("./crmV2");
+  mocks.rpc.mockResolvedValue({ data: { tab: "persona", total: null, rows: { came_days: 2 } }, error: null });
+  expect(await loadCrmClientPersona("MKC-1")).toEqual({ came_days: 2 });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("crm_v1_client_tab", { p_client_code: "MKC-1", p_tab: "persona" });
+  mocks.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "Unknown tab" } });
+  expect(await loadCrmClientPersona("MKV-1")).toBeNull();
+  mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Not allowed" } });
+  await expect(loadCrmClientPersona("MKV-1")).rejects.toMatchObject({ code: "42501" });
+});

@@ -34,6 +34,10 @@
       "types": "./src/customerMaster/activityBrief.ts",
       "import": "./src/customerMaster/activityBrief.ts"
     },
+    "./clientPersona": {
+      "types": "./src/customerMaster/clientPersona.ts",
+      "import": "./src/customerMaster/clientPersona.ts"
+    },
     "./walkinDial": {
       "types": "./src/customerMaster/walkinDial.ts",
       "import": "./src/customerMaster/walkinDial.ts"
