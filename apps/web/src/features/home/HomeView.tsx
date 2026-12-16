@@ -2,7 +2,7 @@ import {AlertTriangle,ArrowRight,CalendarClock,CheckCircle2,ListChecks,Workflow}
 import {Fragment,Suspense,useEffect,useState,type ReactNode} from "react";
 import {FMS_TASKS_BOARD_BASE,taskListPath} from "@jewelos/core";
 import {useAuth} from "@/auth/AuthContext";
-import {titleCase} from "@/lib/format";
+import { roleTitle } from "@/lib/format";
 import {cn} from "@/lib/utils";
 import {fetchHomeSummary} from "@/features/analytics/api";
 import {ErrorPanel,LoadingPanels,StatusDot} from "@/features/analytics/components";
@@ -126,7 +126,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
         <p className="mt-1 text-sm text-task-text-muted">{dateLine} · {attentionCount?`${attentionCount} ${attentionCount===1?"thing needs":"things need"} your attention`:"Nothing needs your attention right now"}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-semibold text-gold-secondary">{titleCase(profile?.user_role??data.profile.role)}</span>
+        <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-1 font-semibold text-gold-secondary">{roleTitle(profile?.user_role??data.profile.role)}</span>
         <span className="rounded-full border border-task-border bg-task-bg/80 px-3 py-1 font-medium text-task-text-muted">{data.profile.branch_name??branch?.name??"Branch unavailable"}</span>
         {profile?<HomeCustomise canManageOthers={canManageOthers} layout={layout} onChange={changeLayout} options={HOME_SECTIONS.filter((option)=>(option.id!=="quick_delegation"||canQuickDelegate)&&(option.id!=="reports"||canReports))} selfId={profile.id}/>:null}
       </div>

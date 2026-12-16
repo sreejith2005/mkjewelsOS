@@ -1,3 +1,4 @@
+import { roleTitle } from "@/lib/format";
 import { useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 
@@ -15,12 +16,8 @@ export type AssigneePickerProps = Readonly<{
   renderPersonAction?: ((person: AssigneePerson) => ReactNode) | undefined;
 }>;
 
-function titleCase(value: string | null): string {
-  return value ? value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Role not assigned";
-}
-
 export function assigneeOrganizationLabel(person: AssigneePerson, branchNames: ReadonlyMap<string, string>, departmentNames: ReadonlyMap<string, string>): string {
-  return [person.department_id ? departmentNames.get(person.department_id) : undefined, person.branch_id ? branchNames.get(person.branch_id) : undefined, titleCase(person.user_role)].filter((value): value is string => Boolean(value)).join(" · ");
+  return [person.department_id ? departmentNames.get(person.department_id) : undefined, person.branch_id ? branchNames.get(person.branch_id) : undefined, person.user_role ? roleTitle(person.user_role) : undefined].filter((value): value is string => Boolean(value)).join(" · ");
 }
 
 export function assigneeSearchText(person: AssigneePerson, branchNames: ReadonlyMap<string, string>, departmentNames: ReadonlyMap<string, string>): string {

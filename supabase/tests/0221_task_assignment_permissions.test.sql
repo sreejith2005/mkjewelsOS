@@ -113,7 +113,7 @@ select set_config('request.jwt.claim.sub','15600000-0000-4000-8000-000000000001'
 select lives_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000005','{}','manager')$$,'grant manager dashboard authority to staff');
 select set_config('test.assignment.schedule',pg_temp.schedule_fixture('15640000-0000-4000-8000-000000000008')::text,true);
 select lives_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"tasks.assign_others":"deny"}')$$,'Super Admin denies department assignment');
-select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"forms.manage":"grant"}')$$,'22023',null,'other department actions remain forbidden');
+select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"tasks.quick_delegation":"grant"}')$$,'22023',null,'what is given person by person remains forbidden for a department');
 select ok(exists(select 1 from jsonb_array_elements(get_user_access_breakdown('15640000-0000-4000-8000-000000000005')->'rows') r where r->>'key'='tasks.assign_others' and r->>'department'='deny' and r->>'effective'='false'),'access breakdown includes assignment department decision');
 select set_config('request.jwt.claim.sub','15600000-0000-4000-8000-000000000005',true);
 select is((select count(*) from list_task_assignment_users()),8::bigint,'legacy assignment denial does not narrow task roster');

@@ -101,7 +101,7 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
   admin: "Admin",
   manager: "Manager",
   hr: "HR",
-  crm: "CRM",
+  crm: "Staff (CRM department)",
   staff: "Staff",
   doer: "Doer",
   housekeeping: "Housekeeping",

@@ -11,7 +11,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Button, Notice } from "@/components/ui";
-import { initials, titleCase } from "@/lib/format";
+import { initials, titleCase, roleTitle } from "@/lib/format";
 import { AddUserForm, EditUser, type Data as UserManagementData } from "@/pages/UserManagementPage";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
 import { ProcessCoordinatorManager } from "@/features/users/ProcessCoordinatorManager";
@@ -85,7 +85,7 @@ export function TeamDirectoryPage() {
   const canManageFranchises = hasPermission(access, "franchise.manage");
   // Admin and Directors see their franchises and add franchises / stores (0397); Super Admin gets the full panel.
   const canAddLocations = !canManageFranchises && hasPermission(access, "organization.add_locations");
-  const roleLabel = (employee: Employee) => (data.directors.has(employee.id) ? "Director" : titleCase(employee.user_role));
+  const roleLabel = (employee: Employee) => (data.directors.has(employee.id) ? "Director" : roleTitle(employee.user_role));
   const [franchisesOpen, setFranchisesOpen] = useState(false);
   const [sectionMatrixOpen, setSectionMatrixOpen] = useState(false);
   const showFranchise = data.franchises.length > 0;

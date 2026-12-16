@@ -64,8 +64,8 @@ select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-0
 
 -- Dashboard authority: a Staff user acting as Manager.
 select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000001', true);
-select is(get_permission_admin_context() -> 'roles', to_jsonb(enum_range(null::public.user_role)),
-  'permission role choices contain only the ordered JewelOS enum without duplicates');
+select is(get_permission_admin_context() -> 'roles', to_jsonb(array_remove(enum_range(null::public.user_role), 'crm')),
+  'permission role choices contain only the ordered JewelOS enum without duplicates; CRM follows its department (0572)');
 select lives_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000005', '{}'::jsonb, 'manager')$$, 'Super Admin assigns Manager authority');
 select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000005', true);
 select is(current_role_level(), 'manager'::user_role, 'Staff + Manager authority acts as Manager');

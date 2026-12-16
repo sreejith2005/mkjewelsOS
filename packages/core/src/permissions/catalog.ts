@@ -176,12 +176,12 @@ export function isConfigurablePermission(key: PermissionKey): boolean {
   return kind === "module" || kind === "action";
 }
 
-/** The task actions departments may grant or deny, besides sections (0221, 0402). */
-export const DEPARTMENT_ACTION_PERMISSIONS: readonly string[] = ["tasks.assign_others", "tasks.assign_company_wide"];
+/** Granted only by an explicit user override, never by role (Super Admin included): 0181, 0517. */
+export const EXPLICIT_GRANT_ONLY: ReadonlySet<string> = new Set(["availability.apply_leave_exception", "tasks.quick_delegation"]);
 
-/** Departments configure sections and the explicitly approved task actions only. */
+/** Departments configure every section and action (0572), except what is given only person by person. */
 export function isDepartmentConfigurablePermission(key: PermissionKey): boolean {
-  return CATALOG_BY_KEY.get(key)?.kind === "module" || DEPARTMENT_ACTION_PERMISSIONS.includes(key);
+  return isConfigurablePermission(key) && !EXPLICIT_GRANT_ONLY.has(key);
 }
 
 /** The section-access permission for each page that has one. */

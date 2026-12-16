@@ -262,8 +262,9 @@ describe("server payload parsing", () => {
 
 
 describe("department section access", () => {
-  it("grants CRM to staff by department ahead of designation deny", () => {
-    expect(explainPermission({ role: "staff", dashboardAuthority: null, departmentOverrides: { "crm.view": "grant" }, designationOverrides: { "crm.view": "deny" } }, "crm.view")).toMatchObject({ effective: true, decidedBy: "department", department: "grant" });
+  it("a designation goes deeper than the department (0572)", () => {
+    expect(explainPermission({ role: "staff", dashboardAuthority: null, departmentOverrides: { "crm.view": "grant" }, designationOverrides: { "crm.view": "deny" } }, "crm.view")).toMatchObject({ effective: false, decidedBy: "designation", department: "grant" });
+    expect(explainPermission({ role: "staff", dashboardAuthority: null, departmentOverrides: { "crm.view": "grant" } }, "crm.view")).toMatchObject({ effective: true, decidedBy: "department" });
   });
   it("individual deny beats department grant", () => {
     expect(explainPermission({ role: "staff", dashboardAuthority: null, departmentOverrides: { "crm.view": "grant" }, userOverrides: { "crm.view": "deny" } }, "crm.view").effective).toBe(false);
@@ -274,10 +275,11 @@ describe("department section access", () => {
   it("department deny beats manager role defaults", () => {
     expect(explainPermission({ role: "manager", dashboardAuthority: null, departmentOverrides: { "crm.view": "deny" } }, "crm.view").effective).toBe(false);
   });
-  it("does not turn a department rule into action or dashboard authority", () => {
-    const subject = { role: "staff" as const, dashboardAuthority: null, departmentOverrides: { "forms.manage": "grant" as const, "tasks.manage_team": "grant" as const } };
-    expect(explainPermission(subject, "forms.manage").effective).toBe(false);
+  it("sets any action for a department (0572), but no dashboard authority and nothing given person by person", () => {
+    const subject = { role: "staff" as const, dashboardAuthority: null, departmentOverrides: { "forms.manage": "grant" as const, "tasks.manage_team": "grant" as const, "tasks.quick_delegation": "grant" as const } };
+    expect(explainPermission(subject, "forms.manage").effective).toBe(true);
     expect(explainPermission(subject, "tasks.manage_team").effective).toBe(false);
+    expect(explainPermission(subject, "tasks.quick_delegation").effective).toBe(false);
   });
   it("keeps Super Admin section access despite department deny", () => {
     expect(explainPermission({ role: "super_admin", dashboardAuthority: null, departmentOverrides: { "crm.view": "deny" } }, "crm.view").effective).toBe(true);

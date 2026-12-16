@@ -74,6 +74,23 @@ it("does not offer Admin or Director to a Director creating users", () => {
   expect(screen.getByLabelText("Department")).toBeTruthy();
 });
 
+it("never offers CRM as a role: Staff of the CRM department are CRM by themselves (0572)", async () => {
+  const roles = () => within(screen.getByLabelText("System role")).getAllByRole("option").map((option) => [(option as HTMLOptionElement).value, option.textContent]);
+  render(<AddUserForm data={data(true)} role="super_admin" onClose={() => {}} onDone={async () => {}} />);
+  expect(roles().map(([value]) => value)).not.toContain("crm");
+  cleanup();
+  const crmDepartments = [...departments, { id: "crm", name: "Client care", branch_id: null, is_active: true, is_crm: true }] as Department[];
+  const asha: UserProfile = { ...director, id: "asha", user_role: "crm", department_id: "crm", employee_name: "Asha Test" };
+  const edit = (user: UserProfile) => render(<EditUser data={{ ...data(true), departments: crmDepartments }} onClose={() => {}} onSaved={async () => {}} superAdmin user={user} />);
+  edit(asha);
+  // One Staff choice, which keeps the stored role on a save.
+  expect(roles().filter(([, label]) => label === "Staff")).toEqual([["crm", "Staff"]]);
+  cleanup();
+  edit({ ...asha, department_id: "sales" });
+  expect(roles()).toContainEqual(["crm", "CRM (old role)"]);
+  expect(roles()).toContainEqual(["staff", "Staff"]);
+});
+
 it("edits a Director's franchises and stores through the Director contract", async () => {
   mocks.rpc.mockResolvedValue({ error: null });
   mocks.saveDirector.mockResolvedValue(undefined);

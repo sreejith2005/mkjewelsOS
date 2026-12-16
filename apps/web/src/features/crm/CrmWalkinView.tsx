@@ -261,7 +261,7 @@ export function AvailabilityPanel({ info }: { info: CrmWorkspaceInfo }) {
             </Panel>
             {data.can_manage ? (
               <Panel count={pool.size} title="The store's CRM list">
-                <p className="mb-2 text-xs text-task-text-muted">{data.pool_configured ? "Walk-ins go in turn to these people." : "Not chosen yet: CRM role holders and CRM department staff of the store take turns."}</p>
+                <p className="mb-2 text-xs text-task-text-muted">{data.pool_configured ? "Walk-ins go in turn to these people." : "Not chosen yet: CRM department staff of the store take turns."}</p>
                 <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
                   {data.candidates.map((person) => (
                     <li key={person.id}>

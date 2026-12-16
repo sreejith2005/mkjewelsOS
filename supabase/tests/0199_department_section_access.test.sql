@@ -63,7 +63,7 @@ select set_config('request.jwt.claim.sub','15600000-0000-4000-8000-000000000004'
 select ok(not has_permission('crm.view'),'department deny beats manager default');
 select set_config('request.jwt.claim.sub','15600000-0000-4000-8000-000000000001',true);
 select ok(has_permission('crm.view'),'Super Admin retains access');
-select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"forms.manage":"grant"}')$$,'22023','Only section permissions can be configured','department cannot grant actions');
+select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"permissions.manage":"grant"}')$$,'22023',null,'department cannot grant what belongs to a Super Admin (0572: every section and action it can)');
 select throws_ok($$select save_user_section_access_with_audit('15640000-0000-4000-8000-000000000005','{"permissions.manage":"grant"}')$$,'22023','Only section permissions can be configured','individual section editor cannot grant protected permissions');
 select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000001','{"crm.view":true}')$$,'22023','Override values must be grant, deny, or null','reject invalid payload');
 select throws_ok($$select save_department_permissions_with_audit('15630000-0000-4000-8000-000000000099','{"crm.view":"grant"}')$$,'42501','Department not found or not accessible','reject inaccessible department');

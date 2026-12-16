@@ -9,6 +9,11 @@ export function initials(name: string): string {
   return letters.join("").toUpperCase().slice(0, 2) || "?";
 }
 
+/** A person's role as shown: `crm` is the stored role of the CRM department's Staff (migration 0572), not a role of its own. */
+export const roleTitle = (role: string): string => role === "crm" ? "Staff" : role === "hr" ? "HR" : titleCase(role);
+/** A role as a group of people a form, workflow or rule is for. */
+export const roleGroupTitle = (role: string): string => role === "crm" ? "CRM department" : roleTitle(role);
+
 export function titleCase(value: string): string {
   return value
     .replaceAll("_", " ")
