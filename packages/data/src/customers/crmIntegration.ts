@@ -22,7 +22,7 @@ export async function crmV2Store(action: "inventory" | "archive" | "restore", co
   return data as unknown as CrmV2StoreReport;
 }
 
-export type CustomerCaptureProblem = Readonly<{ submission_id: string; form: string | null; at: string; result: "failed" | "skipped"; error: string | null }>;
+export type CustomerCaptureProblem = Readonly<{ submission_id: string; form: string | null; at: string; result: "failed" | "skipped"; error: string | null; /** The CRM it did not reach (migration 0567). */ crm?: string }>;
 
 export async function loadCustomerCaptureProblems(): Promise<readonly CustomerCaptureProblem[]> {
   const { data, error } = await db().rpc("settings_customer_capture_problems", { p_limit: 50 });

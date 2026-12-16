@@ -53,7 +53,7 @@ export function CrmV2ConnectionCard() {
       <div className="flex flex-col gap-5 text-sm">
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}
 
-        <p className="text-task-text-muted">CRM V1 (the main client database) and CRM V2 are two separate CRMs. Neither reads, links or moves the other's clients, and this cannot be switched on.</p>
+        <p className="text-task-text-muted">CRM V1 (the main client database) and CRM V2 keep separate client databases. New walk-ins in CRM V2, and forms and FMS entries with a customer's number, are saved in both. Nothing from CRM V1 goes to CRM V2.</p>
 
         <section aria-label="CRM V2 store">
           <h3 className="mb-2 font-semibold">CRM V2 store</h3>
@@ -112,9 +112,9 @@ export function CrmV2ConnectionCard() {
           {problems.length === 0 ? <p className="text-task-text-muted">None.</p> : (
             <ul className="divide-y divide-task-border rounded-lg border border-task-border">
               {problems.map((item) => (
-                <li className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" key={item.submission_id}>
+                <li className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" key={`${item.crm ?? ""}${item.submission_id}`}>
                   <span><span className="font-medium">{item.form ?? "Form"}</span>
-                    <span className="block text-xs text-task-text-muted">{when(item.at)} · {item.result === "skipped" ? "Skipped" : "Failed"}{item.error ? ` · ${item.error}` : ""}</span></span>
+                    <span className="block text-xs text-task-text-muted">{item.crm ? `${item.crm} · ` : ""}{when(item.at)} · {item.result === "skipped" ? "Skipped" : "Failed"}{item.error ? ` · ${item.error}` : ""}</span></span>
                   {item.result === "failed" ? (
                     <Button className="min-h-9" disabled={busy} onClick={() => void run(async () => {
                       const result = await retryCustomerCapture(item.submission_id);

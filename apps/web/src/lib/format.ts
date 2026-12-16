@@ -17,8 +17,8 @@ export function titleCase(value: string): string {
 
 export function errorMessage(error: unknown): string {
   const text = messageOf(error);
-  // The app is ahead of the database until the owner applies the update (CRM V1's functions, migration 0566).
-  return /could not find the function public\.crm_v1_/i.test(text) ? "CRM V1's new pages need the database update 0566. Ask the person who runs JewelOS updates to apply it." : text;
+  // The app is ahead of the database until the owner applies the update (CRM V1's functions, migrations 0566 and 0567).
+  return /could not find the function public\.crm_v1_/i.test(text) ? "This part of CRM V1 needs the latest database update (0567). Ask the person who runs JewelOS updates to apply it." : text;
 }
 
 function messageOf(error: unknown): string {

@@ -121,15 +121,20 @@ users, tasks, FMS, forms and the customer master database.
   normal answer marked `jewelos_refused`, turned back into the error by
   `databaseFetch`, so the log survives the failed request.
 - **CRM V1 and CRM V2 are two separate CRMs (owner decision 2026-12-16,
-  migration 0566, `docs/architecture/crm-v2-isolation.md`).** CRM V2 reads and
-  writes only its own clients, CRM V1 only the main client database; their data
-  is never linked, copied or merged. CRM V1 has every CRM V2 feature: the body of
+  migration 0566, `docs/architecture/crm-v2-isolation.md`).** CRM V2 reads only
+  its own clients, CRM V1 only the main client database; records are never
+  linked, moved or merged. One way only (migration 0567): a walk-in completed in
+  CRM V2 and every form / task / FMS submission with a customer's number is also
+  recorded in CRM V1, on CRM V1's own client (`customer.copy_walkin_to_v1`,
+  `customer.copy_form_to_v1`, logged in `customer.v1_copy_log`; a failed copy never
+  fails CRM V2). Nothing goes from CRM V1 to CRM V2. Each CRM has its own walk-in
+  form link and Not Bought start date (`store` on `crm_form_bindings`,
+  `crm_settings`). CRM V1 has every CRM V2 feature: the body of
   a CRM function is shared, `crm_<name>` / `crm_v2_<name>` runs it in `v2` and
   `crm_v1_<name>` in `main`. A body uses the `customer.<table>` views or
   `customer.current_book()`, never a fixed store, and a new CRM function or screen
   needs both. In the web app `packages/data/src/customers/crmStore.ts` alone
-  chooses the function and `CRM_STORE_PATHS` the address. Forms, tasks and FMS
-  capture into CRM V2 only.
+  chooses the function and `CRM_STORE_PATHS` the address.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`

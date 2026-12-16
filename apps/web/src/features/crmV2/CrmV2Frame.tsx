@@ -6,10 +6,10 @@ import type { CrmStore } from "@jewelos/core";
 
 export type CrmV2FrameItem<T extends string> = Readonly<{ id: T; label: string; href: string; Icon: LucideIcon }>;
 
-/** Each CRM's name and whose customers it shows: the two are never mixed (migration 0566). */
+/** Each CRM's name and what it shows: CRM V1 also gets what CRM V2 collects, never the reverse (migration 0567). */
 const STORE: Readonly<Record<CrmStore, Readonly<{ name: string; about: string }>>> = {
-  v1: { name: "CRM V1", about: "Main client database only. Separate from CRM V2." },
-  v2: { name: "CRM V2", about: "CRM V2 clients only. Separate from CRM V1." },
+  v1: { name: "CRM V1", about: "Main client database, with new walk-ins, forms and FMS from CRM V2." },
+  v2: { name: "CRM V2", about: "CRM V2 clients only. Nothing from CRM V1 comes here." },
 };
 
 /**

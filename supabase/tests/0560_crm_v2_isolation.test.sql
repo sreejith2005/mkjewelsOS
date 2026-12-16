@@ -153,7 +153,7 @@ select is(public.crm_walkin_entry(pg_temp.fid('q_today')) #>> '{prefill,gender}'
 select pg_temp.sign_in('crm1');
 select ok(public.crm_walkin_entry(pg_temp.fid('q_new')) -> 'prefill' is null or public.crm_walkin_entry(pg_temp.fid('q_new')) -> 'prefill' = 'null'::jsonb,
           'B01 a main-database customer gets a fresh form: nothing from the main database');
-select ok(position('then q.registered_at' in (select prosrc from pg_proc where proname = 'crm_walkin_submit__v2')) > 0,
+select ok(position('then q.registered_at' in (select prosrc from pg_proc where proname = 'record_walkin_visit')) > 0,
           'B07 a visit''s time is when it was registered, unless the form gives one');
 
 -- D: forms and FMS capture into CRM V2 ---------------------------------------------------------------
@@ -166,7 +166,7 @@ select is((select client_id from customer.v2_capture_log where form_submission_i
 select is((select count(*)::int from customer.clients_all where tenant_id = pg_temp.fid('tenant') and book = 'v2' and id in
             (select client_id from customer.client_phones_all where phone = '919820060099')), 0, 'D06 the referral phone does not make a customer');
 select is(customer.v2_capture_submission(:'sid') ->> 'result', 'captured', 'D09 capturing the same form again');
-select is((select count(*)::int from customer.interactions_all where external_ref = :'sid'), 1, '... adds no second interaction');
+select is((select count(*)::int from customer.interactions_all where external_ref = :'sid' and book = 'v2'), 1, '... adds no second interaction');
 insert into form_submissions (tenant_id, branch_id, form_template_id, data)
 values (pg_temp.fid('tenant'), pg_temp.fid('bandra'), pg_temp.fid('insta_form'), '{"client_name":"Bad","mobile":"12"}') returning id as bad \gset
 select is((select result from customer.v2_capture_log where form_submission_id = :'bad'), 'skipped', 'D07 a number that cannot be read is logged, not dropped');

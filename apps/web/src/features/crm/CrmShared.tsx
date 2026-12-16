@@ -1,16 +1,16 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { crmInteractionPath, crmCustomerPath, isMaskedPhone } from "@jewelos/core";
+import { crmInteractionPath, crmCustomerPath, currentCrmStore, isMaskedPhone, type CrmStore } from "@jewelos/core";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { loadCrmWorkspace, type CrmVisitRow, type CrmWorkspaceInfo } from "./api";
 
-/** The workspace's opening read, shared by its sections for this visit. */
-let cached: Promise<CrmWorkspaceInfo> | null = null;
-export function resetCrmWorkspaceCache(): void { cached = null; }
+/** Each CRM's opening read, shared by its pages for this visit. */
+const cached = new Map<CrmStore, Promise<CrmWorkspaceInfo>>();
+export function resetCrmWorkspaceCache(): void { cached.clear(); }
 
 export function useCrmWorkspace(): { info: CrmWorkspaceInfo | null; error: string | null; reload: () => void } {
   const [info, setInfo] = useState<CrmWorkspaceInfo | null>(null);
@@ -18,12 +18,14 @@ export function useCrmWorkspace(): { info: CrmWorkspaceInfo | null; error: strin
   const [round, setRound] = useState(0);
   useEffect(() => {
     let alive = true;
-    cached ??= loadCrmWorkspace();
-    cached.then((value) => { if (alive) { setInfo(value); setError(null); } })
-      .catch((caught: unknown) => { cached = null; if (alive) setError(errorMessage(caught)); });
+    const store = currentCrmStore();
+    const read = cached.get(store) ?? loadCrmWorkspace();
+    cached.set(store, read);
+    read.then((value) => { if (alive) { setInfo(value); setError(null); } })
+      .catch((caught: unknown) => { if (cached.get(store) === read) cached.delete(store); if (alive) setError(errorMessage(caught)); });
     return () => { alive = false; };
   }, [round]);
-  return { info, error, reload: () => { cached = null; setRound((value) => value + 1); } };
+  return { info, error, reload: () => { cached.clear(); setRound((value) => value + 1); } };
 }
 
 /**

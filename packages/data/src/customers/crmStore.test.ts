@@ -5,7 +5,7 @@ vi.mock("@jewelos/api-client/readRetry", () => ({ retryInterruptedRead: (read: (
 import { lookupCustomerForForm } from "./api";
 import { loadCrmAnalytics } from "./crmAnalytics";
 import { dialCrmV2Clients, loadCrmV2Client360, lookupCrmV2Walkin } from "./crmV2";
-import { loadCrmDashboard, loadCrmWalkinEntry, registerCrmWalkin, saveCrmWalkinDraft } from "./crmWorkspace";
+import { loadCrmDashboard, loadCrmWalkinEntry, loadCrmWorkspace, registerCrmWalkin, saveCrmFormBinding, saveCrmSettings, saveCrmWalkinDraft } from "./crmWorkspace";
 
 const at = (pathname: string) => vi.stubGlobal("location", { pathname });
 const called = () => mocks.rpc.mock.calls.map((call) => call[0] as string);
@@ -57,5 +57,18 @@ describe("each CRM calls only its own functions (migration 0566)", () => {
     at("/crm");
     await saveCrmWalkinDraft("q-2", "t", {}, 1);
     expect(called()).toEqual(["crm_v1_walkin_entry", "crm_v1_walkin_save_draft", "crm_walkin_entry", "crm_walkin_save_draft"]);
+  });
+
+  it("gives each CRM its own walk-in form and settings, and keeps CRM V1 open before migration 0567", async () => {
+    at("/crm/form-setup");
+    await loadCrmWorkspace(); await saveCrmFormBinding("f", {}); await saveCrmSettings("2026-12-01");
+    at("/crm/v2/form-setup");
+    await loadCrmWorkspace(); await saveCrmFormBinding("f", {}); await saveCrmSettings("2026-12-01");
+    expect(called()).toEqual(["crm_v1_workspace", "crm_v1_form_binding_save", "crm_v1_settings_save", "crm_workspace", "crm_form_binding_save", "crm_settings_save"]);
+    at("/crm"); mocks.rpc.mockReset();
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function public.crm_v1_workspace" } }).mockResolvedValueOnce({ data: { today: "2026-12-16" }, error: null });
+    expect(await loadCrmWorkspace()).toEqual({ today: "2026-12-16" });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Section access denied" } });
+    await expect(loadCrmWorkspace()).rejects.toMatchObject({ code: "42501" });
   });
 });

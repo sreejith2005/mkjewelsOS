@@ -46,8 +46,12 @@ create function pg_temp.sign_in(p_who text) returns void language sql as $$
 create function pg_temp.code_of(p_book text, p_phone text) returns text language sql as $$
   select c.client_code from customer.clients_all c join customer.client_phones_all p on p.client_id = c.id where p.phone = p_phone and c.book = p_book and c.tenant_id = pg_temp.fx('tenant') $$;
 
+insert into customer.crm_form_bindings (tenant_id, purpose, form_family_id, field_map, store) select tenant_id, purpose, form_family_id, field_map, 'main' from customer.crm_form_bindings where tenant_id = pg_temp.fx('tenant');
+-- Since 0567 a CRM V2 walk-in is also saved in CRM V1 (its own test). Off here: this test is about what each CRM reads.
+create or replace function customer.copy_walkin_to_v1(p_queue uuid, p_actor uuid default null) returns jsonb language sql as $$ select null::jsonb $$;
+
 -- 1. The entries -----------------------------------------------------------------------------------------------
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 37, 'CRM V1 has an entry for each of the 37 CRM V2 functions its pages use');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 41, 'CRM V1 has an entry for each of the 41 CRM V2 functions its pages use (four since 0567)');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'
             and (prosrc !~ 'set_config\(''customer.book'', ''main'', true\)' or prosrc !~ 'set_config\(''customer.crm'', ''v1'', true\)' or prosrc ~ '''v2''')), 0, '... each runs in the main store only');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'

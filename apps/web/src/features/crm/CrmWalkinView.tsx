@@ -320,7 +320,7 @@ export function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSa
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Panel title="Walk-in form">
         <p className="mb-3 text-sm text-task-text-muted">
-          {info.walkin_form.configured ? <>Now: <span className="font-semibold text-task-text">{info.walkin_form.form_name}</span>. The newest published version is always used.</> : "No form chosen yet: walk-ins can be registered, but the visit form cannot open."}
+          {info.walkin_form.configured ? <>Now: <span className="font-semibold text-task-text">{info.walkin_form.form_name}</span>. The newest published version is always used. CRM V1 and CRM V2 each have their own form.</> : "No form chosen yet: walk-ins can be registered, but the visit form cannot open."}
         </p>
         <ReadState error={forms.error} hasData={!!forms.data} label="Loading forms" loading={forms.loading} onRetry={forms.reload}>
           <label className="block max-w-md"><span className="label">Forms Library form</span>
