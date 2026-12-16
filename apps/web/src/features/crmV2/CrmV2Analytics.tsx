@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowDown, Lightbulb } from "lucide-react";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { CRM_PERFORMANCE_FIGURES, crmFindings, crmLowConversionCategories, crmRate, crmRateText, type CrmFilterList, type CrmServerFilters } from "@jewelos/core/crmAnalytics";
-import { crmV2ClientPath } from "@jewelos/core";
+import { crmCustomerPath } from "@jewelos/core";
 import { loadCrmAnalyticsDrill, type CrmAnalytics, type CrmAnalyticsRow, type CrmDim, type CrmDimRow, type CrmPerformanceRow } from "@jewelos/data/customers/crmAnalytics";
 import { cn } from "@/lib/utils";
 import { CRM_PAGE_SIZE } from "@/features/crm/api";
@@ -356,7 +356,7 @@ function ReasonMatrix({ data, by }: { data: CrmAnalytics; by: "source" | "city" 
 // Referrals and family ---------------------------------------------------------------------------------------
 function Referrals({ data, open, navigate }: TabProps) {
   const r = data.referrals, f = data.family, sales = data.totals.sales ?? 0;
-  const client = (row: { client_code: string; client_name: string | null }): ReactNode => <AppLink href={crmV2ClientPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>;
+  const client = (row: { client_code: string; client_name: string | null }): ReactNode => <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>;
   return (
     <>
       <section className="space-y-2">

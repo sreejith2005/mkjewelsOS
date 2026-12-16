@@ -15,6 +15,8 @@ vi.mock("@/features/crm/api", () => ({
   requestKey: (() => { let n = 0; return () => `key-${++n}`; })(),
 }));
 
+vi.mock("@jewelos/data/customers/crmAnalytics", () => ({ loadCrmAnalytics: vi.fn(), loadCrmAnalyticsOptions: vi.fn().mockRejectedValue(new Error("not needed")), loadCrmAnalyticsDrill: vi.fn() }));
+
 import { CrmWorkspacePage } from "@/pages/CrmWorkspacePage";
 import { resetCrmWorkspaceCache } from "./CrmShared";
 
@@ -47,54 +49,48 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("shows the permitted CRM destinations directly and marks the current one", async () => {
-  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  const nav = screen.getByRole("navigation", { name: "CRM sections" });
-  expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Purchase shifted", "Not bought", "Client database"]);
-  expect(within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.queryByRole("button", { name: /Open the CRM menu/ })).toBeNull();
-  expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
-});
-
-it("navigates directly and marks the destination current on the new route", async () => {
+it("gives CRM V1 the same pages as CRM V2, at its own addresses, without needing CRM V2 (0566)", async () => {
   const { rerender } = render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  const nav = screen.getByRole("navigation", { name: "CRM sections" });
-  const link = within(nav).getByRole("link", { name: "Not bought" });
-  expect(link.getAttribute("href")).toBe("/crm/not-bought");
-  fireEvent.click(link);
+  const nav = await screen.findByRole("navigation", { name: "CRM V1" });
+  expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Dashboard", "/crm"], ["Walk-in", "/crm/walkins"], ["Purchase Shifted", "/crm/purchase-shifted"], ["Not Bought", "/crm/not-bought"], ["Client Database", "/crm/master"],
+  ]);
+  expect(within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.getByText("Main client database only. Separate from CRM V2.")).toBeTruthy();
+  fireEvent.click(within(nav).getByRole("link", { name: "Not Bought" }));
   expect(navigate).toHaveBeenCalledWith("/crm/not-bought");
   rerender(<CrmWorkspacePage navigate={navigate} path="/crm/not-bought" search="" />);
-  expect(within(nav).getByRole("link", { name: "Not bought" }).getAttribute("aria-current")).toBe("page");
+  expect(within(nav).getByRole("link", { name: "Not Bought" }).getAttribute("aria-current")).toBe("page");
   await screen.findByRole("heading", { name: /Not bought/i });
 });
 
-it("narrows the dashboard to a store, a day, and back", async () => {
-  mocks.dashboard.mockResolvedValue({
-    ...dashboard,
-    branches: [{ key: BANDRA, label: "Bandra", walkins: 5, bought: 3, not_bought: 2 }],
-    trend: { by: "day", rows: [{ day: "2026-12-06", walkins: 2, bought: 1, not_bought: 1 }, { day: "2026-12-07", walkins: 3, bought: 2, not_bought: 1 }] },
-  });
+it("opens CRM V1 on its dashboard with every report, and the visits behind a figure", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  fireEvent.click(await screen.findByRole("button", { name: /^Bandra/ }));
-  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "today", branches: [BANDRA] }));
-  fireEvent.click(await screen.findByRole("button", { name: /6 Dec.*2026: 2 walk-ins/ }));
-  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "custom", from: "2026-12-06", to: "2026-12-06", branches: [BANDRA] }));
-  fireEvent.click(await screen.findByRole("button", { name: "Remove Store: Bandra" }));
-  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "custom", from: "2026-12-06", to: "2026-12-06" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Clear all" }));
-  await waitFor(() => expect(mocks.dashboard).toHaveBeenLastCalledWith({ period: "today" }));
+  for (const tab of ["Overview", "CRM Performance", "Clients & Walk-ins", "Sources & Places", "Products & Reasons", "Referrals & Family"]) {
+    expect(await screen.findByRole("button", { name: tab })).toBeTruthy();
+  }
+  fireEvent.click((await screen.findAllByRole("button", { name: /^Bought/ }))[0]!);
+  await waitFor(() => expect(mocks.drill).toHaveBeenCalledWith({ period: "this_month" }, "bought", 0));
 });
 
-it("refuses a section opened by address without its permission", async () => {
+it("opens a CRM V1 walk-in from its own list", async () => {
+  window.history.replaceState({}, "", "/crm/walkins");
+  mocks.queue.mockResolvedValue({ total: 1, rows: [entry], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/walkins" search="" />);
+  fireEvent.click((await screen.findAllByRole("button", { name: /^(Open|Continue|Start)/ }))[0]!);
+  expect(navigate).toHaveBeenCalledWith(`/crm/walkins/${entry.id}`);
+  window.history.replaceState({}, "", "/");
+});
+
+it("refuses a section opened by address without its permission, and a CRM V2 customer in CRM V1", async () => {
   render(<CrmWorkspacePage navigate={navigate} path="/crm/offer-gifts" search="" />);
-  expect(await screen.findByText("You cannot open this CRM section")).toBeTruthy();
-});
-
-it("opens the visits behind a dashboard figure with the same filters", async () => {
-  render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Bought: 3. Show the list" }));
-  await waitFor(() => expect(mocks.drill).toHaveBeenCalledWith({ period: "today" }, "bought", 0));
-  expect(mocks.dashboard).toHaveBeenCalledWith({ period: "today" });
+  expect(await screen.findByText("You cannot open this page")).toBeTruthy();
+  cleanup();
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/clients/MKV-100021" search="" />);
+  expect(await screen.findByText("No CRM V1 customer has the ID MKV-100021.")).toBeTruthy();
+  cleanup();
+  render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+  expect(await screen.findByText("You cannot open CRM V2")).toBeTruthy();
 });
 
 it("sends an older walk-in address to CRM V2, keeping what it carried", async () => {

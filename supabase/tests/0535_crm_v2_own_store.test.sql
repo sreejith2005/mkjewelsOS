@@ -31,7 +31,7 @@ begin
   insert into form_fields (form_template_id, field_name, field_type, field_key, sort_order) values (f2, 'Pieces counted', 'number', 'pieces', 1);
   insert into fx values ('lead_form', f), ('stock_form', f2);
 end $$;
--- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
+-- A tenant still marked linked (0560): the two CRMs stay apart all the same (0566).
 insert into customer.integration_settings (tenant_id, mode, version, reason)
 select id, 'linked', 1, 'linked-mode regression test' from public.tenants
 on conflict (tenant_id) do update set mode = 'linked';
@@ -74,7 +74,7 @@ select is(customer.find_or_create_client(pg_temp.fid('tenant'), '9820053501', 'Z
   'in the main database the number finds the main customer');
 
 -- Visits follow their customer's store; the main database cannot write into V2.
-insert into fx select 'old_visit', pg_temp.walk_in(pg_temp.fid('main_asha'), customer.crm_v2_from() - interval '2 days');
+insert into fx select 'old_visit', pg_temp.walk_in(pg_temp.fid('main_asha'), now() - interval '2 days');
 select pg_temp.book('v2');
 insert into fx select 'v2_visit', pg_temp.walk_in(pg_temp.fid('v2_asha'), now());
 select is((select book from customer.interactions_all where id = pg_temp.fid('v2_visit')), 'v2', 'a V2 customer''s visit is in V2');
@@ -87,15 +87,15 @@ select throws_ok($$ insert into customer.interactions (tenant_id, client_id, occ
 select throws_ok($$ select customer.record_interaction(pg_temp.fid('v2_asha'), '{"occurred_at":"2026-12-11","channel":"walk_in","direction":"in_person","purpose":"visit","source":"x"}') $$,
   '22023', 'Client not found', 'main-database code does not find a V2 customer');
 
--- A main walk-in after the switch: still in the main database, but no longer on the CRM dashboard.
+-- Each CRM counts its own walk-ins only (0566).
+select pg_temp.book('v2');
+select is((select array_agg(v.interaction_id) from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null) v), array[pg_temp.fid('v2_visit')], 'CRM V2 counts its own visit');
+select pg_temp.book('main');
 insert into fx select 'late_main_visit', pg_temp.walk_in(pg_temp.fid('main_asha'), now());
 select is((select count(*)::int from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null)), 2,
-  'the dashboard counts the main visit before the switch and the V2 visit');
-select ok(not exists (select 1 from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null) v where v.interaction_id = pg_temp.fid('late_main_visit')),
-  '... and not a main walk-in after the switch');
-select ok(exists (select 1 from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null) v where v.interaction_id = pg_temp.fid('v2_visit'))
-      and exists (select 1 from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null) v where v.interaction_id = pg_temp.fid('old_visit')),
-  '... both stores, each on its side of the switch');
+  'CRM V1 counts its own two visits, whenever they were');
+select ok(not exists (select 1 from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null) v where v.interaction_id = pg_temp.fid('v2_visit')),
+  '... and not CRM V2''s');
 
 -- Forms: a submission with a customer phone captures into V2; the main database is untouched.
 select pg_temp.book('main');
@@ -141,23 +141,21 @@ select pg_temp.sign_in('crm');
 select pg_temp.book('main');
 select is((select count(*)::int from jsonb_array_elements(public.crm_v2_find_by_phone('9820053501') -> 'matches')), 1, 'CRM V2 search finds only the V2 customer');
 select is(public.crm_v2_find_by_phone('9820053501') #>> '{matches,0,client_code}', (select client_code from customer.clients_all where id = pg_temp.fid('v2_asha')), '... the V2 one');
-select is(public.crm_v2_main_matches('9820053501') #>> '{0,client_code}', (select client_code from customer.clients_all where id = pg_temp.fid('main_asha')),
-  'the note names the main-database customer with that number');
-select is(public.crm_v2_main_matches(null, (select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))) #>> '{0,name}', 'Zzq Asha Main',
-  '... also from the V2 customer''s code');
+select is(public.crm_v2_main_matches('9820053501') , '[]'::jsonb, 'CRM V2 says nothing about the main database, even for a number that is in it (0566)');
+select is(public.crm_v2_main_matches(null, (select client_code from customer.clients_all where id = pg_temp.fid('v2_asha'))), '[]'::jsonb,
+  '... nor from the V2 customer''s code');
 select is(public.crm_v2_main_matches('9820099999'), '[]'::jsonb, 'an unknown number has no note');
 select ok(not has_function_privilege('anon', 'public.crm_v2_main_matches(text,text)', 'EXECUTE'), 'anon cannot read the note');
 
--- A referral recorded before the switch still names its main-database customers in the CRM list.
+-- A referral between main-database customers is CRM V1's, not CRM V2's.
 insert into customer.referrals (tenant_id, franchise_group_id, giver_client_id, referral_client_id, referral_name_captured, referral_name_key, referral_phone, branch_id, created_at)
 values (pg_temp.fid('tenant'), pg_temp.fid('mumbai'), pg_temp.fid('main_asha'), pg_temp.fid('main_asha'), 'Zzq Asha Main', 'zzq asha main', '919820053501',
-        pg_temp.fid('bandra'), customer.crm_v2_from() - interval '3 days');
-select ok(public.crm_referrals('{}'::jsonb)::text like '%' || (select client_code from customer.clients_all where id = pg_temp.fid('main_asha')) || '%',
-  'CRM history rows from before the switch keep their main-database customer''s code');
+        pg_temp.fid('bandra'), now() - interval '3 days');
+select is((public.crm_referrals('{}'::jsonb) ->> 'total') || '/' || (public.crm_v1_referrals('{}'::jsonb) ->> 'total'), '0/1', 'CRM V1 lists it and CRM V2 does not');
 
 -- Every public crm_* entry runs in V2: it is a wrapper that switches the store (0535 section 7).
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^crm_'
-            and p.proname !~ '__v2$' and p.proname <> 'crm_v2_main_matches' -- reads the main database on purpose, for the note
+            and p.proname !~ '__v2$' and p.proname !~ '^crm_v1_' -- CRM V1's entries run in the main store (0566)
             and has_function_privilege('authenticated', p.oid, 'EXECUTE')
             and p.prosrc !~ 'set_config\(''customer.book'', ''v2'''), 0, 'every CRM entry function switches to the V2 store');
 select ok(not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '__v2$'

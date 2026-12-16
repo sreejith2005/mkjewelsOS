@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClipboardList, Search, UserPlus, UserRound } from "lucide-react";
-import { crmV2ClientPath, customerProfilePath, daysAgoLabel } from "@jewelos/core";
+import { crmCustomerPath, daysAgoLabel } from "@jewelos/core";
 import { lookupCrmV2Walkin, type CrmV2Lookup, type CrmV2LookupPerson } from "@jewelos/data/customers/crmV2";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -21,8 +21,8 @@ export function crmV2LookupReady(text: string): boolean {
 }
 
 /**
- * Find a client by number, name or ID (owner 2026-12-14): up to three people show while typing, CRM V2 customers
- * first and then, when linked, the main client database. Each has Add walk-in and Open 360; a whole new number,
+ * Find a client by number, name or ID (owner 2026-12-14): up to three people of the CRM on screen show while
+ * typing. Each has Add walk-in and Open 360; a whole new number,
  * also from another country, adds a new client with just a name. Opened from the New Walk-in dialog.
  */
 export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegister, navigate, onRegistered }: {
@@ -87,7 +87,7 @@ export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegist
 
         {ready ? people.map((person) => {
           const phone = person.phone ?? typedPhone;
-          const key = `${person.store}:${person.client_code}`;
+          const key = person.client_code;
           const last = daysAgoLabel(person.last_contacted_at);
           return (
             <article className="flex flex-col gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:flex-row sm:items-center sm:p-4" key={key}>
@@ -97,7 +97,6 @@ export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegist
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate font-semibold text-task-text">{person.name ?? "No name"}</span>
                     <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill>
-                    {person.store === "main" ? <Pill tone="muted">Main database</Pill> : null}
                   </span>
                   <span className="block truncate text-sm text-task-text-muted">
                     {[phone ? formatPhone(phone) : null, person.client_code, person.city, last ? `Last visit ${last.toLowerCase()}` : null].filter(Boolean).join(" · ")}
@@ -109,7 +108,7 @@ export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegist
                   onClick={() => void register(key, person.name ?? "", phone ?? "", null, person.client_code)} title={!phone ? "No mobile number: type it in the box" : undefined}>
                   <ClipboardList aria-hidden className="h-4 w-4" />{busy === key ? "Adding…" : "Add walk-in"}
                 </Button>
-                <Button className="min-h-11" onClick={() => navigate(person.store === "v2" ? crmV2ClientPath(person.client_code) : customerProfilePath(person.client_code))} variant="secondary">
+                <Button className="min-h-11" onClick={() => navigate(crmCustomerPath(person.client_code))} variant="secondary">
                   Open 360
                 </Button>
               </span>

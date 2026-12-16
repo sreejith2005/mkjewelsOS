@@ -1,8 +1,8 @@
--- 0536: moving what the app captured before 0535 into CRM V2, the journal and undo, and the CRM V2 permission default (synthetic only).
+-- 0536: the move into CRM V2 (closed since 0566), and the CRM V2 permission default (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(32);
+select plan(4);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -19,10 +19,6 @@ begin
   values (t, v_auth, b, d, '0536 crm', 'E0536-crm', 'crm-0536@test.local', 'crm', 'active', 'active', true) returning id into v_id;
   insert into fx values ('tenant', t), ('mumbai', m), ('bandra', b), ('crm_profile', v_id);
 end $$;
--- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
-insert into customer.integration_settings (tenant_id, mode, version, reason)
-select id, 'linked', 1, 'linked-mode regression test' from public.tenants
-on conflict (tenant_id) do update set mode = 'linked';
 
 create function pg_temp.fid(p_label text) returns uuid language sql as $$ select id from fx where label = p_label $$;
 create function pg_temp.book(p text) returns void language sql as $$ select set_config('customer.book', p, true) $$;
@@ -66,52 +62,11 @@ insert into fx select 'chirag_v2', customer.find_or_create_client(pg_temp.fid('t
 select pg_temp.book('main');
 select set_config('customer.current_franchise', '', true);
 
--- The move.
-create temp table result as select customer.v2_move_app_customers(pg_temp.fid('tenant')) as r;
-select is((select r ->> 'customers' from result), '3', 'three customers had app data: Asha, Bina and Chirag');
-select is((select r ->> 'v2_created' from result), '2', 'two V2 customers were created; Chirag''s already existed');
-select is((select r ->> 'visits_moved' from result), '3', 'the three app walk-ins moved');
-select is((select r ->> 'main_removed' from result), '2', 'the two app-made customers with nothing else left the main database');
-
--- Asha: wholly in V2 now.
-select ok(not exists (select 1 from customer.clients_all where id = pg_temp.fid('asha')), 'Asha (made by the app) is no longer in the main database');
-select matches((select client_code from customer.clients_all where id = pg_temp.v2_of('919820053601')), '^MKV-', 'Asha is a V2 customer with an MKV- code');
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('asha_visit')), pg_temp.v2_of('919820053601'), '... with her walk-in');
-select is((select book from customer.interactions_all where id = pg_temp.fid('asha_visit')), 'v2', '... in V2');
-select is((select client_id from customer.interaction_products_all where interaction_id = pg_temp.fid('asha_visit')), pg_temp.v2_of('919820053601'), '... its product');
-select ok(exists (select 1 from customer.client_field_values_all where client_id = pg_temp.v2_of('919820053601') and field_key = 'city' and value = 'Pune'), '... her answer');
-select is((select client_id from customer.appointments_all where origin_interaction_id = pg_temp.fid('asha_visit')), pg_temp.v2_of('919820053601'), '... her next visit');
-select is((select client_id from customer.walkin_queue where interaction_id = pg_temp.fid('asha_visit')), pg_temp.v2_of('919820053601'), '... her queue entry');
-select is((select client_id from customer.gift_entries where phone = '919820053601'), pg_temp.v2_of('919820053601'), '... and her gift entry');
-
--- Bina: the sheets' history stays in the main database; the app's part is in V2.
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('bina_sheet')), pg_temp.fid('bina'), 'Bina keeps her sheet visit in the main database');
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('bina_app')), pg_temp.v2_of('919820053602'), 'her app walk-in is in V2');
-select is((select client_id from customer.client_remarks_all where body = 'Prefers evenings'), pg_temp.v2_of('919820053602'), 'her CRM V2 remark moved');
-select is((select client_id from customer.marketing_consents_all where client_id in (pg_temp.fid('bina'), pg_temp.v2_of('919820053602'))), pg_temp.v2_of('919820053602'), '... and her consent');
-select is((select count(*)::int from customer.interactions where client_id = pg_temp.fid('bina')), 1, 'the main database sees only her sheet visit');
-
--- Chirag: joined the V2 customer he already was; Dev untouched.
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('chirag_visit')), pg_temp.fid('chirag_v2'), 'Chirag''s old walk-in joined his existing V2 customer');
-select ok(not exists (select 1 from customer.clients_all where id = pg_temp.fid('chirag')), '... and his app-made main record left');
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('dev_sheet')), pg_temp.fid('dev'), 'a sheet-only customer is untouched');
-select ok(exists (select 1 from customer.clients where id = pg_temp.fid('dev')), '... and still in the main database');
-
--- The dashboard still counts every visit before the switch, from both stores, exactly once.
-select is((select count(*)::int from customer.crm_visits(pg_temp.fid('tenant'), null, null, null, null, null, null)), 5, 'the dashboard counts the five visits once each');
-
--- A second run moves nothing.
-select is(customer.v2_move_app_customers(pg_temp.fid('tenant')) ->> 'customers', '0', 'running the move again changes nothing');
-
--- Undo puts everything back.
-select ok((select count(*) from customer.v2_move_journal where kind = 'row') > 0, 'every change is journaled');
-create temp table undone as select customer.v2_move_undo() as r;
-select ok(exists (select 1 from customer.clients where id = pg_temp.fid('asha')), 'undo: Asha is back in the main database');
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('asha_visit')), pg_temp.fid('asha'), '... with her walk-in');
-select is((select count(*)::int from customer.client_phones where client_id = pg_temp.fid('asha')), 1, '... and her number');
-select is((select client_id from customer.interactions_all where id = pg_temp.fid('bina_app')), pg_temp.fid('bina'), 'undo: Bina''s app walk-in is back');
-select ok(pg_temp.v2_of('919820053601') is null and pg_temp.v2_of('919820053602') is null, 'undo: the V2 customers the move created are gone');
-select is(pg_temp.v2_of('919820053603'), pg_temp.fid('chirag_v2'), 'undo: Chirag''s own V2 customer stays');
+-- The move ran once, by hand, after 0535. Since 0566 nothing can be moved between the two CRMs, either way.
+select throws_ok($$ select customer.v2_move_app_customers(pg_temp.fid('tenant')) $$, '42501', null, 'customers cannot be moved from CRM V1 to CRM V2');
+select throws_ok($$ select customer.v2_move_undo() $$, '42501', null, '... nor back');
+select is((select string_agg(primary_name || ':' || book, ' ' order by primary_name, book) from customer.clients_all where tenant_id = pg_temp.fid('tenant')),
+  'Zzq Asha:main Zzq Bina:main Zzq Chirag:main Zzq Chirag:v2 Zzq Dev:main', 'every customer stays in its own CRM');
 
 -- CRM staff can open CRM V2 by default.
 select is((select default_roles from permission_catalog where key = 'crm.version_two'), '{super_admin,admin,manager,crm}'::user_role[],

@@ -22,7 +22,7 @@ import {
   Wrench,
 } from "lucide-react";
 import {
-  ALL_MENU_ITEMS, CRM_V2_PATH, DEFAULT_SECTION_CONTROLS, validateSectionControls,
+  ALL_MENU_ITEMS, CRM_STORE_PATHS, CRM_V2_PATH, crmStoreOfPath, DEFAULT_SECTION_CONTROLS, validateSectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -399,9 +399,9 @@ function AppShell() {
                 : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
-  // Create Task on Tasks, and on a phone the round + of CRM V2's Walk-in page, take the corner; Kiara moves up. Three
+  // Create Task on Tasks, and on a phone the round + of a CRM's Walk-in page, take the corner; Kiara moves up. Three
   // buttons would cover that page's filters, so voice tasks wait there for the next page (owner design 2026-12-15).
-  const walkinAdd = isPhone && path === CRM_V2_PATH && effectiveAccess !== null && hasPermission(effectiveAccess, "crm.walkin");
+  const walkinAdd = isPhone && currentPage === "crm" && path === CRM_STORE_PATHS[crmStoreOfPath(path)].walkin && effectiveAccess !== null && hasPermission(effectiveAccess, "crm.walkin");
   const pageHasFloatingAction = currentPage === "checklist_tasks" || walkinAdd;
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>

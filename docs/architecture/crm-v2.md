@@ -1,5 +1,9 @@
 # CRM V2 (from 10 December 2026)
 
+> Since 16 December 2026 (migration 0566) CRM V1 has the same screens over the
+> main client database, and the two are never linked or merged: see
+> `crm-v2-isolation.md`. Mentions below of a later merge are history.
+
 Owner brief: "MASTER FINAL DEVELOPMENT PROMPT — MK JEWELS OS — CRM V2"
 (10 December 2026). This page is the Phase 0 audit, the decisions the owner
 took on it, and the plan for the phases still to come.

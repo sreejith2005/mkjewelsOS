@@ -1,5 +1,8 @@
 # CRM customer data protection
 
+> 16 December 2026 (migration 0566): `customers.lookup_main` is removed. CRM V1
+> and CRM V2 never search each other, so every mention of it below is history.
+
 Status: steps A (this document), B (0557: masking, reveal, lookup limits),
 C (0558: limits, security events, export reason), D (0559: Settings >
 Customer data security) and the web part of E (watermark) are built; each is

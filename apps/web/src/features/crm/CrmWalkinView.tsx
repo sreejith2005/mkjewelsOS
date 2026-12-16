@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
-  crmV2WalkinVisitPath, hasPermission, type FormTemplateDefinition,
+  hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -41,8 +41,8 @@ async function readQueueCounts(filters: Omit<CrmQueueFilters, "scope">): Promise
   return { mine, all, waitingMine, waitingAll };
 }
 
-export function QueuePanel({ info, navigate, refresh, visitPath = crmV2WalkinVisitPath, heading, subheading, emptyAction }: {
-  info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number; visitPath?: (queueId: string) => string;
+export function QueuePanel({ info, navigate, refresh, visitPath, heading, subheading, emptyAction }: {
+  info: CrmWorkspaceInfo; navigate: (to: string) => void; refresh: number; visitPath: (queueId: string) => string;
   heading?: string; subheading?: string | null; emptyAction?: ReactNode;
 }) {
   const auth = useOptionalAuth();

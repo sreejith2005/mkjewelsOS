@@ -1,5 +1,5 @@
 import { ExternalLink, Sparkles } from "lucide-react";
-import { crmV2ClientPath, daysAgoLabel } from "@jewelos/core";
+import { crmCustomerPath, daysAgoLabel } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { titleCase } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
@@ -25,7 +25,7 @@ export function CrmV2ClientContext({ clientCode }: { clientCode: string }) {
     <aside aria-label="About this client" className="rounded-xl border border-task-border bg-task-bg px-4 py-3">
       <p className="flex items-center gap-2 text-sm font-semibold text-task-text">
         <Sparkles aria-hidden className="h-4 w-4 text-gold" />About this client
-        <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-gold-secondary" href={crmV2ClientPath(clientCode)} rel="noreferrer" target="_blank">
+        <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-gold-secondary" href={crmCustomerPath(clientCode)} rel="noreferrer" target="_blank">
           Open 360<ExternalLink aria-hidden className="h-3.5 w-3.5" />
         </a>
       </p>

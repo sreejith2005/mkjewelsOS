@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CRM_OVERVIEW_PATH, crmCustomerPath, crmInteractionPath, crmPurchaseShiftedPath, crmWalkinVisitPath, customerInteractionPath, customerProfilePath,
+  CRM_OVERVIEW_PATH, crmCustomerPath, crmInteractionPath, customerInteractionPath, customerProfilePath,
   crmFollowUpTaskClientPath, crmV2SourceLabel, isCrmV2ClientCode, parseCrmWorkspacePath, parseCustomerMasterPath,
 } from "./paths";
 
@@ -37,20 +37,20 @@ describe("customer master links", () => {
 
   it("reads the CRM workspace addresses", () => {
     const id = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
-    expect(parseCrmWorkspacePath("/crm")).toEqual({ section: "dashboard" });
-    expect(parseCrmWorkspacePath("/crm/")).toEqual({ section: "dashboard" });
-    expect(parseCrmWorkspacePath("/crm/unknown")).toEqual({ section: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm")).toEqual({ section: "v1", view: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm/")).toEqual({ section: "v1", view: "dashboard" });
+    expect(parseCrmWorkspacePath("/crm/unknown")).toEqual({ section: "v1", view: "dashboard" });
     // Walk-ins live in CRM V2 since 2026-12-14: the older addresses open there.
     expect(parseCrmWorkspacePath("/crm/walk-in")).toEqual({ section: "v2", view: "home" });
     expect(parseCrmWorkspacePath("/crm/walk-in/queue")).toEqual({ section: "v2", view: "home" });
     expect(parseCrmWorkspacePath("/crm/walk-in/availability")).toEqual({ section: "v2", view: "availability" });
-    expect(parseCrmWorkspacePath(crmWalkinVisitPath(id.toUpperCase()))).toEqual({ section: "v2", view: "visit", queueId: id });
+    expect(parseCrmWorkspacePath(`/crm/walk-in/visit/${id.toUpperCase()}`)).toEqual({ section: "v2", view: "visit", queueId: id });
     expect(parseCrmWorkspacePath("/crm/walk-in/visit/not-an-id")).toEqual({ section: "v2", view: "home" });
-    expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(id))).toEqual({ section: "purchase_shifted", branchId: id });
-    expect(parseCrmWorkspacePath(crmPurchaseShiftedPath(null))).toEqual({ section: "purchase_shifted", branchId: null });
-    expect(parseCrmWorkspacePath("/crm/not-bought")).toEqual({ section: "not_bought" });
-    expect(parseCrmWorkspacePath("/crm/referrals")).toEqual({ section: "referrals" });
-    expect(parseCrmWorkspacePath("/crm/offer-gifts")).toEqual({ section: "gifts" });
+    expect(parseCrmWorkspacePath(`/crm/purchase-shifted/${id}`)).toEqual({ section: "v1", view: "purchase_shifted", branchId: id });
+    expect(parseCrmWorkspacePath("/crm/purchase-shifted")).toEqual({ section: "v1", view: "purchase_shifted", branchId: null });
+    expect(parseCrmWorkspacePath("/crm/not-bought")).toEqual({ section: "v1", view: "not_bought" });
+    expect(parseCrmWorkspacePath("/crm/referrals")).toEqual({ section: "v1", view: "referrals" });
+    expect(parseCrmWorkspacePath("/crm/offer-gifts")).toEqual({ section: "v1", view: "gifts" });
     expect(parseCrmWorkspacePath("/crm/master")).toEqual({ section: "database" });
     expect(parseCrmWorkspacePath("/crm/master/c/MKC-1")).toEqual({ section: "database" });
     expect(parseCrmWorkspacePath("/crmx")).toBeNull();
@@ -82,7 +82,7 @@ describe("CRM V2 paths", () => {
   });
 
   it("puts CRM's lists inside CRM V2 and moves older walk-in addresses there", async () => {
-    const { crmLegacyWalkinRedirect, crmV2PurchaseShiftedPath, crmWalkinRegisterPath } = await import("./paths");
+    const { crmLegacyWalkinRedirect, crmV2PurchaseShiftedPath } = await import("./paths");
     const id = "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a";
     expect(parseCrmWorkspacePath("/crm/v2/availability")).toEqual({ section: "v2", view: "availability" });
     expect(parseCrmWorkspacePath("/crm/v2/form-setup")).toEqual({ section: "v2", view: "form_setup" });
@@ -96,18 +96,16 @@ describe("CRM V2 paths", () => {
     expect(crmLegacyWalkinRedirect("/crm/walk-in", "?phone=98200%2012345&name=Asha&branch=b1&origin=i1")).toBe("/crm/v2?q=98200%2012345&branch=b1&origin=i1");
     expect(crmLegacyWalkinRedirect("/crm/walk-in/queue", "")).toBe("/crm/v2");
     expect(crmLegacyWalkinRedirect("/crm/not-bought", "")).toBeNull();
-    expect(crmWalkinRegisterPath({ phone: "98200 53101", name: "Asha Mehta" })).toBe("/crm/walk-in?phone=98200+53101&name=Asha+Mehta");
-    expect(crmWalkinRegisterPath()).toBe("/crm/walk-in");
   });
 });
 
 describe("CRM links by store (migration 0535)", () => {
-  it("sends a CRM V2 customer (MKV-) to Client 360 and a main customer to the Client database", () => {
+  it("sends a customer to Client 360 in the CRM they are in (0566)", () => {
     expect(isCrmV2ClientCode(" mkv-120400 ")).toBe(true);
     expect(isCrmV2ClientCode("MKC-120400")).toBe(false);
     expect(isCrmV2ClientCode(null)).toBe(false);
     expect(crmCustomerPath("mkv-120400")).toBe("/crm/v2/clients/MKV-120400");
-    expect(crmCustomerPath("MKC-100234")).toBe("/crm/master/c/MKC-100234");
+    expect(crmCustomerPath("MKC-100234")).toBe("/crm/clients/MKC-100234");
   });
 
   it("opens a CRM V2 customer's visit on their Client 360, a main visit on its own page", () => {
@@ -133,5 +131,30 @@ describe("a follow-up's task", () => {
     expect(crmFollowUpTaskClientPath({ source: "crm", title: "Hot follow-up: Zzq (Test) (MKV-100021)" })).toBe("/crm/v2/clients/MKV-100021");
     expect(crmFollowUpTaskClientPath({ source: "manual", title: "Call (MKV-100021)" })).toBeNull();
     expect(crmFollowUpTaskClientPath({ source: "crm", title: "Call the client" })).toBeNull();
+  });
+});
+
+describe("CRM V1 and CRM V2 are separate (migration 0566)", () => {
+  it("gives both the same pages at their own addresses", async () => {
+    const { CRM_STORE_PATHS, crmStoreVisitPath, crmStoreWalkinPath } = await import("./paths");
+    const id = "0b6f2c1e-4a7d-4c55-9a51-2f8e0d1c3b4a";
+    for (const store of ["v1", "v2"] as const) {
+      const paths = CRM_STORE_PATHS[store];
+      expect(parseCrmWorkspacePath(paths.dashboard)).toEqual({ section: store, view: "dashboard" });
+      expect(parseCrmWorkspacePath(paths.walkin)).toEqual({ section: store, view: "home" });
+      expect(parseCrmWorkspacePath(paths.availability)).toEqual({ section: store, view: "availability" });
+      expect(parseCrmWorkspacePath(paths.formSetup)).toEqual({ section: store, view: "form_setup" });
+      expect(parseCrmWorkspacePath(crmStoreVisitPath(store, id))).toEqual({ section: store, view: "visit", queueId: id });
+      expect(crmStoreWalkinPath(store, "98200 12345")).toBe(`${paths.walkin}?q=98200%2012345`);
+    }
+  });
+
+  it("knows the CRM from the address, and a customer's from the Client ID", async () => {
+    const { crmStoreOfClient, crmStoreOfPath } = await import("./paths");
+    for (const path of ["/crm", "/crm/walkins", "/crm/master/c/MKC-1", "/crm/clients/MKC-1"]) expect(crmStoreOfPath(path)).toBe("v1");
+    for (const path of ["/crm/v2", "/crm/v2/clients/MKV-1", "/crm/walk-in/visit/x", "/home", "/forms", ""]) expect(crmStoreOfPath(path)).toBe("v2");
+    expect([crmStoreOfClient("MKV-100001"), crmStoreOfClient("MKC-1")]).toEqual(["v2", "v1"]);
+    expect(crmCustomerPath("mkc-12")).toBe("/crm/clients/MKC-12");
+    expect(parseCrmWorkspacePath(crmCustomerPath("MKC-12"))).toEqual({ section: "v1", view: "client", clientCode: "MKC-12" });
   });
 });

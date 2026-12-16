@@ -1,54 +1,58 @@
-# CRM V2 isolation, relinking and future unification
+# CRM V1 and CRM V2 are two separate CRMs
 
-Owner brief: "MASTER DEVELOPMENT PROMPT — CRM V2 — Complete Isolation,
-Independent Functionality and Reversible Integration" (15 December 2026).
-Migration **0560** (`supabase/migrations/0560_crm_v2_isolation.sql`).
+Owner decision 16 December 2026 (migration **0566**,
+`supabase/migrations/0566_crm_v1_v2_separate.sql`): CRM V2 uses only CRM V2's
+clients, CRM V1 only the main client database, and their data is never linked,
+copied or merged, in either direction. CRM V1 has every feature of CRM V2. This
+replaces the "linked" mode and the future merge of the 15 December brief
+(migration 0560).
 
-CRM V2 runs as an independent customer database while the project manager
-validates it. The main client database (CRM V1, ~128k sheet records) keeps
-working on its own pages. Both stay in one Supabase project and one set of
-`customer` tables (store mark `book`, migration 0535); nothing is copied.
+## 1. How it works
 
-## 1. Audit: how CRM V1 data reached CRM V2 (before 0560)
+- One set of `customer` tables; every customer-owned row has a store mark
+  `book`: `main` (CRM V1), `v2` (CRM V2) or `v2_archive`. Since 0566 walk-in
+  entries (`walkin_queue`) and gift entries have it too. The views
+  `customer.<table>` show the current store (`customer.current_book()`).
+- **One body, two entries.** `crm_<name>` / `crm_v2_<name>` runs its body in
+  `v2`; `crm_v1_<name>` runs the same body in `main`. A body reads the views or
+  `customer.current_book()`, never a fixed store. A change to a body reaches both
+  CRMs. A new CRM function needs both entries (0566 section 9 generates them).
+- **Access.** CRM V1 needs `crm.view`, CRM V2 also `crm.version_two`
+  (`crm_v2_assert_access`). Only a `crm_v1_` entry sets `customer.crm = 'v1'`;
+  anything else counts as CRM V2. Masking, search limits and the security log
+  (0557, 0558) are the same in both.
+- **The web app** has one set of screens (`apps/web/src/features/crmV2`,
+  `features/crm`). `packages/data/src/customers/crmStore.ts` is the only place
+  that chooses the function: by the Client ID for a customer (MKV- is CRM V2), by
+  the CRM a walk-in was opened in for its saves, else by the address
+  (`/crm/v2/...` is CRM V2, other `/crm/...` is CRM V1, everything outside CRM is
+  CRM V2). Addresses: `CRM_STORE_PATHS` in `@jewelos/core`.
+- **Shared on purpose:** staff, stores, CRM on duty, the walk-in form and its
+  question links, the Not Bought start date, and gift certificate numbers (one
+  paper certificate is given once).
+- **Closed:** `customer.integration_mode()` always answers `isolated`;
+  `settings_crm_integration_mode_set('linked')` is refused;
+  `customer.v2_move_app_customers` and `v2_move_undo` (0536) refuse;
+  `crm_v2_main_matches` answers nothing; `customers.lookup_main` is removed.
+- **Forms, tasks and FMS** capture into CRM V2 only, as since 0535. CRM V1 gets
+  its FMS data from the sheets it imports.
+- **Reports.** `customer.visit_facts` holds what each walk-in's form says.
+  CRM V1's sheet walk-ins are read by the job `customer-visit-facts`
+  (`customer.visit_facts_catch_up`, every 5 minutes, 5,000 visits, newest first;
+  a row imported again is read again). Referrals named in the sheets count on the
+  day the referred customer was added.
+- **Follow-ups.** One made in either CRM's screens is a task (0563). Follow-ups
+  that came from CRM V1's sheets are history and are not.
 
-Checked on a hosted-like local database at main `90913e1` (migrations up to
-0559), every function that reads `customer.*_all` or names the main store,
-plus the web paths that call them.
+Tests: `0566_crm_v1_v2_separate.test.sql` puts the same person in both CRMs and
+checks that nothing crosses; `crmStore.test.ts` pins each screen's functions.
 
-| Path | What leaked | Root cause |
-|---|---|---|
-| `crm_v2_walkin_lookup` | Main-database people (name, code, number) in the walk-in search | Searched V2, then main (lookup_main users by name; everyone by full number) |
-| `crm_v2_main_matches` / `MainDatabaseNote` | "Also in the main client database" with code and name, and a link to the V1 profile | Designed as a hint (0535) |
-| `customer_form_lookup` via `customerFormServices` (`App.tsx`) | Every form's autofill from the main database | The shared form service ran in the default store, which is main |
-| `customer_verify_lookup` / `customer_verify` in forms | Verification evidence written to main customers | Same: default store |
-| `customer.crm_visits` (Dashboard, Not bought, Purchase shifted, repeat purchases, period clients) | Main walk-ins before the switch day | `book = 'v2' or occurred_at < crm_v2_from()` (0535) |
-| `crm_referrals`, `crm_gifts` | Referrals and gift entries of main customers | Joined `clients_all` without a store filter |
-| `customer.unmask_walkin_request` / `client_by_code` | Add walk-in from a masked main-database result | Code lookup fell back to main (0557) |
+## 2. Before 0566
 
-Already isolated: Client database list (`crm_v2_customer_list`), Client 360,
-timeline and tabs, walk-in register origin (validated in the V2 view), form
-capture (always V2), Kiara (counts only).
-
-## 2. The integration mode
-
-`customer.integration_settings` (one row per tenant) and
-`customer.integration_history`; read by `customer.integration_mode()`.
-
-| Mode | Behaviour | State |
-|---|---|---|
-| `isolated` | CRM V2 reads and writes CRM V2 only. A main-database customer is new in CRM V2. | **Active** (every tenant, 0560) |
-| `linked` | The pre-0560 behaviour above, with today's security (masking, limits, lookup_main). Form autofill tries CRM V2 first, then main. New customers still go to CRM V2. | Off; Super Admin can switch |
-| `unified` | Reserved for after the merge. | Refused by the server |
-
-- **Server-enforced**: every path in §1 checks the mode in the database.
-  The app also skips the main-database note request when isolated.
-- **Only a Super Admin** changes it: `settings_crm_integration_mode_set(mode,
-  reason, expected_version)`. Reason 5–300 characters, optimistic version,
-  history row, `audit_logs` (`crm_integration_mode_changed`).
-- **The mode moves no record.** Switching either way keeps every CRM V2
-  customer, visit, form capture and FMS link (tested both ways).
-- The app reads the mode on demand (no cache), so a switch applies to the
-  next search.
+From 0535 to 0565 CRM V1's own pages (Dashboard, Purchase shifted, Not bought,
+Add referrals, Offer gift data) called functions that always switched to CRM V2,
+so they showed CRM V2's data; only the Client database showed CRM V1's. 0560 had
+closed the opposite path (main-database people in CRM V2) behind a mode.
 
 ## 3. What else 0560 changed
 
@@ -62,12 +66,12 @@ capture (always V2), Kiara (counts only).
 | Returning customers | `crm_walkin_entry` returns `prefill`: the CRM V2 profile (name, gender, birthday, anniversary, community with permission, occupation, address, pincode, city, state, country, preferences, billing phone). The form fills only empty questions: draft first, then registration, then profile. Visit answers are never copied. |
 | Visit time | The visit's time is the registration time unless the form gives one; submission time stays in `completed_at`. |
 | Fresh start | `settings_crm_v2_store('inventory' / 'archive' / 'restore')`, Super Admin, typed confirmation. |
-| Settings | Super Admin card **CRM V2 connection**: mode, history, store dry run, archive / restore, forms not captured with Retry. Super Admins also see "ISOLATED MODE — CRM V2 is operating independently." in CRM V2. |
+| Settings | Super Admin card **CRM V2 data**: store dry run, archive / restore, forms not captured with Retry. |
 
 ## 4. Fresh start (zero CRM V2 data)
 
 1. Take a database backup (Supabase dashboard → Database → Backups).
-2. Settings → CRM V2 connection → **Check the CRM V2 store**: customers,
+2. Settings → CRM V2 data → **Check the CRM V2 store**: customers,
    numbers, visits, follow-ups, consents by store; customers by source; the
    ones moved from the main database in December (0536); waiting visits;
    referrals and gifts with CRM V2 customers; capture results.
@@ -78,32 +82,13 @@ capture (always V2), Kiara (counts only).
    database are untouched.
 4. **Restore the archive** (type `RESTORE CRM V2`) puts the rows back. If a
    number was captured again since, the restore stops and says how many: those
-   are one customer twice and belong to the merge review (§7).
+   are one customer twice.
 
 Background jobs cannot refill CRM V2 from history: the only writers are new
-form submissions, walk-ins, referrals and gifts. The 0536 move runs only by
-hand.
+form submissions, walk-ins, referrals and gifts. The 0536 move
+is closed.
 
-## 5. Relinking (after project manager approval)
-
-1. Settings → CRM V2 connection → reason → **Link to the main database**
-   (Super Admin). Or in SQL as a Super Admin session:
-   `select settings_crm_integration_mode_set('linked', '<reason>', <version>);`
-2. Check: walk-in search with a main-database customer's full number shows them
-   (store "main"); Client 360 shows the main-database note.
-3. Nothing to deploy, no data moves, no repository rollback.
-
-**Back to isolated:** the same card, **Isolate CRM V2**.
-
-**Rollback of 0560 itself** is not needed to relink. If 0560 had to be
-undone, a new migration would restore the pre-0560 bodies (they are the
-linked branches of the 0560 functions) and drop the setting tables; data is
-unaffected either way.
-
-Linked-mode regression tests: `0535`, `0536`, `0556` and `0557` pgTAP tests
-run with their tenant set to linked and pass unchanged.
-
-## 6. Future Google Sheets walk-in import (not run)
+## 5. Future Google Sheets walk-in import (not run)
 
 Use the existing ingest path (`customer.ingest_rows`, `source_row`,
 `first_origin`) with one import batch per sheet:
@@ -121,33 +106,7 @@ Use the existing ingest path (`customer.ingest_rows`, `source_row`,
 - Dry run first (counts, new vs existing, unreadable rows), audit per batch,
   reconciliation report, rollback by batch id.
 
-## 7. Future unified database (not done)
-
-Do not merge with `update ... set book = 'main'`: uniqueness is per
-(tenant, franchise, phone, book), related rows follow the client, and both
-stores may hold the same person. Plan:
-
-1. Backup; freeze writes (maintenance window).
-2. Inventory per store and table (the store report gives CRM V2's).
-3. Dry-run identity reconciliation: exact number matches within a franchise
-   (V2 client ↔ main client), V2-only, main-only, conflicts (one number, two
-   names; one V2 client with numbers of two main clients) → manual review.
-4. Mapping table `v2_client_id → main_client_id` (or "move as new").
-5. For matches, reuse the merge engine (0526: reversible journal) to fold the
-   V2 client into the main one: names, numbers, interactions, products,
-   follow-ups, appointments, consents (latest consent wins, history kept),
-   verification evidence, remarks, referrals, gifts, walk-in queue links.
-6. For V2-only clients, move rows with their store mark (the 0536 journal
-   pattern) and keep their `MKV-` code as an alias of the new code.
-7. Interactions dedupe on `(source, external_ref)`.
-8. Field precedence: verified > newer app capture > older sheet value.
-9. Reconcile counts per table; keep the journal for undo.
-10. Cut over: set the mode to `unified` (to be enabled by that migration),
-    point CRM V2 screens at the main store, keep `MKV-` links redirecting.
-11. Post-checks: no number in two clients per franchise, Client 360 histories
-    complete, dashboards per day equal to the sum of both stores before.
-
-## 8. Limitations and follow-ups
+## 6. Limitations and follow-ups
 
 - Prefill is the stable profile only; the previous referral person and
   original lead source are not prefilled yet (the original source is kept on
@@ -162,7 +121,7 @@ stores may hold the same person. Plan:
   `postgres`), unit and component tests. Not run: hosted database, a browser
   end-to-end test, the Android app.
 
-## 9. Project manager UAT checklist
+## 7. Project manager UAT checklist
 
 Isolation
 - [ ] A customer from the old database: number in CRM V2 walk-in → "new", no name, no note.
@@ -184,7 +143,4 @@ Forms and FMS
 - [ ] Instagram FMS form with a walk-in customer's number → "Existing CRM V2 customer · Open Client 360" → their walk-ins visible; the enquiry joins their history (no new customer).
 - [ ] A new number in an FMS form, then a walk-in → recognised.
 - [ ] Referral phone / employee phone does not create a customer.
-- [ ] Settings → CRM V2 connection lists forms not captured; Retry works.
-
-Switching
-- [ ] Super Admin links, checks the old customer appears in the walk-in search, isolates again; customer counts unchanged.
+- [ ] Settings → CRM V2 data lists forms not captured; Retry works.

@@ -16,6 +16,12 @@ export function titleCase(value: string): string {
 }
 
 export function errorMessage(error: unknown): string {
+  const text = messageOf(error);
+  // The app is ahead of the database until the owner applies the update (CRM V1's functions, migration 0566).
+  return /could not find the function public\.crm_v1_/i.test(text) ? "CRM V1's new pages need the database update 0566. Ask the person who runs JewelOS updates to apply it." : text;
+}
+
+function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
     return error.message;

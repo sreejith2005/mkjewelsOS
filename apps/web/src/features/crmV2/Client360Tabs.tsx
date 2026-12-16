@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarPlus, Check, X } from "lucide-react";
-import { crmV2ClientPath } from "@jewelos/core";
+import { crmCustomerPath } from "@jewelos/core";
 import {
   CRM_V2_TAB_PAGE_SIZE, closeCrmV2FollowUp, loadCrmV2Family, loadCrmV2Tab,
   type CrmV2ContactRow, type CrmV2ContactTab, type CrmV2EnquiryRow, type CrmV2Family, type CrmV2FollowUpRow, type CrmV2TabPage,
@@ -220,7 +220,7 @@ export function FamilyTab({ clientCode, navigate }: { clientCode: string; naviga
   if (!read.data) return <SkeletonRows label="Loading" rows={4} />;
   const family = read.data;
   const link = (code: string | null, name: string | null) => code
-    ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => navigate(crmV2ClientPath(code))} type="button">{name ?? code}</button>
+    ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => navigate(crmCustomerPath(code))} type="button">{name ?? code}</button>
     : <span className="font-semibold text-task-text">{name ?? "—"}</span>;
   const nothing = !family.checks?.length && !family.household && !family.referred_by && !family.referred_by_entries.length && !family.referrals_given.length;
   if (nothing) return <EmptyState title="No family or referrals recorded">Household members and referrals appear here once they are recorded (Add referrals in the CRM navigation).</EmptyState>;

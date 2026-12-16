@@ -23,7 +23,7 @@ begin
     insert into fx values (p.name, v_auth);
   end loop;
 end $$;
--- Linked-mode regression (0560): these assertions describe CRM V2 linked to the main database.
+-- A tenant still marked linked (0560): the two CRMs stay apart all the same (0566).
 insert into customer.integration_settings (tenant_id, mode, version, reason)
 select id, 'linked', 1, 'linked-mode regression test' from public.tenants
 on conflict (tenant_id) do update set mode = 'linked';
@@ -63,19 +63,10 @@ select is(current_setting('customer.book', true), 'main', 'the caller is left in
 select is(jsonb_array_length(public.crm_v2_walkin_lookup('98200') -> 'people'), 0, 'five digits are not looked up yet');
 select is(public.crm_v2_walkin_lookup('9820055611') #>> '{people,0,name}', 'Zzq Asha Mehta', 'a full number finds the CRM V2 customer');
 select is(public.crm_v2_walkin_lookup('982005560') #>> '{people,0,store}', 'v2', 'part of a number: CRM V2 first');
-insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
-select id, tenant_id, 'customers.lookup_main', 'deny' from public.user_profiles where email = 'crm-0556@test.local';
 select is((select count(*)::int from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') p where p ->> 'store' = 'main'), 0,
-          'without main database lookup (switched off for this CRM; 0561 gives it to CRM staff), a name does not search the main database');
-delete from public.user_permission_overrides where permission_key = 'customers.lookup_main'
-   and user_profile_id = (select id from public.user_profiles where email = 'crm-0556@test.local');
-insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
-select id, tenant_id, 'customers.lookup_main', 'grant' from public.user_profiles where email = 'crm-0556@test.local';
-select ok((select count(*) from jsonb_array_elements(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') p where p ->> 'store' = 'main') = 1
-          and jsonb_array_length(public.crm_v2_walkin_lookup('Zzq Main') -> 'people') <= 3,
-          'with it, a name finds the main database too, not twice for a number already in CRM V2, and three at most');
-delete from public.user_permission_overrides where permission_key = 'customers.lookup_main'
-   and user_profile_id = (select id from public.user_profiles where email = 'crm-0556@test.local');
+          'a name does not search the main database');
+select ok((select count(*) from jsonb_array_elements(public.crm_v1_walkin_lookup('Zzq Main') -> 'people') p where p ->> 'store' = 'main') >= 1,
+          'CRM V1 finds that person in its own database (0566)');
 select is(public.crm_v2_walkin_lookup('9820055699') ->> 'phone', '919820055699', 'a full new number comes back to start a walk-in');
 
 select * from finish();

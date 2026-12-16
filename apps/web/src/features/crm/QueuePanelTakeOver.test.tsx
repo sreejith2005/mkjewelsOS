@@ -23,7 +23,7 @@ it("offers Take over for a colleague's waiting visit, then opens the same visit 
   mocks.queue.mockResolvedValue({ total: 1, rows: [entry], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
   mocks.takeOver.mockResolvedValue({ ...entry, assigned_name: "Sanket", can_work: true });
   const navigate = vi.fn();
-  await act(async () => { render(<QueuePanel info={info} navigate={navigate} refresh={0} />); });
+  await act(async () => { render(<QueuePanel visitPath={(id) => `/crm/v2/walk-in/${id}`} info={info} navigate={navigate} refresh={0} />); });
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   expect(screen.getByText(/Waiting since 2026-12-14/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Take over" })); });
@@ -35,7 +35,7 @@ it("says why a take-over failed and does not open the visit", async () => {
   mocks.queue.mockResolvedValue({ total: 1, rows: [entry], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
   mocks.takeOver.mockRejectedValue(new Error("Only a waiting visit can be taken over"));
   const navigate = vi.fn();
-  await act(async () => { render(<QueuePanel info={info} navigate={navigate} refresh={0} />); });
+  await act(async () => { render(<QueuePanel visitPath={(id) => `/crm/v2/walk-in/${id}`} info={info} navigate={navigate} refresh={0} />); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Take over" })); });
   expect(screen.getByText("Only a waiting visit can be taken over")).toBeTruthy();
   expect(navigate).not.toHaveBeenCalled();
@@ -43,7 +43,7 @@ it("says why a take-over failed and does not open the visit", async () => {
 
 it("keeps Continue for your own visit", async () => {
   mocks.queue.mockResolvedValue({ total: 1, rows: [{ ...entry, can_work: true, business_day: "2026-12-15" }], counts: { pending: 1, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
-  await act(async () => { render(<QueuePanel info={info} navigate={vi.fn()} refresh={0} />); });
+  await act(async () => { render(<QueuePanel visitPath={(id) => `/crm/v2/walk-in/${id}`} info={info} navigate={vi.fn()} refresh={0} />); });
   expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
 });

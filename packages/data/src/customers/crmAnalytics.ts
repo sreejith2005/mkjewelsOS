@@ -1,7 +1,8 @@
-// CRM V2 marketing analytics and CRM performance (migration 0565). Read only: permission-checked RPCs, masked numbers.
+// Marketing analytics and CRM performance (migration 0565), of the CRM on screen (0566). Read only: permission-checked RPCs, masked numbers.
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
 import type { CrmFilterList, CrmPerformanceFigure, CrmServerFilters } from "@jewelos/core/crmAnalytics";
+import { crmRpc } from "./crmStore";
 import { CRM_PAGE_SIZE, type CrmPage, type CrmVisitRow } from "./crmWorkspace";
 
 const asJson = (value: unknown): Json => value as Json;
@@ -42,23 +43,23 @@ export type CrmAnalytics = Readonly<{
 export type CrmFilterOption = Readonly<{ value: string; label: string; count: number }>;
 export type CrmFilterOptions = Readonly<Partial<Record<CrmFilterList, readonly CrmFilterOption[]>>>;
 
-/** The database does not have migration 0565 yet. */
+/** The database does not have migrations 0565 and 0566 yet. */
 export class CrmAnalyticsNotReady extends Error {
-  constructor() { super("This report needs the database update 0565. Ask the person who runs JewelOS updates to apply it."); this.name = "CrmAnalyticsNotReady"; }
+  constructor() { super("This report needs the database updates 0565 and 0566. Ask the person who runs JewelOS updates to apply it."); this.name = "CrmAnalyticsNotReady"; }
 }
 function failure(error: { code?: string; message: string }): Error {
   return error.code === "PGRST202" || error.code === "42883" ? new CrmAnalyticsNotReady() : error as Error;
 }
 
 export async function loadCrmAnalytics(filters: CrmServerFilters): Promise<CrmAnalytics> {
-  const { data, error } = await db().rpc("crm_v2_analytics", { p_filters: asJson(filters) });
+  const { data, error } = await db().rpc(crmRpc("crm_v2_analytics"), { p_filters: asJson(filters) });
   if (error) throw failure(error);
   // Shape fixed by migration 0565.
   return data as unknown as CrmAnalytics;
 }
 
 export async function loadCrmAnalyticsOptions(): Promise<CrmFilterOptions> {
-  const { data, error } = await db().rpc("crm_v2_analytics_options", {});
+  const { data, error } = await db().rpc(crmRpc("crm_v2_analytics_options"), {});
   if (error) throw failure(error);
   return data as unknown as CrmFilterOptions;
 }
@@ -67,7 +68,7 @@ export async function loadCrmAnalyticsOptions(): Promise<CrmFilterOptions> {
 export type CrmAnalyticsRow = Readonly<{ dim: CrmDim | "crm" | "reason" | "category" | "product"; key: string }>;
 
 export async function loadCrmAnalyticsDrill(filters: CrmServerFilters, key: string, row: CrmAnalyticsRow | undefined, page: number): Promise<CrmPage<CrmVisitRow>> {
-  const { data, error } = await db().rpc("crm_v2_analytics_drill", { p_filters: asJson(row ? { ...filters, row } : filters), p_key: key, p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  const { data, error } = await db().rpc(crmRpc("crm_v2_analytics_drill"), { p_filters: asJson(row ? { ...filters, row } : filters), p_key: key, p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
   if (error) throw failure(error);
   return data as unknown as CrmPage<CrmVisitRow>;
 }

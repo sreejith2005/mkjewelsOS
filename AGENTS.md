@@ -86,8 +86,9 @@ users, tasks, FMS, forms and the customer master database.
   it is kept in `customer.person_phones`, and unclear cases open checks,
   never merges.
 - **CRM V2 has its own customer store (owner decision 2026-12-11, migration
-  0535).** The main client database (~128k sheet records) is not clean yet, so
-  customers captured in the app go to CRM V2 instead and are merged in later:
+  0535).** Customers captured in CRM V2 and in
+  forms go to CRM V2's own store, apart from the main client database (~128k sheet
+  records):
   the CRM section (walk-in form, referrals, gift entries, future CRM forms) and
   every Forms Library / task / FMS form with a customer phone question. One set
   of `customer` tables, two stores: each customer-owned table is
@@ -99,10 +100,7 @@ users, tasks, FMS, forms and the customer master database.
   `public.<name>__v2`: change a CRM function by replacing its `__v2` body, and
   never attach `customer.*` settings to functions (`ALTER FUNCTION ... SET`):
   hosted Supabase refuses it (the 0535 apply failed on 2026-12-11 for this).
-  CRM V2 screens show only V2 (MKV- codes), with a read-only note when a number
-  is also in the main database (`crm_v2_main_matches`). Dashboard, Not bought
-  and Purchase shifted read V2 from `customer.store_switch` and the main
-  database before it. New migrations alter `customer.<table>_all` (a view
+  CRM V2 screens show only V2 (MKV- codes). New migrations alter `customer.<table>_all` (a view
   cannot be altered or carry row triggers) and recreate the view when adding a
   column. Links from CRM screens go through `crmCustomerPath` /
   `crmInteractionPath` in `@jewelos/core`.
@@ -122,16 +120,16 @@ users, tasks, FMS, forms and the customer master database.
   refusals in `customer.security_events`: for the web app a refusal is a
   normal answer marked `jewelos_refused`, turned back into the error by
   `databaseFetch`, so the log survives the failed request.
-- **CRM V2 is isolated by default (owner brief 2026-12-15, migration 0560,
-  `docs/architecture/crm-v2-isolation.md`).** `customer.integration_mode()`
-  (per tenant: `isolated` default, `linked`, `unified` reserved) is the one
-  switch for every CRM V2 path to the main database: walk-in lookup, the
-  main-database note, form autofill and verification (`crm_form_lookup`,
-  `crm_form_verify_lookup`, `crm_form_verify`), Add walk-in by code,
-  referrals, gifts and the dashboards' switch day (`customer.crm_v2_from`).
-  Only a Super Admin changes it (`settings_crm_integration_mode_set`, with
-  reason and version; history and audit). The mode moves no record. A new
-  CRM V2 read of the main database must check it the same way.
+- **CRM V1 and CRM V2 are two separate CRMs (owner decision 2026-12-16,
+  migration 0566, `docs/architecture/crm-v2-isolation.md`).** CRM V2 reads and
+  writes only its own clients, CRM V1 only the main client database; their data
+  is never linked, copied or merged. CRM V1 has every CRM V2 feature: the body of
+  a CRM function is shared, `crm_<name>` / `crm_v2_<name>` runs it in `v2` and
+  `crm_v1_<name>` in `main`. A body uses the `customer.<table>` views or
+  `customer.current_book()`, never a fixed store, and a new CRM function or screen
+  needs both. In the web app `packages/data/src/customers/crmStore.ts` alone
+  chooses the function and `CRM_STORE_PATHS` the address. Forms, tasks and FMS
+  capture into CRM V2 only.
 - Customer screens live in `apps/web/src/features/customers` and use the
   JewelOS design tokens like every other section.
 - **One hosted project (owner decision 2026-11-27):** use only `jewelos-prod`
