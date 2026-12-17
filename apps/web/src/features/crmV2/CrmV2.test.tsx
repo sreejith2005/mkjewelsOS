@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(), persona: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), clients: vi.fn(),
-  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(),
+  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(), walkins: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -23,7 +23,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
-  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
+  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill, loadCrmWalkinList: mocks.walkins,
   loadCrmPurchaseShifted: mocks.shifted, loadCrmAvailability: mocks.availability,
 }));
 vi.mock("@/features/customers/api", async (importOriginal) => ({
@@ -106,6 +106,7 @@ const workspaceInfo = { today: "2026-12-10", home_branch_id: null, not_bought_fr
 
 beforeEach(() => {
   resetCrmWorkspaceCache();
+  mocks.walkins.mockResolvedValue({ total: 0, rows: [], counts: { all: 0, bought: 0, not_bought: 0, new: 0, repeat: 0, follow_up: 0 }, period: { from: "2026-12-01", to: "2026-12-31" } });
   mocks.queue.mockResolvedValue({ total: 0, rows: [], counts: { unassigned: 0 }, can_manage: false });
   mocks.list.mockResolvedValue({ total: 1, rows: [listRow] });
   mocks.listFilters.mockResolvedValue({ total: 1, segments: { buyer: 1 }, franchises: [], franchise_view: [], cities: [], communities: [], first_sources: [], import: [] });
@@ -300,6 +301,28 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     expect(mocks.queue).toHaveBeenCalledWith(expect.objectContaining({ scope: "all", status: "completed" }), 0);
     fireEvent.click(card(/^Waiting/));
     expect((within(panel).getByLabelText("Status") as HTMLSelectElement).value).toBe("pending");
+  });
+
+  it("lists every walk-in of the period with search, status counts, a table and phone cards (0577)", async () => {
+    mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
+    mocks.queue.mockResolvedValue({ total: 0, rows: [], counts: { pending: 0, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
+    const row = { interaction_code: "MKI-000077", client_code: "MKV-100021", client_name: "Asha", phone: "919820012345", occurred_at: "2026-12-10T05:00:00Z",
+      branch: "Bandra", crm: "Riya", salesperson: "Neha", status: "Bought", bought: true, not_bought: false, is_new: false, follow_up: true };
+    mocks.walkins.mockResolvedValue({ total: 1, rows: [row], counts: { all: 7, bought: 3, not_bought: 4, new: 5, repeat: 2, follow_up: 1 }, period: { from: "2026-12-01", to: "2026-12-31" } });
+    render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
+    const list = await screen.findByRole("region", { name: "All walk-ins" });
+    const chips = within(list).getByRole("group", { name: "Walk-in status" });
+    await waitFor(() => expect(within(chips).getByRole("button", { name: /^Repeat Clients/ }).textContent).toBe("Repeat Clients2"));
+    const table = within(list).getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Walk-in ID", "Client Name", "Mobile", "Branch", "Salesperson", "Status", "Date & Time", "Actions"]);
+    expect(within(table).getByText("MKI-000077")).toBeTruthy();
+    expect(within(table).getByText("Follow-up")).toBeTruthy();
+    fireEvent.click(within(chips).getByRole("button", { name: /^Not Bought/ }));
+    await waitFor(() => expect(mocks.walkins).toHaveBeenLastCalledWith(expect.objectContaining({ status: "not_bought", period: "this_month" }), 0));
+    fireEvent.change(within(list).getByLabelText("Search walk-ins"), { target: { value: "  9820 " } });
+    await waitFor(() => expect(mocks.walkins).toHaveBeenLastCalledWith(expect.objectContaining({ status: "not_bought", search: "9820" }), 0));
+    fireEvent.click(within(list).getAllByRole("button", { name: /Asha/ }).at(-1)!);
+    expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
   });
 
   it("shows the list when only the counts fail", async () => {

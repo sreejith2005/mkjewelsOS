@@ -11,6 +11,7 @@ vi.mock("@/features/crm/api", () => ({
   CRM_PAGE_SIZE: 50,
   loadCrmNotBought: vi.fn().mockResolvedValue({ from: "2026-12-07", total: 0, rows: [], counts: { open_clients: 0, open: 0, converted: 0, all: 0 } }),
   loadCrmWorkspace: mocks.workspace, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill,
+  loadCrmWalkinList: vi.fn().mockResolvedValue({ total: 0, rows: [], counts: { all: 0, bought: 0, not_bought: 0, new: 0, repeat: 0, follow_up: 0 }, period: { from: "2026-12-01", to: "2026-12-31" } }),
   registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue,
   requestKey: (() => { let n = 0; return () => `key-${++n}`; })(),
 }));
