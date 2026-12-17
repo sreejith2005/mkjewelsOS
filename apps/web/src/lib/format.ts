@@ -20,10 +20,17 @@ export function titleCase(value: string): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/** The migration that adds a CRM function the app may call before the database has it. */
+const CRM_FUNCTION_MIGRATIONS: Readonly<Record<string, string>> = { walkin_list: "0577" };
+
 export function errorMessage(error: unknown): string {
   const text = messageOf(error);
-  // The app is ahead of the database until the owner applies the update (CRM V1's functions, migrations 0566 and 0567).
-  return /could not find the function public\.crm_v1_/i.test(text) ? "This part of CRM V1 needs the latest database update (0567). Ask the person who runs JewelOS updates to apply it." : text;
+  // The app is ahead of the database until the owner applies the update (CRM functions, from migration 0566 on).
+  const missing = /could not find the function public\.crm_(v1_|v2_)?(\w+)/i.exec(text);
+  if (!missing) return text;
+  const migration = CRM_FUNCTION_MIGRATIONS[missing[2]!.toLowerCase()];
+  if (!migration && !missing[1]) return text;
+  return `This part of the CRM needs the database update ${migration ?? "0567"}. Ask the person who runs JewelOS updates to apply it.`;
 }
 
 function messageOf(error: unknown): string {
