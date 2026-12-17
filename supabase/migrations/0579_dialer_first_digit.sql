@@ -1,4 +1,4 @@
--- 0573: the New Walk-in dialer finds clients from the first digit (owner brief 2026-12-15, sent again 2026-12-16).
+-- 0579: the New Walk-in dialer finds clients from the first digit (owner brief 2026-12-15, sent again 2026-12-16).
 --
 -- The shared customer search answers part of a number only from five digits, and the 91 in front counts as two, so
 -- the dialer could show matches only from the third digit typed. No other read answers fewer.
@@ -14,13 +14,13 @@ begin
   -- A Windows checkout may have CRLF line ends.
   p_old := replace(p_old, E'\r', ''); p_new := replace(p_new, E'\r', '');
   n := (length(v_def) - length(replace(v_def, p_old, ''))) / length(p_old);
-  if n <> 1 then raise exception '0573: % has changed (found % times: %)', p_fn, n, left(p_old, 60); end if;
+  if n <> 1 then raise exception '0579: % has changed (found % times: %)', p_fn, n, left(p_old, 60); end if;
   execute replace(v_def, p_old, p_new);
 end $$;
 
 select pg_temp.swap('customer.search_client_ids(text,text[],boolean)', $a$  if v_q = '' then return null; end if;
 $a$, $b$  if v_q = '' then return null; end if;
-  -- 0573: the start of a mobile, as the New Walk-in dialer asks it.
+  -- 0579: the start of a mobile, as the New Walk-in dialer asks it.
   if v_q ~ '^\+91[0-9]{1,9}$' then
     select coalesce(array_agg(distinct p.client_id), '{}') into v_ids from customer.client_phones p
      where p.tenant_id = v_tenant and p.phone like substr(v_q, 2) || '%';

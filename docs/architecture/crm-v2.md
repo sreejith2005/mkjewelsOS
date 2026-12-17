@@ -205,7 +205,7 @@ main menu, not a page of CRM's bar.
   without export rights), so a fully loaded answer is narrowed in the browser and answers are kept while the
   dialer is open. In CRM V1 (0566) the same dialer asks `customer_list` and `crm_v1_walkin_lookup` over the main
   client database: 40 to 120 ms with 130,000 clients, so no index for number prefixes is needed. Since
-  migration 0573 the list answers `+91` and one to nine digits as the start of a number, so matches show from the
+  migration 0579 the list answers `+91` and one to nine digits as the start of a number, so matches show from the
   1st digit (a single digit that fits 60,000 clients takes about 0.2 s), and says which number matched. The search box and the dialer share `useWalkinRegister`.
 - **Dashboard (2026-12-15, web only).** `/crm/v2/dashboard` (`CrmV2Dashboard`): the retired CRM's dashboard over CRM
   V2, from the same `crm_dashboard` / `crm_dashboard_drill` as `/crm`. `crmDashboardParts` holds the filters, the read

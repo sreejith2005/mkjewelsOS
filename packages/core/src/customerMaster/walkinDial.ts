@@ -8,9 +8,9 @@ import { customerTypeLabel } from "./tags";
  * the question, put the answer in order, and say when the next digit needs no new question.
  */
 export const DIAL_LENGTH = 10;
-/** The client list answers "+91" and the digits typed from the first one (migration 0573; before it, from the third). */
+/** The client list answers "+91" and the digits typed from the first one (migration 0579; before it, from the third). */
 export const DIAL_MIN_DIGITS = 1;
-/** Fewer digits than this and no answer says nothing about who exists: a database without 0573 does not read them. */
+/** Fewer digits than this and no answer says nothing about who exists: a database without 0579 does not read them. */
 export const DIAL_SURE_DIGITS = 3;
 export const DIAL_PAGE_SIZE = 50;
 

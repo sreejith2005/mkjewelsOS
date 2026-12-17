@@ -56,7 +56,7 @@ describe("New walk-in dialer", () => {
     expect(mocks.dial).toHaveBeenCalledWith("8", 0, expect.any(AbortSignal));
   });
 
-  it("does not say nobody has it after one or two digits: a database without 0573 does not read them", async () => {
+  it("does not say nobody has it after one or two digits: a database without 0579 does not read them", async () => {
     open();
     tap("70");
     expect(await screen.findByText("Keep typing the number.")).toBeTruthy();

@@ -1,4 +1,4 @@
--- 0573: the New Walk-in dialer finds clients from the first digit, in each CRM its own (synthetic only).
+-- 0579: the New Walk-in dialer finds clients from the first digit, in each CRM its own (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -9,17 +9,17 @@ create function pg_temp.fx(p text) returns uuid language sql as $$ select id fro
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record; a uuid;
 begin
-  insert into tenants(name, slug) values ('0573 test', 'crm-0573') returning id into t;
+  insert into tenants(name, slug) values ('0579 test', 'crm-0579') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK573') returning id into m;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 573', 'S0573', m) returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'CRM', 'D0573') returning id into d;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 573', 'S0579', m) returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'CRM', 'D0579') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', m);
   for p in select * from (values ('crm', 'staff', d), ('plain', 'housekeeping', d)) as x(name, role, dept) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0573@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0579@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, p.dept, '0573 ' || p.name, 'E0573-' || p.name, p.name || '-0573@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, p.dept, '0579 ' || p.name, 'E0579-' || p.name, p.name || '-0579@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth), (p.name || '_profile', v_id);
   end loop;
   perform set_config('customer.current_franchise', m::text, true), set_config('customer.book', 'main', true);
