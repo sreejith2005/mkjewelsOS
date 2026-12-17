@@ -1,0 +1,43 @@
+-- Synthetic people, stores and the master plan for the Marketing tests (0573-0576). Included with \ir inside a transaction.
+create temp table fixture (name text primary key, profile_id uuid not null default gen_random_uuid(), auth_id uuid not null default gen_random_uuid());
+insert into fixture (name) values ('Super'), ('Cmo'), ('Mis'), ('Planner'), ('Doer'), ('Finance'), ('StoreBandra'), ('StoreAndheri'), ('NoAccess'), ('Inactive'), ('Outsider');
+create temp table kept (k text primary key, v text);
+do $$
+declare company uuid; outsider uuid; bandra uuid; andheri uuid; ahmedabad uuid; other uuid; dept uuid; other_dept uuid;
+begin
+  insert into tenants (name, slug) values ('Marketing test', 'marketing-test') returning id into company;
+  insert into tenants (name, slug) values ('Marketing outside', 'marketing-outside') returning id into outsider;
+  insert into branches (tenant_id, name, code, city) values (company, 'Bandra', 'MTB', 'Mumbai') returning id into bandra;
+  insert into branches (tenant_id, name, code, city) values (company, 'Andheri', 'MTA', 'Mumbai') returning id into andheri;
+  insert into branches (tenant_id, name, code, city) values (company, 'Ahmedabad', 'MTH', 'Ahmedabad') returning id into ahmedabad;
+  insert into branches (tenant_id, name, code) values (outsider, 'Other', 'MTO') returning id into other;
+  insert into departments (tenant_id, name, code) values (company, 'Marketing', 'MTM') returning id into dept;
+  insert into departments (tenant_id, name, code) values (outsider, 'Marketing', 'MTM') returning id into other_dept;
+  insert into kept values ('company', company), ('outsider', outsider), ('bandra', bandra), ('andheri', andheri), ('ahmedabad', ahmedabad), ('other', other);
+  insert into auth.users (id, aud, role, email) select auth_id, 'authenticated', 'authenticated', auth_id::text || '@example.invalid' from fixture;
+  insert into user_profiles (id, auth_user_id, tenant_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
+  select profile_id, auth_id, case when name = 'Outsider' then outsider else company end, case name when 'Outsider' then other when 'StoreAndheri' then andheri else bandra end, case when name = 'Outsider' then other_dept else dept end, name, 'MT-' || name, auth_id::text || '@example.invalid',
+    (case when name in ('Super', 'Outsider') then 'super_admin' when name in ('Cmo', 'Mis', 'Inactive') then 'admin' when name like 'Store%' then 'manager' else 'staff' end)::user_role, case when name = 'Inactive' then 'resigned' else 'active' end::working_status, 'active', true from fixture;
+  insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
+  select f.profile_id, company, x.key, 'grant' from fixture f join (values ('Planner', 'marketing.view'), ('Planner', 'marketing.manage'), ('Planner', 'marketing.view_all'), ('Doer', 'marketing.view'), ('Finance', 'marketing.view'), ('Finance', 'marketing.view_all'), ('Finance', 'marketing.finance')) x(name, key) on x.name = f.name;
+  perform marketing.seed_defaults(company); perform marketing.seed_defaults(outsider);
+end $$;
+create function pg_temp.pid(p text) returns uuid language sql stable as $$ select profile_id from fixture where name = p $$;
+create function pg_temp.login(p text) returns text language sql as $$ select set_config('request.jwt.claim.sub', auth_id::text, true) from fixture where name = p $$;
+create function pg_temp.keep(p_k text, p_v text) returns text language sql as $$ insert into kept values (p_k, p_v) on conflict (k) do update set v = excluded.v returning v $$;
+create function pg_temp.g(p_k text) returns uuid language sql stable as $$ select v::uuid from kept where k = p_k $$;
+create function pg_temp.mk(p_k text, p_entity text, p_data jsonb) returns uuid language sql as $$ select pg_temp.keep(p_k, public.marketing_save(p_entity, null, null, p_data) ->> 'id')::uuid $$;
+create function pg_temp.d(n integer) returns date language sql stable as $$ select (now() at time zone 'Asia/Kolkata')::date + n $$;
+-- Read as the database owner, whoever is signed in: for ids and versions the tests need.
+create function pg_temp.look(p_sql text) returns text language plpgsql security definer set search_path = public, extensions, pg_temp as $$ declare v text; begin execute p_sql into v; return v; end $$;
+create function pg_temp.ver(p_table text, p_id uuid) returns integer language sql as $$ select pg_temp.look(format('select version from marketing.%I where id = %L', p_table, p_id))::integer $$;
+create function pg_temp.act(p_k text, p_action text, p_data jsonb default '{}') returns jsonb language sql as $$ select public.marketing_activity_action(pg_temp.g(p_k), pg_temp.ver('activities', pg_temp.g(p_k)), p_action, p_data) $$;
+create function pg_temp.camp(p_k text, p_action text, p_data jsonb default '{}') returns jsonb language sql as $$ select public.marketing_campaign_action(pg_temp.g(p_k), pg_temp.ver('campaigns', pg_temp.g(p_k)), p_action, p_data) $$;
+create function pg_temp.rep(p_k text, p_action text, p_data jsonb default '{}') returns jsonb language sql as $$ select public.marketing_report_action(pg_temp.g(p_k), pg_temp.ver('reports', pg_temp.g(p_k)), p_action, p_data) $$;
+create function pg_temp.repsave(p_k text, p_data jsonb) returns jsonb language sql as $$ select public.marketing_report_save(pg_temp.g(p_k), pg_temp.ver('reports', pg_temp.g(p_k)), p_data) $$;
+create function pg_temp.lookup_id(p_kind text, p_code text) returns uuid language sql as $$ select pg_temp.look(format('select id from marketing.lookups where tenant_id = %L and kind = %L and code = %L', pg_temp.g('company'), p_kind, p_code))::uuid $$;
+create function pg_temp.stream(p_code text) returns uuid language sql as $$ select pg_temp.look(format('select id from marketing.workstreams where tenant_id = %L and code = %L', pg_temp.g('company'), p_code))::uuid $$;
+create function pg_temp.agency(p_name text) returns uuid language sql as $$ select pg_temp.look(format('select id from marketing.agencies where tenant_id = %L and name = %L', pg_temp.g('company'), p_name))::uuid $$;
+create function pg_temp.kpi(p_key text) returns uuid language sql as $$ select pg_temp.look(format('select id from marketing.kpis where tenant_id = %L and key = %L', pg_temp.g('company'), p_key))::uuid $$;
+grant all on fixture, kept to authenticated, anon;
+do $$ declare f record; begin for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = pg_my_temp_schema() loop execute 'grant execute on function ' || f.s || ' to authenticated, anon'; end loop; end $$;

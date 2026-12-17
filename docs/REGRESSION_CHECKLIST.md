@@ -599,3 +599,16 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   notice naming the next owner. "My FMS work" goes back to the FMS tab, and
   switching tabs afterwards drops `?view=fms`. A save that still needs approval
   or other doers stays on the page.
+
+## Marketing (migrations 0573-0576)
+- A person without **Marketing** sees no menu item, and `/marketing` and its functions refuse them.
+- A store manager sees only work at their store; a director only their franchise or store and campaigns for no
+  particular store; nobody without amounts permission sees a rupee figure, on screen or in Excel.
+- Campaign: sending an incomplete plan lists everything missing; approval fixes the budget and dates; a change
+  needs a reason and an approver.
+- Activity: only **Mark as completed** > report > **Verify the work** > **MIS verify** completes it. Pressing
+  **Send for verification** with something missing keeps the draft, and the next try is not "changed by someone else".
+- An activity closed short shows what was delivered (for example 96.7%), not 100%.
+- Invoices cannot be overpaid, also by two people at once. Excel matches the screen.
+- On a phone: the tree, forms, report sheet and tables fit without sideways scrolling.
+- FMS upload and task import/template still read and write Excel files (the build leaves out unused parts of ExcelJS).

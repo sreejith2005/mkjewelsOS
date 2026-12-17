@@ -197,3 +197,8 @@ shell. iPhone needs the site added to the Home Screen (iOS 16.4+).
 
 FMS stage reminders through the same occurrence ledger, forms, leave, customers. Each behind its own policy
 switch.
+
+Marketing (migrations 0573-0576) has its own switch, outside these policies: `marketing.notify()` writes a
+`marketing_alert` event and the person's notification directly, once per reason. Assignment, approval and
+verification alerts are sent at once. Reminders and escalations run only with the job `marketing-reminders` and
+**Marketing Settings > Send reminders and escalations** set to Yes. See `docs/architecture/marketing.md`.
