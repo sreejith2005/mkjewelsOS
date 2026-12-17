@@ -1,12 +1,10 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { Ban, Database, Gauge, Gift, ShoppingBag, UserPlus, Users, type LucideIcon } from "lucide-react";
-import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, hasPermission, type CrmStore, type CrmStorePaths, type CrmWorkspaceRoute, type PermissionKey } from "@jewelos/core";
+import { CRM_MENU_PAGES, CRM_STORE_PATHS, crmCustomerPath, crmMenuPageOf, crmStoreOfClient, hasPermission, type CrmStore, type CrmWorkspaceRoute } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { useCrmWorkspace } from "@/features/crm/CrmShared";
-import { CrmV2Frame } from "./CrmV2Frame";
 import { CrmV2Walkin } from "./CrmV2Walkin";
 import { NewWalkin, type NewWalkinStart } from "./NewWalkin";
 import { Client360 } from "./Client360";
@@ -21,27 +19,6 @@ const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm
 const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
 const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
 
-type Page = "dashboard" | "walkin" | "purchase_shifted" | "not_bought" | "referrals" | "gifts" | "clients";
-
-const PAGES: readonly Readonly<{ id: Page; label: string; path: keyof CrmStorePaths; Icon: LucideIcon; permission?: PermissionKey }>[] = [
-  { id: "dashboard", label: "Dashboard", path: "dashboard", Icon: Gauge },
-  { id: "walkin", label: "Walk-in", path: "walkin", Icon: Users },
-  { id: "purchase_shifted", label: "Purchase Shifted", path: "purchaseShifted", Icon: ShoppingBag },
-  { id: "not_bought", label: "Not Bought", path: "notBought", Icon: Ban },
-  { id: "referrals", label: "Add Referrals", path: "referrals", Icon: UserPlus, permission: "crm.referrals" },
-  { id: "gifts", label: "Offer Gift Data", path: "gifts", Icon: Gift, permission: "crm.gift_entries" },
-  { id: "clients", label: "Client Database", path: "database", Icon: Database },
-];
-
-function pageOf(route: CrmWorkspaceRoute): Page {
-  if (route.section === "database") return "clients";
-  switch (route.view) {
-    case "home": case "availability": case "form_setup": case "visit": return "walkin";
-    case "client": return "clients";
-    default: return route.view;
-  }
-}
-
 /**
  * One CRM: its dashboard, walk-ins, lists and clients (owner 2026-12-10 and 2026-12-14 for CRM V2). Since
  * 2026-12-16 (migration 0566) CRM V1 has the same pages over the main client database, and the two never read each
@@ -51,9 +28,9 @@ function pageOf(route: CrmWorkspaceRoute): Page {
 export function CrmV2Workspace({ route, path, search, navigate, store }: { route: CrmWorkspaceRoute; path: string; search: string; navigate: (to: string) => void; store: CrmStore }) {
   const access = useOptionalAuth()?.access;
   const paths = CRM_STORE_PATHS[store];
-  const pages = PAGES.filter((item) => !item.permission || (access ? hasPermission(access, item.permission) : false)).map((item) => ({ ...item, href: paths[item.path] }));
-  const current = pageOf(route);
-  const allowed = pages.some((item) => item.id === current);
+  // The CRM's pages are in the main menu (owner 2026-12-17); a page the person may not open says so.
+  const current = crmMenuPageOf(route);
+  const allowed = CRM_MENU_PAGES.some((item) => item.id === current && (!item.permission || (access ? hasPermission(access, item.permission) : false)));
   const { info } = useCrmWorkspace();
   const canRegister = !!access && hasPermission(access, "crm.walkin") && !!info?.register_branches.length;
   // The New Walk-in dialog. An address with something typed (?q=, from a Client 360 or Purchase shifted) opens it on
@@ -68,7 +45,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
     switch (route.view) {
       // A customer of the other CRM is nobody here.
       case "client": return crmStoreOfClient(route.clientCode) !== store ? <EmptyState title="Customer not found">No {store === "v1" ? "CRM V1" : "CRM V2"} customer has the ID {route.clientCode}.</EmptyState> : <Client360 clientCode={route.clientCode} key={route.clientCode} navigate={navigate} />;
-      case "dashboard": return <CrmV2Dashboard navigate={navigate} />;
+      case "dashboard": return <CrmV2Dashboard navigate={navigate} walkin={info ? { canRegister, onNew } : null} />;
       case "clients": return <CustomerMasterList onOpenClient={(code) => navigate(crmCustomerPath(code))} store="v2" />;
       case "visit": return <CrmWalkinVisit backPath={paths.walkin} key={route.queueId} navigate={navigate} queueId={route.queueId} />;
       case "purchase_shifted": return <CrmPurchaseShiftedView branchId={route.branchId} navigate={navigate} storePath={shiftedPath} />;
@@ -79,11 +56,11 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
     }
   };
   return (
-    <CrmV2Frame current={current} items={pages} navigate={navigate} store={store} walkin={info ? { canRegister, onNew } : null}>
+    <div className="min-w-0">
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {allowed ? page() : <EmptyState title="You cannot open this page">Ask an admin if you need it.</EmptyState>}
       </Suspense>
       {adding && info ? <NewWalkin canRegister={canRegister} info={info} key={search} navigate={navigate} onClose={() => setAdding(null)} search={view === "home" ? search : ""} start={adding} /> : null}
-    </CrmV2Frame>
+    </div>
   );
 }

@@ -41,9 +41,13 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
   }, []);
 
   const entries = useMemo<readonly Entry[]>(() => {
-    const sectionEntries = groupNavigation(sections).flatMap((group) => group.items
-      .filter((item) => matchesNavigationQuery(query, item.label, item.description))
-      .map((item) => ({ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: navItemSelected(item, currentPage), run: () => navigate(item.path) })));
+    const sectionEntries = groupNavigation(sections).flatMap((group) => group.items.flatMap((item) => [
+      ...(matchesNavigationQuery(query, item.label, item.description)
+        ? [{ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: navItemSelected(item, currentPage) && !item.children?.some((child) => child.selected), run: () => navigate(item.path) }] : []),
+      // The pages inside an entry (a CRM's Walk-in, Dashboard, ...) are found by their own name or the entry's.
+      ...(item.children ?? []).filter((child) => matchesNavigationQuery(query, `${item.label} ${child.label}`, undefined))
+        .map((child) => ({ key: `section-${item.navKey ?? item.id}-${child.key}`, group: group.label, label: `${item.label}: ${child.label}`, description: undefined, Icon: child.Icon, current: child.selected, run: () => navigate(child.path) })),
+    ]));
     const actionEntries = actions
       .filter((action) => matchesNavigationQuery(query, action.label, action.description))
       .map((action) => ({ key: `action-${action.id}`, group: "Actions", label: action.label, description: action.description, Icon: action.Icon, current: false, run: action.run }));

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -51,17 +51,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it("gives CRM V1 the same pages as CRM V2, at its own addresses, without needing CRM V2 (0566)", async () => {
   const { rerender } = render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-  const nav = await screen.findByRole("navigation", { name: "CRM V1" });
-  expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["Dashboard", "/crm"], ["Walk-in", "/crm/walkins"], ["Purchase Shifted", "/crm/purchase-shifted"], ["Not Bought", "/crm/not-bought"], ["Client Database", "/crm/master"],
-  ]);
-  expect(within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
+  expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+  // The pages are in the main menu since 2026-12-17; New Walk-in is in the Dashboard's heading.
+  expect(screen.queryByRole("navigation", { name: "CRM V1" })).toBeNull();
+  expect(await screen.findByRole("button", { name: /New Walk-in|Find a client/ })).toBeTruthy();
   // The page names its CRM and does not explain it (owner 2026-12-16).
   expect(document.body.textContent).not.toMatch(/Main client database|comes here/);
-  fireEvent.click(within(nav).getByRole("link", { name: "Not Bought" }));
-  expect(navigate).toHaveBeenCalledWith("/crm/not-bought");
   rerender(<CrmWorkspacePage navigate={navigate} path="/crm/not-bought" search="" />);
-  expect(within(nav).getByRole("link", { name: "Not Bought" }).getAttribute("aria-current")).toBe("page");
   await screen.findByRole("heading", { name: /Not bought/i });
 });
 

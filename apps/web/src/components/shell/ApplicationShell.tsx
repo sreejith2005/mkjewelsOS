@@ -31,7 +31,12 @@ export type ShellNavItem = Readonly<{
   navKey?: string;
   description?: string | undefined;
   selected?: boolean;
+  /** Pages inside this entry, shown as an expandable group in the menu (the CRMs, owner 2026-12-17). */
+  children?: readonly ShellNavChild[];
 }>;
+
+/** A page inside a menu entry. */
+export type ShellNavChild = Readonly<{ key: string; label: string; path: string; Icon: ComponentType<{ className?: string }>; selected: boolean }>;
 
 /** Whether a menu entry is the one being shown. */
 export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolean {

@@ -21,9 +21,14 @@ import {
   UserPlus,
   Users,
   Wrench,
+  Ban,
+  Database,
+  Gauge,
+  Gift,
+  ShoppingBag,
 } from "lucide-react";
 import {
-  ALL_MENU_ITEMS, CRM_STORE_PATHS, CRM_V2_PATH, crmStoreOfPath, DEFAULT_SECTION_CONTROLS, validateSectionControls,
+  ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -127,6 +132,11 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
   dropdown_master: ListFilter,
   settings: Settings,
   ask_kiara: Sparkles,
+};
+
+/** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
+const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
+  walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
 };
 
 // Workspace, analytics and data-management pages use the whole content area and
@@ -321,16 +331,25 @@ function AppShell() {
   // CRM V2 is its own menu entry (owner 2026-12-14) inside the CRM section: same section switch and page,
   // shown to people with CRM V2. The database checks CRM V2 on every read and write; this only shows the entry.
   const crmV2InMenu = effectiveAccess !== null && hasPermission(effectiveAccess, "crm.version_two");
-  const isPhone = useIsMobile();
   const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
+  // Each CRM is a group of its pages in the menu (owner 2026-12-17): Walk-in, Dashboard, Purchase Shifted, Not Bought,
+  // Add Referrals, Client Database, Offer Gift Data. The CRM opens on Walk-in. The pages check access again.
+  const crmPages = useCallback((store: CrmStore) => CRM_MENU_PAGES
+    .filter((page) => !page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission)))
+    .map((page) => ({
+      key: page.id, label: page.label, path: CRM_STORE_PATHS[store][page.path], Icon: CRM_PAGE_ICONS[page.id],
+      selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
+    })), [effectiveAccess, path]);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
-    if (item.id !== "crm" || !crmV2InMenu) return [entry];
+    if (item.id !== "crm") return [entry];
+    const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
+    if (!crmV2InMenu) return [v1];
     return [
-      { ...entry, selected: !onCrmV2 },
-      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2 },
+      v1,
+      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
@@ -405,10 +424,8 @@ function AppShell() {
                 : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
-  // Create Task on Tasks, and on a phone the round + of a CRM's Walk-in page, take the corner; Kiara moves up. Three
-  // buttons would cover that page's filters, so voice tasks wait there for the next page (owner design 2026-12-15).
-  const walkinAdd = isPhone && currentPage === "crm" && path === CRM_STORE_PATHS[crmStoreOfPath(path)].walkin && effectiveAccess !== null && hasPermission(effectiveAccess, "crm.walkin");
-  const pageHasFloatingAction = currentPage === "checklist_tasks" || walkinAdd;
+  // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
+  const pageHasFloatingAction = currentPage === "checklist_tasks";
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell
@@ -437,7 +454,7 @@ function AppShell() {
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
-    {canUseGlobalVoice && !walkinAdd ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
+    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>

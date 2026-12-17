@@ -138,10 +138,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("CRM V2 access", () => {
-  it("is its own section with its own bar, only for people with CRM V2", async () => {
+  it("is its own section, only for people with CRM V2, with its pages in the main menu (2026-12-17)", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Walk-in", "Purchase Shifted", "Not Bought", "Client Database"]);
+    expect(screen.queryByRole("navigation", { name: "CRM V2" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "CRM sections" })).toBeNull();
     expect(await screen.findByRole("heading", { name: "Walk-in" })).toBeTruthy();
     cleanup();
@@ -151,9 +150,10 @@ describe("CRM V2 access", () => {
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
-  it("is no longer a page of CRM's own bar", async () => {
+  it("has no sidebar of its own in CRM V1 either", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm" search="" />);
-    expect(within(await screen.findByRole("navigation", { name: "CRM V1" })).queryByRole("link", { name: "CRM V2" })).toBeNull();
+    await waitFor(() => expect(mocks.workspace).toHaveBeenCalled());
+    expect(screen.queryByRole("navigation", { name: "CRM V1" })).toBeNull();
   });
 });
 
@@ -240,10 +240,10 @@ describe("CRM V2 walk-in (migration 0556)", () => {
     const { rerender, unmount } = render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     fireEvent.click((await screen.findAllByRole("button", { name: "New Walk-in" }))[0]!);
     expect(within(screen.getByRole("dialog", { name: "Create New Walk-in" })).getByLabelText("Mobile number")).toBeTruthy();
-    // Opening another page closes it; the sidebar offers it there too.
+    // Opening another page closes it; New Walk-in is on the Walk-in and Dashboard headings only (owner 2026-12-17).
     rerender(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getAllByRole("button", { name: "New Walk-in" })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: "New Walk-in" })).toHaveLength(0);
     unmount();
     mocks.access.permissions = { "crm.view": true, "crm.version_two": true };
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
@@ -273,8 +273,6 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
     mocks.queue.mockResolvedValue({ total: 1, rows: [queued], counts: { unassigned: 0 }, can_manage: false });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
-    const bar = await screen.findByRole("navigation", { name: "CRM V2" });
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Dashboard", "Walk-in", "Purchase Shifted", "Not Bought", "Add Referrals", "Offer Gift Data", "Client Database"]);
     const views = await screen.findByLabelText("Walk-in views");
     expect(views.textContent).toContain("Walk-ins");
     expect(views.textContent).toContain("CRM on Duty");
@@ -336,7 +334,6 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/purchase-shifted" search="" />);
     fireEvent.click(await screen.findByRole("button", { name: /Bandra · 2/ }));
     expect(navigate).toHaveBeenCalledWith(`/crm/v2/purchase-shifted/${BANDRA}`);
-    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Purchase Shifted" }).getAttribute("aria-current")).toBe("page");
   });
 });
 
@@ -363,7 +360,6 @@ describe("CRM V2 dashboard (the old CRM's, 2026-12-15)", () => {
     expect(screen.getByText("Did not buy")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Asha Mehta" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
-    expect(within(screen.getByRole("navigation", { name: "CRM V2" })).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("opens the visits behind a total with the filters on screen", async () => {

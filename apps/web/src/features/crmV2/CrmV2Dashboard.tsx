@@ -1,3 +1,4 @@
+import { NewWalkinButton } from "./CrmV2Frame";
 import { Suspense, useState } from "react";
 import {
   AlertTriangle, Hammer, PackageCheck, PackageOpen, RefreshCw, RotateCcw, ShoppingBag, Sparkles, TrendingUp, Users, UserX, Wrench, type LucideIcon,
@@ -58,7 +59,7 @@ const BREAKDOWN_LIST: Readonly<Record<Breakdown, CrmFilterList>> = { branches: "
  * One set of filters for all of them, kept when the tab changes; only the open tab's read runs. It counts CRM V2
  * visits only while CRM V2 is isolated (customer.crm_visits, migration 0560).
  */
-export function CrmV2Dashboard({ navigate }: { navigate: (to: string) => void }) {
+export function CrmV2Dashboard({ navigate, walkin = null }: { navigate: (to: string) => void; walkin?: Readonly<{ canRegister: boolean; onNew: () => void }> | null }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [drill, setDrill] = useState<Drill | null>(null);
   const filters = useCrmV2Filters();
@@ -83,7 +84,10 @@ export function CrmV2Dashboard({ navigate }: { navigate: (to: string) => void })
           <h1 className="text-xl font-semibold text-task-text">Dashboard</h1>
           <p className="text-sm text-task-text-muted">{period ? periodText({ period }) : "Walk-ins, purchases, marketing and CRM performance"}</p>
         </div>
-        <Button className="min-h-10 rounded-xl" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button aria-label="Refresh" className="min-h-10 rounded-xl" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} /><span className="hidden sm:inline">Refresh</span></Button>
+          {walkin ? <NewWalkinButton canRegister={walkin.canRegister} onClick={walkin.onNew} /> : null}
+        </div>
       </header>
       <Segmented className="flex w-full" label="Dashboard views" onChange={setTab} options={TABS} value={tab} />
       <FilterCard filters={filters} many={!!choices.data} options={options} />

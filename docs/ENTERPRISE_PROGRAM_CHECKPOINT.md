@@ -23,16 +23,18 @@ Studio, conversational data assistant. One compact file, updated after each phas
 ## Phases
 - [x] 1 Audit (this file).
 - [~] 2 UI foundation: brand palette in tokens (light theme) done. Next: navy sidebar, density, type scale (browser check needed).
-- [ ] 3 CRM V1 navigation, Walk-in landing, New Walk-in placement: waiting on owner decisions below.
+- [x] 3a CRM menu: CRM V1 / CRM V2 are expandable groups in the main menu (`CRM_MENU_PAGES`, core `crmMenu.ts`;
+  drawer `NavigationDrawer.tsx`), Walk-in first, Offer Gift Data last; CRM sidebar and phone + removed; New Walk-in
+  in the Walk-in and Dashboard headings. Next: 3b walk-in list filters/table, dashboard filter chips.
 - [ ] 4 Reporting views (customers, walk-ins, follow-ups, FMS tasks) for the query studio.
 - [ ] 5 Smart Query Studio: approved parameterized queries first; free SQL only with a read-only role and parser.
 - [ ] 6 Data assistant (deterministic match first, AI only for new requests).
-- [ ] 7 Loyalty: blocked on billing data.
+- [ ] 7 Loyalty: skipped by owner 2026-12-17 until a billing source exists.
 - [ ] 8-10 Engagement, campaigns, segments, reports.
 
-## Open owner decisions
-- Billing source for purchase amounts (import or integration).
-- CRM V1 menu: own sidebar (#279) or expandable in the main menu; keep or drop "Offer Gift Data".
+## Owner decisions (2026-12-17)
+- Loyalty skipped for now (no billing data). CRM V1 expandable in the main menu; Offer Gift Data kept, last.
+- Any order; complete everything.
 
 ## Migrations
 - None yet for this program.

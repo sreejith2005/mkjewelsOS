@@ -1,15 +1,12 @@
 import { useEffect } from "react";
-import { Plus } from "lucide-react";
 import { CRM_STORE_PATHS, crmStoreVisitPath, hasPermission, type CrmStore } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
-import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/features/customers/crmUi";
 import { formatDate } from "@/features/customers/format";
 import { ReadState, useCrmWorkspace } from "@/features/crm/CrmShared";
 import { AvailabilityPanel, FormSetupPanel, QueuePanel } from "@/features/crm/CrmWalkinView";
 import { prefetchWalkinForm } from "@/features/crm/walkinFormCache";
-import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
 import { NewWalkinButton } from "./CrmV2Frame";
 
 /** "Tue, 15 Dec 2026". */
@@ -30,7 +27,6 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
   const mayRegister = !!auth?.access && hasPermission(auth.access, "crm.walkin");
   const workspace = useCrmWorkspace();
   const info = workspace.info;
-  const away = useFloatingAutoHide();
   // The walk-in form is read as this page opens, so Open and Continue show it at once.
   const boundTemplate = info?.walkin_form.published_template_id ?? null;
   useEffect(() => { prefetchWalkinForm(boundTemplate); }, [boundTemplate]);
@@ -44,9 +40,14 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
   const today = info ? longDay(info.today) : null;
   return (
     <div className="md:rounded-[1.375rem] md:border md:border-task-border md:bg-task-bg md:p-5 md:shadow-card">
-      {/* Phones have no CRM title above, so the page names itself. */}
-      <h1 className="page-title md:sr-only">Walk-in</h1>
-      {today ? <p className="mb-3 mt-0.5 text-sm text-task-text-muted md:hidden">{today}</p> : null}
+      <header className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="page-title">Walk-in</h1>
+          {today ? <p className="mt-0.5 text-sm text-task-text-muted">{today}</p> : null}
+        </div>
+        {/* New Walk-in is on this heading and the Dashboard's only (owner 2026-12-17). */}
+        {info ? <NewWalkinButton canRegister={canRegister} onClick={onNew} /> : null}
+      </header>
       <div aria-label="Walk-in views" className="scroll-x no-scrollbar flex gap-2 md:border-b md:border-task-border md:pb-4" role="group">
         {tabs.map((item) => (
           <button aria-pressed={shown === item.value} className={cn(
@@ -68,11 +69,6 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
             ) : null}
         </ReadState>
       </div>
-      {canRegister && shown === "walkins" ? (
-        <div className={cn("fixed right-3 z-20 md:hidden", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0], away && FLOATING_HIDDEN_CLASSES)}>
-          <Button aria-label="New Walk-in" className="size-14 rounded-full p-0 shadow-lift ring-4 ring-task-bg/60" onClick={onNew} title="New Walk-in" type="button"><Plus aria-hidden className="size-7" /></Button>
-        </div>
-      ) : null}
     </div>
   );
 }
