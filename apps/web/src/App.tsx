@@ -15,6 +15,7 @@ import {
   ListChecks,
   ListFilter,
   Loader2,
+  Megaphone,
   Settings,
   Sparkles,
   UserPlus,
@@ -57,6 +58,7 @@ import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
+const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -100,10 +102,12 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   ask_kiara: [AskKiaraPage.preload],
   crm: [CrmWorkspacePage.preload],
   sales_recording: [StoreIntelligencePage.preload],
+  marketing: [MarketingPage.preload],
 };
 
 const PAGE_ICONS: Record<PageId, typeof Home> = {
   sales_recording: ClipboardList,
+  marketing: Megaphone,
   home: Home,
   dashboard: LayoutDashboard,
   crm: Users,
@@ -143,6 +147,7 @@ const FULL_WIDTH_PAGES = new Set<PageId>([
   "availability",
   "dropdown_master",
   "ask_kiara",
+  "marketing",
 ]);
 
 function LoginPage() {
@@ -355,8 +360,8 @@ function AppShell() {
     }
   };
   // Every /crm/* path belongs to the CRM section (web only; the shared path map is unchanged).
-  // Every /sales-recording/* path belongs to Store Intelligence (screens inside the section).
-  const requestedPage = path === "/crm" || path.startsWith("/crm/") ? "crm" : path.startsWith("/sales-recording/") ? "sales_recording" : getPageForPath(path) ?? "home";
+  // Every /sales-recording/* path belongs to Store Intelligence and every /marketing/* path to Marketing.
+  const requestedPage = path === "/crm" || path.startsWith("/crm/") ? "crm" : path.startsWith("/sales-recording/") ? "sales_recording" : path.startsWith("/marketing/") ? "marketing" : getPageForPath(path) ?? "home";
   // Permission management sits under Settings but depends only on the
   // protected permission, so a Super Admin can never be locked out of it.
   const showPermissionManagement = path === "/settings/permissions" && hasPermission(effectiveAccess, "permissions.manage");
@@ -386,6 +391,7 @@ function AppShell() {
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
+    : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "settings" ? <><SettingsPage /><div className="pb-8 pt-4"><DailyChecklistManager /></div></>
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />

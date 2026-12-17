@@ -42,6 +42,14 @@
       "types": "./src/customerMaster/walkinDial.ts",
       "import": "./src/customerMaster/walkinDial.ts"
     },
+    "./marketing": {
+      "types": "./src/marketing/index.ts",
+      "import": "./src/marketing/index.ts"
+    },
+    "./marketing/rpc": {
+      "types": "./src/marketing/rpc.ts",
+      "import": "./src/marketing/rpc.ts"
+    },
     "./crmForms": {
       "types": "./src/crmForms.ts",
       "import": "./src/crmForms.ts"

@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { slimExceljsPlugin } from "./build/slimExceljs.ts";
 
 const webSource = fileURLToPath(new URL("./src", import.meta.url));
 
@@ -27,7 +28,7 @@ export default defineConfig({
   build: { manifest: true },
   // ExcelJS without its shims for browsers too old to run this app (20 KB gzip less). Tests keep its Node build.
   resolve: { alias: process.env.VITEST ? [] : [{ find: /^exceljs$/, replacement: "exceljs/dist/exceljs.bare.min.js" }] },
-  plugins: [sourceRootAlias(), react()],
+  plugins: [sourceRootAlias(), slimExceljsPlugin(), react()],
   test: {
     env: {
       VITE_SUPABASE_URL: "http://127.0.0.1:54321",

@@ -1,0 +1,47 @@
+import type { Json } from "../database.types";
+
+/** Public signatures of the Marketing functions (migrations 0574-0576), kept apart from the generated types like the customer ones. */
+export type MarketingFunctions = {
+  marketing_action_task: { Args: { p_id: string | null }; Returns: string };
+  marketing_activities: { Args: { p_filters?: Json; p_sort?: string; p_desc?: boolean; p_limit?: number; p_offset?: number }; Returns: Json };
+  marketing_activity: { Args: { p_id: string | null }; Returns: Json };
+  marketing_activity_action: { Args: { p_id: string | null; p_version: number | null; p_action: string; p_data?: Json }; Returns: Json };
+  marketing_archive: { Args: { p_entity: string; p_id: string | null; p_version: number | null; p_reason: string | null; p_restore?: boolean }; Returns: Json };
+  marketing_bootstrap: { Args: Record<PropertyKey, never>; Returns: Json };
+  marketing_bulk_activities: { Args: { p_ids: string[]; p_action: string; p_data?: Json }; Returns: Json };
+  marketing_calendar: { Args: { p_from: string; p_to: string; p_filters?: Json }; Returns: Json };
+  marketing_campaign: { Args: { p_id: string | null }; Returns: Json };
+  marketing_campaign_action: { Args: { p_id: string | null; p_version: number | null; p_action: string; p_data?: Json }; Returns: Json };
+  marketing_campaigns: { Args: { p_filters?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
+  marketing_dashboard: { Args: { p_filters?: Json }; Returns: Json };
+  marketing_decide: { Args: { p_id: string | null; p_decision: string; p_note?: string | null }; Returns: Json };
+  marketing_duplicate_activity: { Args: { p_id: string | null; p_branch_ids?: string[] }; Returns: number };
+  marketing_duplicate_campaign: { Args: { p_id: string | null; p_data?: Json }; Returns: Json };
+  marketing_evidence_add: { Args: { p_data: Json }; Returns: string };
+  marketing_evidence_path: { Args: { p_id: string | null }; Returns: string };
+  marketing_evidence_remove: { Args: { p_id: string | null }; Returns: undefined };
+  marketing_evidence_review: { Args: { p_ids: string[]; p_decision: string; p_reason?: string | null }; Returns: number };
+  marketing_export: { Args: { p_key: string; p_filters?: Json }; Returns: Json };
+  marketing_final_report: { Args: { p_campaign: string; p_version?: number | null }; Returns: Json };
+  marketing_history: { Args: { p_id: string | null }; Returns: Json };
+  marketing_import_activities: { Args: { p_campaign: string; p_parent: string | null; p_rows: Json; p_commit?: boolean }; Returns: Json };
+  marketing_list: { Args: { p_entity: string; p_filters?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
+  marketing_meeting_next: { Args: { p_id: string | null }; Returns: string };
+  marketing_plan_convert: { Args: { p_id: string | null; p_version: number | null }; Returns: Json };
+  marketing_proposal_action: { Args: { p_id: string | null; p_version: number | null; p_action: string; p_note?: string | null }; Returns: Json };
+  marketing_report: { Args: { p_id: string | null }; Returns: Json };
+  marketing_report_action: { Args: { p_id: string | null; p_version: number | null; p_action: string; p_data?: Json }; Returns: Json };
+  marketing_report_open: { Args: { p_activity: string; p_kind: string; p_checkpoint?: string | null }; Returns: string };
+  marketing_report_rows: { Args: { p_key: string; p_filters?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
+  marketing_report_save: { Args: { p_id: string | null; p_version: number | null; p_data: Json }; Returns: Json };
+  marketing_request_approval: { Args: { p_category: string; p_entity: string; p_id: string | null; p_payload?: Json; p_reason?: string | null }; Returns: string };
+  marketing_save: { Args: { p_entity: string; p_id: string | null; p_version: number | null; p_data: Json }; Returns: Json };
+  marketing_save_allocations: { Args: { p_expense: string; p_rows: Json }; Returns: number };
+  marketing_save_brand_access: { Args: { p_profile: string; p_brand_ids: string[] }; Returns: undefined };
+  marketing_save_settings: { Args: { p_version: number | null; p_data: Json }; Returns: Json };
+  marketing_scorecard: { Args: { p_agency: string; p_month: string }; Returns: Json };
+  marketing_scorecard_save: { Args: { p_agency: string; p_month: string; p_ratings: Json; p_assessment: string | null; p_remarks: string | null; p_approve?: boolean }; Returns: Json };
+  marketing_set_dependencies: { Args: { p_activity: string; p_depends_on: string[] }; Returns: number };
+  marketing_setup: { Args: Record<PropertyKey, never>; Returns: boolean };
+  marketing_template_publish: { Args: { p_id: string | null; p_version: number | null }; Returns: number };
+};

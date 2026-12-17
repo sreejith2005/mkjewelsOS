@@ -217,6 +217,21 @@ who build workflows, the designs.
 - [ ] Administrators: **Settings → Report diagnostics** has Notification delivery health (the CRM synchronization exceptions export was removed 2026-11-20).
 - Kiara: no new read tool. The new reports are not offered to Kiara's `run_report` (pinned to the earlier work reports) until they have allowed and denied eval cases.
 
+## Marketing (menu: Marketing; path /marketing; added 2026-12-17, migrations 0573-0576)
+**What it is:** campaigns, the work and agencies behind them, proof that it was done, cost and results. Pages: **Marketing Overview**, **Annual Marketing Plan**, **Campaigns**, **Activity Tracker**, **Marketing Calendar**, **Agencies**, **Influencers**, **Approvals**, **Completion Reports**, **Budget & Payments**, **Escalations**, **Performance Reports**, **Meetings & MOM**, **Marketing Settings**.
+- [ ] Year plan: **Plan a campaign**, **Send for approval**, **Create campaign**.
+- [ ] Campaign: **New campaign**, **Add main activity**, Plan > **Add target**, **Send for approval** (says everything that is missing), **Schedule** / **Go live**, **Complete execution**, **Ask to close**. Templates > **Use**.
+- [ ] Detailed work: **Add under**, **Import from Excel**, **Add deliverable**, **Approve** or **Send for approval**; later **Request a scope change**.
+- [ ] Agency: **Assign agency**, **Add proposal**, **Start review**, **Request revision**, **Send for approval**, **Create activities**. Agencies have no login.
+- [ ] Doing the work: **Start**, **Update quantities**, **Mark as blocked**, **Waiting for agency**, **Waiting for approval**.
+- [ ] Finishing: **Mark as completed** opens the completion report; **Save draft**, **Send for verification**; owner **Verify the work** > **Confirm quantities**; MIS **Accept** / **Reject** the proof and **MIS verify**; **Request corrections**.
+- [ ] Results: **Submit performance report** after 7, 15 and 30 days.
+- [ ] Approvals: **Waiting for me**, **Approve**, **Request correction**, **Reject**.
+- [ ] Money: **New expense**, **Add invoice**, **Record payment**, **Split**, **Credit note**.
+- [ ] Meetings: **New meeting**, **Edit meeting and minutes**, **Add action**, **Create task**.
+- [ ] Settings: **Send reminders and escalations** (off until set to Yes), workstreams, activity types, lists, KPIs, report questions, approvers, brand access.
+- Kiara: no read tool for Marketing data. Kiara explains the section; figures stay on the Marketing pages. A tool can come later with its allowed and denied eval cases.
+
 ## CRM (Customers)
 **What it is:** the customer master database: every client and lead from the store sheets, with their details, contact timeline, follow-ups and appointments.
 - [ ] CRM walk-ins on one page (2026-12-07, web only, no migration): Client walk-in tabs are **Walk-ins**, **CRM on duty**, **Form setup**; **Walk-ins** shows the register form and the **Walk-in queue** together. No token numbers: entries show client name, mobile, MKC code (known client) or **New**, store, time and CRM; **Open** / **Continue** (draft saved). Visit form: draft line **Draft restored** / **Saving...** / **Draft saved**, **N% complete**, **Last saved ...**, saved while typing and when leaving the page. Known client: card **About this client** (latest contacts, last purchase, ticket size, contacts, next follow-up, salesperson, store, has looked at; code opens the profile in a new tab). Kiara tools: none needed. Ask: "do I lose the walk-in form if I leave the page?", "where do I see what the client asked last time?"

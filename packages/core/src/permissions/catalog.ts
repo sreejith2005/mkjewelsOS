@@ -32,6 +32,7 @@ export const PERMISSION_CATEGORIES = [
   "Settings",
   "Administration",
   "Assistant",
+  "Marketing",
 ] as const;
 export type PermissionCategory = (typeof PERMISSION_CATEGORIES)[number];
 
@@ -154,6 +155,15 @@ export const PERMISSION_CATALOG = [
   { key: "customers.merge", kind: "action", category: "CRM", label: "Merge customers", description: "On a customer's page, merge another customer into this one after comparing the two side by side, choosing which values stay, and undo a merge.", defaultRoles: ["super_admin", "admin"], pageId: null },
   { key: "customers.edit_relationships", kind: "action", category: "CRM", label: "Edit family and referrals", description: "On a customer's page, add a customer to the family, take a member out, confirm a member, set or clear who referred the customer, and undo these. Sheets read again do not change these decisions.", defaultRoles: ["super_admin", "admin"], pageId: null },
   { key: "customers.view_full_phone", kind: "action", category: "CRM", label: "See full customer numbers", description: "See customers' mobile numbers in full everywhere in CRM. CRM staff and salespeople have it by default; switch it off or on for anyone in Permission Management. Without it, numbers show only their last 4 digits (••••••1234).", defaultRoles: ["super_admin", "admin", "manager", "crm", "staff"], pageId: null },
+  modulePermission("marketing.view", "marketing", "Marketing", "Open Marketing", "Own marketing activities and, for store managers, the activities at their store. Everyone who is given marketing work needs this."),
+  { key: "marketing.view_all", kind: "action", category: "Marketing", label: "See all marketing", description: "Every campaign, activity, agency and report in the person's stores and brands, with budgets and expenses.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.manage", kind: "action", category: "Marketing", label: "Plan campaigns", description: "Create and change plans, campaigns, activities, agencies, influencers and proposals, and send them for approval. A campaign's owner can do this in their own campaign.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.approve", kind: "action", category: "Marketing", label: "Approve marketing", description: "Decide plans, budgets, proposals, scope changes, scorecards and campaign closure where no approver is named. Nobody approves their own request.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.verify", kind: "action", category: "Marketing", label: "Verify marketing reports", description: "MIS work: accept or reject evidence, verify completion and performance reports, confirm results, and reopen reports with a reason.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.finance", kind: "action", category: "Marketing", label: "Record marketing money", description: "Record expenses, invoices, payments, yearly budgets and who carries a shared expense. Shows amounts.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.meetings", kind: "action", category: "Marketing", label: "Manage marketing meetings", description: "Schedule marketing review meetings, write minutes and turn action points into tasks.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.export", kind: "action", category: "Marketing", label: "Export marketing reports", description: "Download marketing reports as Excel. Every download is recorded.", defaultRoles: ["super_admin", "admin"], pageId: null },
+  { key: "marketing.settings", kind: "action", category: "Marketing", label: "Change Marketing settings", description: "Workstreams, activity types, KPIs, report templates, approvers, reminders and brand access.", defaultRoles: ["super_admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];
