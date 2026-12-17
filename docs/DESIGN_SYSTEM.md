@@ -17,22 +17,22 @@ dark text colour.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `gold` | `#D4AF37` | `#D6B673` | Brand gold: primary actions, active navigation, highlights |
-| `gold-secondary` | `#B8860B` | `#E6CC98` | Gold text and icons on neutral surfaces |
+| `gold` | `#C9A227` | `#D6B673` | Brand gold: primary actions, active navigation, highlights |
+| `gold-secondary` | `#B88913` | `#E6CC98` | Gold text and icons on neutral surfaces |
 | `on-gold` | `#17130F` | `#1E180E` | Text and icons on gold |
-| `obsidian` | `#F8FAFC` | `#171615` | Page background |
+| `obsidian` | `#F5F7FA` | `#171615` | Page background |
 | `charcoal` | `#FFFFFF` | `#252321` | Raised surfaces: sidebar, top bar, menus |
 | `task-bg` | `#FFFFFF` | `#292725` | Cards and dialogs |
 | `task-muted` | `#F8FAFC` | `#1E1D1C` | Insets, tracks, quiet fills |
 | `task-border` | `#E2E8F0` | `#3E3B37` | Hairlines and card borders |
-| `task-text` / `white` | `#1E293B` | `#ECE9E4` / `#F0EDE8` | Body text |
+| `task-text` / `white` | `#202B3D` | `#ECE9E4` / `#F0EDE8` | Body text |
 | `task-text-muted` / `soft-grey` | `#64748B` | `#A8A299` / `#A09A92` | Secondary text |
-| `champagne` | `#1E293B` | `#DCD5C8` | Navigation text |
+| `champagne` | `#202B3D` | `#DCD5C8` | Navigation text |
 | `task-accent` | `#F59E0B` | `#D6B673` | Counts and task emphasis |
 | `task-accent-soft` | `#FFFBEB` | `#463B26` | Soft accent fill |
-| `success` | `#22C55E` | `#81C796` | Done, on time, positive change |
+| `success` | `#16A34A` | `#81C796` | Done, on time, positive change |
 | `warning` / `task-warning` | `#F59E0B` | `#E8BC68` | High priority, attention |
-| `danger` / `task-overdue` | `#F43F5E` | `#EF837D` / `#EF807A` | Overdue, errors, negative change |
+| `danger` / `task-overdue` | `#EF4444` | `#EF837D` / `#EF807A` | Overdue, errors, negative change |
 | `shadow` | `#0F172A` | `#000000` | Elevation ink (used at low opacity) |
 
 Brand utilities: `bg-gold-sheen` (metallic gold sweep for primary buttons and the active nav
