@@ -118,6 +118,8 @@ select lives_ok($$ select pg_temp.keep('ev', marketing_evidence_add(jsonb_build_
 select is(pg_temp.look(format($$ select file_name || ' ' || mime_type || ' ' || size_bytes from marketing.evidence where id = %L $$, pg_temp.g('ev'))), '.._.._etc__b_.jpg image/jpeg 1000', 'with a safe name and the file''s own type and size');
 select is((select count(*)::int from storage.objects where bucket_id = 'marketing-evidence'), 1, 'The owner can open it');
 select throws_ok($$ select marketing_evidence_review(array[pg_temp.g('ev')], 'accepted') $$, '42501', null, 'but not accept it');
+-- The Storage API sets this; without it Supabase refuses every direct delete and the policy would not be tested.
+select set_config('storage.allow_delete_query', 'true', true);
 delete from storage.objects where bucket_id = 'marketing-evidence';
 select is((select count(*)::int from storage.objects where bucket_id = 'marketing-evidence'), 1, 'or remove it from storage once registered');
 select pg_temp.login('StoreAndheri');
