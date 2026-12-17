@@ -217,19 +217,15 @@ who build workflows, the designs.
 - [ ] Administrators: **Settings → Report diagnostics** has Notification delivery health (the CRM synchronization exceptions export was removed 2026-11-20).
 - Kiara: no new read tool. The new reports are not offered to Kiara's `run_report` (pinned to the earlier work reports) until they have allowed and denied eval cases.
 
-## Marketing (menu: Marketing; path /marketing; added 2026-12-17, migrations 0573-0576)
-**What it is:** campaigns, the work and agencies behind them, proof that it was done, cost and results. Pages: **Marketing Overview**, **Annual Marketing Plan**, **Campaigns**, **Activity Tracker**, **Marketing Calendar**, **Agencies**, **Influencers**, **Approvals**, **Completion Reports**, **Budget & Payments**, **Escalations**, **Performance Reports**, **Meetings & MOM**, **Marketing Settings**.
-- [ ] Year plan: **Plan a campaign**, **Send for approval**, **Create campaign**.
-- [ ] Campaign: **New campaign**, **Add main activity**, Plan > **Add target**, **Send for approval** (says everything that is missing), **Schedule** / **Go live**, **Complete execution**, **Ask to close**. Templates > **Use**.
-- [ ] Detailed work: **Add under**, **Import from Excel**, **Add deliverable**, **Approve** or **Send for approval**; later **Request a scope change**.
-- [ ] Agency: **Assign agency**, **Add proposal**, **Start review**, **Request revision**, **Send for approval**, **Create activities**. Agencies have no login.
-- [ ] Doing the work: **Start**, **Update quantities**, **Mark as blocked**, **Waiting for agency**, **Waiting for approval**.
-- [ ] Finishing: **Mark as completed** opens the completion report; **Save draft**, **Send for verification**; owner **Verify the work** > **Confirm quantities**; MIS **Accept** / **Reject** the proof and **MIS verify**; **Request corrections**.
-- [ ] Results: **Submit performance report** after 7, 15 and 30 days.
-- [ ] Approvals: **Waiting for me**, **Approve**, **Request correction**, **Reject**.
-- [ ] Money: **New expense**, **Add invoice**, **Record payment**, **Split**, **Credit note**.
-- [ ] Meetings: **New meeting**, **Edit meeting and minutes**, **Add action**, **Create task**.
-- [ ] Settings: **Send reminders and escalations** (off until set to Yes), workstreams, activity types, lists, KPIs, report questions, approvers, brand access.
+## Marketing (menu: Marketing; path /marketing; added 2026-12-17, made simple by migration 0578)
+**What it is:** campaigns with their online and offline activities, the agency behind each, what it promised and did, and what came out of it. Pages, listed under **Marketing** in the main menu: **Overview**, **Campaigns**, **To Do**, **Calendar**, **Agencies**, **Results**, **Spend** (people who see amounts), **Settings** (people with Marketing settings).
+- [ ] Campaign: **New campaign**, **Next: choose activities**, **Create campaign**; **Copy the plan of a past campaign?**; **Change**, **Cancel campaign**, **Delete campaign**.
+- [ ] Plan tab: **Add activity**, **Change activity**, and on an activity **Add influencer** / **Add location** / **Add store** (the word follows the kind); several names, one on each line.
+- [ ] One line of work: **All received**, **Save**, **Add photo or file**, **Add link**, **Mark as done**, **Open again**, **Change details**, **Report a problem**, **Will not happen**, **Add result**.
+- [ ] Tasks tab: tick, **Add task**, **Show ... finished**. Report tab: **Print or save as PDF**, **Excel**, **Add result**.
+- [ ] To Do: **All work** / **My work**; Late, Today, Next 7 days, Later. Agencies: **New agency**. Spend: **Add spend**, **Mark as paid**.
+- [ ] Settings: **Remind everyone once a day about work that is late or due** (off until ticked), the kinds of activity and their ready tasks.
+- [ ] Left the app: annual plan, influencer profiles, approvals, completion and performance reports, escalations, meetings, invoices, KPIs. Their data is kept.
 - Kiara: no read tool for Marketing data. Kiara explains the section; figures stay on the Marketing pages. A tool can come later with its allowed and denied eval cases.
 
 ## CRM (Customers)

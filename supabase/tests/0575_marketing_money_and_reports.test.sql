@@ -155,10 +155,10 @@ select throws_ok($$ select marketing_save_settings(1, '{"scorecard_weights":{"de
 select lives_ok($$ select marketing_save_settings(1, jsonb_build_object('reminders_enabled', true, 'mis_profile_id', pg_temp.pid('Mis'), 'cmo_profile_id', pg_temp.pid('Cmo'))) $$, 'Switch reminders on');
 select throws_ok($$ select marketing_save_settings(2, jsonb_build_object('mis_profile_id', pg_temp.pid('NoAccess'))) $$, '22023', null, 'Nobody without Marketing is escalated to');
 reset role;
-select pg_temp.keep('run', marketing.run_reminders()::text);
-select ok((select (v::jsonb ->> 'alerts')::int from kept where k = 'run') > 3, 'The job sends alerts');
-select is((select (v::jsonb ->> 'escalations')::int from kept where k = 'run'), 2, 'and escalates the late activity to MIS and the CMO');
-select is((marketing.run_reminders() ->> 'alerts')::int, 0, 'Running it again sends nothing twice');
+-- Since 0578 the job sends one short message a day to each person; that test has the details.
+select pg_temp.keep('run', marketing.run_reminders((pg_temp.d(0) || ' 10:00')::timestamp at time zone 'Asia/Kolkata')::text);
+select ok((select (v::jsonb ->> 'alerts')::int from kept where k = 'run') > 0, 'The job sends alerts');
+select is((marketing.run_reminders((pg_temp.d(0) || ' 11:00')::timestamp at time zone 'Asia/Kolkata') ->> 'alerts')::int, 0, 'Running it again sends nothing twice');
 select is((select count(*)::int from notifications n join fixture f on f.profile_id = n.user_profile_id where n.source_module = 'marketing' and f.name in ('NoAccess', 'Inactive', 'Outsider')), 0, 'Nobody without access is told anything');
 select is((select count(*)::int from notifications where source_module = 'marketing' and (link_url is null or link_url not like '/marketing/%')), 0, 'Every alert links to its record');
 select is(pg_temp.look($$ select string_agg(key, ',' order by key) from marketing.kpis where tenant_id = pg_temp.g('company') and aggregation = 'sum' and target_direction = 'lower' $$), 'calls_not_connected,calls_pending,messages_failed,not_interested,opt_outs,platform_spend', 'Failures and costs count as better when lower');

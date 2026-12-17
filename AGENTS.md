@@ -31,7 +31,7 @@ maintained documents:
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
-| `docs/architecture/marketing.md` | Marketing: access, tables, rules, KPI and overview formulas, setup, release and undo steps, limits |
+| `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |

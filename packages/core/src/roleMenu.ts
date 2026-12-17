@@ -108,7 +108,7 @@ const APP_DESCRIPTIONS: Partial<Readonly<Record<PageId, string>>> = {
   settings: "Manage account preferences and authorized organization defaults.",
   ask_kiara: "Ask about your work, using JewelOS, and company SOPs.",
   sales_recording: "Record customer conversations, see summaries and coaching, and (managers) review the team.",
-  marketing: "Plan campaigns, follow agencies and activities, and see what was delivered, spent and achieved.",
+  marketing: "Campaigns, what each agency promised and did, and what came out of it.",
 };
 
 const COMMON_WORK_PAGES: readonly PageId[] = [

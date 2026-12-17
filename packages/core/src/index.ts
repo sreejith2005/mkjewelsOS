@@ -175,6 +175,7 @@ export {
 export * from "./phone";
 export * from "./security/refusal";
 export * from "./customerMaster";
+export * from "./marketing/menu";
 export * from "./navigationGroups";
 export * from "./homeDelegation";
 export * from "./taskPenalty";

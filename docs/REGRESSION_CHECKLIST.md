@@ -600,15 +600,15 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   switching tabs afterwards drops `?view=fms`. A save that still needs approval
   or other doers stays on the page.
 
-## Marketing (migrations 0573-0576)
+## Marketing (migrations 0573-0576, 0578)
 - A person without **Marketing** sees no menu item, and `/marketing` and its functions refuse them.
-- A store manager sees only work at their store; a director only their franchise or store and campaigns for no
-  particular store; nobody without amounts permission sees a rupee figure, on screen or in Excel.
-- Campaign: sending an incomplete plan lists everything missing; approval fixes the budget and dates; a change
-  needs a reason and an approver.
-- Activity: only **Mark as completed** > report > **Verify the work** > **MIS verify** completes it. Pressing
-  **Send for verification** with something missing keeps the draft, and the next try is not "changed by someone else".
-- An activity closed short shows what was delivered (for example 96.7%), not 100%.
-- Invoices cannot be overpaid, also by two people at once. Excel matches the screen.
-- On a phone: the tree, forms, report sheet and tables fit without sideways scrolling.
+- The pages are under **Marketing** in the main menu, on a computer and a phone; **Spend** and **Settings** only with
+  their permission. Links of earlier alerts still open the right campaign.
+- A store manager sees only the lines of their store, can add a photo and mark them done, and cannot change the promise
+  or the date; nobody without amounts sees a rupee figure, on screen, in print or in Excel.
+- New campaign: chosen activities arrive with their tasks; none is late on the first day. Copying a campaign moves the
+  dates and starts with nothing done.
+- A line with less received than promised is done only with a reason, and shows **Done, less than promised**. Done
+  needs a photo, link or note. After a refusal the numbers typed are still there.
+- Report, print and Excel agree with the Plan tab. On a phone nothing scrolls sideways.
 - FMS upload and task import/template still read and write Excel files (the build leaves out unused parts of ExcelJS).
