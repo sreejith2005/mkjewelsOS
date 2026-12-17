@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeFunctionErrorMessage } from "./format";
+import { edgeFunctionErrorMessage, errorMessage } from "./format";
 
 describe("edgeFunctionErrorMessage", () => {
   it("uses the safe error returned by an Edge Function", async () => {
@@ -45,5 +45,18 @@ describe("edgeFunctionErrorMessage", () => {
     await expect(edgeFunctionErrorMessage(error)).resolves.toBe(
       "Your session has expired. Please sign in again.",
     );
+  });
+});
+
+describe("errorMessage for a CRM function the database does not have yet", () => {
+  const missing = (name: string) => new Error(`Could not find the function public.${name}(p_filters, p_limit, p_offset) in the schema cache`);
+  it("names the update that adds it", () => {
+    expect(errorMessage(missing("crm_v1_walkin_list"))).toBe("This part of the CRM needs the database update 0577. Ask the person who runs JewelOS updates to apply it.");
+    expect(errorMessage(missing("crm_walkin_list"))).toContain("0577");
+  });
+  it("keeps 0567 for the other CRM V1 functions and leaves other errors as they are", () => {
+    expect(errorMessage(missing("crm_v1_dashboard"))).toContain("0567");
+    expect(errorMessage(missing("crm_dashboard"))).toBe(missing("crm_dashboard").message);
+    expect(errorMessage(new Error("Down"))).toBe("Down");
   });
 });
