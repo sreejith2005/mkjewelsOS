@@ -115,6 +115,17 @@ begin
 end $seed$;
 do $$ declare t record; begin for t in select id from public.tenants loop perform marketing.seed_kinds(t.id); end loop; end $$;
 
+-- Work that names no store belongs to the stores of its campaign. Until now a director of one franchise also saw such work in
+-- the other franchise's campaigns, because only the store of the work itself was compared.
+create or replace function marketing.sees(s marketing.scope, p_tenant uuid, p_campaign uuid, p_brand uuid, p_branch uuid, p_owner uuid, p_accountable uuid) returns boolean language sql stable as $$
+  select p_tenant = (s).tenant_id and (
+    p_owner = (s).profile_id or p_accountable = (s).profile_id or p_campaign = any ((s).own_campaign_ids)
+    or (((s).sees_all or p_branch = any ((s).own_branch_ids))
+        and ((s).brand_ids is null or p_brand is null or p_brand = any ((s).brand_ids))
+        and ((s).branch_ids is null or p_branch = any ((s).branch_ids)
+          or (p_branch is null and (p_campaign is null or exists (select 1 from marketing.campaigns c where c.id = p_campaign and (cardinality(c.branch_ids) = 0 or c.branch_ids && (s).branch_ids)))))))
+$$;
+
 -- 3. What every screen reads -----------------------------------------------------------------------------------------------
 -- An item is work with nothing below it. A main activity without items is a heading that still waits for its plan.
 create view marketing.v_items as
@@ -136,7 +147,8 @@ from marketing.activities m join marketing.campaigns c on c.id = m.campaign_id a
 where m.parent_id is null and m.archived_at is null and m.child_count = 0 and m.execution_status not in ('completed', 'cancelled') and not exists (select 1 from marketing.deliverables d where d.activity_id = m.id and d.archived_at is null);
 revoke all on marketing.v_items, marketing.v_waiting from public, anon, authenticated, service_role;
 
-create function marketing.simple_sees(s marketing.scope, i marketing.v_items) returns boolean language sql stable security definer set search_path = '' as $$
+-- Plain on purpose, like marketing.sees: the planner then works it into the query instead of calling it for each row.
+create function marketing.simple_sees(s marketing.scope, i marketing.v_items) returns boolean language sql stable as $$
   select marketing.sees(s, i.tenant_id, i.campaign_id, i.brand_id, i.branch_id, i.owner_id, i.accountable_id)
 $$;
 -- Who may change an activity or item: whoever plans the campaign, its own people, and the person in charge of the activity above it.
@@ -179,16 +191,19 @@ $$;
 -- Everything that has a date: items, plans still to be written and checklist steps, as one list.
 create function marketing.simple_work(s marketing.scope) returns table (what text, id uuid, version integer, title text, campaign_id uuid, campaign text, activity_id uuid, activity text, side text, agency_id uuid, owner_id uuid, branch_id uuid,
   due_on date, done_on date, is_done boolean, is_late boolean, has_problem boolean, problem text, promised numeric, delivered numeric, can_open boolean, can_do boolean) language sql stable security definer set search_path = '' as $$
-  select 'item', i.id, i.version, i.name, i.campaign_id, c.name, i.main_id, i.main_name, i.side, i.agency_id, i.owner_id, i.branch_id, i.due_on, i.done_on, i.is_done, i.is_late, i.has_problem, i.blocker, i.promised, i.delivered, true, marketing.simple_may_confirm(s, i.id)
-    from marketing.v_items i join marketing.campaigns c on c.id = i.campaign_id where i.tenant_id = s.tenant_id and c.status <> 'cancelled' and (i.is_done or c.status <> 'closed') and marketing.simple_sees(s, i)
+  -- What the person may do is worked out once for each campaign, not for each line.
+  with c as materialized (select x.id, x.name, x.status, marketing.may_plan(s, x.id) as plans, marketing.sees_campaign_outline(s, x.id) as opens from marketing.campaigns x where x.tenant_id = s.tenant_id and x.archived_at is null and not x.is_template and x.status <> 'cancelled')
+  select 'item', i.id, i.version, i.name, i.campaign_id, c.name, i.main_id, i.main_name, i.side, i.agency_id, i.owner_id, i.branch_id, i.due_on, i.done_on, i.is_done, i.is_late, i.has_problem, i.blocker, i.promised, i.delivered, true,
+    c.plans or coalesce(s.profile_id in (i.owner_id, i.accountable_id, m.owner_id), false) or coalesce(i.branch_id = any (s.own_branch_ids), false)
+    from marketing.v_items i join c on c.id = i.campaign_id join marketing.activities m on m.id = i.main_id where i.tenant_id = s.tenant_id and (i.is_done or c.status <> 'closed') and marketing.sees(s, i.tenant_id, i.campaign_id, i.brand_id, i.branch_id, i.owner_id, i.accountable_id)
   union all
-  select 'plan', m.id, m.version, m.name, m.campaign_id, c.name, m.id, m.name, m.side, m.agency_id, m.owner_id, m.branch_id, m.due_on, null, false, m.due_on < marketing.today(), false, null, 0, 0, true, marketing.simple_may(s, m.id)
-    from marketing.v_waiting m join marketing.campaigns c on c.id = m.campaign_id where m.tenant_id = s.tenant_id and marketing.sees(s, m.tenant_id, m.campaign_id, m.brand_id, m.branch_id, m.owner_id, m.accountable_id)
+  select 'plan', m.id, m.version, m.name, m.campaign_id, c.name, m.id, m.name, m.side, m.agency_id, m.owner_id, m.branch_id, m.due_on, null, false, m.due_on < marketing.today(), false, null, 0, 0, true, c.plans or coalesce(s.profile_id in (m.owner_id, m.accountable_id), false)
+    from marketing.v_waiting m join c on c.id = m.campaign_id where m.tenant_id = s.tenant_id and marketing.sees(s, m.tenant_id, m.campaign_id, m.brand_id, m.branch_id, m.owner_id, m.accountable_id)
   union all
   select 'step', t.id, t.version, t.title, t.campaign_id, c.name, t.activity_id, a.name, coalesce(a.side, 'online'), a.agency_id, t.owner_id, a.branch_id, t.due_on, (t.done_at at time zone 'Asia/Kolkata')::date, t.done_at is not null,
-    t.done_at is null and t.due_on < marketing.today(), false, null, 0, 0, marketing.sees_campaign_outline(s, t.campaign_id), t.owner_id = s.profile_id or marketing.simple_may(s, t.activity_id)
-    from marketing.steps t join marketing.campaigns c on c.id = t.campaign_id and c.archived_at is null and c.status <> 'cancelled' join marketing.activities a on a.id = t.activity_id and a.archived_at is null and a.execution_status <> 'cancelled'
-    where t.tenant_id = s.tenant_id and t.archived_at is null and (t.owner_id = s.profile_id or marketing.sees_activity(s, t.activity_id))
+    t.done_at is null and t.due_on < (now() at time zone 'Asia/Kolkata')::date, false, null, 0, 0, c.opens, c.plans or coalesce(s.profile_id in (t.owner_id, a.owner_id, a.accountable_id), false)
+    from marketing.steps t join c on c.id = t.campaign_id join marketing.activities a on a.id = t.activity_id and a.archived_at is null and a.execution_status <> 'cancelled'
+    where t.tenant_id = s.tenant_id and t.archived_at is null and (t.owner_id = s.profile_id or marketing.sees(s, a.tenant_id, a.campaign_id, a.brand_id, a.branch_id, a.owner_id, a.accountable_id))
 $$;
 
 -- 4. Reads ---------------------------------------------------------------------------------------------------------------
@@ -335,6 +350,7 @@ declare a marketing.activities; v_id uuid; v_branch uuid := (d ->> 'branch_id'):
 begin
   if d - array['activity_id', 'name', 'branch_id', 'place', 'link', 'owner_id', 'due_on', 'visitors_expected', 'note', 'fee', 'outputs'] <> '{}' then raise exception 'Unknown details' using errcode = '22023'; end if;
   if v_link is not null and v_link !~ '^https?://' then v_link := 'https://' || v_link; end if;
+  if v_branch is not null and s.branch_ids is not null and not v_branch = any (s.branch_ids) and v_branch is distinct from (select x.branch_id from marketing.activities x where x.id = p_id) then raise exception 'Choose only your own stores' using errcode = '42501'; end if;
   if p_id is null then
     v_name := coalesce(v_name, (select b.name from public.branches b where b.id = v_branch), marketing.simple_txt(d, 'place'));
     if v_name is null then raise exception 'Write a name' using errcode = '22023'; end if;

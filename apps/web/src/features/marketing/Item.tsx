@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, ExternalLink, Link2, Minus, Plus, X } from "lucide-react";
-import { toast } from "sonner";
 import { itemState, type Activity, type Campaign, type Item, type Proof, type Result } from "@jewelos/core/marketing";
 import { addProofFile, addProofLink, marketingFileUrl, moveItem, removeMarketing, removeProof, saveMarketing } from "@jewelos/data/marketing/api";
 import { Button, Notice } from "@/components/ui";
 import { Drawer, Panel } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
-import { Ask, DateInput, FormDrawer, Mini, NumberInput, PersonPick, Pick, StatePill, Text, Two, day, longDay, num, rupees, toNumber, useMarket, useRun, type Question } from "./kit";
+import { Ask, DateInput, FormDrawer, Mini, NumberInput, PersonPick, Pick, StatePill, Text, Two, day, longDay, num, rupees, say, toNumber, useMarket, useRun, type Question } from "./kit";
 
 const web = (text: string) => /^https?:\/\//.test(text) ? text : `https://${text}`;
 
@@ -82,10 +81,10 @@ function Proofs({ item }: { item: Item }) {
     let added = 0;
     for (const [index, file] of files.entries()) {
       setProgress(`Adding ${index + 1} of ${files.length}`);
-      try { await addProofFile(tenantId, item.id, file); added += 1; } catch (cause) { toast.error(`${file.name}: ${errorMessage(cause)}`); }
+      try { await addProofFile(tenantId, item.id, file); added += 1; } catch (cause) { say.wrong(`${file.name}: ${errorMessage(cause)}`); }
     }
     setProgress("");
-    if (added) { toast.success(added === 1 ? "Added" : `${added} added`); refresh(); }
+    if (added) { say.done(added === 1 ? "Added" : `${added} added`); refresh(); }
   };
   return (
     <Panel title="Proof">
@@ -108,7 +107,7 @@ function ProofView({ file }: { file: Proof }) {
     marketingFileUrl(file.id).then((next) => { if (live) setUrl(next); }).catch(() => { /* the name is shown; opening it says what is wrong */ });
     return () => { live = false; };
   }, [file.id, image]);
-  const open = async () => { const tab = window.open("", "_blank"); try { const next = await marketingFileUrl(file.id); if (tab) { tab.opener = null; tab.location.href = next; } else window.location.href = next; } catch (cause) { tab?.close(); toast.error(errorMessage(cause)); } };
+  const open = async () => { const tab = window.open("", "_blank"); try { const next = await marketingFileUrl(file.id); if (tab) { tab.opener = null; tab.location.href = next; } else window.location.href = next; } catch (cause) { tab?.close(); say.wrong(errorMessage(cause)); } };
   const box = "flex min-h-14 w-full items-center gap-2 overflow-hidden rounded-lg border border-task-border text-left text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
   if (file.kind === "link") return <a className={`${box} px-3 py-2`} href={web(file.url ?? "")} rel="noreferrer noopener" target="_blank"><ExternalLink aria-hidden className="size-4 shrink-0" /><span className="line-clamp-2 break-all">{file.title.replace(/^https?:\/\//, "")}</span></a>;
   return <button className={image && url ? `${box} aspect-square` : `${box} px-3 py-2`} onClick={() => void open()} type="button">{image && url ? <img alt={file.title} className="size-full object-cover" src={url} /> : <span className="line-clamp-2 break-all">{file.title}</span>}</button>;

@@ -136,6 +136,22 @@ select lives_ok($$ select marketing_simple_save('kind', pg_temp.kind('Pole banne
 select throws_ok($$ select marketing_simple_save('kind', pg_temp.kind('Pole banners')::uuid, pg_temp.ver('kinds', pg_temp.kind('Pole banners')::uuid), '{"steps":[{"title":"X","from":"never","days":1}]}') $$, '22023', null, 'with a real day');
 select lives_ok($$ select marketing_simple_export('campaign', pg_temp.g('c')) $$, 'and takes a file');
 
+-- A director of one store ----------------------------------------------------------------------------------------------------
+select pg_temp.login('Planner');
+select pg_temp.put('cA', 'campaign', jsonb_build_object('name', 'Ahmedabad only', 'branch_ids', jsonb_build_array(pg_temp.g('ahmedabad')), 'start', pg_temp.d(1), 'end', pg_temp.d(9), 'budget', 70000, 'activities', jsonb_build_array(jsonb_build_object('kind_id', pg_temp.kind('Pole banners')))));
+reset role;
+insert into org_scope_grants (tenant_id, user_profile_id, authority, scope_level, branch_id, reason) values (pg_temp.g('company'), pg_temp.pid('Mis'), 'director', 'branch', pg_temp.g('ahmedabad'), 'test');
+update public.user_profiles set branch_id = pg_temp.g('ahmedabad') where id = pg_temp.pid('Mis');
+set local role authenticated;
+select pg_temp.login('Mis');
+select is((select string_agg(c ->> 'name', ',') from jsonb_array_elements(marketing_simple_campaigns()) c), 'Ahmedabad only', 'A director of one store sees the campaigns there only');
+select is((select string_agg(distinct w ->> 'campaign', ',') from jsonb_array_elements(marketing_simple_work() -> 'rows') w), 'Ahmedabad only', 'in To Do too');
+select throws_ok($$ select marketing_simple_campaign(pg_temp.g('c')) $$, 'P0002', null, 'and not another by its address');
+select throws_ok($$ select pg_temp.put('x', 'campaign', jsonb_build_object('name', 'X', 'start', pg_temp.d(1), 'end', pg_temp.d(2), 'branch_ids', jsonb_build_array(pg_temp.g('bandra')))) $$, '42501', 'Choose only your own stores', 'creates none for another store');
+select pg_temp.find('poleA', format('select id from marketing.activities where campaign_id = %L and parent_id is null', pg_temp.g('cA')));
+select throws_ok($$ select pg_temp.put('x', 'item', jsonb_build_object('activity_id', pg_temp.g('poleA'), 'name', 'X', 'branch_id', pg_temp.g('bandra'))) $$, '42501', 'Choose only your own stores', 'and adds no work there');
+select lives_ok($$ select pg_temp.put('iA', 'item', jsonb_build_object('activity_id', pg_temp.g('poleA'), 'name', 'CG Road', 'branch_id', pg_temp.g('ahmedabad'))) $$, 'but plans their own');
+
 -- Nobody else ------------------------------------------------------------------------------------------------------------------
 select pg_temp.login('Outsider');
 select is(jsonb_array_length(marketing_simple_campaigns()), 0, 'Another company sees nothing');

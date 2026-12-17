@@ -80,6 +80,9 @@ These are only the defaults; Permission Management changes them. On top of the p
 - A store manager sees only the lines of their store, adds proof and results there and marks them done, but does not
   change the promise or the date.
 - A task is ticked by the person it belongs to or the person in charge of its activity.
+- A director sees the campaigns of their franchise or store and those for no particular store. Work that names no store
+  follows the stores of its campaign (corrected in 0578; before that it was also visible to the other franchise's
+  directors).
 - Agencies have **no login**. The person in charge enters their work.
 
 ## 4. How figures are counted

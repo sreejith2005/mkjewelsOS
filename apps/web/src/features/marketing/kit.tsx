@@ -35,6 +35,8 @@ export function Loaded<T>({ state, children }: { state: Readonly<{ data: T | nul
   if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.retry()} />;
   return state.data === null ? <SkeletonRows label="Loading" rows={5} /> : <>{children(state.data)}</>;
 }
+/** Messages at the top: at the bottom they would cover the buttons of a side panel. */
+export const say = { done: (text: string) => toast.success(text, { position: "top-center" }), wrong: (text: string) => toast.error(text, { position: "top-center" }) };
 /** Runs one change at a time, says what went wrong, and refreshes the page when it worked. */
 export function useRun() {
   const { refresh } = useMarket();
@@ -43,7 +45,7 @@ export function useRun() {
   const run = async (work: () => Promise<unknown>, done?: string): Promise<boolean> => {
     if (running.current) return false;
     running.current = true; setBusy(true);
-    try { await work(); if (done) toast.success(done); refresh(); return true; } catch (cause) { toast.error(errorMessage(cause)); return false; } finally { running.current = false; setBusy(false); }
+    try { await work(); if (done) say.done(done); refresh(); return true; } catch (cause) { say.wrong(errorMessage(cause)); return false; } finally { running.current = false; setBusy(false); }
   };
   return { busy, run };
 }
