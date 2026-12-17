@@ -15,14 +15,24 @@ import {
   ListChecks,
   ListFilter,
   Loader2,
+  Megaphone,
   Settings,
   Sparkles,
   UserPlus,
   Users,
   Wrench,
+  Ban,
+  Database,
+  Gauge,
+  Gift,
+  ShoppingBag,
+  BarChart3,
+  Briefcase,
+  CalendarDays,
+  IndianRupee,
 } from "lucide-react";
 import {
-  ALL_MENU_ITEMS, CRM_STORE_PATHS, CRM_V2_PATH, crmStoreOfPath, DEFAULT_SECTION_CONTROLS, validateSectionControls,
+  ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -32,6 +42,7 @@ import {
   resolvePageAccess,
   type PageId,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
+  MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
@@ -57,6 +68,7 @@ import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
+const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -100,10 +112,12 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   ask_kiara: [AskKiaraPage.preload],
   crm: [CrmWorkspacePage.preload],
   sales_recording: [StoreIntelligencePage.preload],
+  marketing: [MarketingPage.preload],
 };
 
 const PAGE_ICONS: Record<PageId, typeof Home> = {
   sales_recording: ClipboardList,
+  marketing: Megaphone,
   home: Home,
   dashboard: LayoutDashboard,
   crm: Users,
@@ -125,6 +139,14 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
   ask_kiara: Sparkles,
 };
 
+/** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
+const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
+  walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
+};
+const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
+  overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
+};
+
 // Workspace, analytics and data-management pages use the whole content area and
 // set their own readable limits inside (tables, side panels, centred chat column).
 // Pages not listed here keep the shell's centred reading column.
@@ -143,6 +165,7 @@ const FULL_WIDTH_PAGES = new Set<PageId>([
   "availability",
   "dropdown_master",
   "ask_kiara",
+  "marketing",
 ]);
 
 function LoginPage() {
@@ -316,16 +339,30 @@ function AppShell() {
   // CRM V2 is its own menu entry (owner 2026-12-14) inside the CRM section: same section switch and page,
   // shown to people with CRM V2. The database checks CRM V2 on every read and write; this only shows the entry.
   const crmV2InMenu = effectiveAccess !== null && hasPermission(effectiveAccess, "crm.version_two");
-  const isPhone = useIsMobile();
   const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
+  // Each CRM is a group of its pages in the menu (owner 2026-12-17): Walk-in, Dashboard, Purchase Shifted, Not Bought,
+  // Add Referrals, Client Database, Offer Gift Data. The CRM opens on Walk-in. The pages check access again.
+  const crmPages = useCallback((store: CrmStore) => CRM_MENU_PAGES
+    .filter((page) => !page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission)))
+    .map((page) => ({
+      key: page.id, label: page.label, path: CRM_STORE_PATHS[store][page.path], Icon: CRM_PAGE_ICONS[page.id],
+      selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
+    })), [effectiveAccess, path]);
+  // Marketing is a group of its pages too (owner 2026-12-17), so the section needs no menu of its own.
+  const marketingPages = useMemo(() => MARKETING_MENU_PAGES
+    .filter((page) => !page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key))))
+    .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
-    if (item.id !== "crm" || !crmV2InMenu) return [entry];
+    if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
+    if (item.id !== "crm") return [entry];
+    const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
+    if (!crmV2InMenu) return [v1];
     return [
-      { ...entry, selected: !onCrmV2 },
-      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2 },
+      v1,
+      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, path]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
@@ -355,8 +392,8 @@ function AppShell() {
     }
   };
   // Every /crm/* path belongs to the CRM section (web only; the shared path map is unchanged).
-  // Every /sales-recording/* path belongs to Store Intelligence (screens inside the section).
-  const requestedPage = path === "/crm" || path.startsWith("/crm/") ? "crm" : path.startsWith("/sales-recording/") ? "sales_recording" : getPageForPath(path) ?? "home";
+  // Every /sales-recording/* path belongs to Store Intelligence and every /marketing/* path to Marketing.
+  const requestedPage = path === "/crm" || path.startsWith("/crm/") ? "crm" : path.startsWith("/sales-recording/") ? "sales_recording" : path.startsWith("/marketing/") ? "marketing" : getPageForPath(path) ?? "home";
   // Permission management sits under Settings but depends only on the
   // protected permission, so a Super Admin can never be locked out of it.
   const showPermissionManagement = path === "/settings/permissions" && hasPermission(effectiveAccess, "permissions.manage");
@@ -386,6 +423,7 @@ function AppShell() {
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
+    : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "settings" ? <><SettingsPage /><div className="pb-8 pt-4"><DailyChecklistManager /></div></>
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
@@ -399,10 +437,8 @@ function AppShell() {
                 : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
-  // Create Task on Tasks, and on a phone the round + of a CRM's Walk-in page, take the corner; Kiara moves up. Three
-  // buttons would cover that page's filters, so voice tasks wait there for the next page (owner design 2026-12-15).
-  const walkinAdd = isPhone && currentPage === "crm" && path === CRM_STORE_PATHS[crmStoreOfPath(path)].walkin && effectiveAccess !== null && hasPermission(effectiveAccess, "crm.walkin");
-  const pageHasFloatingAction = currentPage === "checklist_tasks" || walkinAdd;
+  // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
+  const pageHasFloatingAction = currentPage === "checklist_tasks";
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell
@@ -431,7 +467,7 @@ function AppShell() {
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
-    {canUseGlobalVoice && !walkinAdd ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
+    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>

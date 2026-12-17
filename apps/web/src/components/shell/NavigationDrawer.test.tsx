@@ -29,6 +29,29 @@ describe("NavigationDrawer", () => {
     expect(screen.getByRole("button", { name: /^Forms Library/ }).querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
 
+  it("lists a CRM's pages in its own group, opens the group of the page on screen and closes after choosing (owner 2026-12-17)", () => {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    const page = (key: string, label: string, path: string, selected = false) => ({ key, label, path, Icon: Home, selected });
+    const crm: readonly ShellNavItem[] = [
+      { Icon: Home, id: "crm", label: "CRM V1", path: "/crm/walkins", selected: true, children: [
+        page("walkin", "Walk-in", "/crm/walkins", true), page("dashboard", "Dashboard", "/crm"), page("purchase_shifted", "Purchase Shifted", "/crm/purchase-shifted"),
+        page("not_bought", "Not Bought", "/crm/not-bought"), page("referrals", "Add Referrals", "/crm/referrals"), page("clients", "Client Database", "/crm/master"), page("gifts", "Offer Gift Data", "/crm/gifts"),
+      ] },
+      { Icon: Home, id: "crm", label: "CRM V2", path: "/crm/v2", navKey: "crm_v2", selected: false, children: [page("walkin", "Walk-in", "/crm/v2")] },
+    ];
+    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    const v1 = screen.getByRole("list", { name: "CRM V1" });
+    expect([...v1.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database", "Offer Gift Data"]);
+    expect(screen.getByRole("button", { name: "Walk-in", current: "page" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "CRM V2" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^CRM V2/ }));
+    expect(screen.getByRole("list", { name: "CRM V2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(onNavigate).toHaveBeenCalledWith("/crm");
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("shows CRM and CRM V2 as two entries of one section, with only the open one selected", async () => {
     const onNavigate = vi.fn();
     const crm: readonly ShellNavItem[] = [

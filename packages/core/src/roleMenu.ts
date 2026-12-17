@@ -37,6 +37,7 @@ export const PAGE_IDS = [
   "settings",
   "ask_kiara",
   "sales_recording",
+  "marketing",
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];
@@ -67,6 +68,7 @@ export const ALL_MENU_ITEMS: readonly MenuItem[] = [
   { id: "ask_kiara", label: "Ask Kiara", path: "/ask-kiara" },
   { id: "settings", label: "Settings", path: "/settings" },
   { id: "sales_recording", label: "Store Intelligence", path: "/sales-recording" },
+  { id: "marketing", label: "Marketing", path: "/marketing" },
 ] as const;
 
 export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
@@ -86,6 +88,7 @@ export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
   "settings",
   "ask_kiara",
   "sales_recording",
+  "marketing",
 ] as const;
 
 const IMPLEMENTED_PAGES = new Set<PageId>(IMPLEMENTED_PAGE_IDS);
@@ -105,6 +108,7 @@ const APP_DESCRIPTIONS: Partial<Readonly<Record<PageId, string>>> = {
   settings: "Manage account preferences and authorized organization defaults.",
   ask_kiara: "Ask about your work, using JewelOS, and company SOPs.",
   sales_recording: "Record customer conversations, see summaries and coaching, and (managers) review the team.",
+  marketing: "Campaigns, what each agency promised and did, and what came out of it.",
 };
 
 const COMMON_WORK_PAGES: readonly PageId[] = [
@@ -124,7 +128,7 @@ const COMMON_WORK_PAGES: readonly PageId[] = [
 export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
   super_admin: PAGE_IDS,
   admin: PAGE_IDS.filter((page) => page !== "dropdown_master"),
-  manager: [...COMMON_WORK_PAGES, "crm", "users", "reports", "task_templates", "sales_recording"],
+  manager: [...COMMON_WORK_PAGES, "crm", "users", "reports", "task_templates", "sales_recording", "marketing"],
   hr: [
     "home",
     "dashboard",

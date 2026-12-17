@@ -89,6 +89,26 @@ export async function loadCrmDashboardDrill(filters: CrmDashboardFilters, key: s
   return data as unknown as CrmPage<CrmVisitRow>;
 }
 
+// The Walk-in page's list (migration 0577) -------------------------------------------------------
+export const CRM_WALKIN_STATUSES = ["all", "bought", "not_bought", "new", "repeat", "follow_up"] as const;
+export type CrmWalkinStatus = (typeof CRM_WALKIN_STATUSES)[number];
+export type CrmWalkinListRow = Readonly<{
+  interaction_code: string; client_code: string; client_name: string | null; phone: string | null; occurred_at: string;
+  branch: string; crm: string; salesperson: string; status: string | null;
+  bought: boolean; not_bought: boolean; is_new: boolean; follow_up: boolean;
+}>;
+export type CrmWalkinListPage = Readonly<{
+  total: number; rows: readonly CrmWalkinListRow[];
+  counts: Readonly<Record<CrmWalkinStatus, number>>; period: Readonly<{ from: string; to: string }>;
+}>;
+
+/** Every visit of the period the dashboard counts, searched by name, mobile or ID and filtered by status. */
+export async function loadCrmWalkinList(filters: Readonly<Record<string, unknown>> & Readonly<{ status?: CrmWalkinStatus; search?: string }>, page: number): Promise<CrmWalkinListPage> {
+  const { data, error } = await db().rpc(crmRpc("crm_walkin_list"), { p_filters: asJson(filters), p_offset: page * CRM_PAGE_SIZE, p_limit: CRM_PAGE_SIZE });
+  if (error) throw error;
+  return data as unknown as CrmWalkinListPage;
+}
+
 // Not bought and Purchase shifted --------------------------------------------------------------
 export type CrmNotBoughtRow = CrmVisitRow & Readonly<{ reasons: string | null; lifecycle: "open" | "converted" }>;
 export type CrmNotBoughtPage = CrmPage<CrmNotBoughtRow> & Readonly<{ counts: Readonly<{ all: number; open: number; converted: number; open_clients: number }>; from: string }>;

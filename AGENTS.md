@@ -31,6 +31,7 @@ maintained documents:
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
+| `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |
@@ -198,8 +199,8 @@ under the Git tag `mobile-native-archive` and are not a reference.
 
 Authenticated, role-aware web routes: Home, Dashboard, Tasks (with Task Control
 and the FMS stage board), FMS (builder, runs, End Nodes, AI assistant), Forms
-Library, Notifications, CRM (the Customers page), Users, Availability (leave),
-Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
+Library, Notifications, CRM (the Customers page), Marketing, Users, Availability
+(leave), Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
 To-Do was retired as a page in migration 0340; recurring work now lives in Tasks
 and Task Control. Meeting AI is a menu identifier only.
 

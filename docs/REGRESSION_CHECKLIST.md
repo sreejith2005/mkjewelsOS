@@ -599,3 +599,16 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   notice naming the next owner. "My FMS work" goes back to the FMS tab, and
   switching tabs afterwards drops `?view=fms`. A save that still needs approval
   or other doers stays on the page.
+
+## Marketing (migrations 0573-0576, 0578)
+- A person without **Marketing** sees no menu item, and `/marketing` and its functions refuse them.
+- The pages are under **Marketing** in the main menu, on a computer and a phone; **Spend** and **Settings** only with
+  their permission. Links of earlier alerts still open the right campaign.
+- A store manager sees only the lines of their store, can add a photo and mark them done, and cannot change the promise
+  or the date; nobody without amounts sees a rupee figure, on screen, in print or in Excel.
+- New campaign: chosen activities arrive with their tasks; none is late on the first day. Copying a campaign moves the
+  dates and starts with nothing done.
+- A line with less received than promised is done only with a reason, and shows **Done, less than promised**. Done
+  needs a photo, link or note. After a refusal the numbers typed are still there.
+- Report, print and Excel agree with the Plan tab. On a phone nothing scrolls sideways.
+- FMS upload and task import/template still read and write Excel files (the build leaves out unused parts of ExcelJS).

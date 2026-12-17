@@ -2,6 +2,7 @@ export * from "./list";
 export * from "./activity";
 export * from "./calls";
 export * from "./paths";
+export * from "./crmMenu";
 export * from "./sheetErrors";
 export type { CustomerMasterFunctions } from "./rpc";
 export * from "./tags";

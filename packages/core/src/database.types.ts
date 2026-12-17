@@ -1,4 +1,5 @@
 import type { CustomerMasterFunctions } from "./customerMaster/rpc";
+import type { MarketingFunctions } from "./marketing/rpc";
 export type Json =
   | string
   | number
@@ -10761,7 +10762,7 @@ export type Database = {
         ]
       }
     }
-    Functions: CustomerMasterFunctions & {
+    Functions: CustomerMasterFunctions & MarketingFunctions & {
       append_fms_upload_rows: {
         Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
         Returns: number

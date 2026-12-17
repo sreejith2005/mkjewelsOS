@@ -5,7 +5,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F8FAFC" />
+    <meta name="theme-color" content="#F5F7FA" />
     <script data-theme-bootstrap>
       // Apply the saved choice before first paint; device dark mode is not the default.
       (() => {
@@ -16,7 +16,7 @@
         root.classList.toggle("dark", theme === "dark");
         // Prevent browser automatic darkening from recolouring explicit light mode.
         root.style.colorScheme = `only ${theme}`;
-        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#262422" : "#F8FAFC";
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#262422" : "#F5F7FA";
       })();
     </script>
     <meta name="format-detection" content="telephone=no" />

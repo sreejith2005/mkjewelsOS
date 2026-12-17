@@ -145,6 +145,8 @@ export type CustomerMasterFunctions = {
   crm_branch_pool_save: { Args: { p_branch_id: string; p_user_ids: string[] }; Returns: Json };
   crm_walkin_register: { Args: { p_request: Json }; Returns: Json };
   crm_walkin_queue: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  // The Walk-in page's list (migration 0577).
+  crm_walkin_list: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_walkin_reassign: { Args: { p_queue_id: string; p_user_id: string | null; p_note?: string | null }; Returns: Json };
   crm_walkin_cancel: { Args: { p_queue_id: string; p_reason: string }; Returns: Json };
   crm_walkin_entry: { Args: { p_queue_id: string }; Returns: Json };
