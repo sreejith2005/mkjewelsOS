@@ -1,96 +1,59 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { achievement, campaignTree, countActivities, derivedValue, financialYear, financialYearLabel, isFieldShown, percent, periodRange, safeCell, type ActivityRow } from "./calc";
-import { FORMS, REPORTS, RATED_AREAS, SCORE_AREAS, label, tone } from "./model";
+import { MARKETING_MENU_PAGES, marketingRoute } from "./menu";
+import { activityState, itemState, percent, periodRange, safeCell, totalOutputs, workGroup, workTitle, type Item } from "./model";
 
-const sql = (name: string) => readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
-const row = (over: Partial<ActivityRow>): ActivityRow => ({ id: "x", parent_id: null, name: "x", ref: "ACT-1", channel_id: "on", workstream_id: "inf", agency_id: null, sort_order: 1, is_leaf: true, is_eligible: true, is_overdue: false, execution_status: "in_progress", approval_status: "approved", budget: 100, actual: 10, ...over });
+const item = (over: Partial<Item> = {}): Item => ({ id: "i", version: 1, name: "Influencer One", branch_id: null, place: null, link: null, owner_id: null, due_on: "2026-12-20", first_due: null, done_on: null, is_done: false, is_short: false, is_late: false, on_time: false, has_problem: false, problem: null, done_note: null, note: null, fee: null, visitors_expected: null, can_edit: true, can_do: true, outputs: [], files: [], ...over });
+const out = (name: string, qty: number, done = 0) => ({ id: name, name, qty, done });
 
-describe("counting activities", () => {
-  const rows = [
-    row({ id: "main", is_leaf: false, is_eligible: false, budget: 900, actual: 30 }),
-    row({ id: "a", parent_id: "main", execution_status: "completed" }), row({ id: "b", parent_id: "main", is_overdue: true }),
-    row({ id: "c", parent_id: "main", is_eligible: false, approval_status: "not_requested", execution_status: "not_started" }),
-    row({ id: "d", parent_id: "main", is_eligible: false, execution_status: "cancelled" }), row({ id: "e", channel_id: "off", workstream_id: null, agency_id: "ag", execution_status: "blocked" }),
-  ];
-  it("counts approved leaves once and never their headings", () => {
-    expect(countActivities(rows)).toEqual({ planned: 4, approved: 3, completed: 1, inProgress: 1, pending: 1, overdue: 1, completion: 33.3, budget: 400, actual: 40 });
+describe("Marketing in the main menu", () => {
+  it("lists few pages with plain names", () => {
+    expect(MARKETING_MENU_PAGES.map((page) => page.label)).toEqual(["Overview", "Campaigns", "To Do", "Calendar", "Agencies", "Results", "Spend", "Settings"]);
+    for (const page of MARKETING_MENU_PAGES) expect(marketingRoute(page.path)?.page).toBe(page.id);
   });
-  it("shows no percentage when nothing is approved yet", () => {
-    expect(countActivities([rows[3]!]).completion).toBeNull();
-    expect(countActivities([]).budget).toBeNull();
-  });
-  it("puts every activity in exactly one branch of the tree, so each level adds up", () => {
-    const tree = campaignTree("Women's Day", rows, (id) => ({ on: "Online", off: "Offline", inf: "Influencers", ag: "Barcode" })[id ?? ""] ?? "?");
-    expect(tree.children.map((node) => [node.label, node.planned])).toEqual([["Online", 3], ["Offline", 1]]);
-    const add = (node: typeof tree): number => node.children.length ? node.children.reduce((sum, child) => sum + add(child), 0) : node.planned;
-    expect(add(tree)).toBe(tree.planned);
-    expect(tree.children[1]!.children[0]!.label).toBe("Workstream not set");
-    expect(tree.children[0]!.children[0]!.children[0]!.label).toBe("Internal team");
+  it("still opens the addresses of earlier alerts", () => {
+    const id = "22222222-2222-4222-8222-222222222222";
+    expect(marketingRoute(`/marketing/activities/${id}`)).toEqual({ page: "campaigns", id });
+    expect(marketingRoute(`/marketing/campaigns/${id}`)).toEqual({ page: "campaigns", id });
+    expect(marketingRoute("/marketing/approvals")).toEqual({ page: "overview", id: null });
+    expect(marketingRoute("/marketing/anything")?.page).toBe("overview");
+    expect(marketingRoute("/tasks")).toBeNull();
   });
 });
 
-describe("figures without data", () => {
-  it("are null, never zero", () => {
-    expect([percent(0, 0), percent(null, 5), percent(0, 5)]).toEqual([null, null, 0]);
-    expect([achievement(100, null), achievement(null, 5), achievement(80, 100), achievement(200, 100, "lower")]).toEqual([null, null, 125, 200]);
-    const ctr = { key: "ctr", label: "CTR", type: "derived", numerator: "clicks", denominator: "impressions", multiplier: 100 } as const;
-    const figures = (clicks: number | null, impressions: number | null) => derivedValue(ctr, (key) => key === "clicks" ? clicks : impressions);
-    expect([figures(5, 200), figures(5, 0), figures(null, 200), figures(0, 200)]).toEqual([2.5, null, null, 0]);
+describe("where the work stands", () => {
+  it("says plainly when less came than was promised, or it came late", () => {
+    expect(itemState(item({ is_done: true, on_time: true })).text).toBe("Done");
+    expect(itemState(item({ is_done: true, on_time: true, is_short: true })).text).toBe("Done, less than promised");
+    expect(itemState(item({ is_done: true })).text).toBe("Done late");
+    expect(itemState(item({ is_late: true, has_problem: true })).text).toBe("Problem");
+    expect(itemState(item({ outputs: [out("Reels", 2, 1)] })).text).toBe("In progress");
   });
-});
-
-describe("periods", () => {
-  it("uses April to March", () => {
-    expect([financialYear("2027-03-31"), financialYear("2027-04-01")]).toEqual([2026, 2027]);
-    expect([financialYearLabel(2026), financialYearLabel(2099)]).toEqual(["2026-27", "2099-00"]);
-    expect(periodRange("fy-2026")).toEqual({ from: "2026-04-01", to: "2027-03-31" });
-    expect(periodRange("q-2026-1")).toEqual({ from: "2026-04-01", to: "2026-06-30" });
-    expect(periodRange("q-2026-4")).toEqual({ from: "2027-01-01", to: "2027-03-31" });
-    expect(periodRange("m-2028-02")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  it("shows an activity without a plan as waiting, and late when one part is late", () => {
+    expect(activityState({ items: [] }).text).toBe("Plan not added yet");
+    expect(activityState({ items: [item({ is_done: true, on_time: true }), item({ is_late: true })] }).text).toBe("Late");
+    expect(activityState({ items: [item({ is_done: true, on_time: true })] }).text).toBe("Done");
   });
-  it("ignores what it does not know", () => {
-    expect([periodRange(null), periodRange("2026-12-31..2026-12-01"), periodRange("fy-x")]).toEqual([null, null, null]);
-    expect(periodRange("2026-12-01..2026-12-31")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  it("adds the same promise of several influencers, and extra work does not hide missing work", () => {
+    expect(totalOutputs([item({ outputs: [out("Reels", 2, 5)] }), item({ outputs: [out("reels", 2), out("Videos", 3, 1)] })])).toEqual([{ name: "Reels", qty: 4, done: 2 }, { name: "Videos", qty: 3, done: 1 }]);
   });
-});
-
-it("asks a conditional question only when its condition is met", () => {
-  const field = { key: "why", label: "Why", type: "text", show_if: { field: "ok", equals: "No" } } as const;
-  expect([isFieldShown(field, { ok: "No" }), isFieldShown(field, { ok: "Yes" }), isFieldShown(field, {})]).toEqual([true, false, false]);
-});
-
-it("keeps exported text from running as a formula", () => {
-  expect([safeCell("=1+1"), safeCell("+91"), safeCell("Reel")]).toEqual(["'=1+1", "'+91", "Reel"]);
-});
-
-describe("the screen and the database agree", () => {
-  const entities = new Map([...sql("0574_marketing_operations.sql").matchAll(/^\('([a-z_]+)', '[a-z_]+', '[a-z]+', '[^']+', '[a-z]+', '\{([a-z_,]+)\}'/gm)].map((match) => [match[1]!, match[2]!.split(",")]));
-  it("offers only fields the database accepts", () => {
-    expect(entities.size).toBeGreaterThan(25);
-    for (const [entity, fields] of Object.entries(FORMS)) {
-      expect(entities.has(entity), entity).toBe(true);
-      expect(fields.map(([key]) => key).filter((key) => !entities.get(entity)!.includes(key)), entity).toEqual([]);
-    }
+  it("names the work so that a store or a road alone is never the whole line", () => {
+    expect(workTitle({ what: "item", activity: "Pole banners", title: "SV Road" })).toBe("Pole banners: SV Road");
+    expect(workTitle({ what: "plan", activity: "Pole banners", title: "Pole banners" })).toBe("Add the plan: Pole banners");
+    expect(workTitle({ what: "step", activity: "Pole banners", title: "Price agreed" })).toBe("Price agreed");
   });
-  it("offers only choices the tables allow", () => {
-    const schema = sql("0573_marketing_foundation.sql");
-    for (const fields of Object.values(FORMS)) for (const [key, , type] of fields) {
-      if (!type.startsWith("pick:") || key === "month") continue;
-      for (const option of type.slice(5).split(",")) expect(schema.includes(`'${option}'`), `${key}: ${option}`).toBe(true);
-    }
+  it("never rounds up to everything", () => {
+    expect(percent(199, 200)).toBe(99);
+    expect(percent(0, 0)).toBeNull();
   });
-  it("lists only reports the database has", () => {
-    const body = sql("0575_marketing_reporting.sql");
-    for (const [, reports] of REPORTS) for (const [key] of reports) expect(body.includes(`'${key}'`) || /^(summary|kpi)_/.test(key), key).toBe(true);
+  it("sorts To Do by day", () => {
+    const at = (due_on: string | null, is_done = false) => workGroup({ due_on, is_done }, "2026-12-30");
+    expect([at("2026-12-29"), at("2026-12-30"), at("2027-01-06"), at("2027-01-07"), at(null), at("2026-12-01", true)]).toEqual(["late", "today", "week", "later", "later", "done"]);
   });
-  it("knows every scoring area", () => {
-    for (const area of SCORE_AREAS) expect(sql("0574_marketing_operations.sql")).toContain(`'${area}'`);
-    for (const area of RATED_AREAS) expect(SCORE_AREAS as readonly string[]).toContain(area);
+  it("uses the Indian financial year", () => {
+    expect(periodRange("year", "2027-02-10")).toEqual({ from: "2026-04-01", to: "2027-03-31" });
+    expect(periodRange("last_year", "2026-12-17")).toEqual({ from: "2025-04-01", to: "2026-03-31" });
+    expect(periodRange("quarter", "2027-01-15")).toEqual({ from: "2026-11-01", to: "2027-01-31" });
+    expect(periodRange("month", "2028-02-15")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
   });
-});
-
-it("says every status in words", () => {
-  expect([label("in_progress"), label("awaiting_agency"), label(null)]).toEqual(["In progress", "Waiting for agency", "—"]);
-  expect([tone("completed"), tone("in_progress"), tone("awaiting_approval"), tone("not_started"), tone("blocked")]).toEqual(["success", "warning", "gold", "neutral", "danger"]);
+  it("keeps names from becoming formulas in Excel", () => { expect(safeCell("=HYPERLINK()")).toBe("'=HYPERLINK()"); });
 });

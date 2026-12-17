@@ -1,49 +1,58 @@
+import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { label, periodRange, financialYear, financialYearLabel } from "@jewelos/core/marketing";
-import { marketingRead } from "@jewelos/data/marketing/api";
-import type { Json } from "@jewelos/api-client";
+import { marketingCampaignPath, workTitle, type CampaignRow, type Work } from "@jewelos/core/marketing";
+import { readCampaigns, readWork } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";
-import { CrmPageHeader, Segmented } from "@/features/customers/crmUi";
+import { CrmPageHeader, Drawer, EmptyState } from "@/features/customers/crmUi";
 import { cn } from "@/lib/utils";
-import { FilterBar, Loaded, day, useFilters, useLoad, useMarket, type Any } from "./kit";
+import { Loaded, longDay, useLoad, useMarket } from "./kit";
 
 const add = (value: string, days: number) => new Date(Date.parse(`${value}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const weekday = (value: string) => (new Date(`${value}T00:00:00Z`).getUTCDay() + 6) % 7;
-const moveMonth = (value: string, by: number) => { const date = new Date(`${value.slice(0, 7)}-01T00:00:00Z`); date.setUTCMonth(date.getUTCMonth() + by); return date.toISOString().slice(0, 10); };
+const moveMonth = (value: string, by: number) => new Date(Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 10);
 const monthTitle = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
-type View = "year" | "month" | "week" | "day";
+type Entry = Readonly<{ id: string; title: string; under: string; link: string | null; look: "campaign" | "done" | "late" | "open" }>;
 
-/** Everything with a date, from every Marketing record the person may see. Business dates are India's. */
+const entries = (campaigns: readonly CampaignRow[], work: readonly Work[]): ReadonlyMap<string, readonly Entry[]> => {
+  const days = new Map<string, Entry[]>();
+  const put = (day: string | null, entry: Entry) => { if (day) days.set(day, [...days.get(day) ?? [], entry]); };
+  for (const row of campaigns.filter((item) => item.state !== "cancelled")) {
+    const link = marketingCampaignPath(row.id);
+    put(row.start, { id: `${row.id}s`, title: row.start === row.end ? row.name : `${row.name} starts`, under: "Campaign", link, look: "campaign" });
+    if (row.key_date && row.key_date !== row.start && row.key_date !== row.end) put(row.key_date, { id: `${row.id}k`, title: `${row.name}: main day`, under: "Campaign", link, look: "campaign" });
+    if (row.end !== row.start) put(row.end, { id: `${row.id}e`, title: `${row.name} ends`, under: "Campaign", link, look: "campaign" });
+  }
+  for (const item of work) put(item.due_on, { id: item.id, title: workTitle(item), under: item.what === "step" ? `${item.activity} · ${item.campaign}` : item.campaign, link: item.what === "step" ? item.can_open ? marketingCampaignPath(item.campaign_id) : null : marketingCampaignPath(item.id), look: item.is_done ? "done" : item.is_late ? "late" : "open" });
+  return days;
+};
+
+/** A month of campaigns and work. On a phone it is a list of days. */
 export function MarketingCalendar() {
-  const { boot, go, search } = useMarket();
-  const { filters, set } = useFilters();
-  const view = (search.get("view") ?? "month") as View;
-  const at = search.get("on") ?? boot.today;
-  const year = financialYear(at);
-  const month = periodRange(`m-${at.slice(0, 7)}`)!;
-  const start = add(at, -weekday(at));
-  const range = view === "year" ? periodRange(`fy-${year}`)! : view === "month" ? { from: add(month.from, -weekday(month.from)), to: add(month.to, 6 - weekday(month.to)) } : view === "week" ? { from: start, to: add(start, 6) } : { from: at, to: at };
-  const { from: _from, to: _to, ...rest } = filters;
-  const state = useLoad(() => marketingRead<readonly Any[]>("marketing_calendar", { p_from: range.from, p_to: range.to, p_filters: rest as Json }), [range.from, range.to, JSON.stringify(rest)]);
-  const step = (by: number) => set({ on: view === "year" ? moveMonth(at, by * 12) : view === "month" ? moveMonth(at, by) : add(at, by * (view === "week" ? 7 : 1)) });
-  const title = view === "year" ? financialYearLabel(year) : view === "month" ? monthTitle(at) : view === "week" ? `${day(range.from)} to ${day(range.to)}` : day(at);
-  const days = Array.from({ length: Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1 }, (_, index) => add(range.from, index));
-  const item = (row: Any, index: number, long = false) => <button className={cn("block w-full rounded-md border-l-2 bg-task-muted px-1.5 py-1 text-left text-xs hover:bg-gold/10", row.done ? "border-success text-task-text-muted" : row.day < boot.today ? "border-danger" : "border-gold", !long && "truncate")} key={index} onClick={() => go(row.link)} title={`${label(row.kind)}: ${row.title}`} type="button"><span className="font-semibold">{label(row.kind)}</span> {row.title}{row.done ? " (done)" : ""}</button>;
+  const { start, go } = useMarket();
+  const [month, setMonth] = useState(`${start.today.slice(0, 7)}-01`);
+  const [open, setOpen] = useState<string | null>(null);
+  const from = add(month, -weekday(month));
+  const last = add(moveMonth(month, 1), -1);
+  const to = add(last, 6 - weekday(last));
+  const campaigns = useLoad(readCampaigns, []);
+  const work = useLoad(() => readWork({ from, to, done: true }), [from, to]);
+  const days = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 }, (_, index) => add(from, index));
+  const item = (entry: Entry, long = false) => { const text = <><span className={cn("block font-semibold", !long && "truncate")}>{entry.title}</span>{long ? <span className="block text-task-text-muted">{entry.under}{entry.look === "done" ? " · Done" : entry.look === "late" ? " · Late" : ""}</span> : null}</>; const look = cn("block w-full min-w-0 rounded-md border-l-4 px-1.5 text-left text-xs", long ? "min-h-11 py-1.5 text-sm" : "py-0.5", entry.look === "campaign" ? "border-gold bg-gold/15" : entry.look === "done" ? "border-success bg-task-muted text-task-text-muted" : entry.look === "late" ? "border-danger bg-danger/10" : "border-task-border bg-task-muted"); const link = entry.link; return link ? <button className={cn(look, "hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold")} key={entry.id} onClick={() => go(link)} title={entry.title} type="button">{text}</button> : <div className={look} key={entry.id}>{text}</div>; };
   return (
     <>
-      <CrmPageHeader title="Marketing Calendar" />
-      <FilterBar keys={["brand_id", "campaign_id", "branch_id", "channel_id", "workstream_id", "agency_id", "owner_id"]} />
-      <div className="mb-3 flex flex-wrap items-center gap-2"><Segmented label="View" onChange={(next) => set({ view: next })} options={[{ value: "year", label: "Year" }, { value: "month", label: "Month" }, { value: "week", label: "Week" }, { value: "day", label: "Day" }]} value={view} /><Button aria-label="Earlier" className="size-10 p-0" onClick={() => step(-1)} variant="secondary"><ChevronLeft className="size-4" /></Button><Button aria-label="Later" className="size-10 p-0" onClick={() => step(1)} variant="secondary"><ChevronRight className="size-4" /></Button><h2 className="text-base font-semibold">{title}</h2><Button onClick={() => set({ on: null })} variant="ghost">Today</Button></div>
-      <Loaded state={state}>{(rows) => {
-        const on = new Map<string, Any[]>();
-        for (const row of rows) on.set(row.day, [...(on.get(row.day) ?? []), row]);
-        if (view === "year") return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 12 }, (_, index) => moveMonth(range.from, index)).map((first) => { const items = rows.filter((row) => row.day.startsWith(first.slice(0, 7))); const main = items.filter((row) => ["campaign_start", "exhibition", "event"].includes(row.kind)); return <section className="rounded-xl border border-task-border bg-task-bg p-3" key={first}><button className="mb-2 flex w-full justify-between text-sm font-semibold hover:underline" onClick={() => set({ view: "month", on: first })} type="button"><span>{monthTitle(first)}</span><span className="font-normal text-task-text-muted">{items.length}</span></button><div className="space-y-1">{main.slice(0, 6).map((row, index) => item(row, index))}</div></section>; })}</div>;
-        if (view === "day") return <div className="space-y-1">{(on.get(at) ?? []).map((row, index) => item(row, index, true))}{on.get(at)?.length ? null : <p className="text-sm text-task-text-muted">Nothing on this day.</p>}</div>;
+      <CrmPageHeader title="Calendar" />
+      <div className="mb-3 flex items-center gap-2"><Button aria-label="Month before" className="size-11 p-0" onClick={() => setMonth(moveMonth(month, -1))} variant="secondary"><ChevronLeft className="size-4" /></Button><h2 aria-live="polite" className="min-w-40 text-center text-base font-semibold">{monthTitle(month)}</h2><Button aria-label="Next month" className="size-11 p-0" onClick={() => setMonth(moveMonth(month, 1))} variant="secondary"><ChevronRight className="size-4" /></Button>{month.slice(0, 7) === start.today.slice(0, 7) ? null : <Button onClick={() => setMonth(`${start.today.slice(0, 7)}-01`)} variant="ghost">This month</Button>}</div>
+      <Loaded state={campaigns}>{(rows) => <Loaded state={work}>{(list) => {
+        const on = entries(rows, list.rows);
+        const listed = days.filter((date) => date.startsWith(month.slice(0, 7)) && on.has(date));
         return <>
           <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-task-border bg-task-border md:grid">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((text) => <div className="bg-task-muted px-2 py-1 text-xs font-semibold text-task-text-muted" key={text}>{text}</div>)}
-            {days.map((date) => { const items = on.get(date) ?? []; const shown = view === "week" ? items : items.slice(0, 4); return <div className={cn("min-h-28 space-y-1 bg-task-bg p-1.5", view === "month" && !date.startsWith(at.slice(0, 7)) && "opacity-50")} key={date}><button className={cn("rounded-full px-1.5 text-xs tabular-nums hover:underline", date === boot.today && "bg-gold font-bold text-on-gold")} onClick={() => set({ view: "day", on: date })} type="button">{Number(date.slice(8))}</button>{shown.map((row, index) => item(row, index, view === "week"))}{items.length > shown.length ? <button className="text-xs font-semibold text-gold-secondary" onClick={() => set({ view: "day", on: date })} type="button">{items.length - shown.length} more</button> : null}</div>; })}</div>
-          <ul className="space-y-3 md:hidden">{days.filter((date) => on.has(date)).map((date) => <li key={date}><h3 className="mb-1 text-sm font-semibold">{day(date)}</h3><div className="space-y-1">{on.get(date)!.map((row, index) => item(row, index, true))}</div></li>)}{on.size ? null : <li className="text-sm text-task-text-muted">Nothing in these days.</li>}</ul></>;
-      }}</Loaded>
+            {days.map((date) => { const all = on.get(date) ?? []; return <div className={cn("min-h-28 min-w-0 space-y-1 bg-task-bg p-1.5", !date.startsWith(month.slice(0, 7)) && "opacity-50")} key={date}><span className={cn("inline-grid min-w-6 place-items-center rounded-full px-1 text-xs tabular-nums", date === start.today && "bg-gold font-bold text-on-gold")}>{Number(date.slice(8))}</span>{all.slice(0, 3).map((entry) => item(entry))}{all.length > 3 ? <button className="min-h-6 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => setOpen(date)} type="button">{all.length - 3} more</button> : null}</div>; })}</div>
+          <ul className="space-y-4 md:hidden">{listed.map((date) => <li key={date}><h3 className={cn("mb-1.5 text-sm font-semibold", date === start.today && "text-gold-secondary")}>{date === start.today ? "Today" : longDay(date)}</h3><div className="space-y-1.5">{on.get(date)!.map((entry) => item(entry, true))}</div></li>)}</ul>
+          {listed.length ? null : <div className="md:hidden"><EmptyState title="Nothing in this month" /></div>}
+          {open ? <Drawer onClose={() => setOpen(null)} title={longDay(open)}><div className="space-y-1.5">{on.get(open)?.map((entry) => item(entry, true))}</div></Drawer> : null}
+        </>;
+      }}</Loaded>}</Loaded>
     </>
   );
 }

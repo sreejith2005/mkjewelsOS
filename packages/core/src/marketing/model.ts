@@ -1,140 +1,105 @@
-/**
- * Marketing (migrations 0573-0576): the words, forms and report catalogue every Marketing screen shares.
- * The database decides what is allowed; this file only says how it is shown. Imported from "@jewelos/core/marketing",
- * so the startup bundle does not carry it.
- */
-export type Tone = "success" | "warning" | "gold" | "neutral" | "danger";
+/** What the marketing_simple_* functions of migration 0578 return, and the small rules the screens share. */
+export type Side = "online" | "offline";
+export type Output = Readonly<{ id: string; name: string; qty: number; done: number }>;
+export type Proof = Readonly<{ id: string; kind: "file" | "link"; title: string; url: string | null; mime: string | null; mine: boolean }>;
+export type Item = Readonly<{
+  id: string; version: number; name: string; branch_id: string | null; place: string | null; link: string | null; owner_id: string | null; due_on: string | null; first_due: string | null; done_on: string | null;
+  is_done: boolean; is_short: boolean; is_late: boolean; on_time: boolean; has_problem: boolean; problem: string | null; done_note: string | null; note: string | null; fee: number | null; visitors_expected: number | null;
+  can_edit: boolean; can_do: boolean; outputs: readonly Output[]; files: readonly Proof[];
+}>;
+export type Step = Readonly<{ id: string; version: number; title: string; owner_id: string | null; due_on: string | null; done: boolean; late: boolean; can_do: boolean }>;
+export type Activity = Readonly<{
+  id: string; version: number; name: string; kind_id: string | null; side: Side; agency_id: string | null; owner_id: string | null; due_on: string | null; note: string | null; budget: number | null; spent: number | null;
+  can_edit: boolean; items: readonly Item[]; steps: readonly Step[];
+}>;
+export type Outcome = Readonly<{ views: number; enquiries: number; visitors: number; customers: number; sales: number | null }>;
+export type Result = Outcome & Readonly<{ id: string; version: number; activity_id: string | null; on: string; note: string | null; can_edit: boolean }>;
+export type CampaignRow = Outcome & Readonly<{
+  id: string; name: string; start: string; end: string; key_date: string | null; branch_ids: readonly string[]; owner_id: string | null; state: "upcoming" | "running" | "finished" | "cancelled";
+  items: number; done: number; late: number; problems: number; short: number; on_time: number; waiting: number; online: number; online_done: number; offline: number; offline_done: number; budget: number | null; spent: number | null;
+}>;
+export type Campaign = CampaignRow & Readonly<{ version: number; offer: string | null; can_plan: boolean; found: string; activities: readonly Activity[]; results: readonly Result[] }>;
+export type KindStep = Readonly<{ title: string; from: "start" | "key" | "end"; days: number }>;
+export type Kind = Readonly<{ id: string; version: number; side: Side; name: string; item_word: string; per_store: boolean; asks_place: boolean; asks_visitors: boolean; outputs: readonly string[]; steps: readonly KindStep[]; sort_order: number; is_active: boolean }>;
+export type Choice = Readonly<{ id: string; name: string; active: boolean }>;
+export type MarketingStart = Readonly<{
+  me: string; today: string; sees_all: boolean; sees_money: boolean; can: Readonly<Record<"manage" | "finance" | "export" | "settings", boolean>>; reminders: boolean | null;
+  kinds: readonly Kind[]; agencies: readonly Choice[]; branches: readonly Choice[]; people: readonly Choice[];
+}>;
+/** One line of To Do: promised work, a plan that still has to be written, or a checklist step. */
+export type Work = Readonly<{
+  what: "item" | "plan" | "step"; id: string; version: number; title: string; campaign_id: string; campaign: string; activity_id: string; activity: string; side: Side; agency_id: string | null; owner_id: string | null; branch_id: string | null;
+  due_on: string | null; done_on: string | null; is_done: boolean; is_late: boolean; has_problem: boolean; problem: string | null; promised: number; delivered: number; can_open: boolean; can_do: boolean;
+}>;
+export type MarketingHome = Readonly<{ campaigns: readonly CampaignRow[]; late: number; today: number; week: number; problems: number; attention: readonly Work[] }>;
+export type Agency = Readonly<{
+  id: string; version: number; name: string; services: string | null; contact_person: string | null; phone: string | null; email: string | null; remarks: string | null; ended: boolean; items: number; done: number; late: number; short: number; on_time: number;
+  open: readonly Readonly<{ id: string; name: string; activity: string; campaign_id: string; campaign: string; due_on: string | null; late: boolean }>[];
+}>;
+export type KindResult = Outcome & Readonly<{ name: string; side: Side; items: number; done: number; late: number; on_time: number; spent: number | null }>;
+export type Spend = Readonly<{ id: string; version: number; campaign_id: string | null; campaign: string | null; activity_id: string | null; activity: string | null; agency_id: string | null; vendor: string | null; title: string; amount: number; on: string; paid_on: string | null }>;
 
-/** Words for stored values that plain title case would get wrong. */
-const WORDS: Readonly<Record<string, string>> = {
-  awaiting_approval: "Waiting for approval", awaiting_agency: "Waiting for agency", awaiting_performance: "Waiting for performance reports", awaiting_final_review: "Waiting for final review",
-  awaiting_proposal: "Waiting for proposal", awaiting: "Performance data due", submitted: "Sent for verification", under_verification: "Being verified", corrections_required: "Corrections needed", not_defined: "Scope not defined",
-  change_requested: "Scope change requested", not_requested: "Not requested", not_due: "Not due yet", partial: "Partly reported", final: "Final report done", pending_approval: "Waiting for approval", correction: "Correction requested",
-  kpi_targets: "KPI targets", kpi: "KPI", mk_jewels: "MK JEWELS", mis: "MIS", cmo: "CMO", manager: "Reporting manager", utm: "UTM link", qr: "QR code", ad_spend: "Advertising spend", b2b_dealer: "B2B dealer", upi: "UPI", do_not_use: "Do not use",
-  internal_and_agency: "Internal team and agency", internal: "Internal team", agency: "Agency", no_expense: "No expense", part_paid: "Partly paid",
-  campaign_concept: "Campaign concept", final_creative: "Final creative", external: "Outside reference", interaction: "CRM visit or call", client: "CRM client", order: "Order number", higher: "Higher is better", lower: "Lower is better",
-  unique: "Unique count (not added up)", latest: "Latest value", ratio: "Ratio of two KPIs", none: "Not added up", sum: "Sum", weighted_average: "Weighted average", ongoing: "Ongoing work",
+export type State = Readonly<{ text: string; tone: "muted" | "neutral" | "gold" | "success" | "warning" | "danger" }>;
+/** One word for where a piece of work stands. Done with less than promised is said, never hidden. */
+export function itemState(item: Pick<Item, "is_done" | "is_short" | "on_time" | "has_problem" | "is_late" | "outputs">): State {
+  if (item.is_done) return item.is_short ? { text: "Done, less than promised", tone: "warning" } : item.on_time ? { text: "Done", tone: "success" } : { text: "Done late", tone: "warning" };
+  if (item.has_problem) return { text: "Problem", tone: "danger" };
+  if (item.is_late) return { text: "Late", tone: "danger" };
+  return item.outputs.some((output) => output.done > 0) ? { text: "In progress", tone: "gold" } : { text: "Not done yet", tone: "neutral" };
+}
+export function activityState(activity: Pick<Activity, "items">): State {
+  const items = activity.items;
+  if (!items.length) return { text: "Plan not added yet", tone: "warning" };
+  if (items.every((item) => item.is_done)) return items.some((item) => item.is_short) ? { text: "Done, less than promised", tone: "warning" } : { text: "Done", tone: "success" };
+  if (items.some((item) => item.has_problem)) return { text: "Problem", tone: "danger" };
+  if (items.some((item) => item.is_late)) return { text: "Late", tone: "danger" };
+  return items.some((item) => item.is_done || item.outputs.some((output) => output.done > 0)) ? { text: "In progress", tone: "gold" } : { text: "Not done yet", tone: "neutral" };
+}
+export const CAMPAIGN_STATE: Readonly<Record<CampaignRow["state"], State>> = {
+  running: { text: "Running now", tone: "gold" }, upcoming: { text: "Coming up", tone: "neutral" }, finished: { text: "Finished", tone: "muted" }, cancelled: { text: "Cancelled", tone: "muted" },
 };
 
-export function label(value: string | null | undefined): string {
-  if (!value) return "—";
-  return WORDS[value] ?? value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
+/** One line of work in words: "Pole banners: SV Road". */
+export const workTitle = (work: Pick<Work, "what" | "title" | "activity">): string =>
+  work.what === "plan" ? `Add the plan: ${work.title}` : work.what === "item" && work.activity !== work.title ? `${work.activity}: ${work.title}` : work.title;
+
+/** A whole percentage, rounded down so that 100 means all of it; null when there is nothing to measure. */
+export function percent(part: number, whole: number): number | null {
+  return whole > 0 ? Math.floor((Math.min(part, whole) * 100) / whole) : null;
 }
 
-/** The colour that goes with a status. The word is always shown too. */
-export function tone(value: string | null | undefined): Tone {
-  switch (value) {
-    case "completed": case "approved": case "accepted": case "finalised": case "final": case "closed": case "done": case "verified": case "settled": case "held": case "active": case "internally_verified": case "directly_confirmed": case "excellent": case "good": return "success";
-    case "in_progress": case "live": case "partial": case "part_paid": case "open": case "satisfactory": case "agency_reported": case "execution_completed": return "warning";
-    case "awaiting_approval": case "awaiting_agency": case "awaiting_proposal": case "awaiting_performance": case "awaiting_final_review": case "awaiting": case "submitted": case "resubmitted": case "under_verification": case "under_review": case "pending_approval": case "proposal_received": case "change_requested": case "pending": case "scheduled": return "gold";
-    case "blocked": case "rejected": case "corrections_required": case "correction": case "revision_requested": case "overdue": case "unpaid": case "unsatisfactory": case "needs_improvement": case "critical": case "do_not_use": return "danger";
-    default: return "neutral";
+/** The promised numbers of several items added by name: three influencers with 2 reels each are 6 reels. */
+export function totalOutputs(items: readonly Pick<Item, "outputs">[]): readonly Readonly<{ name: string; qty: number; done: number }>[] {
+  const totals = new Map<string, { name: string; qty: number; done: number }>();
+  for (const output of items.flatMap((item) => item.outputs)) {
+    const key = output.name.trim().toLowerCase();
+    const total = totals.get(key) ?? { name: output.name, qty: 0, done: 0 };
+    total.qty += output.qty; total.done += Math.min(output.done, output.qty);
+    totals.set(key, total);
   }
+  return [...totals.values()];
 }
 
-// Forms ------------------------------------------------------------------------------------------------------------------
-/** `ref:*` is a choice from the section's lists, `refs:*` several; `list` is short texts separated by commas. */
-export type FieldType = "text" | "long" | "num" | "money" | "date" | "datetime" | "bool" | "list" | "links" | "dates" | `pick:${string}` | `ref:${RefKind}` | `refs:${RefKind}`;
-export type RefKind = "brand" | "channel" | "campaign_category" | "agency_type" | "workstream" | "type" | "agency" | "person" | "branch" | "kpi" | "campaign" | "template" | "influencer";
-/** key, label, type, flags: "r" required, "m" under More details, "$" only for people who see amounts. */
-export type FieldDef = readonly [key: string, label: string, type: FieldType, flags?: string];
+export type WorkGroup = "late" | "today" | "week" | "later" | "done";
+const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export function workGroup(work: Pick<Work, "is_done" | "due_on">, today: string): WorkGroup {
+  if (work.is_done) return "done";
+  if (!work.due_on) return "later";
+  return work.due_on < today ? "late" : work.due_on === today ? "today" : work.due_on <= addDays(today, 7) ? "week" : "later";
+}
 
-const KIND = "pick:";
-export const FORMS: Readonly<Record<string, readonly FieldDef[]>> = {
-  campaign: [
-    ["name", "Campaign name", "text", "r"], ["brand_id", "Brand (empty: shared)", "ref:brand"], ["category_id", "Category", "ref:campaign_category"], ["kind", "Type", `${KIND}campaign,ongoing`],
-    ["objective", "Objective", "long"], ["proposed_start", "Start", "date"], ["proposed_end", "End", "date"], ["owner_id", "Campaign owner", "ref:person"], ["accountable_id", "Accountable person", "ref:person"],
-    ["reach", "Where", `${KIND}branches,cities,nationwide,segment`], ["branch_ids", "Stores", "refs:branch"], ["cities", "Cities", "list"], ["proposed_budget", "Proposed budget", "money", "$"],
-    ["description", "Description", "long", "m"], ["target_audience", "Target audience", "text", "m"], ["customer_segment", "Customer segment", "text", "m"], ["customer_insight", "Customer insight", "long", "m"], ["customer_motivation", "Customer motivation", "long", "m"],
-    ["proposition", "Campaign proposition", "long", "m"], ["offer_details", "Offer", "long", "m"], ["product_focus", "Product or collection", "text", "m"], ["expected_leads", "Expected leads", "num", "m"], ["expected_qualified", "Expected qualified enquiries", "num", "m"],
-    ["expected_appointments", "Expected appointments", "num", "m"], ["expected_footfall", "Expected footfall", "num", "m"], ["expected_new_customers", "Expected new customers", "num", "m"], ["expected_sales", "Expected sales or orders", "money", "m$"],
-    ["commercial_feasibility", "Commercial feasibility", "long", "m"], ["inventory_readiness", "Inventory readiness", "long", "m"], ["risks", "Risks", "long", "m"], ["dependencies", "Dependencies", "long", "m"], ["review_dates", "Review dates", "dates", "m"],
-    ["management_remarks", "Management remarks", "long", "m"], ["learnings", "Key learnings", "long", "m"], ["recommendations", "Recommendations", "long", "m"],
-  ],
-  campaign_profit: [["contribution_profit", "Contribution profit from this campaign", "money", "r"], ["contribution_note", "Where this figure comes from", "text", "r"]],
-  activity: [
-    ["name", "Activity", "text", "r"], ["workstream_id", "Workstream", "ref:workstream"], ["activity_type_id", "Activity type", "ref:type"], ["branch_id", "Store", "ref:branch"], ["execution_type", "Done by", `${KIND}internal,agency,vendor,freelancer,internal_and_agency`],
-    ["agency_id", "Agency or vendor", "ref:agency"], ["owner_id", "Internal owner", "ref:person"], ["planned_start", "Planned start", "date"], ["planned_end", "Deadline", "date"], ["budget", "Budget", "money", "$"],
-    ["description", "Description", "long", "m"], ["objective", "Objective", "long", "m"], ["accountable_id", "Accountable person", "ref:person", "m"], ["channel_id", "Channel", "ref:channel", "m"], ["also_channel_ids", "Also supports", "refs:channel", "m"], ["city", "City", "text", "m"],
-    ["agency_contact", "Agency contact", "text", "m"], ["priority", "Priority", `${KIND}low,medium,high,critical`, "m"], ["frequency", "Repeats", `${KIND}once,weekly,fortnightly,monthly,quarterly`, "m"], ["requires_performance", "Needs a performance report", "bool", "m"],
-    ["risks", "Risks", "long", "m"], ["next_action", "Next action", "text", "m"], ["remarks", "Remarks", "long", "m"], ["sort_order", "Order in the list", "num", "m"],
-  ],
-  deliverable: [["name", "Deliverable", "text", "r"], ["approved_qty", "Quantity", "num", "r"], ["unit", "Unit", "text"], ["due_on", "Due", "date"], ["is_checklist", "Checklist item", "bool"]],
-  assignment: [["agency_id", "Agency", "ref:agency", "r"], ["internal_owner_id", "Internal owner", "ref:person"], ["proposal_requested_on", "Plan requested on", "date"], ["proposal_due_on", "Plan due on", "date"], ["scope", "What they are asked to do", "long"]],
-  proposal: [["title", "Title", "text", "r"], ["agency_id", "Agency", "ref:agency", "r"], ["submitted_on", "Received on", "date"], ["reviewer_id", "Internal reviewer", "ref:person"], ["commercials", "Total commercials", "money", "$"], ["timeline", "Timeline", "text", "m"], ["commercial_notes", "Commercial terms", "long", "m$"],
-    ["kpi_notes", "Proposed KPI targets", "long", "m"], ["dependencies", "Dependencies", "long", "m"], ["remarks", "Remarks", "long", "m"]],
-  proposal_item: [["group_name", "Activity (for example the influencer)", "text", "r"], ["deliverable", "Deliverable", "text", "r"], ["quantity", "Quantity", "num", "r"], ["unit", "Unit", "text"], ["amount", "Amount", "money", "$"], ["starts_on", "Starts", "date"], ["due_on", "Due", "date"], ["owner_id", "Internal owner", "ref:person"], ["influencer_id", "Influencer", "ref:influencer"], ["branch_id", "Store", "ref:branch"], ["notes", "Notes", "text", "m"]],
-  collaboration: [["influencer_id", "Influencer", "ref:influencer", "r"], ["proposed_commercial", "Proposed commercial", "money", "$"], ["content_concept", "Content concept", "long"], ["creative_brief", "Creative brief", "long"], ["shoot_date", "Shoot date", "date"], ["shoot_location", "Shoot location", "text"], ["publishing_date", "Publishing date", "date"], ["published_urls", "Published links", "links"],
-    ["usage_rights", "Usage rights", "text", "m"], ["usage_rights_expiry", "Usage rights end", "date", "m"], ["rating", "Rating (1 to 5)", "num", "m"], ["assessment", "Assessment", "long", "m"]],
-  kpi_target: [["kpi_id", "KPI", "ref:kpi", "r"], ["target", "Target", "num", "r"], ["change_reason", "Reason for changing an approved target", "text"]],
-  checkpoint: [["label", "Report name", "text", "r"], ["due_on", "Due", "date", "r"], ["is_final", "This is the final report", "bool"]],
-  tracking_code: [["kind", "Kind", `${KIND}utm,qr,referral`, "r"], ["code", "Code", "text", "r"], ["destination", "Page it opens", "text"], ["utm_source", "Source", "text"], ["utm_medium", "Medium", "text"], ["notes", "Notes", "text"]],
-  attribution: [["outcome", "Result", `${KIND}lead,qualified_lead,appointment,store_visit,new_customer,purchase,repeat_purchase,b2b_dealer`, "r"], ["subject_kind", "Identified by", `${KIND}client,interaction,order,external`, "r"], ["subject_key", "Code or number", "text", "r"], ["occurred_on", "Date", "date", "r"], ["amount", "Amount", "money"],
-    ["classification", "How sure", `${KIND}agency_reported,estimated,unattributed,internally_verified,directly_confirmed`], ["branch_id", "Store", "ref:branch"], ["is_primary", "Primary credit (counted)", "bool"], ["source", "Source", "text", "m"], ["window_exception", "Reason it counts outside the campaign dates", "text", "m"], ["remarks", "Remarks", "text", "m"]],
-  plan_item: [["title", "Campaign", "text", "r"], ["month", "Month", `${KIND}4,5,6,7,8,9,10,11,12,1,2,3`, "r"], ["brand_id", "Brand (empty: shared)", "ref:brand"], ["category_id", "Category", "ref:campaign_category"], ["branch_ids", "Stores", "refs:branch"], ["estimated_budget", "Estimated budget", "money", "$"], ["proposed_workstream_ids", "Main activities", "refs:workstream"], ["proposed_agency_ids", "Agencies", "refs:agency"], ["planning_progress", "Planning progress (%)", "num"],
-    ["concept", "Campaign concept", "long", "m"], ["brainstormed_on", "Discussed on", "date", "m"], ["customer_motivation", "Customer motivation", "long", "m"], ["visit_reason", "Why customers will visit", "long", "m"], ["offer", "Offer", "long", "m"], ["commercial_feasibility", "Commercial feasibility", "long", "m"], ["margin_inventory", "Margin and inventory", "long", "m"], ["strategy", "Marketing strategy", "long", "m"], ["proposed_activities", "Other activities", "long", "m"],
-    ["expected_results", "Expected results", "long", "m"], ["expected_leads", "Expected leads", "num", "m"], ["expected_appointments", "Expected appointments", "num", "m"], ["expected_footfall", "Expected footfall", "num", "m"], ["expected_revenue", "Expected revenue", "money", "m$"], ["decisions", "Decisions taken", "long", "m"]],
-  agency: [["name", "Agency", "text", "r"], ["agency_type_id", "Type", "ref:agency_type"], ["status", "Status", `${KIND}draft,active,on_hold,ended`], ["brand_ids", "Brands", "refs:brand"], ["workstream_ids", "Workstreams", "refs:workstream"], ["cities", "Cities", "list"], ["services", "Services", "long"], ["relationship_owner_id", "Internal relationship owner", "ref:person"],
-    ["contact_person", "Contact person", "text"], ["phone", "Phone", "text"], ["email", "Email", "text"], ["contract_start", "Contract start", "date", "m"], ["contract_end", "Contract end", "date", "m"], ["renewal_date", "Renewal date", "date", "m"], ["monthly_retainer", "Monthly retainer", "money", "m$"], ["commercials", "Approved commercials", "long", "m$"], ["payment_terms", "Payment terms", "text", "m$"],
-    ["scope_of_work", "Scope of work", "long", "m"], ["service_levels", "Service levels", "long", "m"], ["remarks", "Remarks", "long", "m"]],
-  influencer: [["name", "Name", "text", "r"], ["instagram_handle", "Instagram handle", "text"], ["city", "City", "text"], ["content_category", "Content category", "text"], ["followers", "Followers", "num"], ["average_views", "Average views", "num"], ["engagement_rate", "Engagement rate (%)", "num"], ["agency_id", "Represented by", "ref:agency"], ["status", "Status", `${KIND}prospect,active,paused,do_not_use`],
-    ["profile_links", "Profile links", "links", "m"], ["audience_demographics", "Audience", "long", "m"], ["contact_details", "Contact details", "text", "m"], ["remarks", "Remarks", "long", "m"]],
-  budget: [["level", "Budget for", `${KIND}brand,channel,workstream,agency,branch`, "r"], ["brand_id", "Brand", "ref:brand"], ["channel_id", "Channel", "ref:channel"], ["workstream_id", "Workstream", "ref:workstream"], ["agency_id", "Agency", "ref:agency"], ["branch_id", "Store", "ref:branch"], ["proposed", "Amount", "money", "r"], ["notes", "Notes", "text"]],
-  expense: [["description", "What it is for", "text", "r"], ["kind", "Kind", `${KIND}retainer,campaign_fee,vendor,ad_spend,production,influencer,printing,media,installation,reimbursement,other`], ["campaign_id", "Campaign (empty: none)", "ref:campaign"], ["agency_id", "Agency", "ref:agency"], ["vendor_name", "Other vendor", "text"], ["committed_amount", "Committed", "money"], ["incurred_amount", "Incurred", "money"], ["incurred_on", "Incurred on", "date"],
-    ["is_unplanned", "Not in the approved plan", "bool"], ["over_budget_reason", "Reason, if beyond the budget or unplanned", "text"], ["brand_id", "Brand", "ref:brand", "m"], ["branch_id", "Store", "ref:branch", "m"]],
-  invoice: [["invoice_no", "Invoice number", "text", "r"], ["invoice_date", "Invoice date", "date", "r"], ["due_on", "Payment due", "date"], ["amount", "Amount before tax", "money", "r"], ["tax", "Tax", "money"], ["remarks", "Remarks", "text"]],
-  payment: [["amount", "Amount paid", "money", "r"], ["paid_on", "Paid on", "date", "r"], ["mode", "Mode", `${KIND}bank_transfer,upi,cheque,cash,card,other`], ["reference", "Reference (UTR or cheque number)", "text"], ["remarks", "Remarks", "text"]],
-  corrective_action: [["title", "Action", "text", "r"], ["agency_id", "Agency", "ref:agency", "r"], ["owner_id", "Owner", "ref:person"], ["due_on", "Due", "date"], ["status", "Status", `${KIND}open,done,dropped`], ["completed_on", "Done on", "date"], ["outcome", "Outcome", "long"]],
-  meeting: [["name", "Meeting", "text", "r"], ["starts_at", "Date and time", "datetime", "r"], ["recurrence", "Repeats", `${KIND}none,weekly,fortnightly,monthly,quarterly`], ["participant_ids", "Participants", "refs:person"], ["campaign_ids", "Campaigns", "refs:campaign"], ["agenda", "Agenda", "long"], ["status", "Status", `${KIND}scheduled,held,cancelled`], ["discussion", "Discussion points", "long"], ["decisions", "Decisions", "long"], ["open_decisions", "Still to decide (shown in the next meeting)", "long"], ["follow_up_on", "Follow-up date", "date"]],
-  meeting_action: [["title", "Action", "text", "r"], ["owner_id", "Owner", "ref:person"], ["due_on", "Due", "date"], ["status", "Status", `${KIND}open,done,dropped`]],
-  lookup: [["name", "Name", "text", "r"], ["kind", "List", `${KIND}brand,channel,campaign_category,agency_type`, "r"], ["code", "Code (small letters, no spaces)", "text", "r"], ["sort_order", "Order", "num"], ["is_active", "In use", "bool"]],
-  workstream: [["name", "Workstream", "text", "r"], ["code", "Code (small letters, no spaces)", "text", "r"], ["channel_id", "Channel", "ref:channel"], ["brand_id", "Only for brand", "ref:brand"], ["template_id", "Report template", "ref:template"], ["description", "Note", "text"], ["sort_order", "Order", "num"], ["is_active", "In use", "bool"]],
-  activity_type: [["name", "Activity type", "text", "r"], ["workstream_id", "Workstream", "ref:workstream", "r"], ["channel_id", "Channel, if different", "ref:channel"], ["template_id", "Report template, if different", "ref:template"], ["requires_performance", "Needs a performance report", "bool"], ["is_active", "In use", "bool"]],
-  kpi: [["name", "KPI", "text", "r"], ["key", "Key (small letters, no spaces)", "text", "r"], ["category", "Category", `${KIND}operational,business,financial,engagement,acquisition,retention,agency`, "r"], ["unit", "Unit", `${KIND}number,currency,percent,ratio,days`], ["aggregation", "How it adds up", `${KIND}sum,unique,latest,min,max,weighted_average,ratio,none`], ["is_cumulative", "Reported as a running total", "bool"], ["target_direction", "Target", `${KIND}higher,lower`],
-    ["numerator_key", "Ratio: key above the line", "text", "m"], ["denominator_key", "Ratio: key below the line", "text", "m"], ["multiplier", "Ratio: multiply by", "num", "m"], ["weight_key", "Weighted by key", "text", "m"], ["description", "Description", "text", "m"], ["data_source", "Data source", "text", "m"], ["calculation", "Calculation", "text", "m"], ["workstream_ids", "Workstreams", "refs:workstream", "m"], ["reporting_frequency", "Reported", `${KIND}checkpoint,weekly,monthly,once`, "m"], ["evidence_required", "Needs evidence", "bool", "m"], ["verification_required", "Needs verification", "bool", "m"], ["is_active", "In use", "bool", "m"]],
-};
+export type PeriodId = "month" | "quarter" | "year" | "last_year" | "all";
+/** Periods for Results. The year runs from April to March. */
+export function periodRange(period: PeriodId, today: string): Readonly<{ from: string | null; to: string | null }> {
+  if (period === "all") return { from: null, to: null };
+  const year = Number(today.slice(0, 4)); const month = Number(today.slice(5, 7));
+  if (period === "month") return { from: `${today.slice(0, 8)}01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
+  if (period === "quarter") return { from: new Date(Date.UTC(year, month - 3, 1)).toISOString().slice(0, 10), to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
+  const first = (month < 4 ? year - 1 : year) - (period === "last_year" ? 1 : 0);
+  return { from: `${first}-04-01`, to: `${first + 1}-03-31` };
+}
 
-export const APPROVAL_CATEGORIES = ["campaign_concept", "campaign_plan", "campaign_budget", "agency_proposal", "activity_plan", "influencer_selection", "agency_commercials", "creative_concept", "final_creative", "additional_scope", "additional_expense", "completion_report", "performance_report", "campaign_closure"] as const;
-export const MEETING_NAMES = ["Weekly Marketing Execution Review", "Weekly Digital and Performance Review", "Fortnightly Influencer and Content Review", "Weekly CRM and Customer Intelligence Review", "Monthly PR Review", "Exhibition Review", "Monthly Campaign Brainstorming", "Monthly Marketing Performance Review"] as const;
-export const SCORE_AREAS = ["delivery", "timeliness", "quality", "performance", "responsiveness", "commercial_value", "scope", "creative_initiative", "reporting", "budget", "corrective"] as const;
-/** Scored by a person, always with a remark. Every other area is calculated. */
-export const RATED_AREAS: readonly string[] = ["quality", "responsiveness", "commercial_value", "creative_initiative"];
-const AREA_LABELS: Readonly<Record<string, string>> = { scope: "Scope fulfilment", delivery: "Deliverable completion", timeliness: "On-time delivery", quality: "Work quality", creative_initiative: "Creative initiative", reporting: "Reporting compliance", performance: "KPI performance", budget: "Budget compliance", commercial_value: "Commercial value", corrective: "Corrective actions done" };
-export const areaLabel = (key: string): string => AREA_LABELS[key] ?? label(key);
-
-/** The assessment questions every completion report asks, beside its template's own. */
-export const ASSESSMENT: readonly FieldDef[] = [
-  ["execution_summary", "What was completed?", "long", "r"], ["not_completed", "What was not completed?", "long"], ["scope_fulfilled", "Was the approved scope fulfilled?", "bool", "r"], ["quality_satisfactory", "Was the quality satisfactory?", "bool", "r"], ["targets_achieved", "Were the business targets achieved?", "bool"], ["additional_work", "Additional work done", "long"],
-  ["challenges", "Challenges", "long"], ["corrective_actions", "Corrective actions needed", "long"], ["worked_well", "What worked well?", "long"], ["improvements", "What should improve?", "long"], ["repeat_activity", "Repeat this activity?", "bool"], ["reuse_agency", "Use this agency again?", "bool"], ["additional_expense_reason", "Reason for additional expense", "long"],
-];
-
-// Columns ----------------------------------------------------------------------------------------------------------------
-export type Format = "text" | "name" | "status" | "date" | "instant" | "money" | "num" | "unit" | "pct" | "yes";
-export type ColumnDef = readonly [key: string, label: string, format?: Format];
-const COUNTS: readonly ColumnDef[] = [["planned", "Planned", "num"], ["approved", "Approved", "num"], ["completed", "Completed", "num"], ["in_progress", "In progress", "num"], ["pending", "Not started", "num"], ["waiting", "Waiting", "num"], ["blocked", "Blocked", "num"], ["overdue", "Overdue*", "num"], ["completion_pct", "Completion", "pct"], ["on_time_pct", "On time", "pct"]];
-const QTY: readonly ColumnDef[] = [["approved_qty", "Approved quantity", "num"], ["accepted_qty", "Accepted", "num"], ["pending_qty", "Pending", "num"], ["fulfilment_pct", "Fulfilment", "pct"]];
-const MONEY: readonly ColumnDef[] = [["approved_budget", "Approved budget", "money"], ["committed", "Committed", "money"], ["actual", "Actual", "money"], ["variance", "Left", "money"], ["utilisation", "Used", "pct"]];
-const PAID: readonly ColumnDef[] = [["invoiced", "Invoiced", "money"], ["paid", "Paid", "money"], ["outstanding", "Outstanding", "money"]];
-const ACTIVITY: readonly ColumnDef[] = [["ref", "ID"], ["campaign", "Campaign"], ["main", "Main activity"], ["name", "Activity"], ["agency_id", "Agency", "name"], ["owner_id", "Internal owner", "name"], ["planned_end", "Due", "date"]];
-export const ACTIVITY_COLUMNS: readonly ColumnDef[] = [["name", "Activity"], ["ref", "ID"], ["campaign", "Campaign"], ["brand_id", "Brand", "name"], ["channel_id", "Channel", "name"], ["main", "Main activity"], ["agency_id", "Agency", "name"], ["owner_id", "Internal owner", "name"], ["planned_start", "Start", "date"], ["planned_end", "Due", "date"], ["execution_status", "Execution", "status"], ["progress", "Delivered", "pct"], ["approval_status", "Approval", "status"], ["report_status", "Report", "status"], ["budget", "Budget", "money"], ["actual", "Actual", "money"], ["next_action", "Next action"], ["evidence", "Evidence", "num"]];
-const KPI: readonly ColumnDef[] = [["group_id", "", "name"], ["name", "KPI"], ["unit", "Unit", "status"], ["target", "Target", "unit"], ["actual", "Actual", "unit"], ["achievement", "Achieved", "pct"], ["variance", "Difference", "unit"], ["unverified", "Not verified yet", "num"], ["note", "Note"]];
-
-export type ReportDef = readonly [key: string, title: string, columns: readonly ColumnDef[], filter?: Readonly<Record<string, string>> | undefined];
-const by = (dim: string, title: string, columns: readonly ColumnDef[], filter?: Readonly<Record<string, string>>): ReportDef => [`summary_${dim}`, title, [["label", label(dim)], ...columns], filter];
-const kpiBy = (dim: string, title: string, filter?: Readonly<Record<string, string>>): ReportDef => [`kpi_${dim}`, title, KPI.map((column, index) => index ? column : ["group_id", label(dim), "name"] as const), filter];
-/** A workstream named in a report is found by its code when the report is opened. */
-const stream = (title: string, code: string): ReportDef => kpiBy("campaign", title, { workstream: code });
-
-export const REPORTS: readonly (readonly [group: string, reports: readonly ReportDef[]])[] = [
-  ["Campaigns", [by("campaign", "Campaign activity status", COUNTS), ["completed", "Campaign completion", [...ACTIVITY, ["actual_end", "Completed", "date"], ["report_status", "Report", "status"]]], kpiBy("campaign", "Campaign target and actual"), by("campaign", "Campaign budget", [...MONEY, ...PAID]), by("campaign", "Campaign comparison", [["completion_pct", "Completion", "pct"], ["on_time_pct", "On time", "pct"], ["fulfilment_pct", "Fulfilment", "pct"], ...MONEY]),
-    ["learnings", "Learnings and recommendations", [["campaign_id", "Campaign", "name"], ["learnings", "Key learnings"], ["recommendations", "Recommendations"], ["worked_well", "What worked well"], ["improvements", "What should improve"]]]]],
-  ["Agencies", [by("agency", "Agency activities", COUNTS), ["deliverables", "Agency deliverables", [["agency_id", "Agency", "name"], ["campaign_id", "Campaign", "name"], ["activity", "Activity"], ["deliverable", "Deliverable"], ["approved_qty", "Approved", "num"], ["delivered_qty", "Delivered", "num"], ["accepted_qty", "Accepted", "num"], ["rejected_qty", "Rejected", "num"], ["pending_qty", "Pending", "num"], ["fulfilment_pct", "Fulfilment", "pct"], ["due_on", "Due", "date"], ["is_overdue", "Overdue", "yes"]]],
-    by("agency", "Agency fulfilment", QTY), ["pending_plans", "Agency plans pending", [["agency_id", "Agency", "name"], ["campaign_id", "Campaign", "name"], ["activity", "Main activity"], ["requested_on", "Requested", "date"], ["due_on", "Due", "date"], ["days_pending", "Days pending", "num"], ["owner_id", "Internal owner", "name"], ["overdue", "Overdue", "yes"]]], by("agency", "Agency budget and payments", [...MONEY, ...PAID]), kpiBy("agency", "Agency KPI performance"),
-    ["scorecards", "Agency scorecards", [["agency_id", "Agency", "name"], ["month", "Month", "date"], ["total", "Score", "num"], ["assessment", "Assessment", "status"], ["status", "Status", "status"], ["activities_due", "Activities due", "num"], ["activities_completed", "Completed", "num"], ["remarks", "Remarks"]]]]],
-  ["Channels", [by("channel", "Online and offline", [...COUNTS, ...MONEY]), by("workstream", "Workstreams", [...COUNTS, ...MONEY]), kpiBy("channel", "Online and offline KPIs"), stream("Influencer marketing", "influencer"), stream("Social media", "social_media"), stream("Digital marketing", "digital"), stream("Outdoor marketing", "outdoor"), stream("Store events", "in_store_events"), stream("MK JEWELS exhibitions", "mk_exhibitions"), stream("Jewelista exhibitions", "jewelista_exhibitions"), stream("WhatsApp and calling", "whatsapp_calling"), stream("PR", "pr")]],
-  ["Management", [by("brand", "By brand", [...COUNTS, ...MONEY]), by("branch", "By store", [...COUNTS, ...MONEY]), by("city", "By city", [...COUNTS, ...MONEY]), by("owner", "By person", COUNTS), by("month", "By month", [...COUNTS, ...MONEY]), by("quarter", "By quarter", [...COUNTS, ...MONEY]), by("year", "By financial year", [...COUNTS, ...MONEY]), ["overdue", "Overdue activities", [...ACTIVITY, ["days_overdue", "Days late", "num"], ["execution_status", "Execution", "status"], ["blocker", "Blocker"]]],
-    ["pending_completion", "Completion reports pending", [...ACTIVITY, ["report_status", "Report", "status"]]], ["pending_performance", "Performance reports pending", [...ACTIVITY, ["actual_end", "Completed", "date"], ["performance_state", "Performance", "status"]]],
-    ["acquisition", "Customer acquisition", [["campaign_id", "Campaign", "name"], ["leads", "Leads", "num"], ["qualified_leads", "Qualified", "num"], ["appointments", "Appointments", "num"], ["store_visits", "Visits", "num"], ["new_customers", "New customers", "num"], ["buyers", "Buyers", "num"], ["orders", "Orders", "num"], ["actual", "Expense", "money"], ["cost_per_lead", "Cost per lead", "money"], ["cac", "Cost per new customer", "money"]]],
-    ["revenue", "Revenue attribution", [["occurred_on", "Date", "date"], ["campaign_id", "Campaign", "name"], ["outcome", "Result", "status"], ["subject_key", "Code or number"], ["amount", "Amount", "money"], ["classification", "How sure", "status"], ["is_primary", "Counted", "yes"], ["branch_id", "Store", "name"]]],
-    ["roi", "Marketing ROI", [["campaign_id", "Campaign", "name"], ["contribution_profit", "Contribution profit", "money"], ["actual", "Expense", "money"], ["roi", "ROI", "pct"], ["contribution_note", "Source of profit figure"]]], ["activity_tracker", "All activities", ACTIVITY_COLUMNS]]],
-];
+/** A text that a spreadsheet must not read as a formula. */
+export function safeCell(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}

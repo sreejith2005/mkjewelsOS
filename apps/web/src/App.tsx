@@ -26,6 +26,10 @@ import {
   Gauge,
   Gift,
   ShoppingBag,
+  BarChart3,
+  Briefcase,
+  CalendarDays,
+  IndianRupee,
 } from "lucide-react";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
@@ -38,6 +42,7 @@ import {
   resolvePageAccess,
   type PageId,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
+  MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
@@ -137,6 +142,9 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 /** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
   walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
+};
+const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
+  overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
 };
 
 // Workspace, analytics and data-management pages use the whole content area and
@@ -340,8 +348,13 @@ function AppShell() {
       key: page.id, label: page.label, path: CRM_STORE_PATHS[store][page.path], Icon: CRM_PAGE_ICONS[page.id],
       selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
     })), [effectiveAccess, path]);
+  // Marketing is a group of its pages too (owner 2026-12-17), so the section needs no menu of its own.
+  const marketingPages = useMemo(() => MARKETING_MENU_PAGES
+    .filter((page) => !page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key))))
+    .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
+    if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
     if (item.id !== "crm") return [entry];
     const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
     if (!crmV2InMenu) return [v1];
@@ -349,7 +362,7 @@ function AppShell() {
       v1,
       { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, path]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its

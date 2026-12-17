@@ -1,198 +1,125 @@
 # Marketing
 
-Marketing plans campaigns, gives work to people and agencies, checks that it was done with proof, and shows what it
-cost and brought. Added 2026-12-17 with migrations 0573-0576. It is a section of JewelOS, not a second app: it uses the
-same sign-in, people, stores, departments, permissions, tasks, notifications, audit log and storage.
+Marketing is one simple picture: a campaign has online and offline activities, each activity has an agency, and under it
+stands everything that agency promised, by when, with the proof that it was done and what came out of it. Added
+2026-12-17 (migrations 0573-0576) and made simple the same day (owner brief, migration 0578). It is a section of
+JewelOS: same sign-in, people, stores, permissions, notifications, audit log and storage.
 
-## 1. How it fits together
+## 1. How people use it
+
+The pages are under **Marketing** in the main menu; the section has no menu of its own.
+
+| Page | What it answers |
+|---|---|
+| Overview | What is late, due or a problem, and how far each running campaign is |
+| Campaigns | All campaigns. One campaign has **Plan**, **Tasks** and **Report** |
+| To Do | All open work by day: promised work, plans still missing, tasks |
+| Calendar | The same by month, with each campaign's first, main and last day |
+| Agencies | What each agency promised, did, did on time, and did less than promised |
+| Results | What campaigns and kinds of activity brought, by period |
+| Spend | What was spent and what is still to pay (people who may see amounts) |
+| Settings | The kinds of activity with their ready tasks, and the daily reminder |
+
+1. **New campaign**: name, offer, stores, dates, budget; then tick the online and offline activities. The agency can
+   come later. Or copy a past campaign: same plan, new dates, nothing done.
+2. Each activity arrives with its **ready tasks**, dated from the first, main or last day. A task that should already
+   have happened is due today. Store decor, events and calling also get one line for each store.
+3. When the agency sends its plan, add it: influencer by influencer (3 videos, 2 reels, 40 visitors), or several
+   locations at once. Until then the activity shows **Plan not added yet**, and To Do asks for it by the first day.
+4. As things come in, open the line, enter what was **received**, add a photo or link, **Mark as done**.
+5. Enter **results** (people who saw it, enquiries, store visitors, customers, sales) for a line or the whole campaign.
+6. **Report** shows all of it on one page, to print, save as PDF or download as Excel.
+
+There is no approval chain. Rules that remain, kept by the database: less than promised needs a written reason and stays
+visible; done needs a photo, a link or a note; a moved date keeps the first date beside it; finished work, spend and
+results are not deleted (a campaign is cancelled instead); two people changing the same line, the second is asked to
+open it again; every change is in `audit_logs`.
+
+## 2. How it is built
 
 | Part | Where |
 |---|---|
-| Tables, guards, access, file storage | `supabase/migrations/0573_marketing_foundation.sql` (private schema `marketing`) |
-| Every change (save, approve, report, pay, copy, import) | `0574_marketing_operations.sql` |
-| Figures, lists, reports, exports, reminders | `0575_marketing_reporting.sql` |
-| Starting workstreams, KPIs, templates and draft agencies | `0576_marketing_master_plan.sql` |
-| Rules, form and table definitions, on-screen sums | `packages/core/src/marketing/` |
+| Tables, access, file storage | `0573_marketing_foundation.sql` (private schema `marketing`) |
+| The simple section: kinds, steps, results, all `marketing_simple_*` functions, reminders | `0578_marketing_simple.sql` |
+| Menu list, types, small rules | `packages/core/src/marketing/` |
 | Calls to the database | `packages/data/src/marketing/api.ts` |
 | Screens | `apps/web/src/features/marketing/` |
 
-The app cannot read or write a `marketing` table. It calls `public.marketing_*` functions, and each one checks who is
-asking, whether the section is open, what they may see, and the version they edited. A change and its `audit_logs` row
-are one transaction. `marketing_save` accepts only the entities and fields listed in `marketing.entities`.
+The app cannot read or write a `marketing` table. It calls `public.marketing_simple_*`, and each checks who is asking,
+the section switch, what they may see, and the version they edited.
 
-**Reused:** `user_profiles`, `branches`, `departments`, franchise scope (`org_scope_*`), `has_permission` and
-`assert_module_access`, section switch, `audit_logs`, `notification_events` / `notifications`, Tasks (meeting actions),
-store walk-in counts, the app shell, drawers, tables and design tokens, ExcelJS.
+- **Campaign** = `campaigns`. **Activity** = a top row of `activities` with `kind_id`, `side`, agency. **Item** (what was
+  promised) = an activity row with nothing below it (`marketing.v_items`); its numbers = `deliverables`
+  (`approved_qty` promised, `delivered_qty` received). **Waiting for its plan** = `marketing.v_waiting`.
+- **Task** = `steps`. **Result** = `results`. **Spend** = `expenses` with `paid_on`. **Proof** = `evidence` and the private
+  bucket `marketing-evidence` (50 MB each). **Kinds** = `kinds`, seeded once for each company with 14 kinds.
+- Earlier addresses (`/marketing/activities/<id>`, `/marketing/approvals` ...) still open the right page
+  (`marketingRoute`). `marketing_simple_campaign` takes a campaign, an activity or an item.
 
-**CRM is not touched.** No lead is written to CRM V1 or V2. A result can name a customer code for reference; walk-in
-totals at the campaign's stores are shown as context, never as results of the campaign.
+**Left out of the app since 0578, with their data kept:** annual plan, influencer profiles, proposals, approvals,
+completion and performance reports, escalations, meetings, invoices, KPIs, scorecards, report questions, brand access.
+Their tables and the functions of 0574-0575 stay, so campaigns entered before still show in the new pages and nothing
+was deleted. The permissions Approve, Verify and Meetings have no effect in the app now.
 
-### Main tables
+**CRM is not touched.** No lead is written to CRM V1 or V2, and results are typed in by people.
 
-`plan_items` (year plan) -> `campaigns` -> `activities` (any depth through `parent_id` / `path`) -> `deliverables`.
-Agencies: `agencies`, `agency_assignments`, `proposals`, `proposal_items`, `influencers`, `collaborations`,
-`scorecards`, `corrective_actions`. Control: `approvals`, `approval_rules`, `scope_versions`, `escalations`,
-`brand_access`, `settings`. Reporting: `report_templates`, `report_template_versions`, `reports`, `report_lines`,
-`report_revisions`, `performance_checkpoints`, `kpis`, `kpi_targets`, `kpi_measurements`, `evidence`, `final_reports`.
-Money: `budgets`, `expenses`, `expense_allocations`, `invoices`, `payments`. Results: `attributions`, `tracking_codes`.
-Meetings: `meetings`, `meeting_actions`. Files are in the private bucket `marketing-evidence` (50 MB each).
-
-## 2. Who can do what
+## 3. Who can do what
 
 | Permission | Super Admin | Admin | Manager | Staff | Gives |
 |---|---|---|---|---|---|
-| Open Marketing | yes | yes | yes | - | The section, limited to one's own work and store |
-| See all marketing (`view_all`) | yes | yes | - | - | Every campaign in one's franchise and brands, **and amounts** |
-| Plan (`manage`) | yes | yes | - | - | Campaigns, activities, agencies, influencers |
-| Approve | yes | yes | - | - | Approvals nobody is named for |
-| Verify (MIS) | yes | yes | - | - | Check reports and proof |
-| Finance | yes | yes | - | - | Expenses, invoices, payments, budgets; amounts |
-| Meetings | yes | yes | - | - | Meetings and minutes |
+| Open Marketing | yes | yes | yes | - | One's own work and the work at one's store |
+| See all marketing (`view_all`) | yes | yes | - | - | Every campaign in one's franchise, **and amounts** |
+| Plan (`manage`) | yes | yes | - | - | Create and change campaigns, activities, agencies |
+| Finance | yes | yes | - | - | Enter spend and mark it paid; amounts |
 | Export | yes | yes | - | - | Excel |
-| Settings | yes | - | - | - | Marketing Settings |
+| Settings | yes | - | - | - | Kinds, ready tasks, reminder switch |
 
-These are only the defaults. Permission Management changes them per department, designation or person, for example for
-the Marketing department or the CMO. On top of the permission:
+These are only the defaults; Permission Management changes them. On top of the permission:
 
-- Everyone sees the work they own or answer for; a store manager also sees the work at their store.
-- A director sees their franchise or store only, plus campaigns and work for no particular store.
-- **Brand access** in Marketing Settings limits a person to some brands.
-- Nobody approves or verifies their own request unless **People may approve and verify their own requests** is Yes.
-- An approver named in **Approvers** decides alone (up to four levels, in order); a Super Admin can step in.
-- Agencies have **no login**. The internal owner enters their plans, reports and proof.
-
-## 3. Rules the database enforces
-
-1. An incomplete plan is not sent for approval; the message lists everything missing.
-2. Approval fixes the budget, dates and quantities. A later change needs a reason and an approver; the first approved
-   values are kept beside the new ones. What changed after it was sent is never approved unseen.
-3. Only a checked completion report completes an activity: submit -> owner accepts or rejects quantities -> MIS checks
-   the proof -> approval if the template or rule asks for one. Rejected or removed proof counts as missing again.
-4. A shortfall or delay needs a reason, and the shortfall stays visible.
-5. Execution and performance are separate. Completing the work never makes its results final.
-6. A published template version never changes; a report keeps the version it was started with.
-7. An invoice cannot be overpaid, nor a cost pass the approved budget without a reason and an approver.
-8. Two people editing the same record: the second is asked to refresh.
-9. A campaign with open work closes only with a written reason; its final report is then stored unchanged.
+- The person in charge of a campaign may change all of it; of an activity, that activity and what is under it.
+- A store manager sees only the lines of their store, adds proof and results there and marks them done, but does not
+  change the promise or the date.
+- A task is ticked by the person it belongs to or the person in charge of its activity.
+- Agencies have **no login**. The person in charge enters their work.
 
 ## 4. How figures are counted
 
-**Unit.** An activity counts when it is approved, not cancelled and has no sub-activities. A heading above others is
-never counted as well. No data shows as **N/A**, never as zero.
-
-| Figure | Formula |
+| Figure | Meaning |
 |---|---|
-| Completion | completed / approved activities x 100 |
-| On time | completed by the deadline first approved / completed x 100 |
-| Overdue, Due today | approved, not finished or sent, deadline before today / today. Also inside the other counts |
-| Delivered (one activity) | delivered / approved quantity x 100 (a heading: completed / approved sub-activities) |
-| Approved budget | approved budgets of the campaigns in the filter; with a channel, agency, store or person filter, of the activities |
-| Spent | incurred amount of approved expenses, each split by its shares; invoices add tax |
-| Outstanding | invoices less credit notes less payments |
-| Budget used | spent / approved budget x 100 |
-| Outside campaigns | approved expenses with no campaign, for example retainers |
-| Confirmed results | result records marked directly confirmed or internally verified. Agency-reported and estimated ones are shown apart |
-| Cost per lead, qualified lead, new customer | campaign spend / confirmed count |
-| ROAS | confirmed sales of activities with advertising spend / advertising spend |
-| ROI | (contribution profit entered for the campaign - spend) / spend x 100 |
+| Work done | items done of all items. An activity that waits for its plan is counted apart, as waiting |
+| On time | items done on or before their date / items done. Moving the date moves this; the first date stays visible |
+| Late | not done and the date has passed |
+| Less than promised | done, but fewer received than promised. Extra of one thing never hides missing of another |
+| Spent | all spend that was not removed; a result or spend belongs to one campaign only |
+| Results | the sum of what was entered, for the campaign, an activity or an item. Enter each number once |
+| Results by period | campaigns that ran on any day of the period, each with all of its figures |
 
-**One result, one campaign.** A customer's outcome has one primary campaign; supporting campaigns are noted, not counted.
+Cancelled items and campaigns are not counted.
 
-**KPIs** (78 at the start; change them in Marketing Settings). Each has one way to add up:
+## 5. Reminders
 
-- *Sum* (leads, clicks, orders): added across activities.
-- *Unique* (reach, unique visitors): never added across activities; shown for one activity, otherwise a note says why not.
-- *Latest* (followers, keywords on page one): the newest checked figure.
-- *Ratio*: from the two totals, never an average of percentages: engagement rate = engagement / reach; CTR = clicks /
-  impressions; CPC, CPL, CPQL = platform spend / clicks, leads, qualified leads; call connect = connected / attempted;
-  delivery = delivered / sent; read = read / delivered; lead to appointment = appointments / leads; lead conversion =
-  orders / leads; visitor conversion = buyers / unique visitors; attendance = attendees / confirmed.
+Given work and reported problems notify at once. With **Remind everyone once a day** on, each person gets one message
+after 9:00 with how much is late, due today and due tomorrow, and the person in charge of a campaign hears what is late
+in it. The job is `marketing-reminders` (`select public.schedule_marketing_jobs();`, run once by the owner).
 
-A running total reported after 7, 15 and 30 days counts once, as the latest checked figure. Lower is better for costs,
-failed messages, opt-outs, calls not connected or pending, and not interested.
-
-**Agency scorecard** (out of 100): deliverable completion 25, on-time delivery 20, work quality 20, KPI performance 20,
-responsiveness 10, commercial value 5. An area without data takes no part, and the card says what share of the weights
-was used. Ratings by a person need a reason; an approved card is fixed.
-
-## 5. Starting configuration
-
-Every company gets this once; nothing is overwritten later.
-
-- **15 workstreams.** Online: Influencer Marketing, Social Media & Leadership Content, Creative & Content Production,
-  Digital & Performance Marketing, WhatsApp Marketing & Calling, Online CRM & Customer Intelligence, Online Presence &
-  Discovery, PR & Brand Building. Offline: In-Store Events & Customer Experiences, Building Screens, Outdoor Marketing,
-  MK JEWELS Exhibitions, Jewelista B2B Exhibitions, Monthly Offers & Campaigns, Retail Marketing & Store Footfall.
-- **14 agencies as drafts** (Adonmo, Barcode Entertainment, Creo Buzz, Dentsu / Posterscope, DoubleTick, Harisha,
-  Maximeyz, RUNO, The Blended Stories, The Social Herd, Total Display, WPP, WPP Media, X and Zero) with the services in
-  the master plan only. Contacts, contract values and quantities are empty: they were not given and are not guessed.
-- **15 report templates:** General (the default), Influencer collaboration, Social media, Performance marketing, Store
-  decoration, Outdoor advertising, Building screen, In-store event, WhatsApp, Calling, MK JEWELS exhibition, Jewelista
-  B2B exhibition, PR and brand building, Creative production, Website / SEO / AEO / GEO.
-
-## 6. Reminders and escalations
-
-Assignments, approvals and reports to check notify at once. Deadlines, late work, waiting approvals, agency plans,
-performance reports, payments, contract renewals and budget use are checked every 10 minutes by `marketing-reminders`,
-each once per reason. Late work goes to the reporting manager after 1 day, MIS after 3 and the CMO after 5 (change the
-days in settings). **Both are off until switched on** (section 8).
-
-## 7. How to use it
-
-1. **Plan the year** in Annual Marketing Plan, or start with Campaigns > New campaign.
-2. Add the main activities and a KPI target, then **Send for approval**. After approval, **Go live**.
-3. Add the detail: **Add under**, **Import from Excel**, or **Assign agency** > **Add proposal** > **Create activities**.
-   Each activity needs an internal owner, a deadline and a deliverable before it is approved.
-4. The owner presses **Start**, then **Mark as completed**, fills the report, adds proof and sends it.
-5. The internal owner confirms quantities (**Verify the work**); MIS accepts the proof and presses **MIS verify**.
-6. Results come in under **Submit performance report** after 7, 15 and 30 days.
-7. Finance records expenses, invoices and payments in Budget & Payments.
-8. **Complete execution**, then **Ask to close**. The final report can be printed or saved as a PDF.
-
-Kiara explains these steps (`appHelp.ts`) but has no tool that reads Marketing figures.
-
-## 8. Release
+## 6. Release (0578)
 
 Run by, or in front of, the owner, with `PRODUCTION_SWITCH_PLAYBOOK.md`.
 
-1. Take a database backup. Confirm the production ledger ends at 0572. If another branch has used 0573-0576, renumber first.
-2. Review the linked dry run: exactly 0573, 0574, 0575 and 0576. Apply them.
-3. Deploy the `ask-kiara` Edge Function (its help text changed), then merge so Vercel deploys the web app. If the web app
-   goes first, Marketing shows that it needs the update and nothing else changes. No Android release is needed.
-4. Marketing Settings: choose the **MIS / process coordinator** and **CMO**, approvers, and check the other values.
-5. Permission Management: give the Marketing department and finance the permissions they need.
-6. Agencies: complete each draft and set it to Active.
-7. In the SQL editor, `select public.schedule_marketing_jobs();`, then set **Send reminders and escalations** to Yes.
+1. Take a backup. Confirm the production ledger ends at 0577 and review the linked dry run: exactly 0578. Apply it.
+2. Deploy the `ask-kiara` Edge Function (its help text changed), then merge so Vercel deploys the web app. The earlier
+   web app keeps working with 0578, so the database goes first. No Android release.
+3. Marketing > Settings: check the kinds and their ready tasks, then switch the daily reminder on.
 
-## 9. Stopping and undoing
+**Undo.** Web only: roll back the Vercel deployment; the earlier screens still work with the same data, except that the
+job sends the daily message instead of the earlier alerts. Hide it at once: switch the section off in Developer Mode.
+Stop reminders: the switch in Settings, or `select public.unschedule_marketing_jobs();`. Never edit an applied migration.
 
-- **Hide it at once:** switch the section off in Developer Mode. Nothing is lost.
-- **Stop reminders:** set the setting to No, or `select public.unschedule_marketing_jobs();`.
-- **Web only:** roll back the Vercel deployment; the migrations are additive and the earlier app ignores them.
-- **Database:** do not edit or remove an applied migration. Correct with a new one, or restore the backup. Removing
-  Marketing means a reviewed migration that drops schema `marketing`, the `marketing_*` functions and the bucket, and
-  restores the two notification lists and the two section functions changed at the top of 0573. That deletes all
-  Marketing records, so export them first.
+## 7. Limits
 
-## 10. Limits
+- Figures from Meta, Google, DoubleTick and RUNO are typed in; there is no connection to them.
+- Tasks of a campaign are in Marketing > To Do, not in the JewelOS Tasks page.
+- PDFs come from the browser's print window. The Android app has none, so print from a browser.
+- Files are not scanned for viruses; only the listed file types are accepted.
 
-- Figures from Meta, Google, DoubleTick and RUNO are typed in from their reports. There is no connection to them.
-- Results (leads, customers, sales) are recorded by people in Marketing, not matched from CRM or billing.
-- PDFs come from the browser's print window. The Android app has no print window, so print from a browser there.
-- Waiting for approval is gold, not blue as in the brief: JewelOS has no blue (`docs/DESIGN_SYSTEM.md`).
-- An Excel import adds up to 1,000 rows at once and only adds; it does not change existing activities.
-- Files are not scanned for viruses; only the listed file types up to 50 MB are accepted.
-
-## 11. What was tested
-
-Locally on 2026-12-17 with made-up data on PostgreSQL 16 and Chrome, not on a hosted project:
-
-| Check | Result |
-|---|---|
-| `supabase/tests/0573`, `0574`, `0575` | 311 checks pass: access by role, store, franchise, brand, company, inactive and signed-out; files; every step from plan to closure; money; KPIs; reminders |
-| Journey in the browser, as five different people, desktop and phone width | Plan to checked report, expense to payment, import, Excel, PDF, meeting to task |
-| Two payments at once for more than is left; two edits of one version | One goes through, the other is refused |
-| 302 campaigns, 24,016 activities, 43,210 deliverables, 28,389 reports, 85,154 KPI figures | Overview 1.2 s for all years, 0.6 s for a month; lists 0.2 s; campaign 0.5 s; final report 0.5 s |
-
-The web build leaves out two parts of ExcelJS that JewelOS does not use (`apps/web/build/slimExceljs.ts`, with tests
-that compare its files with the full version). Without that, Marketing would have passed the JavaScript size limit.
+The web build leaves out two parts of ExcelJS that JewelOS does not use (`apps/web/build/slimExceljs.ts`, with tests).
