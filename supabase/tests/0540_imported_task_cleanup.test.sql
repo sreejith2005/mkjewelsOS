@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(30);
+select plan(41);
 -- Migration 0397 withdrew tasks.delete from Admin by default; this test keeps an Admin as the task administrator who deletes.
 update permission_catalog set default_roles = array_append(default_roles, 'admin') where key = 'tasks.delete' and not ('admin' = any(default_roles));
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -114,6 +114,43 @@ select is((delete_imported_tasks_with_audit('dates',pg_temp.date_filter()||'{"ki
   (select result->>'snapshot' from date_cleanup_preview),'DELETE IMPORTED TASKS','Correct this date')->>'tasks')::int,1,'date cleanup removes the imported one-time task');
 select is((select count(*)::int from task_instances_live where title='Valid manual'),1,'manual task survives date cleanup');
 select is((select count(*)::int from task_templates where title in ('Bad schedule','Bad inactive')),2,'date cleanup leaves the recurring schedules');
+
+-- A batch with a standing duty must be discoverable even without scheduled rows.
+insert into cleanup_fixture values ('anytime',(begin_task_bulk_import(repeat('c',64),'anytime.csv',1)->>'batch_id')::uuid);
+create function pg_temp.anytime_row() returns jsonb language sql as $body$
+  select jsonb_build_array(pg_temp.import_row(2,'imported-anytime','checklist','recurring_todo','as_required','Imported anytime')
+    || '{"is_active": false, "recurrence_rule": "FREQ=DAILY", "starts_on": null}'::jsonb)
+$body$;
+grant execute on function pg_temp.anytime_row() to authenticated;
+select is((commit_task_bulk_import_chunk((select id from cleanup_fixture where kind='anytime'),pg_temp.anytime_row())->>'created')::int,1,
+  'fixture imports a standing duty');
+insert into cleanup_fixture select 'imported_duty',id from task_templates where title='Imported anytime';
+reset role;
+insert into task_templates(tenant_id,branch_id,department_id,title,task_type,schedule_kind,default_assignee_type,default_assignee_user_id,assignment_status,is_active,created_by)
+select tenant_id,branch_id,department_id,'Manual anytime',task_type,schedule_kind,default_assignee_type,default_assignee_user_id,assignment_status,false,created_by
+from task_templates where title='Imported anytime';
+set local role authenticated;
+select is(jsonb_array_length(get_my_on_demand_duties()->'duties'),2,'employee sees both imported and manual duties');
+insert into cleanup_fixture select 'started_duty',start_on_demand_task_with_audit(id) from cleanup_fixture where kind='imported_duty';
+create function pg_temp.anytime_batch_filter() returns jsonb language sql as $body$
+  select jsonb_build_object('batch_id',id,'include_anytime',true) from cleanup_fixture where kind='anytime'
+$body$;
+grant execute on function pg_temp.anytime_batch_filter() to authenticated;
+select ok(not (delete_imported_tasks_with_audit('batches',pg_temp.date_filter()-'kind')->'batches'
+  @> (select jsonb_build_array(jsonb_build_object('id',id)) from cleanup_fixture where kind='anytime')), 'old clients keep their recurring-only batch scope');
+select ok(delete_imported_tasks_with_audit('batches',(pg_temp.date_filter()-'kind')||'{"include_anytime":true}')->'batches'
+  @> (select jsonb_build_array(jsonb_build_object('id',id)) from cleanup_fixture where kind='anytime'), 'anytime-only import appears in batch search');
+create temp table anytime_cleanup_preview as select delete_imported_tasks_with_audit('batch',pg_temp.anytime_batch_filter()) result;
+select is((select (result->>'schedules')::int from anytime_cleanup_preview),1,'preview includes the imported standing duty');
+select is((select (result->>'tasks')::int from anytime_cleanup_preview),1,'preview includes the task launched from the imported duty');
+select is((delete_imported_tasks_with_audit('batch',pg_temp.anytime_batch_filter(),(select result->>'snapshot' from anytime_cleanup_preview),
+  'DELETE IMPORTED TASKS','Remove imported standing duty')->>'schedules')::int,1,'confirmed batch cleanup retires the imported standing duty');
+select is((select count(*)::int from task_instances_live where id=(select id from cleanup_fixture where kind='started_duty')),0,
+  'started task from the imported duty disappears from live tasks');
+select is(get_my_on_demand_duties()->'duties'->0->>'title','Manual anytime','employee retains their manually created duty');
+select is(jsonb_array_length(get_my_on_demand_duties()->'duties'),1,'employee can no longer see the imported duty');
+select is((commit_task_bulk_import_chunk((begin_task_bulk_import(repeat('c',64),'anytime.csv',1)->>'batch_id')::uuid,pg_temp.anytime_row())->>'created')::int,1,
+  'the same standing duty can be reimported after deletion');
 reset role;
 update user_profiles set is_login_enabled=false where id='20840000-0000-4000-8000-000000000001';
 set local role authenticated;

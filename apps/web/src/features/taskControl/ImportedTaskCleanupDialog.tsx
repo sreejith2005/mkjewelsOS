@@ -96,15 +96,15 @@ export function ImportedTaskCleanupDialog({ options, users, onClose, onDeleted }
     <Modal title="Delete imported tasks" mobileFullscreen onClose={() => { if (!busy) onClose(); }}>
       <form className="space-y-4" onSubmit={(event) => void confirmDeletion(event)}>
         {result ? (
-          <Notice tone="task">Removed {result.tasks.toLocaleString()} tasks, including {result.completed.toLocaleString()} completed tasks, and stopped {result.schedules.toLocaleString()} schedules.</Notice>
+          <Notice tone="task">Removed {result.tasks.toLocaleString()} tasks, including {result.completed.toLocaleString()} completed tasks, and removed {result.schedules.toLocaleString()} schedules or anytime duties.</Notice>
         ) : <>
-          <Notice>Manually delegated tasks, FMS work, and anytime duties are protected.</Notice>
+          <Notice>Manually created tasks and duties and FMS work are protected.</Notice>
           <Field label="Delete by">
             <select className="task-field" disabled={busy} value={action} onChange={(event) => {
               clearReview();
               setAction(event.target.value === "dates" ? "dates" : "batch");
             }}>
-              <option value="batch">Recurring import batch</option>
+              <option value="batch">Import batch</option>
               <option value="dates">Task due date</option>
             </select>
           </Field>
@@ -126,11 +126,11 @@ export function ImportedTaskCleanupDialog({ options, users, onClose, onDeleted }
                 <option value="">Choose an import batch</option>
                 {batches.map((batch) => <option key={batch.id} value={batch.id}>{batchLabel(batch)}</option>)}
               </select>
-            </Field> : batches ? <p role="status">No completed uploads with eligible recurring work in these dates.</p> : null}
+            </Field> : batches ? <p role="status">No imports with schedules or anytime duties in these dates.</p> : null}
           </> : <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Work type">
               <select className="task-field" disabled={busy} value={kind} onChange={(event) => { clearReview(); setKind(event.target.value); }}>
-                <option value="all">All imported tasks</option>
+                <option value="all">All dated imported tasks</option>
                 <option value="one_time">One-time tasks</option>
                 <option value="recurring">Recurring occurrences</option>
               </select>
@@ -170,8 +170,8 @@ export function ImportedTaskCleanupDialog({ options, users, onClose, onDeleted }
           {preview ? hasWork ? <>
             <Notice tone="danger">
               {preview.tasks.toLocaleString()} tasks match, including {preview.completed.toLocaleString()} completed.
-              {action === "batch" ? ` ${preview.schedules.toLocaleString()} schedules will stop. This covers all dates for the selected batch.`
-                : " The matching occurrences will be removed. Recurring schedules will continue."}
+              {action === "batch" ? ` ${preview.schedules.toLocaleString()} schedules and anytime duties will be removed. This covers all dates for the selected batch.`
+                : " The matching occurrences will be removed. Recurring schedules and anytime duties stay available."}
               {" Deleted work is removed from live task performance and penalty calculations."}
             </Notice>
             <Field label="Reason (required)">
