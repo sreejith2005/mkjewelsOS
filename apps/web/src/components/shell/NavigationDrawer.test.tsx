@@ -47,6 +47,13 @@ describe("NavigationDrawer", () => {
     expect(screen.queryByRole("list", { name: "CRM V2" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^CRM V2/ }));
     expect(screen.getByRole("list", { name: "CRM V2" })).toBeTruthy();
+    // The group of the page on screen closes and opens again from its heading too.
+    const heading = screen.getByRole("button", { name: /^CRM V1/ });
+    fireEvent.click(heading);
+    expect(screen.queryByRole("list", { name: "CRM V1" })).toBeNull();
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(heading);
+    expect(screen.getByRole("list", { name: "CRM V1" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
     expect(onNavigate).toHaveBeenCalledWith("/crm");
     expect(onClose).toHaveBeenCalled();
