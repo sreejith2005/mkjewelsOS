@@ -82,8 +82,13 @@ export function NavigationDrawer({
     onNavigate(path);
   };
 
-  // Groups opened by the person stay open on this device; the group of the page on screen is always open.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(savedOpenGroups);
+  // Groups opened by the person stay open on this device. The group of the page on screen opens with the menu, and
+  // every group's heading then opens and closes it (owner 2026-12-17: the page's own group must close too).
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
+    const groups = new Set(savedOpenGroups());
+    for (const item of items) if (item.children?.some((child) => child.selected) && navItemSelected(item, currentPage)) groups.add(item.navKey ?? item.id);
+    return groups;
+  });
   const toggle = (key: string) => setOpened((value) => {
     const next = new Set(value);
     if (next.has(key)) next.delete(key); else next.add(key);
@@ -146,7 +151,7 @@ export function NavigationDrawer({
     const { Icon, label } = item;
     const key = item.navKey ?? item.id;
     const active = navItemSelected(item, currentPage) && children.some((child) => child.selected);
-    const open = active || opened.has(key);
+    const open = opened.has(key);
     const listId = `nav-group-${key}`;
     return (
       <div>
