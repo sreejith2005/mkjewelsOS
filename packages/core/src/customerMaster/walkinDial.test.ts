@@ -41,6 +41,8 @@ describe("New walk-in dialer rules", () => {
     expect(dialKnown(new Map([["808", page("808", [person("••••••2345")])]]), "8080")).toBeNull();
     expect(dialKnown(new Map([["808", page("808", [person("918080312345"), person("919820053101")])]]), "8080")).toBeNull();
     expect(dialKnown(new Map([["809", all]]), "8080")).toBeNull();
+    // Nobody at 8 says nothing about 808: a database without 0579 does not read one digit.
+    expect(dialKnown(new Map([["8", page("8", [])]]), "808")).toBeNull();
     // Nobody at 808 means nobody at 8080.
     expect(dialKnown(new Map([["808", page("808", [])]]), "8080")).toMatchObject({ total: 0, people: [] });
   });
@@ -54,5 +56,7 @@ describe("New walk-in dialer rules", () => {
   it("reads a client list row", () => {
     const row = { client_code: "MKV-1", primary_name: "Zzq", primary_phone: "918080312345", segment: "lead", tags: ["marked_buyer"], city: "Mumbai", last_contacted_at: null } as unknown as CustomerListRow;
     expect(dialPerson(row)).toMatchObject({ type: "Probable buyer", place: "Mumbai" });
+    // The number that matched, when it is not the main one (0579).
+    expect(dialPerson({ ...row, matched_phone: "919920099200" }).phone).toBe("919920099200");
   });
 });

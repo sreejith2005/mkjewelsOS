@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Delete, LoaderCircle, UserPlus } from "lucide-react";
 import { daysAgoLabel, isMaskedPhone } from "@jewelos/core";
-import { DIAL_LENGTH, DIAL_MIN_DIGITS, dialComplete, dialDigits, dialPhoneParts, dialSpaced, dialValidMobile, type DialResult } from "@jewelos/core/walkinDial";
+import { DIAL_LENGTH, DIAL_SURE_DIGITS, dialComplete, dialDigits, dialPhoneParts, dialSpaced, dialValidMobile, type DialResult } from "@jewelos/core/walkinDial";
 import { Button, Modal, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ErrorPanel, Pill, type PillTone } from "@/features/customers/crmUi";
@@ -125,13 +125,11 @@ function Matches({ dial, digits, isNew, newName, onNewName, onChoose, onFind }: 
   dial: WalkinDial; digits: string; isNew: boolean; newName: string; onNewName: (name: string) => void; onChoose: (person: DialResult) => void; onFind?: (() => void) | undefined;
 }) {
   const { results, settled, loading, error, more } = dial;
-  const short = digits.length < DIAL_MIN_DIGITS;
-  const left = DIAL_MIN_DIGITS - digits.length;
   const severalFranchises = new Set(results.map((person) => person.franchise)).size > 1;
-  const status = short ? digits ? `${left} more digit${left === 1 ? "" : "s"} to see matching clients.` : "Enter the mobile number to find or add a client. Matches show from the 3rd digit."
+  const status = !digits ? "Enter the mobile number to find or add a client."
     : results.length ? `${more ? `${results.length} of ${results.length + more}` : results.length} matching client${results.length + more === 1 ? "" : "s"}`
     : loading || !settled ? error ? "" : "Looking for matching clients…"
-    : isNew ? "" : `No client's number starts with ${dialSpaced(digits)}. Keep typing.`;
+    : isNew ? "" : digits.length < DIAL_SURE_DIGITS ? "Keep typing the number." : `No client's number starts with ${dialSpaced(digits)}. Keep typing.`;
   return (
     <div aria-busy={loading}>
       <p aria-live="polite" className={cn("text-task-text-muted", results.length ? "sticky top-0 z-10 border-b border-task-border bg-task-bg px-3 py-1.5 text-xs font-semibold" : status ? "px-3 py-4 text-center text-sm" : "sr-only")} id="walkin-dial-status">{status}</p>
