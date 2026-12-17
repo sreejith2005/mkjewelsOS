@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronLeft, Gem, LogOut, Search, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ChevronDown, ChevronLeft, Gem, LogOut, Search, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { groupNavigation, type PageId } from "@jewelos/core";
 import { initials } from "@/lib/format";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
-import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
+import { navItemSelected, type ShellNavChild, type ShellNavItem } from "./ApplicationShell";
 import { NavCountBadge } from "./NavCountBadge";
 
 export function NavigationDrawer({
@@ -82,7 +82,31 @@ export function NavigationDrawer({
     onNavigate(path);
   };
 
+  // Groups opened by the person stay open on this device; the group of the page on screen is always open.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(savedOpenGroups);
+  const toggle = (key: string) => setOpened((value) => {
+    const next = new Set(value);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    try { window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...next])); } catch { /* optional convenience */ }
+    return next;
+  });
+
+  const renderChild = (child: ShellNavChild) => {
+    const { Icon } = child;
+    return (
+      <button aria-current={child.selected ? "page" : undefined} className={cn(
+        "group flex w-full items-center gap-2.5 text-left transition-colors",
+        mobile ? "min-h-11 rounded-xl px-2.5 text-sm" : "min-h-9 rounded-lg px-3 text-[13px]",
+        child.selected ? "bg-gold/15 font-semibold text-task-text" : "text-task-text-muted hover:bg-task-muted hover:text-task-text",
+      )} onClick={() => select(child.path)} type="button">
+        <Icon aria-hidden className={cn("size-4 shrink-0", child.selected ? "text-gold-secondary" : "text-soft-grey group-hover:text-gold-secondary")} />
+        <span className="min-w-0 flex-1 truncate">{child.label}</span>
+      </button>
+    );
+  };
+
   const renderItem = (item: ShellNavItem) => {
+    if (item.children?.length) return renderGroup(item, item.children);
     const { Icon, id, label, path } = item;
     const selected = navItemSelected(item, currentPage);
     const description = item.description ?? descriptions?.get(id);
@@ -115,6 +139,34 @@ export function NavigationDrawer({
         <NavCountBadge count={badges?.[id]} label="open questions for you" />
         {mobile && selected ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" /> : null}
       </button>
+    );
+  };
+
+  const renderGroup = (item: ShellNavItem, children: readonly ShellNavChild[]) => {
+    const { Icon, label } = item;
+    const key = item.navKey ?? item.id;
+    const active = navItemSelected(item, currentPage) && children.some((child) => child.selected);
+    const open = active || opened.has(key);
+    const listId = `nav-group-${key}`;
+    return (
+      <div>
+        <button aria-controls={listId} aria-expanded={open} className={cn(
+          "group flex w-full items-center gap-3 text-left transition-colors",
+          mobile ? "min-h-14 rounded-2xl px-2.5 py-2 text-task-text hover:bg-task-muted" : "min-h-10 rounded-xl px-3 text-sm text-champagne hover:bg-gold/10 hover:text-gold-secondary",
+          active && "font-semibold",
+        )} onClick={() => toggle(key)} type="button">
+          {mobile ? (
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", active ? "bg-gold/15 text-gold-secondary" : "bg-task-muted text-task-text-muted")}><Icon aria-hidden className="size-5" /></span>
+          ) : <Icon aria-hidden className={cn("size-[18px] shrink-0", active ? "text-gold-secondary" : "text-soft-grey group-hover:text-gold-secondary")} />}
+          <span className={cn("min-w-0 flex-1 truncate", mobile && "text-sm font-semibold")}>{label}</span>
+          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+        </button>
+        {open ? (
+          <ul aria-label={label} className={cn("mt-0.5 space-y-0.5 border-l border-task-border", mobile ? "ml-7 pl-2" : "ml-5 pl-2")} id={listId}>
+            {children.map((child) => <li key={child.key}>{renderChild(child)}</li>)}
+          </ul>
+        ) : null}
+      </div>
     );
   };
 
@@ -181,7 +233,7 @@ export function NavigationDrawer({
         )}
         <nav aria-label="Application navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", mobile ? "p-3" : "no-scrollbar px-3 pb-3")}>
           {mobile ? (
-            <div className="flex flex-col gap-1">{items.filter(({ id }) => id !== "notifications").map(renderItem)}</div>
+            <div className="flex flex-col gap-1">{items.filter(({ id }) => id !== "notifications").map((item) => <div key={item.navKey ?? item.id}>{renderItem(item)}</div>)}</div>
           ) : groupNavigation(items).map((group) => (
             <div aria-label={group.label} className="pt-2" key={group.id} role="group">
               <p aria-hidden className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-soft-grey">{group.label}</p>
@@ -209,4 +261,13 @@ export function NavigationDrawer({
       </section>
     </div>
   );
+}
+
+const OPEN_GROUPS_KEY = "jewelos.nav-open-groups";
+/** The menu groups this person left open on this device. */
+function savedOpenGroups(): ReadonlySet<string> {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(OPEN_GROUPS_KEY) ?? "[]");
+    return new Set(Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : []);
+  } catch { return new Set(); }
 }
