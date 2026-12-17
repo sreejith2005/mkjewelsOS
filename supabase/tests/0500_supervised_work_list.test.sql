@@ -130,5 +130,75 @@ select throws_ok($$select get_supervised_work_v1()$$, null, null, 'signed-out ca
 reset role;
 select ok(not has_function_privilege('anon', 'get_supervised_work_v1(jsonb,integer,integer)', 'execute'), 'anon cannot call it');
 
+-- Coordinator completion requires explicit confirmation and the current assignment.
+update task_instances set source='bulk_import' where id=(select id from ids where kind='late');
+insert into task_watchers(tenant_id,task_instance_id,user_profile_id,created_by)
+select '49910000-0000-4000-8000-000000000001',id,'49940000-0000-4000-8000-000000000002','49940000-0000-4000-8000-000000000001'
+from ids where kind='late';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000002',true);
+select is(get_supervised_work_v1()->'rows'->0->>'canCompleteOnBehalf', 'true',
+  'the open task exposes the completion action to its coordinator');
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],false) from ids where kind='late'$$,
+  '22023', null, 'an unconfirmed request is refused');
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000003'::uuid],true) from ids where kind='late'$$,
+  '22023', null, 'a stale assignment is refused');
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000005'::uuid],true) from ids where kind='hr'$$,
+  '42501', null, 'a task outside the coordinator scope is refused');
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000004',true);
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  '42501', null, 'an ordinary doer cannot use the attestation path');
+select throws_ok($$select update_task_with_audit(id,'complete') from ids where kind='late'$$,
+  '23514', 'A required upload is missing', 'the ordinary completion still requires proof');
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000001',true);
+select is(get_supervised_work_v1('{"coordinator_id":"49940000-0000-4000-8000-000000000002"}')->'rows'->0->>'canCompleteOnBehalf', 'false',
+  'permission to view other coordinators does not grant completion');
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  '42501', null, 'a viewer of all supervision cannot attest for another coordinator');
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000006',true);
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  '42501', null, 'another tenant cannot attest');
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000002',true);
+reset role;
+update user_profiles set is_login_enabled=false where id='49940000-0000-4000-8000-000000000002';
+set local role authenticated;
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  '42501', null, 'an inactive coordinator cannot attest');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+update user_profiles set is_login_enabled=true where id='49940000-0000-4000-8000-000000000002';
+insert into task_assignees(task_instance_id,user_profile_id,role_at_task)
+select id,'49940000-0000-4000-8000-000000000005','doer' from ids where kind='late';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000002',true);
+select is(get_supervised_work_v1()->'rows'->0->>'canCompleteOnBehalf', 'false',
+  'a coordinator who supervises only some assignees is not offered completion');
+select throws_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid,
+    '49940000-0000-4000-8000-000000000005'::uuid],true) from ids where kind='late'$$,
+  '42501', null, 'the completion request cannot bypass an unsupervised co-assignee');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+delete from task_assignees where task_instance_id=(select id from ids where kind='late')
+  and user_profile_id='49940000-0000-4000-8000-000000000005';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','49900000-0000-4000-8000-000000000002',true);
+select lives_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  'a coordinator who is also In Loop can attest to imported work without uploaded proof or checklist ticks');
+select is(pg_temp.titles(get_supervised_work_v1('{"view":"completed"}')), 'Finance invoice, Sales late',
+  'the task appears in the completed view after attestation');
+select lives_ok($$select pc_complete_task_on_behalf_v1(id,array['49940000-0000-4000-8000-000000000004'::uuid],true) from ids where kind='late'$$,
+  'retrying a completed attestation is safe');
+reset role;
+select is((select completion_mode from task_instances where id=(select id from ids where kind='late')), 'on_behalf',
+  'completion is attributed on behalf of the doer');
+select is((select completed_by from task_instances where id=(select id from ids where kind='late')),
+  '49940000-0000-4000-8000-000000000002'::uuid, 'task records the person who confirmed');
+select is((select count(*) from task_checklists where task_instance_id=(select id from ids where kind='late') and is_completed),
+  1::bigint, 'attestation does not tick missing checklist items');
+select is((select count(*) from audit_logs where record_id=(select id from ids where kind='late') and action='task_complete_on_behalf'
+  and new_value->>'completion_source'='coordinator_attestation'), 1::bigint, 'one audited attestation is recorded');
+select ok(not has_function_privilege('anon', 'pc_complete_task_on_behalf_v1(uuid,uuid[],boolean)', 'execute'), 'anon cannot attest');
+select ok(not has_function_privilege('service_role', 'pc_complete_task_on_behalf_v1(uuid,uuid[],boolean)', 'execute'), 'service role cannot attest');
+
 select * from finish();
 rollback;

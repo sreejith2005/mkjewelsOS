@@ -9714,6 +9714,14 @@ export type Database = {
         Args: { p_coordinator: string; p_supervision_id: string }
         Returns: string
       }
+      pc_complete_task_on_behalf_v1: {
+        Args: {
+          p_confirmed: boolean
+          p_expected_doer_ids: string[]
+          p_task_id: string
+        }
+        Returns: undefined
+      }
       pc_end_coverage_v1: { Args: { p_id: string }; Returns: undefined }
       pc_get_management_v1: { Args: never; Returns: Json }
       pc_list_uncovered_v1: {

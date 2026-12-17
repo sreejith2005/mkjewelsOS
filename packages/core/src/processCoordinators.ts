@@ -300,6 +300,7 @@ export type SupervisedWorkRow = {
   next_follow_up_at: string | null;
   supervised_since: string | null;
   details?: SupervisedWorkDetails;
+  canCompleteOnBehalf?: boolean;
 };
 export type SupervisedWorkCounts = Record<SupervisedWorkView | "needs_follow_up" | "escalated", number>;
 export type SupervisedWorkPage = {
@@ -321,7 +322,8 @@ export function parseSupervisedWorkPage(v: unknown): SupervisedWorkPage {
     && Array.isArray(v.doers) && v.doers.every((d) => isRecord(d) && typeof d.id === "string" && typeof d.name === "string")
     && Array.isArray(v.rows) && v.rows.every((r) => isRecord(r) && typeof r.work_id === "string" && (r.kind === "task" || r.kind === "fms")
       && typeof r.title === "string" && typeof r.status === "string" && typeof r.bucket === "string" && BUCKETS.includes(r.bucket)
-      && Array.isArray(r.doer_ids) && typeof r.follow_ups === "number" && typeof r.escalated === "boolean" && typeof r.temporary === "boolean"
+      && Array.isArray(r.doer_ids) && r.doer_ids.every((id) => typeof id === "string")
+      && (r.canCompleteOnBehalf === undefined || typeof r.canCompleteOnBehalf === "boolean") && typeof r.follow_ups === "number" && typeof r.escalated === "boolean" && typeof r.temporary === "boolean"
       && (r.details === undefined || isSupervisedWorkDetails(r.details)));
   if (!ok) throw new Error("Invalid supervised work");
   // Every field the screen reads was checked above; the rest are nullable display text.

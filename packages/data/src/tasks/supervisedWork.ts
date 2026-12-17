@@ -24,3 +24,12 @@ export async function fetchSupervisedWork(
   if (error) throw error;
   return parseSupervisedWorkPage(data);
 }
+
+export async function completeSupervisedTask(taskId: string, doerIds: string[]): Promise<void> {
+  const { error } = await getSupabase().rpc("pc_complete_task_on_behalf_v1", {
+    p_task_id: taskId,
+    p_expected_doer_ids: doerIds,
+    p_confirmed: true,
+  });
+  if (error) throw new Error(error.message);
+}

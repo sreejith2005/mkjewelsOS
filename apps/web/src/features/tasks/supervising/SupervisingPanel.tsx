@@ -13,8 +13,9 @@ import {
   type SupervisedWorkView,
 } from "@jewelos/core/processCoordinators";
 import { SUPERVISION_ACTION_LABELS } from "@jewelos/core/analytics/supervision";
-import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
+import { completeSupervisedTask, fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { fetchSupervisionOptions } from "@jewelos/data/analytics/supervisionApi";
+import { Button, Modal, Notice } from "@/components/ui";
 
 const PAGE = 25;
 const VIEWS: readonly SupervisedWorkView[] = ["open", "overdue", "today", "upcoming", "no_date", "completed"];
@@ -40,8 +41,7 @@ const ACTIVE_STATUS_LABEL: Readonly<Record<string, string>> = {
 
 /**
  * Tasks › Supervising: work done by others that this Process Coordinator supervises. Kept apart
- * from My Tasks so a coordinator's own work and the work they follow up never mix. Read-only;
- * follow-ups happen on the task itself.
+ * from My Tasks. Follow-ups happen on the work item itself.
  */
 export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: boolean; onNavigate: (path: string) => void }>) {
   const [filter, setFilter] = useState<SupervisedWorkFilter>(defaultSupervisedWorkFilter);
@@ -53,6 +53,10 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
   const [reload, setReload] = useState(0);
   const [coordinators, setCoordinators] = useState<PcOption[]>([]);
   const loadedKey = useRef("");
+  const [selected, setSelected] = useState<SupervisedWorkRow | null>(null);
+  const [completionBusy, setCompletionBusy] = useState(false);
+  const [completionError, setCompletionError] = useState<string | null>(null);
+  const [completed, setCompleted] = useState(false);
 
   // Search waits for typing to pause.
   useEffect(() => {
@@ -81,8 +85,26 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
   }, [canAll]);
 
   const set = (patch: Partial<SupervisedWorkFilter>) => setFilter((f) => ({ ...f, ...patch }));
+  const rowsAreCurrent = loadedKey.current === JSON.stringify([filter, offset, reload]);
   const counts = data?.counts;
   const notCoordinator = data && !data.isCoordinator && !filter.coordinatorId;
+
+  const confirmCompletion = async () => {
+    if (!selected?.task_id || completionBusy) return;
+    setCompletionBusy(true);
+    setCompletionError(null);
+    try {
+      await completeSupervisedTask(selected.task_id, selected.doer_ids);
+      setSelected(null);
+      setCompleted(true);
+      setOffset(0);
+      setReload((n) => n + 1);
+    } catch (caught) {
+      setCompletionError(caught instanceof Error ? caught.message : "Unable to mark this task complete.");
+    } finally {
+      setCompletionBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -135,8 +157,15 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
       {notCoordinator ? <p className="rounded-xl border border-task-border p-4 text-sm text-task-text-muted">You are not supervising anyone's work. A Super Admin or Admin sets this up in Users › Process Coordinators.</p> : null}
       {data && !notCoordinator && !data.rows.length && !loading ? <p className="py-8 text-center text-sm text-task-text-muted">Nothing here. Try another view or clear the filters.</p> : null}
 
+      {completed ? <p className="text-sm font-medium text-success" role="status">Task marked complete.</p> : null}
       <ul className={`space-y-2 ${loading && data ? "opacity-60" : ""}`}>
-        {data?.rows.map((row) => <SupervisedRow key={row.work_id} onOpen={onNavigate} row={row} />)}
+        {data?.rows.map((row) => (
+          <SupervisedRow key={row.work_id} onOpen={onNavigate} row={row} onComplete={
+            rowsAreCurrent && row.kind === "task" && row.task_id && row.canCompleteOnBehalf
+              ? () => { setCompleted(false); setCompletionError(null); setSelected(row); }
+              : undefined
+          } />
+        ))}
       </ul>
 
       {data && data.total > PAGE ? <nav aria-label="Supervised work pages" className="flex items-center justify-center gap-3 pt-2">
@@ -144,11 +173,33 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
         <span className="text-sm tabular-nums text-task-text-muted">{offset + 1} - {Math.min(offset + PAGE, data.total)} of {data.total}</span>
         <button className="min-h-11 rounded-lg border border-task-border px-3 text-sm disabled:opacity-40" disabled={loading || offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)} type="button">Next</button>
       </nav> : null}
+      {selected ? (
+        <Modal title="Confirm task completion" tone="light" onClose={() => { if (!completionBusy) setSelected(null); }}>
+          <div className="space-y-4">
+            <div>
+              <p className="break-words text-sm font-semibold">{selected.title}</p>
+              <p className="break-words text-sm text-task-text-muted">Assigned to <span className="font-medium text-task-text">{selected.doer_names}</span></p>
+            </div>
+            <p className="text-sm">
+              This task is still open in JewelOS. Please confirm with {selected.doer_ids.length === 1 ? "the assignee" : "all assignees"} that the work was completed outside the app before marking it complete on their behalf.
+            </p>
+            {completionError ? <div role="alert"><Notice tone="danger">{completionError}</Notice></div> : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" disabled={completionBusy} onClick={() => setSelected(null)}>Cancel</Button>
+              <Button type="button" disabled={completionBusy} onClick={() => void confirmCompletion()}>{completionBusy ? "Confirming..." : "Confirm completion"}</Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }
 
-function SupervisedRow({ row, onOpen }: Readonly<{ row: SupervisedWorkRow; onOpen: (path: string) => void }>) {
+function SupervisedRow({ row, onOpen, onComplete }: Readonly<{
+  row: SupervisedWorkRow;
+  onOpen: (path: string) => void;
+  onComplete: (() => void) | undefined;
+}>) {
   const path = supervisedWorkPath(row);
   const details = row.details;
   const description = details?.description?.trim();
@@ -198,6 +249,11 @@ function SupervisedRow({ row, onOpen }: Readonly<{ row: SupervisedWorkRow; onOpe
         {row.last_action ? <div><dt className="text-task-text-muted">Last follow-up</dt><dd>{SUPERVISION_ACTION_LABELS[row.last_action] ?? row.last_action}{row.last_follow_up_at ? `, ${when(row.last_follow_up_at)}` : ""}</dd></div> : null}
         {row.next_follow_up_at ? <div><dt className="text-task-text-muted">Next follow-up</dt><dd className="tabular-nums">{when(row.next_follow_up_at)}</dd></div> : null}
       </dl>
+      {onComplete ? (
+        <button aria-label={`Mark complete: ${row.title}`} className="mt-2 min-h-11 rounded-lg border border-task-border px-3 text-sm font-medium text-task-accent hover:bg-task-muted" onClick={onComplete} type="button">
+          Mark complete
+        </button>
+      ) : null}
     </li>
   );
 }

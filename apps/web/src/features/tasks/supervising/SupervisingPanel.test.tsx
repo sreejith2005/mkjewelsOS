@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, it, vi } from "vitest";
 import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), options: vi.fn() }));
-vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.fetch }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), options: vi.fn(), complete: vi.fn() }));
+vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.fetch, completeSupervisedTask: mocks.complete }));
 vi.mock("@jewelos/data/analytics/supervisionApi", () => ({ fetchSupervisionOptions: mocks.options }));
 import { SupervisingPanel } from "./SupervisingPanel";
 
@@ -86,4 +86,29 @@ it("shows a failed read with a retry", async () => {
   expect(screen.getByRole("alert").textContent).toContain("Network down");
   fireEvent.click(screen.getByRole("button", { name: "Retry" })); await settle();
   expect(screen.getByText("Call the client")).toBeTruthy();
+});
+
+it("requires confirmation before recording an offline completion and refreshes the list", async () => {
+  mocks.fetch.mockResolvedValueOnce(page({ rows: [
+    { ...row("t1", "Call the client", "overdue", 0), canCompleteOnBehalf: true },
+    row("t2", "Send quote", "upcoming", 1),
+  ] })).mockResolvedValue(page({ rows: [row("t2", "Send quote", "upcoming", 1)] }));
+  mocks.complete.mockResolvedValue(undefined);
+  render(<SupervisingPanel canAll={false} onNavigate={vi.fn()} />); await settle();
+
+  const complete = () => screen.getByRole("button", { name: "Mark complete: Call the client" });
+  fireEvent.click(complete());
+  const dialog = () => within(screen.getByRole("dialog", { name: "Confirm task completion" }));
+  expect(dialog().getByText("Asha")).toBeTruthy();
+  expect(dialog().getByText(/outside the app/)).toBeTruthy();
+  expect(mocks.complete).not.toHaveBeenCalled();
+  fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+  expect(mocks.complete).not.toHaveBeenCalled();
+
+  fireEvent.click(complete());
+  fireEvent.click(dialog().getByRole("button", { name: "Confirm completion" }));
+  await settle();
+  expect(mocks.complete).toHaveBeenCalledExactlyOnceWith("t1", ["d1"]);
+  expect(screen.queryByText("Call the client")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Task marked complete");
 });
