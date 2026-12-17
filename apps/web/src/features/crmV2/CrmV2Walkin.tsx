@@ -8,6 +8,7 @@ import { ReadState, useCrmWorkspace } from "@/features/crm/CrmShared";
 import { AvailabilityPanel, FormSetupPanel, QueuePanel } from "@/features/crm/CrmWalkinView";
 import { prefetchWalkinForm } from "@/features/crm/walkinFormCache";
 import { NewWalkinButton } from "./CrmV2Frame";
+import { CrmV2WalkinList } from "./CrmV2WalkinList";
 
 /** "Tue, 15 Dec 2026". */
 const longDay = (day: string) => `${new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" })}, ${formatDate(`${day}T00:00:00`)}`;
@@ -61,11 +62,17 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
           {info && shown === "availability" ? <AvailabilityPanel info={info} />
             : info && shown === "setup" ? <FormSetupPanel info={info} onSaved={workspace.reload} />
             : info && info.register_branches.length ? (
-              <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={(id) => crmStoreVisitPath(store, id)} />
+              <div className="space-y-6">
+                <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={(id) => crmStoreVisitPath(store, id)} />
+                <CrmV2WalkinList navigate={navigate} />
+              </div>
             ) : info ? (
-              <EmptyState action={<NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} />} title="You cannot add walk-ins yet">
+              <div className="space-y-6">
+                <EmptyState action={<NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} />} title="You cannot add walk-ins yet">
                 {mayRegister ? "Ask an admin to set your store." : "Ask an admin to give you walk-in access."}
               </EmptyState>
+                {hasPermission(auth?.access, "crm.view") ? <CrmV2WalkinList navigate={navigate} /> : null}
+              </div>
             ) : null}
         </ReadState>
       </div>

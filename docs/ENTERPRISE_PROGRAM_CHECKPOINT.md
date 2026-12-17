@@ -25,7 +25,10 @@ Studio, conversational data assistant. One compact file, updated after each phas
 - [~] 2 UI foundation: brand palette in tokens (light theme) done. Next: navy sidebar, density, type scale (browser check needed).
 - [x] 3a CRM menu: CRM V1 / CRM V2 are expandable groups in the main menu (`CRM_MENU_PAGES`, core `crmMenu.ts`;
   drawer `NavigationDrawer.tsx`), Walk-in first, Offer Gift Data last; CRM sidebar and phone + removed; New Walk-in
-  in the Walk-in and Dashboard headings. Next: 3b walk-in list filters/table, dashboard filter chips.
+  in the Walk-in and Dashboard headings.
+- [x] 3b Walk-in list: "All Walk-ins" under Today's Walk-ins (`CrmV2WalkinList.tsx`, RPC `crm_walkin_list` /
+  `crm_v1_walkin_list`, 0577): search name/mobile/client or walk-in ID, Dashboard filters, status buttons with
+  counts (same visits as the Dashboard), table on a computer, cards on a phone. Next: 3c dashboard filters collapsed.
 - [ ] 4 Reporting views (customers, walk-ins, follow-ups, FMS tasks) for the query studio.
 - [ ] 5 Smart Query Studio: approved parameterized queries first; free SQL only with a read-only role and parser.
 - [ ] 6 Data assistant (deterministic match first, AI only for new requests).
@@ -37,7 +40,8 @@ Studio, conversational data assistant. One compact file, updated after each phas
 - Any order; complete everything.
 
 ## Migrations
-- None yet for this program.
+- 0577 `crm_walkin_list` (read only, masked, counted, both CRMs). Owner runs `supabase.cmd db push --linked`.
 
 ## Test results
 - Palette: see the PR for this step.
+- 0577: pgTAP 15/15 locally; core 262, web CRM 293 tests; typecheck, build, bundle budgets pass.
