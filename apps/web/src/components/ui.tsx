@@ -16,6 +16,9 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
   } as const;
   return (
     <button
+      // Hooks for the Focus presentation's own button shape (index.css); no effect in Classic.
+      data-ui="button"
+      data-variant={variant}
       className={cn(
         "inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:active:scale-100 [&_svg]:shrink-0",
         variants[variant],

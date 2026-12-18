@@ -20,6 +20,15 @@ export const fonts = tokenData.fonts;
  */
 export const themes = tokenData.themes;
 
+/**
+ * The Focus presentation's palette (company interface "Focus"), both themes.
+ * `apps/web/src/index.css` declares the same values under
+ * `html[data-interface="focus"]`; `apps/web/src/theme/tokens.test.ts` keeps the
+ * two equal and checks their contrast. Classic keeps `themes` above.
+ */
+export const focusThemes = tokenData.focusThemes;
+export type FocusPalette = (typeof focusThemes)["light"];
+
 export type ThemeName = keyof typeof themes;
 export type ThemePalette = (typeof themes)["light"];
 

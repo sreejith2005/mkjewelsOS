@@ -52,12 +52,14 @@ import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/Bran
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
 import { customerFormServices } from "@/features/customers/formLookup";
 import { FormCrmServicesContext } from "@/features/forms/crmServicesContext";
-import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
+import { lazyPage, prefetchPagesWhenIdle, shouldSkipPrefetch } from "@/lib/lazyPage";
 import { useKiaraEscalationBadge } from "@/features/assistant/useKiaraEscalationBadge";
 import { DailyChecklistGate } from "@/features/daily-checklists/DailyChecklistGate";
 import { GlobalVoiceTaskButton } from "@/features/tasks/GlobalVoiceTaskButton";
 import { KiaraWidget } from "@/features/assistant/KiaraWidget";
 import { ThemeProvider, useTheme } from "@/theme/ThemeContext";
+import { InterfaceProvider, registerFocusPreload, useInterface } from "@/theme/InterfaceContext";
+import { FocusBoundary } from "@/theme/FocusBoundary";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { SectionMaintenanceNotice } from "@/components/SectionMaintenanceNotice";
 import { RecordingBanner } from "@/features/recording/RecordingBanner";
@@ -71,6 +73,10 @@ const AvailabilityPage = lazyPage("availability", () => import("@/pages/Availabi
 const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
+// Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
+// before it replaces Classic on screen (InterfaceProvider), never for Classic.
+const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
+registerFocusPreload(FocusHomePage.preload);
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const DropdownMasterPage = lazyPage("dropdown-master", () => import("@/pages/DropdownMasterPage").then((module) => ({ default: module.DropdownMasterPage })));
 const FormsPage = lazyPage("forms", () => import("@/pages/FormsPage").then((module) => ({ default: module.FormsPage })));
@@ -114,6 +120,22 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   sales_recording: [StoreIntelligencePage.preload],
   marketing: [MarketingPage.preload],
 };
+
+// Downloaded while idle: only the phone bar's destinations, the likeliest next
+// step after sign-in. Every other section downloads when the person points at,
+// focuses or touches its menu entry (2026-12-18: idle-loading every permitted
+// section fetched over 1 MB of gzip JavaScript for a Super Admin on every start).
+const IDLE_PRELOAD_PAGES: readonly PageId[] = ["home", "checklist_tasks", "notifications"];
+
+/** Starts a section's code download on intent, unless the device asked to save data. */
+function preloadOnIntent(id: PageId): (() => void) | undefined {
+  const preloads = PAGE_PRELOADS[id];
+  if (!preloads?.length) return undefined;
+  return () => {
+    if (shouldSkipPrefetch((navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection)) return;
+    for (const preload of preloads) void preload();
+  };
+}
 
 const PAGE_ICONS: Record<PageId, typeof Home> = {
   sales_recording: ClipboardList,
@@ -288,6 +310,7 @@ const noop = () => undefined;
 
 function AppShell() {
   const { access, branch, logout, preferences, profile } = useAuth();
+  const ui = useInterface();
   const { theme, setTheme } = useTheme();
   const { navigate, path, search } = usePathname();
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
@@ -353,7 +376,7 @@ function AppShell() {
     .filter((page) => !page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key))))
     .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
-    const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label };
+    const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label, preload: preloadOnIntent(item.id) };
     if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
     if (item.id !== "crm") return [entry];
     const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
@@ -373,11 +396,11 @@ function AppShell() {
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
-  const menuKey = menu.map((item) => item.id).join(",");
+  const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
-    return prefetchPagesWhenIdle((menuKey.split(",") as PageId[]).flatMap((id) => PAGE_PRELOADS[id] ?? []));
-  }, [menuKey]);
+    return prefetchPagesWhenIdle((menuKey.split(",") as PageId[]).flatMap((id) => id === "home" && ui.applied === "focus" ? [FocusHomePage.preload] : PAGE_PRELOADS[id] ?? []));
+  }, [menuKey, ui.applied]);
   if (!profile || !effectiveAccess) return null;
   const isSuperAdmin = hasPermission(effectiveAccess, "developer_mode.manage");
   const disabledSectionCount = ALL_MENU_ITEMS.filter((item) => isImplementedPage(item.id) && sectionControls.section_availability[item.id] === false).length;
@@ -419,7 +442,7 @@ function AppShell() {
   const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
@@ -476,7 +499,10 @@ function AppShell() {
 
 function AuthenticatedApp() {
   const { status } = useAuth();
-  if (status === "loading") {
+  const { bootstrapping } = useInterface();
+  // The company interface is read with the session; the brief wait (bounded in
+  // InterfaceProvider) avoids drawing Classic and then replacing it with Focus.
+  if (status === "loading" || (status === "authenticated" && bootstrapping)) {
     return <BrandedLoading label="Loading JewelOS…" />;
   }
   if (status === "incomplete") return <IncompleteAccount />;
@@ -500,6 +526,6 @@ function AppToaster() {
 
 export function App() {
   return (
-    <ThemeProvider><AuthProvider>{window.location.pathname === "/reset-password" ? <ResetPasswordPage /> : <AuthenticatedApp />}<AppToaster /></AuthProvider></ThemeProvider>
+    <ThemeProvider><AuthProvider><InterfaceProvider enabled={window.location.pathname !== "/reset-password"}>{window.location.pathname === "/reset-password" ? <ResetPasswordPage /> : <AuthenticatedApp />}<AppToaster /></InterfaceProvider></AuthProvider></ThemeProvider>
   );
 }

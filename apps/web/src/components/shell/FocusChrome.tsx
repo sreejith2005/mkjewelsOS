@@ -1,0 +1,94 @@
+import type { ReactNode } from "react";
+import { Bell, CheckCircle2, LayoutGrid, Menu, Sun } from "lucide-react";
+import { TASK_IN_LOOP_PATH } from "@jewelos/core";
+import { cn } from "@/lib/utils";
+import type { ShellNavItem } from "./ApplicationShell";
+
+/**
+ * The Focus presentation's top bar and phone navigation (company interface
+ * "Focus"). Same destinations, drawer, account menu and notification bell as
+ * Classic; only the composition differs: a solid bar with a hamburger, the
+ * page's own title and the essential actions, and a phone bar of the most
+ * frequent permitted work. Nothing here decides access: `nav` is the
+ * accessible menu App already resolved.
+ */
+
+const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left"]);
+
+export function FocusTopBar({ actions, drawerOpen, logoUrl, onHome, onOpenDrawer, title, developerRow }: Readonly<{
+  actions: ReactNode;
+  /** The MK Jewels wordmark, on wider screens beside the title. */
+  logoUrl: string;
+  onHome: () => void;
+  drawerOpen: boolean;
+  onOpenDrawer: () => void;
+  title: string;
+  developerRow?: ReactNode;
+}>) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-task-border bg-charcoal pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]" data-focus-chrome="top">
+      <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-2 md:px-2">
+        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className="flex size-12 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted" onClick={onOpenDrawer} type="button">
+          <Menu aria-hidden className="size-6" strokeWidth={1.75} />
+        </button>
+        <button aria-label="MK Jewels, go to Today" className="hidden shrink-0 items-center rounded-lg px-2 py-3 hover:bg-task-muted md:flex" onClick={onHome} type="button"><img alt="MK Jewels" className="h-[18px] w-auto" src={logoUrl} /></button>
+        <span aria-hidden className="hidden h-6 w-px bg-task-border md:block" />
+        <p className="min-w-0 flex-1 truncate text-lg font-semibold text-task-text md:text-xl" data-focus-page-title>{title}</p>
+        <div className="flex shrink-0 items-center gap-1 md:gap-2">{actions}</div>
+      </div>
+      {developerRow ? <div className="border-t border-task-border px-2 py-2">{developerRow}</div> : null}
+      <span aria-hidden className="gold-rule pointer-events-none absolute inset-x-0 bottom-[-1px] h-px" />
+    </header>
+  );
+}
+
+type Destination = Readonly<{ key: string; label: string; Icon: typeof Bell; selected: boolean; onSelect: () => void; current: boolean }>;
+
+/** Today, Tasks and Notifications when the person may open them, then More (the same drawer). */
+export function focusBottomDestinations({ nav, path, menuOpen, onNavigate, onOpenMenu }: Readonly<{
+  nav: readonly ShellNavItem[];
+  path: string;
+  menuOpen: boolean;
+  onNavigate: (path: string) => void;
+  onOpenMenu: () => void;
+}>): Destination[] {
+  const has = (id: ShellNavItem["id"]) => nav.find((item) => item.id === id);
+  const destinations: Destination[] = [];
+  const home = has("home");
+  if (home) destinations.push({ key: "home", label: "Today", Icon: Sun, selected: path === "/", current: path === "/", onSelect: () => onNavigate("/") });
+  if (has("checklist_tasks")) destinations.push({ key: "tasks", label: "Tasks", Icon: CheckCircle2, selected: TASK_PATHS.has(path), current: TASK_PATHS.has(path), onSelect: () => onNavigate("/tasks") });
+  const notifications = has("notifications");
+  if (notifications) destinations.push({ key: "notifications", label: "Alerts", Icon: Bell, selected: path === notifications.path, current: path === notifications.path, onSelect: () => onNavigate(notifications.path) });
+  destinations.push({ key: "more", label: "More", Icon: LayoutGrid, selected: menuOpen, current: false, onSelect: onOpenMenu });
+  return destinations;
+}
+
+export function FocusBottomNav(props: Readonly<{
+  nav: readonly ShellNavItem[];
+  path: string;
+  menuOpen: boolean;
+  onNavigate: (path: string) => void;
+  onOpenMenu: () => void;
+}>) {
+  const destinations = focusBottomDestinations(props);
+  return (
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-charcoal pb-[env(safe-area-inset-bottom)] md:hidden" data-focus-chrome="bottom">
+      <div className="mx-auto grid max-w-lg px-2" style={{ gridTemplateColumns: `repeat(${destinations.length}, minmax(0, 1fr))` }}>
+        {destinations.map(({ key, label, Icon, selected, current, onSelect }) => (
+          <button
+            aria-current={current ? "page" : undefined}
+            aria-expanded={key === "more" ? props.menuOpen : undefined}
+            className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold leading-none transition-colors", selected ? "text-gold-secondary" : "text-task-text-muted")}
+            key={key}
+            onClick={onSelect}
+            type="button"
+          >
+            <Icon aria-hidden className="size-6" strokeWidth={selected ? 2.25 : 1.75} />
+            <span>{label}</span>
+            <span aria-hidden className={cn("mt-0.5 h-0.5 w-6 rounded-full", selected ? "bg-gold" : "bg-transparent")} />
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
