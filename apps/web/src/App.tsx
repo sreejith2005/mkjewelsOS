@@ -442,7 +442,7 @@ function AppShell() {
   const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
@@ -516,6 +516,16 @@ function AppToaster() {
   const isMobile = useIsMobile();
   // Bottom-right would sit under the mobile navigation bar, so on a phone the
   // toast comes down from the top where nothing covers it.
+  const focus = useInterface().applied === "focus";
+  // Focus: new work, delays, FMS steps and every other alert rise from the bottom centre, above the phone bar.
+  if (focus) return <Toaster
+    offset={24}
+    mobileOffset={{ bottom: 88 }}
+    position="bottom-center"
+    theme={theme}
+    toastOptions={{ classNames: { toast: "focus-toast", title: "focus-toast-title", description: "focus-toast-description", actionButton: "focus-toast-action" } }}
+    visibleToasts={4}
+  />;
   return <Toaster
     position={isMobile ? "top-center" : "bottom-right"}
     richColors

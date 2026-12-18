@@ -72,6 +72,15 @@ export function TeamDirectoryPage() {
   const userManagementData: UserManagementData = { profiles: data.employees, branches: data.branches, departments: data.departments, dropdowns: data.designations, franchises: data.franchises, scope: data.scope };
   // users.manage_scoped: Directors, Regional Admins, HR and Store Managers manage people in their own scope only (assert_org_user_write).
   const canManage = hasPermission(access, "users.manage") || hasPermission(access, "users.manage_scoped");
+  // "/users?add=1" (Focus Today's "Add member") opens Add user once for people who may add users; the server still decides.
+  useEffect(() => {
+    if (!canManage) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") !== "1") return;
+    url.searchParams.delete("add");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    setInviting(true);
+  }, [canManage]);
   const [statusBusy, setStatusBusy] = useState<string | null>(null);
   // Same audited contract as Edit user; the server re-checks scope and keeps one active Super Admin.
   const setAccountActive = async (employee: Employee, active: boolean) => {

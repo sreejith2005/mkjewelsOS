@@ -324,9 +324,9 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const error = tab === "templates" ? templatesError : tab === "review" ? null : snapshotError ?? (showDuties ? templatesError : null);
 
   return (
-    <section className="-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-bg pb-24 text-task-text sm:-m-6 md:min-h-[calc(100vh-4rem)] md:pb-10">
+    <section data-focus-plain="" className="-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-bg pb-24 text-task-text sm:-m-6 md:min-h-[calc(100vh-4rem)] md:pb-10">
       {/* Header, tabs, filters and content share one left and right edge across the full width. */}
-      <header className="border-b border-task-border bg-task-bg px-4 pt-3 sm:px-6">
+      <header data-focus-pagehead="" className="border-b border-task-border bg-task-bg px-4 pt-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold">
@@ -350,7 +350,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             {tab === "tasks" && canResetCompanyTasks ? <TaskControlAdminMenu onDeleteImported={() => setImportedCleanupOpen(true)} onDeleteAll={() => setCompanyResetOpen(true)} onResetStatistics={() => setStatisticsResetOpen(true)} /> : null}
           </div>
         </div>
-        <nav aria-label="Task Control sections" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
+        <nav aria-label="Task Control sections" data-focus-tabs="" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
           {tabs.map((item) => (
             <button
               aria-current={tab === item ? "page" : undefined}

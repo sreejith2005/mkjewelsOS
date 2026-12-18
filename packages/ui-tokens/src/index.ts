@@ -27,6 +27,9 @@ export const themes = tokenData.themes;
  * two equal and checks their contrast. Classic keeps `themes` above.
  */
 export const focusThemes = tokenData.focusThemes;
+/** Focus accent themes a person may choose for their own device (Settings > Appearance). */
+export const focusAccents = tokenData.focusAccents;
+export type FocusAccentName = keyof typeof focusAccents;
 export type FocusPalette = (typeof focusThemes)["light"];
 
 export type ThemeName = keyof typeof themes;

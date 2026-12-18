@@ -53,6 +53,14 @@ Next batches: CRM V1/V2 (walk-in form, client 360), FMS builder and runs, Forms 
 Reports/Dashboard charts (frame 30), Users/Permissions, Availability (calendar, frame 70),
 Settings groups (frame 100), Marketing, Store Intelligence, Ask Kiara, notification reading pane.
 
+## Batch 2 (2026-12-18, branch `feat/focus-themes-layouts`)
+
+Six accent themes and per-device appearance (frost, reduced motion, open/dock sidebar), Task Control
+and Reports restructured as list/report pages, applied-filter chips, Today's Me/Team hero with top
+performers circling the ring and **Add member** (`/users?add=1` opens Add user for permitted people),
+live pop-ups restyled at the bottom centre. Pop-ups use the existing realtime inbox; the local
+harness has no realtime, so they were not shown live here.
+
 ## Coverage
 
 Roles: S = staff, M = manager, A = admin/director, SA = Super Admin, CRM = CRM department, all = every permitted role.
@@ -73,7 +81,7 @@ Every route uses one router, session and data path in both presentations; URLs a
 | Tasks `/tasks`, `/tasks/checklist`, `/tasks/delegation`, in-loop | all | menu, phone bar, Home, notifications | Open / complete task | Rail + collection on computers (frame 60), segmented tracks on phones, glass task cards, rose required-form sheet with ink submit | focused task, empty, form open, submitted | existing | Done (batch 1), rendered; form submit proven end to end locally |
 | FMS work `/tasks/fms?…` | assignees | Home, Tasks, notifications, links | Submit stage form | Tokens | - | existing | Tokens only |
 | Task import `/tasks/import`, Assigning left | managers | Tasks | Import / assign | Tokens | - | existing | Tokens only |
-| Task Control `/task-templates` | M, A, SA | menu, Home team line | Review / templates | Tokens | - | existing | Tokens only |
+| Task Control `/task-templates` | M, A, SA | menu, Home team line | Review / templates | Quiet header, pill tabs, highlights strip for figures, filter toolbar with applied chips | filters open/closed | existing | Done (batch 2), rendered |
 | FMS builder `/fms` | builders | menu | Build workflow | Tokens | - | existing | Tokens only |
 | Forms Library `/forms` | permitted | menu, tasks | Fill / build form | Tokens | - | existing | Tokens only |
 | Notifications `/notifications` | all | bell, Alerts tab | Open linked work | Inbox (frames 10/80): filter panel (left column on computers), inset rows, unread berry edge | empty, unread, read | existing | Done (batch 1), rendered; reading pane not built |
@@ -82,9 +90,9 @@ Every route uses one router, session and data path in both presentations; URLs a
 | Store Intelligence `/sales-recording/...` | pilot | menu, banner | Record | Tokens; recording blocks interface switch | recording | InterfaceContext deferral | Tokens only |
 | Users `/users`, section access | permitted | menu | Manage people | Tokens | - | existing | Tokens only |
 | Availability `/availability` | all | menu | Apply leave | Tokens | - | existing | Tokens only |
-| Reports `/reports` | permitted | menu | Run report | Tokens | - | existing | Tokens only |
+| Reports `/reports` | permitted | menu | Run report | Catalogue rail beside the report pane (computer), filter panel | filters open | existing | Done (batch 2), rendered |
 | Dropdown Master `/dropdown-master` | permitted | menu | Edit lists | Tokens | - | existing | Tokens only |
-| Settings `/settings` | all | account menu, drawer | Save preferences | Tokens + Company interface card (SA) | not installed, conflict, saving | CompanyInterfaceCard test | Done (card), Tokens only (rest) |
+| Settings `/settings` | all | account menu, drawer | Save preferences | Appearance card (accent, frost, motion, sidebar) + Company interface card (SA) | not installed, conflict, saving | focusAppearance test, CompanyInterfaceCard test | Done (cards), Tokens only (rest) |
 | Permission management `/settings/permissions` | permission managers | Settings | Save access | Tokens | - | existing | Tokens only |
 | Ask Kiara `/ask-kiara`, floating chat | permitted | corner button | Ask | Tokens; app help covers both | - | appHelp tests | Tokens only |
 | Voice task button, quick task composer | voice assign | corner, top bar | Assign task | Tokens | dialog blocks switch | - | Tokens only |

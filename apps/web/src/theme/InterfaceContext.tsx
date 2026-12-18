@@ -12,6 +12,7 @@ import { readCompanyInterface } from "@jewelos/data/settings/companyInterface";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { useTheme } from "./ThemeContext";
+import { applyFocusAppearance } from "./focusAppearance";
 
 /**
  * Which presentation this device draws: Classic or Focus.
@@ -266,6 +267,8 @@ export function InterfaceProvider({ children, enabled = true }: { children: Reac
     else delete root.dataset.interface;
   }, [applied]);
   useEffect(() => () => { delete document.documentElement.dataset.interface; }, []);
+  // Each person's Focus accent, frost and motion choices for this device (no effect in Classic).
+  useEffect(() => { applyFocusAppearance(); }, []);
 
   useEffect(() => {
     setBrowserBarOverride(applied === "focus" ? FOCUS_BAR_COLOURS : null);

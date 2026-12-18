@@ -208,6 +208,29 @@ Focus-only components that need real white (on the hero, the sidebar) use litera
   computer), messages as inset rows on one panel, unread ones with a berry edge.
 - **Required forms and task sheets** (frames 20, 50): rose sheets, raised fields, ink submit.
 
+### Focus appearance (each person, this device)
+
+Settings > **Appearance** (shown only while Focus is live): **Accent colour** (Berry, Coral,
+Emerald, Sapphire, Amber, Violet), **Glass frost** (0-100%: solid to frosted panels), **Reduce
+motion**, and **Sidebar** **Open** / **Dock** (icons only; shortcut `[` on a computer). Saved in the
+browser like light/dark (`theme/focusAppearance.ts`); it never changes the company presentation,
+which stays the Super Admin's choice. Accent values live in `focusAccents` (ui-tokens) and the
+`[data-focus-accent]` blocks in `index.css`, kept equal and contrast-checked by `tokens.test.ts`.
+
+### Focus list and report pages (Salesforce / Zoho / SAP list-report patterns)
+
+- **Page header** on the workspace: the title and the page's actions; no icon tile, no band.
+- **Tabs** as one pill track, the open tab in ink (`data-focus-tabs`).
+- **Figures** in one highlights panel divided by hairlines, not a row of tiles (`data-focus-stats`).
+- **Filters** as a toolbar: **Filters** opens the filter panel; what is applied shows as chips
+  ("filtered by"), never a sentence (`CollapsibleFilters`, `data-focus-filter-panel`).
+- **Reports:** a catalogue rail (categories, then reports) beside the report pane on a computer.
+- **Today for leaders:** **Me** / **Team** in the hero; Team shows the team's figures and today's top
+  performers circling the completion ring (paused on hover, still under reduced motion); **Add
+  member** (people who may add users) opens Users > Add user.
+- **Live pop-ups:** every new notification (new task, overdue, FMS step, any alert) rises as an ink
+  card from the bottom centre with **Open**; Today and the figures refresh live.
+
 ### Screens not yet given a Focus composition
 
 Every screen uses the Focus tokens and component rules as soon as Focus is live. Screens

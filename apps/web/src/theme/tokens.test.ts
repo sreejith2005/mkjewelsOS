@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { focusThemes } from "@jewelos/ui-tokens";
+import { focusAccents, focusThemes } from "@jewelos/ui-tokens";
 
 // The Focus palette is declared twice: as CSS variables (what the web app draws)
 // and in @jewelos/ui-tokens (what other clients and docs read). This keeps them
@@ -25,6 +25,12 @@ function block(selector: string): string {
 function cssColour(source: string, name: string): string {
   const match = new RegExp(`--color-${name}: (\\d+) (\\d+) (\\d+);`).exec(source);
   if (!match) throw new Error(`Missing --color-${name}`);
+  return `#${match.slice(1).map((part) => Number(part).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
+function cssVariable(source: string, variable: string): string {
+  const match = new RegExp(`${variable}: (\\d+) (\\d+) (\\d+);`).exec(source);
+  if (!match) throw new Error(`Missing ${variable}`);
   return `#${match.slice(1).map((part) => Number(part).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 }
 
@@ -75,5 +81,26 @@ describe("Focus tokens", () => {
       expect(palette.danger).not.toBe(palette.gold);
       expect(palette.taskOverdue).not.toBe(palette.taskAccent);
     });
+  }
+});
+
+describe("Focus accent themes", () => {
+  const accentVars = { accent: ["--color-gold", "--color-gold-secondary", "--color-task-accent"], onAccent: ["--color-on-gold"], soft: ["--color-task-accent-soft"], heroA: ["--focus-hero-a"], heroB: ["--focus-hero-b"], heroC: ["--focus-hero-c"], sidebarA: ["--focus-sidebar-a"], sidebarB: ["--focus-sidebar-b"] } as const;
+  for (const [name, themes] of Object.entries(focusAccents)) {
+    for (const theme of ["light", "dark"] as const) {
+      const accent = themes[theme];
+      const surfaces = focusThemes[theme];
+      it(`${name} ${theme}: index.css matches the token file`, () => {
+        const css = block(`html[data-interface="focus"][data-focus-accent="${name}"]${theme === "dark" ? '[data-theme="dark"]' : ""}`);
+        for (const [key, variables] of Object.entries(accentVars)) {
+          for (const variable of variables) expect(cssVariable(css, variable), `${name} ${theme} ${variable}`).toBe(accent[key as keyof typeof accent].toUpperCase());
+        }
+      });
+      it(`${name} ${theme}: meets contrast`, () => {
+        for (const surface of [surfaces.obsidian, surfaces.taskBg, surfaces.taskMuted]) expect(contrast(accent.accent, surface), `${accent.accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(accent.onAccent, accent.accent)).toBeGreaterThanOrEqual(4.5);
+        for (const fill of [accent.heroA, accent.heroB, accent.heroC, accent.sidebarA, accent.sidebarB]) expect(contrast("#FFFFFF", fill), `white on ${fill}`).toBeGreaterThanOrEqual(4.5);
+      });
+    }
   }
 });

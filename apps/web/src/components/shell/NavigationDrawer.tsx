@@ -22,6 +22,7 @@ export function NavigationDrawer({
   profileName,
   roleLabel,
   docked = false,
+  compact = false,
 }: {
   /** Counts shown next to items, by item id. */
   badges?: Readonly<Record<string, number>> | undefined;
@@ -41,6 +42,8 @@ export function NavigationDrawer({
    * (no backdrop, no focus trap, the page stays usable). `onClose` hides it.
    */
   docked?: boolean;
+  /** With `docked`: icons only, a narrow dock (Settings > Appearance > Sidebar: Dock). */
+  compact?: boolean;
 }) {
   const phone = useIsMobile();
   const mobile = phone && !docked;
@@ -136,6 +139,7 @@ export function NavigationDrawer({
             : (selected ? "bg-gold-sheen font-semibold text-on-gold shadow-gold" : "text-champagne hover:bg-gold/10 hover:text-gold-secondary"),
         )}
         onClick={() => select(path)}
+        title={docked && compact ? label : undefined}
         // Downloads the section's code when the person shows intent, instead of every section at startup.
         onFocus={item.preload}
         onPointerEnter={item.preload}
@@ -171,12 +175,12 @@ export function NavigationDrawer({
           "group flex w-full items-center gap-3 text-left transition-colors",
           mobile ? "min-h-14 rounded-2xl px-2.5 py-2 text-task-text hover:bg-task-muted" : "min-h-10 rounded-xl px-3 text-sm text-champagne hover:bg-gold/10 hover:text-gold-secondary",
           active && "font-semibold",
-        )} onClick={() => toggle(key)} type="button">
+        )} onClick={() => toggle(key)} title={docked && compact ? label : undefined} type="button">
           {mobile ? (
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", active ? "bg-gold/15 text-gold-secondary" : "bg-task-muted text-task-text-muted")}><Icon aria-hidden className="size-5" /></span>
           ) : <Icon aria-hidden className={cn("size-[18px] shrink-0", active ? "text-gold-secondary" : "text-soft-grey group-hover:text-gold-secondary")} />}
           <span className={cn("min-w-0 flex-1 truncate", mobile && "text-sm font-semibold")}>{label}</span>
-          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+          <ChevronDown aria-hidden className={cn("nav-chevron size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
         {open ? (
           <ul aria-label={label} className={cn("mt-0.5 space-y-0.5 border-l border-task-border", mobile ? "ml-7 pl-2" : "ml-5 pl-2")} id={listId}>
@@ -195,10 +199,11 @@ export function NavigationDrawer({
         aria-labelledby={titleId}
         aria-modal={docked ? undefined : true}
         data-focus-sidebar={docked ? "" : undefined}
+        data-compact={docked && compact ? "" : undefined}
         className={cn(
           "flex flex-col border-task-border duration-300 ease-out animate-in slide-in-from-left motion-reduce:animate-none",
           mobile ? "relative h-full w-[min(20rem,calc(100vw_-_2.5rem))] border-r bg-task-bg text-task-text shadow-2xl"
-            : docked ? "fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem] border"
+            : docked ? cn("fixed inset-y-3 left-3 z-40 rounded-[1.75rem] border", compact ? "w-[4.5rem]" : "w-64")
             : "absolute inset-y-3 left-3 w-64 rounded-3xl border bg-charcoal/85 shadow-lift backdrop-blur-xl supports-[backdrop-filter]:bg-charcoal/70",
         )}
         id={docked ? "navigation-sidebar" : "navigation-drawer"}

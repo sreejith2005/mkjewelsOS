@@ -121,7 +121,7 @@ export function ReportsView(){
       <div className="flex flex-wrap items-center gap-2"><Button className="border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>{setExportsOpen(true);void loadHistory();}} variant="secondary"><History/>Your exports{pendingExports?<span className="rounded-full bg-gold/20 px-1.5 text-xs text-gold-secondary tabular-nums">{pendingExports}</span>:null}</Button>{canExport?<Button disabled={exportDisabled} onClick={()=>void doExport()}><FileSpreadsheet/>{exporting?"Preparing…":"Export CSV"}</Button>:null}</div>
     </header>
 
-    <div className="rounded-[1.375rem] border border-task-border bg-task-bg/90 px-4 py-3 shadow-card supports-[backdrop-filter]:backdrop-blur-sm sm:px-5">
+    <div data-focus-report-picker="" className="rounded-[1.375rem] border border-task-border bg-task-bg/90 px-4 py-3 shadow-card supports-[backdrop-filter]:backdrop-blur-sm sm:px-5">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <nav aria-label="Report categories" className="scroll-x no-scrollbar flex gap-1.5">
       {REPORT_CATEGORIES.filter((item)=>catalog.some((report)=>report.category===item.id)).map((item)=><button aria-pressed={item.id===category} className={cn("min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold",item.id===category?"bg-gold text-on-gold":"bg-task-bg text-task-text hover:bg-gold/10")} key={item.id} onClick={()=>changeReport(catalog.find((report)=>report.category===item.id))} title={item.description} type="button">{item.name}</button>)}
@@ -136,7 +136,7 @@ export function ReportsView(){
       </div>
     </div>
 
-    <details className="group -mx-4 border-b border-task-border bg-task-bg px-4 sm:-mx-6 sm:px-6" onToggle={(event)=>setFiltersOpen(event.currentTarget.open)} open={filtersOpen}>
+    <details data-focus-filter-band="" className="group -mx-4 border-b border-task-border bg-task-bg px-4 sm:-mx-6 sm:px-6" onToggle={(event)=>setFiltersOpen(event.currentTarget.open)} open={filtersOpen}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-task-text"><SlidersHorizontal aria-hidden className="size-4 text-task-text-muted"/>Filters{narrowing?<span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs text-gold-secondary">Filtered</span>:null}<span className="ml-auto truncate text-xs font-normal text-task-text-muted">{range}</span><ChevronDown aria-hidden className="size-4 shrink-0 text-task-text-muted transition-transform group-open:rotate-180"/></summary>
       <section aria-label="Report filters" className="pb-3">
       {variants.length>1?<div aria-label="Report view" className="mb-3 inline-flex rounded-full bg-task-muted p-1" role="group">{variants.map((item)=><button aria-pressed={item.key===definition.key} className={cn("min-h-9 rounded-full px-3 text-xs font-semibold",item.key===definition.key?"bg-task-bg shadow-card":"text-task-text-muted")} key={item.key} onClick={()=>changeReport(item)} type="button">{item.variantLabel}</button>)}</div>:null}
