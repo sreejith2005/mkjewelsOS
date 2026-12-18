@@ -871,28 +871,51 @@ export async function loadCustomerRuleMergeItems(view: "ready" | "merged", offse
   return data as unknown as CustomerRuleMergePage;
 }
 
-/** Merge pairs confirmed as the same person, 50 at a time. Each merge can be undone. */
-export async function mergeCustomerRulePairs(ids: readonly string[], onProgress?: (done: number) => void): Promise<number> {
-  let merged = 0;
-  for (let i = 0; i < ids.length; i += 50) {
-    const { data, error } = await db().rpc("customer_rule_merge", { p_ids: ids.slice(i, i + 50) });
-    if (error) throw error;
-    // Shape fixed by migration 0538.
-    merged += (data as unknown as { merged: number }).merged;
-    onProgress?.(merged);
-  }
-  return merged;
+/** A call the database stopped at its time limit (it was undone whole, so it can be sent again). */
+function isTimeout(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "57014";
 }
 
-export async function unmergeCustomerRulePairs(ids: readonly string[]): Promise<number> {
-  let undone = 0;
-  for (let i = 0; i < ids.length; i += 20) {
-    const { data, error } = await db().rpc("customer_rule_unmerge", { p_ids: ids.slice(i, i + 20) });
+/**
+ * Sends pairs a few per call, so each call ends well inside the database's time limit (a merge moves every
+ * number, name, answer, sheet row and visit). A call that still runs out of time is sent again one pair at a
+ * time: a call is one transaction, so nothing of it was kept.
+ */
+async function inSmallCalls(ids: readonly string[], size: number, send: (ids: readonly string[]) => Promise<number>, onProgress?: (processed: number) => void): Promise<number> {
+  let total = 0;
+  let processed = 0;
+  for (let i = 0; i < ids.length; i += size) {
+    const chunk = ids.slice(i, i + size);
+    try {
+      total += await send(chunk);
+    } catch (error) {
+      if (!isTimeout(error) || chunk.length === 1) throw error;
+      for (const id of chunk) total += await send([id]);
+    }
+    processed += chunk.length;
+    onProgress?.(processed);
+  }
+  return total;
+}
+
+/** Merge pairs confirmed as the same person (at most 50 a call on the server; 5 are sent at once). Each merge can be undone. */
+export async function mergeCustomerRulePairs(ids: readonly string[], onProgress?: (processed: number) => void): Promise<number> {
+  return inSmallCalls(ids, 5, async (chunk) => {
+    const { data, error } = await db().rpc("customer_rule_merge", { p_ids: [...chunk] });
     if (error) throw error;
     // Shape fixed by migration 0538.
-    undone += (data as unknown as { undone: number }).undone;
-  }
-  return undone;
+    return (data as unknown as { merged: number }).merged;
+  }, onProgress);
+}
+
+/** Undo merges (at most 20 a call on the server; 5 are sent at once). */
+export async function unmergeCustomerRulePairs(ids: readonly string[]): Promise<number> {
+  return inSmallCalls(ids, 5, async (chunk) => {
+    const { data, error } = await db().rpc("customer_rule_unmerge", { p_ids: [...chunk] });
+    if (error) throw error;
+    // Shape fixed by migration 0538.
+    return (data as unknown as { undone: number }).undone;
+  });
 }
 
 /* ---------------------------------------------------------------------------
