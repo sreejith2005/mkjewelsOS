@@ -35,7 +35,7 @@ export function RecordingBanner({ employeeId, onOpen }: { employeeId: string; on
   }, [employeeId, isNative, native.sessionId, native.state]);
   const state = isNative ? native.state : browser.state;
   if (!["recording", "paused", "saving", "needs_attention"].includes(state)) return null;
-  return <button className={`sticky top-0 z-30 flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold ${state === "recording" ? "bg-danger text-white" : "border-b border-warning bg-task-muted text-task-text"}`} onClick={onOpen} type="button">
+  return <button data-recording-active="true" className={`sticky top-0 z-30 flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold ${state === "recording" ? "bg-danger text-white" : "border-b border-warning bg-task-muted text-task-text"}`} onClick={onOpen} type="button">
     {state === "recording" ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-white" /> : null}
     {state === "recording" ? "Recording" : state === "saving" ? "Saving recording" : state === "paused" ? "Recording paused" : "Recording needs attention"} · Open recorder
   </button>;

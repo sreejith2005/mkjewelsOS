@@ -107,7 +107,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
           <KpiCard icon={AlertTriangle} label="Overdue" onClick={()=>openFigure("overdue")} sub={figures.overdue?<span className="font-semibold text-task-overdue">Past due, still open</span>:"Nothing is past due"} value={figures.overdue}/>
         </div>
       </section>:null,
-    attention:<div className={show("attention")?"grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]":"grid gap-4 lg:grid-cols-[minmax(18rem,28rem)]"}>
+    attention:<div className={show("attention")?"grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]":"grid items-start gap-4 lg:grid-cols-[minmax(18rem,28rem)]"}>
         {show("attention")?attentionPanel:null}
         <DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={today}/>
       </div>,
@@ -175,7 +175,7 @@ function HeroCard({done,onNavigate,onRange,onScope,pct,range,team,total}:{done:n
  * Google Calendar sync writes (get_home_calendar, 0527), so JewelOS's own events
  * are left out of the Google list below instead of being shown twice.
  */
-function DateCard({delegated,onNavigate,profileId,refreshSignal,summary,today}:{delegated:DelegatedWork|null;onNavigate:(path:string)=>void;profileId?:string|undefined;refreshSignal:number;summary:HomeSummary;today:Date}){
+export function DateCard({delegated,onNavigate,profileId,refreshSignal,summary,today}:{delegated:DelegatedWork|null;onNavigate:(path:string)=>void;profileId?:string|undefined;refreshSignal:number;summary:HomeSummary;today:Date}){
   const tz=summary.timezone; const todayKey=dayKey(today,tz); const [selected,setSelected]=useState(todayKey);
   const weekday=new Date(`${todayKey}T00:00:00Z`).getUTCDay(); const monday=new Date(`${todayKey}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate()-((weekday+6)%7));
   const week=Array.from({length:7},(_,index)=>{const date=new Date(monday);date.setUTCDate(monday.getUTCDate()+index);return date;});

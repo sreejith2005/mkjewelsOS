@@ -96,14 +96,14 @@ export function NavigationDrawer({
     return next;
   });
 
-  const renderChild = (child: ShellNavChild) => {
+  const renderChild = (child: ShellNavChild, preload?: () => void) => {
     const { Icon } = child;
     return (
       <button aria-current={child.selected ? "page" : undefined} className={cn(
         "group flex w-full items-center gap-2.5 text-left transition-colors",
         mobile ? "min-h-11 rounded-xl px-2.5 text-sm" : "min-h-9 rounded-lg px-3 text-[13px]",
         child.selected ? "bg-gold/15 font-semibold text-task-text" : "text-task-text-muted hover:bg-task-muted hover:text-task-text",
-      )} onClick={() => select(child.path)} type="button">
+      )} onClick={() => select(child.path)} onFocus={preload} onPointerEnter={preload} onTouchStart={preload} type="button">
         <Icon aria-hidden className={cn("size-4 shrink-0", child.selected ? "text-gold-secondary" : "text-soft-grey group-hover:text-gold-secondary")} />
         <span className="min-w-0 flex-1 truncate">{child.label}</span>
       </button>
@@ -128,6 +128,10 @@ export function NavigationDrawer({
             : (selected ? "bg-gold-sheen font-semibold text-on-gold shadow-gold" : "text-champagne hover:bg-gold/10 hover:text-gold-secondary"),
         )}
         onClick={() => select(path)}
+        // Downloads the section's code when the person shows intent, instead of every section at startup.
+        onFocus={item.preload}
+        onPointerEnter={item.preload}
+        onTouchStart={item.preload}
         type="button"
       >
         {mobile ? (
@@ -168,7 +172,7 @@ export function NavigationDrawer({
         </button>
         {open ? (
           <ul aria-label={label} className={cn("mt-0.5 space-y-0.5 border-l border-task-border", mobile ? "ml-7 pl-2" : "ml-5 pl-2")} id={listId}>
-            {children.map((child) => <li key={child.key}>{renderChild(child)}</li>)}
+            {children.map((child) => <li key={child.key}>{renderChild(child, item.preload)}</li>)}
           </ul>
         ) : null}
       </div>
