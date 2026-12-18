@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, CheckCircle2, ChevronRight, CircleCheckBig, Clock3, GitBranch, ListChecks, ListTodo, PieChart, TriangleAlert, UsersRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bell, UserPlus, CheckCircle2, ChevronRight, CircleCheckBig, Clock3, GitBranch, ListChecks, ListTodo, PieChart, TriangleAlert, UsersRound, Users, type LucideIcon } from "lucide-react";
 import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
 import { FMS_TASKS_BOARD_BASE, taskListPath } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
@@ -13,7 +13,8 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { HOME_SECTIONS, HomeCustomise, orderedHomeSections, useHomeLayout, type HomeSection } from "../HomeCustomise";
 import { HomeDelegationSection } from "../HomeDelegation";
 import { HomeFollowCard, useDelegatedWork, useSupervisedFollowUps, type HomeFollowTab } from "../HomeFollowUps";
-import { HomeTeamSection, useTeamToday } from "../HomeTeam";
+import { HomeTeamSection, useTeamToday, type TeamToday } from "../HomeTeam";
+import { initials } from "@/lib/format";
 import { useMyWork } from "../useMyDay";
 import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
 
@@ -34,7 +35,9 @@ const TODAY_PREVIEW = 5;
  * presentation differs: one list of the person's open work with the permitted
  * next step on each row, then the other sections in the person's own order.
  */
-export function FocusHomeView({ canManageOthers = false, canQuickDelegate = false, canReports = false, canVoice = true, crmV2 = false, focusReports = false, notificationsPath, onNavigate }: {
+export function FocusHomeView({ canAddMember = false, canManageOthers = false, canQuickDelegate = false, canReports = false, canVoice = true, crmV2 = false, focusReports = false, notificationsPath, onNavigate }: {
+  /** May add people (users.manage or users.manage_scoped); the server still decides. */
+  canAddMember?: boolean;
   canManageOthers?: boolean;
   canQuickDelegate?: boolean;
   canReports?: boolean;
@@ -54,6 +57,8 @@ export function FocusHomeView({ canManageOthers = false, canQuickDelegate = fals
   const myWork = useMyWork(profile?.id, "today", refreshSignal);
   const [followTab, setFollowTab] = useState<HomeFollowTab>("delegated");
   const [showAll, setShowAll] = useState(false);
+  // Leaders choose between their own day and the team's; the team's is shown first.
+  const [scope, setScope] = useState<"me" | "team">("team");
   const [person, setPerson] = useState<{ id: string; name: string; subtitle: string | null } | null>(null);
   useEffect(() => profile?.id ? subscribeToInbox(profile.id, () => { void retry(); }) : undefined, [profile?.id, retry]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["tasks", "fms", "crm", "organization", "settings"], refresh: () => { refreshTeam(); setRefreshSignal((value) => value + 1); return retry(); } });
@@ -63,6 +68,7 @@ export function FocusHomeView({ canManageOthers = false, canQuickDelegate = fals
   if (!data) return null;
 
   const tz = data.timezone;
+  const teamView = scope === "team" && !!team;
   const { rows, capped } = buildTodayRows(data);
   const shown = showAll ? rows : rows.slice(0, TODAY_PREVIEW);
   // The exact figure from get_home_my_work when it has loaded; otherwise the list, marked "+" when capped.
@@ -122,16 +128,25 @@ export function FocusHomeView({ canManageOthers = false, canQuickDelegate = fals
 
     {/* The day: a berry hero with the real completion ring, beside the week and its agenda (65/35, frame 00). */}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-      <TodayHero branchName={branch?.name ?? null} done={done} fmsWaiting={fmsWaiting} left={left} approximate={approximate} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open(todayPath)} overdue={overdue} percent={percent} total={total} />
+      {teamView && team
+        ? <TodayHero addMember={canAddMember ? open("/users?add=1") : undefined} approximate={false} branchName={branch?.name ?? null} done={team.summary.completed} fmsWaiting={0} left={team.summary.remaining} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open("/task-templates?tab=overview")} onScope={setScope} openLabel="Task Control" overdue={team.summary.overdue} percent={team.summary.assigned ? Math.round((team.summary.completed / team.summary.assigned) * 100) : 0} performers={topPerformers(team.progress.employees)} onOpenPerson={(row) => openPerson({ id: row.user_profile_id, name: row.employee_name, subtitle: [row.department_name, row.branch_name].filter(Boolean).join(" · ") || null })} scope="team" total={team.summary.assigned} />
+        : <TodayHero addMember={canAddMember ? open("/users?add=1") : undefined} approximate={approximate} branchName={branch?.name ?? null} done={done} fmsWaiting={fmsWaiting} left={left} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open(todayPath)} onScope={team ? setScope : undefined} openLabel="Open tasks" overdue={overdue} percent={percent} scope="me" total={total} />}
       <Suspense fallback={<div aria-label="Loading the week" className="skeleton min-h-72 rounded-[1.75rem]" role="status" />}><DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={new Date()} /></Suspense>
     </div>
 
     {/* Four real figures; the one that needs action is the featured berry card. */}
     <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      <KpiCard icon={ListChecks} label="Due today" onClick={open(todayPath)} sub="Your tasks and FMS work" value={total} />
-      <KpiCard icon={Clock3} label="Pending" onClick={open(todayPath)} sub="Still to do today" value={pending} />
-      <KpiCard featured={overdue > 0} icon={TriangleAlert} label="Overdue" onClick={open(overduePath)} sub={overdue ? "Past due, still open" : "Nothing late"} value={overdue} />
-      <KpiCard icon={CircleCheckBig} label="Done" onClick={open(taskListPath({ view: "mine", scope: "today", status: "completed" }))} sub={`Of ${total} today`} value={done} />
+      {teamView && team ? <>
+        <KpiCard icon={ListChecks} label="Team tasks" onClick={open("/task-templates?tab=overview")} sub="Scheduled for the team today" value={team.summary.assigned} />
+        <KpiCard icon={Clock3} label="Pending" onClick={open("/task-templates?tab=overview")} sub="Still open today" value={Math.max(0, team.summary.remaining - team.summary.overdue)} />
+        <KpiCard featured={team.summary.overdue > 0} icon={TriangleAlert} label="Overdue" onClick={open("/task-templates?tab=overview")} sub={team.summary.overdue ? "Past due, still open" : "Nothing late"} value={team.summary.overdue} />
+        <KpiCard icon={CircleCheckBig} label="Done" onClick={open("/task-templates?tab=overview")} sub={`Of ${team.summary.assigned} today`} value={team.summary.completed} />
+      </> : <>
+        <KpiCard icon={ListChecks} label="Due today" onClick={open(todayPath)} sub="Your tasks and FMS work" value={total} />
+        <KpiCard icon={Clock3} label="Pending" onClick={open(todayPath)} sub="Still to do today" value={pending} />
+        <KpiCard featured={overdue > 0} icon={TriangleAlert} label="Overdue" onClick={open(overduePath)} sub={overdue ? "Past due, still open" : "Nothing late"} value={overdue} />
+        <KpiCard icon={CircleCheckBig} label="Done" onClick={open(taskListPath({ view: "mine", scope: "today", status: "completed" }))} sub={`Of ${total} today`} value={done} />
+      </>}
     </div>
 
     {/* Quick actions: only destinations this person may open. */}
@@ -176,22 +191,41 @@ function greeting(timezone: string): string {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-/** The berry hero: what is left today, three real figures, the two next steps and the completion ring. */
-function TodayHero({ approximate, branchName, done, fmsWaiting, left, onOpenFms, onOpenTasks, overdue, percent, total }: Readonly<{
-  approximate: boolean; branchName: string | null; done: number; fmsWaiting: number; left: number; onOpenFms: () => void; onOpenTasks: () => void; overdue: number; percent: number; total: number;
+type TeamRow = TeamToday["progress"]["employees"][number];
+
+/** Today's best: people with work today, by share done, then by how much they finished. */
+export function topPerformers(rows: readonly TeamRow[], limit = 6): TeamRow[] {
+  return rows.filter((row) => row.assigned > 0 && row.completed > 0)
+    .sort((a, b) => b.completed / b.assigned - a.completed / a.assigned || b.completed - a.completed || a.employee_name.localeCompare(b.employee_name))
+    .slice(0, limit);
+}
+
+/** The hero: what is left today (the person's or the team's), three figures, the next steps and the completion ring. */
+function TodayHero({ addMember, approximate, branchName, done, fmsWaiting, left, onOpenFms, onOpenPerson, onOpenTasks, onScope, openLabel, overdue, percent, performers = [], scope, total }: Readonly<{
+  addMember?: (() => void) | undefined; approximate: boolean; branchName: string | null; done: number; fmsWaiting: number; left: number; onOpenFms: () => void; onOpenPerson?: (row: TeamRow) => void; onOpenTasks: () => void;
+  onScope?: ((scope: "me" | "team") => void) | undefined; openLabel: string; overdue: number; percent: number; performers?: readonly TeamRow[]; scope: "me" | "team"; total: number;
 }>) {
+  const noun = left === 1 ? "task" : "tasks";
   return <section aria-labelledby="focus-hero-heading" className="focus-hero relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
     <div className="flex items-start gap-4">
       <div className="min-w-0 flex-1">
-        <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-[rgb(255_255_255/0.3)] bg-[rgb(255_255_255/0.12)] px-3 py-1 text-xs font-semibold sm:text-sm">
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#fff]" /><span className="truncate">{branchName ? `${branchName} · ` : ""}{total} due today</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {onScope ? <div aria-label="Whose day" className="focus-hero-toggle inline-flex rounded-full p-1" role="group">
+            {(["me", "team"] as const).map((value) => <button aria-pressed={scope === value} className="min-h-9 rounded-full px-3.5 text-sm font-semibold" key={value} onClick={() => onScope(value)} type="button">{value === "me" ? "Me" : "Team"}</button>)}
+          </div> : null}
+          <p className="focus-hero-chip inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold sm:text-sm">
+            <span aria-hidden className="size-2 shrink-0 rounded-full focus-hero-dot" /><span className="truncate">{branchName ? `${branchName} · ` : ""}{total} due today{scope === "team" && performers.length ? ` · ${performers.length} on a roll` : ""}</span>
+          </p>
+        </div>
         <h2 className="mt-4 text-[1.875rem] font-bold leading-[1.08] tracking-tight sm:text-[2.5rem]" id="focus-hero-heading">
-          {left === 0 ? <>All <em className="font-serif font-semibold italic">clear</em> for today</> : <><em className="font-serif font-semibold italic">{left}{approximate ? "+" : ""}</em> {left === 1 ? "task" : "tasks"} left today</>}
+          {left === 0 ? <>All <em className="font-serif font-semibold italic">clear</em> for today</>
+            : scope === "team" ? <>The team has <em className="font-serif font-semibold italic">{left}</em> {noun} left today</>
+            : <><em className="font-serif font-semibold italic">{left}{approximate ? "+" : ""}</em> {noun} left today</>}
         </h2>
-        <p className="mt-2 max-w-md text-base text-[rgb(255_255_255/0.86)]">{done} of {total} done{overdue ? ` · ${overdue} overdue` : ""}. Tasks and FMS work together.</p>
+        <p className="mt-2 max-w-md text-base focus-hero-muted">{done} of {total} done{overdue ? ` · ${overdue} overdue` : ""}</p>
       </div>
-      <ProgressRing className="size-24 shrink-0 text-[#fff] sm:size-36" label="done" value={percent} />
+      {scope === "team" && performers.length ? <PerformerOrbit onOpenPerson={onOpenPerson} percent={percent} performers={performers} />
+        : <ProgressRing className="size-24 shrink-0 sm:size-36" label="done" value={percent} />}
     </div>
     <dl className="mt-5 grid max-w-md grid-cols-3">
       <HeroFigure label="due today" value={total} />
@@ -199,30 +233,49 @@ function TodayHero({ approximate, branchName, done, fmsWaiting, left, onOpenFms,
       <HeroFigure label="overdue" value={overdue} />
     </dl>
     <div className="mt-5 flex flex-wrap gap-2">
-      <button className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#fff] px-5 text-base font-semibold text-[#151311] transition-opacity hover:opacity-90" onClick={onOpenTasks} type="button">Open tasks<ArrowUpRight aria-hidden className="size-4" /></button>
-      {fmsWaiting ? <button className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[rgb(255_255_255/0.6)] px-5 text-base font-semibold text-[#fff] transition-colors hover:bg-[rgb(255_255_255/0.1)]" onClick={onOpenFms} type="button"><GitBranch aria-hidden className="size-4" />FMS tasks</button> : null}
+      <button className="inline-flex min-h-12 items-center gap-2 rounded-full focus-hero-fill px-5 text-base font-semibold transition-opacity hover:opacity-90" onClick={onOpenTasks} type="button">{openLabel}<ArrowUpRight aria-hidden className="size-4" /></button>
+      {fmsWaiting ? <button className="inline-flex min-h-12 items-center gap-2 rounded-full focus-hero-outline px-5 text-base font-semibold transition-colors" onClick={onOpenFms} type="button"><GitBranch aria-hidden className="size-4" />FMS tasks</button> : null}
+      {addMember ? <button className="inline-flex min-h-12 items-center gap-2 rounded-full focus-hero-outline px-5 text-base font-semibold transition-colors" onClick={addMember} type="button"><UserPlus aria-hidden className="size-4" />Add member</button> : null}
     </div>
   </section>;
 }
 
+/** The team ring with today's top performers circling it (still when motion is reduced). Each opens that person's report. */
+function PerformerOrbit({ onOpenPerson, percent, performers }: Readonly<{ onOpenPerson?: ((row: TeamRow) => void) | undefined; percent: number; performers: readonly TeamRow[] }>) {
+  return <div className="relative size-32 shrink-0 sm:size-48">
+    <ProgressRing className="absolute inset-4 size-auto sm:inset-6" label="done" value={percent} />
+    <ul aria-label="Top performers today" className="focus-orbit absolute inset-0">
+      {performers.map((row, index) => {
+        const angle = (360 / performers.length) * index;
+        const share = Math.round((row.completed / row.assigned) * 100);
+        return <li className="absolute left-1/2 top-1/2 size-0" key={row.user_profile_id} style={{ transform: `rotate(${angle}deg) translateY(var(--orbit-radius))` }}>
+          <span className="block" style={{ transform: `rotate(${-angle}deg)` }}>
+            <button aria-label={`${row.employee_name}: ${row.completed} of ${row.assigned} done`} className="focus-orbit-avatar -translate-x-1/2 -translate-y-1/2" onClick={() => onOpenPerson?.(row)} title={`${row.employee_name} · ${share}% done`} type="button">{initials(row.employee_name)}</button>
+          </span>
+        </li>;
+      })}
+    </ul>
+  </div>;
+}
+
 function HeroFigure({ label, value }: Readonly<{ label: string; value: number }>) {
-  return <div className="border-l border-[rgb(255_255_255/0.4)] pl-3">
+  return <div className="focus-hero-rule pl-3">
     <dd className="text-2xl font-semibold tabular-nums sm:text-[1.75rem]">{value}</dd>
-    <dt className="text-sm text-[rgb(255_255_255/0.8)]">{label}</dt>
+    <dt className="text-sm focus-hero-muted">{label}</dt>
   </div>;
 }
 
 function TodayItem({ onOpen, row }: Readonly<{ onOpen: (event: { preventDefault: () => void }) => void; row: TodayRow }>) {
   return <li>
     <a className="focus-inset group flex min-h-16 items-center gap-3 px-3 py-3 transition-colors hover:bg-task-text/5 focus-visible:bg-task-text/5" href={row.path} onClick={onOpen}>
-      <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", row.overdue ? "bg-task-overdue/10 text-task-overdue" : "bg-[rgb(255_255_255/0.6)] text-task-text")}>{row.overdue ? <TriangleAlert className="size-5" /> : <ListChecks className="size-5" />}</span>
+      <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", row.overdue ? "bg-task-overdue/10 text-task-overdue" : "focus-row-icon text-task-text")}>{row.overdue ? <TriangleAlert className="size-5" /> : <ListChecks className="size-5" />}</span>
       <span className="min-w-0 flex-1">
         <span className="block break-words text-base font-semibold leading-snug">{row.title}</span>
         <span className={cn("mt-0.5 flex items-center gap-1 text-sm", row.overdue ? "font-semibold text-task-overdue" : "text-task-text-muted")}>
           {row.overdue ? <TriangleAlert aria-hidden className="size-4 shrink-0" /> : null}{row.when}
         </span>
       </span>
-      <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-task-border bg-[rgb(255_255_255/0.7)] px-3.5 text-sm font-semibold text-task-text group-hover:bg-[rgb(255_255_255/0.95)]">{row.action}<ChevronRight aria-hidden className="size-4" /></span>
+      <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-task-border focus-row-action px-3.5 text-sm font-semibold text-task-text">{row.action}<ChevronRight aria-hidden className="size-4" /></span>
     </a>
   </li>;
 }

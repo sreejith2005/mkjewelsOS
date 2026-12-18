@@ -15,6 +15,7 @@ import type { SwitcherAction } from "./SectionSwitcher";
 import { FocusBottomNav, FocusTopBar } from "./FocusChrome";
 import { InterfaceNotices } from "./InterfaceNotices";
 import { registerFocusPreload, useInterface } from "@/theme/InterfaceContext";
+import { updateFocusAppearance, useFocusAppearance } from "@/theme/focusAppearance";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { FocusBoundary } from "@/theme/FocusBoundary";
 
@@ -117,6 +118,21 @@ export function ApplicationShell({
     try { window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* optional convenience */ }
   }, []);
   const docked = focus && wide && !sidebarHidden;
+  const appearance = useFocusAppearance();
+  const compact = docked && appearance.sidebar === "dock";
+  // "[" folds the docked menu into icons and back, as in the reference (never while typing).
+  useEffect(() => {
+    if (!docked) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "[" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
+      event.preventDefault();
+      updateFocusAppearance({ sidebar: appearance.sidebar === "dock" ? "open" : "dock" });
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [appearance.sidebar, docked]);
   const closeDrawer = useCallback(() => onDrawerOpenChange(false), [onDrawerOpenChange]);
   const openDrawerSearch = () => {
     closeDrawer();
@@ -162,8 +178,8 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
-      <div className={docked ? "lg:pl-[17.5rem]" : undefined}>
+      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      <div className={docked ? (compact ? "lg:pl-[6rem]" : "lg:pl-[17.5rem]") : undefined} data-focus-docked={docked ? "" : undefined}>
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
           actions={<>

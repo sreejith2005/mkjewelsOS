@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useInterface } from "@/theme/InterfaceContext";
 
 const storageKey = (id: string) => `jewelos.filters.${id}.open`;
 function readOpen(id: string, fallback: boolean): boolean {
@@ -23,11 +24,14 @@ export function CollapsibleFilters({ children, defaultOpen = false, id, summary 
   id: string;
   summary?: ReactNode;
 }>) {
+  const focus = useInterface().applied === "focus";
   const [open, setOpen] = useState(() => readOpen(id, defaultOpen));
+  // Focus shows what is applied as chips ("Filtered by"), as enterprise list views do.
+  const chips = focus && typeof summary === "string" ? summary.split(" · ").filter(Boolean) : null;
   const toggle = () => setOpen((value) => { storeOpen(id, !value); return !value; });
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-3" data-focus-filters="">
+      <div className="flex flex-wrap items-center gap-2" data-focus-filterbar="">
         <button
           aria-controls={`filters-${id}`}
           aria-expanded={open}
@@ -36,12 +40,13 @@ export function CollapsibleFilters({ children, defaultOpen = false, id, summary 
           type="button"
         >
           <SlidersHorizontal aria-hidden className="size-4" />
-          {open ? "Hide filters" : "Filters"}
+          {open && !focus ? "Hide filters" : "Filters"}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
         </button>
-        {summary ? <span className="min-w-0 truncate text-sm text-task-text-muted">{summary}</span> : null}
+        {chips ? <ul aria-label="Applied filters" className="flex min-w-0 flex-wrap gap-1.5">{chips.map((chip, index) => <li className="focus-chip" key={`${index}-${chip}`}>{chip}</li>)}</ul>
+          : summary ? <span className="min-w-0 truncate text-sm text-task-text-muted">{summary}</span> : null}
       </div>
-      {open ? <div id={`filters-${id}`}>{children}</div> : null}
+      {open ? <div data-focus-filter-panel="" id={`filters-${id}`}>{children}</div> : null}
     </div>
   );
 }

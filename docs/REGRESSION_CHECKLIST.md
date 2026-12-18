@@ -641,3 +641,10 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   the views as a left rail; every view, Supervising, Assigning Left and Bulk Import still open. Notifications
   shows filters as a panel (left column on a computer); **Mark all read** and each row's read toggle work.
   Classic screens are pixel-identical to before for the same data.
+- Focus batch 2: Settings > **Appearance** changes the accent at once on every page, survives a reload and does
+  nothing in Classic; **Glass frost** 0% gives solid panels; **Reduce motion** stops the orbit and slides;
+  **Sidebar Dock** shows icons with names on hover, `[` toggles it (not while typing). Today for leaders: **Me**
+  shows the person's own figures, **Team** the Task Control totals and top performers (each opens the person's
+  report); **Add member** shows only with users.manage / users.manage_scoped and opens Add user. Task Control
+  and Reports: every tab, report and filter still works; chips match the filters. A new task, an overdue
+  reminder and an FMS step each pop up at the bottom with **Open**.
