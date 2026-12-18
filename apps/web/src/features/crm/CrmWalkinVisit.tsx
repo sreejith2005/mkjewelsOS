@@ -91,7 +91,8 @@ function startingAnswers(entry: CrmWalkinEntryDetail, definition: FormTemplateDe
   const known = clientDetailsForForm(definition.fields, entry.prefill ?? {});
   for (const [key, shown] of Object.entries(known)) {
     const field = definition.fields.find((item) => item.key === key);
-    if (!field || PREFILL_SKIP.has(field.type) || (answers[key] !== undefined && answers[key] !== "")) continue;
+    if (!field || PREFILL_SKIP.has(field.type) || (field.validation?.location && field.validation.location.kind !== "india_pin")
+        || (answers[key] !== undefined && answers[key] !== "")) continue;
     answers[key] = field.type === "select" || field.type === "radio" ? formChoiceValueFromText(field.options, shown) : shown;
   }
   return answers;

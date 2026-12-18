@@ -94,7 +94,11 @@ export type FormRule = FormRulePredicate | FormRuleGroup;
 
 export type FormPrefill = "current_datetime" | "profile_branch";
 
+export type FormLocationKind = "country" | "state" | "city" | "district";
+export type FormLocation = Readonly<{ kind: FormLocationKind | "india_pin"; parentKey?: string | undefined }>;
+
 export type FormValidation = Readonly<{
+  location?: FormLocation | undefined;
   /** An editable starting answer calculated when the respondent opens the form. */
   prefill?: FormPrefill | undefined;
   minLength?: number | undefined;

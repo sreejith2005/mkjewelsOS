@@ -18,6 +18,7 @@ export type FormSectionImportPlan = Readonly<{
   questions: readonly Readonly<{ key: string; label: string; type: FormFieldDefinition["type"]; required: boolean }>[];
   /** Visibility, route, or section conditions that read outside the copied section. */
   externalDependencies: readonly FormSectionDependency[];
+  externalLocationDependencies: readonly FormSectionDependency[];
   /** Routes with external destinations or conditions, and external section end actions, are dropped. */
   droppedJumps: number;
 }>;
@@ -67,6 +68,10 @@ export function planFormSectionImport(source: FormTemplateDefinition, sectionKey
       const outside = [...new Set(formRuleFieldKeys(section.rule).filter(key => !inside.has(key)))];
       return outside.length ? [{ fieldKey: section.key, label: section.title, dependsOn: outside.map(key => ({ key, label: labelOf(key) })) }] : [];
     })()],
+    externalLocationDependencies: fields.flatMap(field => {
+      const parent = field.validation?.location?.parentKey;
+      return parent && !inside.has(parent) ? [{ fieldKey: field.key, label: field.label, dependsOn: [{ key: parent, label: labelOf(parent) }] }] : [];
+    }),
     droppedJumps: fields.reduce((count, field) => count + (field.branches ?? []).filter(branch => !retainedBranch(branch, inside)).length, 0) + (section.next && !TERMINAL_TARGETS.has(section.next) ? 1 : 0),
   };
 }
@@ -100,7 +105,11 @@ export function importFormSectionCopy(target: FormTemplateDefinition, source: Fo
         : branch.targetSectionKey,
     }));
     const { rule: _rule, condition: _condition, branches: _branches, ...rest } = field;
-    return { ...rest, key: keyMap.get(field.key)!, sectionKey: newSectionKey, ...(rule ? { rule } : {}), ...(condition ? { condition } : {}), ...(branches.length ? { branches } : {}) };
+    const location = field.validation?.location;
+    const validation = location?.parentKey
+      ? { ...field.validation, location: { ...location, parentKey: keyMap.get(location.parentKey) } }
+      : field.validation;
+    return { ...rest, validation, key: keyMap.get(field.key)!, sectionKey: newSectionKey, ...(rule ? { rule } : {}), ...(condition ? { condition } : {}), ...(branches.length ? { branches } : {}) };
   });
   const { next: _next, rule: _sectionRule, visibility: _visibility, ...copiedSection } = section;
   const definition: FormTemplateDefinition = {

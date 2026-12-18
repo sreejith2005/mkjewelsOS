@@ -1,3 +1,4 @@
+import { formLocationParents } from "./location.ts";
 import { formUserFilterProblem } from "./userFilter.ts";
 import { FORM_OPTION_TYPES, FORM_OTHER_TYPES, parseFormOptions } from "./options.ts";
 import { FORM_RULE_OPERATORS, formRuleFieldKeys, formRuleHasIncompletePredicate, normalizeFormRule, validateFormRule } from "./rules.ts";
@@ -264,6 +265,14 @@ export function validateFormDefinition(template: FormTemplateDefinition): readon
     }
     const validation = field.validation;
     if (validation) {
+      if (validation.location !== undefined) {
+        const { kind, parentKey } = validation.location;
+        const needsParent = kind === "state" || kind === "city" || kind === "district";
+        if (field.type !== "text" || !["country", "state", "city", "district", "india_pin"].includes(kind)
+          || (needsParent ? !formLocationParents(field, template.fields, kind).some(parent => parent.key === parentKey) : parentKey !== undefined)) {
+          issues.push({ code: "invalid_location", fieldKey: field.key, message: "Choose an earlier parent question for this location setting" });
+        }
+      }
       if ((validation.minLength !== undefined && (!Number.isInteger(validation.minLength) || validation.minLength < 0 || validation.minLength > 5000)) ||
           (validation.maxLength !== undefined && (!Number.isInteger(validation.maxLength) || validation.maxLength < 0 || validation.maxLength > 5000)) ||
           (validation.minLength !== undefined && validation.maxLength !== undefined && validation.minLength > validation.maxLength) ||

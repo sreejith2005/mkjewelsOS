@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signedFormFileUrl, uploadFormFile } from "./api";
@@ -8,6 +8,7 @@ import { RatingField } from "./RatingField";
 import { CrmChoiceField, CrmPhotoField, RepeatField } from "./CrmQuestions";
 import { useFormCrmServices } from "./crmServicesContext";
 import { FormUserField } from "./FormUserField";
+import { FormLocationField } from "./FormLocationField";
 import { FormPhoneInput } from "./FormPhoneInput";
 import { CustomerVerifyInForm } from "./CustomerVerifyInForm";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -279,7 +280,10 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
           });
           if (!found) return;
           // CRM's own links first, then every other question that asks for a known detail.
-          const fill = { ...clientDetailsForForm(resolved.fields, found.details ?? {}), ...(found.byQuestion ?? {}) };
+          const locationKeys = new Set(resolved.fields.filter(field => field.validation?.location && field.validation.location.kind !== "india_pin").map(field => field.key));
+          const fill = Object.fromEntries(Object.entries({
+            ...clientDetailsForForm(resolved.fields, found.details ?? {}), ...(found.byQuestion ?? {}),
+          }).filter(([key]) => !locationKeys.has(key)));
           const filled: string[] = [];
           setAnswers((current) => {
             let next: Record<string, FormAnswer> = current;
@@ -350,6 +354,15 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     if (field.type === "user_dropdown") return shell(<div><QuestionText field={field} id={labelId} />{helper}
       <FormUserField departmentNames={lookups.departments} describedBy={describedBy} disabled={disabled} field={field} labelledBy={labelId} onChange={(next) => set(field.key, next)} onPick={(person) => setSelectedUserNames((current) => new Map(current).set(person.id, person.label))} options={sorted.users} preview={preview} registerRef={register(field.key)} templateId={templateId} value={typeof value === "string" ? value : ""} />{errorText}
     </div>);
+    const location = field.validation?.location;
+    if (location && location.kind !== "india_pin") return shell(<div>
+      <span className="mb-1.5 block"><QuestionText field={field} id={labelId} /></span>{helper}
+      <FormLocationField describedBy={describedBy} disabled={disabled} invalid={!!invalid} kind={location.kind}
+        labelledBy={labelId} onChange={next => set(field.key, next)} registerRef={register(field.key)}
+        required={field.required === true} scope={formLocationScope(field, resolved.fields, answers)}
+        value={typeof value === "string" ? value : ""} />
+      {errorText}
+    </div>);
     const crmChoices = field.type === "text" ? crm?.choices?.(field.key) ?? null : null;
     if (crmChoices) return shell(<label className="block"><span className="mb-1.5 block"><QuestionText field={field} /></span>{helper}
       <CrmChoiceField aria={aria} choices={crmChoices} disabled={disabled} onChange={(next) => set(field.key, next)} registerRef={register(field.key)} value={value} />{errorText}
@@ -392,14 +405,14 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     const selectOptions = dynamic.length ? dynamic : staticOptions.map((option) => ({ id: option.value, label: option.label }));
     const onText = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { const raw = event.target.value; set(field.key, NUMBER_TYPES.has(field.type) ? (raw === "" ? "" : Number(raw)) : raw); };
     const inputType = NUMBER_TYPES.has(field.type) ? "number" : field.type === "datetime" ? "datetime-local" : field.type === "phone" ? "tel" : field.type;
-    const inputMode = field.type === "phone" ? "tel" : field.type === "email" ? "email" : NUMBER_TYPES.has(field.type) ? "decimal" : undefined;
+    const inputMode = location?.kind === "india_pin" ? "numeric" : field.type === "phone" ? "tel" : field.type === "email" ? "email" : NUMBER_TYPES.has(field.type) ? "decimal" : undefined;
     const textValue = typeof value === "string" || typeof value === "number" ? value : "";
     const control = field.type === "textarea" ? <textarea {...aria} className="field min-h-24" disabled={disabled} maxLength={field.validation?.maxLength} onChange={onText} placeholder={field.placeholder} ref={register(field.key)} rows={3} value={typeof value === "string" ? value : ""} />
       : SELECT_TYPES.has(field.type) ? <><select {...aria} className="field" disabled={disabled} onChange={(event) => { if (event.target.value === OTHER_CHOICE) { openOther(field.key, true); set(field.key, ""); } else chooseListed(event.target.value); }} ref={register(field.key)} value={otherChosen ? OTHER_CHOICE : typeof value === "string" ? value : ""}><option value="">Choose an answer</option>{selectOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}{singleOther ? <option value={OTHER_CHOICE}>Other (type your answer)</option> : null}</select>
         {otherChosen ? <OtherAnswerInput disabled={disabled} inputRef={otherFocusRef(field.key)} label={field.label} onChange={(text) => set(field.key, text)} value={otherText} /> : null}</>
       : field.type === "checkbox" ? <span className={OPTION_ROW}><input {...aria} checked={value === true} disabled={disabled} onChange={(event) => set(field.key, event.target.checked)} ref={register(field.key)} type="checkbox" /><span>{field.placeholder ?? "Yes"}</span></span>
       : field.type === "currency" ? <span className="relative block"><span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-task-text-muted">₹</span><input {...aria} className="field pl-7" disabled={disabled} inputMode="decimal" onChange={onText} placeholder={field.placeholder} ref={register(field.key)} step="any" type="number" value={textValue} /></span>
-      : <input {...aria} autoComplete={field.type === "email" ? "email" : undefined} className="field" disabled={disabled} inputMode={inputMode} maxLength={field.validation?.maxLength} onChange={onText} placeholder={field.placeholder} ref={register(field.key)} step={NUMBER_TYPES.has(field.type) ? "any" : undefined} type={inputType} value={textValue} />;
+      : <input {...aria} autoComplete={field.type === "email" ? "email" : undefined} className="field" disabled={disabled} inputMode={inputMode} maxLength={location?.kind === "india_pin" ? 6 : field.validation?.maxLength} onChange={onText} placeholder={field.placeholder} ref={register(field.key)} step={NUMBER_TYPES.has(field.type) ? "any" : undefined} type={inputType} value={textValue} />;
     // Phone: country code + number. Not wrapped in <label>, which would name the country picker; the number is named by the question.
     if (field.type === "phone") return shell(<div><span className="mb-1.5 block"><QuestionText field={field} id={labelId} /></span>{helper}<FormPhoneInput disabled={disabled} inputProps={{ ...aria, "aria-labelledby": labelId, placeholder: field.placeholder }} inputRef={register(field.key)} label={field.label} onChange={(next) => set(field.key, next)} value={typeof value === "string" ? value : ""} />{autoFilled.has(field.key) ? <span className="mt-1.5 block text-xs font-medium text-gold-secondary">Auto-filled from client history — editable</span> : null}{errorText}</div>);
     return shell(<label className="block"><span className="mb-1.5 block"><QuestionText field={field} /></span>{helper}{control}{autoFilled.has(field.key) ? <span className="mt-1.5 block text-xs font-medium text-gold-secondary">Auto-filled from client history — editable</span> : null}{errorText}</label>);

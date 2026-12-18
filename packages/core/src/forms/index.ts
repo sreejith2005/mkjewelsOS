@@ -23,4 +23,5 @@ export * from "./library";
 export * from "./sectionImport";
 export * from "./previewAnswers";
 export * from "./prefill";
+export * from "./location";
 export * from "./userFilter";

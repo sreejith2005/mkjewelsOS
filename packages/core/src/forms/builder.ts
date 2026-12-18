@@ -53,6 +53,8 @@ export function updateFormField(definition: FormTemplateDefinition, key: string,
       next = { ...next, validation: { ...next.validation, prefill: undefined } };
     }
     if (rename === null) return next;
+    const location = next.validation?.location;
+    if (location?.parentKey === key) next = { ...next, validation: { ...next.validation, location: { ...location, parentKey: rename } } };
     return { ...next, rule: renameFormRuleField(next.rule, key, rename),
       condition: next.condition?.fieldKey === key ? { ...next.condition, fieldKey: rename } : next.condition,
       branches: next.branches?.map(branch => ({ ...branch, rule: renameFormRuleField(branch.rule, key, rename), targetSectionKey: destination(branch.targetSectionKey)! })) };

@@ -65,6 +65,9 @@ export function validateFormField(field: FormFieldDefinition, value: FormAnswer 
   if (field.type === "checkbox" && !optionBackedCheckbox && typeof canonicalValue !== "boolean") return { code: "invalid_shape", fieldKey: field.key, message: `${field.label} must be true or false` };
   if ((field.type === "multiselect" || optionBackedCheckbox) && (!Array.isArray(canonicalValue) || canonicalValue.some((item) => typeof item !== "string") || new Set(canonicalValue).size !== canonicalValue.length)) return { code: "invalid_shape", fieldKey: field.key, message: `${field.label} must be a unique list of options` };
   if (typeof canonicalValue === "string") {
+    const location = field.validation?.location;
+    if (location?.kind === "india_pin" && !/^[1-9][0-9]{5}$/.test(canonicalValue)) return { code: "invalid_pin", fieldKey: field.key, message: "Enter a six-digit Indian PIN code" };
+    if (location?.parentKey && isEmptyFormValue(answers[location.parentKey])) return { code: "missing_location_parent", fieldKey: field.key, message: "Choose the parent location first" };
     if (canonicalValue.length > 5000) return { code: "too_long", fieldKey: field.key, message: `${field.label} is too long` };
     if (field.type === "email" && !EMAIL.test(canonicalValue)) return { code: "invalid_email", fieldKey: field.key, message: `${field.label} must be a valid email` };
     const digits = canonicalValue.replace(/\D/g, "");

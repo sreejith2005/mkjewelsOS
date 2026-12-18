@@ -154,6 +154,8 @@ who build workflows, the designs.
 
 ## Forms Library
 
+- [ ] In a Text question, choose **Location answer**. Link **State or province** to **Country question**, and **City** or **District** to **State or province question**. Search for Bangalore or Bengaluru and check that both find the same canonical choice. Changing the state clears the city. Choose **Indian PIN code** for six-digit PIN validation, and **Free text** for street addresses.
+
 - [ ] In the form builder, open the question's **Advanced settings**. For **Date and time**, enable **Prefill current date and time (IST)**. For a **Dropdown** using the branch list in Dropdown Master, enable **Prefill assigned branch**. Open a new response, verify both values, then change them and submit. A branch with no matching choice starts blank. Kiara explains the settings through app help.
 **What it is:** published forms you can fill, and forms you sent.
 - [ ] Edit with a live preview (2026-10-24): the form editor shows the real form beside the questions on wide screens (**Live preview**, **Desktop preview** / **Mobile preview**, **Start preview again**, **Hide preview** / **Show preview**); on phones press **Preview form** and **Edit** to switch. Every change shows immediately; sample answers are never submitted.

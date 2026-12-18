@@ -55,6 +55,9 @@ export function FmsImportSectionDialog({ data, mode, onClose, onCopy, onLink }: 
             <p className="text-xs font-semibold uppercase tracking-wide text-soft-grey">Questions included</p>
             <ol className="max-h-56 list-decimal space-y-1 overflow-y-auto pl-5 text-sm text-champagne">{questions.filter((field) => field.type !== "section_header" && field.type !== "divider").map((field) => <li key={field.key}>{field.label}{field.required ? <span className="text-danger"> *</span> : null}</li>)}</ol>
             {!questions.length ? <p className="text-sm text-soft-grey">This section has no questions.</p> : null}
+            {plan?.externalLocationDependencies.length ? <Notice tone="danger">
+              Reconnect the parent questions for {plan.externalLocationDependencies.map(item => '"' + item.label + '"').join(", ")} after importing.
+            </Notice> : null}
             {plan?.externalDependencies.length ? <Notice tone="danger">{plan.externalDependencies.map((item) => `"${item.label}" is shown based on ${item.dependsOn.map((dependency) => `"${dependency.label}"`).join(", ")}, which is in another section`).join(". ")}. That part of the condition is not imported, so {plan.externalDependencies.length === 1 ? "that question" : "those questions"} will be asked unless you add a new condition.</Notice> : null}
             {plan?.droppedJumps ? <p className="text-xs text-soft-grey">"Skip to another section" jumps are not copied.</p> : null}
           </div>

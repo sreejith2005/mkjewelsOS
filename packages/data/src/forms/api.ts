@@ -1,4 +1,5 @@
 import { submitFmsStartingWork, submitLibraryForm, readFmsStartConfirmation, type FmsStartConfirmation } from "../fms/work";
+import type { FormLocationKind } from "@jewelos/core";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { FormUsageImpact, Json, Tables } from "@jewelos/core";
 import { normalizeFormDefinition, parseFormOptions, type FormBranch, type FormFieldDefinition, type FormRule, type FormSectionDefinition, type FormTemplateDefinition } from "@jewelos/core";
@@ -272,4 +273,12 @@ export async function signedFormFileUrl(fileId: string) {
   const pathResult = await db().rpc("get_form_upload_path", { p_file_id: fileId }); fail("Load uploaded file", pathResult.error);
   const signed = await db().storage.from("form-uploads").createSignedUrl(pathResult.data as string, 60); fail("Sign uploaded file", signed.error);
   return signed.data!.signedUrl;
+}
+
+export async function listFormLocations(kind: FormLocationKind, scope: { country?: string; state?: string }, query: string): Promise<string[]> {
+  const { data, error } = await db().rpc("list_form_locations", {
+    p_kind: kind, p_query: query, ...(scope.country ? { p_country: scope.country } : {}), ...(scope.state ? { p_state: scope.state } : {}),
+  });
+  if (error) throw error;
+  return (data ?? []).map(row => row.label);
 }

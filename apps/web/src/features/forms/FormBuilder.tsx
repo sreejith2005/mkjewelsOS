@@ -1,6 +1,6 @@
 import { roleGroupTitle } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { dropdownMasterKey, eligibleRecordNameFields, supportedFormPrefill } from "@jewelos/core";
+import { dropdownMasterKey, eligibleRecordNameFields, formLocationParents, supportedFormPrefill, type FormLocation } from "@jewelos/core";
 import { ArrowLeft, Banknote, CalendarDays, Camera, CheckSquare, ChevronDown, ChevronUp, CircleDot, Copy, Eye, EyeOff, FileUp, Filter, GitBranch, Hash, Heading, ListChecks, ListTree, Mail, Minus, Monitor, Pencil, Phone, Plus, RotateCcw, Rows3, Settings2, Smartphone, Split, Star, Trash2, Type, UserRound, X } from "lucide-react";
 import { duplicateFormField, createFormField, formAnswerOptions, setQuestionAnswerCondition, describePublishedFormEdit, formRuleHasIncompletePredicate, FORM_SUBMIT_TARGET, nextFormFieldKey as sharedNextFormFieldKey, normalizeFormDefinition, pruneFormRules, updateFormField, validateFormDefinition, type FormAnswer, type FormBranch, type FormFieldDefinition, type FormOption, type FormRule, type FormRuleOperator, type FormSectionDefinition, type FormTemplateDefinition, type Json, type UserRole } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
@@ -440,12 +440,29 @@ function CompactFieldRow({ field, fields, index, editing, dynamicOptions, master
 
 function FieldEditor({ field, fields, index, dynamicOptions, masterOptions, sections, onChangeType, onPatch, onSetQuestionCondition, onSetRoute, onMasterCreated, pendingMasterLists }: { field: FormFieldDefinition; fields: readonly FormFieldDefinition[]; index: number; dynamicOptions: DynamicOptions; masterOptions: MasterOption[]; sections: readonly FormSectionDefinition[]; onChangeType: (index: number, type: FormFieldDefinition["type"]) => void; onPatch: (index: number, patch: Partial<FormFieldDefinition>) => void; onSetQuestionCondition: (targetKey: string, sourceKey: string | undefined, optionValue: FormAnswer | undefined) => void; onSetRoute: (sourceKey: string, optionValue: FormAnswer, route: AnswerRoute) => void; onMasterCreated: () => Promise<void>; pendingMasterLists: PendingMasterLists }) {
   const validation = field.validation ?? {};
+  const location = validation.location;
+  const parents = location ? formLocationParents(field, fields, location.kind) : [];
   const prefill = supportedFormPrefill(field);
   const prefillEnabled = prefill !== undefined && validation.prefill === prefill;
   const updateValidation = (key: "min" | "max" | "minLength" | "maxLength", raw: string) => onPatch(index, { validation: { ...validation, [key]: raw === "" ? undefined : Number(raw) } });
   return <div className="grid gap-3 border-t border-gold/15 p-3 sm:grid-cols-2">
     <Field label="Question"><input className="field" onChange={(event) => onPatch(index, { label: event.target.value })} value={field.label} /></Field>
     <Field label="Field type"><select aria-label="Field type" className="field" onChange={(event) => onChangeType(index, event.target.value as FormFieldDefinition["type"])} value={field.type}>{FIELD_KINDS.some((kind) => kind.type === field.type) ? null : <option value={field.type}>{fieldLabel(field.type)} (legacy)</option>}{FIELD_KINDS.map((kind) => <option key={kind.type} value={kind.type}>{kind.label}</option>)}</select></Field>
+    {field.type === "text" ? <Field label="Location answer"><select className="field" value={location?.kind ?? ""} onChange={event => {
+      const kind = event.target.value as FormLocation["kind"] | "";
+      const parentKey = kind ? formLocationParents(field, fields, kind)[0]?.key : undefined;
+      onPatch(index, { validation: { ...validation, location: kind ? { kind, parentKey } : undefined } });
+    }}>
+      <option value="">Free text</option><option value="country">Country</option><option value="state">State or province</option>
+      <option value="city">City</option><option value="district">District</option><option value="india_pin">Indian PIN code</option>
+    </select></Field> : null}
+    {location && (location.kind === "state" || location.kind === "city" || location.kind === "district") ? <Field label={location.kind === "state" ? "Country question" : "State or province question"}>
+      <select className="field" value={location.parentKey ?? ""} onChange={event => onPatch(index, { validation: {
+        ...validation, location: { ...location, parentKey: event.target.value || undefined },
+      } })}>
+        <option value="">Choose an earlier question</option>{parents.map(parent => <option key={parent.key} value={parent.key}>{parent.label}</option>)}
+      </select>
+    </Field> : null}
     {OPTION_TYPES.has(field.type) ? <DropdownSourceEditor field={field} index={index} masterOptions={masterOptions} onMasterCreated={onMasterCreated} onPatch={onPatch} onPendingNameChange={(name) => pendingMasterLists.set(field.key, name)} pendingName={pendingMasterLists.names[field.key]} /> : null}
     {!LAYOUT_TYPES.has(field.type) ? <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2"><label className="text-sm text-champagne"><input checked={field.required === true} onChange={(event) => onPatch(index, { required: event.target.checked })} type="checkbox" /> Required</label></div> : null}
     {field.type === "user_dropdown" ? <p className="text-sm text-soft-grey sm:col-span-2">People see the configured list first. They can choose someone outside the department or at another store.</p> : null}

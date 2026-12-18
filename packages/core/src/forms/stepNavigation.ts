@@ -1,3 +1,4 @@
+import { clearDependentLocations } from "./location.ts";
 import { evaluateFormNavigation, fieldsInSection, formBranchMatches, formHasAdvancedRouting, formSections, visibleFormSections } from "./sections";
 import { validateCompleteForm, validateFormField } from "./validation";
 import { isEmptyFormValue, isFormFieldVisible } from "./visibility";
@@ -69,13 +70,16 @@ export function formCompletionProgress(definition: FormTemplateDefinition, answe
 
 export function updateVisibleFormAnswers(definition: FormTemplateDefinition, answers: Readonly<Record<string, FormAnswer>>, key: string, value: FormAnswer, defaults: FormAnswers = {}): Record<string, FormAnswer> {
   const previousKeys = new Set(visibleFormSections(definition, answers).flatMap(({ fields }) => fields.map((field) => field.key)));
-  const updated = { ...answers, [key]: value };
+  const next = { ...answers, [key]: value };
+  const changesLocation = answers[key] !== value && definition.fields.some(field => field.validation?.location?.parentKey === key);
+  const updated = changesLocation ? clearDependentLocations(definition.fields, next, key) : next;
   const activeKeys = new Set(visibleFormSections(definition, updated).flatMap(({ fields }) => fields.map((field) => field.key)));
   const visible: Record<string, FormAnswer> = {};
   for (const [answerKey, answer] of Object.entries(updated)) if (activeKeys.has(answerKey)) visible[answerKey] = answer;
   for (const activeKey of activeKeys) {
     const initial = defaults[activeKey];
-    if (!previousKeys.has(activeKey) && visible[activeKey] === undefined && initial != null) visible[activeKey] = initial;
+    if (!previousKeys.has(activeKey) && visible[activeKey] === undefined && initial != null
+      && !(changesLocation && definition.fields.find(field => field.key === activeKey)?.validation?.location?.parentKey)) visible[activeKey] = initial;
   }
   return visible;
 }
