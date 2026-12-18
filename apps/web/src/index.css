@@ -26,19 +26,19 @@
      Light: warm ivory page, opaque paper, near-black ink, one garnet action accent, a distinct
      vermilion for errors, antique gold only for brand detail. Dark: warm graphite. */
   html[data-interface="focus"] { color-scheme: light;
-    --color-obsidian: 247 243 236; --color-charcoal: 255 253 249; --color-champagne: 43 38 34; --color-soft-grey: 92 83 72; --color-white: 28 25 23;
-    --color-gold: 122 31 61; --color-gold-secondary: 122 31 61; --color-on-gold: 255 253 249;
-    --color-danger: 180 35 24; --color-success: 29 107 56; --color-warning: 135 87 0;
-    --color-task-bg: 255 253 249; --color-task-muted: 240 235 226; --color-task-border: 221 213 200; --color-task-text: 28 25 23; --color-task-text-muted: 92 83 72;
-    --color-task-accent: 122 31 61; --color-task-accent-soft: 244 228 233; --color-task-overdue: 180 35 24; --color-task-warning: 135 87 0;
-    --color-shadow: 28 25 23; --color-field-border: 133 122 107; --color-brand-gold: 154 118 52; }
+    --color-obsidian: 232 210 204; --color-charcoal: 244 230 232; --color-champagne: 43 28 31; --color-soft-grey: 90 66 69; --color-white: 26 19 17;
+    --color-gold: 125 25 64; --color-gold-secondary: 125 25 64; --color-on-gold: 255 255 255;
+    --color-danger: 168 32 26; --color-success: 29 100 54; --color-warning: 110 70 0;
+    --color-task-bg: 244 230 232; --color-task-muted: 230 218 218; --color-task-border: 211 193 192; --color-task-text: 26 19 17; --color-task-text-muted: 90 66 69;
+    --color-task-accent: 125 25 64; --color-task-accent-soft: 238 216 219; --color-task-overdue: 168 32 26; --color-task-warning: 110 70 0;
+    --color-shadow: 58 26 36; --color-field-border: 138 106 110; --color-brand-gold: 154 118 52; }
   html[data-interface="focus"][data-theme="dark"] { color-scheme: dark;
-    --color-obsidian: 26 24 22; --color-charcoal: 36 33 30; --color-champagne: 230 223 212; --color-soft-grey: 184 175 163; --color-white: 242 237 230;
-    --color-gold: 229 138 161; --color-gold-secondary: 229 138 161; --color-on-gold: 26 24 22;
-    --color-danger: 255 143 117; --color-success: 124 199 147; --color-warning: 230 184 92;
-    --color-task-bg: 36 33 30; --color-task-muted: 46 42 38; --color-task-border: 61 56 51; --color-task-text: 242 237 230; --color-task-text-muted: 184 175 163;
-    --color-task-accent: 229 138 161; --color-task-accent-soft: 70 38 47; --color-task-overdue: 255 143 117; --color-task-warning: 230 184 92;
-    --color-shadow: 0 0 0; --color-field-border: 143 133 120; --color-brand-gold: 201 166 107; }
+    --color-obsidian: 28 18 21; --color-charcoal: 38 23 28; --color-champagne: 235 220 223; --color-soft-grey: 205 182 188; --color-white: 246 236 238;
+    --color-gold: 242 155 185; --color-gold-secondary: 242 155 185; --color-on-gold: 28 18 21;
+    --color-danger: 255 154 130; --color-success: 138 211 160; --color-warning: 235 192 106;
+    --color-task-bg: 47 29 35; --color-task-muted: 58 37 44; --color-task-border: 86 58 67; --color-task-text: 246 236 238; --color-task-text-muted: 205 182 188;
+    --color-task-accent: 242 155 185; --color-task-accent-soft: 74 37 51; --color-task-overdue: 255 154 130; --color-task-warning: 235 192 106;
+    --color-shadow: 0 0 0; --color-field-border: 160 131 139; --color-brand-gold: 201 166 107; }
 
   /* Dark cards get a faint top highlight, like light catching the edge of polished stone. */
   html[data-theme="dark"] .shadow-card,
@@ -313,34 +313,205 @@
     background-image: linear-gradient(90deg, transparent, rgb(var(--color-task-bg) / 0.7), transparent);
   }
 
-  /* ---- Focus presentation: shapes, type and depth (scoped; Classic is unaffected) ---- */
-  /* Opaque paper and hairlines instead of glows, glass and lifted cards. */
-  html[data-interface="focus"] .app-backdrop { background-image: none; }
+  /* ---- Focus presentation (company interface "Focus"; see docs/DESIGN_SYSTEM.md "Focus") ----
+     Sampled from the owner's reference: a warm rose workspace, frosted rose panels with 20-28 px
+     radii, a berry hero, near-black primary actions and selected states, raised rose fields and
+     rose sheets. Everything below is scoped to html[data-interface="focus"]; Classic is unaffected.
+     The .focus-* classes are used only by Focus-only components. */
+  html[data-interface="focus"] {
+    --focus-panel: 244 230 232; --focus-panel-alpha: 0.9; --focus-panel-edge: 255 255 255; --focus-panel-edge-alpha: 0.55;
+    --focus-inset: 230 218 218; --focus-raised: 248 238 239; --focus-sheet: 238 216 219; --focus-warm: 227 206 204;
+    --focus-ink: 21 19 17; --focus-on-ink: 255 255 255;
+    --focus-hero-a: 150 35 77; --focus-hero-b: 125 25 64; --focus-hero-c: 105 13 49;
+    --focus-sidebar-a: 135 95 97; --focus-sidebar-b: 130 90 92;
+    --focus-depth: 58 26 36;
+  }
+  html[data-interface="focus"][data-theme="dark"] {
+    --focus-panel: 47 29 35; --focus-panel-alpha: 0.92; --focus-panel-edge: 255 255 255; --focus-panel-edge-alpha: 0.07;
+    --focus-inset: 58 37 44; --focus-raised: 64 41 49; --focus-sheet: 44 27 33; --focus-warm: 62 38 46;
+    --focus-ink: 246 236 238; --focus-on-ink: 28 18 21;
+    --focus-hero-a: 122 26 63; --focus-hero-b: 96 18 50; --focus-hero-c: 70 10 36;
+    --focus-sidebar-a: 66 34 44; --focus-sidebar-b: 52 26 35;
+    --focus-depth: 0 0 0;
+  }
+
+  /* The workspace: warm rose light pooling behind every page (frame anchors #A47F72 #B08E8A #88543F #E8D2CC). */
+  html[data-interface="focus"] .app-backdrop {
+    background-image:
+      radial-gradient(55% 45% at 8% 0%, rgb(176 142 138 / 0.35), transparent 70%),
+      radial-gradient(45% 55% at 100% 12%, rgb(164 127 114 / 0.22), transparent 70%),
+      linear-gradient(180deg, rgb(232 210 204), rgb(227 206 204));
+  }
+  html[data-interface="focus"][data-theme="dark"] .app-backdrop {
+    background-image:
+      radial-gradient(55% 45% at 8% 0%, rgb(125 25 64 / 0.35), transparent 70%),
+      radial-gradient(45% 55% at 100% 12%, rgb(136 84 63 / 0.22), transparent 70%),
+      linear-gradient(180deg, rgb(28 18 21), rgb(22 14 17));
+  }
+
+  /* Frosted rose panels: every card, tile and grouped surface. */
+  .focus-glass,
   html[data-interface="focus"] .shadow-card,
+  html[data-interface="focus"] .glass-card,
+  html[data-interface="focus"] .ds-card {
+    background-color: rgb(var(--focus-panel) / var(--focus-panel-alpha));
+    border-color: rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 2px rgb(var(--focus-depth) / 0.06), 0 12px 28px -22px rgb(var(--focus-depth) / 0.45);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .focus-glass { border: 1px solid rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); }
+  html[data-interface="focus"] .shadow-card,
+  html[data-interface="focus"] .glass-card,
+  html[data-interface="focus"] .ds-card { border-radius: 1.5rem; }
   html[data-interface="focus"] .shadow-lift,
   html[data-interface="focus"] .shadow-gold { box-shadow: none; }
-  html[data-interface="focus"] .glass-card { box-shadow: none; }
-  html[data-interface="focus"] .ds-card { border-radius: 0.75rem; box-shadow: none; }
-  html[data-interface="focus"] .bg-gold-sheen { background-image: none; }
-  html[data-interface="focus"] .gold-rule { background-image: none; background-color: rgb(var(--color-brand-gold) / 0.55); }
+  /* Rows inside a panel sit on a slightly deeper inset (frame 10). */
+  .focus-inset { background-color: rgb(var(--focus-inset) / 0.85); border-radius: 1rem; }
+  html[data-interface="focus"] .bg-task-muted { background-color: rgb(var(--focus-inset) / 0.85); }
+  html[data-interface="focus"] .bg-task-bg { background-color: rgb(var(--focus-raised) / 0.92); }
+  /* The warm calendar panel (frame 70). */
+  .focus-warm { background-color: rgb(var(--focus-warm) / 0.9); }
 
-  /* One readable sans serif; compact headings; 16 px body and input text. */
+  /* Near-black ink for the primary action and every selected state (frames 00, 50). */
+  .focus-ink { background-color: rgb(var(--focus-ink)); color: rgb(var(--focus-on-ink)); }
+  /* The berry hero and featured metric (frame 00). */
+  .focus-hero {
+    background-color: rgb(var(--focus-hero-b));
+    background-image: linear-gradient(135deg, rgb(var(--focus-hero-a)), rgb(var(--focus-hero-b)) 60%, rgb(var(--focus-hero-c)));
+    color: #fff;
+  }
+  html[data-interface="focus"] .bg-gold-sheen {
+    background-color: rgb(var(--focus-hero-b));
+    background-image: linear-gradient(135deg, rgb(var(--focus-hero-a)), rgb(var(--focus-hero-c)));
+    color: #fff;
+  }
+  html[data-interface="focus"] .gold-rule { background-image: none; background-color: rgb(var(--color-task-border)); }
+
+  /* Type: one sans serif, large confident page titles, 16 px body. */
   html[data-interface="focus"] body { font-size: 1rem; }
-  html[data-interface="focus"] .font-display { font-family: Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
-  html[data-interface="focus"] .page-title { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
-  @media (min-width: 640px) { html[data-interface="focus"] .page-title { font-size: 1.5rem; } }
+  html[data-interface="focus"] .font-display { font-family: Inter, system-ui, sans-serif; letter-spacing: -0.02em; }
+  html[data-interface="focus"] .page-title { font-size: 1.75rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.025em; }
+  @media (min-width: 1024px) { html[data-interface="focus"] .page-title { font-size: 2.5rem; } }
   /* Labels read as sentence-case words, never tiny uppercase. */
   html[data-interface="focus"] .label { font-size: 0.875rem; text-transform: none; letter-spacing: 0; color: rgb(var(--color-task-text)); }
 
-  /* Fields: a boundary at 3:1 or more, 48 px tall, 16 px text on every screen size. */
+  /* Fields: raised rose (#F8EEEF), 48 px, 16 px text, a boundary at 3:1 or more. */
   html[data-interface="focus"] .field,
-  html[data-interface="focus"] .task-field { min-height: 3rem; border-radius: 0.5rem; border-color: rgb(var(--color-field-border)); box-shadow: none; font-size: 1rem; }
+  html[data-interface="focus"] .task-field {
+    min-height: 3rem; border-radius: 0.875rem; border-color: rgb(var(--color-field-border) / 0.9);
+    background-color: rgb(var(--focus-raised)); box-shadow: none; font-size: 1rem;
+  }
 
-  /* Buttons: squared, at least 44 px; the primary action 48 px on phones. */
-  html[data-interface="focus"] [data-ui="button"] { min-height: 2.75rem; border-radius: 0.625rem; }
+  /* Buttons: pills. Primary is near-black ink; secondary is a raised rose pill. */
+  html[data-interface="focus"] [data-ui="button"] { min-height: 2.75rem; border-radius: 9999px; }
+  html[data-interface="focus"] [data-ui="button"][data-variant="primary"] { background-image: none; background-color: rgb(var(--focus-ink)); color: rgb(var(--focus-on-ink)); box-shadow: none; }
+  html[data-interface="focus"] [data-ui="button"][data-variant="primary"]:hover { filter: none; background-color: rgb(var(--focus-ink) / 0.88); }
+  html[data-interface="focus"] [data-ui="button"][data-variant="secondary"] { background-color: rgb(var(--focus-raised) / 0.9); border-color: rgb(var(--color-task-border)); color: rgb(var(--color-task-text)); }
   @media (max-width: 767px) { html[data-interface="focus"] [data-ui="button"][data-variant="primary"] { min-height: 3rem; } }
   html[data-interface="focus"] [data-ui="button"]:active { transform: none; opacity: 0.85; }
 
-  /* Restrained motion: brief opacity or transform only. */
-  html[data-interface="focus"] .animate-in { animation-duration: 160ms; }
+  /* Tabs and segmented choices: a pill track with the chosen one in near-black ink (frame 50). */
+  html[data-interface="focus"] [role="tablist"] { border-radius: 9999px; }
+  html[data-interface="focus"] [role="tab"][aria-selected="true"] { background-image: none; background-color: rgb(var(--focus-ink)); color: rgb(var(--focus-on-ink)); border-color: transparent; border-radius: 9999px; box-shadow: none; }
+  html[data-interface="focus"] [role="tab"][aria-selected="true"] * { color: inherit; }
+
+  /* Page bands that Classic paints solid let the workspace through in Focus; their content sits on panels. */
+  html[data-interface="focus"] [data-focus-plain] { background-color: transparent; border-color: transparent; }
+  /* Segmented switches (task views, status filters, date scopes): a frosted track, the chosen one in ink. */
+  html[data-interface="focus"] [data-focus-segments] {
+    margin: 0.5rem 0.75rem; padding: 0.25rem; gap: 0.25rem; border-radius: 1.5rem;
+    background-color: rgb(var(--focus-panel) / 0.66); border: 1px solid rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha));
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  @media (min-width: 640px) { html[data-interface="focus"] [data-focus-segments] { margin-left: 1.25rem; margin-right: 1.25rem; border-radius: 9999px; } }
+  html[data-interface="focus"] [data-focus-segments] > button { min-height: 2.75rem; padding-bottom: 0; border-radius: 9999px; }
+  html[data-interface="focus"] [data-focus-segments] > button::after { display: none; }
+  html[data-interface="focus"] [data-focus-segments] > button[aria-pressed="true"],
+  html[data-interface="focus"] [role="group"] > button[aria-pressed="true"] { background-image: none; background-color: rgb(var(--focus-ink)); color: rgb(var(--focus-on-ink)); border-color: transparent; box-shadow: none; }
+  html[data-interface="focus"] [role="group"]:has(> button[aria-pressed]) { border-radius: 9999px; }
+  html[data-interface="focus"] [role="group"]:has(> button[aria-pressed]) > button { border-radius: 9999px; }
+
+  /* Tasks on a computer: a collection with a rail (frame 60). The views become a vertical rail at the
+     left; the date scope, search, status and the feed fill the column beside it. */
+  @media (min-width: 1024px) {
+    html[data-interface="focus"] [data-focus-page="tasks"] {
+      display: grid; grid-template-columns: 15rem minmax(0, 1fr); column-gap: 1.25rem; align-content: start;
+      margin: 0; padding: 0.5rem 0.25rem 2.5rem; min-height: 0;
+    }
+    html[data-interface="focus"] [data-focus-page="tasks"] > * { grid-column: 2; }
+    html[data-interface="focus"] [data-focus-page="tasks"] > :first-child { grid-column: 1 / -1; padding: 0.25rem 0 1rem; }
+    html[data-interface="focus"] [data-focus-page="tasks"] > [data-focus-segments] {
+      grid-column: 1; grid-row: 2 / span 30; align-self: start; position: sticky; top: 5rem;
+      display: flex; flex-direction: column; align-items: stretch; margin: 0; padding: 0.5rem; gap: 0.25rem; border-radius: 1.5rem;
+    }
+    html[data-interface="focus"] [data-focus-page="tasks"] > [data-focus-segments] > button { justify-content: flex-start; text-align: left; padding: 0 1rem; min-height: 3rem; font-size: 0.9375rem; }
+    html[data-interface="focus"] [data-focus-page="tasks"] > [data-focus-segments] > div { margin: 0.5rem 0 0; padding: 0.5rem 0 0; border-top: 1px solid rgb(var(--color-task-text) / 0.08); flex-direction: column; align-items: stretch; }
+    html[data-interface="focus"] [data-focus-page="tasks"] [data-focus-plain] [data-focus-segments] { margin-left: 0; margin-right: 0; }
+  }
+
+  /* Notifications: an inbox (frames 10, 80). Filters sit in their own frosted panel (a left column on a
+     computer); messages are inset rows on one panel, unread ones marked with a berry edge. */
+  html[data-interface="focus"] [data-focus-inbox-filters] {
+    padding: 0.75rem; border-radius: 1.5rem; background-color: rgb(var(--focus-panel) / var(--focus-panel-alpha));
+    border: 1px solid rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  }
+  @media (max-width: 1023px) { html[data-interface="focus"] [data-focus-inbox-filters] { grid-template-columns: repeat(2, minmax(0, 1fr)); } html[data-interface="focus"] [data-focus-inbox-filters] > label { grid-column: 1 / -1; } }
+  html[data-interface="focus"] [data-focus-inbox-list] {
+    padding: 0.5rem; border-radius: 1.75rem; background-color: rgb(var(--focus-panel) / var(--focus-panel-alpha));
+    border: 1px solid rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  }
+  html[data-interface="focus"] [data-focus-row] { border-radius: 1.125rem; border: 0; box-shadow: none; background-color: rgb(var(--focus-inset) / 0.85); }
+  html[data-interface="focus"] [data-focus-row="unread"] { background-color: rgb(var(--focus-raised) / 0.95); box-shadow: inset 3px 0 0 rgb(var(--color-gold)); }
+  @media (min-width: 1024px) {
+    html[data-interface="focus"] [data-focus-inbox] { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 1.25rem; align-items: start; }
+    html[data-interface="focus"] [data-focus-inbox] > * { grid-column: 2; }
+    html[data-interface="focus"] [data-focus-inbox] > [data-focus-inbox-filters] { grid-column: 1; grid-row: 1 / span 10; display: flex; flex-direction: column; position: sticky; top: 5rem; }
+    html[data-interface="focus"] [data-focus-inbox] > [data-focus-inbox-actions] { grid-row: 1; }
+  }
+
+  /* Dialogs (frame 20) and side sheets (frame 50): rose, 28 px corners. */
+  html[data-interface="focus"] [data-ui="modal"] { background-color: rgb(var(--focus-sheet)); border-color: rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); border-radius: 1.75rem 1.75rem 0 0; }
+  @media (min-width: 640px) { html[data-interface="focus"] [data-ui="modal"] { border-radius: 1.75rem; } }
+  html[data-interface="focus"] [data-ui="modal"] > header { background-color: rgb(var(--focus-sheet)); }
+  html[data-interface="focus"] [data-ui="sheet"] { background-color: rgb(var(--focus-sheet)); border-color: rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); }
+  @media (min-width: 768px) { html[data-interface="focus"] [data-ui="sheet"] { border-radius: 1.75rem; } }
+  html[data-interface="focus"] [data-ui="sheet"] > header { border-color: rgb(var(--color-task-text) / 0.08); }
+
+  /* The docked menu and the drawer: rose glass with white type; the page on screen is a white pill (frame 00). */
+  [data-focus-sidebar] {
+    color: #fff;
+    background-image: linear-gradient(180deg, rgb(var(--focus-sidebar-a) / 0.94), rgb(var(--focus-sidebar-b) / 0.9) 60%, rgb(var(--focus-sidebar-a) / 0.96));
+    border-color: rgb(255 255 255 / 0.18);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 24px 48px -28px rgb(var(--focus-depth) / 0.7);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+  [data-focus-sidebar] .text-champagne, [data-focus-sidebar] .text-white, [data-focus-sidebar] .text-task-text { color: rgb(255 255 255 / 0.95); }
+  [data-focus-sidebar] .text-soft-grey, [data-focus-sidebar] .text-task-text-muted { color: rgb(255 255 255 / 0.78); }
+  [data-focus-sidebar] .text-gold-secondary { color: #fff; }
+  html [data-focus-sidebar] .bg-gold-sheen { background-image: none; background-color: #fff; color: rgb(21 19 17); }
+  [data-focus-sidebar] .bg-gold-sheen svg { color: rgb(21 19 17); }
+  [data-focus-sidebar] .bg-task-muted\/70, [data-focus-sidebar] .bg-task-muted\/60 { background-color: rgb(255 255 255 / 0.14); }
+  [data-focus-sidebar] .border-task-border { border-color: rgb(255 255 255 / 0.2); }
+  [data-focus-sidebar] button:hover { background-color: rgb(255 255 255 / 0.12); }
+  html [data-focus-sidebar] button[aria-current="page"], html [data-focus-sidebar] button[aria-current="page"]:hover { background-image: none; background-color: #fff; color: rgb(21 19 17); }
+  [data-focus-sidebar] button[aria-current="page"] svg, [data-focus-sidebar] button[aria-current="page"] .text-task-text { color: rgb(21 19 17); }
+  [data-focus-sidebar] .bg-gold\/15 { background-color: rgb(255 255 255 / 0.16); }
+  [data-focus-sidebar] .no-scrollbar::-webkit-scrollbar { display: none; }
+
+  /* Today's figures stay compact: four quiet cards, not tall tiles. */
+  html[data-interface="focus"] [data-focus-today] .min-h-\[10\.5rem\] { min-height: 8rem; }
+  html[data-interface="focus"] [data-focus-today] .text-\[2rem\] { font-size: 1.75rem; }
+
+  /* The top strip: frosted, no rule. */
+  .focus-topbar {
+    background-color: rgb(var(--focus-panel) / 0.6);
+    -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1);
+    border-bottom: 1px solid rgb(255 255 255 / 0.35);
+  }
+  html[data-theme="dark"] .focus-topbar { border-bottom-color: rgb(255 255 255 / 0.06); }
+
+  /* Restrained motion (120-220 ms); none when the person asks for less. */
+  html[data-interface="focus"] .animate-in { animation-duration: 180ms; }
+  @media (prefers-reduced-motion: reduce) { html[data-interface="focus"] .animate-in { animation: none; } }
 }

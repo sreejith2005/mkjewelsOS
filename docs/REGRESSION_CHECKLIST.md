@@ -634,3 +634,10 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   starts closed and closes on selection, backdrop, Escape and Back.
 - If Focus code cannot download (block `focus-home` in dev tools), the phone shows Classic and the Super Admin
   sees "Focus could not load on this device" with **Company interface**.
+- Focus redesign (2026-12-18, branch `feat/focus-redesign`): on a computer the menu is docked at the left;
+  **Hide menu** tucks it away, **Open navigation** brings it back, and the choice survives a reload. Below
+  1024 px the hamburger opens the drawer as before. Today's hero ring, figures and metric cards match the
+  Tasks page for today; **Overdue** is the berry card only when something is late. Tasks on a computer shows
+  the views as a left rail; every view, Supervising, Assigning Left and Bulk Import still open. Notifications
+  shows filters as a panel (left column on a computer); **Mark all read** and each row's read toggle work.
+  Classic screens are pixel-identical to before for the same data.

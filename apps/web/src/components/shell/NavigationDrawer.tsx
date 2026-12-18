@@ -21,6 +21,7 @@ export function NavigationDrawer({
   onOpenSearch,
   profileName,
   roleLabel,
+  docked = false,
 }: {
   /** Counts shown next to items, by item id. */
   badges?: Readonly<Record<string, number>> | undefined;
@@ -35,13 +36,20 @@ export function NavigationDrawer({
   onOpenSearch: () => void;
   profileName: string;
   roleLabel: string;
+  /**
+   * Focus on a computer: the same menu kept open beside the page as a sidebar
+   * (no backdrop, no focus trap, the page stays usable). `onClose` hides it.
+   */
+  docked?: boolean;
 }) {
-  const mobile = useIsMobile();
+  const phone = useIsMobile();
+  const mobile = phone && !docked;
   const drawerRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
 
   useEffect(() => {
+    if (docked) return;
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -58,7 +66,7 @@ export function NavigationDrawer({
       document.body.style.overflow = previousOverflow;
       restoreFocusRef.current?.focus();
     };
-  }, [onClose]);
+  }, [docked, onClose]);
 
   const trapFocus = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "Tab" || !drawerRef.current) return;
@@ -78,7 +86,7 @@ export function NavigationDrawer({
   };
 
   const select = (path: string) => {
-    onClose();
+    if (!docked) onClose();
     onNavigate(path);
   };
 
@@ -179,22 +187,25 @@ export function NavigationDrawer({
     );
   };
 
+  const Panel = docked ? "aside" : "section";
   return (
-    <div className="fixed inset-0 z-[80]">
-      <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />
-      <section
+    <div className={docked ? "contents" : "fixed inset-0 z-[80]"}>
+      {docked ? null : <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />}
+      <Panel
         aria-labelledby={titleId}
-        aria-modal="true"
+        aria-modal={docked ? undefined : true}
+        data-focus-sidebar={docked ? "" : undefined}
         className={cn(
           "flex flex-col border-task-border duration-300 ease-out animate-in slide-in-from-left motion-reduce:animate-none",
           mobile ? "relative h-full w-[min(20rem,calc(100vw_-_2.5rem))] border-r bg-task-bg text-task-text shadow-2xl"
+            : docked ? "fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem] border"
             : "absolute inset-y-3 left-3 w-64 rounded-3xl border bg-charcoal/85 shadow-lift backdrop-blur-xl supports-[backdrop-filter]:bg-charcoal/70",
         )}
-        id="navigation-drawer"
-        onKeyDown={trapFocus}
+        id={docked ? "navigation-sidebar" : "navigation-drawer"}
+        onKeyDown={docked ? undefined : trapFocus}
         ref={drawerRef}
-        role="dialog"
-        tabIndex={-1}
+        role={docked ? undefined : "dialog"}
+        tabIndex={docked ? undefined : -1}
       >
         {mobile ? (
           <header className="relative px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -228,7 +239,7 @@ export function NavigationDrawer({
                 <p className="truncate text-xs text-soft-grey">{branchName}</p>
               </div>
             </div>
-            <button aria-label="Close navigation" className="absolute -right-3 top-7 flex size-6 items-center justify-center rounded-full border border-task-border bg-task-bg text-task-text-muted shadow-card transition-colors hover:text-gold-secondary" onClick={onClose} title="Close navigation" type="button">
+            <button aria-label={docked ? "Hide menu" : "Close navigation"} className="absolute -right-3 top-7 flex size-6 items-center justify-center rounded-full border border-task-border bg-task-bg text-task-text-muted shadow-card transition-colors hover:text-gold-secondary" onClick={onClose} title={docked ? "Hide menu" : "Close navigation"} type="button">
               <ChevronLeft aria-hidden className="size-3.5" />
             </button>
             <div className="px-3 pb-2">
@@ -267,7 +278,7 @@ export function NavigationDrawer({
             </div>
           </div>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

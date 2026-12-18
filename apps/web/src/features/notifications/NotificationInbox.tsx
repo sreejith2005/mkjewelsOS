@@ -29,18 +29,18 @@ export function NotificationInbox({ items, loading, error, onRefresh, onNavigate
   if (error) return <Notice tone="danger">{error} <button className="underline" onClick={() => void onRefresh()} type="button">Try again</button></Notice>;
 
   return (
-    <section>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section data-focus-inbox="">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" data-focus-inbox-filters="">
         <label className="relative lg:col-span-2"><span className="sr-only">Search notifications</span><Search className="absolute left-3 top-3 size-4 text-task-text-muted" /><input className="task-field pl-9" onChange={(event) => setSearch(event.target.value)} placeholder="Search title or message" value={search} /></label>
         <select aria-label="Event category" className="task-field" onChange={(event) => setEventType(event.target.value)} value={eventType}><option value="">All events</option>{eventTypes.map((event) => <option key={event} value={event}>{event.replaceAll("_", " ")}</option>)}</select>
         <select aria-label="Priority" className="task-field" onChange={(event) => setPriority(event.target.value)} value={priority}><option value="">All priorities</option>{["high","medium","low"].map((value) => <option key={value} value={value}>{value}</option>)}</select>
         <Button onClick={() => setUnreadOnly((value) => !value)} variant={unreadOnly ? "primary" : "secondary"}>{unreadOnly ? "Unread only" : "All messages"}</Button>
       </div>
-      <div className="mb-4 flex justify-end"><Button disabled={busy || !items.some((item) => !item.is_read)} onClick={() => void markAll()} variant="secondary"><CheckCheck className="size-4" /> Mark all read</Button></div>{actionError ? <div className="mb-4"><Notice tone="danger">{actionError}</Notice></div> : null}
+      <div className="mb-4 flex justify-end" data-focus-inbox-actions=""><Button disabled={busy || !items.some((item) => !item.is_read)} onClick={() => void markAll()} variant="secondary"><CheckCheck className="size-4" /> Mark all read</Button></div>{actionError ? <div className="mb-4"><Notice tone="danger">{actionError}</Notice></div> : null}
       {filtered.length === 0 ? <div className="rounded-xl border border-task-border bg-task-bg p-10 text-center"><Bell className="mx-auto size-10 text-task-text-muted" /><h3 className="mt-3 font-semibold text-task-text">Nothing here</h3><p className="mt-1 text-sm text-task-text-muted">No notifications match the current filters.</p></div>
-        : <div className="space-y-2">{filtered.slice(0,visible).map((item) => {
+        : <div className="space-y-2" data-focus-inbox-list="">{filtered.slice(0,visible).map((item) => {
           const destination = notificationDestination(item.link_url);
-          return <article className={item.is_read ? "rounded-xl border border-task-border bg-task-muted/50 p-4" : "rounded-xl border border-gold/40 bg-task-bg p-4 shadow-sm"} key={item.id}>
+          return <article data-focus-row={item.is_read ? "read" : "unread"} className={item.is_read ? "rounded-xl border border-task-border bg-task-muted/50 p-4" : "rounded-xl border border-gold/40 bg-task-bg p-4 shadow-sm"} key={item.id}>
             <div className="flex items-start gap-3">
               <span className={item.is_read ? "mt-2 size-2 rounded-full bg-task-text-muted/30" : "mt-2 size-2 rounded-full bg-gold"} />
               <div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold text-task-text">{typeof item.title === "string" ? item.title : "Notification"}</h3><time className="text-xs text-task-text-muted">{typeof item.created_at === "string" ? formatKolkataDateTime(item.created_at) : ""}</time></div><p className="mt-1 whitespace-pre-wrap text-sm text-task-text-muted">{typeof item.message === "string" ? item.message : ""}</p><div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-task-muted px-2 py-1 capitalize text-task-text-muted">{typeof item.event_type === "string" ? item.event_type.replaceAll("_", " ") : "system"}</span><span className="capitalize text-task-text-muted">{typeof item.priority === "string" ? item.priority : "medium"}</span>{destination ? <button className="font-semibold text-task-accent hover:underline" onClick={() => { if (!item.is_read) void toggleRead(item); onNavigate(destination); }} type="button">Open</button> : null}</div></div>

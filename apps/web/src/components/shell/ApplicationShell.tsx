@@ -14,11 +14,19 @@ import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
 import type { SwitcherAction } from "./SectionSwitcher";
 import { FocusBottomNav, FocusTopBar } from "./FocusChrome";
 import { InterfaceNotices } from "./InterfaceNotices";
-import { useInterface } from "@/theme/InterfaceContext";
+import { registerFocusPreload, useInterface } from "@/theme/InterfaceContext";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { FocusBoundary } from "@/theme/FocusBoundary";
 
 // Loaded in the background after startup so opening the menu does not wait.
 const NavigationDrawer = lazyPage("app-navigation", () => import("./NavigationDrawer").then((module) => ({ default: module.NavigationDrawer })));
+// Focus keeps the menu docked beside the page on a computer, so it is part of Focus' first paint.
+registerFocusPreload(NavigationDrawer.preload);
+
+const SIDEBAR_HIDDEN_KEY = "jewelos.focus-sidebar-hidden";
+function readSidebarHidden(): boolean {
+  try { return window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1"; } catch { return false; }
+}
 
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
 const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
@@ -101,6 +109,14 @@ export function ApplicationShell({
   const focus = ui.applied === "focus";
   const roleLabel = useRoleLabel(profile);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  // Focus on a computer: the menu stays docked at the left unless the person hides it (remembered on this device).
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [sidebarHidden, setSidebarHidden] = useState(readSidebarHidden);
+  const changeSidebarHidden = useCallback((hidden: boolean) => {
+    setSidebarHidden(hidden);
+    try { window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* optional convenience */ }
+  }, []);
+  const docked = focus && wide && !sidebarHidden;
   const closeDrawer = useCallback(() => onDrawerOpenChange(false), [onDrawerOpenChange]);
   const openDrawerSearch = () => {
     closeDrawer();
@@ -146,7 +162,8 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      <div>
+      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      <div className={docked ? "lg:pl-[17.5rem]" : undefined}>
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
           actions={<>
@@ -158,10 +175,11 @@ export function ApplicationShell({
             <AccountMenu branchName={branchName} navigate={navigate} onLogout={onLogout} profile={profile} roleLabel={roleLabel} settingsPath={settingsPath} />
           </>}
           developerRow={developerModeActive && developerSectionControls ? developerSectionControls : undefined}
+          docked={docked}
           drawerOpen={drawerOpen}
           logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl}
           onHome={() => navigate("/")}
-          onOpenDrawer={() => onDrawerOpenChange(true)}
+          onOpenDrawer={() => { if (focus && wide) changeSidebarHidden(false); else onDrawerOpenChange(true); }}
           title={focusTitle}
         /></FocusBoundary> : <>{/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
         <header className={cn(

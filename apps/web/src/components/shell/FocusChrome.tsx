@@ -15,29 +15,31 @@ import type { ShellNavItem } from "./ApplicationShell";
 
 const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left"]);
 
-export function FocusTopBar({ actions, drawerOpen, logoUrl, onHome, onOpenDrawer, title, developerRow }: Readonly<{
+export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHome, onOpenDrawer, title, developerRow }: Readonly<{
   actions: ReactNode;
   /** The MK Jewels wordmark, on wider screens beside the title. */
   logoUrl: string;
   onHome: () => void;
   drawerOpen: boolean;
+  /** The menu is docked beside the page (computers); the hamburger then only brings back a hidden menu. */
+  docked?: boolean;
   onOpenDrawer: () => void;
   title: string;
   developerRow?: ReactNode;
 }>) {
   return (
-    <header className="sticky top-0 z-30 border-b border-task-border bg-charcoal pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]" data-focus-chrome="top">
+    // A frosted strip on the rose workspace; on a computer with the menu docked it carries only the page and its actions.
+    <header className="focus-topbar sticky top-0 z-30 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]" data-focus-chrome="top">
       <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-2 md:px-2">
-        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className="flex size-12 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted" onClick={onOpenDrawer} type="button">
+        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("flex size-12 shrink-0 items-center justify-center rounded-full text-task-text hover:bg-task-text/5", docked && "lg:hidden")} onClick={onOpenDrawer} type="button">
           <Menu aria-hidden className="size-6" strokeWidth={1.75} />
         </button>
-        <button aria-label="MK Jewels, go to Today" className="hidden shrink-0 items-center rounded-lg px-2 py-3 hover:bg-task-muted md:flex" onClick={onHome} type="button"><img alt="MK Jewels" className="h-[18px] w-auto" src={logoUrl} /></button>
-        <span aria-hidden className="hidden h-6 w-px bg-task-border md:block" />
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold text-task-text md:text-xl" data-focus-page-title>{title}</p>
+        <button aria-label="MK Jewels, go to Today" className={cn("hidden shrink-0 items-center rounded-full px-2 py-3 hover:bg-task-text/5 md:flex", docked && "lg:hidden")} onClick={onHome} type="button"><img alt="MK Jewels" className="h-[18px] w-auto" src={logoUrl} /></button>
+        <span aria-hidden className={cn("hidden h-6 w-px bg-task-text/15 md:block", docked && "lg:hidden")} />
+        <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-task-text md:text-xl" data-focus-page-title>{title}</p>
         <div className="flex shrink-0 items-center gap-1 md:gap-2">{actions}</div>
       </div>
-      {developerRow ? <div className="border-t border-task-border px-2 py-2">{developerRow}</div> : null}
-      <span aria-hidden className="gold-rule pointer-events-none absolute inset-x-0 bottom-[-1px] h-px" />
+      {developerRow ? <div className="border-t border-task-text/10 px-2 py-2">{developerRow}</div> : null}
     </header>
   );
 }
@@ -72,20 +74,20 @@ export function FocusBottomNav(props: Readonly<{
 }>) {
   const destinations = focusBottomDestinations(props);
   return (
-    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-charcoal pb-[env(safe-area-inset-bottom)] md:hidden" data-focus-chrome="bottom">
-      <div className="mx-auto grid max-w-lg px-2" style={{ gridTemplateColumns: `repeat(${destinations.length}, minmax(0, 1fr))` }}>
+    // A floating frosted strip; the page on screen is a dark pill, as in the docked menu.
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden" data-focus-chrome="bottom">
+      <div className="focus-glass mx-auto grid max-w-lg gap-1 rounded-[1.75rem] p-1.5" style={{ gridTemplateColumns: `repeat(${destinations.length}, minmax(0, 1fr))` }}>
         {destinations.map(({ key, label, Icon, selected, current, onSelect }) => (
           <button
             aria-current={current ? "page" : undefined}
             aria-expanded={key === "more" ? props.menuOpen : undefined}
-            className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold leading-none transition-colors", selected ? "text-gold-secondary" : "text-task-text-muted")}
+            className={cn("flex min-h-12 flex-col items-center justify-center gap-1 rounded-[1.25rem] px-1 py-1.5 text-xs font-semibold leading-none transition-colors duration-150 motion-reduce:transition-none", selected ? "focus-ink" : "text-task-text-muted hover:text-task-text")}
             key={key}
             onClick={onSelect}
             type="button"
           >
-            <Icon aria-hidden className="size-6" strokeWidth={selected ? 2.25 : 1.75} />
+            <Icon aria-hidden className="size-5" strokeWidth={selected ? 2.25 : 1.75} />
             <span>{label}</span>
-            <span aria-hidden className={cn("mt-0.5 h-0.5 w-6 rounded-full", selected ? "bg-gold" : "bg-transparent")} />
           </button>
         ))}
       </div>
