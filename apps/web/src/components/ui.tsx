@@ -144,6 +144,8 @@ export function Modal({
       <section
         aria-labelledby={titleId}
         aria-modal="true"
+        // Hook for the Focus presentation's dialog surface (index.css); no effect in Classic.
+        data-ui="modal"
         role="dialog"
         ref={dialogRef}
         tabIndex={-1}

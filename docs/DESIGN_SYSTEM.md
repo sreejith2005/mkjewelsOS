@@ -149,50 +149,64 @@ Classic/light, Classic/dark, Focus/light, Focus/dark.
 
 ### Focus colours
 
-Kept equal to `focusThemes` and contrast-checked by `apps/web/src/theme/tokens.test.ts`
-(text 4.5:1 on every surface, field borders and the action colour 3:1).
+Sampled from the owner's reference recording (Code XR, 2026-12-18). Kept equal to `focusThemes`
+and contrast-checked by `apps/web/src/theme/tokens.test.ts` (text 4.5:1 on every surface, field
+borders and the action colour 3:1). Surface tints that are not tokens live as `--focus-*`
+variables in `index.css` (both themes).
 
 | Role (token) | Focus light | Focus dark |
 |---|---|---|
-| Page (`obsidian`) | `#F7F3EC` warm ivory | `#1A1816` warm graphite |
-| Paper: cards, bars, menus (`task-bg`, `charcoal`) | `#FFFDF9` | `#24211E` |
-| Quiet fill (`task-muted`) | `#F0EBE2` | `#2E2A26` |
-| Hairline (`task-border`) | `#DDD5C8` | `#3D3833` |
-| Field boundary (`field-border`) | `#857A6B` | `#8F8578` |
-| Ink (`task-text`, `white`) | `#1C1917` | `#F2EDE6` |
-| Secondary text (`task-text-muted`, `soft-grey`) | `#5C5348` | `#B8AFA3` |
-| Action accent, garnet (`gold`, `gold-secondary`, `task-accent`) | `#7A1F3D` | `#E58AA1` |
-| Text on the accent (`on-gold`) | `#FFFDF9` | `#1A1816` |
-| Errors and overdue, vermilion (`danger`, `task-overdue`) | `#B42318` | `#FF8F75` |
-| Success / warning | `#1D6B38` / `#875700` | `#7CC793` / `#E6B85C` |
-| Brand detail, antique gold (`brand-gold`) | `#9A7634` | `#C9A66B` |
+| Workspace (`obsidian`), with rose light pooling (`#A47F72`, `#B08E8A`, `#88543F`) | `#E8D2CC` | `#1C1215` |
+| Panels, bars (`task-bg`, `charcoal`); panels are frosted at 74% | `#F4E6E8` | `#2F1D23` / `#26171C` |
+| Inset rows (`task-muted`) | `#E6DADA` | `#3A252C` |
+| Hairline (`task-border`) | `#D3C1C0` | `#563A43` |
+| Field boundary (`field-border`); fields are raised rose `#F8EEEF` | `#8A6A6E` | `#A0838B` |
+| Ink (`task-text`, `white`) | `#1A1311` | `#F6ECEE` |
+| Secondary text (`task-text-muted`, `soft-grey`) | `#5A4245` | `#CDB6BC` |
+| Berry accent (`gold`, `gold-secondary`, `task-accent`) | `#7D1940` | `#F29BB9` |
+| Text on the accent (`on-gold`) | `#FFFFFF` | `#1C1215` |
+| Errors and overdue (`danger`, `task-overdue`) | `#A8201A` | `#FF9A82` |
+| Success / warning | `#1D6436` / `#6E4600` | `#8AD3A0` / `#EBC06A` |
+| Primary action and every selected state (`--focus-ink`) | `#151311` | `#F6ECEE` |
+| Hero and featured metric (`.focus-hero`) | `#96234D` → `#7D1940` → `#690D31` | `#7A1A3F` → `#460A24` |
+| Sidebar (`[data-focus-sidebar]`) | `#875F61` / `#825A5C` | `#42222C` / `#341A23` |
+| Dialogs and sheets (`--focus-sheet`) | `#EED8DB` | `#2C1B21` |
 
-Errors are a different hue from the garnet action and always come with an icon and words.
+Note: Focus maps the `white` token to ink so Classic's `text-white` stays readable on rose.
+Focus-only components that need real white (on the hero, the sidebar) use literal `#fff`.
 
 ### Focus type, shape, motion
 
-- Inter for everything (no display serif), tabular figures, compact headings (`.page-title`
-  22 px, 24 px from `sm`), 16 px body and input text, 16 px phone gutters, 4/8 px rhythm.
-- Labels are sentence case at 14 px, never tiny uppercase.
-- Rows, dividers and sections before boxes. Cards: 12 px radius, hairline, no shadow. No
-  gradients, glows, glass, stock avatars, emoji menus or decorative charts.
-- Fields 48 px tall with a 3:1 boundary. Buttons 10 px radius, at least 44 px; the primary
-  action 48 px on phones. Press feedback is opacity only.
-- Motion 120–200 ms opacity/transform, off under reduced motion; numbers never count up.
+- Inter for everything; one italic serif word in the hero title as the only display accent.
+  Page titles 28 px on phones, 40 px on computers, bold, tight tracking. 16 px body and inputs.
+- Frosted panels with 24–28 px radii and a soft depth shadow; rows inside a panel are inset
+  rose rounded 16–18 px. Spacing rhythm 16–20 px; phone gutters 16 px.
+- Pills everywhere: buttons (primary in near-black ink, secondary raised rose), tabs and
+  segmented switches (frosted track, chosen option in ink), the phone bar.
+- Fields 48 px, raised rose, 14 px radius, a 3:1 boundary. Dialogs and sheets are rose with
+  28 px corners (a bottom sheet on phones).
+- Motion 180 ms, off under reduced motion.
 
-### Focus shell and Today
+### Focus shell and pages
 
-- **Top bar:** hamburger (**Open navigation**, the same drawer, closed by default), the page's
-  name (Home is **Today**), and the essential actions (notifications, account; search, New task
-  and theme on wider screens). Solid, no blur. The wordmark sits beside the title on wider screens.
-- **Phone bar:** **Today**, **Tasks**, **Alerts** (Notifications) for the sections the person can
-  open, and **More**, which opens the same drawer.
-- **Today** (`features/home/focus/FocusHomeView.tsx`): the date, "N tasks left" (from
-  `get_home_my_work`; "+" when only the capped list is known), then one list of open work,
-  overdue first, each row with its due time and one next step: **Open task**, **Open form**,
-  **Start form** or **Open step**. Rows never complete work. Then the person's own sections in
-  their saved order (Quick delegation, follow-ups, the team's day, Reports as a disclosure) and
-  **This week** as a disclosure. Leaders see **Team today** linking to Task Control.
+- **Computers (1024 px and wider):** the menu is docked at the left as a rose glass sidebar
+  (groups, counts, the person at the bottom; the page on screen is a white pill). **Hide menu**
+  (the round arrow on its edge) tucks it away and **Open navigation** brings it back; the choice
+  is remembered on the device. The top strip is frosted and carries the page name and actions.
+- **Phones:** a frosted top strip (hamburger, page name, account) and a floating phone bar
+  (**Today**, **Tasks**, **Alerts**, **More**) with the page on screen as a dark pill.
+- **Today** (`features/home/focus/FocusHomeView.tsx`, frame 00): greeting and attention count;
+  a berry hero (what is left today, due/done/overdue, **Open tasks**, **FMS tasks**, the real
+  completion ring) beside the week panel and agenda (65/35); four metric cards (Due today,
+  Pending, Overdue as the featured berry card when anything is late, Done); quick actions for the
+  sections the person may open; **Your work today** as inset rows with one next step each
+  (**Open task**, **Open form**, **Start form**, **Open step**); then the person's own sections.
+- **Tasks** (frame 60): on a computer the views (My Tasks, Delegated, In Loop, FMS, All Tasks,
+  Supervising, Assigning Left, Bulk Import) become a frosted rail at the left; the date scope,
+  search, status switch and the feed sit beside it. On phones the views are a segmented track.
+- **Notifications** (frames 10, 80): filters in their own frosted panel (a left column on a
+  computer), messages as inset rows on one panel, unread ones with a berry edge.
+- **Required forms and task sheets** (frames 20, 50): rose sheets, raised fields, ink submit.
 
 ### Screens not yet given a Focus composition
 

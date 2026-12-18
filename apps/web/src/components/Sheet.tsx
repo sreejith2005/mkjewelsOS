@@ -59,6 +59,8 @@ export function Sheet({ children, description, onClose, title, width = "lg" }: R
       <section
         aria-labelledby={titleId}
         aria-modal="true"
+        // Hook for the Focus presentation's sheet surface (index.css); no effect in Classic.
+        data-ui="sheet"
         className={cn(
           "flex h-full w-full flex-col bg-task-bg text-task-text shadow-lift outline-none duration-300 ease-out animate-in slide-in-from-right-8 md:my-3 md:mr-3 md:h-[calc(100%-1.5rem)] md:rounded-3xl md:border md:border-task-border",
           width === "md" ? "md:max-w-md" : width === "xl" ? "md:max-w-3xl" : "md:max-w-xl",

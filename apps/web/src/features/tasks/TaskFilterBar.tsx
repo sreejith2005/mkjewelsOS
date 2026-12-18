@@ -14,8 +14,8 @@ export function TaskFilterBar({ counts, onStatusChange, status }: {
 }) {
   const filters: TaskFeedStatusFilter[] = ["pending", "overdue", "completed"];
   return (
-    <section aria-label="Task filters" className="border-b border-task-border bg-task-bg">
-      <div className="grid grid-cols-3 bg-task-accent-soft px-1 pt-1">
+    <section aria-label="Task filters" className="border-b border-task-border bg-task-bg" data-focus-plain="">
+      <div className="grid grid-cols-3 bg-task-accent-soft px-1 pt-1" data-focus-segments="">
         {filters.map((filter) => (
           <button
             aria-pressed={status === filter}
