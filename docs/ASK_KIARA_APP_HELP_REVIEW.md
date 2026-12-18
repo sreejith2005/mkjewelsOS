@@ -275,6 +275,8 @@ who build workflows, the designs.
 
 ## Settings
 **What it is:** your own preferences and, for allowed roles, company defaults and permissions.
+- [ ] **Company interface** (2026-12-18, Super Admin only, server-enforced): **Live for everyone** (Classic or Focus), the two options, **Preview on this device** / **Exit preview** (session only, marked by the bar **Preview: Focus on this device only**), **Apply to everyone** (confirmation: "Switch everyone at MK Jewels to Focus? People filling a form will finish first."), **Switch back to Classic**. Waiting notice for people mid-form: "The screen changes to Focus when you finish." with **Change now**. Personal light/dark theme is separate.
+- [ ] **Focus** labels: Home is **Today** (date, "N tasks left", rows with **Open task** / **Open form** / **Start form** / **Open step**, **Show all**, **Open all tasks**, **Open FMS tasks**, disclosures **Reports** and **This week**, **Team today** line for leaders); phone bar **Today**, **Tasks**, **Alerts**, **More**. Classic labels are unchanged.
 - [ ] Change the theme or table density: open Settings and change your preferences.
 - [ ] Change your own password (2026-11-02, 0367; every employee): Settings > **Change password**: **Current password**, **New password** (6 to 72 characters), **Confirm new password**, **Show passwords**, then **Change password**. Forgot it: ask a Super Admin to use **Set login password**, sign in, then change it in Settings.
 - [ ] Manage permissions: Settings, then **Open permission management** (Super Admin only). *(changed in Phase 9; it used to say "Settings > Permissions")*

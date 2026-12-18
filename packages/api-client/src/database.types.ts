@@ -11194,6 +11194,11 @@ export type Database = {
         Returns: Json
       }
       get_section_availability: { Args: never; Returns: Json }
+      get_company_interface: { Args: never; Returns: Json }
+      set_company_interface_with_audit: {
+        Args: { p_expected_revision: number; p_interface: string; p_request_key: string }
+        Returns: Json
+      }
       get_task_attachment_path: {
         Args: { p_attachment_id: string }
         Returns: string

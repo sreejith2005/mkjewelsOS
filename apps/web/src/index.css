@@ -18,6 +18,28 @@
     --color-task-accent: 214 182 115; --color-task-accent-soft: 70 59 38; --color-task-overdue: 239 128 122; --color-task-warning: 232 188 104;
     --color-shadow: 0 0 0; }
 
+  /* Focus presentation (company interface, see docs/DESIGN_SYSTEM.md "Focus"). The same token
+     names carry Focus values, so every screen that uses the tokens follows. Scoped to the
+     authenticated root attribute set by InterfaceProvider; without it (sign-in, reset, before
+     the company choice is known) Classic applies. Kept equal to `focusThemes` in
+     packages/ui-tokens by apps/web/src/theme/tokens.test.ts.
+     Light: warm ivory page, opaque paper, near-black ink, one garnet action accent, a distinct
+     vermilion for errors, antique gold only for brand detail. Dark: warm graphite. */
+  html[data-interface="focus"] { color-scheme: light;
+    --color-obsidian: 247 243 236; --color-charcoal: 255 253 249; --color-champagne: 43 38 34; --color-soft-grey: 92 83 72; --color-white: 28 25 23;
+    --color-gold: 122 31 61; --color-gold-secondary: 122 31 61; --color-on-gold: 255 253 249;
+    --color-danger: 180 35 24; --color-success: 29 107 56; --color-warning: 135 87 0;
+    --color-task-bg: 255 253 249; --color-task-muted: 240 235 226; --color-task-border: 221 213 200; --color-task-text: 28 25 23; --color-task-text-muted: 92 83 72;
+    --color-task-accent: 122 31 61; --color-task-accent-soft: 244 228 233; --color-task-overdue: 180 35 24; --color-task-warning: 135 87 0;
+    --color-shadow: 28 25 23; --color-field-border: 133 122 107; --color-brand-gold: 154 118 52; }
+  html[data-interface="focus"][data-theme="dark"] { color-scheme: dark;
+    --color-obsidian: 26 24 22; --color-charcoal: 36 33 30; --color-champagne: 230 223 212; --color-soft-grey: 184 175 163; --color-white: 242 237 230;
+    --color-gold: 229 138 161; --color-gold-secondary: 229 138 161; --color-on-gold: 26 24 22;
+    --color-danger: 255 143 117; --color-success: 124 199 147; --color-warning: 230 184 92;
+    --color-task-bg: 36 33 30; --color-task-muted: 46 42 38; --color-task-border: 61 56 51; --color-task-text: 242 237 230; --color-task-text-muted: 184 175 163;
+    --color-task-accent: 229 138 161; --color-task-accent-soft: 70 38 47; --color-task-overdue: 255 143 117; --color-task-warning: 230 184 92;
+    --color-shadow: 0 0 0; --color-field-border: 143 133 120; --color-brand-gold: 201 166 107; }
+
   /* Dark cards get a faint top highlight, like light catching the edge of polished stone. */
   html[data-theme="dark"] .shadow-card,
   html[data-theme="dark"] .shadow-lift {
@@ -290,4 +312,35 @@
     @apply absolute inset-0 -translate-x-full animate-shimmer content-[''];
     background-image: linear-gradient(90deg, transparent, rgb(var(--color-task-bg) / 0.7), transparent);
   }
+
+  /* ---- Focus presentation: shapes, type and depth (scoped; Classic is unaffected) ---- */
+  /* Opaque paper and hairlines instead of glows, glass and lifted cards. */
+  html[data-interface="focus"] .app-backdrop { background-image: none; }
+  html[data-interface="focus"] .shadow-card,
+  html[data-interface="focus"] .shadow-lift,
+  html[data-interface="focus"] .shadow-gold { box-shadow: none; }
+  html[data-interface="focus"] .glass-card { box-shadow: none; }
+  html[data-interface="focus"] .ds-card { border-radius: 0.75rem; box-shadow: none; }
+  html[data-interface="focus"] .bg-gold-sheen { background-image: none; }
+  html[data-interface="focus"] .gold-rule { background-image: none; background-color: rgb(var(--color-brand-gold) / 0.55); }
+
+  /* One readable sans serif; compact headings; 16 px body and input text. */
+  html[data-interface="focus"] body { font-size: 1rem; }
+  html[data-interface="focus"] .font-display { font-family: Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+  html[data-interface="focus"] .page-title { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
+  @media (min-width: 640px) { html[data-interface="focus"] .page-title { font-size: 1.5rem; } }
+  /* Labels read as sentence-case words, never tiny uppercase. */
+  html[data-interface="focus"] .label { font-size: 0.875rem; text-transform: none; letter-spacing: 0; color: rgb(var(--color-task-text)); }
+
+  /* Fields: a boundary at 3:1 or more, 48 px tall, 16 px text on every screen size. */
+  html[data-interface="focus"] .field,
+  html[data-interface="focus"] .task-field { min-height: 3rem; border-radius: 0.5rem; border-color: rgb(var(--color-field-border)); box-shadow: none; font-size: 1rem; }
+
+  /* Buttons: squared, at least 44 px; the primary action 48 px on phones. */
+  html[data-interface="focus"] [data-ui="button"] { min-height: 2.75rem; border-radius: 0.625rem; }
+  @media (max-width: 767px) { html[data-interface="focus"] [data-ui="button"][data-variant="primary"] { min-height: 3rem; } }
+  html[data-interface="focus"] [data-ui="button"]:active { transform: none; opacity: 0.85; }
+
+  /* Restrained motion: brief opacity or transform only. */
+  html[data-interface="focus"] .animate-in { animation-duration: 160ms; }
 }

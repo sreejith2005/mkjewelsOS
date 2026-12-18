@@ -190,6 +190,23 @@ under the Git tag `mobile-native-archive` and are not a reference.
    utilities/components. No arbitrary colours, blue accents, or second design
    system. Pages do not explain themselves to users: see "Words on a page" in
    `docs/DESIGN_SYSTEM.md`.
+   **Two presentations (owner brief 2026-12-18):** JewelOS draws every screen in
+   one of two company-wide presentations, **Classic** and **Focus**
+   (`docs/DESIGN_SYSTEM.md`, "Company interface"). Classic keeps every visual
+   rule in this file and the design system unchanged. Focus may have its own
+   semantic token values, typography, layout, composition, navigation details,
+   component shapes, copy and motion, declared in the same maintained token
+   infrastructure (`focusThemes` in `packages/ui-tokens`, the
+   `html[data-interface="focus"]` blocks in `apps/web/src/index.css`, Focus
+   views beside the Classic ones). Edit either presentation without changing
+   the other; a change meant for both must be checked in both. Not relaxed for
+   either: no arbitrary or hard-coded colours outside the token files, one
+   router, session, permission resolver and data path per workflow (never a
+   copied application or a hidden second tree), the security, business,
+   accessibility (WCAG 2.2 AA), test and bundle-budget rules here, and Classic's
+   tests. The company choice is changed only by the actual Super Admin through
+   `set_company_interface_with_audit`; never add an employee override, a
+   remote layout, or an HTML, CSS or script editor.
 8. **Storage is private by default.** Validate MIME type, size, path scope,
    authorization, signed URL use, lifecycle/cleanup, and audit linkage.
 9. **Do not weaken security to unblock UI.** Optional maintenance metadata may

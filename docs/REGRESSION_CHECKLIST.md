@@ -612,3 +612,25 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   needs a photo, link or note. After a refusal the numbers typed are still there.
 - Report, print and Excel agree with the Plan tab. On a phone nothing scrolls sideways.
 - FMS upload and task import/template still read and write Excel files (the build leaves out unused parts of ExcelJS).
+
+## Company interface: Classic and Focus (2026-12-18)
+- Signed out, on sign-in and on **Set your password**: always Classic, whatever the company chose.
+- Settings > **Company interface** shows only to the actual Super Admin. An Admin with Super Admin dashboard
+  authority, a Director, or someone granted every settings permission does not see it, and a direct call to
+  `set_company_interface_with_audit` refuses them.
+- **Preview on this device** shows the bar **Preview: Focus on this device only**; **Exit preview**, signing
+  out, or another person signing in on the same phone ends it. Other people are unaffected.
+- **Apply to everyone** confirms with the company name; the status changes only after the server answers.
+  A second browser and the Android app change within a few seconds; an offline phone changes after reconnecting.
+- Someone typing in a form, with a dialog open, saving or recording sees "The screen changes to Focus when you
+  finish." Their answers are still there after the change. **Change now** switches at once.
+- **Switch back to Classic** restores Classic everywhere. Light and dark stay each person's own in both.
+- Check all four: Classic/light, Classic/dark, Focus/light, Focus/dark, switching several times: no colours
+  left behind in menus, toasts, dialogs or the drawer; the phone's status bar matches the top bar.
+- Focus **Today**: the count matches Tasks for today; overdue rows first; each row opens the same task, form or
+  FMS step as Classic Home (a starter form and a runtime step of one template open different assignments); no
+  row completes work. 0, 1, 2, 5, 6 and 100+ items; long names wrap; **Show all** and back.
+- Focus phone bar: **Today**, **Tasks**, **Alerts** only when permitted, and **More** opens the drawer, which
+  starts closed and closes on selection, backdrop, Escape and Back.
+- If Focus code cannot download (block `focus-home` in dev tools), the phone shows Classic and the Super Admin
+  sees "Focus could not load on this device" with **Company interface**.

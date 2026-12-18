@@ -110,3 +110,92 @@ person prefers reduced motion.
 
 The shell is part of the startup bundle (CI budget: 300 KiB gzip). Anything opened on demand
 (switcher, drawer, dialogs) is lazy-loaded with `lazyPage`.
+
+## Company interface: Classic and Focus (owner brief 2026-12-18)
+
+JewelOS has two presentations of the same product. **Classic** is everything above this
+section and stays the default. **Focus** is a calmer, work-first presentation for phones used
+one-handed, in glare, by people with little software experience. The company chooses one for
+everyone; each person keeps their own light or dark theme, so there are four combinations:
+Classic/light, Classic/dark, Focus/light, Focus/dark.
+
+### How it works
+
+- **One product.** One router, session, permission resolver, data layer, validation and
+  mutation path per workflow. URLs and deep links are the same in both. Nothing renders twice.
+- **The choice** lives in `tenant_section_controls.company_interface` (`classic` | `focus`) with
+  `company_interface_revision`. Everyone active in the tenant reads it with
+  `get_company_interface()`; only the actual Super Admin (assigned role, not dashboard
+  authority or a delegated permission) changes it with `set_company_interface_with_audit`
+  (revision check, audit row, replayed request key). The `settings` realtime topic carries
+  the change to every device. SQL: `supabase/drafts/company_interface.sql` until numbered.
+- **The device** (`apps/web/src/theme/InterfaceContext.tsx`) reads it with the session, sets
+  `<html data-interface="focus">` (absent = Classic), and:
+  - draws Classic before sign-in, on password reset, and whenever the setting is missing,
+    unreadable or refused;
+  - keeps the last valid choice through a network failure and retries with backoff;
+  - waits while someone types, has a dialog open, is saving or recording, with the notice
+    "The screen changes to Focus when you finish." and **Change now**; it never forces a reload;
+  - downloads Focus code before showing Focus; if it cannot, that device shows Classic for that
+    revision and the Super Admin sees a way back (`FocusBoundary`, `InterfaceNotices`).
+- **Preview** (Settings > Company interface > **Preview on this device**) is session-only,
+  marked by a bar, for the verified Super Admin only, and ends on sign-out, a user or tenant
+  change or loss of the role. It is never a company decision.
+- **Where Focus differs in code:** token values (`focusThemes`, the two
+  `html[data-interface="focus"]` blocks in `index.css`), a few scoped component rules at the
+  end of `index.css` (cards, fields, buttons via `data-ui="button"`, labels, titles, motion),
+  the shell chrome (`components/shell/FocusChrome.tsx`), and Focus views that are lazy chunks
+  (`features/home/focus/`). Classic files stay as they were.
+
+### Focus colours
+
+Kept equal to `focusThemes` and contrast-checked by `apps/web/src/theme/tokens.test.ts`
+(text 4.5:1 on every surface, field borders and the action colour 3:1).
+
+| Role (token) | Focus light | Focus dark |
+|---|---|---|
+| Page (`obsidian`) | `#F7F3EC` warm ivory | `#1A1816` warm graphite |
+| Paper: cards, bars, menus (`task-bg`, `charcoal`) | `#FFFDF9` | `#24211E` |
+| Quiet fill (`task-muted`) | `#F0EBE2` | `#2E2A26` |
+| Hairline (`task-border`) | `#DDD5C8` | `#3D3833` |
+| Field boundary (`field-border`) | `#857A6B` | `#8F8578` |
+| Ink (`task-text`, `white`) | `#1C1917` | `#F2EDE6` |
+| Secondary text (`task-text-muted`, `soft-grey`) | `#5C5348` | `#B8AFA3` |
+| Action accent, garnet (`gold`, `gold-secondary`, `task-accent`) | `#7A1F3D` | `#E58AA1` |
+| Text on the accent (`on-gold`) | `#FFFDF9` | `#1A1816` |
+| Errors and overdue, vermilion (`danger`, `task-overdue`) | `#B42318` | `#FF8F75` |
+| Success / warning | `#1D6B38` / `#875700` | `#7CC793` / `#E6B85C` |
+| Brand detail, antique gold (`brand-gold`) | `#9A7634` | `#C9A66B` |
+
+Errors are a different hue from the garnet action and always come with an icon and words.
+
+### Focus type, shape, motion
+
+- Inter for everything (no display serif), tabular figures, compact headings (`.page-title`
+  22 px, 24 px from `sm`), 16 px body and input text, 16 px phone gutters, 4/8 px rhythm.
+- Labels are sentence case at 14 px, never tiny uppercase.
+- Rows, dividers and sections before boxes. Cards: 12 px radius, hairline, no shadow. No
+  gradients, glows, glass, stock avatars, emoji menus or decorative charts.
+- Fields 48 px tall with a 3:1 boundary. Buttons 10 px radius, at least 44 px; the primary
+  action 48 px on phones. Press feedback is opacity only.
+- Motion 120–200 ms opacity/transform, off under reduced motion; numbers never count up.
+
+### Focus shell and Today
+
+- **Top bar:** hamburger (**Open navigation**, the same drawer, closed by default), the page's
+  name (Home is **Today**), and the essential actions (notifications, account; search, New task
+  and theme on wider screens). Solid, no blur. The wordmark sits beside the title on wider screens.
+- **Phone bar:** **Today**, **Tasks**, **Alerts** (Notifications) for the sections the person can
+  open, and **More**, which opens the same drawer.
+- **Today** (`features/home/focus/FocusHomeView.tsx`): the date, "N tasks left" (from
+  `get_home_my_work`; "+" when only the capped list is known), then one list of open work,
+  overdue first, each row with its due time and one next step: **Open task**, **Open form**,
+  **Start form** or **Open step**. Rows never complete work. Then the person's own sections in
+  their saved order (Quick delegation, follow-ups, the team's day, Reports as a disclosure) and
+  **This week** as a disclosure. Leaders see **Team today** linking to Task Control.
+
+### Screens not yet given a Focus composition
+
+Every screen uses the Focus tokens and component rules as soon as Focus is live. Screens
+listed as "tokens only" in `docs/focus/FOCUS_PROGRESS.md` still have Classic's layout; review
+them at 320–430 px before activation.

@@ -12,6 +12,10 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
 import type { SwitcherAction } from "./SectionSwitcher";
+import { FocusBottomNav, FocusTopBar } from "./FocusChrome";
+import { InterfaceNotices } from "./InterfaceNotices";
+import { useInterface } from "@/theme/InterfaceContext";
+import { FocusBoundary } from "@/theme/FocusBoundary";
 
 // Loaded in the background after startup so opening the menu does not wait.
 const NavigationDrawer = lazyPage("app-navigation", () => import("./NavigationDrawer").then((module) => ({ default: module.NavigationDrawer })));
@@ -33,6 +37,8 @@ export type ShellNavItem = Readonly<{
   selected?: boolean;
   /** Pages inside this entry, shown as an expandable group in the menu (the CRMs, owner 2026-12-17). */
   children?: readonly ShellNavChild[];
+  /** Downloads the section's code when the person points at or focuses its menu entry. */
+  preload?: (() => void) | undefined;
 }>;
 
 /** A page inside a menu entry. */
@@ -91,6 +97,8 @@ export function ApplicationShell({
   fullBleed?: boolean;
 }) {
   useKeyboardOpen();
+  const ui = useInterface();
+  const focus = ui.applied === "focus";
   const roleLabel = useRoleLabel(profile);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const closeDrawer = useCallback(() => onDrawerOpenChange(false), [onDrawerOpenChange]);
@@ -105,6 +113,10 @@ export function ApplicationShell({
   const branchName = branch?.name ?? "Branch unavailable";
   const current = nav.find((item) => navItemSelected(item, currentPage));
   const group = navigationGroupLabel(currentPage);
+  const settingsPath = nav.find((item) => item.id === "settings")?.path;
+  // Focus names the page in the top bar; Home is the day's work.
+  const focusTitle = currentPage === "home" ? "Today" : current?.label ?? "JewelOS";
+  const alertsInBottomBar = nav.some((item) => item.id === "notifications");
 
   useEffect(() => prefetchPagesWhenIdle([NavigationDrawer.preload]), []);
 
@@ -135,7 +147,23 @@ export function ApplicationShell({
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
       <div>
-        {/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
+        <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
+        {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
+          actions={<>
+            <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className="hidden min-h-11 items-center gap-2 rounded-lg border border-task-border px-3 text-sm text-task-text-muted hover:text-task-text md:inline-flex" onClick={() => setSwitcherOpen(true)} type="button"><Search aria-hidden className="size-4" /><span className="hidden lg:inline">Find a section</span></button>
+            {onQuickCreateTask ? <Button className="hidden md:inline-flex" onClick={onQuickCreateTask}><Plus aria-hidden />New task</Button> : null}
+            {developerModeControl}
+            <span className="hidden md:inline-flex"><ThemeToggle onChange={onThemeChange} theme={theme} /></span>
+            <span className={alertsInBottomBar ? "hidden md:inline-flex" : "inline-flex"}><NotificationBell onNavigate={navigate} profileId={profile.id} /></span>
+            <AccountMenu branchName={branchName} navigate={navigate} onLogout={onLogout} profile={profile} roleLabel={roleLabel} settingsPath={settingsPath} />
+          </>}
+          developerRow={developerModeActive && developerSectionControls ? developerSectionControls : undefined}
+          drawerOpen={drawerOpen}
+          logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl}
+          onHome={() => navigate("/")}
+          onOpenDrawer={() => onDrawerOpenChange(true)}
+          title={focusTitle}
+        /></FocusBoundary> : <>{/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
         <header className={cn(
           "sticky top-0 z-30 flex items-center bg-task-bg/90 md:top-3 px-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl supports-[backdrop-filter]:bg-task-bg/75",
           "md:mx-3 md:mt-3 md:rounded-2xl md:border md:border-task-border md:bg-charcoal/85 md:px-3 md:shadow-card md:supports-[backdrop-filter]:bg-charcoal/70",
@@ -173,14 +201,16 @@ export function ApplicationShell({
           {/* Phones: the gold hairline under the header, the one brand accent it carries on every screen. */}
           <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-task-border md:hidden" />
           <span aria-hidden className="gold-rule pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-70 md:inset-x-6 md:opacity-50" />
-        </header>
+        </header></>}
 
         <main className="pb-mobile-nav min-h-[calc(100dvh_-_3.5rem_-_env(safe-area-inset-top))] md:min-h-[calc(100vh_-_4rem)]">
           <div className={cn(fullBleed ? "w-full p-4 sm:p-6 [&>section]:max-w-none [&>section]:mx-0" : "mx-auto max-w-7xl p-4 sm:p-6 [&:has(>[data-wide-page])]:max-w-none")}>{children}</div>
         </main>
       </div>
 
-      <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />
+      {focus
+        ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
+        : <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />}
       {drawerOpen ? <Suspense fallback={null}><NavigationDrawer badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
