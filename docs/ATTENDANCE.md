@@ -98,3 +98,19 @@ involved. Kiara has no Attendance read tool yet; it answers how-to questions fro
 Apply 0587 (`supabase.cmd db push`). Then, as HR: Setup > Locations (stand at each store and press "Use my current
 location"), Setup > People > "Add everyone in this store" per store, set Anywhere / visits / pay where needed, Rules.
 Switch on automatic absence only after a few days of clean check-ins. Publish an Android update for location in the app.
+
+## Round two (migration 0589)
+
+- **Start date**: Setup > Rules > "Attendance started on" (default: the day 0589 was applied) and each person's set-up
+  date (`people.since`). Days before show as **Not started**, never absent, and are paid for monthly pay.
+- **Several stores per person**: Setup > People > "Works at these stores" (`people.branch_ids`): every location of each
+  ticked store counts as their own location, as well as single ticked locations. None ticked: their own store.
+- **Approvers** (`attendance.approvers`): Setup > Approvers adds a rule *person approves store × department* (either may
+  be "every"). Requests of people a rule covers go to those approvers, who see and decide them under Requests > To review
+  and see those people under Team, without any attendance permission. Super Admins and holders of
+  `attendance.review` / `attendance.view_team` keep their store scope. With no rule for a person, HR and Admin
+  reviewers are notified.
+- **Tour / On duty** (`requests.kind = 'on_duty'`, `to_date`, `place`): up to 31 days, no overlap; approved days are
+  **On duty** (OD), paid like present, skipped by automatic absence, and give back work moved by an automatic absence.
+- **Holidays** are listed for everyone on Home.
+- Dialogs and drawers render in a portal (`Modal`, `Drawer`), so a card with a blur or transform can no longer clip them.

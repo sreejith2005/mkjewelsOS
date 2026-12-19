@@ -671,3 +671,11 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
 - [ ] Android (versionCode 21+): the app asks for location on first check-in.
+
+## Attendance round two (2026-12-19, migration 0589)
+
+- [ ] Setup > Locations > Add location: the dialog opens fully over the page (not cut inside the card); same for every dialog and drawer.
+- [ ] My attendance: days before "Attendance started on" show nothing (Not started), not Absent.
+- [ ] Setup > People: tick two stores under "Works at these stores"; the person can check in at both.
+- [ ] Setup > Approvers: add the Bandra store manager for Bandra / every department; a Bandra staff request appears under their Requests > To review and they can approve it; an approver for another store does not see it.
+- [ ] Home: greeting card, In / Out / Hours logged, quick links, Upcoming holidays; Tour / On duty request approved shows OD in My attendance and Team.
