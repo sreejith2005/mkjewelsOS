@@ -5,7 +5,7 @@ import type { Json } from "../database.types";
  * Each has a CRM V1 twin (crm_v1_call_<name>, same arguments and result) that crmRpc chooses.
  */
 export type CallingFunctions = {
-  crm_v2_call_start: { Args: { p_client_code: string; p_phone?: string | null; p_list_item_id?: string | null }; Returns: Json };
+  crm_v2_call_start: { Args: { p_client_code: string; p_phone?: string | null; p_list_item_id?: string | null; p_channel?: string }; Returns: Json };
   crm_v2_call_report: { Args: { p_entries: Json }; Returns: Json };
   crm_v2_call_recording_done: { Args: { p_call_id: string; p_ok: boolean }; Returns: Json };
   crm_v2_call_save: { Args: { p_call_id: string; p_sheet: Json }; Returns: Json };
@@ -22,4 +22,10 @@ export type CallingFunctions = {
   crm_v2_call_dashboard: { Args: { p_filters?: Json }; Returns: Json };
   crm_v2_call_log: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
   crm_v2_call_options: { Args: Record<PropertyKey, never>; Returns: Json };
+  // Migration 0590.
+  crm_v2_call_upload: { Args: { p_list: Json; p_rows: Json; p_spread?: string[] | null }; Returns: Json };
+  crm_v2_call_message: { Args: { p_client_code: string; p_text: string; p_call_id?: string | null }; Returns: Json };
+  crm_v2_call_performance: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_call_insights_setup: { Args: { p_enabled?: boolean | null }; Returns: Json };
+  crm_v2_call_insights: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
 };

@@ -7,7 +7,7 @@
  * the calls. This only remembers what is on screen.
  */
 import { useSyncExternalStore } from "react";
-import { crmStoreOfClient, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
+import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
   callRecordingUploadUrl, finishCallRecording, lookUpCaller, reportCalls, startCall,
 } from "@jewelos/data/customers/calling";
@@ -39,17 +39,31 @@ export function cancelCountdown() { set({ countdown: null }); }
 export function startCountdown(item: CallListItem, listId: string | null, seconds: number) { set({ countdown: { item, listId, endsAt: Date.now() + seconds * 1000 } }); }
 export function dismissRinging() { set({ ringing: null }); }
 
-export type PlaceCallResult = "dialled" | "dial_pad" | "logged";
+export type PlaceCallResult = "dialled" | "dial_pad" | "logged" | "whatsapp";
+
+/** Opens a link outside JewelOS: WhatsApp, or the phone's dialler (the Android app hands these to the phone). */
+export function openOutside(url: string) {
+  if (typeof window === "undefined") return;
+  if (nativeCallsAvailable() || window.matchMedia?.("(pointer: coarse)").matches) window.location.href = url;
+  else window.open(url, "_blank", "noopener,noreferrer");
+}
 
 /**
  * Starts a call: in the app the phone dials it over its own SIM and the sheet opens when it ends. Elsewhere the call
  * is logged by hand: the sheet opens at once (and a phone browser opens its dialler too).
  */
-export async function placeCall(request: Readonly<{ clientCode: string; clientName: string | null; listItemId?: string | null; fromQueue?: boolean }>): Promise<PlaceCallResult> {
-  const started = await startCall(request.clientCode, { listItemId: request.listItemId ?? null });
+export async function placeCall(request: Readonly<{ clientCode: string; clientName: string | null; listItemId?: string | null; fromQueue?: boolean; channel?: "phone" | "whatsapp" }>): Promise<PlaceCallResult> {
+  const channel = request.channel ?? "phone";
+  const started = await startCall(request.clientCode, { listItemId: request.listItemId ?? null, channel });
   const target: CallSheetTarget = { callId: started.call.id, store: crmStoreOfClient(started.call.client.code), clientCode: started.call.client.code,
     clientName: started.call.client.name ?? request.clientName, fromQueue: !!request.fromQueue };
   set({ countdown: null });
+  // A WhatsApp call: WhatsApp opens on the client's number and the sheet is waiting when the person comes back.
+  if (channel === "whatsapp") {
+    openOutside(whatsAppLink(started.dial));
+    set({ sheet: target });
+    return "whatsapp";
+  }
   if (nativeCallsAvailable()) {
     const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: started.dial, store: target.store });
     set({ dialing: target });

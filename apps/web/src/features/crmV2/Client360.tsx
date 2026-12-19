@@ -16,6 +16,7 @@ import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientBriefCard } from "./ClientBriefCard";
 import { CallButton } from "@/features/calling/CallButton";
+import { WhatsAppCallButton, WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -128,6 +129,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
       <div className="order-2 grid grid-cols-2 gap-2 lg:order-3 lg:flex lg:flex-col [&>*]:min-h-11 [&>*]:px-2 lg:[&>*]:min-h-10">
         {canLogCalls && !client.do_not_call && phones.length ? <CallButton clientCode={client.client_code} clientName={client.name} />
           : canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
+        {canLogCalls && !client.do_not_call && phones.length ? <WhatsAppCallButton clientCode={client.client_code} clientName={client.name} /> : null}
+        {canLogCalls && !client.do_not_call && phones.length ? <WhatsAppMessage className="col-span-2 lg:col-span-1" clientCode={client.client_code} clientName={client.name} /> : null}
         {canWalkin ? (
           <Button onClick={() => navigate(crmStoreWalkinPath(crmStoreOfClient(client.client_code), primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in

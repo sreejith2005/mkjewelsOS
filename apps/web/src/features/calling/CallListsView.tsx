@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ListPlus, Plus, UserPlus } from "lucide-react";
+import { FileUp, ListPlus, Plus, UserPlus } from "lucide-react";
 import {
   CALL_LIST_PURPOSES, callListPurposeLabel, callOutcomeLabel, crmCustomerPath, parseCallListEntries,
   type CallList, type CallListAddResult, type CallListPurpose, type CallOptions,
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Drawer, EmptyState, ErrorPanel, Pager, Panel, Pill, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
+import { CallUploadDrawer } from "./CallUploadDrawer";
 
 const PAGE = 50;
 
@@ -24,6 +25,7 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
   const options = useServerRead(() => loadCallOptions(), []);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<CallList | "new" | null>(null);
+  const [uploading, setUploading] = useState(false);
   const changed = () => setRound((value) => value + 1);
   const current = lists.data?.lists.find((list) => list.id === selected) ?? null;
   useEffect(() => { if (lists.data && selected && !current) setSelected(null); }, [lists.data, selected, current]);
@@ -31,14 +33,18 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
   if (lists.error && !lists.data) return <ErrorPanel message={lists.error} onRetry={lists.reload} />;
   if (!lists.data) return <SkeletonRows label="Loading calling lists" rows={5} />;
   const canManage = lists.data.can_manage;
+  const canUpload = !!options.data?.can_upload;
   return (
     <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
         <div className="flex items-center gap-2">
           <Segmented label="Lists shown" onChange={setShow} options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} value={show} />
-          {canManage ? <Button className="ml-auto min-h-11 sm:min-h-9" onClick={() => setEditing("new")} type="button"><Plus aria-hidden className="h-4 w-4" />New list</Button> : null}
+          <span className="ml-auto flex gap-1">
+            {canUpload ? <Button className="min-h-11 sm:min-h-9" onClick={() => setUploading(true)} type="button" variant="secondary"><FileUp aria-hidden className="h-4 w-4" />Upload CSV</Button> : null}
+            {canManage ? <Button className="min-h-11 sm:min-h-9" onClick={() => setEditing("new")} type="button"><Plus aria-hidden className="h-4 w-4" />New list</Button> : null}
+          </span>
         </div>
-        {!lists.data.lists.length ? <EmptyState title="No calling lists">{canManage ? "Make a list and add the clients to call." : "Lists you are given show here."}</EmptyState> : (
+        {!lists.data.lists.length ? <EmptyState title="No calling lists">{canManage || canUpload ? "Make a list, or upload a CSV of the clients to call." : "Lists you are given show here."}</EmptyState> : (
           <ul className="space-y-2">
             {lists.data.lists.map((list) => (
               <li key={list.id}>
@@ -59,6 +65,7 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
         {current ? <ListDetail canManage={canManage} key={current.id} list={current} navigate={navigate} onChanged={changed} onEdit={() => setEditing(current)} options={options.data} />
           : <p className="hidden text-sm text-task-text-muted lg:block">Choose a list.</p>}
       </div>
+      {uploading ? <CallUploadDrawer lists={show === "open" ? lists.data.lists : []} onClose={() => setUploading(false)} onDone={(id) => { setSelected(id); setShow("open"); changed(); }} options={options.data} /> : null}
       {editing ? <ListDrawer list={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSelected(id); changed(); }} options={options.data} /> : null}
     </div>
   );
@@ -123,7 +130,7 @@ function ListDetail({ list, canManage, options, navigate, onChanged, onEdit }: {
                   <button className="min-w-0 flex-1 text-left" onClick={() => navigate(crmCustomerPath(item.client.code))} type="button">
                     <span className="block truncate font-semibold text-task-text hover:text-gold-secondary">{item.client.name ?? item.client.code}</span>
                     <span className="block truncate text-xs text-task-text-muted">
-                      {[item.client.code, item.assigned_to_name, item.attempts ? `${item.attempts} tried, last ${callOutcomeLabel(item.last_outcome)}` : null,
+                      {[item.client.code, item.offer?.name, item.assigned_to_name, item.attempts ? `${item.attempts} tried, last ${callOutcomeLabel(item.last_outcome)}` : null,
                         item.next_attempt_at && item.status === "pending" ? `again ${formatDateTime(item.next_attempt_at)}` : null, item.skip_reason].filter(Boolean).join(" · ")}
                     </span>
                   </button>

@@ -176,6 +176,7 @@ export * from "./phone";
 export * from "./security/refusal";
 export * from "./customerMaster";
 export * from "./calling/calling";
+export { insightInterestLabel, type CallInsight, type InsightInterest } from "./calling/insights";
 export type { CallingFunctions } from "./calling/rpc";
 export * from "./queryStudio";
 export * from "./marketing/menu";

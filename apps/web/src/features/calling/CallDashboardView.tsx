@@ -10,6 +10,10 @@ import { errorMessage } from "@/lib/format";
 import { EmptyState, ErrorPanel, KeyFact, Pager, Panel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { formatDateTime } from "@/features/customers/format";
 import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
+import { CallReportPanel } from "./CallReportPanel";
+
+// Insights share this chunk: they are made of the same parts and load together more cheaply.
+export { CallInsightsView } from "./CallInsightsView";
 
 const PAGE = 50;
 
@@ -43,6 +47,19 @@ export function CallDashboardView({ navigate }: { navigate: (to: string) => void
             </select>
           </label>
         ) : null}
+        {options.data?.offers?.length ? (
+          <label className="block"><span className="label">Offer</span>
+            <select className="field" onChange={(event) => setFilter({ offer: event.target.value || undefined })} value={filters.offer ?? ""}>
+              <option value="">Any</option>
+              {options.data.offers.map((offer) => <option key={offer.id} value={offer.id}>{offer.name}</option>)}
+            </select>
+          </label>
+        ) : null}
+        <label className="block"><span className="label">Over</span>
+          <select className="field" onChange={(event) => setFilter({ channel: (event.target.value || undefined) as CallFilters["channel"] })} value={filters.channel ?? ""}>
+            <option value="">Phone and WhatsApp</option><option value="phone">Phone</option><option value="whatsapp">WhatsApp</option>
+          </select>
+        </label>
         <label className="block"><span className="label">Calls</span>
           <select className="field" onChange={(event) => setFilter({ direction: (event.target.value || undefined) as CallFilters["direction"] })} value={filters.direction ?? ""}>
             <option value="">All</option><option value="outbound">Outgoing</option><option value="inbound">Incoming</option><option value="missed">Missed</option>
@@ -69,8 +86,9 @@ export function CallDashboardView({ navigate }: { navigate: (to: string) => void
             <KeyFact label="Missed" tone={data.totals.missed ? "danger" : undefined} value={data.totals.missed} />
             <KeyFact label="Interested" value={data.totals.interested} hint="Hot or warm" />
             <KeyFact label="Follow-ups" value={data.totals.follow_ups} />
-            <KeyFact label="Recordings" value={data.totals.recordings} />
+            <KeyFact label="Recordings" value={data.totals.recordings} hint={data.totals.whatsapp ? `${data.totals.whatsapp} on WhatsApp` : undefined} />
           </dl>
+          <CallReportPanel filters={filters} onOffer={(offer) => setFilter({ offer })} onPerson={(staff) => setFilter({ staff })} />
           {data.can_review && data.people.length ? (
             <Panel count={data.people.length} title="By person">
               <div className="overflow-x-auto">
@@ -139,7 +157,7 @@ function CallRow({ call, navigate }: { call: CallRecord; navigate: (to: string) 
         <div className="min-w-0 flex-1">
           <button className="block max-w-full truncate text-left font-semibold text-task-text hover:text-gold-secondary" onClick={() => navigate(crmCustomerPath(call.client.code))} type="button">{call.client.name ?? call.client.code}</button>
           <p className="truncate text-xs text-task-text-muted">
-            {[formatDateTime(call.started_at ?? call.dialed_at), call.staff, call.outcome_label ?? call.device_outcome, call.duration_seconds ? callDurationLabel(call.duration_seconds) : null, call.list?.name].filter(Boolean).join(" · ")}
+            {[formatDateTime(call.started_at ?? call.dialed_at), call.channel === "whatsapp" ? "WhatsApp" : null, call.staff, call.outcome_label ?? call.device_outcome, call.duration_seconds ? callDurationLabel(call.duration_seconds) : null, call.offer?.name, call.list?.name].filter(Boolean).join(" · ")}
           </p>
           {call.notes ? <p className="mt-0.5 line-clamp-2 text-sm text-task-text">{call.notes}</p> : null}
         </div>

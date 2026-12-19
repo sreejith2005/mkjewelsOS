@@ -6,32 +6,41 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { CrmPageHeader, EmptyState, ErrorPanel, KeyFact, Panel, Pill, Segmented, SkeletonRows } from "@/features/customers/crmUi";
-import { followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
+import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { nativeCallsAvailable, sendNativeCalls, type NativeCallsStatus } from "./nativeCalls";
 import { openCallSheet, placeCall, syncCalls, useCallSession } from "./callSession";
+import { WhatsAppCallButton } from "./WhatsAppButtons";
 
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
 const CallDashboardView = lazy(() => import("./CallDashboardView").then((module) => ({ default: module.CallDashboardView })));
+const CallInsightsView = lazy(() => import("./CallDashboardView").then((module) => ({ default: module.CallInsightsView })));
 
-type Tab = "mine" | "lists" | "dashboard";
+type Tab = "mine" | "lists" | "dashboard" | "insights";
+const TABS: readonly Tab[] = ["mine", "lists", "dashboard", "insights"];
 
 /** CRM > Calls (migration 0588): the person's calls to make, calling lists and the call dashboard. */
 export function CallsPage({ navigate, search, store }: { navigate: (to: string) => void; search: string; store: "v1" | "v2" }) {
   const access = useOptionalAuth()?.access;
   const canReview = !!access && hasPermission(access, "crm.review_calls");
+  // Insights read customer calls from their recordings: Super Admin by default (migration 0590).
+  const canInsights = !!access && hasPermission(access, "crm.call_insights");
+  const tabOf = (value: string | null): Tab => (TABS as readonly string[]).includes(value ?? "") && (value !== "insights" || canInsights) ? value as Tab : "mine";
   const tabFromSearch = new URLSearchParams(search).get("tab");
-  const [tab, setTab] = useState<Tab>(tabFromSearch === "lists" || tabFromSearch === "dashboard" ? tabFromSearch : "mine");
-  useEffect(() => { setTab(tabFromSearch === "lists" || tabFromSearch === "dashboard" ? tabFromSearch : "mine"); }, [tabFromSearch]);
+  const [tab, setTab] = useState<Tab>(tabOf(tabFromSearch));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tabOf only reads canInsights, listed here
+  useEffect(() => { setTab(tabOf(tabFromSearch)); }, [tabFromSearch, canInsights]);
   return (
     <div className="pt-4 sm:pt-6">
       <CrmPageHeader meta={store === "v1" ? "CRM V1" : "CRM V2"} title="Calls" />
       <Segmented label="Calls" onChange={setTab} options={[
         { value: "mine", label: "My calls" }, { value: "lists", label: "Lists" }, { value: "dashboard", label: canReview ? "Dashboard" : "My numbers" },
+        ...(canInsights ? [{ value: "insights" as const, label: "Insights" }] : []),
       ]} value={tab} />
       <div className="mt-4">
         <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
-          {tab === "mine" ? <MyCalls navigate={navigate} /> : tab === "lists" ? <CallListsView navigate={navigate} /> : <CallDashboardView navigate={navigate} />}
+          {tab === "mine" ? <MyCalls navigate={navigate} /> : tab === "lists" ? <CallListsView navigate={navigate} />
+            : tab === "insights" && canInsights ? <CallInsightsView navigate={navigate} /> : <CallDashboardView navigate={navigate} />}
         </Suspense>
       </div>
     </div>
@@ -82,7 +91,7 @@ function MyCalls({ navigate }: { navigate: (to: string) => void }) {
                 {item.direction === "inbound" && !item.answered ? <PhoneMissed aria-hidden className="h-4 w-4 shrink-0 text-danger" /> : <Phone aria-hidden className="h-4 w-4 shrink-0 text-task-text-muted" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-task-text">{item.client.name ?? item.client.code}</span>
-                  <span className="block truncate text-xs text-task-text-muted">{formatDateTime(item.started_at ?? item.dialed_at)} · {item.device_outcome}</span>
+                  <span className="block truncate text-xs text-task-text-muted">{[formatDateTime(item.started_at ?? item.dialed_at), item.device_outcome, item.offer?.name].filter(Boolean).join(" · ")}</span>
                 </span>
                 <Button className="min-h-11 px-3 text-xs sm:min-h-9" onClick={() => openCallSheet({ callId: item.id, store: crmStoreOfClient(item.client.code), clientCode: item.client.code, clientName: item.client.name, fromQueue: false })} type="button" variant="secondary">Fill in</Button>
               </li>
@@ -106,12 +115,15 @@ function MyCalls({ navigate }: { navigate: (to: string) => void }) {
           <h2 className="mt-1 break-words text-lg font-semibold text-task-text">{queue.next.client.name ?? "Name not given"}</h2>
           <p className="text-sm text-task-text-muted">{[queue.next.client.code, queue.next.client.city, queue.next.client.last_contacted_at ? `Last contact ${formatDate(queue.next.client.last_contacted_at)}` : null].filter(Boolean).join(" · ")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {queue.next.offer ? <Pill tone="gold">{queue.next.offer.name}</Pill> : null}
             {queue.next.attempts ? <Pill tone="warning">Try {queue.next.attempts + 1} · last: {callOutcomeLabel(queue.next.last_outcome)}</Pill> : null}
             {queue.next.open_follow_up ? <Pill tone="gold">{followUpLabel(queue.next.open_follow_up.kind)} due {formatDate(queue.next.open_follow_up.due_at)}</Pill> : null}
           </div>
           {queue.next.open_follow_up?.reason ? <p className="mt-2 text-sm text-task-text">{queue.next.open_follow_up.reason}</p> : null}
+          <ClientBrief item={queue.next} />
           <div className="mt-3 flex flex-wrap gap-2">
             <Button className="min-h-11" disabled={busy === queue.next.id || !!session.dialing} onClick={() => void call(queue.next!)} type="button"><Phone aria-hidden className="h-4 w-4" />{inApp ? "Call" : "Log a call"}</Button>
+            <WhatsAppCallButton clientCode={queue.next.client.code} clientName={queue.next.client.name} fromQueue listItemId={queue.next.id} onError={setError} />
             <Button className="min-h-11" disabled={busy === queue.next.id} onClick={() => void skip(queue.next!)} type="button" variant="ghost"><SkipForward aria-hidden className="h-4 w-4" />Skip</Button>
             <Button className="min-h-11" onClick={() => navigate(crmCustomerPath(queue.next!.client.code))} type="button" variant="ghost"><ExternalLink aria-hidden className="h-4 w-4" />Open 360</Button>
           </div>
@@ -128,7 +140,7 @@ function MyCalls({ navigate }: { navigate: (to: string) => void }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-task-text">{item.client.name ?? item.client.code}</span>
                     <span className="block truncate text-xs text-task-text-muted">
-                      {[item.client.code, later ? `Try again ${formatDateTime(item.next_attempt_at)}` : null, item.attempts ? `${item.attempts} tried` : null].filter(Boolean).join(" · ")}
+                      {[item.client.code, item.offer?.name, later ? `Try again ${formatDateTime(item.next_attempt_at)}` : null, item.attempts ? `${item.attempts} tried` : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <Button className="min-h-11 px-3 text-xs sm:min-h-9" disabled={busy === item.id || !!session.dialing} onClick={() => void call(item)} type="button" variant="ghost">
@@ -139,6 +151,47 @@ function MyCalls({ navigate }: { navigate: (to: string) => void }) {
             })}
           </ul>
         </Panel>
+      ) : null}
+    </div>
+  );
+}
+
+/** What the client database knows about the next client, so the caller knows who they are calling. */
+function ClientBrief({ item }: { item: CallListItem }) {
+  const client = item.client;
+  const facts: [string, string][] = [];
+  if (client.first_seen_at) facts.push(["Client since", formatDate(client.first_seen_at)]);
+  if (client.first_source) facts.push(["Came from", client.first_source]);
+  if (client.interaction_count) facts.push(["Contacts", String(client.interaction_count)]);
+  if (client.last_purchase_at) facts.push(["Last purchase", formatDate(client.last_purchase_at)]);
+  else if (client.interaction_count) facts.push(["Purchases", "None recorded"]);
+  if (client.birthday) facts.push(["Birthday", client.birthday]);
+  if (client.anniversary) facts.push(["Anniversary", client.anniversary]);
+  if (client.occupation) facts.push(["Occupation", client.occupation]);
+  if (client.communication_preference) facts.push(["Prefers", client.communication_preference]);
+  if (client.segment) facts.push(["Segment", client.segment]);
+  if (!facts.length && !item.recent?.length) return null;
+  return (
+    <div className="mt-3 space-y-2" data-testid="calls-next-brief">
+      {facts.length ? (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-3">
+          {facts.map(([label, value]) => (
+            <div className="min-w-0" key={label}><dt className="text-xs text-task-text-muted">{label}</dt><dd className="truncate text-task-text">{value}</dd></div>
+          ))}
+        </dl>
+      ) : null}
+      {item.recent?.length ? (
+        <div>
+          <p className="text-xs font-semibold text-task-text-muted">Recent contacts</p>
+          <ul className="mt-1 space-y-1">
+            {item.recent.map((contact, index) => (
+              <li className="text-sm text-task-text" key={`${contact.occurred_at}-${index}`}>
+                <span className="text-task-text-muted">{formatDate(contact.occurred_at)} · {channelLabel(contact.channel)}{contact.staff ? ` · ${contact.staff}` : ""}</span>
+                {contact.outcome || contact.notes ? <span className="block line-clamp-2">{[contact.outcome, contact.notes].filter(Boolean).join(": ")}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );

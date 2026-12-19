@@ -12,6 +12,7 @@ import { Drawer, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crm
 import { followUpLabel, formatDateTime } from "@/features/customers/format";
 import { indiaToday } from "@/features/crm/CrmShared";
 import { closeCallSheet, startCountdown, type CallSheetTarget } from "./callSession";
+import { WhatsAppMessage } from "./WhatsAppButtons";
 
 const CallForm = lazy(() => import("./CallForm").then((module) => ({ default: module.CallForm })));
 
@@ -128,6 +129,8 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
             <span>{formatDateTime(call.started_at ?? call.dialed_at)}</span>
             <span>· {call.device_outcome}</span>
             {call.recording_status === "uploaded" || call.recording_status === "pending" ? <Pill icon={<Mic />} tone="muted">{call.recording_status === "uploaded" ? "Recorded" : "Recording uploading"}</Pill> : null}
+            {call.channel === "whatsapp" ? <Pill tone="muted">WhatsApp</Pill> : null}
+            {call.offer ? <Pill tone="gold">{call.offer.name}</Pill> : null}
             {call.list ? <Pill tone="gold">{call.list.name}</Pill> : null}
             {call.saved_at ? <Pill tone="success">Saved</Pill> : null}
           </div>
@@ -179,6 +182,8 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
                 ) : <Button onClick={() => setFormOpen(true)} type="button" variant="secondary"><ClipboardList aria-hidden className="h-4 w-4" />Fill {call.list?.form_name ?? "the form"}</Button>}
             </div>
           ) : null}
+
+          {connected ? <WhatsAppMessage callId={call.id} clientCode={target.clientCode} clientName={target.clientName ?? call.client.name ?? null} offer={call.offer?.name ?? null} /> : null}
 
           {call.duration_seconds ? <p className="text-xs text-task-text-muted">Talk time {callDurationLabel(call.duration_seconds)}</p> : null}
           {error ? <ErrorPanel message={error} /> : null}

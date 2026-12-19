@@ -48,6 +48,11 @@ verify_jwt = false
 [functions.customer-std-ai-worker]
 verify_jwt = false
 
+# Call recording reading (migration 0590): cron-only. A dedicated
+# CALL_INSIGHTS_CRON_SECRET is verified before any database or transcription call.
+[functions.call-insights]
+verify_jwt = false
+
 [functions.google-calendar]
 # The Google consent screen returns to /callback without a JWT; every other
 # action checks the caller's token in the function.

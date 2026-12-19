@@ -73,3 +73,34 @@ describe("the Calls page", () => {
     expect(CRM_MENU_PAGES.find((page) => page.id === "calls")?.permission).toBe("crm.make_calls");
   });
 });
+
+describe("calling list files (migration 0590)", () => {
+  it("reads the usual column names in any order, quoted cells and a BOM", async () => {
+    const { parseCallUploadCsv } = await import("./calling");
+    const file = parseCallUploadCsv("\uFEFFAssigned To,Mobile Number,Offer,Client Name\r\nAsha,98200 58901,Diwali offer,\"Kadam, Sanket\"\nBina,9820058902,,Ravi\n,,,\n");
+    expect(file.problem).toBeNull();
+    expect(file.columns).toEqual({ name: "Client Name", phone: "Mobile Number", offer: "Offer", user: "Assigned To" });
+    expect(file.rows).toEqual([
+      { name: "Kadam, Sanket", phone: "98200 58901", offer: "Diwali offer", user: "Asha" },
+      { name: "Ravi", phone: "9820058902", offer: "", user: "Bina" },
+    ]);
+  });
+  it("reads semicolons and tabs, and needs a number column", async () => {
+    const { parseCallUploadCsv } = await import("./calling");
+    expect(parseCallUploadCsv("name;phone\nRavi;9820058901").rows[0]).toEqual({ name: "Ravi", phone: "9820058901", offer: "", user: "" });
+    expect(parseCallUploadCsv("name\tnumber\tcaller\nRavi\t9820058901\tAsha").rows[0]?.user).toBe("Asha");
+    expect(parseCallUploadCsv("name,offer\nRavi,Diwali").problem).toMatch(/mobile number/);
+    expect(parseCallUploadCsv("phone").problem).toMatch(/heading line/);
+  });
+  it("continues the turns across parts, and writes a WhatsApp address and a thank-you", async () => {
+    const { rotateSpread, whatsAppLink, thankYouMessage } = await import("./calling");
+    expect(rotateSpread(["a", "b", "c"], 4)).toEqual(["b", "c", "a"]);
+    expect(whatsAppLink("+91 98200 58901", "Thank you")).toBe("https://wa.me/919820058901?text=Thank%20you");
+    expect(thankYouMessage("Sanket Kadam", "Diwali offer")).toBe("Thank you for your time, Sanket. As we discussed, the Diwali offer is on now. We look forward to welcoming you at MK Jewels.");
+  });
+  it("writes the calling report without customer details", async () => {
+    const { callPerformanceCsv } = await import("./calling");
+    expect(callPerformanceCsv({ can_review: true, people: [], offers: [], rows: [{ staff_id: "1", name: "Asha", offer: "Diwali, 2026", given: 10, pending: 4, calls: 8, list_calls: 6, connected: 5, positive: 2, visited: 1, bought: 0 }] }).split("\n")[1])
+      .toBe("Asha,\"Diwali, 2026\",10,4,8,6,5,2,1,0");
+  });
+});

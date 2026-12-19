@@ -54,7 +54,8 @@ select set_config('customer.current_franchise', '', true);
 select is((select default_roles::text from permission_catalog where key = 'crm.make_calls'), '{super_admin,admin,manager,crm}', 'Make calls: CRM staff and managers by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.calling_lists'), '{super_admin,admin,manager}', 'Calling lists: managers by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.review_calls'), '{super_admin,admin,manager}', 'Review calls: managers by default');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 34, 'each calling function has a CRM V1 and a CRM V2 entry');
+-- 17 functions in 0588, 22 since 0590.
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 44, 'each calling function has a CRM V1 and a CRM V2 entry');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'
             and (prosrc !~ 'customer\.mask_out\(' or not has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE'))), 0,
           '... every entry masks numbers and is for signed-in people only');
