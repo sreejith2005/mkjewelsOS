@@ -241,6 +241,20 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     } finally { setBusyId(null); }
   };
 
+  // "/task-templates?tab=templates&edit=<id>" (from a task's Edit dialog) opens that repeating task's editor once.
+  const editRequested = useRef(false);
+  useEffect(() => {
+    if (editRequested.current || !canManageTemplates) return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("edit");
+    if (!id) return;
+    editRequested.current = true;
+    params.delete("edit");
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    void openEdit({ id } as TaskTemplateDirectoryRow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the page can edit templates
+  }, [canManageTemplates]);
+
   const openNew = async () => {
     setBusyId("new");
     try { setReferences(await loadTaskAuthoringReferenceData()); setEditing(null); }

@@ -76,6 +76,12 @@ Done on the branch (synthetic local renders, both presentations, phone 390 px):
   fetches (diagnostics, checklists, calendar, purge counts load only when opened). Tests:
   `settingsSections.test.tsx`; `getPageForPath` maps `/settings/<section>`.
 
+Batch 2 (19 Dec, owner feedback): Appearance moved inside Settings > "Company interface & appearance";
+any accent colour (picker or code, saved colours, automatic contrast repair, `theme/customAccent.ts`,
+`[data-focus-accent="custom"]` in index.css, tests in `focusAppearance.test.ts`); task Edit dialog links to
+the repeating task's editor (`/task-templates?tab=templates&edit=<id>`); Tasks on a computer is one list;
+filter bars use "Filters" + applied chips in both looks.
+
 Next, in order (none started):
 1. Phone Home: Your work as one list with Checklist/My Tasks/FMS tabs (replace HomeWorkCards snap
    carousel), compact quick-delegation rows with employee detail, agenda rows.
@@ -87,7 +93,7 @@ Next, in order (none started):
    import/export, server-synced preferences) replacing the six fixed accents.
 5. Desktop: Reports (table first, filter toolbar + drawer), CRM dashboard (metrics strip, table above fold),
    Dropdown Master overview, Store Intelligence workspace, then FMS/Forms/CRM profile/Marketing/Users.
-6. Query Studio (catalogue, QuerySpec, parser, permissions, migration + pgTAP, NL via Edge Function).
+6. Query Studio under Insights > Reports (owner: "below Reports in the menu"): catalogue, QuerySpec, parser, permissions, migration + pgTAP, NL via Edge Function. Not started; nothing in the menu until it works.
 
 ## Coverage
 
