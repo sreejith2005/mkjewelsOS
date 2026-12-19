@@ -51,7 +51,8 @@ insert into customer.crm_form_bindings (tenant_id, purpose, form_family_id, fiel
 create or replace function customer.copy_walkin_to_v1(p_queue uuid, p_actor uuid default null) returns jsonb language sql as $$ select null::jsonb $$;
 
 -- 1. The entries -----------------------------------------------------------------------------------------------
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 41, 'CRM V1 has an entry for each of the 41 CRM V2 functions its pages use (four since 0567)');
+-- 42 before 0588 (a later CRM V2 function also got its CRM V1 entry); 0588 adds the 17 calling functions.
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 59, 'CRM V1 has an entry for each of the 59 CRM V2 functions its pages use (four since 0567, 17 calling since 0588)');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'
             and (prosrc !~ 'set_config\(''customer.book'', ''main'', true\)' or prosrc !~ 'set_config\(''customer.crm'', ''v1'', true\)' or prosrc ~ '''v2''')), 0, '... each runs in the main store only');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'

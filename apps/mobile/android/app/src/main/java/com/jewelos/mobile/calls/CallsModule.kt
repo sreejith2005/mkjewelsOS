@@ -1,0 +1,174 @@
+package com.jewelos.mobile.calls
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.uimanager.ViewManager
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * JewelOS Calling's native side (migration 0588, docs/CALLING.md). Commands come only from the page on the web origin,
+ * through the shell's own bridge nonce, already parsed by webShellBridge.ts:
+ *   calls.dial     dial a number over the phone's own SIM for a JewelOS call
+ *   calls.pending  the calls that ended, with the call log's answer and the recording found
+ *   calls.upload   send one call's recording to a one-time storage address
+ *   calls.ack      forget calls the server has taken
+ *   calls.settings follow incoming calls too (caller ID and logging calls from clients)
+ *   calls.status   what Android allows and how many calls wait
+ */
+class CallsModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+  override fun getName() = "JewelOSCalls"
+
+  init { emitter = { value -> if (context.hasActiveReactInstance()) context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("JewelOSCalls", value.toString()) } }
+
+  @ReactMethod fun bridgeToken(promise: Promise) {
+    // Per-shell capability, never persisted or used as a server credential.
+    val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+    promise.resolve(bytes.joinToString("") { "%02x".format(it.toInt() and 255) })
+  }
+
+  @ReactMethod fun command(raw: String, promise: Promise) {
+    try {
+      val command = JSONObject(raw)
+      val reply = when (command.getString("kind")) {
+        "calls.dial" -> dial(command)
+        "calls.pending" -> pending()
+        "calls.upload" -> upload(command)
+        "calls.ack" -> ack(command)
+        "calls.settings" -> { CallStore.setIncomingEnabled(context, command.getBoolean("incoming")); status() }
+        "calls.status" -> status()
+        else -> throw IllegalArgumentException("command_rejected")
+      }
+      promise.resolve(reply.toString())
+    } catch (error: Exception) {
+      val code = error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording") } ?: "command_rejected"
+      promise.reject(code, code)
+    }
+  }
+
+  @ReactMethod fun addListener(name: String) {}
+  @ReactMethod fun removeListeners(count: Int) {}
+
+  private fun dial(command: JSONObject): JSONObject {
+    val number = command.getString("number")
+    require(Regex("^\\+[1-9][0-9]{7,14}$").matches(number)) { "command_rejected" }
+    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    // Without the dialler permission the dial pad opens with the number and the person presses Call.
+    val direct = CallDevice.granted(context, Manifest.permission.CALL_PHONE)
+    val intent = Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))
+    CallStore.startOutgoing(context, command.getString("callId"), command.getString("store"), number, System.currentTimeMillis())
+    try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("no_dialer") }
+    return JSONObject().put("placed", if (direct) "call" else "dial_pad").put("tracking", CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))
+  }
+
+  /** Ended calls, completed from the call log and the recorder's folder. A call Android has not finished writing waits. */
+  private fun pending(): JSONObject {
+    val now = System.currentTimeMillis()
+    val all = CallStore.entries(context)
+    val ready = JSONArray()
+    var waiting = 0
+    for (i in 0 until all.length()) {
+      val entry = all.getJSONObject(i)
+      if (!entry.optBoolean("finalized")) {
+        if (!finalize(entry, now)) { waiting++; continue }
+        CallStore.update(context, entry.getString("entryId")) { stored ->
+          for (key in entry.keys()) stored.put(key, entry.get(key))
+        }
+      }
+      ready.put(forPage(entry))
+    }
+    return JSONObject().put("entries", ready).put("waiting", waiting)
+  }
+
+  private fun finalize(entry: JSONObject, now: Long): Boolean {
+    val inbound = entry.optString("direction") == "inbound"
+    val number = entry.optString("number")
+    val started = entry.optLong("startedAt")
+    val ended = entry.optLong("endedAt")
+    val age = now - ended
+    val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
+    val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
+    if (row == null && age < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
+    val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
+    entry.put("callStartedAt", row?.startedAt ?: started)
+    entry.put("durationSeconds", row?.durationSeconds ?: if (inbound && offhook != null) ((ended - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
+    entry.put("answered", answered ?: JSONObject.NULL)
+    if (answered == true) {
+      val recording = CallDevice.findRecording(context, number, row?.startedAt ?: started, ended)
+      // The recorder may still be saving the file.
+      if (recording == null && age < 45_000 && CallDevice.granted(context, CallDevice.audioPermission())) return false
+      if (recording != null) {
+        entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
+      }
+    }
+    entry.put("finalized", true)
+    return true
+  }
+
+  /** What the page gets: no file address, only the recording's type and size. */
+  private fun forPage(entry: JSONObject): JSONObject {
+    val out = JSONObject()
+      .put("entry_id", entry.getString("entryId"))
+      .put("call_id", entry.optString("callId").ifEmpty { null } ?: JSONObject.NULL)
+      .put("store", entry.optString("store").ifEmpty { null } ?: JSONObject.NULL)
+      .put("direction", entry.optString("direction"))
+      .put("phone", entry.optString("number"))
+      // Milliseconds since 1970; the page turns them into times.
+      .put("started_ms", entry.optLong("callStartedAt", entry.optLong("startedAt")))
+      .put("ended_ms", entry.optLong("endedAt"))
+      .put("duration_seconds", entry.optInt("durationSeconds"))
+      .put("answered", if (entry.isNull("answered")) JSONObject.NULL else entry.optBoolean("answered"))
+      .put("uploaded", entry.optBoolean("uploaded"))
+    entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
+    return out
+  }
+
+  private fun upload(command: JSONObject): JSONObject {
+    val entryId = command.getString("entryId")
+    val recording = CallStore.find(context, entryId)?.optJSONObject("recording") ?: throw IllegalStateException("no_recording")
+    val uri = Uri.parse(recording.getString("uri"))
+    val url = command.getString("url")
+    val mime = command.getString("mime")
+    // Off the bridge thread; the page hears the result as calls.uploaded.
+    Thread {
+      val ok = CallDevice.upload(context, uri, url, mime)
+      if (ok) CallStore.update(context, entryId) { it.put("uploaded", true) }
+      emit(JSONObject().put("kind", "calls.uploaded").put("entryId", entryId).put("ok", ok))
+    }.start()
+    return JSONObject().put("started", true)
+  }
+
+  private fun ack(command: JSONObject): JSONObject {
+    val ids = command.getJSONArray("entryIds")
+    CallStore.ack(context, (0 until ids.length()).map { ids.getString(it) }.toSet())
+    return status()
+  }
+
+  private fun status(): JSONObject = JSONObject()
+    .put("incoming", CallStore.incomingEnabled(context))
+    .put("pending", CallStore.entries(context).length())
+    .put("permissions", JSONObject()
+      .put("call", CallDevice.granted(context, Manifest.permission.CALL_PHONE))
+      .put("phone_state", CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))
+      .put("call_log", CallDevice.granted(context, Manifest.permission.READ_CALL_LOG))
+      .put("recordings", CallDevice.granted(context, CallDevice.audioPermission())))
+
+  companion object {
+    @Volatile private var emitter: ((JSONObject) -> Unit)? = null
+    fun emit(value: JSONObject) { emitter?.invoke(value) }
+  }
+}
+
+class CallsPackage : ReactPackage {
+  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(CallsModule(context))
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
+}

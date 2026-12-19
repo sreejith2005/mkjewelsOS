@@ -1,0 +1,89 @@
+/**
+ * The page side of JewelOS Calling's bridge to the Android app (apps/mobile webShellBridge.ts, migration 0588). The
+ * app injects a per-shell nonce; every command carries it and waits for the app's reply with the same request id.
+ * Outside the app (a browser, a computer, an older app) nothing here is available and the screens fall back to the
+ * phone's dialler or to logging a call by hand.
+ */
+import { isJewelOSWebShell } from "@/features/recording/nativeCapture";
+
+type ShellWindow = Window & { ReactNativeWebView?: { postMessage: (message: string) => void }; __jewelosCallsBridgeNonce?: unknown; __jewelosCallsVersion?: unknown };
+
+/** One ended call as the phone hands it over. */
+export type NativeCallEntry = Readonly<{
+  entry_id: string; call_id: string | null; store: "v1" | "v2" | null; direction: "outbound" | "inbound"; phone: string;
+  started_ms: number; ended_ms: number; duration_seconds: number; answered: boolean | null; uploaded: boolean;
+  recording?: Readonly<{ mime: string; bytes: number }>;
+}>;
+
+export type NativeCallsStatus = Readonly<{
+  incoming: boolean; pending: number;
+  permissions: Readonly<{ call: boolean; phone_state: boolean; call_log: boolean; recordings: boolean }>;
+}>;
+
+export type NativeCallsEvent =
+  | Readonly<{ kind: "calls.changed" }>
+  | Readonly<{ kind: "calls.ringing"; number: string }>
+  | Readonly<{ kind: "calls.uploaded"; entryId: string; ok: boolean }>;
+
+export function nativeCallsAvailable(): boolean {
+  const shell = window as ShellWindow;
+  return isJewelOSWebShell() && shell.__jewelosCallsVersion === 1 && typeof shell.__jewelosCallsBridgeNonce === "string"
+    && /^[0-9a-f]{64}$/.test(shell.__jewelosCallsBridgeNonce) && typeof shell.ReactNativeWebView?.postMessage === "function";
+}
+
+const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: number }>();
+const listeners = new Set<(event: NativeCallsEvent) => void>();
+let attached = false;
+
+const ERROR_TEXT: Readonly<Record<string, string>> = {
+  permission_denied: "Allow JewelOS to use the phone, the call log and audio files in Android settings, then try again.",
+  activity_required: "Open JewelOS on the phone and try again.",
+  no_dialer: "This phone has no dialler app.",
+  calls_unavailable: "Update the JewelOS app to call from it.",
+  unsupported_device: "Calling from JewelOS works on Android phones.",
+  no_recording: "This call has no recording on the phone.",
+};
+
+function onEvent(event: Event) {
+  if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;
+  const value = event.detail as Record<string, unknown>;
+  if (value.kind === "calls.reply" && typeof value.requestId === "string") {
+    const pending = waiting.get(value.requestId);
+    if (!pending) return;
+    waiting.delete(value.requestId);
+    window.clearTimeout(pending.timer);
+    if (value.ok === true) pending.resolve(value.data ?? {});
+    else pending.reject(new Error(ERROR_TEXT[String(value.error)] ?? "The phone could not do that. Try again."));
+    return;
+  }
+  let parsed: NativeCallsEvent | null = null;
+  if (value.kind === "calls.changed") parsed = { kind: "calls.changed" };
+  else if (value.kind === "calls.ringing" && typeof value.number === "string" && /^\+?[0-9 ()-]{6,25}$/.test(value.number)) parsed = { kind: "calls.ringing", number: value.number };
+  else if (value.kind === "calls.uploaded" && typeof value.entryId === "string" && typeof value.ok === "boolean") parsed = { kind: "calls.uploaded", entryId: value.entryId, ok: value.ok };
+  if (parsed) for (const listener of listeners) listener(parsed);
+}
+
+function attach() {
+  if (attached) return;
+  attached = true;
+  window.addEventListener("jewelos-calls", onEvent);
+}
+
+/** Sends one command and waits for the app's answer (20 seconds; a dial waits for the person in the dialler). */
+export function sendNativeCalls<T>(kind: "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings", body: Readonly<Record<string, unknown>> = {}): Promise<T> {
+  const shell = window as ShellWindow;
+  if (!nativeCallsAvailable() || !shell.ReactNativeWebView) return Promise.reject(new Error(ERROR_TEXT.calls_unavailable));
+  attach();
+  const requestId = crypto.randomUUID();
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => { waiting.delete(requestId); reject(new Error("The phone did not answer. Try again.")); }, 20_000);
+    waiting.set(requestId, { resolve: resolve as (value: unknown) => void, reject, timer });
+    shell.ReactNativeWebView!.postMessage(JSON.stringify({ ns: "jewelos-shell/1", bridgeNonce: shell.__jewelosCallsBridgeNonce, kind, requestId, ...body }));
+  });
+}
+
+export function onNativeCalls(listener: (event: NativeCallsEvent) => void): () => void {
+  attach();
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}

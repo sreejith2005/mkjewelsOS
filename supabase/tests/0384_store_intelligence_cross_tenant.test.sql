@@ -34,8 +34,9 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname in ('public','crm_sync') and p.proname ~ '^(recorder|recording)' and has_function_privilege('anon',p.oid,'execute')),
   0,'anon executes no recording function');
-select is((select count(*)::int from storage.buckets where id ~* '(record|audio|transcript)' or name ~* '(record|audio|transcript)'),0,
-  'recording audio never lands in Supabase Storage (private S3 only)');
+-- Store Intelligence audio stays in private S3. Phone call recordings (0588) are a separate, private bucket.
+select is((select count(*)::int from storage.buckets where (id ~* '(record|audio|transcript)' or name ~* '(record|audio|transcript)') and id <> 'call-recordings'),0,
+  'Store Intelligence audio never lands in Supabase Storage (private S3 only)');
 
 -- ---------------------------------------------------------------------------------------------
 -- Fixture: identical tenants A and B.

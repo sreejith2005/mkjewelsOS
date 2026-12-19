@@ -32,6 +32,7 @@ import {
   CalendarDays,
   IndianRupee,
   TerminalSquare,
+  PhoneCall,
 } from "lucide-react";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
@@ -81,6 +82,7 @@ const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 // Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
+const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -172,7 +174,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 
 /** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
-  walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
+  walkin: Users, dashboard: Gauge, calls: PhoneCall, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
 };
 const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
   overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
@@ -412,6 +414,8 @@ function AppShell() {
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
+  // JewelOS Calling (migration 0587): calls made from the phone are saved from any page.
+  const callingAllowed = crmLookupAllowed && hasPermission(effectiveAccess, "crm.view") && hasPermission(effectiveAccess, "crm.make_calls");
   const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
@@ -511,6 +515,7 @@ function AppShell() {
     <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0) + (canUseGlobalVoice ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
+    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
   );
 }

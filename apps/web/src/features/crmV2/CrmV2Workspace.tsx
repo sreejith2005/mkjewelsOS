@@ -18,6 +18,7 @@ const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/
 const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
 const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
 const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
+const CallsPage = lazyPage("crm-calls", () => import("@/features/calling/CallsPage").then((module) => ({ default: module.CallsPage })));
 
 /**
  * One CRM: its dashboard, walk-ins, lists and clients (owner 2026-12-10 and 2026-12-14 for CRM V2). Since
@@ -52,6 +53,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
       case "not_bought": return <CrmNotBoughtView navigate={navigate} statusLabel={visitResultLabel} />;
       case "referrals": return <CrmReferralsView navigate={navigate} />;
       case "gifts": return <CrmGiftsView navigate={navigate} />;
+      case "calls": return <CallsPage navigate={navigate} search={search} store={store} />;
       default: return <CrmV2Walkin canRegister={canRegister} navigate={navigate} onNew={onNew} store={store} tab={route.view === "availability" ? "availability" : route.view === "form_setup" ? "setup" : "walkins"} />;
     }
   };

@@ -72,6 +72,8 @@ export const CRM_PURCHASE_SHIFTED_PATH = `${CRM_HOME_PATH}/purchase-shifted`;
 export const CRM_NOT_BOUGHT_PATH = `${CRM_HOME_PATH}/not-bought`;
 export const CRM_ADD_REFERRALS_PATH = `${CRM_HOME_PATH}/referrals`;
 export const CRM_GIFTS_PATH = `${CRM_HOME_PATH}/offer-gifts`;
+/** Calls (migration 0588): the caller's queue, calling lists and the call dashboard. */
+export const CRM_CALLS_PATH = `${CRM_HOME_PATH}/calls`;
 
 /**
  * CRM V2 (owner, 2026-12-10): new screens over the same customer master,
@@ -92,6 +94,7 @@ export const CRM_V2_PURCHASE_SHIFTED_PATH = `${CRM_V2_PATH}/purchase-shifted`;
 export const CRM_V2_NOT_BOUGHT_PATH = `${CRM_V2_PATH}/not-bought`;
 export const CRM_V2_REFERRALS_PATH = `${CRM_V2_PATH}/referrals`;
 export const CRM_V2_GIFTS_PATH = `${CRM_V2_PATH}/offer-gifts`;
+export const CRM_V2_CALLS_PATH = `${CRM_V2_PATH}/calls`;
 
 /** Purchase shifted inside CRM V2, for one destination store. */
 export function crmV2PurchaseShiftedPath(branchId?: string | null): string {
@@ -105,18 +108,18 @@ export function crmV2PurchaseShiftedPath(branchId?: string | null): string {
  */
 export type CrmStore = "v1" | "v2";
 
-export type CrmStorePaths = Readonly<Record<"dashboard" | "walkin" | "visit" | "availability" | "formSetup" | "purchaseShifted" | "notBought" | "referrals" | "gifts" | "database" | "client", string>>;
+export type CrmStorePaths = Readonly<Record<"dashboard" | "walkin" | "visit" | "availability" | "formSetup" | "purchaseShifted" | "notBought" | "referrals" | "gifts" | "calls" | "database" | "client", string>>;
 
 export const CRM_STORE_PATHS: Readonly<Record<CrmStore, CrmStorePaths>> = {
   v1: {
     dashboard: CRM_HOME_PATH, walkin: `${CRM_HOME_PATH}/walkins`, visit: `${CRM_HOME_PATH}/walkins`, availability: `${CRM_HOME_PATH}/availability`, formSetup: `${CRM_HOME_PATH}/form-setup`,
     purchaseShifted: CRM_PURCHASE_SHIFTED_PATH, notBought: CRM_NOT_BOUGHT_PATH, referrals: CRM_ADD_REFERRALS_PATH, gifts: CRM_GIFTS_PATH,
-    database: CUSTOMER_MASTER_PATH, client: `${CRM_HOME_PATH}/clients`,
+    calls: CRM_CALLS_PATH, database: CUSTOMER_MASTER_PATH, client: `${CRM_HOME_PATH}/clients`,
   },
   v2: {
     dashboard: CRM_V2_DASHBOARD_PATH, walkin: CRM_V2_PATH, visit: `${CRM_V2_PATH}/walk-in`, availability: CRM_V2_AVAILABILITY_PATH, formSetup: CRM_V2_FORM_SETUP_PATH,
     purchaseShifted: CRM_V2_PURCHASE_SHIFTED_PATH, notBought: CRM_V2_NOT_BOUGHT_PATH, referrals: CRM_V2_REFERRALS_PATH, gifts: CRM_V2_GIFTS_PATH,
-    database: CRM_V2_CLIENTS_PATH, client: CRM_V2_CLIENTS_PATH,
+    calls: CRM_V2_CALLS_PATH, database: CRM_V2_CLIENTS_PATH, client: CRM_V2_CLIENTS_PATH,
   },
 };
 
@@ -204,7 +207,7 @@ export function crmInteractionPath(interactionCode: string, clientCode: string |
 }
 
 export type CrmView =
-  | Readonly<{ view: "home" | "dashboard" | "availability" | "form_setup" | "not_bought" | "referrals" | "gifts" }>
+  | Readonly<{ view: "home" | "dashboard" | "availability" | "form_setup" | "not_bought" | "referrals" | "gifts" | "calls" }>
   | Readonly<{ view: "purchase_shifted"; branchId: string | null }>
   | Readonly<{ view: "visit"; queueId: string }>
   | Readonly<{ view: "client"; clientCode: string }>;
@@ -256,6 +259,7 @@ function sharedView(page: string | undefined, id: string | undefined, decoded: s
     case "not-bought": return { view: "not_bought" };
     case "referrals": return { view: "referrals" };
     case "offer-gifts": return { view: "gifts" };
+    case "calls": return { view: "calls" };
     default: return null;
   }
 }

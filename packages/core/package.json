@@ -22,6 +22,10 @@
       "types": "./src/processCoordinators.ts",
       "import": "./src/processCoordinators.ts"
     },
+    "./calling/rpc": {
+      "types": "./src/calling/rpc.ts",
+      "import": "./src/calling/rpc.ts"
+    },
     "./crmWorkspace": {
       "types": "./src/customerMaster/crmWorkspace.ts",
       "import": "./src/customerMaster/crmWorkspace.ts"

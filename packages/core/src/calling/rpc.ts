@@ -1,0 +1,25 @@
+import type { Json } from "../database.types";
+
+/**
+ * The calling functions the app calls (migration 0588), kept apart from the generated types like the customer ones.
+ * Each has a CRM V1 twin (crm_v1_call_<name>, same arguments and result) that crmRpc chooses.
+ */
+export type CallingFunctions = {
+  crm_v2_call_start: { Args: { p_client_code: string; p_phone?: string | null; p_list_item_id?: string | null }; Returns: Json };
+  crm_v2_call_report: { Args: { p_entries: Json }; Returns: Json };
+  crm_v2_call_recording_done: { Args: { p_call_id: string; p_ok: boolean }; Returns: Json };
+  crm_v2_call_save: { Args: { p_call_id: string; p_sheet: Json }; Returns: Json };
+  crm_v2_call_get: { Args: { p_call_id: string }; Returns: Json };
+  crm_v2_call_of_interaction: { Args: { p_interaction_id: string }; Returns: Json };
+  crm_v2_call_lookup: { Args: { p_phone: string }; Returns: Json };
+  crm_v2_call_queue: { Args: { p_list_id?: string | null }; Returns: Json };
+  crm_v2_call_skip: { Args: { p_item_id: string; p_reason?: string | null }; Returns: Json };
+  crm_v2_call_lists: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_call_list_save: { Args: { p_list: Json }; Returns: Json };
+  crm_v2_call_list_add: { Args: { p_list_id: string; p_entries: string[]; p_assignees?: string[] | null }; Returns: Json };
+  crm_v2_call_list_items: { Args: { p_list_id: string; p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_call_list_assign: { Args: { p_list_id: string; p_item_ids: string[]; p_assignee?: string | null; p_remove?: boolean }; Returns: Json };
+  crm_v2_call_dashboard: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_call_log: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_call_options: { Args: Record<PropertyKey, never>; Returns: Json };
+};

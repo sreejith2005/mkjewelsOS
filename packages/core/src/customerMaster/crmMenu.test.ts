@@ -3,8 +3,8 @@ import { CRM_MENU_PAGES, crmMenuPageOfPath } from "./crmMenu";
 import { CRM_STORE_PATHS } from "./paths";
 
 describe("a CRM's pages in the main menu (owner 2026-12-17)", () => {
-  it("lists Walk-in first and Offer Gift Data last, in the owner's order", () => {
-    expect(CRM_MENU_PAGES.map((page) => page.label)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database", "Offer Gift Data"]);
+  it("lists Walk-in first and Offer Gift Data last, in the owner's order (Calls after the Dashboard since 0588)", () => {
+    expect(CRM_MENU_PAGES.map((page) => page.label)).toEqual(["Walk-in", "Dashboard", "Calls", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database", "Offer Gift Data"]);
   });
   it("marks the page an address belongs to, in either CRM", () => {
     for (const store of ["v1", "v2"] as const) {
