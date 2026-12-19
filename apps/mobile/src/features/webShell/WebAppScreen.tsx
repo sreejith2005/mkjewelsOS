@@ -13,12 +13,14 @@ import { errorText, log } from "@/lib/log";
 import { NetworkBanner } from "@/lib/NetworkBanner";
 import { useAppTheme, useTheme } from "@/theme/ThemeProvider";
 import { ErrorState, LoadingState } from "@/ui/states";
+import { callsBridgeToken, sendCallsCommand, subscribeCalls } from "./nativeCalls";
 import { recorderBridgeToken, sendRecorderCommand, subscribeRecorder } from "./nativeRecorder";
 import { saveWebDownload } from "./saveDownload";
 import { protectScreenFor } from "./screenProtection";
 import {
   WEB_SHELL_USER_AGENT_TOKEN,
   incomingWebPath,
+  isCallsBridgeAuthorized,
   isFromWebOrigin,
   isRecorderBridgeAuthorized,
   parseWebShellMessage,
@@ -45,6 +47,12 @@ function WebApp({ origin }: { origin: string }) {
     webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent("jewelos-recorder", {detail: ${raw}})); true;`);
   }, [origin]);
   useEffect(() => subscribeRecorder(emitRecorder), [emitRecorder]);
+  const emitCalls = useCallback((raw: string) => {
+    if (!isFromWebOrigin(currentPage.current, origin)) return;
+    // Native emits replies, call entries the page asked for and fixed event kinds; never credentials.
+    webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent("jewelos-calls", {detail: ${raw}})); true;`);
+  }, [origin]);
+  useEffect(() => subscribeCalls(emitCalls), [emitCalls]);
   const canGoBack = useRef(false);
   const [startUrl, setStartUrl] = useState(`${origin}/`);
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -56,8 +64,10 @@ function WebApp({ origin }: { origin: string }) {
   // reports safe-area insets). Until the page says, the app pads, so nothing starts under a bar.
   const [pageInsets, setPageInsets] = useState<{ top: boolean; bottom: boolean }>({ top: false, bottom: false });
   const [recorderNonce, setRecorderNonce] = useState<string | null | undefined>(undefined);
+  const [callsNonce, setCallsNonce] = useState<string | null | undefined>(undefined);
   useEffect(() => { let active = true; void recorderBridgeToken().then(token => { if (active) setRecorderNonce(token); }); return () => { active = false; }; }, []);
-  const injectedScript = useMemo(() => webShellInjectedScript(recorderNonce ?? undefined), [recorderNonce]);
+  useEffect(() => { let active = true; void callsBridgeToken().then(token => { if (active) setCallsNonce(token); }); return () => { active = false; }; }, []);
+  const injectedScript = useMemo(() => webShellInjectedScript(recorderNonce ?? undefined, callsNonce ?? undefined), [recorderNonce, callsNonce]);
 
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
@@ -138,6 +148,18 @@ function WebApp({ origin }: { origin: string }) {
           emitRecorder(JSON.stringify({kind:"recorder.error",requestId:message.requestId,state:"needs_attention",error:code}));
         });
         return;
+      case "calls.dial":
+      case "calls.pending":
+      case "calls.status":
+      case "calls.upload":
+      case "calls.ack":
+      case "calls.settings":
+        if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) return;
+        void sendCallsCommand(message).then(emitCalls).catch((error: unknown) => {
+          const code = error instanceof Error && ["permission_denied", "unsupported_device", "calls_unavailable", "no_dialer", "upload_failed"].includes(error.message) ? error.message : "command_rejected";
+          emitCalls(JSON.stringify({ kind: "calls.reply", requestId: message.requestId, ok: false, error: code }));
+        });
+        return;
       case "theme":
         setTheme(message.theme);
         setTopColour(message.barColour);
@@ -156,7 +178,7 @@ function WebApp({ origin }: { origin: string }) {
         Alert.alert("Download failed", message.reason === "too-large" ? "This file is too large to save from the app. Download it from JewelOS on a computer." : "The file could not be read. Try again.");
         return;
     }
-  }, [origin, setTheme, emitRecorder, recorderNonce]);
+  }, [origin, setTheme, emitRecorder, recorderNonce, emitCalls, callsNonce]);
 
   const reload = useCallback(() => {
     setLoadState("loading");
@@ -184,7 +206,7 @@ function WebApp({ origin }: { origin: string }) {
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: top, paddingTop: pageInsets.top ? 0 : insets.top }]}>
       <StatusBar style={statusBarStyleFor(top)} />
-      {recorderNonce !== undefined ? <WebView
+      {recorderNonce !== undefined && callsNonce !== undefined ? <WebView
         allowFileAccess={false}
         allowFileAccessFromFileURLs={false}
         allowUniversalAccessFromFileURLs={false}

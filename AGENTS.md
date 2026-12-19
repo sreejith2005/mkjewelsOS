@@ -34,6 +34,7 @@ maintained documents:
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
+| `docs/CALLING.md` | JewelOS Calling: SIM calls from the Android app, call log and recordings, after-call sheet, calling lists, dashboard, phone setup, deploy and owner checklist |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |
 

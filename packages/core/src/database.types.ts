@@ -1,3 +1,4 @@
+import type { CallingFunctions } from "./calling/rpc";
 import type { CustomerMasterFunctions } from "./customerMaster/rpc";
 import type { MarketingFunctions } from "./marketing/rpc";
 import type { AttendanceFunctions } from "./attendance/rpc";
@@ -10844,7 +10845,7 @@ export type Database = {
         ]
       }
     }
-    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & {
+    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & CallingFunctions & {
       append_fms_upload_rows: {
         Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
         Returns: number

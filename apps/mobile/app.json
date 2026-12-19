@@ -40,7 +40,6 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
-        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "allowBackup": false
@@ -57,7 +56,8 @@
         }
       ],
       "./plugins/withAndroidBuildBudget.js",
-      "./plugins/withRecorder.js"
+      "./plugins/withRecorder.js",
+      "./plugins/withCalls.js"
     ],
     "experiments": {
       "typedRoutes": false

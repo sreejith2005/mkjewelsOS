@@ -25,6 +25,7 @@ What the shell does, and nothing more (`src/features/webShell/`):
 | Offline / crash | An offline banner, a "No connection" screen with retry, and a reload if Android stops the page's renderer. |
 | Updates | The in-app update prompt (`src/features/appUpdate/`), unchanged. |
 | Links into the app | `jewelos://<path>` and links on the web origin open that page. |
+| Calling | `src/features/webShell/calls/` (migration 0588, `docs/CALLING.md`): dials a JewelOS call over the phone's own SIM, follows the call state (also with the app closed), reads the call log and the phone recorder's file, and uploads it to a one-time storage address. Its own bridge nonce; commands are parsed in `webShellBridge.ts`. |
 
 The web knows it is inside the app from the `JewelOSApp/1` user-agent token. It
 does not change its behaviour for it today.

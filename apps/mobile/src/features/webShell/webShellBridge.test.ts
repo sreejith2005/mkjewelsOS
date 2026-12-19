@@ -4,6 +4,7 @@ import {
   WEB_SHELL_MAX_DOWNLOAD_BYTES,
   WEB_SHELL_MESSAGE_NAMESPACE,
   incomingWebPath,
+  isCallsBridgeAuthorized,
   isFromWebOrigin,
   parseWebShellMessage,
   safeDownloadName,
@@ -161,5 +162,47 @@ describe("screen protection (CRM data protection, 2026-12-15)", () => {
     for (const url of [`${origin}/`, `${origin}/tasks`, `${origin}/crmx`, `${origin}/settings?crm=1`, "https://evil.example/crm", "not a url"]) {
       expect(screenProtectedPath(url, origin)).toBe(false);
     }
+  });
+});
+
+describe("calling bridge (migration 0588)", () => {
+  const CALL = "11111111-1111-4111-8111-111111111111";
+  const UPLOAD = "https://abc.supabase.co/storage/v1/object/upload/sign/call-recordings/t/main/11111111-1111-4111-8111-111111111111.m4a?token=xyz";
+  it("reads a dial for an international number and a CRM", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.dial", requestId: "r1", callId: CALL.toUpperCase(), number: "+919820058701", store: "v1" })))
+      .toEqual({ kind: "calls.dial", requestId: "r1", callId: CALL, number: "+919820058701", store: "v1" });
+  });
+  it("refuses a dial without a call, with a local or malformed number, or another store", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.dial", requestId: "r1", callId: "x", number: "+919820058701", store: "v1" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.dial", requestId: "r1", callId: CALL, number: "9820058701", store: "v1" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.dial", requestId: "r1", callId: CALL, number: "+91*21#", store: "v1" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.dial", requestId: "r1", callId: CALL, number: "+919820058701", store: "main" }))).toBeNull();
+  });
+  it("uploads only to a one-time call-recordings address, with an audio type", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD, mime: "audio/mp4" })))
+      .toEqual({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD, mime: "audio/mp4" });
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD.replace("call-recordings", "task-attachments"), mime: "audio/mp4" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD.replace("https:", "http:"), mime: "audio/mp4" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD.replace("?token=xyz", ""), mime: "audio/mp4" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "o-1", url: UPLOAD, mime: "application/pdf" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.upload", requestId: "r2", entryId: "../x", url: UPLOAD, mime: "audio/mp4" }))).toBeNull();
+  });
+  it("reads pending, status, settings and acknowledgements", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.pending", requestId: "r3" }))).toEqual({ kind: "calls.pending", requestId: "r3" });
+    expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r4", incoming: true }))).toEqual({ kind: "calls.settings", requestId: "r4", incoming: true });
+    expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r4", incoming: "yes" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: ["o-1", "i-2"] }))).toEqual({ kind: "calls.ack", requestId: "r5", entryIds: ["o-1", "i-2"] });
+    expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: [] }))).toBeNull();
+  });
+  it("needs the calling nonce, not the recorder's", () => {
+    const nonce = "c".repeat(64);
+    const raw = message({ kind: "calls.pending", requestId: "r6", bridgeNonce: nonce });
+    expect(isCallsBridgeAuthorized(raw, nonce)).toBe(true);
+    expect(isCallsBridgeAuthorized(raw, "d".repeat(64))).toBe(false);
+    expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
+  });
+  it("tells the page about the calling bridge only with a valid nonce", () => {
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 1");
+    expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

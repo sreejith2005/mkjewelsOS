@@ -15,6 +15,7 @@ import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from 
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientBriefCard } from "./ClientBriefCard";
+import { CallButton } from "@/features/calling/CallButton";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -94,6 +95,8 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
 function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void }) {
   const auth = useOptionalAuth();
   const canWalkin = !!auth?.access && hasPermission(auth.access, "crm.walkin");
+  // JewelOS Calling (0588): the call is saved on the Timeline; without the permission the phone's dialler opens as before.
+  const canLogCalls = !!auth?.access && hasPermission(auth.access, "crm.make_calls");
   const { client } = data;
   const phones = client.phones;
   const primary = client.phones[0]?.phone ?? null;
@@ -123,7 +126,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
         <Fact label="First seen">{client.first_seen_at ? formatDate(client.first_seen_at) : "—"}</Fact>
       </dl>
       <div className="order-2 grid grid-cols-2 gap-2 lg:order-3 lg:flex lg:flex-col [&>*]:min-h-11 [&>*]:px-2 lg:[&>*]:min-h-10">
-        {canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
+        {canLogCalls && !client.do_not_call && phones.length ? <CallButton clientCode={client.client_code} clientName={client.name} />
+          : canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
         {canWalkin ? (
           <Button onClick={() => navigate(crmStoreWalkinPath(crmStoreOfClient(client.client_code), primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
             <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in

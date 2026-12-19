@@ -10,6 +10,7 @@ import { Milestones, TimelineEntry } from "@/features/customers/CustomerTimeline
 import { CrmV2ActivityDetail } from "./CrmV2ActivityDetail";
 import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
 import { ClientPersonaCard, PersonaEventRow } from "./ClientPersonaCard";
+import { CallRecordingPlayer } from "@/features/calling/CallRecordingPlayer";
 
 export type TimelinePeriod = "all" | "today" | "yesterday" | "7" | "30" | "90" | "custom";
 
@@ -200,7 +201,7 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
                   <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 md:top-16 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
                     {group.items.map(({ entry, event }) => event ? <PersonaEventRow event={event} key={event.id} /> : (
-                      <TimelineEntry details={<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} />}
+                      <TimelineEntry details={<>{entry.source === "app_call" ? <CallRecordingPlayer clientCode={clientCode} interactionId={entry.interaction_id} /> : null}<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} /></>}
                         entry={entry} expanded={expanded.has(entry.interaction_id)} facts={timelineEntryFacts(entry)} key={entry.interaction_id}
                         onToggle={() => toggle(entry.interaction_id)} />
                     ))}

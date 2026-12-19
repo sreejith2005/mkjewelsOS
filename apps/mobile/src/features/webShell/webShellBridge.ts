@@ -62,6 +62,15 @@ export function screenProtectedPath(rawUrl: string, origin: string): boolean {
 
 /** RN WebView's legacy JavaScript bridge reports the top URL for iframe messages. */
 export function isRecorderBridgeAuthorized(raw: string, expectedNonce: string | null): boolean {
+  return isBridgeAuthorized(raw, expectedNonce);
+}
+
+/** The calling bridge has its own per-shell nonce, so a page script that can reach one native module cannot reach the other by guessing. */
+export function isCallsBridgeAuthorized(raw: string, expectedNonce: string | null): boolean {
+  return isBridgeAuthorized(raw, expectedNonce);
+}
+
+function isBridgeAuthorized(raw: string, expectedNonce: string | null): boolean {
   if (!expectedNonce || !/^[a-f0-9]{64}$/.test(expectedNonce)) return false;
   try {
     const value: unknown = JSON.parse(raw);
@@ -83,8 +92,25 @@ export type RecorderCommand =
   | Readonly<{ kind: "recorder.start"; requestId: string; session: RecorderScope; ticket: string; expires_at: string; upload_url: string; stream_url: string }>
   | Readonly<{ kind: "recorder.pause" | "recorder.resume" | "recorder.stop"; requestId: string; sessionId: string }>
   | Readonly<{ kind: "recorder.status"; requestId: string; sessionId?: string }>;
+/**
+ * JewelOS Calling (migration 0588): the page asks the app to dial over the phone's own SIM, to hand over the calls
+ * that ended (with the call log's answer and talk time and the phone's own recording), to upload one recording to a
+ * one-time storage address, and to forget calls the server has taken.
+ */
+export type CallsStore = "v1" | "v2";
+export type CallsCommand =
+  | Readonly<{ kind: "calls.dial"; requestId: string; callId: string; number: string; store: CallsStore }>
+  | Readonly<{ kind: "calls.pending" | "calls.status"; requestId: string }>
+  | Readonly<{ kind: "calls.upload"; requestId: string; entryId: string; url: string; mime: string }>
+  | Readonly<{ kind: "calls.ack"; requestId: string; entryIds: readonly string[] }>
+  | Readonly<{ kind: "calls.settings"; requestId: string; incoming: boolean }>;
+/** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
+export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
+/** The audio types the call-recordings bucket takes (migration 0588). */
+export const CALLS_RECORDING_MIME_TYPES: readonly string[] = ["audio/mpeg", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac", "audio/amr", "audio/3gpp", "audio/ogg", "audio/opus", "audio/wav", "audio/x-wav", "audio/webm"];
 export type WebShellMessage =
   | RecorderCommand
+  | CallsCommand
   | Readonly<{ kind: "theme" } & WebShellTheme>
   | Readonly<{ kind: "insets" } & WebShellInsets>
   | Readonly<{ kind: "download" } & WebShellDownload>
@@ -129,6 +155,13 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "recorder.stop":
     case "recorder.status":
       return parseRecorderCommand(message);
+    case "calls.dial":
+    case "calls.pending":
+    case "calls.status":
+    case "calls.upload":
+    case "calls.ack":
+    case "calls.settings":
+      return parseCallsCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
       return { kind: "theme", theme: message.theme, barColour: hexColour(message.color), bottomColour: hexColour(message.bottom) };
@@ -194,12 +227,13 @@ export function incomingWebPath(raw: string, origin: string): string | null {
  *     above and below the page (status bar, gesture bar) match it;
  *   - the safe-area insets the page sees, so the app pads only where the web does not.
  */
-export function webShellInjectedScript(nonce?: string): string {
+export function webShellInjectedScript(nonce?: string, callsNonce?: string): string {
   return `(function () {
   if (window.top !== window) return;
   if (window.__jewelosShell) return;
   window.__jewelosShell = true;
   ${nonce && /^[a-f0-9]{64}$/.test(nonce) ? `window.__jewelosRecorderBridgeNonce = ${JSON.stringify(nonce)}; window.__jewelosRecorderVersion = 1;` : ""}
+  ${callsNonce && /^[a-f0-9]{64}$/.test(callsNonce) ? `window.__jewelosCallsBridgeNonce = ${JSON.stringify(callsNonce)}; window.__jewelosCallsVersion = 1;` : ""}
   var NS = ${JSON.stringify(WEB_SHELL_MESSAGE_NAMESPACE)};
   var MAX = ${WEB_SHELL_MAX_DOWNLOAD_BYTES};
   function post(message) {
@@ -328,4 +362,46 @@ function parseRecorderCommand(message: Record<string, unknown>): RecorderCommand
  if (ids.next_sequence !== undefined && (typeof ids.next_sequence !== "number" || !Number.isInteger(ids.next_sequence) || ids.next_sequence < 0 || ids.next_sequence > 1000000)) return null;
  const session: RecorderScope = {...(typeof ids.next_sequence === "number" ? {next_sequence:ids.next_sequence} : {}),id:String(ids.id),tenant_id:String(ids.tenant_id),branch_id:String(ids.branch_id),employee_id:String(ids.employee_id),device_id:String(ids.device_id)};
  return {kind:"recorder.start",requestId,session,ticket:message.ticket,expires_at:message.expires_at,upload_url:message.upload_url,stream_url:message.stream_url};
+}
+
+const CALLS_REQUEST_ID = /^[a-zA-Z0-9_-]{1,100}$/;
+const CALLS_ENTRY_ID = /^[A-Za-z0-9_-]{1,100}$/;
+/** Only the shapes below reach native code; anything else is null and ignored. */
+function parseCallsCommand(message: Record<string, unknown>): CallsCommand | null {
+  const requestId = message.requestId;
+  if (typeof requestId !== "string" || !CALLS_REQUEST_ID.test(requestId)) return null;
+  switch (message.kind) {
+    case "calls.pending":
+    case "calls.status":
+      return { kind: message.kind, requestId };
+    case "calls.settings":
+      return typeof message.incoming === "boolean" ? { kind: "calls.settings", requestId, incoming: message.incoming } : null;
+    case "calls.ack": {
+      const ids = message.entryIds;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || !ids.every((id) => typeof id === "string" && CALLS_ENTRY_ID.test(id))) return null;
+      return { kind: "calls.ack", requestId, entryIds: ids as string[] };
+    }
+    case "calls.dial": {
+      const { callId, number, store } = message;
+      if (typeof callId !== "string" || !RECORDER_UUID.test(callId)) return null;
+      // An international number as the server gives it: + and 8 to 15 digits.
+      if (typeof number !== "string" || !/^\+[1-9][0-9]{7,14}$/.test(number)) return null;
+      if (store !== "v1" && store !== "v2") return null;
+      return { kind: "calls.dial", requestId, callId: callId.toLowerCase(), number, store };
+    }
+    case "calls.upload": {
+      const { entryId, url, mime } = message;
+      if (typeof entryId !== "string" || !CALLS_ENTRY_ID.test(entryId)) return null;
+      if (typeof mime !== "string" || !CALLS_RECORDING_MIME_TYPES.includes(mime)) return null;
+      if (typeof url !== "string" || url.length > 4096) return null;
+      let parsed: URL;
+      try { parsed = new URL(url); } catch { return null; }
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash) return null;
+      if (!parsed.pathname.startsWith(CALLS_UPLOAD_PATH) || parsed.pathname.length <= CALLS_UPLOAD_PATH.length || parsed.pathname.includes("..")) return null;
+      if (!parsed.searchParams.get("token")) return null;
+      return { kind: "calls.upload", requestId, entryId, url, mime };
+    }
+    default:
+      return null;
+  }
 }
