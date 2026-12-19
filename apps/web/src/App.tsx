@@ -47,6 +47,7 @@ import {
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
+import { PhoneActionsDock } from "./components/shell/PhoneActionsDock";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
@@ -491,6 +492,7 @@ function AppShell() {
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
     {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
+    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0) + (canUseGlobalVoice ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>
