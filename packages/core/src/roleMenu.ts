@@ -204,6 +204,8 @@ export function getPageForPath(path: string): PageId | undefined {
   // Permission management lives inside Settings; the page itself additionally
   // requires the protected permissions.manage permission.
   if (path === "/settings/permissions") return "settings";
+  // Each Settings section has its own address (/settings/<section>); the page decides which ones the person may open.
+  if (/^\/settings\/[a-z0-9-]+$/.test(path)) return "settings";
   // Assigned FMS work is protected by Tasks access, independently of builder access.
   if (path === "/tasks/fms") return "checklist_tasks";
   return ALL_MENU_ITEMS.find((item) => item.path === path)?.id;

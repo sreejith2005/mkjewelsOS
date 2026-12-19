@@ -61,6 +61,34 @@ performers circling the ring and **Add member** (`/users?add=1` opens Add user f
 live pop-ups restyled at the bottom centre. Pop-ups use the existing realtime inbox; the local
 harness has no realtime, so they were not shown live here.
 
+## Atelier brief (2026-12-19) — continuation checkpoint
+
+Brief: owner's "JewelOS Final Premium UI/UX + Mobile + Query Studio" (19 Dec). Branch `feat/atelier-mobile-first`.
+Not deployed; nothing merged to main without owner approval.
+
+Done on the branch (synthetic local renders, both presentations, phone 390 px):
+- Phone tasks (Classic and Focus): compact rows in one divided list; a row opens the task page (shared Sheet,
+  Back arrow, browser/Android back) with one primary action in a sticky footer; duplicate Complete buttons
+  removed on phones; checklist queue/rollback and every gate unchanged. Tests: `TaskCard.phone.test.tsx`.
+- Phones: floating actions fold behind one Actions button (`PhoneActionsDock`) when two or more exist.
+- Settings: one page per section (`/settings/<section>`, `settingsSections.ts` registry, old #anchors map),
+  grouped list beside the page on computers, list then page on phones; only the open section mounts and
+  fetches (diagnostics, checklists, calendar, purge counts load only when opened). Tests:
+  `settingsSections.test.tsx`; `getPageForPath` maps `/settings/<section>`.
+
+Next, in order (none started):
+1. Phone Home: Your work as one list with Checklist/My Tasks/FMS tabs (replace HomeWorkCards snap
+   carousel), compact quick-delegation rows with employee detail, agenda rows.
+2. Phone performance: EmployeeTable and LifecycleMatrix as searchable lists / stacked metric groups with
+   filter sheet; check the negative Delay % / Not Done % sign convention (screenshot) before styling.
+3. Tasks header on phones: one work-type control, search + filter icon, status chips; group rows by
+   Overdue / Today / Upcoming / Completed.
+4. Atelier tokens (ivory/forest/gold default) + Appearance Studio (presets, custom profiles, contrast check,
+   import/export, server-synced preferences) replacing the six fixed accents.
+5. Desktop: Reports (table first, filter toolbar + drawer), CRM dashboard (metrics strip, table above fold),
+   Dropdown Master overview, Store Intelligence workspace, then FMS/Forms/CRM profile/Marketing/Users.
+6. Query Studio (catalogue, QuerySpec, parser, permissions, migration + pgTAP, NL via Edge Function).
+
 ## Coverage
 
 Roles: S = staff, M = manager, A = admin/director, SA = Super Admin, CRM = CRM department, all = every permitted role.
