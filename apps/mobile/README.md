@@ -19,6 +19,7 @@ What the shell does, and nothing more (`src/features/webShell/`):
 | Navigation | The top frame stays on the web origin. Other web addresses (including signed file links opened with `window.open`), `tel:`, `mailto:`, WhatsApp and other app links open outside the app. Anything else is blocked. |
 | Downloads | A file the page builds in memory (`blob:`/`data:` with `<a download>`) is handed to the app and offered through Android's share sheet (15 MB cap, sanitised name). |
 | Uploads, camera, microphone | The WebView's own file chooser and capture; Android asks for camera or microphone permission the first time. |
+| Location (Attendance check-in) | `geolocationEnabled` on the WebView with `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`; Android asks the first time the Attendance page reads the position (migration 0587, since versionCode 21). The page sends the position to `attendance_punch`; the server clock decides the time. |
 | Theme | The page reports its theme and colours; the status-bar and gesture-bar strips and the native dialogs follow. |
 | Back button | Walks the page's history, then leaves the app. |
 | Offline / crash | An offline banner, a "No connection" screen with retry, and a reload if Android stops the page's renderer. |

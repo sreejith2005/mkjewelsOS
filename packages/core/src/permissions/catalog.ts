@@ -33,6 +33,7 @@ export const PERMISSION_CATEGORIES = [
   "Administration",
   "Assistant",
   "Marketing",
+  "Attendance",
 ] as const;
 export type PermissionCategory = (typeof PERMISSION_CATEGORIES)[number];
 
@@ -167,6 +168,13 @@ export const PERMISSION_CATALOG = [
   // Migration 0586: Query Studio.
   { key: "query_studio.run", kind: "action", category: "Reports", label: "Use Query Studio", description: "Ask for client database lists in plain language, the builder or the SQL subset (Reports > Query Studio). Results still follow the person's own CRM access, masking and limits. Super Admin only by default (migration 0586).", defaultRoles: ["super_admin"], pageId: null },
   { key: "query_studio.save", kind: "action", category: "Reports", label: "Save Query Studio queries", description: "Save named queries to run again later. Each person sees only their own saved queries.", defaultRoles: ["super_admin"], pageId: null },
+  // Migration 0587: Attendance.
+  modulePermission("attendance.view", "attendance", "Attendance", "Open Attendance", "See own attendance days, ask for corrections and see own published salary slips."),
+  { key: "attendance.check_in", kind: "action", category: "Attendance", label: "Check in and out", description: "Check in and out from the phone or computer at the person's allowed locations (or anywhere, or away on a visit, as HR sets for them).", defaultRoles: ["super_admin", "admin", "manager", "hr", "crm", "staff", "doer", "housekeeping"], pageId: null },
+  { key: "attendance.view_team", kind: "action", category: "Attendance", label: "See team attendance", description: "Daily, weekly and monthly attendance of everyone in the person's stores.", defaultRoles: ["super_admin", "admin", "manager", "hr"], pageId: null },
+  { key: "attendance.review", kind: "action", category: "Attendance", label: "Approve attendance corrections", description: "Approve or reject regularization requests of people in the person's stores. Nobody decides their own.", defaultRoles: ["super_admin", "admin", "hr"], pageId: null },
+  { key: "attendance.manage", kind: "action", category: "Attendance", label: "Set up attendance", description: "Check-in locations, who checks in where (several places, anywhere, visits), shifts, holidays, moved week offs and automatic absence.", defaultRoles: ["super_admin", "admin", "hr"], pageId: null },
+  { key: "attendance.payroll", kind: "action", category: "Attendance", label: "Run salary", description: "Set each person's pay (monthly, daily or hourly), see salary for a month and publish salary slips. Shows pay.", defaultRoles: ["super_admin", "hr"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];

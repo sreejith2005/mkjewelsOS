@@ -50,6 +50,14 @@
       "types": "./src/marketing/rpc.ts",
       "import": "./src/marketing/rpc.ts"
     },
+    "./attendance": {
+      "types": "./src/attendance/index.ts",
+      "import": "./src/attendance/index.ts"
+    },
+    "./attendance/rpc": {
+      "types": "./src/attendance/rpc.ts",
+      "import": "./src/attendance/rpc.ts"
+    },
     "./crmForms": {
       "types": "./src/crmForms.ts",
       "import": "./src/crmForms.ts"

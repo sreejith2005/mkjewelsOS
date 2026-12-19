@@ -44,7 +44,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "crm-v2", label: "CRM V2 data", group: "Data & security", visible: superAdmin },
   { id: "data-maintenance", label: "Data maintenance", group: "Data & security", visible: superAdmin },
   { id: "permissions", label: "Permission management", group: "Administration", visible: can("permissions.manage"), path: "/settings/permissions" },
-  { id: "developer", label: "Developer mode", group: "Administration", visible: can("developer_mode.manage") },
+  { id: "developer", label: "Developer mode", group: "Administration", visible: can("developer_mode.manage"), path: "/settings/developer" },
   { id: "diagnostics", label: "Report diagnostics", group: "Administration", visible: ({ role }) => role === "super_admin" || role === "admin" },
 ];
 

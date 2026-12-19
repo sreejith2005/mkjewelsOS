@@ -29,6 +29,7 @@ maintained documents:
 | `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence pilot rules, AWS processing build, secrets, device matrix and activation |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
+| `docs/ATTENDANCE.md` | Attendance: check-in places, day rules, corrections, automatic absence and buddies, salary |
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
@@ -159,7 +160,7 @@ in one WebView (`apps/mobile/src/features/webShell/`). Product work happens only
 in `apps/web` and the shared packages; web changes reach the app through the web
 deploy and need no APK. Native code is limited to what a web page cannot do on a
 phone: navigation allowlist, downloads, theme strips, back button, offline
-screen, gallery picker, and the update prompt. The old native screens live only
+screen, gallery picker, location for Attendance check-in, and the update prompt. The old native screens live only
 under the Git tag `mobile-native-archive` and are not a reference.
 
 ## Non-negotiable implementation rules
@@ -216,8 +217,8 @@ under the Git tag `mobile-native-archive` and are not a reference.
 
 Authenticated, role-aware web routes: Home, Dashboard, Tasks (with Task Control
 and the FMS stage board), FMS (builder, runs, End Nodes, AI assistant), Forms
-Library, Notifications, CRM (the Customers page), Marketing, Users, Availability
-(leave), Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
+Library, Notifications, CRM (the Customers page), Marketing, Attendance, Users,
+Availability (leave), Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
 To-Do was retired as a page in migration 0340; recurring work now lives in Tasks
 and Task Control. Meeting AI is a menu identifier only.
 

@@ -659,3 +659,15 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Results: masked numbers for people without full numbers; tapping a row opens the client. Export only with customer export.
 - [ ] Task Control > Templates: "Show the tasks of" a person lists only their tasks; how-often chips narrow it; "Add a task for" opens Add Task with that person; "Edit task" changes Daily to Weekly; "Start date" changes the start.
 - [ ] Phone width: Query Studio question card first, library below; Task Control bar stacks.
+
+## Attendance and Developer Mode (2026-12-19, migration 0587)
+
+- [ ] Menu > Team > Attendance for a staff member: Today asks for location; inside a set location "Check in" works and shows "At location"; far away it says the distance; Check out after a minute.
+- [ ] HR: Setup > Locations add (Use my current location), People > Add everyone in this store, one person Anywhere, one with visits (note required), pay set.
+- [ ] My days calendar and list; Ask for correction; HR approves under Requests > To review; the day turns Present; a reject needs a reason; nobody decides their own.
+- [ ] Team > Day / Week / Month with store filter; a person's month opens from a row.
+- [ ] Salary > Payroll for last month: monthly, daily and hourly people; Publish slips; the person sees the slip and can print it.
+- [ ] Rules > "Mark absent when nobody checks in" on with a past time: a person who must check in is marked absent within 10 minutes and their tasks go to the buddy; checking in gives them back. Leave it off afterwards unless approved.
+- [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
+- [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
+- [ ] Android (versionCode 21+): the app asks for location on first check-in.
