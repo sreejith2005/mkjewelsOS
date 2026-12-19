@@ -192,7 +192,8 @@ function WebApp({ origin }: { origin: string }) {
         applicationNameForUserAgent={WEB_SHELL_USER_AGENT_TOKEN}
         cacheEnabled
         domStorageEnabled
-        geolocationEnabled={false}
+        // Attendance check-in reads the position through the page (migration 0587); Android asks the person first.
+        geolocationEnabled
         injectedJavaScriptBeforeContentLoaded={injectedScript}
         javaScriptCanOpenWindowsAutomatically
         key={attempt}

@@ -16,6 +16,7 @@ import {
   ListFilter,
   Loader2,
   Megaphone,
+  Fingerprint,
   Settings,
   Sparkles,
   UserPlus,
@@ -45,6 +46,7 @@ import {
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
+  DEVELOPER_MODE_PATH,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
@@ -73,6 +75,7 @@ import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
+const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
 const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
@@ -96,6 +99,7 @@ const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/Assig
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 const QueryStudioPage = lazyPage("query-studio", () => import("@/features/queryStudio/QueryStudioPage").then((module) => ({ default: module.QueryStudioPage })));
+const DeveloperModePage = lazyPage("developer-mode", () => import("@/features/settings/DeveloperModePage").then((module) => ({ default: module.DeveloperModePage })));
 const SettingsPage = lazyPage("settings", () => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 // Settings only: kept off the startup bundle (enterprise shell, 2026-12-08).
@@ -122,6 +126,7 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   crm: [CrmWorkspacePage.preload],
   sales_recording: [StoreIntelligencePage.preload],
   marketing: [MarketingPage.preload],
+  attendance: [AttendancePage.preload],
 };
 
 // Downloaded while idle: only the phone bar's destinations, the likeliest next
@@ -143,6 +148,7 @@ function preloadOnIntent(id: PageId): (() => void) | undefined {
 const PAGE_ICONS: Record<PageId, typeof Home> = {
   sales_recording: ClipboardList,
   marketing: Megaphone,
+  attendance: Fingerprint,
   home: Home,
   dashboard: LayoutDashboard,
   crm: Users,
@@ -451,6 +457,7 @@ function AppShell() {
   // The Kiara chat button stays off Kiara's own page and Store Intelligence (its record button sits there).
   const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
+    : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => navigate("/settings")} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
@@ -458,6 +465,7 @@ function AppShell() {
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
+    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" navigate={navigate} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
@@ -479,9 +487,7 @@ function AppShell() {
       badges={kiaraBadge ? { ask_kiara: kiaraBadge } : undefined}
       branch={branch}
       currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
-      developerModeActive={isSuperAdmin && sectionControls.developer_mode_enabled}
-      developerModeControl={isSuperAdmin ? <button aria-checked={sectionControls.developer_mode_enabled} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} sections off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${sectionControls.developer_mode_enabled ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} disabled={savingSectionControls} onClick={() => void persistSectionControls({ ...sectionControls, developer_mode_enabled: !sectionControls.developer_mode_enabled })} role="switch" type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${sectionControls.developer_mode_enabled ? "bg-on-gold" : "bg-task-text-muted"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
-      developerSectionControls={isSuperAdmin ? <nav aria-label="Developer Mode section controls" className="scroll-x no-scrollbar flex gap-2 pb-1">{menu.map((item) => <label className="flex shrink-0 items-center gap-2 rounded-full border border-gold/20 px-3 py-1.5 text-xs text-champagne" key={item.id}><span>{item.label}</span><button aria-checked={sectionControls.section_availability[item.id]} aria-label={`${item.label} availability`} className={`relative h-5 w-9 rounded-full transition ${sectionControls.section_availability[item.id] ? "bg-success" : "bg-task-overdue"}`} disabled={savingSectionControls} onClick={() => void persistSectionControls({ ...sectionControls, section_availability: { ...sectionControls.section_availability, [item.id]: !sectionControls.section_availability[item.id] } })} role="switch" type="button"><span className={`absolute top-0.5 size-4 rounded-full bg-task-bg transition ${sectionControls.section_availability[item.id] ? "left-4" : "left-0.5"}`} /></button></label>)}</nav> : undefined}
+      developerModeControl={isSuperAdmin ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} sections off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
       launcherItems={launcherItems}
       logoDarkUrl={wordmarkUrl}
       logoLightUrl={wordmarkUrl}

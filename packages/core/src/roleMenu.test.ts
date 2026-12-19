@@ -43,6 +43,7 @@ describe("task workspace navigation", () => {
       "reports",
       "ask_kiara",
       "settings",
+      "attendance",
     ]);
   });
 

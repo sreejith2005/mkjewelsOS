@@ -1,0 +1,310 @@
+import { useState } from "react";
+import { LocateFixed, MapPin, Plus, Trash2, UserPlus } from "lucide-react";
+import type { PayBasis } from "@jewelos/core/attendance";
+import {
+  enrolAttendanceBranch, loadAttendancePeople, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
+  saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+} from "@jewelos/data/attendance/api";
+import { toast } from "sonner";
+import { Button, Modal, Notice } from "@/components/ui";
+import { SectionCard } from "@/components/ds";
+import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
+import { errorMessage } from "@/lib/format";
+import { dayLabel, indiaToday, rupees, Segmented, useAttendanceLoad } from "./parts";
+
+type Part = "people" | "locations" | "holidays" | "rules";
+
+export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
+  const [part, setPart] = useState<Part>("people");
+  const state = useAttendanceLoad(() => loadAttendanceSetup(), "setup");
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  if (!state.data) return <SkeletonRows rows={5} />;
+  const setup = state.data;
+  return (
+    <div className="space-y-3">
+      <Segmented label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
+      {part === "people" ? <People payroll={payroll} setup={setup} />
+        : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
+        : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
+        : <Rules onSaved={() => void state.reload()} settings={setup.settings} />}
+    </div>
+  );
+}
+
+function Switch({ label, hint, checked, onChange }: Readonly<{ label: string; hint?: string; checked: boolean; onChange: (value: boolean) => void }>) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-task-border px-3 py-2.5">
+      <input checked={checked} className="mt-1 size-4 accent-current" onChange={(event) => onChange(event.target.checked)} type="checkbox" />
+      <span className="text-sm"><span className="block font-medium text-task-text">{label}</span>{hint ? <span className="block text-xs text-task-text-muted">{hint}</span> : null}</span>
+    </label>
+  );
+}
+
+// ------------------------------------------------------------------ People
+function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: boolean }>) {
+  const [branch, setBranch] = useState("");
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<AttendancePerson | null>(null);
+  const state = useAttendanceLoad(() => loadAttendancePeople(branch || null), branch);
+  const people = (state.data ?? []).filter((person) => !query.trim() || `${person.name} ${person.code ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const locationName = new Map(setup.locations.map((location) => [location.id, location.name]));
+  const enrol = () => {
+    if (!branch) return;
+    enrolAttendanceBranch(branch).then((count) => { toast.success(count ? `${count} people added` : "Everyone here was already set up"); void state.reload(); }).catch((cause: unknown) => toast.error(errorMessage(cause)));
+  };
+  return (
+    <SectionCard action={branch ? <Button onClick={enrol} variant="secondary"><UserPlus className="size-4" />Add everyone in this store</Button> : null} title="People">
+      <div className="mb-3 flex flex-wrap gap-2">
+        <select aria-label="Store" className="field w-auto min-w-40" onChange={(event) => setBranch(event.target.value)} value={branch}><option value="">All stores</option>{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        <input aria-label="Find a person" className="field w-56" onChange={(event) => setQuery(event.target.value)} placeholder="Find a person" value={query} />
+      </div>
+      {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : !people.length ? <EmptyState title="Nobody here" /> : (
+        <div className="-mx-4 overflow-x-auto sm:-mx-5">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead><tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+              {["Person", "Checks in at", "Must check in", "Week off", payroll ? "Pay" : null].filter(Boolean).map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
+            </tr></thead>
+            <tbody>
+              {people.map((person) => (
+                <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={person.id} onClick={() => setOpen(person)}>
+                  <td className="px-4 py-2 font-medium text-task-text sm:px-5">{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></td>
+                  <td className="px-4 py-2 text-task-text-muted sm:px-5">
+                    {person.check_mode === "anywhere" ? "Anywhere" : person.location_ids.length ? person.location_ids.map((id) => locationName.get(id)).join(", ") : "Their store's locations"}
+                    {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
+                  </td>
+                  <td className="px-4 py-2 sm:px-5">{person.set_up ? person.must_check_in ? "Yes" : "No" : <span className="text-task-text-muted">Not set up</span>}</td>
+                  <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
+                  {payroll ? <td className="px-4 py-2 tabular-nums sm:px-5">{person.pay_basis ? `${rupees(person.pay_rate)} / ${person.pay_basis === "monthly" ? "month" : person.pay_basis === "daily" ? "day" : "hour"}` : "—"}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open ? <PersonDrawer onClose={() => setOpen(null)} onSaved={() => { setOpen(null); void state.reload(); }} payroll={payroll} person={open} setup={setup} /> : null}
+    </SectionCard>
+  );
+}
+
+function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ person: AttendancePerson; setup: AttendanceSetup; payroll: boolean; onClose: () => void; onSaved: () => void }>) {
+  const [anywhere, setAnywhere] = useState(person.check_mode === "anywhere");
+  const [visits, setVisits] = useState(person.allow_outside);
+  const [must, setMust] = useState(person.set_up ? person.must_check_in : true);
+  const [shiftStart, setShiftStart] = useState(person.shift_start ?? "");
+  const [shiftEnd, setShiftEnd] = useState(person.shift_end ?? "");
+  const [locations, setLocations] = useState<readonly string[]>(person.location_ids);
+  const [basis, setBasis] = useState<PayBasis | "">(person.pay_basis ?? "");
+  const [rate, setRate] = useState(person.pay_rate === null ? "" : String(person.pay_rate));
+  const [moveDay, setMoveDay] = useState(indiaToday());
+  const [moveKind, setMoveKind] = useState<"working_day" | "week_off" | "">("working_day");
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const save = () => {
+    setBusy(true); setFailure(null);
+    saveAttendancePerson(person.id, {
+      check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: locations,
+      ...(payroll ? { pay_basis: basis || null, pay_rate: rate === "" ? null : Number(rate) } : {}),
+    }).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
+  };
+  const moveWeekOff = () => {
+    setAttendanceDay(person.id, moveDay, moveKind || null).then(() => toast.success(moveKind ? `${dayLabel(moveDay)} is now a ${moveKind === "week_off" ? "week off" : "working day"} for ${person.name}` : "Back to the usual week off"))
+      .catch((cause: unknown) => toast.error(errorMessage(cause)));
+  };
+  return (
+    <Drawer footer={<div className="flex justify-end gap-2"><Button onClick={onClose} variant="ghost">Cancel</Button><Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</Button></div>} onClose={onClose} title={person.name} width="lg">
+      <div className="space-y-4">
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold text-task-text">Where they check in</h3>
+          <Switch checked={anywhere} hint="For people who go out all day, like an office boy. Every check-in is accepted and the place is recorded." label="Anywhere" onChange={setAnywhere} />
+          {!anywhere ? (
+            <>
+              <div className="rounded-xl border border-task-border p-3">
+                <p className="mb-2 text-xs text-task-text-muted">Their locations. None ticked: their store's locations.</p>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {setup.locations.map((location) => (
+                    <label className="flex items-center gap-2 text-sm text-task-text" key={location.id}>
+                      <input checked={locations.includes(location.id)} className="size-4" onChange={(event) => setLocations(event.target.checked ? [...locations, location.id] : locations.filter((id) => id !== location.id))} type="checkbox" />
+                      {location.name}{location.branch ? <span className="text-xs text-task-text-muted">· {location.branch}</span> : null}
+                    </label>
+                  ))}
+                  {!setup.locations.length ? <p className="text-sm text-task-text-muted">No locations yet. Add them under Locations.</p> : null}
+                </div>
+              </div>
+              <Switch checked={visits} hint="They can also check in at another store or outside, writing where and why. It shows as a visit." label="Allow visits away from their locations" onChange={setVisits} />
+            </>
+          ) : null}
+        </section>
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold text-task-text">Day</h3>
+          <Switch checked={must} hint="Counted as absent when they do not check in, and (when switched on in Rules) marked absent so their tasks go to their buddy." label="Must check in" onChange={setMust} />
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block"><span className="label">Own shift start</span><input className="field" onChange={(event) => setShiftStart(event.target.value)} type="time" value={shiftStart} /></label>
+            <label className="block"><span className="label">Own shift end</span><input className="field" onChange={(event) => setShiftEnd(event.target.value)} type="time" value={shiftEnd} /></label>
+          </div>
+          <p className="text-xs text-task-text-muted">Empty: the company shift. Usual week off: <span className="capitalize">{person.week_off.join(", ") || "none"}</span> (set by the Super Admin in Users).</p>
+          <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
+            <label className="block"><span className="label">Change one day</span><input className="field" onChange={(event) => setMoveDay(event.target.value)} type="date" value={moveDay} /></label>
+            <label className="block"><span className="label">Make it</span>
+              <select className="field" onChange={(event) => setMoveKind(event.target.value as "working_day" | "week_off" | "")} value={moveKind}>
+                <option value="working_day">Working day (comes on week off)</option><option value="week_off">Week off</option><option value="">As usual</option>
+              </select>
+            </label>
+            <Button onClick={moveWeekOff} variant="secondary">Set</Button>
+          </div>
+        </section>
+        {payroll ? (
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-task-text">Pay</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block"><span className="label">Paid</span>
+                <select className="field" onChange={(event) => setBasis(event.target.value as PayBasis | "")} value={basis}>
+                  <option value="">Not set</option><option value="monthly">Monthly salary</option><option value="daily">Per day</option><option value="hourly">Per hour</option>
+                </select>
+              </label>
+              <label className="block"><span className="label">{basis === "daily" ? "Rate per day (₹)" : basis === "hourly" ? "Rate per hour (₹)" : "Monthly salary (₹)"}</span><input className="field" inputMode="decimal" min={0} onChange={(event) => setRate(event.target.value)} type="number" value={rate} /></label>
+            </div>
+          </section>
+        ) : null}
+        {failure ? <Notice tone="danger">{failure}</Notice> : null}
+      </div>
+    </Drawer>
+  );
+}
+
+// ------------------------------------------------------------------ Locations
+type LocationDraft = Readonly<{ id: string | null; name: string; branch_id: string; latitude: string; longitude: string; radius_m: string }>;
+
+function Locations({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
+  const [draft, setDraft] = useState<LocationDraft | null>(null);
+  const blank: LocationDraft = { id: null, name: "", branch_id: "", latitude: "", longitude: "", radius_m: String(setup.settings.default_radius_m) };
+  return (
+    <SectionCard action={<Button onClick={() => setDraft(blank)}><Plus className="size-4" />Add location</Button>} title="Check-in locations">
+      {!setup.locations.length ? <EmptyState title="No locations yet">Add each store or office where people check in.</EmptyState> : (
+        <ul className="grid gap-2 md:grid-cols-2">
+          {setup.locations.map((location) => (
+            <li className="flex items-start gap-3 rounded-xl border border-task-border p-3" key={location.id}>
+              <MapPin aria-hidden className="mt-0.5 size-4 text-gold-secondary" />
+              <button className="min-w-0 flex-1 text-left" onClick={() => setDraft({ id: location.id, name: location.name, branch_id: location.branch_id ?? "", latitude: String(location.latitude), longitude: String(location.longitude), radius_m: String(location.radius_m) })} type="button">
+                <span className="block font-semibold text-task-text">{location.name}</span>
+                <span className="block text-xs text-task-text-muted">{location.branch ?? "No store"} · {location.radius_m} m · {location.people} person(s) assigned</span>
+              </button>
+              <Button aria-label={`Remove ${location.name}`} className="min-h-8 px-2" onClick={() => { if (window.confirm(`Remove ${location.name}? People can no longer check in there.`)) removeAttendanceLocation(location.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause))); }} variant="ghost"><Trash2 className="size-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {draft ? <LocationDialog branches={setup.branches} draft={draft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); onChanged(); }} /> : null}
+    </SectionCard>
+  );
+}
+
+function LocationDialog({ draft, branches, onClose, onSaved }: Readonly<{ draft: LocationDraft; branches: AttendanceSetup["branches"]; onClose: () => void; onSaved: () => void }>) {
+  const [value, setValue] = useState(draft);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const set = (patch: Partial<LocationDraft>) => setValue((current) => ({ ...current, ...patch }));
+  const here = () => navigator.geolocation?.getCurrentPosition(
+    (position) => set({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }),
+    () => setFailure("Could not read your location. Allow location and try again."), { enableHighAccuracy: true, timeout: 20000 });
+  return (
+    <Modal onClose={onClose} title={value.id ? "Change location" : "Add location"}>
+      <form className="space-y-3" onSubmit={(event) => {
+        event.preventDefault(); setBusy(true); setFailure(null);
+        saveAttendanceLocation({ id: value.id, name: value.name, branch_id: value.branch_id || null, latitude: Number(value.latitude), longitude: Number(value.longitude), radius_m: Number(value.radius_m) })
+          .then(onSaved).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
+      }}>
+        <label className="block"><span className="label">Name</span><input className="field" maxLength={80} onChange={(event) => set({ name: event.target.value })} placeholder="e.g. Bandra store" required value={value.name} /></label>
+        <label className="block"><span className="label">Store</span><select className="field" onChange={(event) => set({ branch_id: event.target.value })} value={value.branch_id}><option value="">None</option>{branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block"><span className="label">Latitude</span><input className="field" inputMode="decimal" onChange={(event) => set({ latitude: event.target.value })} required value={value.latitude} /></label>
+          <label className="block"><span className="label">Longitude</span><input className="field" inputMode="decimal" onChange={(event) => set({ longitude: event.target.value })} required value={value.longitude} /></label>
+        </div>
+        <Button onClick={here} type="button" variant="secondary"><LocateFixed className="size-4" />Use my current location</Button>
+        <label className="block"><span className="label">Radius (metres)</span><input className="field" max={5000} min={25} onChange={(event) => set({ radius_m: event.target.value })} required type="number" value={value.radius_m} /></label>
+        <p className="text-xs text-task-text-muted">Stand at the entrance and press "Use my current location", or paste the position from Google Maps. 100–200 m suits most stores.</p>
+        {failure ? <Notice tone="danger">{failure}</Notice> : null}
+        <div className="flex justify-end gap-2"><Button onClick={onClose} type="button" variant="ghost">Cancel</Button><Button disabled={busy} type="submit">Save</Button></div>
+      </form>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ Holidays
+function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
+  const [day, setDay] = useState(indiaToday());
+  const [name, setName] = useState("");
+  const [branch, setBranch] = useState("");
+  return (
+    <SectionCard title="Holidays">
+      <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
+        event.preventDefault();
+        saveAttendanceHoliday(day, name, branch || null).then(() => { setName(""); onChanged(); }).catch((cause: unknown) => toast.error(errorMessage(cause)));
+      }}>
+        <label className="block"><span className="label">Date</span><input className="field" onChange={(event) => setDay(event.target.value)} required type="date" value={day} /></label>
+        <label className="block min-w-48 flex-1"><span className="label">Name</span><input className="field" maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="e.g. Diwali" required value={name} /></label>
+        <label className="block"><span className="label">For</span><select className="field" onChange={(event) => setBranch(event.target.value)} value={branch}><option value="">All stores</option>{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <Button type="submit"><Plus className="size-4" />Add</Button>
+      </form>
+      {!setup.holidays.length ? <EmptyState title="No holidays yet" /> : (
+        <ul className="divide-y divide-task-border rounded-xl border border-task-border">
+          {setup.holidays.map((holiday) => (
+            <li className="flex items-center gap-3 px-3 py-2 text-sm" key={holiday.id}>
+              <span className="w-36 shrink-0 text-task-text-muted">{dayLabel(holiday.day)}</span>
+              <span className="flex-1 font-medium text-task-text">{holiday.name}</span>
+              <span className="text-xs text-task-text-muted">{holiday.branch ?? "All stores"}</span>
+              <Button aria-label={`Remove ${holiday.name}`} className="min-h-8 px-2" onClick={() => removeAttendanceHoliday(holiday.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause)))} variant="ghost"><Trash2 className="size-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
+// ------------------------------------------------------------------ Rules
+function Rules({ settings, onSaved }: Readonly<{ settings: AttendanceSettings; onSaved: () => void }>) {
+  const [value, setValue] = useState(settings);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const set = <K extends keyof AttendanceSettings>(key: K, next: AttendanceSettings[K]) => setValue((current) => ({ ...current, [key]: next }));
+  const num = (key: "grace_minutes" | "default_radius_m" | "max_accuracy_m", label: string) => (
+    <label className="block"><span className="label">{label}</span><input className="field" min={0} onChange={(event) => set(key, Number(event.target.value))} type="number" value={value[key]} /></label>
+  );
+  const hours = (key: "full_day_minutes" | "half_day_minutes", label: string) => (
+    <label className="block"><span className="label">{label}</span><input className="field" min={0.5} onChange={(event) => set(key, Math.round(Number(event.target.value) * 60))} step={0.5} type="number" value={value[key] / 60} /></label>
+  );
+  return (
+    <SectionCard title="Rules">
+      <form className="space-y-4" onSubmit={(event) => {
+        event.preventDefault(); setBusy(true); setFailure(null);
+        saveAttendanceSettings(value).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
+      }}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block"><span className="label">Shift start</span><input className="field" onChange={(event) => set("shift_start", event.target.value)} required type="time" value={value.shift_start} /></label>
+          <label className="block"><span className="label">Shift end</span><input className="field" onChange={(event) => set("shift_end", event.target.value)} required type="time" value={value.shift_end} /></label>
+          {num("grace_minutes", "Late after (minutes of grace)")}
+          {hours("full_day_minutes", "Hours for a full day")}
+          {hours("half_day_minutes", "Hours for a half day")}
+          {num("default_radius_m", "Default radius (m)")}
+          {num("max_accuracy_m", "Least location precision (m)")}
+        </div>
+        <div className="space-y-2">
+          <Switch checked={value.auto_absent} hint="People set to \u201cMust check in\u201d who have not checked in by the time below (not on week off, holiday or approved leave) are marked absent; their tasks, CRM follow-ups and FMS steps for the day go to their buddy. A later check-in gives the work back." label="Mark absent when nobody checks in" onChange={(next) => set("auto_absent", next)} />
+          <label className="block max-w-xs"><span className="label">Mark absent after</span><input className="field" onChange={(event) => set("absent_after", event.target.value)} type="time" value={value.absent_after} /></label>
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-task-text">Salary</h3>
+          <label className="block max-w-sm"><span className="label">Monthly salary per day</span>
+            <select className="field" onChange={(event) => set("month_days", event.target.value === "fixed_30" ? "fixed_30" : "calendar")} value={value.month_days}>
+              <option value="calendar">Salary ÷ days in the month</option><option value="fixed_30">Salary ÷ 30</option>
+            </select>
+          </label>
+          <Switch checked={value.paid_leave} hint="Approved leave counts as a paid day for monthly pay." label="Leave is paid" onChange={(next) => set("paid_leave", next)} />
+          <Switch checked={value.pay_off_day_work} hint="For monthly pay, a day worked on a week off or holiday is paid as an extra day." label="Pay extra for working on a week off or holiday" onChange={(next) => set("pay_off_day_work", next)} />
+        </div>
+        {failure ? <Notice tone="danger">{failure}</Notice> : null}
+        <div className="flex justify-end"><Button disabled={busy} type="submit">{busy ? "Saving…" : "Save rules"}</Button></div>
+      </form>
+    </SectionCard>
+  );
+}
