@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallRecord } from "@jewelos/core";
 
-const mocks = vi.hoisted(() => ({ loadCall: vi.fn(), saveCall: vi.fn() }));
+const mocks = vi.hoisted(() => ({ loadCall: vi.fn(), saveCall: vi.fn(), logWhatsAppMessage: vi.fn() }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { AfterCallSheet, indiaMoment, indiaParts } from "./AfterCallSheet";
 import { callSessionState, openCallSheet, resetCallSessionForTests } from "./callSession";
@@ -63,5 +63,23 @@ describe("India times", () => {
   it("shows an instant as its day and time in India and back", () => {
     expect(indiaParts(new Date("2026-12-21T05:30:00Z"))).toEqual({ day: "2026-12-21", time: "11:00" });
     expect(indiaMoment("2026-12-21", "11:00")).toBe("2026-12-21T05:30:00.000Z");
+  });
+
+  it("shows a WhatsApp call and its offer, and sends a thank-you that is saved on the Timeline", async () => {
+    mocks.loadCall.mockResolvedValue(call({ channel: "whatsapp", offer: { id: "o1", name: "Diwali offer" }, answered: null as unknown as boolean, device_outcome: "Called on WhatsApp", duration_seconds: null }));
+    mocks.logWhatsAppMessage.mockResolvedValue({ dial: "+919820058701" });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    openCallSheet(target);
+    render(<AfterCallSheet target={target} />);
+    await waitFor(() => expect(screen.getByTestId("call-facts").textContent).toContain("WhatsApp"));
+    expect(screen.getByTestId("call-facts").textContent).toContain("Diwali offer");
+    fireEvent.click(screen.getByRole("button", { name: "Connected" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp message" }));
+    expect((screen.getByRole("textbox", { name: "WhatsApp message" }) as HTMLTextAreaElement).value).toContain("Thank you for your time, Zzq. As we discussed, the Diwali offer is on now.");
+    fireEvent.click(screen.getByRole("button", { name: "Send on WhatsApp" }));
+    await waitFor(() => expect(mocks.logWhatsAppMessage).toHaveBeenCalledWith("MKC-101", expect.stringContaining("Diwali offer"), "c1"));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/919820058701\?text=Thank%20you/), "_blank", "noopener,noreferrer"));
+    expect(screen.getByRole("status").textContent).toBe("Saved on the Timeline");
+    open.mockRestore();
   });
 });

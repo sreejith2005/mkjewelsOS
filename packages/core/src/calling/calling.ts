@@ -147,6 +147,7 @@ export type CallRecord = Readonly<{
   follow_up: CallFollowUp | null;
   list: Readonly<{ id: string; code: string; name: string; form_template_id: string | null; form_name: string | null }> | null;
   list_item_id: string | null; form_submission_id: string | null;
+  channel?: "phone" | "whatsapp"; offer?: Readonly<{ id: string; name: string }> | null;
 }>;
 
 export type CallStart = Readonly<{ call: CallRecord; dial: string }>;
@@ -155,8 +156,12 @@ export type CallListItem = Readonly<{
   id: string; list_id: string; status: "pending" | "done" | "skipped"; position: number; attempts: number;
   last_outcome: CallOutcome | null; last_outcome_label: string | null; next_attempt_at: string | null; skip_reason: string | null;
   assigned_to: string | null; assigned_to_name: string | null;
-  client: Readonly<{ code: string; name: string | null; city: string | null; do_not_call: boolean; last_contacted_at: string | null; segment: string | null; phone: string | null }>;
+  client: Readonly<{ code: string; name: string | null; city: string | null; do_not_call: boolean; last_contacted_at: string | null; segment: string | null; phone: string | null;
+    first_seen_at?: string | null; first_source?: string | null; interaction_count?: number | null; first_purchase_at?: string | null; last_purchase_at?: string | null;
+    birthday?: string | null; anniversary?: string | null; occupation?: string | null; communication_preference?: string | null }>;
   open_follow_up: Readonly<{ kind: CallFollowUpKind; due_at: string; reason: string | null }> | null;
+  offer?: Readonly<{ id: string; name: string }> | null;
+  recent?: readonly Readonly<{ occurred_at: string; channel: string; outcome: string | null; notes: string | null; staff: string | null; branch: string | null }>[];
 }>;
 
 export type CallQueue = Readonly<{
@@ -180,9 +185,10 @@ export type CallLists = Readonly<{ can_manage: boolean; lists: readonly CallList
 export type CallListAddResult = Readonly<{ added: number; already: number; do_not_call: number; not_found: readonly string[] }>;
 
 export type CallOptions = Readonly<{
-  can_make: boolean; can_manage: boolean; can_review: boolean; me: string;
+  can_make: boolean; can_manage: boolean; can_review: boolean; can_upload?: boolean; can_insights?: boolean; me: string;
   staff: readonly Readonly<{ id: string; name: string }>[];
   forms: readonly Readonly<{ id: string; name: string }>[];
+  offers?: readonly Readonly<{ id: string; name: string }>[];
 }>;
 
 export type CallDashboardPerson = Readonly<{
@@ -194,7 +200,7 @@ export type CallDashboardPerson = Readonly<{
 export type CallDashboard = Readonly<{
   timezone: string; can_review: boolean;
   totals: Readonly<{ calls: number; outbound: number; inbound: number; missed: number; connected: number; outbound_connected: number;
-    talk_seconds: number; recordings: number; saved: number; interested: number; follow_ups: number }>;
+    talk_seconds: number; recordings: number; saved: number; interested: number; follow_ups: number; whatsapp?: number }>;
   people: readonly CallDashboardPerson[];
   outcomes: Readonly<Partial<Record<CallOutcome | "unsaved", number>>>;
   days: readonly Readonly<{ day: string; calls: number; connected: number }>[];
@@ -205,6 +211,7 @@ export type CallLogPage = Readonly<{ total: number; rows: readonly CallRecord[] 
 export type CallFilters = Readonly<{
   from?: string | undefined; to?: string | undefined; staff?: string | undefined; list?: string | undefined;
   direction?: CallDirection | "missed" | undefined; outcome?: CallOutcome | "unsaved" | undefined; recording?: "yes" | undefined; q?: string | undefined;
+  offer?: string | undefined; channel?: "phone" | "whatsapp" | undefined;
 }>;
 
 export type CallerId = Readonly<{
@@ -254,3 +261,145 @@ export function callFilterPayload(filters: CallFilters): Record<string, string> 
   for (const [key, value] of Object.entries(filters)) if (typeof value === "string" && value.trim()) out[key] = value.trim();
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 2 (migration 0590): offers, bulk upload, WhatsApp, the calling report, recording reading.
+// ---------------------------------------------------------------------------------------------------------------------
+export type CallChannel = "phone" | "whatsapp";
+export type CallOffer = Readonly<{ id: string; name: string }>;
+
+/** One row of a calling list file. */
+export type CallUploadRow = Readonly<{ name: string; phone: string; offer: string; user: string }>;
+export type CallUploadFile = Readonly<{ rows: readonly CallUploadRow[]; columns: Readonly<Record<keyof CallUploadRow, string | null>>; problem: string | null }>;
+
+/** Rows sent per request, so a large file never meets the database's time limit. */
+export const CALL_UPLOAD_CHUNK = 500;
+export const CALL_UPLOAD_MAX_ROWS = 5000;
+
+const COLUMN_NAMES: Readonly<Record<keyof CallUploadRow, readonly string[]>> = {
+  name: ["client name", "customer name", "name", "client", "customer", "full name"],
+  phone: ["mobile number", "phone number", "client number", "customer number", "contact number", "mobile", "phone", "number", "contact", "whatsapp", "mobile no"],
+  offer: ["offer name", "offer", "campaign", "scheme", "promotion"],
+  user: ["assigned to", "assign to", "user name", "user", "caller", "crm", "sales person", "salesperson", "employee", "staff", "agent"],
+};
+
+/** The cells of a CSV line, with quoted cells ("Shah, Ravi") and doubled quotes inside them. */
+export function csvCells(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i]!;
+    if (quoted) {
+      if (char === "\"" && line[i + 1] === "\"") { cell += "\""; i += 1; }
+      else if (char === "\"") quoted = false;
+      else cell += char;
+    } else if (char === "\"") quoted = true;
+    else if (char === delimiter) { cells.push(cell.trim()); cell = ""; }
+    else cell += char;
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+
+/** Lines of a CSV, keeping line breaks inside quoted cells. */
+function csvLines(text: string): string[] {
+  const lines: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const char of text.replace(/^\uFEFF/, "")) {
+    if (char === "\"") quoted = !quoted;
+    if ((char === "\n" || char === "\r") && !quoted) { if (current.trim()) lines.push(current); current = ""; continue; }
+    current += char;
+  }
+  if (current.trim()) lines.push(current);
+  return lines;
+}
+
+/**
+ * Reads a calling list file (CSV from Excel or Google Sheets; comma, semicolon or tab). The first line names the
+ * columns: client name, number, offer and the person to call, in any order and with the usual names. The number is
+ * required; the rest may be empty.
+ */
+export function parseCallUploadCsv(text: string): CallUploadFile {
+  const none = { name: null, phone: null, offer: null, user: null };
+  const lines = csvLines(text);
+  if (lines.length < 2) return { rows: [], columns: none, problem: "The file needs a heading line and at least one row." };
+  const head = lines[0]!;
+  const delimiter = [",", ";", "\t"].reduce((best, candidate) => (head.split(candidate).length > head.split(best).length ? candidate : best), ",");
+  const headers = csvCells(head, delimiter).map((cell) => cell.toLowerCase().replace(/[_.]+/g, " ").replace(/\s+/g, " ").trim());
+  const index: Record<keyof CallUploadRow, number> = { name: -1, phone: -1, offer: -1, user: -1 };
+  const taken = new Set<number>();
+  for (const key of ["phone", "user", "offer", "name"] as const) {
+    for (const wanted of COLUMN_NAMES[key]) {
+      const found = headers.findIndex((header, at) => !taken.has(at) && header === wanted);
+      if (found >= 0) { index[key] = found; taken.add(found); break; }
+    }
+  }
+  const columns = Object.fromEntries((Object.keys(index) as (keyof CallUploadRow)[]).map((key) => [key, index[key] >= 0 ? csvCells(head, delimiter)[index[key]]! : null])) as Record<keyof CallUploadRow, string | null>;
+  if (index.phone < 0) return { rows: [], columns, problem: "No column with the mobile number (call it Number, Mobile or Phone)." };
+  const rows: CallUploadRow[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = csvCells(line, delimiter);
+    const cell = (key: keyof CallUploadRow) => (index[key] >= 0 ? (cells[index[key]] ?? "").trim() : "");
+    if (!cells.some((value) => value)) continue;
+    rows.push({ name: cell("name"), phone: cell("phone"), offer: cell("offer"), user: cell("user") });
+  }
+  if (!rows.length) return { rows, columns, problem: "The file has no rows." };
+  if (rows.length > CALL_UPLOAD_MAX_ROWS) return { rows: [], columns, problem: `Upload up to ${CALL_UPLOAD_MAX_ROWS.toLocaleString("en-IN")} rows at a time.` };
+  return { rows, columns, problem: null };
+}
+
+/** The people who share rows naming nobody, started where the last part stopped, so turns run on across parts. */
+export function rotateSpread<T>(people: readonly T[], used: number): T[] {
+  if (!people.length) return [];
+  const start = used % people.length;
+  return [...people.slice(start), ...people.slice(0, start)];
+}
+
+/** A thank-you after a call, ready to edit. */
+export function thankYouMessage(clientName: string | null, offer: string | null): string {
+  const first = (clientName ?? "").trim().split(/\s+/)[0] ?? "";
+  return `Thank you for your time${first ? `, ${first}` : ""}. ${offer ? `As we discussed, the ${offer} is on now. ` : ""}We look forward to welcoming you at MK Jewels.`;
+}
+
+/** The WhatsApp address of a number (+91 98200 12345 -> https://wa.me/919820012345), with a message if given. */
+export function whatsAppLink(dial: string, text?: string | null): string {
+  const digits = dial.replace(/\D/g, "");
+  return `https://wa.me/${digits}${text?.trim() ? `?text=${encodeURIComponent(text.trim())}` : ""}`;
+}
+
+export type CallUploadResult = Readonly<{
+  list_id: string; list_code: string; upload_id: string; rows: number; added: number; new_clients: number; skipped: number;
+  problems: readonly Readonly<{ row: number; problem: string; value: string }>[];
+  by_person: readonly Readonly<{ name: string; count: number }>[];
+}>;
+
+export type CallPerformanceRow = Readonly<{
+  staff_id: string | null; name: string | null; offer_id?: string | null; offer?: string | null;
+  given: number; pending: number; calls: number; list_calls?: number; connected: number; positive: number; clients?: number; visited: number; bought: number;
+}>;
+export type CallPerformance = Readonly<{ can_review: boolean; rows: readonly CallPerformanceRow[]; people: readonly CallPerformanceRow[]; offers: readonly CallPerformanceRow[] }>;
+
+/** The calling report as CSV, with no customer details (counts only). */
+export function callPerformanceCsv(report: CallPerformance): string {
+  const cell = (value: string | number | null | undefined) => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
+  };
+  const head = ["Person", "Offer", "Clients given", "Still to call", "Calls", "Calls from the list", "Connected", "Positive", "Visited after the call", "Bought after the call"];
+  const lines = report.rows.map((row) => [row.name ?? "Nobody", row.offer ?? "No offer", row.given, row.pending, row.calls, row.list_calls ?? 0, row.connected, row.positive, row.visited, row.bought].map(cell).join(","));
+  return [head.join(","), ...lines].join("\n");
+}
+
+export type CallInsightRow = Readonly<{
+  call: CallRecord;
+  ai: Readonly<{ interest: "hot" | "warm" | "cold" | "not_interested" | "unknown" | null; outcome: string | null; visit_intent: boolean | null; visit_when: string | null;
+    summary: string | null; evidence: readonly string[]; signals: readonly string[]; transcript: string | null; engine: string | null; read_at: string }>;
+  interested: boolean; differs: boolean; unsaved: boolean;
+}>;
+export type CallInsights = Readonly<{
+  counts: Readonly<{ all: number; interested: number; differs: number; unsaved: number; highlighted: number }>;
+  total: number; rows: readonly CallInsightRow[];
+}>;
+export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; counts: Readonly<Partial<Record<"pending" | "processing" | "done" | "failed" | "skipped", number>>> }>;

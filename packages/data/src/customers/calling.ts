@@ -7,6 +7,7 @@ import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import {
+  CALL_UPLOAD_CHUNK, rotateSpread, type CallInsights, type CallInsightsSetup, type CallPerformance, type CallUploadResult, type CallUploadRow,
   callFilterPayload, callSheetPayload, type CallDashboard, type CallerId, type CallFilters, type CallListAddResult, type CallLists,
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
@@ -18,9 +19,9 @@ export const CALL_RECORDINGS_BUCKET = "call-recordings";
 // Shapes fixed by migration 0588.
 const as = <T>(value: unknown): T => value as T;
 
-export async function startCall(clientCode: string, options: Readonly<{ phone?: string | null; listItemId?: string | null }> = {}): Promise<CallStart> {
+export async function startCall(clientCode: string, options: Readonly<{ phone?: string | null; listItemId?: string | null; channel?: "phone" | "whatsapp" }> = {}): Promise<CallStart> {
   const { data, error } = await db().rpc(clientRpc("crm_v2_call_start", clientCode), {
-    p_client_code: clientCode, p_phone: options.phone ?? null, p_list_item_id: options.listItemId ?? null,
+    p_client_code: clientCode, p_phone: options.phone ?? null, p_list_item_id: options.listItemId ?? null, p_channel: options.channel ?? "phone",
   });
   if (error) throw error;
   return as<CallStart>(data);
@@ -147,4 +148,68 @@ export async function loadCallOptions(): Promise<CallOptions> {
   const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_options"), {}));
   if (error) throw error;
   return as<CallOptions>(data);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Migration 0590: bulk upload, WhatsApp messages, the calling report, recording reading.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Uploads a calling list file in parts of 500 rows (the first part makes the list when it is new), so a large file
+ * never meets the database's time limit. Turns for rows naming nobody run on across the parts.
+ */
+export async function uploadCallList(request: Readonly<{ list: Readonly<{ id: string } | { name: string; purpose: string }>; fileName: string;
+  rows: readonly CallUploadRow[]; spread: readonly string[]; onProgress?: (done: number, total: number) => void }>): Promise<CallUploadResult> {
+  let listId = "id" in request.list ? request.list.id : null;
+  let unassigned = 0;
+  let total = null as CallUploadResult | null;
+  for (let start = 0; start < request.rows.length; start += CALL_UPLOAD_CHUNK) {
+    const part = request.rows.slice(start, start + CALL_UPLOAD_CHUNK);
+    const list = listId ? { id: listId, file_name: request.fileName } : { ...request.list, file_name: request.fileName };
+    const { data, error } = await db().rpc(crmRpc("crm_v2_call_upload"), {
+      p_list: list as unknown as Json, p_rows: part as unknown as Json, p_spread: request.spread.length ? rotateSpread(request.spread, unassigned) : null,
+    });
+    if (error) throw error;
+    const result = data as unknown as CallUploadResult;
+    listId = result.list_id;
+    unassigned += part.filter((row) => !row.user.trim()).length;
+    // Row numbers count from the start of the file.
+    const problems = result.problems.map((problem) => ({ ...problem, row: problem.row + start }));
+    const previous: CallUploadResult | null = total;
+    const byPerson = new Map<string, number>((previous?.by_person ?? []).map((item) => [item.name, item.count]));
+    for (const item of result.by_person) byPerson.set(item.name, (byPerson.get(item.name) ?? 0) + item.count);
+    total = {
+      ...result, rows: (previous?.rows ?? 0) + result.rows, added: (previous?.added ?? 0) + result.added, new_clients: (previous?.new_clients ?? 0) + result.new_clients,
+      skipped: (previous?.skipped ?? 0) + result.skipped, problems: [...(previous?.problems ?? []), ...problems],
+      by_person: [...byPerson].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
+    request.onProgress?.(Math.min(start + CALL_UPLOAD_CHUNK, request.rows.length), request.rows.length);
+  }
+  if (!total) throw new Error("The file has no rows.");
+  return total;
+}
+
+/** Records a WhatsApp message on the client's Timeline; returns the number to open WhatsApp on. */
+export async function logWhatsAppMessage(clientCode: string, text: string, callId?: string | null): Promise<{ dial: string }> {
+  const { data, error } = await db().rpc(clientRpc("crm_v2_call_message", clientCode), { p_client_code: clientCode, p_text: text, p_call_id: callId ?? null });
+  if (error) throw error;
+  return data as unknown as { dial: string };
+}
+
+export async function loadCallPerformance(filters: CallFilters): Promise<CallPerformance> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_performance"), { p_filters: callFilterPayload(filters) }));
+  if (error) throw error;
+  return data as unknown as CallPerformance;
+}
+
+export async function loadCallInsightsSetup(enabled?: boolean): Promise<CallInsightsSetup> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_insights_setup"), { p_enabled: enabled ?? null });
+  if (error) throw error;
+  return data as unknown as CallInsightsSetup;
+}
+
+export async function loadCallInsights(filters: CallFilters & Readonly<{ show?: string }>, offset = 0, limit = 50): Promise<CallInsights> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_insights"), { p_filters: callFilterPayload(filters), p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  return data as unknown as CallInsights;
 }

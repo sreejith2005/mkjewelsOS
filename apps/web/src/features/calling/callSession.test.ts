@@ -36,6 +36,13 @@ afterEach(() => {
 });
 
 describe("placing a call", () => {
+  it("a WhatsApp call opens WhatsApp on the client's number and the sheet waits", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", channel: "whatsapp" })).resolves.toBe("whatsapp");
+    expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: null, channel: "whatsapp" });
+    expect(open).toHaveBeenCalledWith("https://wa.me/919820058701", "_blank", "noopener,noreferrer");
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, clientCode: "MKC-101" });
+  });
   it("outside the app logs the call: the sheet opens at once", async () => {
     await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi" })).resolves.toBe("logged");
     expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1", clientCode: "MKC-101" });
@@ -45,7 +52,7 @@ describe("placing a call", () => {
     inApp();
     phone = (message) => (message.kind === "calls.dial" ? { placed: "call" } : {});
     await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", listItemId: "item-1", fromQueue: true })).resolves.toBe("dialled");
-    expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "item-1" });
+    expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "item-1", channel: "phone" });
     expect(sent[0]).toMatchObject({ ns: "jewelos-shell/1", bridgeNonce: NONCE, kind: "calls.dial", callId: CALL.id, number: "+919820058701", store: "v1" });
     expect(sent[0]).not.toHaveProperty("access_token");
     expect(callSessionState().dialing).toMatchObject({ callId: CALL.id, fromQueue: true });
