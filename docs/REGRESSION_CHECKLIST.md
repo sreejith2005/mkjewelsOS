@@ -648,3 +648,14 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   report); **Add member** shows only with users.manage / users.manage_scoped and opens Add user. Task Control
   and Reports: every tab, report and filter still works; chips match the filters. A new task, an overdue
   reminder and an FMS step each pop up at the bottom with **Open**.
+
+## Query Studio and Task Control people (2026-12-19, migration 0586)
+
+- [ ] Super Admin: menu Reports opens to "Reports" and "Query Studio". Staff without "Use Query Studio" see no entry; /reports/query-studio says it is not available.
+- [ ] Ask "Mumbai ke sabhi clients", "Leads not contacted in 60 days", "gold customers" (two choices), "delete all leads" (refused).
+- [ ] Builder: add a condition, Columns, Sort by, Show at most 20; Run; the SQL preview matches.
+- [ ] SQL: a valid query runs; `select * from users`, `... ; drop table`, `pg_catalog.pg_tables` are refused with a message.
+- [ ] Run a template, Save it, find it in My queries, pin, rename (Save changes), delete. A second Super Admin does not see it.
+- [ ] Results: masked numbers for people without full numbers; tapping a row opens the client. Export only with customer export.
+- [ ] Task Control > Templates: "Show the tasks of" a person lists only their tasks; how-often chips narrow it; "Add a task for" opens Add Task with that person; "Edit task" changes Daily to Weekly; "Start date" changes the start.
+- [ ] Phone width: Query Studio question card first, library below; Task Control bar stacks.

@@ -71,11 +71,11 @@ function RowActions({
   const style = "min-h-7 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold";
   return (
     <div className={`flex items-center gap-1 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
-      <Button className={style} disabled={busy} onClick={onEdit} variant="secondary">
-        Edit
+      <Button className={style} disabled={busy} onClick={onEdit} title="Change the task, the person, how often it repeats, its times or checklist." variant="secondary">
+        Edit task
       </Button>
-      <Button className={style} disabled={busy} onClick={onSchedule} variant="secondary">
-        Schedule
+      <Button className={style} disabled={busy} onClick={onSchedule} title="Change the date this task starts from." variant="secondary">
+        Start date
       </Button>
       {row.schedule_kind === "as_required" ? (
         <Button

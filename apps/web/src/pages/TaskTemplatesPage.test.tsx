@@ -22,7 +22,7 @@ describe("Task Control templates directory", () => {
     ]) {
       expect(source).toContain(`"${header}"`);
     }
-    for (const action of ["Edit", "Schedule", "Deactivate", "Delete"]) {
+    for (const action of ["Edit task", "Start date", "Deactivate", "Delete"]) {
       expect(source).toContain(action);
     }
   });

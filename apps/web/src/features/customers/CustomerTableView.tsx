@@ -243,7 +243,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
 }
 
 /** Which fields are columns, and their order. */
-function ColumnPicker({ fields, columns, onChange, onClose }: {
+export function ColumnPicker({ fields, columns, onChange, onClose }: {
   fields: readonly CustomerTableField[]; columns: readonly string[]; onChange: (columns: string[]) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -296,7 +296,7 @@ function ColumnPicker({ fields, columns, onChange, onClose }: {
 }
 
 /** A group of conditions joined by all/any; groups nest one level. */
-function GroupEditor({ group, fields, franchise, depth, onChange }: {
+export function GroupEditor({ group, fields, franchise, depth, onChange }: {
   group: CustomerFilterGroup; fields: readonly CustomerTableField[]; franchise: string; depth: number; onChange: (group: CustomerFilterGroup) => void;
 }) {
   const filterable = fields.filter((field) => field.filterable);

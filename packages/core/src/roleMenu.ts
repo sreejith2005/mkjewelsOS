@@ -194,6 +194,9 @@ export const TASK_IN_LOOP_PATH = "/tasks/in-loop";
  */
 export const LEGACY_RECURRING_TODO_PATH = "/recurring-todo";
 
+/** Query Studio sits inside Reports (owner 2026-12-19); query_studio.run decides who may open it (migration 0586). */
+export const QUERY_STUDIO_PATH = "/reports/query-studio";
+
 export function getPageForPath(path: string): PageId | undefined {
   path = path.split(/[?#]/, 1)[0] ?? path;
   // Task evidence used to be its own destination; it is now a panel inside Task
@@ -206,6 +209,7 @@ export function getPageForPath(path: string): PageId | undefined {
   if (path === "/settings/permissions") return "settings";
   // Each Settings section has its own address (/settings/<section>); the page decides which ones the person may open.
   if (/^\/settings\/[a-z0-9-]+$/.test(path)) return "settings";
+  if (path === QUERY_STUDIO_PATH) return "reports";
   // Assigned FMS work is protected by Tasks access, independently of builder access.
   if (path === "/tasks/fms") return "checklist_tasks";
   return ALL_MENU_ITEMS.find((item) => item.path === path)?.id;

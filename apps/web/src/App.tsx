@@ -30,6 +30,7 @@ import {
   Briefcase,
   CalendarDays,
   IndianRupee,
+  TerminalSquare,
 } from "lucide-react";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
@@ -43,6 +44,7 @@ import {
   type PageId,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
+  QUERY_STUDIO_PATH,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
@@ -93,6 +95,7 @@ const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/Ta
 const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/AssigningLeftPage").then((module) => ({ default: module.AssigningLeftPage })));
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
+const QueryStudioPage = lazyPage("query-studio", () => import("@/features/queryStudio/QueryStudioPage").then((module) => ({ default: module.QueryStudioPage })));
 const SettingsPage = lazyPage("settings", () => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 // Settings only: kept off the startup bundle (enterprise shell, 2026-12-08).
@@ -375,8 +378,15 @@ function AppShell() {
   const marketingPages = useMemo(() => MARKETING_MENU_PAGES
     .filter((page) => !page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key))))
     .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
+  // Query Studio is a page of Reports (owner 2026-12-19), shown with query_studio.run; the server checks it on every run.
+  const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run");
+  const reportsPages = useMemo(() => canQueryStudio ? [
+    { key: "reports", label: "Reports", path: "/reports", Icon: FileSpreadsheet, selected: path === "/reports" },
+    { key: "query_studio", label: "Query Studio", path: QUERY_STUDIO_PATH, Icon: TerminalSquare, selected: path === QUERY_STUDIO_PATH },
+  ] : null, [canQueryStudio, path]);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label, preload: preloadOnIntent(item.id) };
+    if (item.id === "reports" && reportsPages) return [{ ...entry, selected: path === "/reports" || path === QUERY_STUDIO_PATH, children: reportsPages }];
     if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
     if (item.id !== "crm") return [entry];
     const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
@@ -385,7 +395,7 @@ function AppShell() {
       v1,
       { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, path]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, reportsPages, path]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
@@ -444,6 +454,7 @@ function AppShell() {
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
+    : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />

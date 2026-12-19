@@ -23,7 +23,7 @@ export {
   getPageForPath,
   isImplementedPage,
 } from "./roleMenu";
-export { LEGACY_RECURRING_TODO_PATH, TASK_IN_LOOP_PATH } from "./roleMenu";
+export { LEGACY_RECURRING_TODO_PATH, QUERY_STUDIO_PATH, TASK_IN_LOOP_PATH } from "./roleMenu";
 export type { LauncherMenuItem, MenuItem, PageId, UserRole } from "./roleMenu";
 export {
   isUserAvailableForRecurringTask,
@@ -175,6 +175,7 @@ export {
 export * from "./phone";
 export * from "./security/refusal";
 export * from "./customerMaster";
+export * from "./queryStudio";
 export * from "./marketing/menu";
 export * from "./navigationGroups";
 export * from "./homeDelegation";

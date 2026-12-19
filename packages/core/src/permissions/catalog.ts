@@ -164,6 +164,9 @@ export const PERMISSION_CATALOG = [
   { key: "marketing.meetings", kind: "action", category: "Marketing", label: "Manage marketing meetings", description: "Schedule marketing review meetings, write minutes and turn action points into tasks.", defaultRoles: ["super_admin", "admin"], pageId: null },
   { key: "marketing.export", kind: "action", category: "Marketing", label: "Export marketing reports", description: "Download marketing reports as Excel. Every download is recorded.", defaultRoles: ["super_admin", "admin"], pageId: null },
   { key: "marketing.settings", kind: "action", category: "Marketing", label: "Change Marketing settings", description: "Workstreams, activity types, KPIs, report templates, approvers, reminders and brand access.", defaultRoles: ["super_admin"], pageId: null },
+  // Migration 0586: Query Studio.
+  { key: "query_studio.run", kind: "action", category: "Reports", label: "Use Query Studio", description: "Ask for client database lists in plain language, the builder or the SQL subset (Reports > Query Studio). Results still follow the person's own CRM access, masking and limits. Super Admin only by default (migration 0586).", defaultRoles: ["super_admin"], pageId: null },
+  { key: "query_studio.save", kind: "action", category: "Reports", label: "Save Query Studio queries", description: "Save named queries to run again later. Each person sees only their own saved queries.", defaultRoles: ["super_admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];
