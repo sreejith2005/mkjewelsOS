@@ -135,6 +135,87 @@ export type Database = {
         }
         Relationships: []
       }
+      query_studio_queries: {
+        Row: {
+          created_at: string
+          description: string | null
+          favorite: boolean
+          id: string
+          last_run_at: string | null
+          last_run_rows: number | null
+          name: string
+          owner_profile_id: string
+          prompt: string | null
+          spec: Json
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          favorite?: boolean
+          id?: string
+          last_run_at?: string | null
+          last_run_rows?: number | null
+          name: string
+          owner_profile_id: string
+          prompt?: string | null
+          spec: Json
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          favorite?: boolean
+          id?: string
+          last_run_at?: string | null
+          last_run_rows?: number | null
+          name?: string
+          owner_profile_id?: string
+          prompt?: string | null
+          spec?: Json
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      query_studio_runs: {
+        Row: {
+          actor_profile_id: string | null
+          duration_ms: number | null
+          id: number
+          outcome: string
+          query_id: string | null
+          ran_at: string
+          request_hash: string
+          rows_matched: number | null
+          tenant_id: string
+        }
+        Insert: {
+          actor_profile_id?: string | null
+          duration_ms?: number | null
+          id?: number
+          outcome: string
+          query_id?: string | null
+          ran_at?: string
+          request_hash: string
+          rows_matched?: number | null
+          tenant_id: string
+        }
+        Update: {
+          actor_profile_id?: string | null
+          duration_ms?: number | null
+          id?: number
+          outcome?: string
+          query_id?: string | null
+          ran_at?: string
+          request_hash?: string
+          rows_matched?: number | null
+          tenant_id?: string
+        }
+        Relationships: []
+      }
       recorder_device_days: {
         Row: {
           branch_id: string
@@ -11002,6 +11083,25 @@ export type Database = {
       }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
+      query_studio_delete_with_audit: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      query_studio_run: {
+        Args: { p_query?: string; p_request: Json }
+        Returns: Json
+      }
+      query_studio_save_with_audit: {
+        Args: {
+          p_description: string
+          p_favorite: boolean
+          p_id: string | null
+          p_name: string
+          p_prompt: string
+          p_spec: Json
+        }
+        Returns: Json
+      }
       recording_analytics: { Args: { p_filters: Json }; Returns: Json }
       recording_analytics_options: { Args: never; Returns: Json }
       record_task_calendar_event: {

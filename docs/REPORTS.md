@@ -25,6 +25,11 @@ formulas are in Git history before this date.
   written as `="+91 9876543210"` so Excel and Google Sheets keep them as text; any other
   value that starts with `= + - @` is prefixed with `'` (formula-injection guard).
 
+## Query Studio
+
+Reports > Query Studio lists clients of the CRM V1 client database by plain language, a builder or a
+read-only SQL subset. It is not a report: see `docs/QUERY_STUDIO.md`.
+
 ## Catalogue and sources
 
 | Category | Report | Key | Source |

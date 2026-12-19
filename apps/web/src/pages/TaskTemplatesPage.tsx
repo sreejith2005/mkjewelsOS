@@ -36,6 +36,7 @@ import { PeopleTab } from "@/features/taskControl/PeopleTab";
 import type { EmployeeProgressRow } from "@/features/analytics/types";
 import { lazyPage } from "@/lib/lazyPage";
 import { TemplatesTab } from "@/features/taskControl/TemplatesTab";
+import { PersonTasksBar, type FrequencyFilter } from "@/features/taskControl/PersonTasksBar";
 import { ReviewTab } from "@/features/taskControl/ReviewTab";
 import {
   RANGE_LABELS, defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, tenantToday,
@@ -204,6 +205,10 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
       (!filters.user_profile_id || row.assignee_user_id === filters.user_profile_id)),
     [templates, filters.branch_id, filters.department_id, filters.user_profile_id],
   );
+
+  // Templates: narrow one person's tasks by how often they repeat (a view aid on the rows already loaded).
+  const [frequency, setFrequency] = useState<FrequencyFilter>(null);
+  const shownTemplates = useMemo(() => frequency ? visibleTemplates.filter((row) => templateFrequencyLabel(row) === frequency) : visibleTemplates, [visibleTemplates, frequency]);
 
   const dutyRows = useMemo(() => visibleTemplates.filter((row) => isOnDemandSchedule(row)), [visibleTemplates]);
   const showDuties = tab === "tasks" && dutiesSelected && canManageTemplates;
@@ -407,6 +412,17 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         {loading ? <LoadingPanels count={4} />
           : error ? <ErrorPanel message={error} onRetry={() => void refresh()} />
           : tab === "templates" ? (
+            <div className="space-y-3">
+            <PersonTasksBar
+              adding={busyId === "new"}
+              frequency={frequency}
+              onAdd={canManageTemplates ? () => void openNew() : undefined}
+              onFrequency={setFrequency}
+              onPerson={(id) => { setFrequency(null); changeFilters({ ...filters, user_profile_id: id }); }}
+              personId={filters.user_profile_id}
+              rows={visibleTemplates}
+              users={users}
+            />
             <TemplatesTab
               busyId={busyId}
               onDelete={canDeleteTasks ? remove : undefined}
@@ -415,8 +431,9 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               onToggle={toggle}
               onAssignNow={assignNow}
               onRunNow={runNow}
-              rows={visibleTemplates}
+              rows={shownTemplates}
             />
+            </div>
           ) : tab === "review" ? (
             <ReviewTab filters={requestFilters} onOpenRecurringTasks={openRecurringTasks} reloadKey={reviewReload} />
           ) : snapshot?.tab === tab ? (
@@ -514,7 +531,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         onFinished={async () => { setSelectedTaskIds([]); if (page === 1) await refresh(); else { setPage(1); await loadTemplates(); } }} /> : null}
 
       {editing !== undefined && references ? (
-        <Modal onClose={() => setEditing(undefined)} title={editing ? "Edit task template" : "Add new task"} wide>
+        <Modal onClose={() => setEditing(undefined)} title={editing ? "Edit task" : "Add new task"} wide>
           <TaskTemplateForm data={references} initialAssigneeId={filters.user_profile_id} onCancel={() => setEditing(undefined)} onSave={save} template={editing} />
         </Modal>
       ) : null}
@@ -532,7 +549,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
       </Modal> : null}
 
       {scheduling ? (
-        <Modal onClose={() => setScheduling(null)} title="Task schedule">
+        <Modal onClose={() => setScheduling(null)} title="Start date">
           <div className="space-y-4">
             <p className="flex items-center gap-2 text-sm text-task-text-muted">
               <CalendarDays className="size-4 text-gold-secondary" />
