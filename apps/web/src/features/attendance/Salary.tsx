@@ -105,7 +105,7 @@ function Payroll({ company }: Readonly<{ company: string }>) {
 export function SlipDialog({ slip, company, onClose }: Readonly<{ slip: SalarySlip; company: string; onClose: () => void }>) {
   const sheet = useRef<HTMLDivElement>(null);
   return (
-    <Modal onClose={onClose} title={`Salary slip · ${monthLabel(slip.month)}`} wide>
+    <Modal onClose={onClose} title={`Salary slip · ${monthLabel(slip.month)}`} tone="light" wide>
       <div className="space-y-4" ref={sheet}>
         <header className="flex flex-wrap items-end justify-between gap-2 border-b border-task-border pb-3">
           <div><p className="text-xs uppercase tracking-wide text-task-text-muted">{company}</p><h3 className="text-lg font-semibold text-task-text">{slip.name}</h3>{slip.code ? <p className="text-xs text-task-text-muted">{slip.code}</p> : null}</div>

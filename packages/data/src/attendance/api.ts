@@ -22,15 +22,19 @@ export type AttendanceSetup = Readonly<{
   locations: readonly Readonly<{ id: string; name: string; branch_id: string | null; branch: string | null; latitude: number; longitude: number; radius_m: number; people: number }>[];
   holidays: readonly Readonly<{ id: string; day: string; name: string; branch_id: string | null; branch: string | null }>[];
   branches: readonly Readonly<{ id: string; name: string }>[];
+  departments: readonly Readonly<{ id: string; name: string; branch: string | null }>[];
+  approvers: readonly Readonly<{ id: string; approver_id: string; approver: string; branch_id: string | null; branch: string | null; department_id: string | null; department: string | null }>[];
+  started_on: string;
 }>;
 export type AttendancePerson = Readonly<{
   id: string; name: string; code: string | null; role: string; branch_id: string | null; branch: string | null; week_off: readonly string[];
   set_up: boolean; check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
   location_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
+  department_id: string | null; department: string | null; branch_ids: readonly string[]; since: string | null;
 }>;
 export type PersonChanges = Partial<{
   check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
-  location_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
+  location_ids: readonly string[]; branch_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
 }>;
 
 export const loadAttendanceHome = () => call<AttendanceHome>("attendance_home");
@@ -67,3 +71,10 @@ export const setAttendanceDay = (user: string, day: string, kind: "week_off" | "
 export const loadSalary = (month: string, branch: string | null) => call<SalarySlip[]>("attendance_salary", { p_month: month, ...(branch ? { p_branch: branch } : {}) });
 export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
 export const loadPayslips = (user?: string) => call<SalarySlip[]>("attendance_payslips", user ? { p_user: user } : {});
+
+export const saveOnDuty = (from: string, to: string, place: string, reason: string) =>
+  call<string>("attendance_on_duty_save", { p_from: from, p_to: to, p_place: place, p_reason: reason });
+export const saveAttendanceApprover = (approver: string, branch: string | null, department: string | null) =>
+  call<string>("attendance_approver_save", { p_approver: approver, ...(branch ? { p_branch: branch } : {}), ...(department ? { p_department: department } : {}) });
+export const removeAttendanceApprover = (id: string) => call<null>("attendance_approver_remove", { p_id: id });
+export const saveAttendanceStart = (day: string) => call<null>("attendance_start_save", { p_day: day });

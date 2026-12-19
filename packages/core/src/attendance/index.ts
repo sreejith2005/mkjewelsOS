@@ -4,8 +4,8 @@
  */
 export type AttendanceStatus =
   | "present" | "half_day" | "short" | "missing_out" | "working" | "absent" | "leave" | "half_leave"
-  | "week_off" | "holiday" | "not_yet" | "upcoming" | "not_joined" | "no_record";
-export type AttendancePlace = "office" | "other_branch" | "outside" | "field" | "regularized";
+  | "week_off" | "holiday" | "not_yet" | "upcoming" | "not_joined" | "no_record" | "before_start" | "on_duty";
+export type AttendancePlace = "office" | "other_branch" | "outside" | "field" | "regularized" | "tour";
 
 export type AttendanceDay = Readonly<{
   day: string; status: AttendanceStatus; off: "week_off" | "holiday" | null; in: string | null; out: string | null;
@@ -15,13 +15,14 @@ export type AttendanceDay = Readonly<{
 export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: number; longitude: number; radius_m: number }>;
 
 export type AttendanceHome = Readonly<{
-  me: Readonly<{ id: string; name: string; branch: string | null }>;
+  me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
   can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean }>;
   settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string }>;
   rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean }>;
   locations: readonly AttendanceLocation[];
   today: AttendanceDay | null;
   punches: readonly Readonly<{ kind: "in" | "out"; at: string; place: AttendancePlace; source: "device" | "regularized"; note: string | null; location: string | null }>[];
+  holidays: readonly Readonly<{ day: string; name: string }>[];
   pending_mine: number;
   pending_review: number;
 }>;
@@ -33,7 +34,8 @@ export type AttendanceRegister = Readonly<{
 }>;
 
 export type AttendanceRequest = Readonly<{
-  id: string; user_id: string; name: string; branch: string | null; day: string; check_in: string | null; check_out: string | null;
+  id: string; kind: "correction" | "on_duty"; to_day: string | null; place: string | null;
+  user_id: string; name: string; branch: string | null; day: string; check_in: string | null; check_out: string | null;
   reason: string; status: "pending" | "approved" | "rejected" | "cancelled"; created_at: string; reviewed_at: string | null;
   review_note: string | null; reviewer: string | null; recorded: Readonly<{ in: string | null; out: string | null }> | null;
 }>;
@@ -62,10 +64,12 @@ export const ATTENDANCE_STATUS: Readonly<Record<AttendanceStatus, Readonly<{ lab
   upcoming: { label: "", code: "", tone: "muted" },
   not_joined: { label: "Before joining", code: "–", tone: "muted" },
   no_record: { label: "No check-in", code: "–", tone: "muted" },
+  before_start: { label: "Not started", code: "", tone: "muted" },
+  on_duty: { label: "On duty", code: "OD", tone: "good" },
 };
 
 export const ATTENDANCE_PLACE: Readonly<Record<AttendancePlace, string>> = {
-  office: "At location", other_branch: "Other store", outside: "Visit outside", field: "Anywhere", regularized: "Corrected",
+  office: "At location", other_branch: "Other store", outside: "Visit outside", field: "Anywhere", regularized: "Corrected", tour: "Tour / on duty",
 };
 
 /** Straight-line distance in metres (same formula as attendance.distance_m on the server). */

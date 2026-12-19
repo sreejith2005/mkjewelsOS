@@ -36,7 +36,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
           <Button aria-label="Next month" className="min-h-9 px-2" disabled={month >= today.slice(0, 8) + "01"} onClick={() => setMonth(shiftMonths(month, 1))} variant="ghost"><ChevronRight className="size-4" /></Button>
         </div>
       }
-      title={title ?? "My days"}
+      title={title ?? "My attendance"}
     >
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : (
         <div className="space-y-4">
@@ -67,7 +67,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
             ))}
           </div>
           <div className="space-y-1.5">
-            {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
+            {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
           </div>
         </div>
       )}
@@ -102,7 +102,7 @@ export function CorrectionDialog({ day, existing, onClose, onSaved }: Readonly<{
   const [failure, setFailure] = useState<string | null>(null);
   const today = indiaToday();
   return (
-    <Modal onClose={onClose} title="Ask for correction">
+    <Modal onClose={onClose} title="Ask for correction" tone="light">
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault();
         setBusy(true); setFailure(null);

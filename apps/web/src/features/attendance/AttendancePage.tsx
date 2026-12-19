@@ -31,8 +31,8 @@ export function AttendancePage({ search, navigate, company }: Readonly<{ search:
   const go = (next: AttendanceTab) => navigate(next === "today" ? "/attendance" : `/attendance?tab=${next}`);
   const changed = () => void state.reload();
   const options = [
-    { id: "today" as const, label: "Today" },
-    { id: "days" as const, label: "My days" },
+    { id: "today" as const, label: "Home" },
+    { id: "days" as const, label: "My attendance" },
     { id: "requests" as const, label: "Requests", badge: home.can.review ? home.pending_review : home.pending_mine },
     { id: "leave" as const, label: "Leave" },
     ...(home.can.view_team ? [{ id: "team" as const, label: "Team" }] : []),
@@ -43,7 +43,7 @@ export function AttendancePage({ search, navigate, company }: Readonly<{ search:
     <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
       <PageHeader eyebrow="Team" icon={CalendarCheck} title="Attendance" />
       <div className="mb-4"><Segmented label="Attendance pages" onChange={go} options={options} value={tab} /></div>
-      {tab === "today" ? <Today home={home} onChanged={changed} />
+      {tab === "today" ? <Today home={home} onChanged={changed} onGo={go} />
         : tab === "days" ? <MyDays onRequested={changed} userId={null} />
         : tab === "requests" ? <Requests home={home} onChanged={changed} />
         : tab === "leave" ? <div className="rounded-[1.375rem] border border-task-border bg-task-bg p-3 sm:p-5"><LeaveApplications /></div>

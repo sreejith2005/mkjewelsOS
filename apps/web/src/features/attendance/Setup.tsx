@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { LocateFixed, MapPin, Plus, Trash2, UserPlus } from "lucide-react";
+import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import type { PayBasis } from "@jewelos/core/attendance";
 import {
-  enrolAttendanceBranch, loadAttendancePeople, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
+  enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
   saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/custome
 import { errorMessage } from "@/lib/format";
 import { dayLabel, indiaToday, rupees, Segmented, useAttendanceLoad } from "./parts";
 
-type Part = "people" | "locations" | "holidays" | "rules";
+type Part = "people" | "approvers" | "locations" | "holidays" | "rules";
 
 export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const [part, setPart] = useState<Part>("people");
@@ -22,11 +22,12 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const setup = state.data;
   return (
     <div className="space-y-3">
-      <Segmented label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
+      <Segmented label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
       {part === "people" ? <People payroll={payroll} setup={setup} />
+        : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <Rules onSaved={() => void state.reload()} settings={setup.settings} />}
+        : <Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} />}
     </div>
   );
 }
@@ -69,7 +70,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={person.id} onClick={() => setOpen(person)}>
                   <td className="px-4 py-2 font-medium text-task-text sm:px-5">{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></td>
                   <td className="px-4 py-2 text-task-text-muted sm:px-5">
-                    {person.check_mode === "anywhere" ? "Anywhere" : person.location_ids.length ? person.location_ids.map((id) => locationName.get(id)).join(", ") : "Their store's locations"}
+                    {person.check_mode === "anywhere" ? "Anywhere" : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
                     {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
                   </td>
                   <td className="px-4 py-2 sm:px-5">{person.set_up ? person.must_check_in ? "Yes" : "No" : <span className="text-task-text-muted">Not set up</span>}</td>
@@ -93,6 +94,7 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
   const [shiftStart, setShiftStart] = useState(person.shift_start ?? "");
   const [shiftEnd, setShiftEnd] = useState(person.shift_end ?? "");
   const [locations, setLocations] = useState<readonly string[]>(person.location_ids);
+  const [stores, setStores] = useState<readonly string[]>(person.branch_ids);
   const [basis, setBasis] = useState<PayBasis | "">(person.pay_basis ?? "");
   const [rate, setRate] = useState(person.pay_rate === null ? "" : String(person.pay_rate));
   const [moveDay, setMoveDay] = useState(indiaToday());
@@ -102,7 +104,7 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
   const save = () => {
     setBusy(true); setFailure(null);
     saveAttendancePerson(person.id, {
-      check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: locations,
+      check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: locations, branch_ids: stores,
       ...(payroll ? { pay_basis: basis || null, pay_rate: rate === "" ? null : Number(rate) } : {}),
     }).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
   };
@@ -119,7 +121,16 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
           {!anywhere ? (
             <>
               <div className="rounded-xl border border-task-border p-3">
-                <p className="mb-2 text-xs text-task-text-muted">Their locations. None ticked: their store's locations.</p>
+                <p className="mb-2 text-xs text-task-text-muted">Works at these stores (every location of each store). None ticked: their own store{person.branch ? ` (${person.branch})` : ""}.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {setup.branches.map((item) => {
+                    const on = stores.includes(item.id);
+                    return <button aria-pressed={on} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${on ? "border-gold bg-gold/15 text-task-text" : "border-task-border text-task-text-muted hover:text-task-text"}`} key={item.id} onClick={() => setStores(on ? stores.filter((id) => id !== item.id) : [...stores, item.id])} type="button">{item.name}</button>;
+                  })}
+                </div>
+              </div>
+              <div className="rounded-xl border border-task-border p-3">
+                <p className="mb-2 text-xs text-task-text-muted">Or single locations (as well as the stores above).</p>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {setup.locations.map((location) => (
                     <label className="flex items-center gap-2 text-sm text-task-text" key={location.id}>
@@ -207,7 +218,7 @@ function LocationDialog({ draft, branches, onClose, onSaved }: Readonly<{ draft:
     (position) => set({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }),
     () => setFailure("Could not read your location. Allow location and try again."), { enableHighAccuracy: true, timeout: 20000 });
   return (
-    <Modal onClose={onClose} title={value.id ? "Change location" : "Add location"}>
+    <Modal onClose={onClose} title={value.id ? "Change location" : "Add location"} tone="light">
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault(); setBusy(true); setFailure(null);
         saveAttendanceLocation({ id: value.id, name: value.name, branch_id: value.branch_id || null, latitude: Number(value.latitude), longitude: Number(value.longitude), radius_m: Number(value.radius_m) })
@@ -262,7 +273,8 @@ function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onCha
 }
 
 // ------------------------------------------------------------------ Rules
-function Rules({ settings, onSaved }: Readonly<{ settings: AttendanceSettings; onSaved: () => void }>) {
+function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: AttendanceSettings; onSaved: () => void; startedOn: string }>) {
+  const [start, setStart] = useState(startedOn);
   const [value, setValue] = useState(settings);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -288,6 +300,11 @@ function Rules({ settings, onSaved }: Readonly<{ settings: AttendanceSettings; o
           {num("default_radius_m", "Default radius (m)")}
           {num("max_accuracy_m", "Least location precision (m)")}
         </div>
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
+          <label className="block"><span className="label">Attendance started on</span><input className="field" onChange={(event) => setStart(event.target.value)} type="date" value={start} /></label>
+          <Button disabled={start === startedOn} onClick={() => saveAttendanceStart(start).then(() => { toast.success("Start date saved"); onSaved(); }).catch((cause: unknown) => toast.error(errorMessage(cause)))} type="button" variant="secondary">Save start date</Button>
+          <p className="basis-full text-xs text-task-text-muted">Days before it show as “Not started”, never absent.</p>
+        </div>
         <div className="space-y-2">
           <Switch checked={value.auto_absent} hint="People set to \u201cMust check in\u201d who have not checked in by the time below (not on week off, holiday or approved leave) are marked absent; their tasks, CRM follow-ups and FMS steps for the day go to their buddy. A later check-in gives the work back." label="Mark absent when nobody checks in" onChange={(next) => set("auto_absent", next)} />
           <label className="block max-w-xs"><span className="label">Mark absent after</span><input className="field" onChange={(event) => set("absent_after", event.target.value)} type="time" value={value.absent_after} /></label>
@@ -305,6 +322,53 @@ function Rules({ settings, onSaved }: Readonly<{ settings: AttendanceSettings; o
         {failure ? <Notice tone="danger">{failure}</Notice> : null}
         <div className="flex justify-end"><Button disabled={busy} type="submit">{busy ? "Saving…" : "Save rules"}</Button></div>
       </form>
+    </SectionCard>
+  );
+}
+
+// ------------------------------------------------------------------ Approvers
+function Approvers({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
+  const people = useAttendanceLoad(() => loadAttendancePeople(null), "approver-people");
+  const [approver, setApprover] = useState("");
+  const [branch, setBranch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const add = () => {
+    if (!approver) return;
+    setBusy(true);
+    saveAttendanceApprover(approver, branch || null, department || null).then(() => { toast.success("Approver added"); setBranch(""); setDepartment(""); onChanged(); })
+      .catch((cause: unknown) => toast.error(errorMessage(cause))).finally(() => setBusy(false));
+  };
+  return (
+    <SectionCard title="Who approves whom">
+      <p className="mb-3 text-sm text-task-text-muted">Requests go to the approvers covering the person's store and department.</p>
+      <div className="mb-4 grid gap-2 rounded-xl border border-task-border p-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+        <label className="block"><span className="label">Approver</span>
+          <select className="field" onChange={(event) => setApprover(event.target.value)} value={approver}>
+            <option value="">Choose a person</option>
+            {(people.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.name}{person.branch ? ` · ${person.branch}` : ""}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="label">For store</span>
+          <select className="field" onChange={(event) => setBranch(event.target.value)} value={branch}><option value="">Every store</option>{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        </label>
+        <label className="block"><span className="label">For department</span>
+          <select className="field" onChange={(event) => setDepartment(event.target.value)} value={department}><option value="">Every department</option>{setup.departments.map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` · ${item.branch}` : ""}</option>)}</select>
+        </label>
+        <Button disabled={!approver || busy} onClick={add}><Plus className="size-4" />Add</Button>
+      </div>
+      {!setup.approvers.length ? <EmptyState title="No approvers yet">Example: the Bandra store manager for Bandra, every department; the HR manager for the back office departments; the CRM lead for the CRM department.</EmptyState> : (
+        <ul className="divide-y divide-task-border rounded-xl border border-task-border">
+          {setup.approvers.map((rule) => (
+            <li className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm" key={rule.id}>
+              <ShieldCheck aria-hidden className="size-4 text-gold-secondary" />
+              <span className="font-medium text-task-text">{rule.approver}</span>
+              <span className="flex-1 text-task-text-muted">approves {rule.department ?? "every department"} · {rule.branch ?? "every store"}</span>
+              <Button aria-label={`Remove ${rule.approver}`} className="min-h-8 px-2" onClick={() => removeAttendanceApprover(rule.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause)))} variant="ghost"><Trash2 className="size-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </SectionCard>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +32,10 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
 
 /** Open dialogs in opening order. Escape closes only the one on top: a dialog nested inside
  *  another (a confirmation inside a workspace dialog) is on top of it, else the last opened. */
-const openModals: HTMLElement[] = [];
-const topModal = () => openModals.filter((dialog) => !openModals.some((other) => other !== dialog && dialog.contains(other))).at(-1);
+// Dialogs render in a portal, so nesting is tracked through React (a dialog opened inside another is deeper), not the DOM.
+const ModalDepth = createContext(0);
+const openModals: { dialog: HTMLElement; depth: number }[] = [];
+const topModal = () => openModals.reduce<{ dialog: HTMLElement; depth: number } | undefined>((top, item) => !top || item.depth >= top.depth ? item : top, undefined)?.dialog;
 
 export function Modal({
   title,
@@ -56,6 +59,7 @@ export function Modal({
   fitted?: boolean;
 }) {
   const titleId = useId();
+  const depth = useContext(ModalDepth) + 1;
   const dialogRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -101,7 +105,8 @@ export function Modal({
       (preferred ?? dialogRef.current)?.focus();
     });
     const dialog = dialogRef.current;
-    if (dialog) openModals.push(dialog);
+    const entry = dialog ? { dialog, depth } : null;
+    if (entry) openModals.push(entry);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && (!dialog || topModal() === dialog)) {
         event.preventDefault();
@@ -112,7 +117,7 @@ export function Modal({
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
-      if (dialog) openModals.splice(openModals.indexOf(dialog), 1);
+      if (entry) openModals.splice(openModals.indexOf(entry), 1);
       document.body.style.overflow = previousOverflow;
       restoreFocusRef.current?.focus();
     };
@@ -135,7 +140,8 @@ export function Modal({
     }
   };
 
-  return (
+  // In a portal: a card with backdrop-filter or a transform would otherwise become the dialog's frame and clip it.
+  const markup = (
     <div
       ref={backdropRef}
       className={cn("fixed inset-0 z-50 flex items-end justify-center bg-obsidian/70 p-0 backdrop-blur-sm duration-200 animate-in fade-in sm:items-center sm:p-4", mobileFullscreen && "transition-none")}
@@ -180,10 +186,11 @@ export function Modal({
             <X />
           </Button>
         </header>
-        {children}
+        <ModalDepth.Provider value={depth}>{children}</ModalDepth.Provider>
       </section>
     </div>
   );
+  return typeof document === "undefined" ? markup : createPortal(markup, document.body);
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {

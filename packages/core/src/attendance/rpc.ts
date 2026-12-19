@@ -2,6 +2,10 @@ import type { Json } from "../database.types";
 
 /** The Attendance functions of migration 0587, kept apart from the generated types like the Marketing ones. */
 export type AttendanceFunctions = {
+  attendance_approver_remove: { Args: { p_id: string }; Returns: undefined };
+  attendance_approver_save: { Args: { p_approver: string; p_branch?: string; p_department?: string }; Returns: string };
+  attendance_on_duty_save: { Args: { p_from: string; p_place: string; p_reason: string; p_to: string }; Returns: string };
+  attendance_start_save: { Args: { p_day: string }; Returns: undefined };
   attendance_day_override: { Args: { p_day: string; p_kind: string | null; p_note?: string; p_user: string }; Returns: undefined };
   attendance_days: { Args: { p_from: string; p_to: string; p_user: string | null }; Returns: Json };
   attendance_holiday_remove: { Args: { p_id: string }; Returns: undefined };

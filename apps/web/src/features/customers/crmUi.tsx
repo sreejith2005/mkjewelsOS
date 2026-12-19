@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui";
@@ -205,7 +206,8 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
-  return (
+  // In a portal for the same reason as Modal: a blurred or transformed card would clip a fixed panel.
+  const markup = (
     <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section aria-labelledby={titleId} aria-modal="true" className={cn(
         "flex h-full w-full flex-col border-task-border bg-task-bg pt-[env(safe-area-inset-top)] text-task-text shadow-2xl outline-none",
@@ -224,6 +226,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
       </section>
     </div>
   );
+  return typeof document === "undefined" ? markup : createPortal(markup, document.body);
 }
 
 /** A segmented choice (All / Clients / Leads), with counts when known. */
