@@ -257,6 +257,11 @@
       display: none;
     }
 
+    /* Phones with two or more floating actions: one "Actions" button; the others wait behind it and lift
+       one level up when it is open (components/shell/PhoneActionsDock.tsx). */
+    html[data-fab-dock="closed"] .floating-action:not([data-fab-trigger]) { opacity: 0; pointer-events: none; transform: translateY(0.5rem) scale(0.9); }
+    html[data-fab-dock="open"] .floating-action:not([data-fab-trigger]) { transform: translateY(-3.75rem); opacity: 1; pointer-events: auto; }
+
     html[data-keyboard="open"] main {
       --sticky-bottom: 0px;
       padding-bottom: 1rem;

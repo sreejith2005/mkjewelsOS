@@ -1,9 +1,11 @@
 import { canReviewTask, crmFollowUpTaskClientPath, describeDue, fmsWorkTitle, presentFmsWorkContext } from "@jewelos/core";
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "lucide-react";
 import { calculateTaskChecklistProgress, effectiveTaskDeadline, isTaskFeedItemOverdue, TASK_EVIDENCE_ACCEPT, taskEvidenceFileError, type Enums, type TaskMutationCapability } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { Sheet } from "@/components/Sheet";
 import type { TaskBundle } from "./api";
 import { FmsWorkContext } from "@/features/fms/FmsWorkContext";
 import { TaskChecklist } from "./TaskChecklist";
@@ -63,6 +65,28 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
   const detailsId = `task-details-${taskInput.id ?? "task"}`;
   const detailsLabel = `Details for ${taskInput.title ?? "task"}`;
   const [expanded, setExpanded] = useState(false);
+  // Phones (both presentations): the task is one compact row in the list; tapping it opens the
+  // task on its own full-screen page with a single primary action, instead of growing in place.
+  const phone = useMediaQuery("(max-width: 639px)");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetEntry = useRef(false);
+  useEffect(() => {
+    if (!sheetOpen) return;
+    // Back (browser, Android) closes the task and returns to the same place in the list.
+    const onPop = () => { sheetEntry.current = false; setSheetOpen(false); setExpanded(false); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [sheetOpen]);
+  const openSheet = () => {
+    setExpanded(true);
+    setSheetOpen(true);
+    try { window.history.pushState({ ...(window.history.state as object | null), jewelosTaskSheet: taskInput.id ?? true }, ""); sheetEntry.current = true; } catch { sheetEntry.current = false; }
+  };
+  const closeSheet = () => {
+    if (sheetEntry.current) { window.history.back(); return; }
+    setSheetOpen(false);
+    setExpanded(false);
+  };
   const [busy, setBusy] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +139,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
   // the checklist instead of completing, uploading or opening the form.
   const hasChecklist = task.task_type !== "fms" && task.checklists.length > 0;
   const checklistPending = hasChecklist && !completed && !checklistProgress.canCompleteRequiredItems;
-  const openChecklist = () => { setExpanded(true); setChecklistRequested(true); };
+  const openChecklist = () => { if (phone && !sheetOpen) openSheet(); else setExpanded(true); setChecklistRequested(true); };
   const canComplete = !checklistPending && (!requiresEvidence || task.hasAttachment) && (!task.requires_form || task.hasFormSubmission);
   const canShowDirectComplete = !formOnlyAction && !readOnly && !completed && !blocked;
   const canShowDirectUpload = canShowDirectComplete && requiresEvidence && !task.hasAttachment;
@@ -128,7 +152,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
       await onAction(action);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Task update failed");
-      setExpanded(true);
+      if (phone && !sheetOpen) openSheet(); else setExpanded(true);
     } finally {
       setBusy(false);
     }
@@ -140,7 +164,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
     const fileError = taskEvidenceFileError(file);
     if (fileError) {
       setError(fileError);
-      setExpanded(true);
+      if (phone && !sheetOpen) openSheet(); else setExpanded(true);
       input.value = "";
       return;
     }
@@ -167,6 +191,68 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
   // A CRM V2 follow-up: the client's page has the number, the history and the next follow-up.
   const clientPath = crmFollowUpTaskClientPath(task);
   const StatusIcon = completed ? CheckCircle2 : blocked ? PauseCircle : overdue ? AlertTriangle : Clock;
+
+  // The task's sections, shared by the computer card (inline) and the phone page (sheet). On the phone page the
+  // one primary action lives in the footer, so the checklist footer and the bottom form buttons are left out.
+  const renderDetail = (inSheet: boolean) => <>
+      {description ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-task-text">{description}</p> : null}
+      {canReviewTask(task, viewerId) ? <div className="mt-3 space-y-2 rounded-xl border border-task-border bg-task-muted p-3">
+      <Field label="Review note"><input className="task-field" maxLength={2000} onChange={(event) => setReviewNote(event.target.value)} placeholder="Required when returning work" value={reviewNote} /></Field>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => void act({ kind: "review", decision: "verified", note: reviewNote })} type="button">Approve completed work</Button>
+        <Button disabled={busy || !reviewNote.trim()} onClick={() => void act({ kind: "review", decision: "rejected", note: reviewNote })} type="button" variant="secondary">Return for rework</Button>
+      </div>
+    </div> : null}
+    {error ? <Notice tone="danger">{error}</Notice> : null}
+      {blocked ? <Notice tone="task">Coverage required. This task is waiting for a manager to arrange cover, so it cannot be completed yet. Ask your manager if it is urgent.</Notice> : null}
+      {hasChecklist ? <TaskChecklist disabled={busy} interactive={!completed && !readOnly && !blocked} items={task.checklists} onToggle={toggleChecklistItem} ref={checklistPanel} saving={checklistSaves > 0}
+        footer={!inSheet && !checklistPending && !completed && !readOnly && !blocked && !task.requires_form && (!requiresEvidence || task.hasAttachment) ? <Button aria-label={`Complete checklist: ${titleText}`} className="w-full bg-task-accent text-task-text hover:bg-task-accent/90 sm:w-auto sm:self-end" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />Complete task</Button> : null} /> : null}
+      {!readOnly && requiresEvidence && !completed && !(inSheet && canShowDirectUpload && !checklistPending) ? <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-task-border bg-task-bg p-3 text-sm text-task-text"><FileUp className="size-4" /><span>{task.hasAttachment ? "Evidence uploaded · add another" : "Upload required evidence"}</span><input accept={TASK_EVIDENCE_ACCEPT} className="sr-only" disabled={busy} onChange={(event) => void upload(event)} type="file" /></label> : null}
+      {inSheet ? null : fmsFormAction && !blocked ? <Button disabled={busy || !task.form_template_id} onClick={() => void act({ kind: "fill_fms_form" })} type="button"><CheckCircle2 />Complete FMS form</Button> : fmsStageAction && !blocked ? <Button disabled={busy} onClick={() => void act({ kind: "open_fms_stage" })} type="button"><CheckCircle2 />Open FMS workflow</Button> : formOnlyAction && !readOnly && !blocked ? <Button disabled={busy || !task.form_template_id || checklistPending} onClick={() => void act({ kind: "fill_form" })} type="button"><CheckCircle2 />Complete form</Button> : null}
+      {task.task_type === "fms" ? task.fms_instance_id && task.fms_instance_stage_id ? <FmsWorkContext instanceId={task.fms_instance_id} instanceStageId={task.fms_instance_stage_id} /> : <Notice tone="task">Complete the initial form to start this workflow.</Notice> : <TaskDetails task={taskInput} />}
+      {task.task_type !== "fms" && task.id ? <TaskRemarks canComment={task.isWatchedByViewer} taskId={task.id} /> : null}
+      {task.task_type !== "fms" && task.id ? <TaskSupervision work={{ taskId: task.id }} /> : task.fms_instance_stage_id ? <TaskSupervision work={{ stageId: task.fms_instance_stage_id }} /> : null}
+      {!formOnlyAction && capability.canUseElevatedActions && task.task_type === "delegation" && !completed && !blocked ? <form className="grid gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); void act({ kind: "revise", datetime: new Date(revision).toISOString(), reason: revisionReason }); }}><Field label="Revised date"><input className="task-field" onChange={(event) => setRevision(event.target.value)} required type="datetime-local" value={revision} /></Field><Field label="Reason"><input className="task-field" onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} /></Field><Button className="self-end bg-task-accent text-task-text hover:bg-task-accent/90" disabled={busy} type="submit">Revise</Button></form> : null}
+      {management}
+    </>;
+
+  if (phone) {
+    const metaParts = [due.label, statusLabel, hasChecklist && checklistProgress.totalItems > 1 ? `${checklistProgress.completedItems}/${checklistProgress.totalItems}` : null].filter(Boolean);
+    const RowIcon = completed ? CheckCircle2 : blocked ? PauseCircle : task.status === "in_progress" ? CircleDot : overdue ? AlertTriangle : Circle;
+    const nextStep = () => {
+      const panel = checklistPanel.current;
+      const step = panel?.querySelector<HTMLElement>("[data-next-step]") ?? panel;
+      step?.scrollIntoView?.({ block: "center", behavior: "auto" });
+      (step?.querySelector<HTMLElement>("button, input") ?? step)?.focus?.({ preventScroll: true });
+    };
+    // Exactly one primary action, chosen by the same gates as the card.
+    const primary = completed || readOnly && !faceAction && !fmsFormAction && !fmsStageAction ? null
+      : blocked ? <p className="text-sm text-task-text-muted">Waiting for a manager to arrange cover.</p>
+      : checklistPending && !readOnly ? <Button className="min-h-12 w-full" onClick={nextStep} type="button"><ListChecks />Continue checklist · {checklistProgress.completedItems} of {checklistProgress.totalItems}</Button>
+      : faceAction ? <Button aria-label={faceAction.name} className="min-h-12 w-full" disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button>
+      : canShowDirectUpload ? <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-task-accent px-4 text-sm font-semibold text-on-gold"><FileUp className="size-4" />Upload evidence and complete<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${titleText}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label>
+      : canShowDirectComplete ? <Button aria-label={`Complete task: ${titleText}`} className="min-h-12 w-full" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />{busy ? "Saving…" : "Complete task"}</Button>
+      : null;
+    return <>
+      <button aria-label={`${titleText}. ${metaParts.join(", ")}. Open task`} className="flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-task-muted" data-task-row="" onClick={openSheet} type="button">
+        <RowIcon aria-hidden className={cn("size-[18px] shrink-0", completed ? "text-success" : blocked ? "text-task-warning" : overdue ? "text-task-overdue" : "text-task-text-muted")} />
+        <span className="min-w-0 flex-1">
+          <span className={cn("line-clamp-2 break-words text-[15px] font-semibold leading-snug text-task-text", completed && "text-task-text-muted line-through")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-task-text-muted">
+            <span className={cn(due.tone === "overdue" && "font-medium text-task-overdue")}>{due.label}</span>
+            {metaParts.slice(1).map((part) => <span key={String(part)}> · <span className={cn(part === "Overdue" && "font-medium text-task-overdue")}>{part}</span></span>)}
+            {task.task_type === "fms" ? <span> · FMS</span> : null}
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted" />
+      </button>
+      {sheetOpen ? <Sheet back closeLabel="Back to tasks" description={<span className="flex flex-wrap gap-x-2">{[statusLabel, due.label, task.priority ? `${task.priority[0]?.toUpperCase()}${task.priority.slice(1)} priority` : null, ownTask ? null : task.assigneeName].filter(Boolean).join(" · ")}</span>} footer={primary} onClose={closeSheet} title={titleText} wrapTitle>
+        <div className="flex flex-col gap-5" data-task-detail="">
+          {renderDetail(true)}
+        </div>
+      </Sheet> : null}
+    </>;
+  }
 
   return <article className={cn("overflow-hidden rounded-2xl border bg-task-bg shadow-card transition-shadow duration-200 hover:shadow-lift", completed ? "border-success/40 opacity-80" : blocked ? "border-task-warning/60" : overdue ? "border-task-overdue/50" : task.isWatchedByViewer ? "border-task-accent/50" : "border-task-border")}>
     {/* On a phone the title gets the full width and the main action sits under it as a large, thumb-sized button. */}
@@ -199,26 +285,6 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
         : canShowDirectUpload ? <label className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition active:scale-[0.97]", FACE_ACTION_CLASS)}><FileUp className="size-4" />Upload<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${task.title ?? "task"}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label> : canShowDirectComplete ? <Button aria-label={`Complete task: ${task.title ?? "task"}`} className={FACE_ACTION_CLASS} disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />{busy ? "Saving…" : "Complete"}</Button>
         : faceAction ? <Button aria-label={faceAction.name} className={FACE_ACTION_CLASS} disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button> : null}
     </div>
-    {expanded ? <section aria-label={detailsLabel} className="flex flex-col gap-4 border-t border-task-border bg-task-muted p-4" id={detailsId}>
-      {description ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-task-text">{description}</p> : null}
-      {canReviewTask(task, viewerId) ? <div className="mt-3 space-y-2 rounded-xl border border-task-border bg-task-muted p-3">
-      <Field label="Review note"><input className="task-field" maxLength={2000} onChange={(event) => setReviewNote(event.target.value)} placeholder="Required when returning work" value={reviewNote} /></Field>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => void act({ kind: "review", decision: "verified", note: reviewNote })} type="button">Approve completed work</Button>
-        <Button disabled={busy || !reviewNote.trim()} onClick={() => void act({ kind: "review", decision: "rejected", note: reviewNote })} type="button" variant="secondary">Return for rework</Button>
-      </div>
-    </div> : null}
-    {error ? <Notice tone="danger">{error}</Notice> : null}
-      {blocked ? <Notice tone="task">Coverage required. This task is waiting for a manager to arrange cover, so it cannot be completed yet. Ask your manager if it is urgent.</Notice> : null}
-      {hasChecklist ? <TaskChecklist disabled={busy} interactive={!completed && !readOnly && !blocked} items={task.checklists} onToggle={toggleChecklistItem} ref={checklistPanel} saving={checklistSaves > 0}
-        footer={!checklistPending && !completed && !readOnly && !blocked && !task.requires_form && (!requiresEvidence || task.hasAttachment) ? <Button aria-label={`Complete checklist: ${titleText}`} className="w-full bg-task-accent text-task-text hover:bg-task-accent/90 sm:w-auto sm:self-end" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />Complete task</Button> : null} /> : null}
-      {!readOnly && requiresEvidence && !completed ? <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-task-border bg-task-bg p-3 text-sm text-task-text"><FileUp className="size-4" /><span>{task.hasAttachment ? "Evidence uploaded · add another" : "Upload required evidence"}</span><input accept={TASK_EVIDENCE_ACCEPT} className="sr-only" disabled={busy} onChange={(event) => void upload(event)} type="file" /></label> : null}
-      {fmsFormAction && !blocked ? <Button disabled={busy || !task.form_template_id} onClick={() => void act({ kind: "fill_fms_form" })} type="button"><CheckCircle2 />Complete FMS form</Button> : fmsStageAction && !blocked ? <Button disabled={busy} onClick={() => void act({ kind: "open_fms_stage" })} type="button"><CheckCircle2 />Open FMS workflow</Button> : formOnlyAction && !readOnly && !blocked ? <Button disabled={busy || !task.form_template_id || checklistPending} onClick={() => void act({ kind: "fill_form" })} type="button"><CheckCircle2 />Complete form</Button> : null}
-      {task.task_type === "fms" ? task.fms_instance_id && task.fms_instance_stage_id ? <FmsWorkContext instanceId={task.fms_instance_id} instanceStageId={task.fms_instance_stage_id} /> : <Notice tone="task">Complete the initial form to start this workflow.</Notice> : <TaskDetails task={taskInput} />}
-      {task.task_type !== "fms" && task.id ? <TaskRemarks canComment={task.isWatchedByViewer} taskId={task.id} /> : null}
-      {task.task_type !== "fms" && task.id ? <TaskSupervision work={{ taskId: task.id }} /> : task.fms_instance_stage_id ? <TaskSupervision work={{ stageId: task.fms_instance_stage_id }} /> : null}
-      {!formOnlyAction && capability.canUseElevatedActions && task.task_type === "delegation" && !completed && !blocked ? <form className="grid gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); void act({ kind: "revise", datetime: new Date(revision).toISOString(), reason: revisionReason }); }}><Field label="Revised date"><input className="task-field" onChange={(event) => setRevision(event.target.value)} required type="datetime-local" value={revision} /></Field><Field label="Reason"><input className="task-field" onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} /></Field><Button className="self-end bg-task-accent text-task-text hover:bg-task-accent/90" disabled={busy} type="submit">Revise</Button></form> : null}
-      {management}
-    </section> : null}
+    {expanded && !phone ? <section aria-label={detailsLabel} className="flex flex-col gap-4 border-t border-task-border bg-task-muted p-4" id={detailsId}>{renderDetail(false)}</section> : null}
   </article>;
 }

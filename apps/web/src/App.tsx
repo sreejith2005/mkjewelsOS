@@ -47,6 +47,7 @@ import {
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
+import { PhoneActionsDock } from "./components/shell/PhoneActionsDock";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
@@ -95,7 +96,6 @@ const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then
 const SettingsPage = lazyPage("settings", () => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 // Settings only: kept off the startup bundle (enterprise shell, 2026-12-08).
-const DailyChecklistManager = lazyPage("daily-checklist-manager", () => import("@/features/daily-checklists/DailyChecklistManager").then((module) => ({ default: module.DailyChecklistManager })));
 // The topbar's "New task": the same composer the voice button opens, loaded on first use.
 const QuickTaskComposer = lazyPage("quick-task", () => import("@/features/tasks/GlobalVoiceTaskComposer").then((module) => ({ default: module.GlobalVoiceTaskComposer })));
 const PermissionManagementPage = lazyPage("permission-management", () => import("@/features/permissions/PermissionManagementPage").then((module) => ({ default: module.PermissionManagementPage })));
@@ -447,7 +447,7 @@ function AppShell() {
     : currentPage === "reports" ? <ReportsPage />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
-    : currentPage === "settings" ? <><SettingsPage /><div className="pb-8 pt-4"><DailyChecklistManager /></div></>
+    : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
       : currentPage === "checklist_tasks" ? path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
@@ -491,6 +491,7 @@ function AppShell() {
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
     {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
+    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0) + (canUseGlobalVoice ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     </FormCrmServicesContext.Provider>

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -8,12 +8,19 @@ import { cn } from "@/lib/utils";
  * full screen on a phone, with one scroll area. Esc and the backdrop close it,
  * focus stays inside while open and returns to the trigger afterwards.
  */
-export function Sheet({ children, description, onClose, title, width = "lg" }: Readonly<{
+export function Sheet({ back = false, children, closeLabel = "Close", description, footer, onClose, title, width = "lg", wrapTitle = false }: Readonly<{
   children: ReactNode;
   description?: ReactNode;
   onClose: () => void;
   title: ReactNode;
   width?: "md" | "lg" | "xl";
+  /** One sticky action row above the safe area (a record's single primary action). */
+  footer?: ReactNode;
+  /** Long titles wrap instead of being cut (a task's full title). */
+  wrapTitle?: boolean;
+  closeLabel?: string;
+  /** A page-like sheet (phone task page): the close control is a Back arrow at the start. */
+  back?: boolean;
 }>) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -71,13 +78,15 @@ export function Sheet({ children, description, onClose, title, width = "lg" }: R
         tabIndex={-1}
       >
         <header className="flex shrink-0 items-start gap-3 border-b border-task-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
+          {back ? <button aria-label={closeLabel} className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-task-text hover:bg-task-muted" onClick={onClose} type="button"><ArrowLeft aria-hidden className="size-5" /></button> : null}
           <div className="min-w-0 flex-1 pt-1">
-            <h2 className="truncate text-lg font-semibold" id={titleId}>{title}</h2>
+            <h2 className={cn("text-lg font-semibold", wrapTitle ? "break-words leading-snug" : "truncate")} id={titleId}>{title}</h2>
             {description ? <div className="mt-0.5 text-sm text-task-text-muted">{description}</div> : null}
           </div>
-          <button aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} type="button"><X aria-hidden className="size-5" /></button>
+{back ? null : <button aria-label={closeLabel} className="flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} type="button"><X aria-hidden className="size-5" /></button>}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">{children}</div>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5", footer ? "pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]")}>{children}</div>
+        {footer ? <footer className="shrink-0 border-t border-task-border bg-task-bg px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5" data-sheet-footer="">{footer}</footer> : null}
       </section>
     </div>
   );
