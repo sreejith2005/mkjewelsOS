@@ -31,8 +31,7 @@ describe("settings sections", () => {
     expect(ids).not.toContain("crm-v2");
     expect(ids).not.toContain("data-maintenance");
     expect(ids).not.toContain("diagnostics");
-    expect(ids).not.toContain("appearance");
-    expect(visibleSettingsSections({ ...ctx("staff"), focus: true }).map((section) => section.id)).toContain("appearance");
+    expect(resolveSettingsSection("/settings/appearance", "", ctx("staff"))).toBe("interface");
   });
 
   it("mounts and loads only the open section", async () => {

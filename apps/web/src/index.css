@@ -355,6 +355,11 @@
   html[data-interface="focus"][data-focus-accent="violet"] { --color-gold: 93 53 166; --color-gold-secondary: 93 53 166; --color-task-accent: 93 53 166; --color-on-gold: 255 255 255; --color-task-accent-soft: 230 221 245; --focus-hero-a: 110 68 186; --focus-hero-b: 93 53 166; --focus-hero-c: 72 40 138; --focus-sidebar-a: 110 94 143; --focus-sidebar-b: 105 89 138; }
   html[data-interface="focus"][data-focus-accent="violet"][data-theme="dark"] { --color-gold: 202 175 255; --color-gold-secondary: 202 175 255; --color-task-accent: 202 175 255; --color-on-gold: 28 18 21; --color-task-accent-soft: 53 42 77; --focus-hero-a: 85 51 154; --focus-hero-b: 68 40 126; --focus-hero-c: 51 29 98; --focus-sidebar-a: 51 40 74; --focus-sidebar-b: 42 32 61; }
 
+  /* A colour the person chose (Settings > Company interface > Appearance): rgb triples set by
+     theme/focusAppearance.ts from theme/customAccent.ts, already checked for contrast in both themes. */
+  html[data-interface="focus"][data-focus-accent="custom"] { --color-gold: var(--custom-light-accent); --color-gold-secondary: var(--custom-light-accent); --color-task-accent: var(--custom-light-accent); --color-on-gold: var(--custom-light-onAccent); --color-task-accent-soft: var(--custom-light-soft); --focus-hero-a: var(--custom-light-heroA); --focus-hero-b: var(--custom-light-heroB); --focus-hero-c: var(--custom-light-heroC); --focus-sidebar-a: var(--custom-light-sidebarA); --focus-sidebar-b: var(--custom-light-sidebarB); }
+  html[data-interface="focus"][data-focus-accent="custom"][data-theme="dark"] { --color-gold: var(--custom-dark-accent); --color-gold-secondary: var(--custom-dark-accent); --color-task-accent: var(--custom-dark-accent); --color-on-gold: var(--custom-dark-onAccent); --color-task-accent-soft: var(--custom-dark-soft); --focus-hero-a: var(--custom-dark-heroA); --focus-hero-b: var(--custom-dark-heroB); --focus-hero-c: var(--custom-dark-heroC); --focus-sidebar-a: var(--custom-dark-sidebarA); --focus-sidebar-b: var(--custom-dark-sidebarB); }
+
   /* The workspace: warm rose light pooling behind every page (frame anchors #A47F72 #B08E8A #88543F #E8D2CC). */
   html[data-interface="focus"] .app-backdrop {
     background-image:
@@ -511,6 +516,7 @@
   html[data-interface="focus"] [data-focus-stats] > * + * { box-shadow: inset 1px 0 0 rgb(var(--color-task-text) / 0.08); }
   html[data-interface="focus"] [data-focus-filterbar] > button { min-height: 2.5rem; background-color: rgb(var(--focus-raised)); border-color: rgb(var(--color-task-border)); color: rgb(var(--color-task-text)); }
   html[data-interface="focus"] [data-focus-filterbar] > button[aria-expanded="true"] { background-color: rgb(var(--focus-ink)); color: rgb(var(--focus-on-ink)); border-color: transparent; }
+  /* Applied-filter chips, both presentations: what is filtered reads as short labels beside the Filters button. */
   .focus-chip {
     display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.75rem; border-radius: 9999px; font-size: 0.8125rem; font-weight: 600;
     color: rgb(var(--color-task-text)); background-color: rgb(var(--color-task-accent-soft)); border: 1px solid rgb(var(--color-task-accent) / 0.18);

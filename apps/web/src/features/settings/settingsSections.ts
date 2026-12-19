@@ -7,7 +7,7 @@ import { hasPermission, type AccessContext } from "@jewelos/core";
  * only when that section is opened.
  */
 export type SettingsSectionId =
-  | "account" | "security" | "preferences" | "calendar" | "appearance" | "interface"
+  | "account" | "security" | "preferences" | "calendar" | "interface"
   | "organization" | "branch" | "task-penalties" | "daily-checklists"
   | "customer-security" | "crm-v2" | "data-maintenance"
   | "permissions" | "developer" | "diagnostics";
@@ -34,8 +34,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "security", label: "Password & session", group: "Personal", visible: always },
   { id: "preferences", label: "My preferences", group: "Personal", visible: always },
   { id: "calendar", label: "Google Calendar", group: "Personal", visible: always },
-  { id: "appearance", label: "Appearance", group: "Personal", visible: ({ focus }) => focus },
-  { id: "interface", label: "Company interface", group: "Organization", visible: always },
+  // The company look (Classic or Focus) and, while Focus is on or previewed, each person's Appearance (colours, frost, menu).
+  { id: "interface", label: "Company interface & appearance", group: "Organization", visible: always },
   { id: "organization", label: "Organization settings", group: "Organization", visible: always },
   { id: "branch", label: "Branch report defaults", group: "Organization", visible: can("settings.manage_branch") },
   { id: "task-penalties", label: "Task penalty points", group: "Organization", visible: can("settings.manage_organization") },
@@ -53,7 +53,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = ["Personal", "Organizat
 /** Old in-page anchors (#settings-...) and renamed sections still open the right page. */
 const LEGACY: Readonly<Record<string, SettingsSectionId>> = {
   "settings-account": "account", "settings-session": "security", "settings-password": "security", "settings-preferences": "preferences",
-  "settings-calendar": "calendar", "settings-google-calendar": "calendar", "settings-appearance": "appearance", "settings-interface": "interface",
+  "settings-calendar": "calendar", "settings-google-calendar": "calendar", "settings-appearance": "interface", "settings-interface": "interface",
   "settings-company-interface": "interface", "settings-organization": "organization", "settings-organization-defaults": "organization",
   "settings-branch-reports": "branch", "settings-task-penalties": "task-penalties", "settings-customer-security": "customer-security",
   "settings-crm-v2": "crm-v2", "settings-permissions": "permissions", "settings-developer": "developer",
@@ -71,7 +71,8 @@ export function visibleSettingsSections(context: SettingsContext): SettingsSecti
 export function resolveSettingsSection(path: string, hash: string, context: SettingsContext): SettingsSectionId | null | "denied" {
   const slug = path.replace(/^\/settings\/?/, "").split("/")[0] ?? "";
   const legacy = hash.startsWith("#") ? LEGACY[hash.slice(1)] : undefined;
-  const wanted = slug || legacy || null;
+  // Appearance moved into Company interface (2026-12-19); its old address still opens it.
+  const wanted = (slug === "appearance" ? "interface" : slug) || legacy || null;
   if (!wanted) return null;
   const section = SETTINGS_SECTIONS.find((item) => item.id === wanted);
   return section && section.visible(context) ? section.id : "denied";
