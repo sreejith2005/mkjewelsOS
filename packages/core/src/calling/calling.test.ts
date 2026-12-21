@@ -63,14 +63,12 @@ describe("numbers", () => {
 });
 
 describe("the Calls page", () => {
-  it("has its own address in each CRM and sits after the Dashboard", () => {
+  it("is a section of its own since 0591; the old CRM addresses still parse and open it", () => {
     expect(CRM_STORE_PATHS.v1.calls).toBe("/crm/calls");
-    expect(CRM_STORE_PATHS.v2.calls).toBe("/crm/v2/calls");
     expect(parseCrmWorkspacePath("/crm/calls")).toEqual({ section: "v1", view: "calls" });
     expect(parseCrmWorkspacePath("/crm/v2/calls")).toEqual({ section: "v2", view: "calls" });
-    expect(crmMenuPageOfPath("/crm/v2/calls")).toBe("calls");
-    expect(CRM_MENU_PAGES.map((page) => page.id).slice(0, 3)).toEqual(["walkin", "dashboard", "calls"]);
-    expect(CRM_MENU_PAGES.find((page) => page.id === "calls")?.permission).toBe("crm.make_calls");
+    expect(crmMenuPageOfPath("/crm/v2/calls")).toBe("dashboard");
+    expect(CRM_MENU_PAGES.map((page) => page.id)).not.toContain("calls");
   });
 });
 
@@ -102,5 +100,24 @@ describe("calling list files (migration 0590)", () => {
     const { callPerformanceCsv } = await import("./calling");
     expect(callPerformanceCsv({ can_review: true, people: [], offers: [], rows: [{ staff_id: "1", name: "Asha", offer: "Diwali, 2026", given: 10, pending: 4, calls: 8, list_calls: 6, connected: 5, positive: 2, visited: 1, bought: 0 }] }).split("\n")[1])
       .toBe("Asha,\"Diwali, 2026\",10,4,8,6,5,2,1,0");
+  });
+});
+
+describe("the Calls section (migration 0591)", () => {
+  it("opens each tab at its own address", async () => {
+    const { callsTabOf, callsTabPath } = await import("./calling");
+    expect(callsTabPath("home")).toBe("/calls");
+    expect(callsTabPath("allocations")).toBe("/calls?tab=allocations");
+    expect(callsTabOf("?tab=follow_ups")).toBe("follow_ups");
+    expect(callsTabOf("?tab=nothing")).toBe("home");
+  });
+  it("reads a dialled number as a mobile to look up", async () => {
+    const { dialableNumber } = await import("./calling");
+    expect(dialableNumber("98200 59101")).toBe("+919820059101");
+    expect(dialableNumber("09820059101")).toBe("+919820059101");
+    expect(dialableNumber("919820059101")).toBe("+919820059101");
+    expect(dialableNumber("+44 20 7946 0958")).toBe("+442079460958");
+    expect(dialableNumber("98200")).toBeNull();
+    expect(dialableNumber("1234567890")).toBeNull();
   });
 });

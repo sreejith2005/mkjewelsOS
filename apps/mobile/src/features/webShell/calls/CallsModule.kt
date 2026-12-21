@@ -22,8 +22,12 @@ import org.json.JSONObject
  *   calls.pending  the calls that ended, with the call log's answer and the recording found
  *   calls.upload   send one call's recording to a one-time storage address
  *   calls.ack      forget calls the server has taken
- *   calls.settings follow incoming calls too (caller ID and logging calls from clients)
+ *   calls.settings follow incoming calls too (caller ID and logging calls from clients); since app 2 (migration 0591)
+ *                  also WhatsApp calls and the popup when a call ends
  *   calls.status   what Android allows and how many calls wait
+ *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2)
+ *   calls.mark     the ringing number is a client's: open JewelOS when the call ends (app 2)
+ *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  */
 class CallsModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = "JewelOSCalls"
@@ -44,13 +48,21 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
         "calls.pending" -> pending()
         "calls.upload" -> upload(command)
         "calls.ack" -> ack(command)
-        "calls.settings" -> { CallStore.setIncomingEnabled(context, command.getBoolean("incoming")); status() }
+        "calls.settings" -> {
+          if (command.has("incoming")) CallStore.setIncomingEnabled(context, command.getBoolean("incoming"))
+          if (command.has("whatsapp")) CallStore.setWhatsappEnabled(context, command.getBoolean("whatsapp"))
+          if (command.has("popup")) CallStore.setPopupEnabled(context, command.getBoolean("popup"))
+          status()
+        }
         "calls.status" -> status()
+        "calls.access" -> access(command.getString("what"))
+        "calls.mark" -> { CallStore.markRinging(context, command.getString("number")); JSONObject().put("marked", true) }
+        "calls.whatsapp" -> whatsapp(command)
         else -> throw IllegalArgumentException("command_rejected")
       }
       promise.resolve(reply.toString())
     } catch (error: Exception) {
-      val code = error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording") } ?: "command_rejected"
+      val code = error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp") } ?: "command_rejected"
       promise.reject(code, code)
     }
   }
@@ -128,8 +140,32 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
       .put("duration_seconds", entry.optInt("durationSeconds"))
       .put("answered", if (entry.isNull("answered")) JSONObject.NULL else entry.optBoolean("answered"))
       .put("uploaded", entry.optBoolean("uploaded"))
+      .put("channel", entry.optString("channel").ifEmpty { "phone" })
     entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
     return out
+  }
+
+  /** Opens the Android screen where the person allows what the feature needs; the page reads the status on return. */
+  private fun access(what: String): JSONObject {
+    val intent = when (what) {
+      "notifications" -> WhatsAppCalls.accessIntent()
+      "overlay" -> CallPopup.accessIntent(context)
+      else -> throw IllegalArgumentException("command_rejected")
+    }
+    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("activity_required") }
+    return status()
+  }
+
+  /** WhatsApp on the number of a JewelOS call, remembered so the call WhatsApp shows is joined to it. */
+  private fun whatsapp(command: JSONObject): JSONObject {
+    val number = command.getString("number")
+    require(Regex("^\\+[1-9][0-9]{7,14}$").matches(number)) { "command_rejected" }
+    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    CallStore.startWhatsApp(context, command.getString("callId"), command.getString("store"), number, System.currentTimeMillis())
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + number.removePrefix("+")))
+    try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("no_whatsapp") }
+    return JSONObject().put("placed", "whatsapp").put("tracking", CallStore.whatsappEnabled(context) && WhatsAppCalls.accessGranted(context))
   }
 
   private fun upload(command: JSONObject): JSONObject {
@@ -155,12 +191,18 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 
   private fun status(): JSONObject = JSONObject()
     .put("incoming", CallStore.incomingEnabled(context))
+    .put("whatsapp", CallStore.whatsappEnabled(context))
+    .put("popup", CallStore.popupEnabled(context))
     .put("pending", CallStore.entries(context).length())
+    .put("access", JSONObject()
+      .put("notifications", WhatsAppCalls.accessGranted(context))
+      .put("overlay", CallPopup.canDraw(context)))
     .put("permissions", JSONObject()
       .put("call", CallDevice.granted(context, Manifest.permission.CALL_PHONE))
       .put("phone_state", CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))
       .put("call_log", CallDevice.granted(context, Manifest.permission.READ_CALL_LOG))
-      .put("recordings", CallDevice.granted(context, CallDevice.audioPermission())))
+      .put("recordings", CallDevice.granted(context, CallDevice.audioPermission()))
+      .put("contacts", CallDevice.granted(context, Manifest.permission.READ_CONTACTS)))
 
   companion object {
     @Volatile private var emitter: ((JSONObject) -> Unit)? = null

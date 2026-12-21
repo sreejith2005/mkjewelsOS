@@ -7,7 +7,8 @@ import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import {
-  CALL_UPLOAD_CHUNK, rotateSpread, type CallInsights, type CallInsightsSetup, type CallPerformance, type CallUploadResult, type CallUploadRow,
+  CALL_UPLOAD_CHUNK, rotateSpread, type CallAllocationFilters, type CallAllocations, type CallDialMode, type CallDialResult,
+  type CallFollowUps, type CallFollowUpWhen, type CallHome, type CallTeam, type WhatsAppCallEntry, type CallInsights, type CallInsightsSetup, type CallPerformance, type CallUploadResult, type CallUploadRow,
   callFilterPayload, callSheetPayload, type CallDashboard, type CallerId, type CallFilters, type CallListAddResult, type CallLists,
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
@@ -212,4 +213,50 @@ export async function loadCallInsights(filters: CallFilters & Readonly<{ show?: 
   const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_insights"), { p_filters: callFilterPayload(filters), p_offset: offset, p_limit: limit }));
   if (error) throw error;
   return data as unknown as CallInsights;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Migration 0591: the Calls section, always on the CRM V1 client database.
+// ---------------------------------------------------------------------------------------------------------------------
+const CALLS_STORE: CrmStore = "v1";
+
+export async function loadCallHome(filters: Readonly<Record<string, string | boolean | undefined>>): Promise<CallHome> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_home", CALLS_STORE), { p_filters: filters as Json }));
+  if (error) throw error;
+  return as<CallHome>(data);
+}
+
+export async function loadCallAllocations(filters: CallAllocationFilters, offset = 0, limit = 50): Promise<CallAllocations> {
+  const payload = Object.fromEntries(Object.entries(filters).filter(([, value]) => typeof value === "string" && value.trim()));
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_allocations", CALLS_STORE), { p_filters: payload as Json, p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  return as<CallAllocations>(data);
+}
+
+export async function loadCallFollowUps(when: CallFollowUpWhen, offset = 0, limit = 50): Promise<CallFollowUps> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_follow_ups", CALLS_STORE), { p_when: when, p_offset: offset, p_limit: limit }));
+  if (error) throw error;
+  return as<CallFollowUps>(data);
+}
+
+/** The dial pad: who has a number, call it (a name makes it a client first), or log a call received elsewhere. */
+export async function dialNumber(phone: string, mode: CallDialMode, options: Readonly<{ name?: string | null; channel?: "phone" | "whatsapp" }> = {}): Promise<CallDialResult> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_dial", CALLS_STORE), {
+    p_phone: phone, p_name: options.name ?? null, p_mode: mode, p_channel: options.channel ?? "phone",
+  });
+  if (error) throw error;
+  return as<CallDialResult>(data);
+}
+
+export async function loadCallTeam(filters: Readonly<Record<string, string | undefined>>): Promise<CallTeam> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_team", CALLS_STORE), { p_filters: filters as Json }));
+  if (error) throw error;
+  return as<CallTeam>(data);
+}
+
+/** WhatsApp calls the Android app saw (CRM V1). */
+export async function reportWhatsAppCalls(entries: readonly WhatsAppCallEntry[]): Promise<readonly CallReportResult[]> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_report_whatsapp", CALLS_STORE), { p_entries: entries as unknown as Json });
+  if (error) throw error;
+  return as<{ results: CallReportResult[] }>(data).results;
 }

@@ -52,7 +52,7 @@ create or replace function customer.copy_walkin_to_v1(p_queue uuid, p_actor uuid
 
 -- 1. The entries -----------------------------------------------------------------------------------------------
 -- 42 before 0588 (a later CRM V2 function also got its CRM V1 entry); 0588 adds the 17 calling functions, 0590 five more.
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 64, 'CRM V1 has an entry for each of the 64 CRM V2 functions its pages use (four since 0567, 22 calling since 0588 and 0590)');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'), 70, 'CRM V1 has an entry for each of the 70 CRM V2 functions its pages use (four since 0567, 28 calling since 0588, 0590 and 0591)');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'
             and (prosrc !~ 'set_config\(''customer.book'', ''main'', true\)' or prosrc !~ 'set_config\(''customer.crm'', ''v1'', true\)' or prosrc ~ '''v2''')), 0, '... each runs in the main store only');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v1_'

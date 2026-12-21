@@ -28,4 +28,11 @@ export type CallingFunctions = {
   crm_v2_call_performance: { Args: { p_filters?: Json }; Returns: Json };
   crm_v2_call_insights_setup: { Args: { p_enabled?: boolean | null }; Returns: Json };
   crm_v2_call_insights: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  // Migration 0591: the Calls section.
+  crm_v2_call_home: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_call_allocations: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_call_follow_ups: { Args: { p_when?: string; p_offset?: number; p_limit?: number }; Returns: Json };
+  crm_v2_call_dial: { Args: { p_phone: string; p_name?: string | null; p_mode?: string; p_channel?: string }; Returns: Json };
+  crm_v2_call_team: { Args: { p_filters?: Json }; Returns: Json };
+  crm_v2_call_report_whatsapp: { Args: { p_entries: Json }; Returns: Json };
 };

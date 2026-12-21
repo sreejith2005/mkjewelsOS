@@ -3,18 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   startCall: vi.fn(), reportCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(),
+  reportWhatsAppCalls: vi.fn(), dialNumber: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
-import { callSessionState, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
+import { callSessionState, dialFromPad, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
 
 const NONCE = "b".repeat(64);
 type Sent = Record<string, unknown> & { kind: string; requestId: string };
 let sent: Sent[] = [];
 let phone: (message: Sent) => unknown = () => ({});
 
-function inApp() {
+function inApp(version = 1) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 JewelOSApp/1");
-  Object.defineProperty(window, "__jewelosCallsVersion", { configurable: true, value: 1 });
+  Object.defineProperty(window, "__jewelosCallsVersion", { configurable: true, value: version });
   Object.defineProperty(window, "__jewelosCallsBridgeNonce", { configurable: true, value: NONCE });
   Object.defineProperty(window, "ReactNativeWebView", { configurable: true, value: { postMessage: (raw: string) => {
     const message = JSON.parse(raw) as Sent;
@@ -123,5 +124,33 @@ describe("handing the phone's calls to the server", () => {
     emit({ kind: "calls.ringing", number: "+919820058703" });
     await settle(); await settle();
     expect(callSessionState().ringing).toMatchObject({ number: "+919820058703", store: "v1", caller: { client: { code: "MKC-103" } } });
+  });
+});
+
+describe("the Calls section (migration 0591)", () => {
+  it("hands WhatsApp calls the app saw to CRM V1 and opens the sheet of an answered one", async () => {
+    inApp(2);
+    const entry = { entry_id: "w-1", call_id: null, store: null, direction: "inbound", phone: "+919820058701", started_ms: Date.now() - 90_000,
+      ended_ms: Date.now() - 5_000, duration_seconds: 80, answered: true, uploaded: false, channel: "whatsapp" };
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [entry], waiting: 0 } : {});
+    mocks.reportWhatsAppCalls.mockResolvedValue([{ entry_id: "w-1", action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: true }]);
+    await syncCalls();
+    expect(mocks.reportWhatsAppCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "w-1", direction: "inbound", phone: "+919820058701", duration_seconds: 80, answered: true })]);
+    expect(mocks.reportCalls).not.toHaveBeenCalled();
+    expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["w-1"] });
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1", clientCode: "MKC-101" });
+  });
+
+  it("the dial pad logs a call received on an iPhone and opens its sheet", async () => {
+    mocks.dialNumber.mockResolvedValue({ found: true, created: false, call: CALL });
+    await expect(dialFromPad({ phone: "+919820058701", log: true })).resolves.toBe("logged");
+    expect(mocks.dialNumber).toHaveBeenCalledWith("+919820058701", "log", { name: null, channel: "phone" });
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1" });
+  });
+
+  it("the dial pad says when a number is nobody and no name was given", async () => {
+    mocks.dialNumber.mockResolvedValue({ found: false });
+    await expect(dialFromPad({ phone: "+919820058799" })).resolves.toBe("not_found");
+    expect(callSessionState().sheet).toBeNull();
   });
 });

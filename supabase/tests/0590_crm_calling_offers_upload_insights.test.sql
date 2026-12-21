@@ -24,8 +24,9 @@ begin
     insert into fx values (p.name, v_auth), ('profile_' || p.name, v_id);
   end loop;
   -- The MIS person may open CRM and upload calling lists (given person by person here; a department works the same way).
+  -- Since 0591 calling lists live in the Calls section, so the MIS person opens it too.
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
-  select (select id from fx where label = 'profile_mis'), t, k, 'grant' from unnest(array['crm.view', 'crm.upload_calls']) k;
+  select (select id from fx where label = 'profile_mis'), t, k, 'grant' from unnest(array['crm.view', 'crm.upload_calls', 'calls.view']) k;
 end $$;
 create function pg_temp.fid(p_label text) returns uuid language sql as $$ select id from fx where label = p_label $$;
 create function pg_temp.sign_in(p_who text) returns void language sql as $$
@@ -45,7 +46,7 @@ select set_config('customer.current_franchise', '', true);
 -- 1. Permissions ------------------------------------------------------------------------------------------------------------
 select is((select default_roles::text from permission_catalog where key = 'crm.upload_calls'), '{super_admin}', 'Upload calling lists: Super Admin by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.call_insights'), '{super_admin}', 'See call insights: Super Admin only by default');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 44, 'each calling function has a CRM V1 and a CRM V2 entry (22)');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 56, 'each calling function has a CRM V1 and a CRM V2 entry (22, 28 since 0591)');
 select ok(not has_function_privilege('authenticated', 'public.call_ai_claim(integer,text)', 'EXECUTE')
           and not has_function_privilege('authenticated', 'public.call_ai_finish(uuid,text,jsonb)', 'EXECUTE')
           and has_function_privilege('service_role', 'public.call_ai_claim(integer,text)', 'EXECUTE'), 'only the worker (service role) claims and finishes readings');

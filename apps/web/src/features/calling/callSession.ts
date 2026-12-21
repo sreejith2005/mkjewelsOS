@@ -9,9 +9,9 @@
 import { useSyncExternalStore } from "react";
 import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
-  callRecordingUploadUrl, finishCallRecording, lookUpCaller, reportCalls, startCall,
+  callRecordingUploadUrl, dialNumber, finishCallRecording, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall,
 } from "@jewelos/data/customers/calling";
-import { nativeCallsAvailable, onNativeCalls, sendNativeCalls, type NativeCallEntry } from "./nativeCalls";
+import { nativeCallsAvailable, nativeCallsVersion, onNativeCalls, sendNativeCalls, type NativeCallEntry } from "./nativeCalls";
 
 export type CallSheetTarget = Readonly<{ callId: string; store: CrmStore; clientCode: string; clientName: string | null; fromQueue: boolean }>;
 export type CallCountdown = Readonly<{ item: CallListItem; listId: string | null; endsAt: number }>;
@@ -60,8 +60,7 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
   set({ countdown: null });
   // A WhatsApp call: WhatsApp opens on the client's number and the sheet is waiting when the person comes back.
   if (channel === "whatsapp") {
-    openOutside(whatsAppLink(started.dial));
-    set({ sheet: target });
+    await openWhatsApp(target, started.dial);
     return "whatsapp";
   }
   if (nativeCallsAvailable()) {
@@ -69,7 +68,42 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
     set({ dialing: target });
     return reply.placed === "dial_pad" ? "dial_pad" : "dialled";
   }
-  if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) window.location.href = `tel:${started.dial}`;
+  // An iPhone, another phone's browser or a computer (Phone Link, FaceTime, a softphone) dials through its own app; the
+  // sheet is open when the person comes back (migration 0591: calling works on every device, not only the Android app).
+  if (typeof window !== "undefined") window.location.href = `tel:${started.dial}`;
+  set({ sheet: target });
+  return "logged";
+}
+
+/** WhatsApp on the client's number: the Android app 2 also follows the call; the sheet waits either way. */
+async function openWhatsApp(target: CallSheetTarget, dial: string) {
+  if (nativeCallsVersion() >= 2) {
+    try { await sendNativeCalls("calls.whatsapp", { callId: target.callId, number: dial, store: target.store }); set({ sheet: target }); return; }
+    catch { /* WhatsApp missing or an older app: open the link instead */ }
+  }
+  openOutside(whatsAppLink(dial));
+  set({ sheet: target });
+}
+
+/**
+ * The dial pad (migration 0591): a number that is a client is called; with a name another number becomes a client
+ * first. A call received where JewelOS cannot see calls (an iPhone, a computer) is logged and its sheet opens.
+ */
+export async function dialFromPad(request: Readonly<{ phone: string; name?: string | null; channel?: "phone" | "whatsapp"; log?: boolean }>): Promise<PlaceCallResult | "not_found"> {
+  const channel = request.channel ?? "phone";
+  const result = await dialNumber(request.phone, request.log ? "log" : "call", { name: request.name ?? null, channel });
+  if (!result.found || !result.call) return "not_found";
+  const target: CallSheetTarget = { callId: result.call.id, store: "v1", clientCode: result.call.client.code, clientName: result.call.client.name, fromQueue: false };
+  set({ countdown: null });
+  if (request.log) { set({ sheet: target }); return "logged"; }
+  const dial = result.dial ?? "";
+  if (channel === "whatsapp") { await openWhatsApp(target, dial); return "whatsapp"; }
+  if (nativeCallsAvailable()) {
+    const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: dial, store: "v1" });
+    set({ dialing: target });
+    return reply.placed === "dial_pad" ? "dial_pad" : "dialled";
+  }
+  window.location.href = `tel:${dial}`;
   set({ sheet: target });
   return "logged";
 }
@@ -125,14 +159,25 @@ async function syncOnce(): Promise<void> {
   const entries = pending.entries ?? [];
   const done: string[] = [];
   const outcomes: Array<{ entry: NativeCallEntry; result: CallReportResult; store: CrmStore }> = [];
+  // WhatsApp calls the app saw (app 2) belong to the Calls section, on CRM V1 (migration 0591).
+  const whatsapp = entries.filter((entry) => entry.channel === "whatsapp");
+  for (let index = 0; index < whatsapp.length; index += 50) {
+    const part = whatsapp.slice(index, index + 50);
+    const results = await reportWhatsAppCalls(part.map((entry) => ({
+      entry_id: entry.entry_id, direction: entry.direction, phone: entry.phone || null, started_at: new Date(entry.started_ms).toISOString(),
+      ended_at: new Date(entry.ended_ms).toISOString(), duration_seconds: entry.duration_seconds, answered: entry.answered === true,
+    })));
+    for (const result of results) outcomes.push({ entry: part.find((entry) => entry.entry_id === result.entry_id)!, result, store: "v1" });
+  }
+  const sim = entries.filter((entry) => entry.channel !== "whatsapp");
   for (const store of ["v1", "v2"] as const) {
-    const mine = entries.filter((entry) => entry.direction === "outbound" && entry.store === store);
+    const mine = sim.filter((entry) => entry.direction === "outbound" && entry.store === store);
     if (!mine.length || (store === "v2" && !canV2)) continue;
     const results = await report(mine, store);
     for (const result of results) outcomes.push({ entry: mine.find((entry) => entry.entry_id === result.entry_id)!, result, store });
   }
   // An incoming call is a client of CRM V1 or, if not, of CRM V2. A number that is neither is not kept anywhere.
-  let incoming = entries.filter((entry) => entry.direction === "inbound");
+  let incoming = sim.filter((entry) => entry.direction === "inbound");
   for (const store of ["v1", "v2"] as const) {
     if (!incoming.length || (store === "v2" && !canV2)) break;
     const results = await report(incoming, store);
@@ -157,7 +202,10 @@ async function syncOnce(): Promise<void> {
 
 /** The call the person just made opens its sheet when the phone hands it over (also after the page was reloaded). */
 function maybeOpenSheet(entry: NativeCallEntry | undefined, result: CallReportResult, store: CrmStore) {
-  if (!entry || entry.direction !== "outbound" || result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
+  if (!entry || result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
+  // Every call with a client asks for its sheet as soon as it ends (migration 0591): calls made, answered calls from
+  // clients and WhatsApp calls. A missed call waits under To fill in.
+  if (entry.direction === "inbound" && entry.answered !== true) return;
   const dialing = state.dialing;
   const recent = Date.now() - entry.ended_ms < 15 * 60_000;
   if (dialing?.callId === result.call_id) set({ sheet: dialing, dialing: null });
@@ -201,7 +249,12 @@ async function identify(number: string) {
   for (const store of canV2 ? (["v1", "v2"] as const) : (["v1"] as const)) {
     try {
       const caller = await lookUpCaller(number, store);
-      if (caller) { if (state.ringing?.number === number) set({ ringing: { number, caller, store } }); return; }
+      if (caller) {
+        if (state.ringing?.number === number) set({ ringing: { number, caller, store } });
+        // The app opens JewelOS over the dialler when a client's call ends (app 2).
+        if (nativeCallsVersion() >= 2) void sendNativeCalls("calls.mark", { number }).catch(() => undefined);
+        return;
+      }
     } catch { /* caller ID is a convenience; the call is logged either way */ }
   }
 }
@@ -211,7 +264,12 @@ export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void
   canV2 = options.canV2;
   if (!nativeCallsAvailable()) return () => {};
   const stop = onNativeCalls((event) => {
-    if (event.kind === "calls.changed") { set({ ringing: null }); void syncCalls(); }
+    if (event.kind === "calls.changed") {
+      // The call just placed ended: its sheet opens now, before the phone has written its call log (migration 0591).
+      if (state.dialing && !state.sheet) set({ ringing: null, sheet: state.dialing, dialing: null });
+      else set({ ringing: null });
+      void syncCalls();
+    }
     else if (event.kind === "calls.uploaded") void finishUpload(event.entryId, event.ok);
     else if (event.kind === "calls.ringing") void identify(event.number);
   });
