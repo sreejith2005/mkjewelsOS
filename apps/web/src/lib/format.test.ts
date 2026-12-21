@@ -53,6 +53,11 @@ describe("errorMessage for a CRM function the database does not have yet", () =>
   it("names the update that adds it", () => {
     expect(errorMessage(missing("crm_v1_walkin_list"))).toBe("This part of the CRM needs the database update 0577. Ask the person who runs JewelOS updates to apply it.");
     expect(errorMessage(missing("crm_walkin_list"))).toContain("0577");
+    // JewelOS Calling: phase 2 functions name 0590, the rest 0588.
+    expect(errorMessage(missing("crm_v1_call_performance"))).toBe("This part of the CRM needs the database update 0590. Ask the person who runs JewelOS updates to apply it.");
+    expect(errorMessage(missing("crm_v2_call_insights_setup"))).toContain("0590");
+    expect(errorMessage(missing("crm_v1_call_upload"))).toContain("0590");
+    expect(errorMessage(missing("crm_v1_call_queue"))).toContain("0588");
   });
   it("keeps 0567 for the other CRM V1 functions and leaves other errors as they are", () => {
     expect(errorMessage(missing("crm_v1_dashboard"))).toContain("0567");

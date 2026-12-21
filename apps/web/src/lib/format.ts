@@ -21,14 +21,21 @@ export function titleCase(value: string): string {
 }
 
 /** The migration that adds a CRM function the app may call before the database has it. */
-const CRM_FUNCTION_MIGRATIONS: Readonly<Record<string, string>> = { walkin_list: "0577" };
+const CRM_FUNCTION_MIGRATIONS: Readonly<Record<string, string>> = {
+  walkin_list: "0577",
+  // JewelOS Calling phase 2.
+  call_upload: "0590", call_message: "0590", call_performance: "0590", call_insights: "0590", call_insights_setup: "0590",
+};
+
+/** Calling functions not listed above came with JewelOS Calling (migration 0588). */
+const migrationOf = (name: string): string | undefined => CRM_FUNCTION_MIGRATIONS[name] ?? (name.startsWith("call_") ? "0588" : undefined);
 
 export function errorMessage(error: unknown): string {
   const text = messageOf(error);
   // The app is ahead of the database until the owner applies the update (CRM functions, from migration 0566 on).
   const missing = /could not find the function public\.crm_(v1_|v2_)?(\w+)/i.exec(text);
   if (!missing) return text;
-  const migration = CRM_FUNCTION_MIGRATIONS[missing[2]!.toLowerCase()];
+  const migration = migrationOf(missing[2]!.toLowerCase());
   if (!migration && !missing[1]) return text;
   return `This part of the CRM needs the database update ${migration ?? "0567"}. Ask the person who runs JewelOS updates to apply it.`;
 }
