@@ -9,15 +9,21 @@
 import { useSyncExternalStore } from "react";
 import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
-  callRecordingUploadUrl, dialNumber, finishCallRecording, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall,
+  callRecordingUploadUrl, finishCallRecording, logWhatsAppMessage, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall, whatsAppNumber,
 } from "@jewelos/data/customers/calling";
 import { nativeCallsAvailable, nativeCallsVersion, onNativeCalls, sendNativeCalls, type NativeCallEntry } from "./nativeCalls";
 
 export type CallSheetTarget = Readonly<{ callId: string; store: CrmStore; clientCode: string; clientName: string | null; fromQueue: boolean }>;
 export type CallCountdown = Readonly<{ item: CallListItem; listId: string | null; endsAt: number }>;
 export type CallRinging = Readonly<{ number: string; caller: CallerId | null; store: CrmStore | null }>;
+/**
+ * WhatsApp was opened on a client (migration 0592): what happened there is asked when the person comes back, since
+ * JewelOS cannot see whether they called or only wrote. `tracked`: the Android app logs a WhatsApp call by itself.
+ */
+export type WhatsAppCheck = Readonly<{ clientCode: string; clientName: string | null; listItemId: string | null; fromQueue: boolean; tracked: boolean }>;
 export type CallSessionState = Readonly<{
   sheet: CallSheetTarget | null;
+  whatsapp: WhatsAppCheck | null;
   dialing: CallSheetTarget | null;
   countdown: CallCountdown | null;
   ringing: CallRinging | null;
@@ -26,7 +32,7 @@ export type CallSessionState = Readonly<{
   round: number;
 }>;
 
-let state: CallSessionState = { sheet: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
+let state: CallSessionState = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
 const listeners = new Set<() => void>();
 function set(change: Partial<CallSessionState>) { state = { ...state, ...change }; listeners.forEach((listener) => listener()); }
 function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
@@ -49,20 +55,18 @@ export function openOutside(url: string) {
 }
 
 /**
- * Starts a call: in the app the phone dials it over its own SIM and the sheet opens when it ends. Elsewhere the call
- * is logged by hand: the sheet opens at once (and a phone browser opens its dialler too).
+ * Starts a call: in the app the phone dials it over its own SIM and the sheet opens when it ends. Elsewhere (an
+ * iPhone, another phone's browser, a computer) the phone's own dialler opens with the number and the sheet is open
+ * when the person comes back. JewelOS has no dial pad of its own (owner 2026-12-21).
+ * "whatsapp" opens WhatsApp without logging a call: see openWhatsAppCall.
  */
 export async function placeCall(request: Readonly<{ clientCode: string; clientName: string | null; listItemId?: string | null; fromQueue?: boolean; channel?: "phone" | "whatsapp" }>): Promise<PlaceCallResult> {
-  const channel = request.channel ?? "phone";
-  const started = await startCall(request.clientCode, { listItemId: request.listItemId ?? null, channel });
-  const target: CallSheetTarget = { callId: started.call.id, store: crmStoreOfClient(started.call.client.code), clientCode: started.call.client.code,
-    clientName: started.call.client.name ?? request.clientName, fromQueue: !!request.fromQueue };
+  if (request.channel === "whatsapp") return openWhatsAppCall(request);
+  const started = await startCall(request.clientCode, { listItemId: request.listItemId ?? null, channel: "phone" });
+  const code = started.call.client?.code ?? request.clientCode;
+  const target: CallSheetTarget = { callId: started.call.id, store: crmStoreOfClient(code), clientCode: code,
+    clientName: started.call.client?.name ?? request.clientName, fromQueue: !!request.fromQueue };
   set({ countdown: null });
-  // A WhatsApp call: WhatsApp opens on the client's number and the sheet is waiting when the person comes back.
-  if (channel === "whatsapp") {
-    await openWhatsApp(target, started.dial);
-    return "whatsapp";
-  }
   if (nativeCallsAvailable()) {
     const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: started.dial, store: target.store });
     set({ dialing: target });
@@ -75,37 +79,44 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
   return "logged";
 }
 
-/** WhatsApp on the client's number: the Android app 2 also follows the call; the sheet waits either way. */
-async function openWhatsApp(target: CallSheetTarget, dial: string) {
-  if (nativeCallsVersion() >= 2) {
-    try { await sendNativeCalls("calls.whatsapp", { callId: target.callId, number: dial, store: target.store }); set({ sheet: target }); return; }
-    catch { /* WhatsApp missing or an older app: open the link instead */ }
-  }
-  openOutside(whatsAppLink(dial));
-  set({ sheet: target });
+/** A new id for the phone to follow a WhatsApp call by (it is not a JewelOS call). */
+function followId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `wa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
- * The dial pad (migration 0591): a number that is a client is called; with a name another number becomes a client
- * first. A call received where JewelOS cannot see calls (an iPhone, a computer) is logged and its sheet opens.
+ * WhatsApp on a client's number (migration 0592). Nothing is logged yet: a chat opened only to write a message
+ * showed as "Called on WhatsApp". The Android app 2 with "Log WhatsApp calls" on logs a WhatsApp call by itself;
+ * otherwise CallingHost asks what happened when the person comes back.
  */
-export async function dialFromPad(request: Readonly<{ phone: string; name?: string | null; channel?: "phone" | "whatsapp"; log?: boolean }>): Promise<PlaceCallResult | "not_found"> {
-  const channel = request.channel ?? "phone";
-  const result = await dialNumber(request.phone, request.log ? "log" : "call", { name: request.name ?? null, channel });
-  if (!result.found || !result.call) return "not_found";
-  const target: CallSheetTarget = { callId: result.call.id, store: "v1", clientCode: result.call.client.code, clientName: result.call.client.name, fromQueue: false };
-  set({ countdown: null });
-  if (request.log) { set({ sheet: target }); return "logged"; }
-  const dial = result.dial ?? "";
-  if (channel === "whatsapp") { await openWhatsApp(target, dial); return "whatsapp"; }
-  if (nativeCallsAvailable()) {
-    const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: dial, store: "v1" });
-    set({ dialing: target });
-    return reply.placed === "dial_pad" ? "dial_pad" : "dialled";
+export async function openWhatsAppCall(request: Readonly<{ clientCode: string; clientName: string | null; listItemId?: string | null; fromQueue?: boolean }>): Promise<"whatsapp"> {
+  const { dial } = await whatsAppNumber(request.clientCode);
+  let opened = false;
+  let tracked = false;
+  if (nativeCallsVersion() >= 2) {
+    try {
+      const reply = await sendNativeCalls<{ tracking?: boolean }>("calls.whatsapp", { callId: followId(), number: dial, store: crmStoreOfClient(request.clientCode) });
+      opened = true;
+      tracked = reply.tracking === true;
+    } catch { /* WhatsApp missing or an older app: open the link instead */ }
   }
-  window.location.href = `tel:${dial}`;
-  set({ sheet: target });
-  return "logged";
+  if (!opened) openOutside(whatsAppLink(dial));
+  set({ countdown: null, whatsapp: { clientCode: request.clientCode, clientName: request.clientName, listItemId: request.listItemId ?? null, fromQueue: !!request.fromQueue, tracked } });
+  return "whatsapp";
+}
+
+export type WhatsAppAnswer = "called" | "messaged" | "neither";
+
+/** What the person did in WhatsApp: a call opens its sheet, a message goes on the Timeline, neither is forgotten. */
+export async function answerWhatsAppCheck(answer: WhatsAppAnswer): Promise<void> {
+  const check = state.whatsapp;
+  if (!check) return;
+  if (answer === "messaged") await logWhatsAppMessage(check.clientCode, "Messaged on WhatsApp", null);
+  if (answer !== "called") { set({ whatsapp: null }); return; }
+  const started = await startCall(check.clientCode, { listItemId: check.listItemId, channel: "whatsapp" });
+  set({ whatsapp: null, sheet: { callId: started.call.id, store: crmStoreOfClient(check.clientCode), clientCode: check.clientCode,
+    clientName: started.call.client?.name ?? check.clientName, fromQueue: check.fromQueue } });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -125,7 +136,7 @@ export function reportEntryOf(entry: NativeCallEntry): CallReportEntry {
     entry_id: entry.entry_id, call_id: entry.call_id, direction: entry.direction, phone: entry.phone,
     started_at: new Date(entry.started_ms).toISOString(), ended_at: new Date(entry.ended_ms).toISOString(),
     duration_seconds: entry.duration_seconds, ...(entry.answered === null ? {} : { answered: entry.answered }),
-    recording: entry.recording ?? null,
+    ...(entry.rejected ? { rejected: true } : {}), recording: entry.recording ?? null,
   };
 }
 
@@ -171,22 +182,19 @@ async function syncOnce(): Promise<void> {
   }
   const sim = entries.filter((entry) => entry.channel !== "whatsapp");
   for (const store of ["v1", "v2"] as const) {
-    const mine = sim.filter((entry) => entry.direction === "outbound" && entry.store === store);
+    const mine = sim.filter((entry) => entry.direction === "outbound" && entry.call_id && entry.store === store);
     if (!mine.length || (store === "v2" && !canV2)) continue;
     const results = await report(mine, store);
     for (const result of results) outcomes.push({ entry: mine.find((entry) => entry.entry_id === result.entry_id)!, result, store });
   }
-  // An incoming call is a client of CRM V1 or, if not, of CRM V2. A number that is neither is not kept anywhere.
-  let incoming = sim.filter((entry) => entry.direction === "inbound");
-  for (const store of ["v1", "v2"] as const) {
-    if (!incoming.length || (store === "v2" && !canV2)) break;
-    const results = await report(incoming, store);
-    const dropped = new Set(results.filter((result) => result.action === "dropped").map((result) => result.entry_id));
-    for (const result of results) if (result.action !== "dropped") outcomes.push({ entry: incoming.find((entry) => entry.entry_id === result.entry_id)!, result, store });
-    incoming = incoming.filter((entry) => dropped.has(entry.entry_id));
+  // Every other call on the phone (migration 0592): incoming, missed, rejected, and calls dialled from the phone's own
+  // dialler. They belong to the Calls section, on CRM V1: a client's call goes on their Timeline, any other number is
+  // kept in the person's own Call log only.
+  const others = sim.filter((entry) => entry.direction === "inbound" || !entry.call_id);
+  if (others.length) {
+    const results = await report(others, "v1");
+    for (const result of results) outcomes.push({ entry: others.find((entry) => entry.entry_id === result.entry_id)!, result, store: "v1" });
   }
-  // Still nobody's after both CRMs: forgotten.
-  done.push(...incoming.map((entry) => entry.entry_id));
 
   for (const { entry, result, store } of outcomes) {
     if (!entry) continue;
@@ -281,7 +289,7 @@ export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void
 
 /** For tests: forget everything this page remembered. */
 export function resetCallSessionForTests() {
-  state = { sheet: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
+  state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
   uploads.clear(); uploadFailures.clear(); running = null; again = false; canV2 = false;
   if (timer !== null) window.clearTimeout(timer);
   timer = null;

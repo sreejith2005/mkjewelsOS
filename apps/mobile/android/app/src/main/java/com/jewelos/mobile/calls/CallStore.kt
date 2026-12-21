@@ -93,8 +93,15 @@ object CallStore {
   }
 
   fun onOffhook(context: Context, now: Long) = synchronized(lock) {
-    read(context, "active")?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
-    read(context, "ringing")?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
+    val active = read(context, "active")
+    val ringing = read(context, "ringing")
+    active?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
+    ringing?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
+    // Off the hook with nothing ringing and no JewelOS call: a call dialled from the phone's own dialler (migration
+    // 0592). Followed only with "Log all calls" on; its number comes from the call log when it ends.
+    if (active == null && ringing == null && incomingEnabled(context) && read(context, "dialler") == null) {
+      write(context, "dialler", JSONObject().put("at", now))
+    }
   }
 
   /** What ended when the phone went idle: an entry was added, and whether JewelOS should come to the front for it. */
@@ -114,10 +121,19 @@ object CallStore {
       closeActive(context, active, now)
       return@synchronized Ended(true, true)
     }
+    val dialler = read(context, "dialler")
+    if (dialler != null) {
+      write(context, "dialler", null)
+      add(context, JSONObject()
+        .put("entryId", "d-" + UUID.randomUUID().toString().replace("-", ""))
+        .put("direction", "outbound").put("number", "").put("dialler", true)
+        .put("startedAt", dialler.optLong("at")).put("endedAt", now).put("offhookAt", dialler.optLong("at")))
+      return@synchronized Ended(true, false)
+    }
     val ringing = read(context, "ringing") ?: return@synchronized Ended(false, false)
     write(context, "ringing", null)
+    // Every call is kept (migration 0592); a number the ringing did not carry is read from the call log when it ends.
     val number = ringing.optString("number")
-    if (number.isEmpty()) return@synchronized Ended(false, false)
     add(context, JSONObject()
       .put("entryId", "i-" + UUID.randomUUID().toString().replace("-", ""))
       .put("direction", "inbound").put("number", number)

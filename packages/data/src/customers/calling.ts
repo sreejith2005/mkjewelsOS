@@ -260,3 +260,18 @@ export async function reportWhatsAppCalls(entries: readonly WhatsAppCallEntry[])
   if (error) throw error;
   return as<{ results: CallReportResult[] }>(data).results;
 }
+
+// Migration 0592.
+/** "Save as client": the number of the person's own call becomes a CRM V1 client. */
+export async function makeCallClient(callId: string, name: string): Promise<CallRecord> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_make_client", CALLS_STORE), { p_call_id: callId, p_name: name });
+  if (error) throw error;
+  return as<CallRecord>(data);
+}
+
+/** The number to open WhatsApp on, without logging a call (what happened is asked afterwards). */
+export async function whatsAppNumber(clientCode: string): Promise<{ dial: string }> {
+  const { data, error } = await db().rpc(clientRpc("crm_v2_call_whatsapp_open", clientCode), { p_client_code: clientCode });
+  if (error) throw error;
+  return as<{ dial: string }>(data);
+}

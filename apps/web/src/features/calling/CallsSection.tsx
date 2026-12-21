@@ -15,7 +15,6 @@ import { syncCalls, useCallSession } from "./callSession";
 // One chunk for the section's everyday screens: smaller in all than a chunk each.
 import { CallAllocationsView, CallFollowUpsView, CallLogView } from "./CallWorkViews";
 import { CallTeamView } from "./CallTeamView";
-import { DialPad } from "./DialPad";
 
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
 // Lists and Insights are for a few people: one chunk for both.
@@ -28,11 +27,11 @@ const TAB_LABELS: Readonly<Record<CallsTab, string>> = {
 /**
  * Calls (migration 0591, owner brief 2026-12-21): a section of its own in the main menu, on the CRM V1 client
  * database, laid out like Runo: Home numbers, the clients given to the person to call, their call log and
- * follow-ups, and the dial pad on every tab. Team, Lists and Insights only for the people allowed them.
+ * follow-ups. Calls go through the phone's own dialler (no dial pad in JewelOS, owner 2026-12-21). Team, Lists and
+ * Insights only for the people allowed them.
  */
 export function CallsSection({ navigate, search }: { navigate: (to: string) => void; search: string }) {
   const options = useServerRead(() => loadCallOptions(), []);
-  const [dialing, setDialing] = useState(false);
   const data = options.data as CallOptions | null;
   if (options.error && !data) {
     const message = /could not find the function|needs the database update/i.test(options.error)
@@ -59,13 +58,6 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
           : tab === "lists" ? <CallListsView navigate={navigate} />
           : <CallInsightsView navigate={navigate} />}
       </Suspense>
-      {data.can_make ? (
-        <button aria-label="Dial pad" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-gold-sheen text-on-gold shadow-gold transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:bottom-6 lg:right-6"
-          data-testid="calls-dial" onClick={() => setDialing(true)} type="button">
-          <Phone aria-hidden className="size-6" />
-        </button>
-      ) : null}
-      {dialing ? <DialPad onClose={() => setDialing(false)} /> : null}
     </div>
   );
 }
@@ -185,7 +177,7 @@ function CallsHome({ options, go }: { options: CallOptions; go: (tab: CallsTab) 
           ) : null}
         </>
       )}
-      {nativeCallsAvailable() ? <PhoneSetup /> : <p className="text-xs text-task-text-muted">On an iPhone or a computer, the phone button opens your phone app and the call sheet waits for you. Use the dial pad's &quot;Log a received call&quot; for calls JewelOS cannot see.</p>}
+      {nativeCallsAvailable() ? <PhoneSetup /> : <p className="text-xs text-task-text-muted">Only the JewelOS Android app sees every call on the phone. Here, the call button opens your phone&apos;s dialler with the number and the call sheet waits; add other calls with Call log &gt; Log a call.</p>}
     </div>
   );
 }
@@ -231,7 +223,7 @@ function PhoneSetup() {
     <Panel title="Phone setup">
       <div className="space-y-1 text-sm" data-testid="calls-phone-setup">
         <label className="flex min-h-11 items-center gap-2 text-task-text">
-          <input checked={status.incoming} className="h-4 w-4" onChange={(event) => void change({ incoming: event.target.checked })} type="checkbox" />Log calls from clients
+          <input checked={status.incoming} className="h-4 w-4" onChange={(event) => void change({ incoming: event.target.checked })} type="checkbox" />Log all calls
         </label>
         {version >= 2 ? (
           <>

@@ -22,7 +22,8 @@ import org.json.JSONObject
  *   calls.pending  the calls that ended, with the call log's answer and the recording found
  *   calls.upload   send one call's recording to a one-time storage address
  *   calls.ack      forget calls the server has taken
- *   calls.settings follow incoming calls too (caller ID and logging calls from clients); since app 2 (migration 0591)
+ *   calls.settings follow calls outside JewelOS too (caller ID, clients' calls, and since 0592 calls dialled from the
+ *                  phone's own dialler); since app 2 (migration 0591)
  *                  also WhatsApp calls and the popup when a call ends
  *   calls.status   what Android allows and how many calls wait
  *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2)
@@ -103,17 +104,22 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 
   private fun finalize(entry: JSONObject, now: Long): Boolean {
     val inbound = entry.optString("direction") == "inbound"
-    val number = entry.optString("number")
+    var number = entry.optString("number")
     val started = entry.optLong("startedAt")
     val ended = entry.optLong("endedAt")
     val age = now - ended
     val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
-    val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
+    // A call dialled from the phone's own dialler, or one that rang without its number, learns the number from the
+    // call log (migration 0592).
+    val row = if (number.isEmpty()) {
+      CallDevice.findNewest(context, started - 60_000, ended + 60_000, inbound)?.let { found -> number = found.first; entry.put("number", number); found.second }
+    } else CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
     if (row == null && age < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
     val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
     entry.put("callStartedAt", row?.startedAt ?: started)
     entry.put("durationSeconds", row?.durationSeconds ?: if (inbound && offhook != null) ((ended - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
     entry.put("answered", answered ?: JSONObject.NULL)
+    entry.put("rejected", row?.rejected ?: false)
     if (answered == true) {
       val recording = CallDevice.findRecording(context, number, row?.startedAt ?: started, ended)
       // The recorder may still be saving the file.
@@ -141,6 +147,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
       .put("answered", if (entry.isNull("answered")) JSONObject.NULL else entry.optBoolean("answered"))
       .put("uploaded", entry.optBoolean("uploaded"))
       .put("channel", entry.optString("channel").ifEmpty { "phone" })
+      .put("rejected", entry.optBoolean("rejected"))
     entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
     return out
   }

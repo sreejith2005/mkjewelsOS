@@ -137,7 +137,12 @@ export type CallFollowUp = Readonly<{ code: string; kind: CallFollowUpKind; due_
 
 export type CallRecord = Readonly<{
   id: string; code: string; direction: CallDirection; status: CallStatus; phone: string;
-  client: Readonly<{ code: string; name: string | null; do_not_call: boolean }>;
+  /** Null for a call with a number that is not a client (migration 0592): kept in its person's Call log only. */
+  client: Readonly<{ code: string; name: string | null; do_not_call: boolean }> | null;
+  /** For a number that is not a client: the JewelOS user who has it, if any. */
+  contact?: Readonly<{ staff: string | null }> | null;
+  /** The person rejected the incoming call (migration 0592). */
+  rejected?: boolean;
   staff: string | null; staff_id: string;
   dialed_at: string; started_at: string | null; ended_at: string | null;
   answered: boolean | null; duration_seconds: number | null;
@@ -212,7 +217,7 @@ export type CallLogPage = Readonly<{ total: number; rows: readonly CallRecord[] 
 
 export type CallFilters = Readonly<{
   from?: string | undefined; to?: string | undefined; staff?: string | undefined; list?: string | undefined;
-  direction?: CallDirection | "missed" | undefined; outcome?: CallOutcome | "unsaved" | undefined; recording?: "yes" | undefined; q?: string | undefined;
+  direction?: CallDirection | "missed" | "rejected" | undefined; outcome?: CallOutcome | "unsaved" | undefined; recording?: "yes" | undefined; q?: string | undefined;
   offer?: string | undefined; channel?: "phone" | "whatsapp" | undefined;
 }>;
 
@@ -230,7 +235,7 @@ export type InteractionCall = Readonly<{
 /** One ended call the phone reports (crm_*_call_report). */
 export type CallReportEntry = Readonly<{
   entry_id: string; call_id?: string | null; direction: CallDirection; phone?: string | null;
-  started_at?: string | null; ended_at?: string | null; duration_seconds?: number; answered?: boolean;
+  started_at?: string | null; ended_at?: string | null; duration_seconds?: number; answered?: boolean; rejected?: boolean;
   recording?: Readonly<{ mime: string; bytes: number }> | null;
 }>;
 
@@ -437,7 +442,7 @@ export function percentOf(part: number, total: number): number | null {
 export type CallHome = Readonly<{
   period: Readonly<{ from: string; to: string }>; can_review: boolean; team: boolean; staff: string | null;
   totals: Readonly<{ calls: number; outbound: number; inbound: number; whatsapp: number; connected: number; not_connected: number; missed: number;
-    talk_seconds: number; avg_talk_seconds: number; saved: number; unsaved: number }>;
+    talk_seconds: number; avg_talk_seconds: number; saved: number; unsaved: number; not_clients?: number; rejected?: number }>;
   /** Clients called in the period, by where their latest call left them. */
   customers: Readonly<{ total: number; interested: number; in_progress: number; won: number; lost: number; not_reached: number; unsaved: number }>;
   open: Readonly<{ allocations: number; follow_ups: number; missed: number; unsaved: number }>;
@@ -461,7 +466,7 @@ export type CallFollowUpRow = Readonly<{
 export type CallFollowUps = Readonly<{ counts: Readonly<{ overdue: number; today: number; upcoming: number }>; rows: readonly CallFollowUpRow[] }>;
 export type CallFollowUpWhen = "due" | "upcoming" | "all";
 
-export type CallDialMode = "lookup" | "call" | "log";
+export type CallDialMode = "lookup" | "call" | "log" | "log_out";
 export type CallDialResult = Readonly<{
   found: boolean; created?: boolean;
   client?: Readonly<{ code: string; name: string | null; city: string | null; do_not_call: boolean; last_contacted_at: string | null }>;
@@ -487,4 +492,11 @@ export function dialableNumber(typed: string): string | null {
   if (/^0?[6-9]\d{9}$/.test(digits)) return `+91${digits.slice(-10)}`;
   if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
   return null;
+}
+
+/** How a call is named in a list: the client, a colleague (migration 0592), or the number. */
+export function callPartyName(call: Pick<CallRecord, "client" | "contact" | "phone">): string {
+  if (call.client) return call.client.name ?? call.client.code;
+  if (call.contact?.staff) return `JewelOS: ${call.contact.staff}`;
+  return call.phone.startsWith("+") || !/^\d+$/.test(call.phone) ? call.phone : `+${call.phone}`;
 }

@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   startCall: vi.fn(), reportCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(),
-  reportWhatsAppCalls: vi.fn(), dialNumber: vi.fn(),
+  reportWhatsAppCalls: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
-import { callSessionState, dialFromPad, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
+import { answerWhatsAppCheck, callSessionState, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
 
 const NONCE = "b".repeat(64);
 type Sent = Record<string, unknown> & { kind: string; requestId: string };
@@ -30,19 +30,44 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const CALL = { id: "11111111-1111-4111-8111-111111111111", client: { code: "MKC-101", name: "Zzq Ravi", do_not_call: false } };
 const started = { call: CALL, dial: "+919820058701" };
 
-beforeEach(() => { sent = []; phone = () => ({}); resetCallSessionForTests(); mocks.startCall.mockResolvedValue(started); });
+beforeEach(() => {
+  sent = []; phone = () => ({}); resetCallSessionForTests(); mocks.startCall.mockResolvedValue(started);
+  mocks.whatsAppNumber.mockResolvedValue({ dial: "+919820058701" }); mocks.logWhatsAppMessage.mockResolvedValue({ dial: "+919820058701" });
+});
 afterEach(() => {
   vi.restoreAllMocks(); vi.clearAllMocks();
   for (const key of ["ReactNativeWebView", "__jewelosCallsBridgeNonce", "__jewelosCallsVersion"]) Reflect.deleteProperty(window, key);
 });
 
 describe("placing a call", () => {
-  it("a WhatsApp call opens WhatsApp on the client's number and the sheet waits", async () => {
+  it("WhatsApp opens on the client's number without logging a call; a call is logged only when the person says so (0592)", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", channel: "whatsapp" })).resolves.toBe("whatsapp");
-    expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: null, channel: "whatsapp" });
+    await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", listItemId: "item-1", channel: "whatsapp" })).resolves.toBe("whatsapp");
+    expect(mocks.startCall).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledWith("https://wa.me/919820058701", "_blank", "noopener,noreferrer");
+    expect(callSessionState().sheet).toBeNull();
+    expect(callSessionState().whatsapp).toMatchObject({ clientCode: "MKC-101", listItemId: "item-1", tracked: false });
+    await answerWhatsAppCheck("called");
+    expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "item-1", channel: "whatsapp" });
     expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, clientCode: "MKC-101" });
+    expect(callSessionState().whatsapp).toBeNull();
+  });
+  it("a WhatsApp message is kept as a message, not a call", async () => {
+    vi.spyOn(window, "open").mockReturnValue(null);
+    await placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", channel: "whatsapp" });
+    await answerWhatsAppCheck("messaged");
+    expect(mocks.logWhatsAppMessage).toHaveBeenCalledWith("MKC-101", "Messaged on WhatsApp", null);
+    expect(mocks.startCall).not.toHaveBeenCalled();
+    expect(callSessionState().sheet).toBeNull();
+    expect(callSessionState().whatsapp).toBeNull();
+  });
+  it("in the Android app 2 WhatsApp is followed by the phone, so no call is asked about", async () => {
+    inApp(2);
+    phone = (message) => (message.kind === "calls.whatsapp" ? { placed: "whatsapp", tracking: true } : {});
+    await placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", channel: "whatsapp" });
+    expect(sent[0]).toMatchObject({ kind: "calls.whatsapp", number: "+919820058701", store: "v1" });
+    expect(callSessionState().whatsapp).toMatchObject({ tracked: true });
+    expect(mocks.startCall).not.toHaveBeenCalled();
   });
   it("outside the app logs the call: the sheet opens at once", async () => {
     await expect(placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi" })).resolves.toBe("logged");
@@ -67,7 +92,7 @@ describe("handing the phone's calls to the server", () => {
   const stranger = { entry_id: "i-1", call_id: null, store: null, direction: "inbound", phone: "+919811100000", started_ms: Date.now() - 60_000,
     ended_ms: Date.now() - 30_000, duration_seconds: 20, answered: true, uploaded: false };
 
-  it("reports each call to its CRM, uploads the recording, forgets strangers, and opens the sheet of the call just made", async () => {
+  it("reports each call to its CRM, uploads the recording, hands other numbers to CRM V1 once, and opens the sheet of the call just made", async () => {
     inApp();
     phone = (message) => message.kind === "calls.pending" ? { entries: [outbound, stranger], waiting: 0 }
       : message.kind === "calls.dial" ? { placed: "call" } : {};
@@ -81,9 +106,9 @@ describe("handing the phone's calls to the server", () => {
     await syncCalls();
 
     expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "o-1", call_id: CALL.id, answered: true, duration_seconds: 65 })], "v1");
-    // The stranger is asked about in CRM V1, then CRM V2, then forgotten.
+    // Another number goes to CRM V1 only (migration 0592: kept in the person's own Call log); never to CRM V2.
     expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "i-1", direction: "inbound" })], "v1");
-    expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "i-1" })], "v2");
+    expect(mocks.reportCalls).not.toHaveBeenCalledWith(expect.anything(), "v2");
     expect(sent.find((message) => message.kind === "calls.upload")).toMatchObject({ entryId: "o-1", mime: "audio/mp4" });
     expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["i-1"] });
     expect(callSessionState().sheet).toMatchObject({ callId: CALL.id });
@@ -141,16 +166,40 @@ describe("the Calls section (migration 0591)", () => {
     expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1", clientCode: "MKC-101" });
   });
 
-  it("the dial pad logs a call received on an iPhone and opens its sheet", async () => {
-    mocks.dialNumber.mockResolvedValue({ found: true, created: false, call: CALL });
-    await expect(dialFromPad({ phone: "+919820058701", log: true })).resolves.toBe("logged");
-    expect(mocks.dialNumber).toHaveBeenCalledWith("+919820058701", "log", { name: null, channel: "phone" });
-    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1" });
-  });
+});
 
-  it("the dial pad says when a number is nobody and no name was given", async () => {
-    mocks.dialNumber.mockResolvedValue({ found: false });
-    await expect(dialFromPad({ phone: "+919820058799" })).resolves.toBe("not_found");
+describe("calls dialled from the phone's own dialler (migration 0592)", () => {
+  it("are reported to CRM V1 and open their sheet", async () => {
+    inApp(2);
+    const entry = { entry_id: "d-1", call_id: null, store: null, direction: "outbound", phone: "+919820058701", started_ms: Date.now() - 90_000,
+      ended_ms: Date.now() - 5_000, duration_seconds: 60, answered: true, uploaded: false, channel: "phone" };
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [entry], waiting: 0 } : {});
+    mocks.reportCalls.mockResolvedValue([{ entry_id: "d-1", action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: true }]);
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalledTimes(1);
+    expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "d-1", direction: "outbound", call_id: null })], "v1");
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, store: "v1", clientCode: "MKC-101" });
+  });
+});
+
+describe("every call on the phone (migration 0592)", () => {
+  it("hands every other call to CRM V1 once, with rejected calls marked, and opens no sheet for a number that is not a client", async () => {
+    inApp(2);
+    const base = { call_id: null, store: null, started_ms: Date.now() - 90_000, ended_ms: Date.now() - 5_000, uploaded: false, channel: "phone" };
+    const entries = [
+      { ...base, entry_id: "i-1", direction: "inbound", phone: "+919820058799", duration_seconds: 0, answered: false, rejected: true },
+      { ...base, entry_id: "d-2", direction: "outbound", phone: "+919820058798", duration_seconds: 40, answered: true },
+    ];
+    phone = (message) => (message.kind === "calls.pending" ? { entries, waiting: 0 } : {});
+    mocks.reportCalls.mockResolvedValue([
+      { entry_id: "i-1", action: "done", call_id: "c-1", client_code: null, needs_outcome: false },
+      { entry_id: "d-2", action: "done", call_id: "c-2", client_code: null, needs_outcome: false },
+    ]);
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalledTimes(1);
+    expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "i-1", rejected: true, answered: false }),
+      expect.objectContaining({ entry_id: "d-2", direction: "outbound" })], "v1");
+    expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["i-1", "d-2"] });
     expect(callSessionState().sheet).toBeNull();
   });
 });

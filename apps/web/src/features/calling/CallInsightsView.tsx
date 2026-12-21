@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Mic } from "lucide-react";
 import {
-  callInterestLabel, callOutcomeLabel, crmCustomerPath, insightInterestLabel,
+  callInterestLabel, callOutcomeLabel, callPartyName, crmCustomerPath, insightInterestLabel,
   type CallFilters, type CallInsightRow, type CallInsights, type CallInsightsSetup,
 } from "@jewelos/core";
 import { callRecordingPlayUrl, loadCallInsights, loadCallInsightsSetup } from "@jewelos/data/customers/calling";
@@ -90,11 +90,14 @@ function InsightRow({ row, navigate }: { row: CallInsightRow; navigate: (to: str
     try { setUrl(await callRecordingPlayUrl(call.recording_path)); } catch (caught) { setError(errorMessage(caught)); }
   };
   const interest = ai.interest ?? "unknown";
+  const clientCode = call.client?.code ?? null;
   return (
     <li className={cn("py-3", (row.differs || row.unsaved) && "-mx-2 rounded-lg bg-gold/5 px-2")} data-testid="insight-row">
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <button className="block max-w-full truncate text-left font-semibold text-task-text hover:text-gold-secondary" onClick={() => navigate(crmCustomerPath(call.client.code))} type="button">{call.client.name ?? call.client.code}</button>
+          {/* Recordings are kept only of clients' calls (migration 0592); the name stays plain otherwise. */}
+          {clientCode ? <button className="block max-w-full truncate text-left font-semibold text-task-text hover:text-gold-secondary" onClick={() => navigate(crmCustomerPath(clientCode))} type="button">{callPartyName(call)}</button>
+            : <p className="truncate font-semibold text-task-text">{callPartyName(call)}</p>}
           <p className="truncate text-xs text-task-text-muted">{[formatDateTime(call.started_at ?? call.dialed_at), call.staff, call.offer?.name, call.list?.name].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap gap-1">

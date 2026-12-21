@@ -35,4 +35,7 @@ export type CallingFunctions = {
   crm_v2_call_dial: { Args: { p_phone: string; p_name?: string | null; p_mode?: string; p_channel?: string }; Returns: Json };
   crm_v2_call_team: { Args: { p_filters?: Json }; Returns: Json };
   crm_v2_call_report_whatsapp: { Args: { p_entries: Json }; Returns: Json };
+  // Migration 0592.
+  crm_v2_call_make_client: { Args: { p_call_id: string; p_name: string }; Returns: Json };
+  crm_v2_call_whatsapp_open: { Args: { p_client_code: string }; Returns: Json };
 };
