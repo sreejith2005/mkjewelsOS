@@ -119,7 +119,7 @@ export function ApplicationShell({
     try { window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* optional convenience */ }
   }, []);
   const docked = focus && wide && !sidebarHidden;
-  const sidebarOrder = useSidebarOrder(profile.id, docked || drawerOpen);
+  const sidebarOrder = useSidebarOrder(profile.id, profile.tenant_id, docked || drawerOpen, ui.canManage);
   const appearance = useFocusAppearance();
   const compact = docked && appearance.sidebar === "dock";
   // "[" folds the docked menu into icons and back, as in the reference (never while typing).
@@ -180,7 +180,7 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer key={profile.id} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       <div className={docked ? (compact ? "lg:pl-[6rem]" : "lg:pl-[17.5rem]") : undefined} data-focus-docked={docked ? "" : undefined}>
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
@@ -247,7 +247,7 @@ export function ApplicationShell({
       {focus
         ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
         : <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />}
-      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer key={profile.id} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
           <SectionSwitcher

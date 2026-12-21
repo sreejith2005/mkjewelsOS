@@ -206,7 +206,7 @@ export function NavigationDrawer({
   };
 
   const Panel = docked ? "aside" : "section";
-  const customizeButton = sidebarOrder ? (
+  const customizeButton = sidebarOrder?.save ? (
     <Button aria-label="Customize sidebar" aria-haspopup="dialog"
       className={cn("shrink-0 rounded-xl p-0 text-task-text-muted", mobile ? "size-11" : compact ? "w-7" : "w-10")}
       onClick={() => showEditor(true)} title="Customize sidebar" type="button" variant="ghost">
@@ -303,7 +303,7 @@ export function NavigationDrawer({
           </div>
         )}
       </Panel>
-      {editingOrder && sidebarOrder ? <SidebarOrderEditor drawerModal={!docked} items={defaultItems} preference={sidebarOrder} onClose={() => showEditor(false)} /> : null}
+      {editingOrder && sidebarOrder?.save ? <SidebarOrderEditor drawerModal={!docked} items={defaultItems} preference={sidebarOrder} saveOrder={sidebarOrder.save} onClose={() => showEditor(false)} /> : null}
     </div>
   );
 }

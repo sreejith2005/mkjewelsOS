@@ -12,40 +12,45 @@ const moveDirections = [
 ] as const;
 const moveButton = "grid size-10 shrink-0 place-items-center rounded-md text-task-text-muted hover:bg-task-bg hover:text-task-text focus-visible:outline focus-visible:outline-gold aria-disabled:opacity-30";
 
-export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: {
+export function SidebarOrderEditor({ items, preference, saveOrder, onClose, drawerModal }: {
   items: readonly ShellNavItem[];
   drawerModal: boolean;
   preference: SidebarOrder;
+  saveOrder: NonNullable<SidebarOrder["save"]>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState<{ keys: string[]; base: readonly string[] }>();
   const [saveState, setSaveState] = useState<"saving" | "error">();
   const saving = saveState === "saving";
   const [position, setPosition] = useState<number>();
-  const rows = orderSidebarItems(items, draft ?? preference.order ?? []);
+  const rows = orderSidebarItems(items, draft?.keys ?? preference.order ?? []);
+
+  function changeOrder(keys: string[]) {
+    setDraft({ keys, base: draft?.base ?? preference.order ?? [] });
+  }
 
   function move(from: number, to: number, returnFocus?: HTMLButtonElement) {
     if (saving || from < 0 || to < 0 || to >= rows.length || from === to) return;
     const keys = rows.map(sidebarItemKey);
     const moved = keys.splice(from, 1);
     keys.splice(to, 0, ...moved);
-    setDraft(keys);
+    changeOrder(keys);
     if (returnFocus) requestAnimationFrame(() => returnFocus.focus());
     setPosition(to + 1);
   }
 
   async function save() {
-    if (draft === null || saving) return;
+    if (!draft || saving) return;
     setSaveState("saving");
     // Keep sections temporarily unavailable to the user in their saved slots.
     const visible = new Set(items.map(sidebarItemKey));
     const remaining = rows.map(sidebarItemKey);
-    const next = draft.length === 0 ? [] : [
-      ...(preference.order ?? []).flatMap((key) => visible.has(key) ? remaining.splice(0, 1) : [key]),
+    const next = draft.keys.length === 0 ? [] : [
+      ...draft.base.flatMap((key) => visible.has(key) ? remaining.splice(0, 1) : [key]),
       ...remaining,
     ];
     try {
-      await preference.save(next);
+      await saveOrder(next, draft.base);
       onClose();
     } catch {
       setSaveState("error");
@@ -56,7 +61,7 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
     <Modal title="Customize sidebar" onClose={() => { if (!saving) onClose(); }} tone="light" mobileFullscreen overNavigationDrawer={drawerModal}>
       {preference.order === null ? (
         <div>
-          <p role="alert">Couldn’t load your sidebar order.</p>
+          <p role="alert">Couldn’t load the company sidebar order.</p>
           <Button className="mt-3" onClick={preference.retry} type="button" variant="secondary">Try again</Button>
         </div>
       ) : preference.order === undefined ? (
@@ -89,10 +94,10 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
             })}
           </ol>
           <p aria-live="polite" className="sr-only">{position ? "Moved to position " + position : null}</p>
-          {saveState === "error" ? <p className="mt-3 text-task-overdue" role="alert">Couldn’t save your sidebar order. Try again.</p> : null}
+          {saveState === "error" ? <p className="mt-3 text-task-overdue" role="alert">Couldn’t save. Reopen Customize sidebar to try again.</p> : null}
           <div className="sticky bottom-0 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-task-border bg-task-bg py-2">
-            <Button disabled={saving} onClick={() => setDraft([])} type="button" variant="ghost">Reset to default</Button>
-            <Button disabled={saving || draft === null} onClick={() => void save()} type="button">{saving ? "Saving…" : "Save"}</Button>
+            <Button disabled={saving} onClick={() => changeOrder([])} type="button" variant="ghost">Reset to default</Button>
+            <Button disabled={saving || !draft} onClick={() => void save()} type="button">{saving ? "Saving…" : "Save for everyone"}</Button>
           </div>
         </>
       )}

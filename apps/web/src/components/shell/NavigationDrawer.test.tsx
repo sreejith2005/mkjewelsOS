@@ -30,8 +30,8 @@ describe("NavigationDrawer", () => {
     expect(customize.closest("header")).not.toBeNull();
     await user.click(customize);
     await user.click(screen.getByRole("button", { name: "Move Tasks up" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(save).toHaveBeenCalledWith(["checklist_tasks", "home"]);
+    await user.click(screen.getByRole("button", { name: "Save for everyone" }));
+    expect(save).toHaveBeenCalledWith(["checklist_tasks", "home"], []);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Customize sidebar" })).toBeNull());
 
     view.rerender(<NavigationDrawer {...props} docked compact sidebarOrder={{ order: ["checklist_tasks", "home"], save }} />);
@@ -40,8 +40,17 @@ describe("NavigationDrawer", () => {
     expect(dockedCustomize.parentElement).toBe(screen.getByRole("button", { name: "Find a section" }).parentElement);
     await user.click(dockedCustomize);
     await user.click(screen.getByRole("button", { name: "Reset to default" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(save).toHaveBeenLastCalledWith([]);
+    await user.click(screen.getByRole("button", { name: "Save for everyone" }));
+    expect(save).toHaveBeenLastCalledWith([], ["checklist_tasks", "home"]);
+  });
+
+  it("uses the company order for staff and offers no editor", () => {
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items}
+      onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah"
+      roleLabel="Staff" sidebarOrder={{ order: ["reports", "checklist_tasks", "home"] }} />);
+    const drawer = within(screen.getByRole("navigation", { name: "Application navigation" }));
+    expect(drawer.getAllByRole("button").map((button) => button.textContent)).toEqual(["Tasks", "Home"]);
+    expect(screen.queryByRole("button", { name: "Customize sidebar" })).toBeNull();
   });
 
   it("shows Forms Library to an authorized staff member in the mobile web drawer", () => {

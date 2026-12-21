@@ -9373,6 +9373,7 @@ export type Database = {
           developer_mode_enabled: boolean
           section_availability: Json
           settings_version: number
+          sidebar_order: string[]
           tenant_id: string
           updated_at: string
           updated_by: string | null
@@ -9382,6 +9383,7 @@ export type Database = {
           developer_mode_enabled?: boolean
           section_availability?: Json
           settings_version?: number
+          sidebar_order?: string[]
           tenant_id: string
           updated_at?: string
           updated_by?: string | null
@@ -9391,6 +9393,7 @@ export type Database = {
           developer_mode_enabled?: boolean
           section_availability?: Json
           settings_version?: number
+          sidebar_order?: string[]
           tenant_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -12837,6 +12840,7 @@ export type Database = {
       }
       get_section_availability: { Args: never; Returns: Json }
       get_company_interface: { Args: never; Returns: Json }
+      get_company_sidebar_order: { Args: never; Returns: string[] }
       set_company_interface_with_audit: {
         Args: { p_expected_revision: number; p_interface: string; p_request_key: string }
         Returns: Json
@@ -13958,6 +13962,10 @@ export type Database = {
           p_profile_id: string
         }
         Returns: Json
+      }
+      save_company_sidebar_order: {
+        Args: { p_expected_order: string[]; p_order: string[] }
+        Returns: string[]
       }
       save_sidebar_order: { Args: { p_order: string[] }; Returns: string[] }
       save_user_preferences_with_audit: {
