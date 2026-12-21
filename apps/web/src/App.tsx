@@ -77,6 +77,7 @@ import { Toaster, toast } from "sonner";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
+const CallsSection = lazyPage("calls", () => import("@/features/calling/CallsSection").then((module) => ({ default: module.CallsSection })));
 const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
@@ -129,6 +130,7 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   sales_recording: [StoreIntelligencePage.preload],
   marketing: [MarketingPage.preload],
   attendance: [AttendancePage.preload],
+  calls: [CallsSection.preload],
 };
 
 // Downloaded while idle: only the phone bar's destinations, the likeliest next
@@ -151,6 +153,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
   sales_recording: ClipboardList,
   marketing: Megaphone,
   attendance: Fingerprint,
+  calls: PhoneCall,
   home: Home,
   dashboard: LayoutDashboard,
   crm: Users,
@@ -174,7 +177,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 
 /** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
-  walkin: Users, dashboard: Gauge, calls: PhoneCall, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
+  walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
 };
 const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
   overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
@@ -414,8 +417,8 @@ function AppShell() {
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
-  // JewelOS Calling (migration 0587): calls made from the phone are saved from any page.
-  const callingAllowed = crmLookupAllowed && hasPermission(effectiveAccess, "crm.view") && hasPermission(effectiveAccess, "crm.make_calls");
+  // JewelOS Calling: calls made from the phone are saved from any page, for people in the Calls section (migration 0591).
+  const callingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
   const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
@@ -459,7 +462,8 @@ function AppShell() {
     && resolvePageAccess(effectiveAccess, sectionControls, "checklist_tasks") === "allowed";
   const canVoiceDelegate = access ? hasPermission(access, "tasks.voice_assign") : false;
   // The Kiara chat button stays off Kiara's own page and Store Intelligence (its record button sits there).
-  const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
+  // ... nor on Calls, where the dial pad button takes its place.
+  const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording" && currentPage !== "calls";
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => navigate("/settings")} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
@@ -470,6 +474,7 @@ function AppShell() {
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "attendance" ? <AttendancePage company="MK Jewels" navigate={navigate} search={search} />
+    : currentPage === "calls" ? <CallsSection navigate={navigate} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />

@@ -103,7 +103,14 @@ export type CallsCommand =
   | Readonly<{ kind: "calls.pending" | "calls.status"; requestId: string }>
   | Readonly<{ kind: "calls.upload"; requestId: string; entryId: string; url: string; mime: string }>
   | Readonly<{ kind: "calls.ack"; requestId: string; entryIds: readonly string[] }>
-  | Readonly<{ kind: "calls.settings"; requestId: string; incoming: boolean }>;
+  | Readonly<{ kind: "calls.settings"; requestId: string; incoming?: boolean; whatsapp?: boolean; popup?: boolean }>
+  // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" }>
+  | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
+  | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>;
+
+/** What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591). */
+export const CALLS_BRIDGE_VERSION = 2;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -161,6 +168,9 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "calls.upload":
     case "calls.ack":
     case "calls.settings":
+    case "calls.access":
+    case "calls.mark":
+    case "calls.whatsapp":
       return parseCallsCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
@@ -233,7 +243,7 @@ export function webShellInjectedScript(nonce?: string, callsNonce?: string): str
   if (window.__jewelosShell) return;
   window.__jewelosShell = true;
   ${nonce && /^[a-f0-9]{64}$/.test(nonce) ? `window.__jewelosRecorderBridgeNonce = ${JSON.stringify(nonce)}; window.__jewelosRecorderVersion = 1;` : ""}
-  ${callsNonce && /^[a-f0-9]{64}$/.test(callsNonce) ? `window.__jewelosCallsBridgeNonce = ${JSON.stringify(callsNonce)}; window.__jewelosCallsVersion = 1;` : ""}
+  ${callsNonce && /^[a-f0-9]{64}$/.test(callsNonce) ? `window.__jewelosCallsBridgeNonce = ${JSON.stringify(callsNonce)}; window.__jewelosCallsVersion = ${CALLS_BRIDGE_VERSION};` : ""}
   var NS = ${JSON.stringify(WEB_SHELL_MESSAGE_NAMESPACE)};
   var MAX = ${WEB_SHELL_MAX_DOWNLOAD_BYTES};
   function post(message) {
@@ -374,8 +384,27 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
     case "calls.pending":
     case "calls.status":
       return { kind: message.kind, requestId };
-    case "calls.settings":
-      return typeof message.incoming === "boolean" ? { kind: "calls.settings", requestId, incoming: message.incoming } : null;
+    case "calls.settings": {
+      // Each switch is optional; at least one, and nothing but booleans.
+      const settings: { incoming?: boolean; whatsapp?: boolean; popup?: boolean } = {};
+      for (const key of ["incoming", "whatsapp", "popup"] as const) {
+        if (message[key] === undefined) continue;
+        if (typeof message[key] !== "boolean") return null;
+        settings[key] = message[key];
+      }
+      return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
+    }
+    case "calls.access":
+      return message.what === "notifications" || message.what === "overlay" ? { kind: "calls.access", requestId, what: message.what } : null;
+    case "calls.mark":
+      return typeof message.number === "string" && /^\+?[0-9 ()-]{6,25}$/.test(message.number) ? { kind: "calls.mark", requestId, number: message.number } : null;
+    case "calls.whatsapp": {
+      const { callId, number, store } = message;
+      if (typeof callId !== "string" || !RECORDER_UUID.test(callId)) return null;
+      if (typeof number !== "string" || !/^\+[1-9][0-9]{7,14}$/.test(number)) return null;
+      if (store !== "v1" && store !== "v2") return null;
+      return { kind: "calls.whatsapp", requestId, callId: callId.toLowerCase(), number, store };
+    }
     case "calls.ack": {
       const ids = message.entryIds;
       if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || !ids.every((id) => typeof id === "string" && CALLS_ENTRY_ID.test(id))) return null;

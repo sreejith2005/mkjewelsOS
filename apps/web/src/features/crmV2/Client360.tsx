@@ -97,7 +97,8 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
   const auth = useOptionalAuth();
   const canWalkin = !!auth?.access && hasPermission(auth.access, "crm.walkin");
   // JewelOS Calling (0588): the call is saved on the Timeline; without the permission the phone's dialler opens as before.
-  const canLogCalls = !!auth?.access && hasPermission(auth.access, "crm.make_calls");
+  // Calls are made through the Calls section, on CRM V1 clients (migration 0591).
+  const canLogCalls = !!auth?.access && hasPermission(auth.access, "crm.make_calls") && hasPermission(auth.access, "calls.view") && crmStoreOfClient(data.client.client_code) === "v1";
   const { client } = data;
   const phones = client.phones;
   const primary = client.phones[0]?.phone ?? null;

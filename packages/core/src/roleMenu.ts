@@ -39,6 +39,7 @@ export const PAGE_IDS = [
   "sales_recording",
   "marketing",
   "attendance",
+  "calls",
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];
@@ -71,6 +72,8 @@ export const ALL_MENU_ITEMS: readonly MenuItem[] = [
   { id: "sales_recording", label: "Store Intelligence", path: "/sales-recording" },
   { id: "marketing", label: "Marketing", path: "/marketing" },
   { id: "attendance", label: "Attendance", path: "/attendance" },
+  // Calling is a section of its own, on the CRM V1 client database (owner 2026-12-21, migration 0591).
+  { id: "calls", label: "Calls", path: "/calls" },
 ] as const;
 
 export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
@@ -92,6 +95,7 @@ export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
   "sales_recording",
   "marketing",
   "attendance",
+  "calls",
 ] as const;
 
 const IMPLEMENTED_PAGES = new Set<PageId>(IMPLEMENTED_PAGE_IDS);
@@ -113,6 +117,7 @@ const APP_DESCRIPTIONS: Partial<Readonly<Record<PageId, string>>> = {
   sales_recording: "Record customer conversations, see summaries and coaching, and (managers) review the team.",
   marketing: "Campaigns, what each agency promised and did, and what came out of it.",
   attendance: "Check in and out, your days, corrections, leave and salary slips.",
+  calls: "Call your clients, log every call and follow-up, and see calling numbers.",
 };
 
 const COMMON_WORK_PAGES: readonly PageId[] = [
@@ -133,7 +138,7 @@ const COMMON_WORK_PAGES: readonly PageId[] = [
 export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
   super_admin: PAGE_IDS,
   admin: PAGE_IDS.filter((page) => page !== "dropdown_master"),
-  manager: [...COMMON_WORK_PAGES, "crm", "users", "reports", "task_templates", "sales_recording", "marketing"],
+  manager: [...COMMON_WORK_PAGES, "crm", "calls", "users", "reports", "task_templates", "sales_recording", "marketing"],
   hr: [
     "attendance",
     "home",
@@ -147,7 +152,7 @@ export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
     "task_templates",
     "ask_kiara",
   ],
-  crm: [...COMMON_WORK_PAGES, "crm", "reports"],
+  crm: [...COMMON_WORK_PAGES, "crm", "calls", "reports"],
   staff: COMMON_WORK_PAGES,
   doer: ["attendance", "home", "dashboard", "checklist_tasks", "fms_builder", "notifications", "availability", "reports", "settings", "ask_kiara"],
   housekeeping: [

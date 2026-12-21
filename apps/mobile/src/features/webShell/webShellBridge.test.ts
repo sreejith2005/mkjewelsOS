@@ -194,6 +194,19 @@ describe("calling bridge (migration 0588)", () => {
     expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: ["o-1", "i-2"] }))).toEqual({ kind: "calls.ack", requestId: "r5", entryIds: ["o-1", "i-2"] });
     expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: [] }))).toBeNull();
   });
+  it("reads app 2's WhatsApp, popup and permission commands (migration 0591)", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r7", whatsapp: true, popup: false })))
+      .toEqual({ kind: "calls.settings", requestId: "r7", whatsapp: true, popup: false });
+    expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r7" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r7", popup: 1 }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "overlay" }))).toEqual({ kind: "calls.access", requestId: "r8", what: "overlay" });
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "settings" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" }))).toEqual({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" });
+    expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "javascript:x" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "+919820058701", store: "v1" })))
+      .toEqual({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "+919820058701", store: "v1" });
+    expect(parseWebShellMessage(message({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "https://evil.example", store: "v1" }))).toBeNull();
+  });
   it("needs the calling nonce, not the recorder's", () => {
     const nonce = "c".repeat(64);
     const raw = message({ kind: "calls.pending", requestId: "r6", bridgeNonce: nonce });
@@ -202,7 +215,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 1");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 2");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

@@ -125,6 +125,8 @@ export const CRM_STORE_PATHS: Readonly<Record<CrmStore, CrmStorePaths>> = {
 
 /** The CRM an address belongs to. Outside the CRM section (Home, Tasks, forms, FMS) it is CRM V2, which captures them. */
 export function crmStoreOfPath(path: string): CrmStore {
+  // The Calls section works on the CRM V1 client database (owner 2026-12-21, migration 0591).
+  if (path === "/calls" || path.startsWith("/calls/")) return "v1";
   return parseCrmWorkspacePath(path)?.section === "v1" || path === CUSTOMER_MASTER_PATH || path.startsWith(`${CUSTOMER_MASTER_PATH}/`) ? "v1" : "v2";
 }
 

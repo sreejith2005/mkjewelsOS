@@ -19,7 +19,11 @@ function share(part: number, total: number): string {
  * calls (and how many came from the list), connected, positive, and clients who visited or bought within 30 days
  * after a call. Counts only, so the CSV holds no customer details.
  */
-export function CallReportPanel({ filters, onPerson, onOffer }: { filters: CallFilters; onPerson: (id: string) => void; onOffer: (id: string) => void }) {
+export function CallReportPanel({ filters, onPerson, onOffer, canExport }: {
+  filters: CallFilters; onPerson: (id: string) => void; onOffer: (id: string) => void;
+  /** "Download call reports" (migration 0591); without it the report is on screen only. */
+  canExport: boolean;
+}) {
   const report = useServerRead(() => loadCallPerformance(filters), [JSON.stringify(filters)]);
   const [view, setView] = useState<View>("people");
   const data = report.data as CallPerformance | null;
@@ -33,7 +37,7 @@ export function CallReportPanel({ filters, onPerson, onOffer }: { filters: CallF
     URL.revokeObjectURL(url);
   };
   return (
-    <Panel action={data?.rows.length ? <Button className="min-h-11 px-2 text-xs sm:min-h-9" onClick={download} type="button" variant="ghost"><Download aria-hidden className="h-4 w-4" />CSV</Button> : undefined}
+    <Panel action={canExport && data?.rows.length ? <Button className="min-h-11 px-2 text-xs sm:min-h-9" onClick={download} type="button" variant="ghost"><Download aria-hidden className="h-4 w-4" />CSV</Button> : undefined}
       title="Calling report">
       {report.error && !data ? <ErrorPanel message={report.error} onRetry={report.reload} /> : !data ? <SkeletonRows label="Loading the report" rows={4} /> : (
         <>

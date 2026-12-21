@@ -12,6 +12,8 @@ const PERMISSIONS = [
   'android.permission.READ_PHONE_STATE',
   'android.permission.READ_CALL_LOG',
   'android.permission.READ_MEDIA_AUDIO',
+  // A WhatsApp call shows the contact's name: the phone's contacts turn it into the number (migration 0591).
+  'android.permission.READ_CONTACTS',
 ];
 
 module.exports = function withCalls(config) {
@@ -30,6 +32,16 @@ module.exports = function withCalls(config) {
       app.receiver.push({
         $: { 'android:name': 'com.jewelos.mobile.calls.CallStateReceiver', 'android:exported': 'true' },
         'intent-filter': [{ action: [{ $: { 'android:name': 'android.intent.action.PHONE_STATE' } }] }],
+      });
+    }
+    // WhatsApp calls from WhatsApp's call notifications (migration 0591); Android binds it only once the person allows
+    // notification access for JewelOS.
+    app.service ||= [];
+    if (!app.service.some(s => s.$['android:name'] === 'com.jewelos.mobile.calls.WhatsAppCallListener')) {
+      app.service.push({
+        $: { 'android:name': 'com.jewelos.mobile.calls.WhatsAppCallListener', 'android:exported': 'true', 'android:label': 'JewelOS WhatsApp calls',
+             'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' },
+        'intent-filter': [{ action: [{ $: { 'android:name': 'android.service.notification.NotificationListenerService' } }] }],
       });
     }
     return mod;

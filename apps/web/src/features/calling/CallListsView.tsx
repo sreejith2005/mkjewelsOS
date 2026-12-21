@@ -15,6 +15,8 @@ import { formatDate, formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { CallUploadDrawer } from "./CallUploadDrawer";
 
+export { CallInsightsView } from "./CallInsightsView";
+
 const PAGE = 50;
 
 /** Calling lists: who calls which clients (managers make them; callers see the lists they are on). */

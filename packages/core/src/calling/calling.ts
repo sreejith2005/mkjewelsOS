@@ -185,7 +185,9 @@ export type CallLists = Readonly<{ can_manage: boolean; lists: readonly CallList
 export type CallListAddResult = Readonly<{ added: number; already: number; do_not_call: number; not_found: readonly string[] }>;
 
 export type CallOptions = Readonly<{
-  can_make: boolean; can_manage: boolean; can_review: boolean; can_upload?: boolean; can_insights?: boolean; me: string;
+  can_make: boolean; can_manage: boolean; can_review: boolean; can_upload?: boolean; can_insights?: boolean;
+  /** Migration 0591: the calling report's CSV, and Client 360 (CRM access). */
+  can_export?: boolean; can_open_clients?: boolean; me: string;
   staff: readonly Readonly<{ id: string; name: string }>[];
   forms: readonly Readonly<{ id: string; name: string }>[];
   offers?: readonly Readonly<{ id: string; name: string }>[];
@@ -403,3 +405,86 @@ export type CallInsights = Readonly<{
   total: number; rows: readonly CallInsightRow[];
 }>;
 export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; counts: Readonly<Partial<Record<"pending" | "processing" | "done" | "failed" | "skipped", number>>> }>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Calls as a section of its own (migration 0591, owner brief 2026-12-21), on the CRM V1 client database.
+// ---------------------------------------------------------------------------------------------------------------------
+export const CALLS_PATH = "/calls";
+export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights"] as const;
+export type CallsTab = (typeof CALLS_TABS)[number];
+
+/** The section's address for one tab (Home has none). */
+export function callsTabPath(tab: CallsTab): string {
+  return tab === "home" ? CALLS_PATH : `${CALLS_PATH}?tab=${tab}`;
+}
+
+/** The tab an address asks for; an unknown one is Home. */
+export function callsTabOf(search: string): CallsTab {
+  const tab = new URLSearchParams(search).get("tab");
+  return (CALLS_TABS as readonly string[]).includes(tab ?? "") ? tab as CallsTab : "home";
+}
+
+export const CALL_PERIODS = [
+  { value: "today", label: "Today" }, { value: "yesterday", label: "Yesterday" }, { value: "7d", label: "Last 7 days" }, { value: "30d", label: "Last 30 days" },
+] as const;
+export type CallPeriod = (typeof CALL_PERIODS)[number]["value"];
+
+/** A whole percentage of a total, or null when there is nothing to divide. */
+export function percentOf(part: number, total: number): number | null {
+  return connectRate(total, part);
+}
+
+export type CallHome = Readonly<{
+  period: Readonly<{ from: string; to: string }>; can_review: boolean; team: boolean; staff: string | null;
+  totals: Readonly<{ calls: number; outbound: number; inbound: number; whatsapp: number; connected: number; not_connected: number; missed: number;
+    talk_seconds: number; avg_talk_seconds: number; saved: number; unsaved: number }>;
+  /** Clients called in the period, by where their latest call left them. */
+  customers: Readonly<{ total: number; interested: number; in_progress: number; won: number; lost: number; not_reached: number; unsaved: number }>;
+  open: Readonly<{ allocations: number; follow_ups: number; missed: number; unsaved: number }>;
+  offers: readonly Readonly<{ offer_id: string; name: string; calls: number; connected: number; interested: number; pending: number }>[];
+  days: readonly Readonly<{ day: string; calls: number; connected: number }>[];
+}>;
+
+export type CallAllocation = CallListItem & Readonly<{ list_name: string; added_at: string; added_by_name: string | null }>;
+export type CallAllocations = Readonly<{
+  total: number; rows: readonly CallAllocation[];
+  lists: readonly Readonly<{ id: string; name: string; pending: number }>[];
+  /** Calls made that wait for the after-call sheet. */
+  unsaved: readonly CallRecord[];
+}>;
+export type CallAllocationFilters = Readonly<{ q?: string | undefined; list?: string | undefined; offer?: string | undefined; staff?: string | undefined }>;
+
+export type CallFollowUpRow = Readonly<{
+  id: string; code: string; kind: CallFollowUpKind; due_at: string; reason: string | null; overdue: boolean;
+  client: Readonly<{ code: string; name: string | null; city: string | null; do_not_call: boolean; phone: string | null }>;
+}>;
+export type CallFollowUps = Readonly<{ counts: Readonly<{ overdue: number; today: number; upcoming: number }>; rows: readonly CallFollowUpRow[] }>;
+export type CallFollowUpWhen = "due" | "upcoming" | "all";
+
+export type CallDialMode = "lookup" | "call" | "log";
+export type CallDialResult = Readonly<{
+  found: boolean; created?: boolean;
+  client?: Readonly<{ code: string; name: string | null; city: string | null; do_not_call: boolean; last_contacted_at: string | null }>;
+  call?: CallRecord; dial?: string;
+}>;
+
+export type CallTeamRow = Readonly<{
+  id: string; name: string; assigned: number; called: number; pending: number; calls: number; connected: number; not_connected: number;
+  interested: number; talk_seconds: number; whatsapp: number; missed: number; unsaved: number; follow_ups_due: number; last_call_at: string | null;
+}>;
+export type CallTeam = Readonly<{ period: Readonly<{ from: string; to: string }>; rows: readonly CallTeamRow[]; totals: Omit<CallTeamRow, "id" | "name" | "last_call_at"> }>;
+
+/** A WhatsApp call the Android app saw in WhatsApp's notifications (Android only). */
+export type WhatsAppCallEntry = Readonly<{
+  entry_id: string; direction: CallDirection; phone: string | null; started_at: string; ended_at: string; duration_seconds: number; answered: boolean;
+}>;
+
+/** Digits typed on the dial pad as a number to look up: a 10-digit Indian mobile, or + and 8 to 15 digits. */
+export function dialableNumber(typed: string): string | null {
+  const plus = typed.trim().startsWith("+");
+  const digits = typed.replace(/\D/g, "");
+  if (plus) return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  if (/^0?[6-9]\d{9}$/.test(digits)) return `+91${digits.slice(-10)}`;
+  if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
+  return null;
+}

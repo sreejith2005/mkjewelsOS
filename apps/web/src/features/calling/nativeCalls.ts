@@ -8,17 +8,28 @@ import { isJewelOSWebShell } from "@/features/recording/nativeCapture";
 
 type ShellWindow = Window & { ReactNativeWebView?: { postMessage: (message: string) => void }; __jewelosCallsBridgeNonce?: unknown; __jewelosCallsVersion?: unknown };
 
-/** One ended call as the phone hands it over. */
+/** One ended call as the phone hands it over. `channel` is whatsapp for a call seen in WhatsApp's notifications (app 2). */
 export type NativeCallEntry = Readonly<{
   entry_id: string; call_id: string | null; store: "v1" | "v2" | null; direction: "outbound" | "inbound"; phone: string;
   started_ms: number; ended_ms: number; duration_seconds: number; answered: boolean | null; uploaded: boolean;
-  recording?: Readonly<{ mime: string; bytes: number }>;
+  recording?: Readonly<{ mime: string; bytes: number }>; channel?: "phone" | "whatsapp";
 }>;
 
 export type NativeCallsStatus = Readonly<{
   incoming: boolean; pending: number;
-  permissions: Readonly<{ call: boolean; phone_state: boolean; call_log: boolean; recordings: boolean }>;
+  permissions: Readonly<{ call: boolean; phone_state: boolean; call_log: boolean; recordings: boolean; contacts?: boolean }>;
+  /** App 2 (migration 0591): WhatsApp calls, and JewelOS opening over the dialler when a call ends. */
+  whatsapp?: boolean; popup?: boolean; access?: Readonly<{ notifications: boolean; overlay: boolean }>;
 }>;
+
+/** What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591). */
+export function nativeCallsVersion(): number {
+  const shell = window as ShellWindow;
+  const version = shell.__jewelosCallsVersion;
+  if (!isJewelOSWebShell() || typeof version !== "number" || !Number.isInteger(version) || version < 1 || typeof shell.__jewelosCallsBridgeNonce !== "string"
+      || !/^[0-9a-f]{64}$/.test(shell.__jewelosCallsBridgeNonce) || typeof shell.ReactNativeWebView?.postMessage !== "function") return 0;
+  return version;
+}
 
 export type NativeCallsEvent =
   | Readonly<{ kind: "calls.changed" }>
@@ -26,9 +37,7 @@ export type NativeCallsEvent =
   | Readonly<{ kind: "calls.uploaded"; entryId: string; ok: boolean }>;
 
 export function nativeCallsAvailable(): boolean {
-  const shell = window as ShellWindow;
-  return isJewelOSWebShell() && shell.__jewelosCallsVersion === 1 && typeof shell.__jewelosCallsBridgeNonce === "string"
-    && /^[0-9a-f]{64}$/.test(shell.__jewelosCallsBridgeNonce) && typeof shell.ReactNativeWebView?.postMessage === "function";
+  return nativeCallsVersion() >= 1;
 }
 
 const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: number }>();
@@ -41,6 +50,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
   no_dialer: "This phone has no dialler app.",
   calls_unavailable: "Update the JewelOS app to call from it.",
   unsupported_device: "Calling from JewelOS works on Android phones.",
+  no_whatsapp: "WhatsApp is not installed on this phone.",
   no_recording: "This call has no recording on the phone.",
 };
 
@@ -70,7 +80,10 @@ function attach() {
 }
 
 /** Sends one command and waits for the app's answer (20 seconds; a dial waits for the person in the dialler). */
-export function sendNativeCalls<T>(kind: "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings", body: Readonly<Record<string, unknown>> = {}): Promise<T> {
+export type NativeCallsKind = "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings"
+  | "calls.access" | "calls.mark" | "calls.whatsapp";
+
+export function sendNativeCalls<T>(kind: NativeCallsKind, body: Readonly<Record<string, unknown>> = {}): Promise<T> {
   const shell = window as ShellWindow;
   if (!nativeCallsAvailable() || !shell.ReactNativeWebView) return Promise.reject(new Error(ERROR_TEXT.calls_unavailable));
   attach();

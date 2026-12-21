@@ -21,13 +21,14 @@ export async function callsBridgeToken(): Promise<string | null> {
 }
 
 /** What each command needs from Android. Asked the first time it is used; a refusal is answered, never retried silently. */
-export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolean, sdk: number): Permission[] {
+export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolean, sdk: number, whatsapp = false): Permission[] {
   const P = PermissionsAndroid.PERMISSIONS;
   // The phone's own recordings: audio files on Android 13+, storage before.
   const audio = sdk >= 33 ? P.READ_MEDIA_AUDIO : P.READ_EXTERNAL_STORAGE;
   switch (kind) {
     case "calls.dial": return [P.CALL_PHONE, P.READ_PHONE_STATE, P.READ_CALL_LOG, audio];
-    case "calls.settings": return incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio] : [];
+    // WhatsApp calls show a saved contact's name: the contacts turn it into the number (migration 0591).
+    case "calls.settings": return [...(incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio] : []), ...(whatsapp ? [P.READ_CONTACTS] : [])];
     default: return [];
   }
 }
@@ -36,12 +37,15 @@ export async function sendCallsCommand(command: CallsCommand): Promise<string> {
   const module = native();
   if (!module) throw new Error("calls_unavailable");
   if (Platform.OS !== "android") throw new Error("unsupported_device");
-  const permissions = callsPermissionsFor(command.kind, command.kind === "calls.settings" && command.incoming, Number(Platform.Version));
+  const permissions = callsPermissionsFor(command.kind, command.kind === "calls.settings" && command.incoming === true, Number(Platform.Version),
+    command.kind === "calls.settings" && command.whatsapp === true);
   if (permissions.length) {
     const result = await PermissionsAndroid.requestMultiple(permissions);
     // Dialling works without the call log or the recordings (the call is still placed and logged by the page);
     // only the dialler permission is required for an automatic call, and the app falls back to the dial pad without it.
-    if (command.kind === "calls.settings" && permissions.some((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED)) {
+    // Calls from clients need what they ask for; WhatsApp calls still log numbers without the contacts.
+    if (command.kind === "calls.settings" && command.incoming === true && permissions.filter((permission) => permission !== PermissionsAndroid.PERMISSIONS.READ_CONTACTS)
+      .some((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED)) {
       throw new Error("permission_denied");
     }
   }

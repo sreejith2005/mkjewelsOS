@@ -55,7 +55,8 @@ select is((select default_roles::text from permission_catalog where key = 'crm.m
 select is((select default_roles::text from permission_catalog where key = 'crm.calling_lists'), '{super_admin,admin,manager}', 'Calling lists: managers by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.review_calls'), '{super_admin,admin,manager}', 'Review calls: managers by default');
 -- 17 functions in 0588, 22 since 0590.
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 44, 'each calling function has a CRM V1 and a CRM V2 entry');
+-- 17 functions in 0588, 22 since 0590, 28 since 0591.
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 56, 'each calling function has a CRM V1 and a CRM V2 entry');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'
             and (prosrc !~ 'customer\.mask_out\(' or not has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE'))), 0,
           '... every entry masks numbers and is for signed-in people only');
@@ -167,8 +168,11 @@ insert into r select 'listcall', public.crm_v1_call_start(pg_temp.code('meena'),
 select is((public.crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'dev-2', 'call_id', pg_temp.call_id('listcall'), 'direction', 'outbound',
   'duration_seconds', 0, 'answered', false)))) #>> '{results,0,action}', 'done', 'an unanswered call needs no recording');
 insert into r select 'listsave', public.crm_v1_call_save(pg_temp.call_id('listcall'), '{"outcome": "no_answer"}');
-select is((select status || '|' || attempts || '|' || (next_attempt_at > now()) from customer.call_list_items_all where list_id = pg_temp.fid('list') and client_id = pg_temp.fid('meena')),
-          'pending|1|true', 'not reached: tried again later');
+-- Since 0591 the client leaves the list once the call is saved; not reached, it comes back as a follow-up.
+select is((select status || '|' || attempts || '|' || coalesce((select f.kind || '>' || (f.due_at > now())::text from customer.follow_ups_all f
+                                                                 join customer.calls_all c on c.follow_up_id = f.id where c.id = pg_temp.call_id('listcall')), 'none')
+             from customer.call_list_items_all where list_id = pg_temp.fid('list') and client_id = pg_temp.fid('meena')),
+          'done|1|retry>true', 'not reached: off the list, tried again through a follow-up');
 select is((select value #>> '{next,client,name}' from r where label = 'listsave'), 'Zzq Kiran Main', 'the next client comes up for auto-dial');
 select is((select i.outcome || '|' || i.process_name from customer.interactions_all i join customer.calls_all c on c.interaction_id = i.id where c.id = pg_temp.call_id('listcall')),
           'No answer|Bridal follow-ups', 'the contact names its calling list');

@@ -23,8 +23,11 @@ class CallStateReceiver : BroadcastReceiver() {
           CallsModule.emit(JSONObject().put("kind", "calls.ringing").put("number", number))
         }
       TelephonyManager.EXTRA_STATE_OFFHOOK -> CallStore.onOffhook(context, now)
-      TelephonyManager.EXTRA_STATE_IDLE ->
-        if (CallStore.onIdle(context, now)) CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+      TelephonyManager.EXTRA_STATE_IDLE -> {
+        val ended = CallStore.onIdle(context, now)
+        if (ended.added) CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+        if (ended.popup) CallPopup.show(context)
+      }
     }
   }
 }

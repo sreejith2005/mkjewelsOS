@@ -27,7 +27,7 @@ export function validateSectionControls(input: unknown): SectionControls {
   const availability = { ...value.section_availability } as Record<string, unknown>;
   // An older server may not know an additive section yet. Preserve all
   // existing maintenance flags, and keep only the missing new section closed.
-  for (const added of ["sales_recording", "marketing", "attendance"]) if (!(added in availability)) availability[added] = false;
+  for (const added of ["sales_recording", "marketing", "attendance", "calls"]) if (!(added in availability)) availability[added] = false;
   if (Object.keys(availability).some((key) => !PAGE_IDS.includes(key as PageId)) || PAGE_IDS.some((key) => typeof availability[key] !== "boolean")) throw new Error("Invalid section availability");
   return {
     developer_mode_enabled: value.developer_mode_enabled,

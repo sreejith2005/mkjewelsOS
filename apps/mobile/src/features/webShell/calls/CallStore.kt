@@ -26,6 +26,12 @@ object CallStore {
 
   fun incomingEnabled(context: Context): Boolean = prefs(context).getBoolean("incoming", false)
   fun setIncomingEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("incoming", on).apply() }
+  /** WhatsApp calls seen in WhatsApp's notifications (migration 0591). */
+  fun whatsappEnabled(context: Context): Boolean = prefs(context).getBoolean("whatsapp", false)
+  fun setWhatsappEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("whatsapp", on).apply() }
+  /** JewelOS comes to the front when a call with a client ends, so its sheet is filled in at once (migration 0591). */
+  fun popupEnabled(context: Context): Boolean = prefs(context).getBoolean("popup", false)
+  fun setPopupEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("popup", on).apply() }
 
   fun entries(context: Context): JSONArray = synchronized(lock) {
     prefs(context).getString("entries", null)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
@@ -60,7 +66,7 @@ object CallStore {
     saveEntries(context, kept)
   }
 
-  private fun add(context: Context, entry: JSONObject) = synchronized(lock) {
+  fun add(context: Context, entry: JSONObject) = synchronized(lock) {
     val all = entries(context)
     for (i in 0 until all.length()) if (all.getJSONObject(i).optString("entryId") == entry.optString("entryId")) return@synchronized
     all.put(entry)
@@ -91,26 +97,63 @@ object CallStore {
     read(context, "ringing")?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
   }
 
-  /** The phone is idle again: the followed call ended. Returns true when an entry was added. */
-  fun onIdle(context: Context, now: Long): Boolean = synchronized(lock) {
+  /** What ended when the phone went idle: an entry was added, and whether JewelOS should come to the front for it. */
+  data class Ended(val added: Boolean, val popup: Boolean)
+
+  /** The page found that the ringing number is a client: JewelOS opens when the call ends (migration 0591). */
+  fun markRinging(context: Context, number: String) = synchronized(lock) {
+    read(context, "ringing")?.let { if (CallDevice.sameNumber(it.optString("number"), number)) write(context, "ringing", it.put("client", true)) }
+  }
+
+  /** The phone is idle again: the followed call ended. */
+  fun onIdle(context: Context, now: Long): Ended = synchronized(lock) {
     val active = read(context, "active")
     if (active != null) {
       // An idle report from before the dialler connected is not the end of this call.
-      if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized false
+      if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized Ended(false, false)
       closeActive(context, active, now)
-      return@synchronized true
+      return@synchronized Ended(true, true)
     }
-    val ringing = read(context, "ringing") ?: return@synchronized false
+    val ringing = read(context, "ringing") ?: return@synchronized Ended(false, false)
     write(context, "ringing", null)
     val number = ringing.optString("number")
-    if (number.isEmpty()) return@synchronized false
+    if (number.isEmpty()) return@synchronized Ended(false, false)
     add(context, JSONObject()
       .put("entryId", "i-" + UUID.randomUUID().toString().replace("-", ""))
       .put("direction", "inbound").put("number", number)
       .put("startedAt", ringing.optLong("at")).put("endedAt", now)
       .put("offhookAt", if (ringing.has("offhookAt")) ringing.optLong("offhookAt") else JSONObject.NULL))
-    true
+    // Only a client's call that was answered asks for its sheet.
+    Ended(true, ringing.optBoolean("client") && ringing.has("offhookAt"))
   }
+
+  /** A WhatsApp call placed from JewelOS: its number, for a call WhatsApp shows by the contact's name. */
+  fun startWhatsApp(context: Context, callId: String, store: String, number: String, now: Long) = synchronized(lock) {
+    write(context, "waIntent", JSONObject().put("callId", callId).put("store", store).put("number", number).put("at", now))
+  }
+
+  /** The WhatsApp call placed from JewelOS in the last 30 minutes, taken once. */
+  fun takeWhatsAppIntent(context: Context, now: Long): JSONObject? = synchronized(lock) {
+    val intent = read(context, "waIntent") ?: return@synchronized null
+    write(context, "waIntent", null)
+    if (now - intent.optLong("at") > 30 * 60_000) null else intent
+  }
+
+  /** WhatsApp calls followed by their notification key while they last. */
+  fun whatsAppCall(context: Context, key: String): JSONObject? = synchronized(lock) { read(context, "wa_active")?.optJSONObject(key) }
+
+  fun putWhatsAppCall(context: Context, key: String, call: JSONObject?) = synchronized(lock) {
+    val all = read(context, "wa_active") ?: JSONObject()
+    if (call == null) all.remove(key) else all.put(key, call)
+    // A call older than six hours never got its end: dropped.
+    val now = System.currentTimeMillis()
+    for (other in all.keys().asSequence().toList()) if (now - (all.optJSONObject(other)?.optLong("startedAt") ?: 0L) > 6 * 3_600_000L) all.remove(other)
+    write(context, "wa_active", all)
+  }
+
+  /** The last WhatsApp call that ended (who and when), so WhatsApp's own missed-call notice is not a second call. */
+  fun lastWhatsAppEnd(context: Context): JSONObject? = read(context, "wa_last")
+  fun setLastWhatsAppEnd(context: Context, title: String, now: Long) = write(context, "wa_last", JSONObject().put("title", title).put("at", now))
 
   private fun closeActive(context: Context, active: JSONObject, now: Long) {
     write(context, "active", null)

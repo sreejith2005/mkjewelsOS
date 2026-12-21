@@ -3,7 +3,9 @@
 Owner brief 2026-12-19. Staff call clients from the JewelOS Android app over their own SIM, the way Runo and
 SalesMax work. Every call (answered or not, outgoing or a client's incoming call) lands on the client's Timeline /
 Client 360. The phone's own call recording and an after-call sheet go with it. Migration `0588_crm_calling.sql`;
-phase 2 (offers, CSV upload, WhatsApp, the calling report, recording reading) is `0590_crm_calling_offers_upload_insights.sql`.
+phase 2 (offers, CSV upload, WhatsApp, the calling report, recording reading) is `0590_crm_calling_offers_upload_insights.sql`;
+**since `0591_calls_section.sql` (2026-12-21) Calls is a section of its own in the main menu (`/calls`), on the CRM V1
+client database** (see "Calls section" below; it replaces CRM > Calls, whose addresses now open `/calls`).
 
 ## How it works
 
@@ -33,8 +35,10 @@ can still be recorded. A phone browser also opens its dialler.
 | `crm.upload_calls` (Upload calling lists) | Super Admin (0590) | **Upload CSV** on Lists, into a new or an open list; give it to a department such as MIS or to single people |
 | `crm.call_insights` (See call insights) | Super Admin (0590) | The **Insights** tab: switch recording reading on or off, see transcripts and readings |
 
-All of them also need CRM access (`crm.view`), and CRM V2 also needs `crm.version_two`. Every entry checks again on
-the server. The tables have row security and no grants; they are reached only through the functions.
+Since 0591 they sit under **Calls** in Permission Management, with `calls.view` (Open Calls) and `crm.export_calls`
+(Download call reports, Super Admin, Admin, Manager). CRM V1 calls need the Calls section (`calls.view`, its Developer
+Mode switch) and no CRM access; CRM V2 calls (still reachable through `crm_v2_call_*`, no screen uses them) need CRM
+access and `crm.version_two`. Every entry checks again on the server. The tables have row security and no grants; they are reached only through the functions.
 
 **Numbers.** Screens still mask numbers for people without full-number access (0557). `crm_*_call_start` returns
 the number to dial under the key `dial`, which masking leaves alone on purpose: the phone has to dial it, and the
@@ -237,6 +241,82 @@ retried up to 3 times. Logs carry counts and codes, never words.
    and about 5 minutes, the call shows under **Highlighted** if it qualifies. A manager does not see the **Insights**
    tab.
 
+## Calls section (migration 0591, owner brief 2026-12-21)
+
+Calling moves out of CRM into its own section, laid out like Runo (research 2026-12-21: Runo's app has Home numbers
+for Today / Y'day / 7 / 30 days with Overall, Outbound, Inbound, Connected, Not connected, talk time, a customer
+funnel and open actions; Allocations; a central dial button; Customers; follow-ups and call logs; SalesMax keeps calls
+and WhatsApp on one lead timeline). Colours and type are MK Jewels' own (design tokens), not Runo's.
+
+| Tab | Who | What |
+|---|---|---|
+| Home | Everyone with **Open Calls** | Period (Today, Yesterday, Last 7 days, Last 30 days); Overall, Outgoing, Incoming, WhatsApp; Connected and Not connected with their share; Missed; Avg and Total talk time; **Customers** (clients called, by where their latest call left them); **Open actions** (Allocations, Follow-ups due, Missed calls, To fill in); **By offer** (calls, connected, interested, still to call). Reviewers switch **Me / Team** and a person. Nothing downloads from Home. In the app: **Phone setup**. |
+| Allocations | Everyone | Only the clients given to the person, each with offer, list, who gave it and when, and the call and WhatsApp buttons on the right. Search, list and offer filters. **To fill in** lists calls waiting for their sheet. |
+| Call log | Everyone (reviewers: anyone) | Every call made or received, like the phone's history: All, Outgoing, Incoming, Missed, WhatsApp, Not filled in; period; a call opens its sheet. |
+| Follow-ups | Everyone | The person's own follow-ups: Due (overdue and today), Upcoming, All, with the call buttons. |
+| Team | **Review calls** | Per person: Assigned (in the period), Called, Pending (now), Calls, Connected, Not connected, Interested, WhatsApp, Missed, To fill in, Follow-ups due, Talk time, Last call; totals; then the Calling report. **CSV** only with **Download call reports**. |
+| Lists | **Manage calling lists** or **Upload calling lists** | As before. A caller has no Lists tab and cannot make or upload lists. |
+| Insights | **See call insights** | As before. |
+
+The round phone button (bottom right, every tab) opens the **Dial pad**: a client's number shows who it is; a number
+that is nobody can be made a client (**Create new customer**, then **Create and call**; source "JewelOS call",
+audited `crm_call_client_created`) or called without saving. **Log a received call** records a call someone took
+where JewelOS cannot see calls and opens its sheet (`crm_call_logged`).
+
+**A client leaves the list as soon as it is called.** Starting a call from Allocations ties the call to the list row
+(`last_call_id`); while the call waits for its sheet the row is under **To fill in**, not in the list. Saving the
+sheet ends the row's turn, whatever the outcome (before 0591 a client not reached stayed on the list for three
+tries). A call that did not reach the client and has no follow-up of its own gets one: **Call again** in two hours,
+for the caller. The sheet may now be saved before the phone reports the call; the phone's talk time still counts.
+
+**Every device.** On an iPhone, another phone's browser or a computer, the call button opens the device's own dialler
+(`tel:`: the iPhone Phone app, Phone Link, FaceTime or a softphone) and the sheet is open when the person comes back.
+iOS lets no app see calls or their length, and a browser cannot record them: there the talk time and recording are
+missing, and calls received are logged with **Log a received call**.
+
+**The sheet at once (Android app 2).** **Open JewelOS when a call ends** (Home > Phone setup) brings JewelOS to the
+front when a call placed from JewelOS ends, or an answered call from a number the page knew was a client, and the
+sheet opens immediately. Android needs **Display over other apps** for an app to come forward from the background;
+without it the sheet waits in JewelOS.
+
+**WhatsApp calls (Android app 2).** WhatsApp does not write its calls to Android's call log. With **Log WhatsApp
+calls** on and notification access allowed, the app reads only WhatsApp's and WhatsApp Business's call notifications
+(ringing, ongoing, missed; never messages) and turns them into entries: in or out, answered, talk time from when the
+call connected. WhatsApp shows a saved contact by name, so the app looks the name up in the phone's contacts
+(`READ_CONTACTS`) to get the number; a call placed from JewelOS uses the number it was placed with. The page sends
+them to `crm_v1_call_report_whatsapp`; a number that is not a client is not kept. There is no recording of WhatsApp
+calls. iPhone shows WhatsApp calls in its own Recents, but iOS lets no app read Recents, so iPhones log them by hand.
+
+**WhatsApp linking (later).** Linking the company's WhatsApp so every message lands on the Timeline, a shared inbox
+and counts, as SalesMax does, needs the official WhatsApp Business Platform (Cloud API) with coexistence, so the
+phone keeps the WhatsApp Business app. Deferred by the owner on 2026-12-21; it needs a provider (Interakt, AiSensy,
+Wati, 360dialog) or Meta Tech Provider approval, Meta business verification, and Meta's charges for API messages.
+
+### Deploy (owner)
+
+1. Dry run as above: it should list `0591_calls_section.sql` (after 0589 and 0590).
+2. `supabase.cmd db push --linked`. Everyone who had **Make calls** by role, designation, department or name also gets
+   **Open Calls**.
+3. Merge: Vercel deploys the web app. **Calls** appears under Customers in the menu; CRM no longer lists Calls.
+4. Android app 2 (WhatsApp calls, the popup): `scripts/release-mobile.ps1` builds and publishes it. The app asks for
+   notification access, contacts and "Display over other apps" only when the person switches the feature on.
+
+### Owner checklist (Calls section)
+
+1. As a CRM caller: the menu shows **Calls**; CRM has no Calls page; `/crm/calls` opens `/calls`.
+2. Home shows the numbers for Today; **Yesterday**, **Last 7 days**, **Last 30 days** change them; no CSV anywhere.
+3. Allocations lists only that person's clients, with **Not contacted**, the offer, list and **Given by**. Press the
+   phone button: the client leaves the list and sits under **To fill in** until the sheet is saved. Save **No answer**:
+   **Follow-ups** shows **Call again** for that client.
+4. The caller has no **Lists** or **Team** tab, even at `/calls?tab=lists`.
+5. As a manager: **Team** shows Assigned, Called, Pending, Connected, Not connected, Interested per person; **CSV**
+   downloads the report. A person given **Upload calling lists** (Permission management > Calls) sees **Lists** with
+   **Upload CSV** and can give calls to anyone.
+6. Dial pad: a client's number shows the name; a new number with **Create new customer** calls and becomes a CRM V1
+   client. On an iPhone the phone button opens the Phone app and the sheet waits.
+7. With app 2: switch on **Log WhatsApp calls** and **Open JewelOS when a call ends**, allow both; a WhatsApp call
+   with a client shows in **Call log** under **WhatsApp**, and a JewelOS call brings the sheet up as soon as it ends.
+
 ## Validation done for this change (2026-12-19)
 
 - Postgres 16 with a local stand-in for Supabase's auth/storage/vault/cron schemas: every migration through 0588
@@ -251,6 +331,12 @@ retried up to 3 times. Logs carry counts and codes, never words.
 - Web production build and `scripts/check-web-performance.mjs`: startup 263.5 KB gzip (limit 300 KiB), total JS
   1,374 KB (limit 1,400 KiB; close to the limit).
 - Not proven: the hosted storage signed-upload flow end to end, and recorder file discovery on each phone brand.
+- Calls section (2026-12-21): on the same stand-in, 0589, 0590 and 0591 applied in order; `0591_calls_section.test.sql`
+  passed its 44 assertions (section permission, telecaller without CRM, CRM access alone refused, allocations leaving
+  the list, retry follow-up, sheet saved before the phone's report, dial pad, WhatsApp calls, Home, Team), with 0588,
+  0590, 0566, 0557, 0558, 0535, 0563 and 0384 still passing. Web, core and mobile tests and the web build passed. Not
+  proven: the Kotlin of app 2 (built only by the release script), WhatsApp's notification texts on each phone and
+  language, and the popup on each Android version.
 - Phase 2: on the same stand-in, 0589 (Attendance) and 0590 applied in order; `0590_crm_calling_offers_upload_insights.test.sql`
   passed its 44 assertions, with 0588, 0566, 0557, 0558, 0535, 0563 and 0384 still passing. The rule reader has its own
   tests in core, and the Edge Function worker has 6 Deno tests (run with a local stand-in for `@std/assert`). Not proven:

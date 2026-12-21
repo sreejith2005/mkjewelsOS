@@ -11,7 +11,7 @@ export type NavigationGroupId = "main" | "work" | "customers" | "team" | "insigh
 export const NAVIGATION_GROUPS: readonly Readonly<{ id: NavigationGroupId; label: string; pages: readonly PageId[] }>[] = [
   { id: "main", label: "Main", pages: ["home", "dashboard", "ask_kiara"] },
   { id: "work", label: "Work", pages: ["checklist_tasks", "task_templates", "fms_builder", "forms_library"] },
-  { id: "customers", label: "Customers", pages: ["crm", "sales_recording", "marketing"] },
+  { id: "customers", label: "Customers", pages: ["crm", "calls", "sales_recording", "marketing"] },
   { id: "team", label: "Team", pages: ["attendance", "users", "availability"] },
   { id: "insights", label: "Insights", pages: ["reports"] },
   { id: "admin", label: "Administration", pages: ["dropdown_master", "settings"] },
