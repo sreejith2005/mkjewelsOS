@@ -63,7 +63,7 @@ export function NavigationDrawer({
   const groups = mobile ? [] : groupNavigation(items);
   const defaultItems = mobile ? items.filter(({ id }) => id !== "notifications") : groups.flatMap((group) => group.items);
   const customOrder = sidebarOrder?.order;
-  const orderedItems = orderSidebarItems(defaultItems, customOrder ?? []);
+  const orderedItems = customOrder?.length ? orderSidebarItems(defaultItems, customOrder) : defaultItems;
 
   useEffect(() => {
     if (docked) return;
@@ -235,26 +235,17 @@ export function NavigationDrawer({
         tabIndex={docked ? undefined : -1}
       >
         {mobile ? (
-          <header className="relative px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <img alt="MK Jewels" className="h-4 w-auto" src={logoUrl} />
-                <h2 className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-task-text-muted" id={titleId}>Navigation</h2>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                {customizeButton}
-                <Button aria-label="Close navigation" className="size-11 p-0 text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} variant="ghost">
-                  <X aria-hidden />
-                </Button>
-              </div>
+          <header className="relative flex items-center gap-1 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+            <div className="min-w-0 flex-1">
+              <img alt="MK Jewels" className="h-4 w-auto" src={logoUrl} />
+              <h2 className="sr-only" id={titleId}>Navigation</h2>
+              <p className="mt-2 truncate text-sm font-semibold">{profileName}</p>
+              <p className="truncate text-xs text-task-text-muted">{roleLabel} &middot; {branchName}</p>
             </div>
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-task-border bg-task-muted/70 p-3">
-              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-sm font-bold text-on-gold shadow-gold">{initials(profileName)}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-task-text">{profileName}</span>
-                <span className="mt-0.5 block truncate text-xs text-task-text-muted">{roleLabel} &middot; {branchName}</span>
-              </span>
-            </div>
+            {customizeButton}
+            <Button aria-label="Close navigation" className="size-11 shrink-0 p-0 text-task-text-muted" onClick={onClose} variant="ghost">
+              <X aria-hidden />
+            </Button>
             <span aria-hidden className="gold-rule absolute inset-x-0 bottom-0 h-px opacity-60" />
           </header>
         ) : (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, Menu } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { orderSidebarItems, sidebarItemKey } from "@jewelos/core";
 import type { ShellNavItem } from "./ApplicationShell";
@@ -74,11 +74,11 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
                     const key = event.dataTransfer.getData(dragType);
                     move(rows.findIndex((row) => sidebarItemKey(row) === key), index);
                   }}>
-                  <span aria-hidden className="hidden cursor-grab px-1 text-task-text-muted sm:block"
+                  <span className="flex min-w-0 flex-1 items-center gap-2 break-words text-sm font-medium sm:cursor-grab"
                     draggable={!saving} onDragStart={(event) => event.dataTransfer.setData(dragType, key)}>
-                    <GripVertical className="size-4" />
+                    <Menu aria-hidden className="hidden size-4 shrink-0 text-task-text-muted sm:block" />
+                    {item.label}
                   </span>
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{item.label}</span>
                   {moveDirections.map(({ label, step, Icon }) => {
                     const target = index + step;
                     return <button aria-label={"Move " + item.label + " " + label} aria-disabled={saving || target < 0 || target >= rows.length}
