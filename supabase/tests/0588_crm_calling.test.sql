@@ -189,7 +189,7 @@ select is((public.crm_v2_call_log('{}') ->> 'total')::int, 1, 'CRM V2''s has onl
 
 -- 10. Dashboard ----------------------------------------------------------------------------------------------------------
 select pg_temp.sign_in('manager');
-select is((public.crm_v1_call_dashboard('{}') #>> '{totals,calls}')::int, 4, 'a manager sees everyone''s calls');
+select is((public.crm_v1_call_dashboard('{}') #>> '{totals,calls}')::int, 5, 'a manager sees everyone''s calls (since 0594 also calls with numbers that are not clients)');
 select pg_temp.sign_in('caller2');
 select is((public.crm_v1_call_dashboard('{}') #>> '{totals,calls}')::int, 1, 'a caller sees their own');
 select pg_temp.sign_in('outsider');

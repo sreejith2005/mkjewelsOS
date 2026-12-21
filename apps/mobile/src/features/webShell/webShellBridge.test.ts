@@ -201,6 +201,8 @@ describe("calling bridge (migration 0588)", () => {
     expect(parseWebShellMessage(message({ kind: "calls.settings", requestId: "r7", popup: 1 }))).toBeNull();
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "overlay" }))).toEqual({ kind: "calls.access", requestId: "r8", what: "overlay" });
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "settings" }))).toBeNull();
+    // App 3 (migration 0594): the app's own settings, for a permission refused for good.
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "app" }))).toEqual({ kind: "calls.access", requestId: "r8", what: "app" });
     expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" }))).toEqual({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" });
     expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "javascript:x" }))).toBeNull();
     expect(parseWebShellMessage(message({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "+919820058701", store: "v1" })))
@@ -215,7 +217,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 2");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 3");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

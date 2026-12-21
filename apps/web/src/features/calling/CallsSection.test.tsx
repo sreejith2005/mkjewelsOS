@@ -36,7 +36,7 @@ describe("the Calls section", () => {
     mocks.loadCallHome.mockResolvedValue(home);
     render(<CallsSection navigate={() => {}} search="" />);
     await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("5Overall4Outgoing1Incoming1WhatsApp"));
-    expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeAllocationsCall logFollow-ups");
+    expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeCall logAllocationsFollow-ups");
     expect(screen.getByTestId("calls-open").textContent).toContain("7Allocations");
     expect(screen.getByTestId("calls-offers").textContent).toContain("Diwali offer");
     expect(mocks.loadCallHome).toHaveBeenCalledWith({ period: "today", team: false, staff: undefined });
@@ -67,7 +67,7 @@ describe("the Calls section", () => {
     mocks.loadCallOptions.mockResolvedValue({ ...caller, can_review: true, can_manage: true, can_export: true });
     mocks.loadCallHome.mockResolvedValue({ ...home, can_review: true });
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeAllocationsCall logFollow-upsTeamLists"));
+    await waitFor(() => expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeCall logAllocationsFollow-upsTeamLists"));
     expect(screen.getAllByRole("button", { name: "Team" })).toHaveLength(2);
   });
 

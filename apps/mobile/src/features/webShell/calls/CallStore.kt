@@ -3,19 +3,22 @@ package com.jewelos.mobile.calls
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 /**
  * The phone's own record of JewelOS calls (migration 0588), kept in app-private preferences so a call that ends while
  * the app is closed is reported the next time the page asks. Holds only what the page needs to report the call: the
  * JewelOS call id, the number, the times and the recording's content address. Never a session or a credential.
  *
- * States: a call placed from JewelOS is `active` until the phone goes idle again; an incoming call (only when the
- * person switched incoming calls on) is `ringing` until then. Either becomes one entry of `entries`.
+ * States: a call placed from JewelOS is `active` until the phone goes idle again, then one entry of `entries`. An
+ * incoming call is `ringing` until then, for caller ID and the popup only. Since app 3 (migration 0594) every other
+ * call comes from Android's own call history (importHistory): outgoing, incoming, missed and rejected, each once.
  */
 object CallStore {
   private const val PREFS = "jewelos_calls"
   private const val MAX_ENTRIES = 200
+  private const val DAY = 86_400_000L
+  /** How many history rows are taken at a time. */
+  const val HISTORY_BATCH = 100
   private val lock = Any()
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -24,14 +27,26 @@ object CallStore {
     prefs(context).edit().apply { if (value == null) remove(key) else putString(key, value.toString()) }.apply()
   }
 
+  /**
+   * "Log all calls" (app 3: once allowed it stays on; the person cannot switch it off, owner 2026-12-21). The calls of
+   * the last day before it was allowed are logged too, so the person sees today's calls at once.
+   */
   fun incomingEnabled(context: Context): Boolean = prefs(context).getBoolean("incoming", false)
-  fun setIncomingEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("incoming", on).apply() }
-  /** WhatsApp calls seen in WhatsApp's notifications (migration 0591). */
+  fun enableIncoming(context: Context, now: Long) {
+    val prefs = prefs(context)
+    val edit = prefs.edit().putBoolean("incoming", true)
+    if (!prefs.contains("logSince")) edit.putLong("logSince", now - DAY)
+    edit.apply()
+  }
+  /** WhatsApp calls seen in WhatsApp's notifications (migration 0591). Stays on once allowed. */
   fun whatsappEnabled(context: Context): Boolean = prefs(context).getBoolean("whatsapp", false)
-  fun setWhatsappEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("whatsapp", on).apply() }
+  fun enableWhatsapp(context: Context) { prefs(context).edit().putBoolean("whatsapp", true).apply() }
   /** JewelOS comes to the front when a call with a client ends, so its sheet is filled in at once (migration 0591). */
   fun popupEnabled(context: Context): Boolean = prefs(context).getBoolean("popup", false)
-  fun setPopupEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean("popup", on).apply() }
+  fun enablePopup(context: Context) { prefs(context).edit().putBoolean("popup", true).apply() }
+
+  /** A call ended in the last half minute: Android may not have written it to its history yet. */
+  fun recentlyIdle(context: Context, now: Long): Boolean = now - prefs(context).getLong("lastIdleAt", 0L) < 30_000
 
   fun entries(context: Context): JSONArray = synchronized(lock) {
     prefs(context).getString("entries", null)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
@@ -93,54 +108,65 @@ object CallStore {
   }
 
   fun onOffhook(context: Context, now: Long) = synchronized(lock) {
-    val active = read(context, "active")
-    val ringing = read(context, "ringing")
-    active?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
-    ringing?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
-    // Off the hook with nothing ringing and no JewelOS call: a call dialled from the phone's own dialler (migration
-    // 0592). Followed only with "Log all calls" on; its number comes from the call log when it ends.
-    if (active == null && ringing == null && incomingEnabled(context) && read(context, "dialler") == null) {
-      write(context, "dialler", JSONObject().put("at", now))
-    }
+    read(context, "active")?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
+    read(context, "ringing")?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
   }
 
-  /** What ended when the phone went idle: an entry was added, and whether JewelOS should come to the front for it. */
-  data class Ended(val added: Boolean, val popup: Boolean)
+  /** Whether JewelOS should come to the front for the call that ended. */
+  data class Ended(val popup: Boolean)
 
   /** The page found that the ringing number is a client: JewelOS opens when the call ends (migration 0591). */
   fun markRinging(context: Context, number: String) = synchronized(lock) {
     read(context, "ringing")?.let { if (CallDevice.sameNumber(it.optString("number"), number)) write(context, "ringing", it.put("client", true)) }
   }
 
-  /** The phone is idle again: the followed call ended. */
+  /** The phone is idle again. A JewelOS call becomes its entry; any other call is read from the history (app 3). */
   fun onIdle(context: Context, now: Long): Ended = synchronized(lock) {
+    prefs(context).edit().putLong("lastIdleAt", now).apply()
     val active = read(context, "active")
     if (active != null) {
       // An idle report from before the dialler connected is not the end of this call.
-      if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized Ended(false, false)
+      if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized Ended(false)
       closeActive(context, active, now)
-      return@synchronized Ended(true, true)
+      return@synchronized Ended(true)
     }
-    val dialler = read(context, "dialler")
-    if (dialler != null) {
-      write(context, "dialler", null)
-      add(context, JSONObject()
-        .put("entryId", "d-" + UUID.randomUUID().toString().replace("-", ""))
-        .put("direction", "outbound").put("number", "").put("dialler", true)
-        .put("startedAt", dialler.optLong("at")).put("endedAt", now).put("offhookAt", dialler.optLong("at")))
-      return@synchronized Ended(true, false)
-    }
-    val ringing = read(context, "ringing") ?: return@synchronized Ended(false, false)
+    val ringing = read(context, "ringing") ?: return@synchronized Ended(false)
     write(context, "ringing", null)
-    // Every call is kept (migration 0592); a number the ringing did not carry is read from the call log when it ends.
-    val number = ringing.optString("number")
-    add(context, JSONObject()
-      .put("entryId", "i-" + UUID.randomUUID().toString().replace("-", ""))
-      .put("direction", "inbound").put("number", number)
-      .put("startedAt", ringing.optLong("at")).put("endedAt", now)
-      .put("offhookAt", if (ringing.has("offhookAt")) ringing.optLong("offhookAt") else JSONObject.NULL))
-    // Only a client's call that was answered asks for its sheet.
-    Ended(true, ringing.optBoolean("client") && ringing.has("offhookAt"))
+    // Only a client's call that was answered brings JewelOS forward for its sheet.
+    Ended(ringing.optBoolean("client") && ringing.has("offhookAt"))
+  }
+
+  /**
+   * Android's call history since the last row taken (migration 0594), as entries `l-<row id>`: every outgoing,
+   * incoming, missed and rejected call, once each. A call placed from JewelOS is already its own entry and is skipped
+   * (the server also joins the two). Returns whether more rows wait.
+   */
+  fun importHistory(context: Context, now: Long): Boolean = synchronized(lock) {
+    if (!incomingEnabled(context)) return@synchronized false
+    val prefs = prefs(context)
+    val since = prefs.getLong("logSince", now - DAY)
+    val lastId = prefs.getLong("logLastId", -1L)
+    val rows = CallDevice.readHistory(context, lastId, since, HISTORY_BATCH) ?: return@synchronized false
+    if (rows.isEmpty()) return@synchronized false
+    val all = entries(context)
+    val placed = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optString("callId").isNotEmpty() } + listOfNotNull(read(context, "active"))
+    var maxId = lastId
+    for (row in rows) {
+      maxId = maxOf(maxId, row.id)
+      if (row.number.isEmpty()) continue // a hidden number: nothing to log it by
+      if (!row.inbound && placed.any { CallDevice.sameNumber(it.optString("number"), row.number) &&
+            Math.abs(row.startedAt - it.optLong("startedAt", it.optLong("dialedAt"))) < 180_000 }) continue
+      val entry = JSONObject()
+        .put("entryId", "l-" + row.id)
+        .put("direction", if (row.inbound) "inbound" else "outbound").put("number", row.number)
+        .put("startedAt", row.startedAt).put("callStartedAt", row.startedAt)
+        .put("endedAt", row.startedAt + row.durationSeconds * 1000L).put("durationSeconds", row.durationSeconds)
+        .put("answered", row.answered).put("rejected", row.rejected).put("offhookAt", JSONObject.NULL).put("fromHistory", true)
+      all.put(entry)
+    }
+    saveEntries(context, all)
+    prefs.edit().putLong("logLastId", maxId).apply()
+    rows.size >= HISTORY_BATCH
   }
 
   /** A WhatsApp call placed from JewelOS: its number, for a call WhatsApp shows by the contact's name. */

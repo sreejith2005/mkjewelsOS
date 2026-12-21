@@ -28,7 +28,8 @@ export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolea
   switch (kind) {
     case "calls.dial": return [P.CALL_PHONE, P.READ_PHONE_STATE, P.READ_CALL_LOG, audio];
     // WhatsApp calls show a saved contact's name: the contacts turn it into the number (migration 0591).
-    case "calls.settings": return [...(incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio] : []), ...(whatsapp ? [P.READ_CONTACTS] : [])];
+    // App 3 (migration 0594): switching on asks for direct calling too, so the call button dials without a second press.
+    case "calls.settings": return [...(incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio, P.CALL_PHONE] : []), ...(whatsapp ? [P.READ_CONTACTS] : [])];
     default: return [];
   }
 }
@@ -44,8 +45,9 @@ export async function sendCallsCommand(command: CallsCommand): Promise<string> {
     // Dialling works without the call log or the recordings (the call is still placed and logged by the page);
     // only the dialler permission is required for an automatic call, and the app falls back to the dial pad without it.
     // Calls from clients need what they ask for; WhatsApp calls still log numbers without the contacts.
-    if (command.kind === "calls.settings" && command.incoming === true && permissions.filter((permission) => permission !== PermissionsAndroid.PERMISSIONS.READ_CONTACTS)
-      .some((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED)) {
+    // Logging every call needs the phone state and the call history; recordings and direct calling are asked for, not required.
+    const required: Permission[] = [PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE, PermissionsAndroid.PERMISSIONS.READ_CALL_LOG];
+    if (command.kind === "calls.settings" && command.incoming === true && required.some((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED)) {
       throw new Error("permission_denied");
     }
   }

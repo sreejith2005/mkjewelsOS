@@ -65,32 +65,36 @@ object CallDevice {
     } catch (error: SecurityException) { null }
   }
 
+  /** One row of Android's call history (migration 0594). */
+  data class HistoryRow(val id: Long, val number: String, val startedAt: Long, val durationSeconds: Int, val type: Int) {
+    val inbound: Boolean get() = type != CallLog.Calls.OUTGOING_TYPE
+    val answered: Boolean get() = when (type) {
+      CallLog.Calls.OUTGOING_TYPE -> durationSeconds > 0
+      CallLog.Calls.INCOMING_TYPE -> true
+      else -> false // missed, rejected, blocked, voicemail, answered on another device
+    }
+    val rejected: Boolean get() = type == CallLog.Calls.REJECTED_TYPE || type == CallLog.Calls.BLOCKED_TYPE
+  }
+
   /**
-   * The newest call in the window of one direction, with its number (migration 0592): a call dialled from the phone's
-   * own dialler, or an incoming call whose number the ringing broadcast did not carry.
+   * The phone's call history after row `afterId` (oldest first, at most `limit` rows), never older than `since`. Row
+   * ids only grow, so a call written late (a long call that started earlier) is still read. Null without permission.
    */
-  fun findNewest(context: Context, from: Long, to: Long, inbound: Boolean): Pair<String, LogRow>? {
+  fun readHistory(context: Context, afterId: Long, since: Long, limit: Int): List<HistoryRow>? {
     if (!granted(context, Manifest.permission.READ_CALL_LOG)) return null
-    val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    val uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString()).build()
     return try {
-      context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection,
-        "${CallLog.Calls.DATE} >= ? AND ${CallLog.Calls.DATE} <= ?", arrayOf(from.toString(), to.toString()),
-        "${CallLog.Calls.DATE} DESC")?.use { cursor ->
-        while (cursor.moveToNext()) {
-          val type = cursor.getInt(3)
-          if ((type == CallLog.Calls.OUTGOING_TYPE) == inbound) continue
-          val number = cursor.getString(0)?.trim().orEmpty()
-          if (number.isEmpty()) return@use null
-          val duration = cursor.getLong(2).toInt().coerceIn(0, 86_400)
-          val answered = when (type) {
-            CallLog.Calls.OUTGOING_TYPE -> duration > 0
-            CallLog.Calls.INCOMING_TYPE -> true
-            else -> false
-          }
-          return@use Pair(number, LogRow(cursor.getLong(1), duration, answered, type == CallLog.Calls.REJECTED_TYPE))
+      context.contentResolver.query(uri, projection,
+        "${CallLog.Calls._ID} > ? AND ${CallLog.Calls.DATE} >= ?", arrayOf(afterId.toString(), since.toString()),
+        "${CallLog.Calls._ID} ASC")?.use { cursor ->
+        val rows = ArrayList<HistoryRow>()
+        while (cursor.moveToNext() && rows.size < limit) {
+          rows.add(HistoryRow(cursor.getLong(0), cursor.getString(1)?.trim().orEmpty(), cursor.getLong(2),
+            cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4)))
         }
-        null
-      }
+        rows
+      } ?: emptyList()
     } catch (error: SecurityException) { null }
   }
 
