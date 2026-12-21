@@ -100,29 +100,52 @@ object CallStore {
     if (read(context, "active") != null || !incomingEnabled(context)) return@synchronized false
     val ringing = read(context, "ringing")
     if (ringing == null) {
-      write(context, "ringing", JSONObject().put("number", number ?: "").put("at", now))
+      write(context, "ringing", JSONObject().put("number", number ?: "").put("at", now).put("client", isClient(context, number)))
     } else if (ringing.optString("number").isEmpty() && !number.isNullOrEmpty()) {
-      write(context, "ringing", ringing.put("number", number))
+      write(context, "ringing", ringing.put("number", number).put("client", isClient(context, number)))
     }
     !number.isNullOrEmpty()
   }
 
   fun onOffhook(context: Context, now: Long) = synchronized(lock) {
-    read(context, "active")?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
-    read(context, "ringing")?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
+    val active = read(context, "active")
+    val ringing = read(context, "ringing")
+    active?.let { if (!it.has("offhookAt")) write(context, "active", it.put("offhookAt", now)) }
+    ringing?.let { if (!it.has("offhookAt")) write(context, "ringing", it.put("offhookAt", now)) }
+    // A call dialled from the phone's own dialler: when it ends, its number is read from the history (migration 0595).
+    if (active == null && ringing == null && !prefs(context).contains("dialledAt")) prefs(context).edit().putLong("dialledAt", now).apply()
   }
 
-  /** Whether JewelOS should come to the front for the call that ended. */
-  data class Ended(val popup: Boolean)
+  /**
+   * Whether JewelOS should come to the front for the call that ended; `dialledAt`: a call dialled from the phone's own
+   * dialler started then, so its number decides once Android has written it.
+   */
+  data class Ended(val popup: Boolean, val dialledAt: Long? = null)
 
-  /** The page found that the ringing number is a client: JewelOS opens when the call ends (migration 0591). */
-  fun markRinging(context: Context, number: String) = synchronized(lock) {
+  /**
+   * The page found that a number is a client's (migration 0595): JewelOS opens the moment a call with it ends, also
+   * before the page is running. Only the last ten digits of up to 3000 numbers are kept, in app-private storage.
+   */
+  fun markClient(context: Context, number: String) = synchronized(lock) {
     read(context, "ringing")?.let { if (CallDevice.sameNumber(it.optString("number"), number)) write(context, "ringing", it.put("client", true)) }
+    val key = number.filter { it.isDigit() }.takeLast(10)
+    if (key.length < 7) return@synchronized
+    val known = prefs(context).getString("clients", "") ?: ""
+    if (known.split(',').contains(key)) return@synchronized
+    val kept = (known.split(',').filter { it.isNotEmpty() } + key).takeLast(3000)
+    prefs(context).edit().putString("clients", kept.joinToString(",")).apply()
+  }
+
+  fun isClient(context: Context, number: String?): Boolean {
+    val key = (number ?: "").filter { it.isDigit() }.takeLast(10)
+    return key.length >= 7 && (prefs(context).getString("clients", "") ?: "").split(',').contains(key)
   }
 
   /** The phone is idle again. A JewelOS call becomes its entry; any other call is read from the history (app 3). */
   fun onIdle(context: Context, now: Long): Ended = synchronized(lock) {
-    prefs(context).edit().putLong("lastIdleAt", now).apply()
+    val prefs = prefs(context)
+    val dialledAt = if (prefs.contains("dialledAt")) prefs.getLong("dialledAt", now) else null
+    prefs.edit().putLong("lastIdleAt", now).remove("dialledAt").apply()
     val active = read(context, "active")
     if (active != null) {
       // An idle report from before the dialler connected is not the end of this call.
@@ -130,11 +153,16 @@ object CallStore {
       closeActive(context, active, now)
       return@synchronized Ended(true)
     }
-    val ringing = read(context, "ringing") ?: return@synchronized Ended(false)
+    val ringing = read(context, "ringing") ?: return@synchronized Ended(false, dialledAt)
     write(context, "ringing", null)
     // Only a client's call that was answered brings JewelOS forward for its sheet.
     Ended(ringing.optBoolean("client") && ringing.has("offhookAt"))
   }
+
+  /** The number of the newest outgoing call Android wrote since `since`, for the popup (migration 0595). */
+  fun dialledNumber(context: Context, since: Long): String? =
+    CallDevice.readHistory(context, -1L, since - 5_000, CallDevice.HISTORY_PEEK)
+      ?.lastOrNull { !it.inbound }?.number?.takeIf { it.isNotEmpty() }
 
   /**
    * Android's call history since the last row taken (migration 0594), as entries `l-<row id>`: every outgoing,

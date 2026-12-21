@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
-import { answerWhatsAppCheck, cancelCountdown, dismissRinging, openCallSheet, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
+import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
@@ -17,7 +17,6 @@ export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to
   useEffect(() => startCallSync({ canV2 }), [canV2]);
   return (
     <>
-      {session.dialing && !session.sheet ? <DialingBar /> : null}
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
@@ -31,18 +30,6 @@ function Bar({ children, label }: { children: ReactNode; label: string }) {
     <div aria-label={label} className="fixed inset-x-2 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 mx-auto flex max-w-xl items-center gap-2 rounded-xl border border-task-border bg-task-bg px-3 py-2 text-sm text-task-text shadow-2xl" role="status">
       {children}
     </div>
-  );
-}
-
-function DialingBar() {
-  const { dialing } = useCallSession();
-  if (!dialing) return null;
-  return (
-    <Bar label="Call in progress">
-      <PhoneCall aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
-      <span className="min-w-0 flex-1 truncate">Calling {dialing.clientName ?? dialing.clientCode}. The sheet opens when the call ends.</span>
-      <Button className="min-h-11 px-2 text-xs sm:min-h-9" onClick={() => openCallSheet(dialing)} type="button" variant="ghost">Fill in now</Button>
-    </Bar>
   );
 }
 
@@ -63,7 +50,7 @@ function WhatsAppCheckBar() {
     <Bar label="WhatsApp">
       <MessageCircle aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{whatsapp.tracked ? `WhatsApp is open for ${name}. A call there is logged by itself.` : `Did you call ${name} on WhatsApp?`}</span>
+        <span className="block truncate">{whatsapp.tracked ? `A WhatsApp call with ${name} is logged by itself.` : `Did you call ${name} on WhatsApp?`}</span>
         {error ? <span className="block text-xs text-danger" role="alert">{error}</span> : null}
       </span>
       {whatsapp.tracked ? null : <Button className="min-h-11 px-3 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("called")} type="button">Called</Button>}

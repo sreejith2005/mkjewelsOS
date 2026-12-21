@@ -28,7 +28,7 @@ import org.json.JSONObject
  *   calls.status   what Android allows and how many calls wait
  *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2), or the
  *                  app's own settings to allow a permission refused for good (app 3)
- *   calls.mark     the ringing number is a client's: open JewelOS when the call ends (app 2)
+ *   calls.mark     a client's number: open JewelOS when a call with it ends (app 2; remembered since app 3)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  */
 class CallsModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
@@ -58,7 +58,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
         }
         "calls.status" -> status()
         "calls.access" -> access(command.getString("what"))
-        "calls.mark" -> { CallStore.markRinging(context, command.getString("number")); JSONObject().put("marked", true) }
+        "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
         "calls.whatsapp" -> whatsapp(command)
         else -> throw IllegalArgumentException("command_rejected")
       }
@@ -84,63 +84,66 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     return JSONObject().put("placed", if (direct) "call" else "dial_pad").put("tracking", CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))
   }
 
-  /** Ended calls, completed from the call log and the recorder's folder. A call Android has not finished writing waits. */
+  /**
+   * Ended calls, completed from the call log. A call goes to the page as soon as Android has written it, so its sheet
+   * opens at once (migration 0595); its recording is looked for on each later ask, for up to three minutes, and
+   * `recording_wait` tells the page to keep the call until then. `soon`: ask again in a moment (a call just ended).
+   */
   private fun pending(): JSONObject {
     val now = System.currentTimeMillis()
     // Every call in Android's history since the last time (app 3); a call that just ended may not be written yet.
     val more = CallStore.importHistory(context, now)
     val all = CallStore.entries(context)
     val ready = JSONArray()
-    var waiting = if (more || (CallStore.incomingEnabled(context) && CallStore.recentlyIdle(context, now))) 1 else 0
+    var soon = more || (CallStore.incomingEnabled(context) && CallStore.recentlyIdle(context, now))
+    var waiting = if (soon) 1 else 0
     for (i in 0 until all.length()) {
       val entry = all.getJSONObject(i)
-      if (!entry.optBoolean("finalized")) {
-        if (!finalize(entry, now)) { waiting++; continue }
-        CallStore.update(context, entry.getString("entryId")) { stored ->
-          for (key in entry.keys()) stored.put(key, entry.get(key))
-        }
+      val wasFinalized = entry.optBoolean("finalized")
+      val wasDone = entry.optBoolean("recordingDone")
+      if (!wasFinalized && !finalize(entry, now)) { waiting++; soon = true; continue }
+      if (!wasDone) lookForRecording(entry, now)
+      if (!entry.optBoolean("recordingDone")) waiting++
+      if (!wasFinalized || !wasDone) {
+        CallStore.update(context, entry.getString("entryId")) { stored -> for (key in entry.keys()) stored.put(key, entry.get(key)) }
       }
       ready.put(forPage(entry))
     }
-    return JSONObject().put("entries", ready).put("waiting", waiting)
+    return JSONObject().put("entries", ready).put("waiting", waiting).put("soon", soon)
   }
 
+  /** The call log's answer and talk time. False while Android has not written the call yet. */
   private fun finalize(entry: JSONObject, now: Long): Boolean {
+    // A call from the history already has its answer.
+    if (entry.optBoolean("fromHistory")) { entry.put("finalized", true); return true }
     val inbound = entry.optString("direction") == "inbound"
     val number = entry.optString("number")
     val started = entry.optLong("startedAt")
     val ended = entry.optLong("endedAt")
-    val age = now - ended
     val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
-    // A call from the history already has its answer; only its recording is looked for.
-    if (entry.optBoolean("fromHistory")) {
-      if (entry.optBoolean("answered")) {
-        val recording = CallDevice.findRecording(context, number, started, ended)
-        if (recording == null && age < 45_000 && CallDevice.granted(context, CallDevice.audioPermission())) return false
-        if (recording != null) {
-          entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
-        }
-      }
-      entry.put("finalized", true)
-      return true
-    }
     val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
-    if (row == null && age < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
+    if (row == null && now - ended < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
     val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
     entry.put("callStartedAt", row?.startedAt ?: started)
     entry.put("durationSeconds", row?.durationSeconds ?: if (inbound && offhook != null) ((ended - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
     entry.put("answered", answered ?: JSONObject.NULL)
     entry.put("rejected", row?.rejected ?: false)
-    if (answered == true) {
-      val recording = CallDevice.findRecording(context, number, row?.startedAt ?: started, ended)
-      // The recorder may still be saving the file.
-      if (recording == null && age < 45_000 && CallDevice.granted(context, CallDevice.audioPermission())) return false
-      if (recording != null) {
-        entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
-      }
-    }
     entry.put("finalized", true)
     return true
+  }
+
+  /** The phone recorder's file of an answered call. Recorders save it when the call ends, sometimes much later. */
+  private fun lookForRecording(entry: JSONObject, now: Long) {
+    val answered = !entry.isNull("answered") && entry.optBoolean("answered")
+    if (!answered || entry.has("recording") || !CallDevice.granted(context, CallDevice.audioPermission())) { entry.put("recordingDone", true); return }
+    val ended = entry.optLong("endedAt")
+    val recording = CallDevice.findRecording(context, entry.optString("number"), entry.optLong("callStartedAt", entry.optLong("startedAt")), ended)
+    if (recording != null) {
+      entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
+      entry.put("recordingDone", true)
+    } else if (now - ended > RECORDING_WAIT_MS) {
+      entry.put("recordingDone", true)
+    }
   }
 
   /** What the page gets: no file address, only the recording's type and size. */
@@ -159,6 +162,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
       .put("uploaded", entry.optBoolean("uploaded"))
       .put("channel", entry.optString("channel").ifEmpty { "phone" })
       .put("rejected", entry.optBoolean("rejected"))
+      .put("recording_wait", !entry.optBoolean("recordingDone"))
     entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
     return out
   }
@@ -225,6 +229,8 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
       .put("contacts", CallDevice.granted(context, Manifest.permission.READ_CONTACTS)))
 
   companion object {
+    /** How long the recorder's file is looked for after a call ends. */
+    private const val RECORDING_WAIT_MS = 180_000L
     @Volatile private var emitter: ((JSONObject) -> Unit)? = null
     fun emit(value: JSONObject) { emitter?.invoke(value) }
   }

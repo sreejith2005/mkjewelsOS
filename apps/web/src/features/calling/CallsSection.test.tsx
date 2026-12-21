@@ -74,13 +74,13 @@ describe("the Calls section", () => {
   it("has no dial pad; Log a call saves a new number as a client and opens the call's sheet (migration 0592)", async () => {
     mocks.loadCallOptions.mockResolvedValue(caller);
     mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
-    mocks.dialNumber.mockResolvedValueOnce({ found: false }).mockResolvedValueOnce({ found: true, created: true,
+    mocks.dialNumber.mockResolvedValueOnce({ found: true, created: true,
       call: { id: "c2", client: { code: "MKC-102", name: "Zzq New", do_not_call: false } } });
     render(<CallsSection navigate={() => {}} search="?tab=log" />);
     fireEvent.click(await screen.findByTestId("calls-log-a-call"));
     expect(screen.queryByTestId("calls-dial")).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: "Number" }), { target: { value: "9820058799" } });
-    fireEvent.change(await screen.findByRole("textbox", { name: "Client name" }, { timeout: 2000 }), { target: { value: "Zzq New" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Client name" }), { target: { value: "Zzq New" } });
     fireEvent.click(screen.getByRole("button", { name: "Log and fill in" }));
     await waitFor(() => expect(mocks.dialNumber).toHaveBeenLastCalledWith("+919820058799", "log_out", { name: "Zzq New", channel: "phone" }));
   });

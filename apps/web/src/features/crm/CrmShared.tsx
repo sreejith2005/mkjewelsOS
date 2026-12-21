@@ -69,6 +69,11 @@ export function indiaToday(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
+/** The day in India `days` before today (yyyy-mm-dd). */
+export function indiaDaysAgo(days: number): string {
+  return new Date(new Date(`${indiaToday()}T12:00:00+05:30`).getTime() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
 /** A phone number as people read it: +91 98200 12345. */
 export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return "—";

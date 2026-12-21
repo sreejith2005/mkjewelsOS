@@ -396,7 +396,7 @@ are queued for **Insights**).
 **No switches (owner 2026-12-21).** Calls > Home has no Phone setup. In the Android app **Allow call logging**
 opens by itself whenever something is missing (once per app start if closed) and asks for each permission in turn;
 `calls.settings` only switches logging on, so once allowed it cannot be switched off from JewelOS. An app older
-than 3 is asked to update (the permanent APK link). Calls > Home shows nothing about it.
+than 3 shows no setup sheet (since 0595) and is left to its update prompt. Calls > Home shows nothing about it.
 
 **Screens.** The Calls pages wrap onto a second line on a phone (no sideways scrolling), in this order: Home, Call
 log, Allocations, Follow-ups, Team, Lists, Insights. Allocations (clients given to you to call) and Call log (calls
@@ -413,6 +413,43 @@ made and received) stay separate. The Call log filters wrap onto a second line.
 4. As Super Admin: **Call log** > Person shows each person's calls, including numbers that are not clients, and the
    recordings play.
 5. Calls > Home has no switches; with everything allowed **Allow call logging** no longer opens.
+
+## The interaction form at once (migration 0595, app 3, 2026-12-21)
+
+The owner's test: a client called Sreejith; the after-call sheet came about a minute later, his calls to the same
+client were missing (the old app 1.0.22), and a recorded call showed "This call has no recording".
+
+**The sheet at once.** The phone used to hand a call over only after it had looked for the recording for up to 45
+seconds, and the sheet waited for that. Now a call goes to the server as soon as Android has written it (about a
+second after it ends), so its sheet opens at once; the phone keeps looking for the recorder's file for up to three
+minutes (`recording_wait`) and reports the call again with it. The page does not send a waiting call again until then.
+After each call the app tells the page again 1, 3 and 5 seconds later, and the page asks every 1.5 seconds while a
+call has just ended.
+
+**JewelOS comes forward.** With **Open JewelOS when a call ends** allowed, JewelOS comes to the front when a call
+placed from JewelOS ends, and when a call with a number known to be a client's ends: answered incoming calls and calls
+dialled from the phone's own dialler (read from the call history a second later). The page tells the app which numbers
+are clients' (`calls.mark`, last ten digits of up to 3000 numbers, app-private) whenever it logs a client's call or
+names a ringing client. Personal calls do not bring JewelOS forward; they are still logged.
+
+**Recordings.** A recording found after the call was logged, also one first marked "not found", is uploaded to the
+same call. Recordings exist only where the phone's own recorder saves them (see "Phone setup").
+
+**The interaction form.** Calls > Lists > **Interaction form** links one published Forms Library form
+(`crm_v1_call_link_form`, audited `crm_call_form_linked`, table `customer.call_settings`). It opens at once in every
+client call's after-call sheet, under how the call went; a calling list's own form comes first. Linking needs **Link
+the interaction form** (`calls.link_form`): Super Admin by default, given to anyone in Settings > Permission management
+> Calls.
+
+**Old apps.** **Allow call logging** shows only in app 3; older apps get the app's own update prompt.
+
+### Owner checklist (0595)
+
+1. Calls > Lists > **Interaction form**: choose the form built in the Form Builder ("Saved").
+2. With app 3 installed and logging allowed: have a client call the phone, answer, hang up. JewelOS comes to the front
+   and the sheet opens within a few seconds, with the form open.
+3. Call the same client from the phone's own dialler: the call shows under **Outgoing** and its sheet opens.
+4. A minute later the call's Timeline entry has **Play recording** (on phones whose recorder is on).
 
 ## Validation done for this change (2026-12-19)
 

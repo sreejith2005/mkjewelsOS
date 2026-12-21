@@ -74,6 +74,8 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
         setInterest(value.interest);
         setNotes(value.notes ?? "");
         if (value.form_submission_id) setSubmission(value.form_submission_id);
+        // The linked interaction form opens at once (migration 0595).
+        else if (value.list?.form_template_id ?? value.interaction_form) setFormOpen(true);
       })
       .catch((caught: unknown) => { if (live) setLoadError(errorMessage(caught)); });
     return () => { live = false; };
@@ -88,7 +90,9 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
   }, [suggestion, touchedFollow, call?.follow_up]);
 
   const connected = isConnectedOutcome(outcome);
-  const formId = call?.list?.form_template_id ?? null;
+  // A calling list's own form, else the interaction form linked for every call (migration 0595).
+  const formId = call?.list?.form_template_id ?? call?.interaction_form?.id ?? null;
+  const formName = (call?.list?.form_template_id ? call.list.form_name : call?.interaction_form?.name) ?? "the form";
   const canNext = target.fromQueue && !!call?.list_item_id && !call.saved_at;
 
   const save = async (next: boolean) => {
@@ -174,12 +178,12 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
 
           {formId ? (
             <div className="rounded-lg border border-task-border p-3">
-              {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{call.list?.form_name ?? "Form"} sent</p>
+              {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p>
                 : formOpen ? (
                   <Suspense fallback={<SkeletonRows label="Loading the form" rows={3} />}>
                     <CallForm onSubmitted={(id) => { setSubmission(id); setFormOpen(false); }} templateId={formId} />
                   </Suspense>
-                ) : <Button onClick={() => setFormOpen(true)} type="button" variant="secondary"><ClipboardList aria-hidden className="h-4 w-4" />Fill {call.list?.form_name ?? "the form"}</Button>}
+                ) : <Button onClick={() => setFormOpen(true)} type="button" variant="secondary"><ClipboardList aria-hidden className="h-4 w-4" />Fill {formName}</Button>}
             </div>
           ) : null}
 

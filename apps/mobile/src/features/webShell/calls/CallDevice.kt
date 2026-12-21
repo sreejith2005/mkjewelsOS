@@ -66,6 +66,9 @@ object CallDevice {
   }
 
   /** One row of Android's call history (migration 0594). */
+  /** Rows read to find the number of the call that just ended. */
+  const val HISTORY_PEEK = 20
+
   data class HistoryRow(val id: Long, val number: String, val startedAt: Long, val durationSeconds: Int, val type: Int) {
     val inbound: Boolean get() = type != CallLog.Calls.OUTGOING_TYPE
     val answered: Boolean get() = when (type) {

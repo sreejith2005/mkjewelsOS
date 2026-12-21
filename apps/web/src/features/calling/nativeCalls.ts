@@ -15,6 +15,8 @@ export type NativeCallEntry = Readonly<{
   recording?: Readonly<{ mime: string; bytes: number }>; channel?: "phone" | "whatsapp";
   /** The person rejected the incoming call (migration 0592). */
   rejected?: boolean;
+  /** The phone still looks for the recording (app 3, migration 0595). */
+  recording_wait?: boolean;
 }>;
 
 export type NativeCallsStatus = Readonly<{

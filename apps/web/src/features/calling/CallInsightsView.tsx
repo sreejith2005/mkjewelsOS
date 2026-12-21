@@ -10,15 +10,10 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorPanel, Pager, Panel, Pill, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { formatDateTime } from "@/features/customers/format";
-import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
+import { indiaDaysAgo, indiaToday, useServerRead } from "@/features/crm/CrmShared";
 
 const PAGE = 50;
 type Show = "highlighted" | "interested" | "differs" | "unsaved" | "all";
-
-function daysAgo(days: number): string {
-  const today = new Date(`${indiaToday()}T12:00:00+05:30`);
-  return new Date(today.getTime() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-}
 
 const INTEREST_TONE = { hot: "success", warm: "gold", cold: "muted", not_interested: "danger", unknown: "muted" } as const;
 
@@ -31,7 +26,7 @@ export function CallInsightsView({ navigate }: { navigate: (to: string) => void 
   const [round, setRound] = useState(0);
   const setup = useServerRead(() => loadCallInsightsSetup(), [round]);
   const [show, setShow] = useState<Show>("highlighted");
-  const [filters] = useState<CallFilters>({ from: daysAgo(29), to: indiaToday() });
+  const [filters] = useState<CallFilters>({ from: indiaDaysAgo(29), to: indiaToday() });
   const [page, setPage] = useState(0);
   const insights = useServerRead(() => loadCallInsights({ ...filters, show }, page * PAGE, PAGE), [show, page, round]);
   const [busy, setBusy] = useState(false);

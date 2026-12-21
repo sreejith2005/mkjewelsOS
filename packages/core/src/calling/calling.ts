@@ -153,6 +153,8 @@ export type CallRecord = Readonly<{
   list: Readonly<{ id: string; code: string; name: string; form_template_id: string | null; form_name: string | null }> | null;
   list_item_id: string | null; form_submission_id: string | null;
   channel?: "phone" | "whatsapp"; offer?: Readonly<{ id: string; name: string }> | null;
+  /** The Forms Library form linked for every call's sheet (migration 0595); a list's own form comes first. */
+  interaction_form?: Readonly<{ id: string; name: string }> | null;
 }>;
 
 export type CallStart = Readonly<{ call: CallRecord; dial: string }>;
@@ -193,6 +195,8 @@ export type CallOptions = Readonly<{
   can_make: boolean; can_manage: boolean; can_review: boolean; can_upload?: boolean; can_insights?: boolean;
   /** Migration 0591: the calling report's CSV, and Client 360 (CRM access). */
   can_export?: boolean; can_open_clients?: boolean; me: string;
+  /** Migration 0595: "Link the interaction form", and the form linked. */
+  can_link_form?: boolean; interaction_form?: Readonly<{ id: string; name: string }> | null;
   staff: readonly Readonly<{ id: string; name: string }>[];
   forms: readonly Readonly<{ id: string; name: string }>[];
   offers?: readonly Readonly<{ id: string; name: string }>[];
@@ -237,11 +241,15 @@ export type CallReportEntry = Readonly<{
   entry_id: string; call_id?: string | null; direction: CallDirection; phone?: string | null;
   started_at?: string | null; ended_at?: string | null; duration_seconds?: number; answered?: boolean; rejected?: boolean;
   recording?: Readonly<{ mime: string; bytes: number }> | null;
+  /** The phone still looks for the recording (migration 0595): the call is not "without recording" yet. */
+  recording_wait?: boolean;
 }>;
 
 export type CallReportResult = Readonly<{
   entry_id: string; action: "upload" | "done" | "dropped"; reason?: string; call_id?: string;
   upload_path?: string | null; mime?: string | null; client_code?: string; needs_outcome?: boolean;
+  /** A colleague's number (migration 0595). */
+  colleague?: boolean;
 }>;
 
 /** The after-call sheet as the server takes it. */
