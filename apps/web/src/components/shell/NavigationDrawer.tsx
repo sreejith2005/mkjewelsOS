@@ -206,6 +206,13 @@ export function NavigationDrawer({
   };
 
   const Panel = docked ? "aside" : "section";
+  const customizeButton = sidebarOrder ? (
+    <Button aria-label="Customize sidebar" aria-haspopup="dialog"
+      className={cn("shrink-0 rounded-xl p-0 text-task-text-muted", mobile ? "size-11" : compact ? "w-7" : "w-10")}
+      onClick={() => showEditor(true)} title="Customize sidebar" type="button" variant="ghost">
+      <SlidersHorizontal aria-hidden className="size-4" />
+    </Button>
+  ) : null;
   return (
     <div className={docked ? "contents" : "fixed inset-0 z-[80]"}>
       {docked ? null : <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />}
@@ -234,9 +241,12 @@ export function NavigationDrawer({
                 <img alt="MK Jewels" className="h-4 w-auto" src={logoUrl} />
                 <h2 className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-task-text-muted" id={titleId}>Navigation</h2>
               </div>
-              <Button aria-label="Close navigation" className="size-11 p-0 text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} variant="ghost">
-                <X aria-hidden />
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                {customizeButton}
+                <Button aria-label="Close navigation" className="size-11 p-0 text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} variant="ghost">
+                  <X aria-hidden />
+                </Button>
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-task-border bg-task-muted/70 p-3">
               <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-sm font-bold text-on-gold shadow-gold">{initials(profileName)}</span>
@@ -262,24 +272,16 @@ export function NavigationDrawer({
             <button aria-label={docked ? "Hide menu" : "Close navigation"} className="absolute -right-3 top-7 flex size-6 items-center justify-center rounded-full border border-task-border bg-task-bg text-task-text-muted shadow-card transition-colors hover:text-gold-secondary" onClick={onClose} title={docked ? "Hide menu" : "Close navigation"} type="button">
               <ChevronLeft aria-hidden className="size-3.5" />
             </button>
-            <div className="px-3 pb-2">
-              <button aria-label="Find a section" aria-keyshortcuts="Control+K Meta+K" className="flex min-h-10 w-full items-center gap-2 rounded-xl border border-task-border bg-task-muted/70 px-3 text-sm text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text" onClick={onOpenSearch} type="button">
+            <div className={cn("flex items-center gap-1 pb-2", compact ? "px-1" : "px-3")}>
+              <button aria-label="Find a section" aria-keyshortcuts="Control+K Meta+K" className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-task-border bg-task-muted/70 px-3 text-sm text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text" onClick={onOpenSearch} type="button">
                 <Search aria-hidden className="size-4 shrink-0" />
                 <span className="flex-1 truncate text-left">Find a section&hellip;</span>
                 <kbd className="rounded-md border border-task-border bg-task-bg px-1.5 font-sans text-[10px] font-semibold">Ctrl K</kbd>
               </button>
+              {customizeButton}
             </div>
           </>
         )}
-        {sidebarOrder ? (
-          <div className={cn("shrink-0", compact ? "flex justify-center pb-2" : "px-3 py-2")}>
-            <Button aria-haspopup="dialog" className={compact ? "size-10 p-0" : "w-full justify-start rounded-xl"}
-              onClick={() => showEditor(true)} title={compact ? "Customize sidebar" : undefined} type="button" variant="ghost">
-              <SlidersHorizontal aria-hidden className="size-4" />
-              {compact ? null : "Customize sidebar"}
-            </Button>
-          </div>
-        ) : null}
         <nav aria-label="Application navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", mobile ? "p-3" : "no-scrollbar px-3 pb-3")}>
           {mobile || customOrder?.length ? (
             <ul className={mobile ? "space-y-1" : "space-y-0.5"}>

@@ -25,7 +25,10 @@ describe("NavigationDrawer", () => {
       items, onClose: vi.fn(), onLogout: vi.fn(), onOpenSearch: vi.fn(), onNavigate: vi.fn(),
       profileName: "Asha Shah", roleLabel: "Staff", sidebarOrder: { order: [], save } } as const;
     const view = render(<NavigationDrawer {...props} />);
-    await user.click(screen.getByRole("button", { name: "Customize sidebar" }));
+    const customize = screen.getByRole("button", { name: "Customize sidebar" });
+    expect(customize.closest("header")).toBe(screen.getByRole("button", { name: "Close navigation" }).closest("header"));
+    expect(customize.closest("header")).not.toBeNull();
+    await user.click(customize);
     await user.click(screen.getByRole("button", { name: "Move Tasks up" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(save).toHaveBeenCalledWith(["checklist_tasks", "home"]);
@@ -33,7 +36,9 @@ describe("NavigationDrawer", () => {
 
     view.rerender(<NavigationDrawer {...props} docked compact sidebarOrder={{ order: ["checklist_tasks", "home"], save }} />);
     expect(within(screen.getByRole("navigation", { name: "Application navigation" })).getAllByRole("button")[0]?.textContent).toContain("Tasks");
-    await user.click(screen.getByRole("button", { name: "Customize sidebar" }));
+    const dockedCustomize = screen.getByRole("button", { name: "Customize sidebar" });
+    expect(dockedCustomize.parentElement).toBe(screen.getByRole("button", { name: "Find a section" }).parentElement);
+    await user.click(dockedCustomize);
     await user.click(screen.getByRole("button", { name: "Reset to default" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(save).toHaveBeenLastCalledWith([]);

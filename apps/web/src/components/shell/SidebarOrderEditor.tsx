@@ -6,6 +6,10 @@ import type { ShellNavItem } from "./ApplicationShell";
 import type { SidebarOrder } from "./useSidebarOrder";
 
 const dragType = "application/x-jewelos-sidebar";
+const moveDirections = [
+  { label: "up", step: -1, Icon: ArrowUp },
+  { label: "down", step: 1, Icon: ArrowDown },
+] as const;
 const moveButton = "grid size-10 shrink-0 place-items-center rounded-md text-task-text-muted hover:bg-task-bg hover:text-task-text focus-visible:outline focus-visible:outline-gold aria-disabled:opacity-30";
 
 export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: {
@@ -15,8 +19,8 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<string[] | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveState, setSaveState] = useState<"saving" | "error">();
+  const saving = saveState === "saving";
   const [position, setPosition] = useState<number>();
   const rows = orderSidebarItems(items, draft ?? preference.order ?? []);
 
@@ -32,8 +36,7 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
 
   async function save() {
     if (draft === null || saving) return;
-    setSaving(true);
-    setSaveFailed(false);
+    setSaveState("saving");
     // Keep sections temporarily unavailable to the user in their saved slots.
     const visible = new Set(items.map(sidebarItemKey));
     const remaining = rows.map(sidebarItemKey);
@@ -45,8 +48,7 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
       await preference.save(next);
       onClose();
     } catch {
-      setSaveFailed(true);
-      setSaving(false);
+      setSaveState("error");
     }
   }
 
@@ -76,18 +78,18 @@ export function SidebarOrderEditor({ items, preference, onClose, drawerModal }: 
                     draggable={!saving} onDragStart={(event) => event.dataTransfer.setData(dragType, key)}>
                     <GripVertical className="size-4" />
                   </span>
-                  <item.Icon className="mx-1 size-4 shrink-0 text-task-text-muted" />
                   <span className="min-w-0 flex-1 break-words text-sm font-medium">{item.label}</span>
-                  <button aria-label={`Move ${item.label} up`} aria-disabled={saving || index === 0}
-                    className={moveButton} onClick={(event) => move(index, index - 1, event.currentTarget)} type="button"><ArrowUp aria-hidden className="size-4" /></button>
-                  <button aria-label={`Move ${item.label} down`} aria-disabled={saving || index === rows.length - 1}
-                    className={moveButton} onClick={(event) => move(index, index + 1, event.currentTarget)} type="button"><ArrowDown aria-hidden className="size-4" /></button>
+                  {moveDirections.map(({ label, step, Icon }) => {
+                    const target = index + step;
+                    return <button aria-label={"Move " + item.label + " " + label} aria-disabled={saving || target < 0 || target >= rows.length}
+                      className={moveButton} key={label} onClick={(event) => move(index, target, event.currentTarget)} type="button"><Icon aria-hidden className="size-4" /></button>;
+                  })}
                 </li>
               );
             })}
           </ol>
           <p aria-live="polite" className="sr-only">{position ? "Moved to position " + position : null}</p>
-          {saveFailed ? <p className="mt-3 text-task-overdue" role="alert">Couldn’t save your sidebar order. Try again.</p> : null}
+          {saveState === "error" ? <p className="mt-3 text-task-overdue" role="alert">Couldn’t save your sidebar order. Try again.</p> : null}
           <div className="sticky bottom-0 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-task-border bg-task-bg py-2">
             <Button disabled={saving} onClick={() => setDraft([])} type="button" variant="ghost">Reset to default</Button>
             <Button disabled={saving || draft === null} onClick={() => void save()} type="button">{saving ? "Saving…" : "Save"}</Button>
