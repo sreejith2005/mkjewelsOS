@@ -53,7 +53,7 @@ select is((select kind || '|' || page_id || '|' || default_roles::text from perm
 select is((select default_roles::text from permission_catalog where key = 'crm.export_calls'), '{super_admin,admin,manager}', 'Download call reports: Super Admin, Admin, Manager');
 select ok(position('''calls''' in pg_get_functiondef('public.default_section_availability()'::regprocedure)) > 0
           and position('''calls''' in pg_get_functiondef('public.validated_section_availability(jsonb)'::regprocedure)) > 0, 'Calls can be switched off in Developer Mode');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 56, 'each calling function has a CRM V1 and a CRM V2 entry (28)');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 60, 'each calling function has a CRM V1 and a CRM V2 entry (28, 30 since 0592)');
 select ok(not has_function_privilege('authenticated', 'public.crm_call_home__v2(jsonb)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.crm_v1_call_home(jsonb)', 'EXECUTE'), 'the shared bodies are reached only through the entries');
 
@@ -125,7 +125,7 @@ insert into r select 'wa', public.crm_v1_call_report_whatsapp(jsonb_build_array(
   jsonb_build_object('entry_id', 'wa-2', 'direction', 'inbound', 'phone', '+919820000000', 'answered', true),
   jsonb_build_object('entry_id', 'wa-3', 'direction', 'inbound', 'phone', null)));
 select is((select string_agg(x ->> 'action' || coalesce(':' || (x ->> 'reason'), ''), ',' order by x ->> 'entry_id') from r, jsonb_array_elements(value -> 'results') x where label = 'wa'),
-          'done,dropped:not_a_client,dropped:no_number', 'a client''s WhatsApp call is kept; other numbers are not');
+          'done,done,dropped:no_number', 'a WhatsApp call is kept, a client''s and (since 0592, for the caller only) another number''s');
 select is((select channel || '|' || direction || '|' || duration_seconds || '|' || answered from customer.calls_all where device_entry_id = 'wa-1'),
           'whatsapp|inbound|95|true', '... as a WhatsApp call with its talk time');
 select is((select count(*)::int from customer.calls_all where device_entry_id = 'wa-1' and interaction_id is not null), 1, '... on the client''s Timeline');
@@ -137,7 +137,7 @@ select is((public.crm_v1_call_report_whatsapp(jsonb_build_array(jsonb_build_obje
           'an outgoing WhatsApp call joins the one started from JewelOS');
 
 -- 5. Home and Team --------------------------------------------------------------------------------------------------------
-select is((public.crm_v1_call_home('{"period": "today", "team": true}') #>> '{totals,whatsapp}')::int, 3, 'Home: the telecaller''s own numbers (team is not theirs)');
+select is((public.crm_v1_call_home('{"period": "today", "team": true}') #>> '{totals,whatsapp}')::int, 4, 'Home: the telecaller''s own numbers (team is not theirs)');
 select throws_ok($$ select public.crm_v1_call_team('{"period": "7d"}') $$, '42501', NULL, 'Team is for people who review calls');
 select pg_temp.sign_in('manager');
 insert into r select 'team', public.crm_v1_call_team('{"period": "7d"}');

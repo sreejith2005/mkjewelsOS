@@ -18,7 +18,7 @@ import java.net.URL
  * The Google Phone app keeps its recordings to itself: those phones report calls without a recording.
  */
 object CallDevice {
-  data class LogRow(val startedAt: Long, val durationSeconds: Int, val answered: Boolean)
+  data class LogRow(val startedAt: Long, val durationSeconds: Int, val answered: Boolean, val rejected: Boolean = false)
   data class Recording(val uri: Uri, val name: String, val mime: String, val bytes: Long)
 
   private const val MAX_RECORDING_BYTES = 52_428_800L
@@ -57,7 +57,37 @@ object CallDevice {
             CallLog.Calls.INCOMING_TYPE -> true
             else -> false // missed, rejected, blocked, voicemail
           }
-          return LogRow(cursor.getLong(1), duration, answered)
+          // Rejected by the person: missed and rejected in Calls (migration 0592).
+          return LogRow(cursor.getLong(1), duration, answered, type == CallLog.Calls.REJECTED_TYPE)
+        }
+        null
+      }
+    } catch (error: SecurityException) { null }
+  }
+
+  /**
+   * The newest call in the window of one direction, with its number (migration 0592): a call dialled from the phone's
+   * own dialler, or an incoming call whose number the ringing broadcast did not carry.
+   */
+  fun findNewest(context: Context, from: Long, to: Long, inbound: Boolean): Pair<String, LogRow>? {
+    if (!granted(context, Manifest.permission.READ_CALL_LOG)) return null
+    val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    return try {
+      context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection,
+        "${CallLog.Calls.DATE} >= ? AND ${CallLog.Calls.DATE} <= ?", arrayOf(from.toString(), to.toString()),
+        "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+        while (cursor.moveToNext()) {
+          val type = cursor.getInt(3)
+          if ((type == CallLog.Calls.OUTGOING_TYPE) == inbound) continue
+          val number = cursor.getString(0)?.trim().orEmpty()
+          if (number.isEmpty()) return@use null
+          val duration = cursor.getLong(2).toInt().coerceIn(0, 86_400)
+          val answered = when (type) {
+            CallLog.Calls.OUTGOING_TYPE -> duration > 0
+            CallLog.Calls.INCOMING_TYPE -> true
+            else -> false
+          }
+          return@use Pair(number, LogRow(cursor.getLong(1), duration, answered, type == CallLog.Calls.REJECTED_TYPE))
         }
         null
       }

@@ -121,3 +121,13 @@ describe("the Calls section (migration 0591)", () => {
     expect(dialableNumber("1234567890")).toBeNull();
   });
 });
+
+describe("calls with numbers that are not clients (migration 0592)", () => {
+  it("names the client, a colleague, or the number", async () => {
+    const { callPartyName } = await import("./calling");
+    expect(callPartyName({ client: { code: "MKC-1", name: "Zzq Ravi", do_not_call: false }, contact: null, phone: "919820058701" })).toBe("Zzq Ravi");
+    expect(callPartyName({ client: null, contact: { staff: "Zzq Sanket" }, phone: "919820058799" })).toBe("JewelOS: Zzq Sanket");
+    expect(callPartyName({ client: null, contact: { staff: null }, phone: "919820058799" })).toBe("+919820058799");
+    expect(callPartyName({ client: null, contact: null, phone: "••••••8799" })).toBe("••••••8799");
+  });
+});

@@ -13,6 +13,8 @@ export type NativeCallEntry = Readonly<{
   entry_id: string; call_id: string | null; store: "v1" | "v2" | null; direction: "outbound" | "inbound"; phone: string;
   started_ms: number; ended_ms: number; duration_seconds: number; answered: boolean | null; uploaded: boolean;
   recording?: Readonly<{ mime: string; bytes: number }>; channel?: "phone" | "whatsapp";
+  /** The person rejected the incoming call (migration 0592). */
+  rejected?: boolean;
 }>;
 
 export type NativeCallsStatus = Readonly<{

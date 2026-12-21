@@ -55,8 +55,8 @@ select is((select default_roles::text from permission_catalog where key = 'crm.m
 select is((select default_roles::text from permission_catalog where key = 'crm.calling_lists'), '{super_admin,admin,manager}', 'Calling lists: managers by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.review_calls'), '{super_admin,admin,manager}', 'Review calls: managers by default');
 -- 17 functions in 0588, 22 since 0590.
--- 17 functions in 0588, 22 since 0590, 28 since 0591.
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 56, 'each calling function has a CRM V1 and a CRM V2 entry');
+-- 17 functions in 0588, 22 since 0590, 28 since 0591, 30 since 0592.
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 60, 'each calling function has a CRM V1 and a CRM V2 entry');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'
             and (prosrc !~ 'customer\.mask_out\(' or not has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE'))), 0,
           '... every entry masks numbers and is for signed-in people only');
@@ -140,8 +140,8 @@ select is((select value ->> 'dial' from r where label = 'masked'), '+91982005870
 -- 7. Incoming calls ------------------------------------------------------------------------------------------------------
 select pg_temp.sign_in('caller');
 select is((public.crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'in-1', 'direction', 'inbound', 'phone', '+91 98111 00000',
-  'started_at', now() - interval '1 hour', 'duration_seconds', 30, 'answered', true)))) #>> '{results,0,action}', 'dropped', 'a number that is not a client is dropped');
-select is((select count(*)::int from customer.calls_all where phone = '919811100000'), 0, '... and not kept');
+  'started_at', now() - interval '1 hour', 'duration_seconds', 30, 'answered', true)))) #>> '{results,0,action}', 'done', 'a number that is not a client is kept (0592)');
+select is((select count(*)::int from customer.calls_all where phone = '919811100000' and client_id is null and interaction_id is null), 1, '... for the caller only, on no Timeline');
 select is((public.crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'in-2', 'direction', 'inbound', 'phone', '09820058703',
   'started_at', now() - interval '50 minutes', 'duration_seconds', 0, 'answered', false)))) #>> '{results,0,action}', 'done', 'a client''s missed call is logged');
 select is((select outcome || '|' || direction from customer.interactions_all where source = 'app_call' and client_id = pg_temp.fid('kiran')), 'Missed call|inbound', '... as a missed call');
@@ -184,7 +184,7 @@ select is((public.crm_v1_call_list_items(pg_temp.fid('list')) ->> 'total')::int,
 -- 9. CRM V2 is separate --------------------------------------------------------------------------------------------------
 insert into r select 'v2', public.crm_v2_call_start(pg_temp.code('asha'));
 select is((select book from customer.calls_all where id = pg_temp.call_id('v2')), 'v2', 'a CRM V2 call is in CRM V2');
-select is((public.crm_v1_call_log('{}') ->> 'total')::int, 3, 'CRM V1''s call log has only CRM V1''s calls (the caller''s own three)');
+select is((public.crm_v1_call_log('{}') ->> 'total')::int, 4, 'CRM V1''s call log has only CRM V1''s calls (the caller''s own three, and since 0592 the call with a number that is not a client)');
 select is((public.crm_v2_call_log('{}') ->> 'total')::int, 1, 'CRM V2''s has only its own');
 
 -- 10. Dashboard ----------------------------------------------------------------------------------------------------------

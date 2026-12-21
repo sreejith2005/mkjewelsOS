@@ -111,7 +111,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void save(false); };
 
-  const name = target.clientName ?? call?.client.name ?? target.clientCode;
+  const name = target.clientName ?? call?.client?.name ?? target.clientCode;
   const footer = call ? (
     <>
       <Button onClick={closeCallSheet} type="button" variant="ghost">Later</Button>
@@ -183,7 +183,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
             </div>
           ) : null}
 
-          {connected ? <WhatsAppMessage callId={call.id} clientCode={target.clientCode} clientName={target.clientName ?? call.client.name ?? null} offer={call.offer?.name ?? null} /> : null}
+          {connected ? <WhatsAppMessage callId={call.id} clientCode={target.clientCode} clientName={target.clientName ?? call.client?.name ?? null} offer={call.offer?.name ?? null} /> : null}
 
           {call.duration_seconds ? <p className="text-xs text-task-text-muted">Talk time {callDurationLabel(call.duration_seconds)}</p> : null}
           {error ? <ErrorPanel message={error} /> : null}

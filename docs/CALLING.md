@@ -19,11 +19,11 @@ client database** (see "Calls section" below; it replaces CRM > Calls, whose add
 | Upload | The page makes a one-time signed upload address in the private `call-recordings` bucket, and the app uploads the file directly. The server then checks the object exists before marking the recording uploaded. | `callRecordingUploadUrl`, `crm_*_call_recording_done` |
 | After-call sheet | Opens when the call is handed over. Fields: Outcome, Interest, Notes, the next Follow-up (a task for the caller), and the calling list's Forms Library form. Saving updates the same Timeline contact and closes follow-ups the call answered. | `AfterCallSheet`, `crm_*_call_save` |
 | Calling lists | Managers make lists and add clients by Client ID or number; the clients are shared among the callers in turn. **Save and call next** counts down 5 seconds and dials. A client who is not reached is tried again 2 hours later, at most 3 times. | `CallListsView`, `crm_*_call_list_*`, `crm_*_call_queue` |
-| Incoming calls | Off until the caller switches on **Log calls from clients**. A ringing number is shown by name while JewelOS is open. A client's incoming or missed call is logged. A number that is not a client is not stored anywhere. | `crm_*_call_lookup`, `crm_*_call_report` (inbound) |
+| Every call on the phone | Off until the caller switches on **Log all calls** (Calls > Home > Phone setup). Since 0592 every call on the phone is logged: made from JewelOS or the phone's own dialler, received, missed and rejected. A ringing number is shown by name while JewelOS is open. A client's call goes on the Timeline; any other number stays in the caller's own Call log only (see "Every call on the phone" below). | `crm_*_call_lookup`, `crm_*_call_report` |
 | Dashboard | Calls, connect rate (connected out of outgoing), talk time, missed, interested, follow-ups and recordings, per person; outcomes; the call log with playback. | `crm_*_call_dashboard`, `crm_*_call_log` |
 
-Outside the app (computer, iPhone, a browser), **Log a call** opens the same sheet so a call made from another phone
-can still be recorded. A phone browser also opens its dialler.
+Outside the app (computer, iPhone, a browser), the call button opens the device's own dialler with the number and the
+sheet waits; **Call log > Log a call** records any other call. JewelOS has no dial pad of its own (owner 2026-12-21).
 
 ## Permissions
 
@@ -66,7 +66,7 @@ private S3; the `0384` test now excludes only this bucket. **There is no automat
      made the default) keep recordings inside the Google app, where no other app can read them. Those phones log
      calls with talk time but **without recordings**. Truecaller as the default dialler has the same effect. This is
      the same limit Runo, TeleCRM and SalesMax have.
-4. Optional: in **CRM > Calls > My calls**, switch on **Log calls from clients**.
+4. Optional: in **Calls > Home > Phone setup**, switch on **Log all calls**.
 
 ## Deploy (owner, in this order)
 
@@ -101,9 +101,9 @@ Follow `PRODUCTION_SWITCH_PLAYBOOK.md`.
 6. CRM > Calls > Lists: **New list**, then **Add clients** (paste 3 Client IDs), choosing yourself as the caller.
    My calls: **Next** shows the first client. **Call**, then **Save and call next**: it counts down and dials the
    next one.
-7. Switch on **Log calls from clients**. Have the test client's number call you: JewelOS (open) shows who is
-   calling. Miss it: it appears under **Fill in** as a missed call. Have an unknown number call you: nothing is
-   saved.
+7. Switch on **Log all calls**. Have the test client's number call you: JewelOS (open) shows who is
+   calling. Miss it: it appears under **Fill in** as a missed call. Have an unknown number call you: since 0592 it
+   shows in your own Call log only.
 8. Dashboard: the calls, talk time and connect rate are there; a manager sees **By person**.
 9. As a CRM person without **Review calls**: you cannot play someone else's recording ("Only the caller and people
    who review calls can play this recording").
@@ -258,10 +258,11 @@ and WhatsApp on one lead timeline). Colours and type are MK Jewels' own (design 
 | Lists | **Manage calling lists** or **Upload calling lists** | As before. A caller has no Lists tab and cannot make or upload lists. |
 | Insights | **See call insights** | As before. |
 
-The round phone button (bottom right, every tab) opens the **Dial pad**: a client's number shows who it is; a number
-that is nobody can be made a client (**Create new customer**, then **Create and call**; source "JewelOS call",
-audited `crm_call_client_created`) or called without saving. **Log a received call** records a call someone took
-where JewelOS cannot see calls and opens its sheet (`crm_call_logged`).
+Calls go through the phone's own dialler; the in-app **Dial pad** of 0591 was removed on 2026-12-21 at the owner's
+request. **Call log > Log a call** records a call JewelOS could not see (an iPhone, a computer, another phone): the
+number, **I called** or **They called**, Phone or WhatsApp; a number that is not a client needs a **Client name** and
+becomes a CRM V1 client (source "JewelOS call", audited `crm_call_client_created`); the call's sheet then opens
+(`crm_call_dial` modes `log` and, since 0592, `log_out`).
 
 **A client leaves the list as soon as it is called.** Starting a call from Allocations ties the call to the list row
 (`last_call_id`); while the call waits for its sheet the row is under **To fill in**, not in the list. Saving the
@@ -272,7 +273,7 @@ for the caller. The sheet may now be saved before the phone reports the call; th
 **Every device.** On an iPhone, another phone's browser or a computer, the call button opens the device's own dialler
 (`tel:`: the iPhone Phone app, Phone Link, FaceTime or a softphone) and the sheet is open when the person comes back.
 iOS lets no app see calls or their length, and a browser cannot record them: there the talk time and recording are
-missing, and calls received are logged with **Log a received call**.
+missing, and other calls are added with **Log a call**.
 
 **The sheet at once (Android app 2).** **Open JewelOS when a call ends** (Home > Phone setup) brings JewelOS to the
 front when a call placed from JewelOS ends, or an answered call from a number the page knew was a client, and the
@@ -312,10 +313,61 @@ Wati, 360dialog) or Meta Tech Provider approval, Meta business verification, and
 5. As a manager: **Team** shows Assigned, Called, Pending, Connected, Not connected, Interested per person; **CSV**
    downloads the report. A person given **Upload calling lists** (Permission management > Calls) sees **Lists** with
    **Upload CSV** and can give calls to anyone.
-6. Dial pad: a client's number shows the name; a new number with **Create new customer** calls and becomes a CRM V1
-   client. On an iPhone the phone button opens the Phone app and the sheet waits.
+6. On an iPhone the phone button opens the Phone app with the number and the sheet waits. **Call log > Log a call**
+   with a new number and a name makes it a CRM V1 client and opens the sheet.
 7. With app 2: switch on **Log WhatsApp calls** and **Open JewelOS when a call ends**, allow both; a WhatsApp call
    with a client shows in **Call log** under **WhatsApp**, and a JewelOS call brings the sheet up as soon as it ends.
+
+## Every call on the phone (migration 0592, 2026-12-21)
+
+The owner's tests: a call to a client dialled from the phone's own dialler, with JewelOS open as a web page, did not
+appear; a call from Sanket Kadam to Sreejith showed for neither as incoming or missed; and opening WhatsApp only to
+send a message was logged as "Called on WhatsApp". Reasons: a web page cannot see a phone's calls on any phone; the
+Android app logged only calls placed from JewelOS and calls with clients; and opening WhatsApp created the call.
+
+**What changed.**
+- With **Log all calls** on (Android app), every call on the phone is reported: calls placed from JewelOS, calls
+  dialled from the phone's Phone app or contacts (the app notes when the phone goes off the hook with nothing ringing
+  and reads the number from the call log when it ends), received, missed and **rejected** calls (Android's
+  `REJECTED_TYPE`). An incoming call whose number Android did not pass also takes it from the call log.
+- `crm_v1_call_report` keeps them all. A client's call is as before: on the Timeline, with its recording, waiting for
+  its sheet. A call with any other number is kept with no client (`calls_all.client_id` null): only in its own
+  person's **Call log**, never seen by reviewers or on Home's client figures, no recording uploaded, no sheet asked,
+  no follow-up. A colleague's number is named "JewelOS: <name>" from `user_profiles.personal_mobile` /
+  `official_mobile`. The person button saves the number as a CRM V1 client (`crm_v1_call_make_client`, audited);
+  the call then goes on the new client's Timeline.
+- Call log has **Rejected** (also counted in **Missed**). Home counts `not_clients` and `rejected`.
+- The web sends these calls to CRM V1 only (Calls is on CRM V1); calls placed from a CRM V2 page still report to V2.
+- **Three separate buttons**: **Call** opens the phone's own dialler (`tel:` on iPhone, browsers and computers;
+  `ACTION_CALL` in the Android app); **WhatsApp call** opens WhatsApp on the number without logging anything
+  (`crm_v1_call_whatsapp_open`, audited `crm_whatsapp_opened`), and on return JewelOS asks **Called** (opens the
+  sheet), **Messaged** (keeps "Messaged on WhatsApp" on the Timeline) or **Neither**; in the Android app with
+  **Log WhatsApp calls** on, a WhatsApp call is logged by itself and only **Messaged** is offered. **WhatsApp
+  message** writes the message, keeps it on the Timeline and opens WhatsApp to send it.
+
+**Who sees a call between two staff.** Each person's calls come from their own phone. When Sanket calls Sreejith,
+Sanket's phone reports an outgoing call and Sreejith's phone reports an incoming, missed or rejected one. Sreejith's
+side appears only if Sreejith uses the JewelOS Android app with **Log all calls** on and the call log allowed. An
+iPhone cannot report it: iOS lets no app read call history, so iPhone users add calls with **Log a call**.
+
+**When it shows.** JewelOS open or in the background: within about 10 to 30 seconds of the call ending, once Android
+has written the call log and the recording. JewelOS closed: the call waits on the phone and goes up the next time
+JewelOS is opened.
+
+Needs the Android app built after this change (`scripts/release-mobile.ps1`).
+
+### Owner checklist (every call)
+
+1. Install the new APK on an Android phone; Calls > Home > Phone setup: **Log all calls** on, allow the call log.
+2. Dial a client from the phone's own Phone app: the call shows in **Call log** under **Outgoing** and its sheet opens.
+3. Call a colleague who also has the app with **Log all calls** on: your log shows **JewelOS: <their name>** under
+   Outgoing; theirs shows you under Incoming, or under **Missed** and **Rejected** if they rejected it.
+4. Call any other number: it shows in your Call log only, with the person button; a manager's Call log does not
+   show it. Press the person button, type a name, **Save as client**: it becomes a client and the call is on its
+   Timeline.
+5. Press **WhatsApp call** on a client, only send a message, come back: choose **Messaged**; no call is logged and the
+   Timeline shows "Messaged on WhatsApp". Repeat and choose **Called**: the sheet opens.
+6. On an iPhone: the phone button opens the Phone app with the number; **Call log > Log a call** adds a call.
 
 ## Validation done for this change (2026-12-19)
 

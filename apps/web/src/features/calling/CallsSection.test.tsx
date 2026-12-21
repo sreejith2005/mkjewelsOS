@@ -5,7 +5,7 @@ import type { CallHome, CallOptions } from "@jewelos/core";
 
 const mocks = vi.hoisted(() => ({
   loadCallOptions: vi.fn(), loadCallHome: vi.fn(), loadCallAllocations: vi.fn(), loadCallLog: vi.fn(), loadCallFollowUps: vi.fn(),
-  skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(),
+  skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(), makeCallClient: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
   startCall: vi.fn(), reportCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
@@ -71,17 +71,38 @@ describe("the Calls section", () => {
     expect(screen.getAllByRole("button", { name: "Team" })).toHaveLength(2);
   });
 
-  it("finds who a dialled number is, and makes a new number a client before calling it", async () => {
+  it("has no dial pad; Log a call saves a new number as a client and opens the call's sheet (migration 0592)", async () => {
     mocks.loadCallOptions.mockResolvedValue(caller);
-    mocks.loadCallHome.mockResolvedValue(home);
-    mocks.dialNumber.mockResolvedValueOnce({ found: false }).mockResolvedValueOnce({ found: true, created: true, dial: "+919820058799",
+    mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
+    mocks.dialNumber.mockResolvedValueOnce({ found: false }).mockResolvedValueOnce({ found: true, created: true,
       call: { id: "c2", client: { code: "MKC-102", name: "Zzq New", do_not_call: false } } });
-    render(<CallsSection navigate={() => {}} search="" />);
-    fireEvent.click(await screen.findByTestId("calls-dial"));
-    fireEvent.change(await screen.findByRole("textbox", { name: "Number" }), { target: { value: "9820058799" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Create new customer" }, { timeout: 2000 }));
-    fireEvent.change(screen.getByPlaceholderText("Name as the client gives it"), { target: { value: "Zzq New" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create and call" }));
-    await waitFor(() => expect(mocks.dialNumber).toHaveBeenLastCalledWith("+919820058799", "call", { name: "Zzq New", channel: "phone" }));
+    render(<CallsSection navigate={() => {}} search="?tab=log" />);
+    fireEvent.click(await screen.findByTestId("calls-log-a-call"));
+    expect(screen.queryByTestId("calls-dial")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Number" }), { target: { value: "9820058799" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Client name" }, { timeout: 2000 }), { target: { value: "Zzq New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log and fill in" }));
+    await waitFor(() => expect(mocks.dialNumber).toHaveBeenLastCalledWith("+919820058799", "log_out", { name: "Zzq New", channel: "phone" }));
+  });
+
+  it("shows every call: a colleague's rejected call by name, and saves another number as a client", async () => {
+    mocks.loadCallOptions.mockResolvedValue(caller);
+    const base = { status: "ended", channel: "phone", staff: "Zzq Asha", staff_id: "p1", dialed_at: "2026-12-21T05:00:00Z", started_at: null, ended_at: null,
+      answered: false, duration_seconds: 0, recording_status: "none", recording_path: null, outcome: null, interest: null, outcome_label: null,
+      device_outcome: null, notes: null, saved_at: null, offer: null, interaction_code: null, follow_up: null, list: null, list_item_id: null, form_submission_id: null };
+    mocks.loadCallLog.mockResolvedValue({ total: 2, rows: [
+      { ...base, id: "c1", code: "CL-1", direction: "inbound", phone: "919820059299", client: null, contact: { staff: "Zzq Sanket" }, rejected: true },
+      { ...base, id: "c2", code: "CL-2", direction: "outbound", phone: "919820000000", client: null, contact: { staff: null }, rejected: false, answered: true },
+    ] });
+    mocks.makeCallClient.mockResolvedValue({});
+    render(<CallsSection navigate={() => {}} search="?tab=log" />);
+    const rows = await screen.findAllByTestId("call-row");
+    expect(rows[0]!.textContent).toContain("JewelOS: Zzq Sanket");
+    expect(rows[0]!.textContent).toContain("Rejected");
+    expect(rows[0]!.textContent).not.toContain("To fill in");
+    fireEvent.click(screen.getByRole("button", { name: "Save +919820000000 as a client" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Client name" }), { target: { value: "Zzq Walk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as client" }));
+    await waitFor(() => expect(mocks.makeCallClient).toHaveBeenCalledWith("c2", "Zzq Walk"));
   });
 });

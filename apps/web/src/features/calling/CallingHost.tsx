@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { PhoneCall, PhoneIncoming, X } from "lucide-react";
+import { MessageCircle, PhoneCall, PhoneIncoming, X } from "lucide-react";
 import { crmCustomerPath } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
-import { cancelCountdown, dismissRinging, openCallSheet, placeCall, startCallSync, useCallSession } from "./callSession";
+import { answerWhatsAppCheck, cancelCountdown, dismissRinging, openCallSheet, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
@@ -17,6 +17,7 @@ export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to
   return (
     <>
       {session.dialing && !session.sheet ? <DialingBar /> : null}
+      {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
       {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : null}
@@ -40,6 +41,35 @@ function DialingBar() {
       <PhoneCall aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
       <span className="min-w-0 flex-1 truncate">Calling {dialing.clientName ?? dialing.clientCode}. The sheet opens when the call ends.</span>
       <Button className="min-h-11 px-2 text-xs sm:min-h-9" onClick={() => openCallSheet(dialing)} type="button" variant="ghost">Fill in now</Button>
+    </Bar>
+  );
+}
+
+/** After WhatsApp was opened (migration 0592): a call, a message, or neither. Only a call opens the sheet. */
+function WhatsAppCheckBar() {
+  const { whatsapp } = useCallSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!whatsapp) return null;
+  const name = whatsapp.clientName ?? whatsapp.clientCode;
+  const answer = async (value: WhatsAppAnswer) => {
+    setBusy(true); setError(null);
+    try { await answerWhatsAppCheck(value); }
+    catch (caught) { setError(errorMessage(caught)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Bar label="WhatsApp">
+      <MessageCircle aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{whatsapp.tracked ? `WhatsApp is open for ${name}. A call there is logged by itself.` : `Did you call ${name} on WhatsApp?`}</span>
+        {error ? <span className="block text-xs text-danger" role="alert">{error}</span> : null}
+      </span>
+      {whatsapp.tracked ? null : <Button className="min-h-11 px-3 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("called")} type="button">Called</Button>}
+      <Button className="min-h-11 px-2 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("messaged")} type="button" variant="secondary">Messaged</Button>
+      <Button aria-label={whatsapp.tracked ? "Close" : "Neither"} className="min-h-11 px-2 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("neither")} type="button" variant="ghost">
+        {whatsapp.tracked ? <X aria-hidden className="h-4 w-4" /> : "Neither"}
+      </Button>
     </Bar>
   );
 }
