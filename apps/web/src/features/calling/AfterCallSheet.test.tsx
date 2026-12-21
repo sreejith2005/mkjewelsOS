@@ -5,6 +5,7 @@ import type { CallRecord } from "@jewelos/core";
 
 const mocks = vi.hoisted(() => ({ loadCall: vi.fn(), saveCall: vi.fn(), logWhatsAppMessage: vi.fn() }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
+vi.mock("./CallForm", () => ({ CallForm: ({ templateId }: { templateId: string }) => <div data-testid="call-form">{templateId}</div> }));
 import { AfterCallSheet, indiaMoment, indiaParts } from "./AfterCallSheet";
 import { callSessionState, openCallSheet, resetCallSessionForTests } from "./callSession";
 
@@ -81,5 +82,11 @@ describe("India times", () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/919820058701\?text=Thank%20you/), "_blank", "noopener,noreferrer"));
     expect(screen.getByRole("status").textContent).toBe("Saved on the Timeline");
     open.mockRestore();
+  });
+
+  it("opens the linked interaction form at once (migration 0595)", async () => {
+    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+    render(<AfterCallSheet target={target} />);
+    expect((await screen.findByTestId("call-form")).textContent).toBe("f1");
   });
 });

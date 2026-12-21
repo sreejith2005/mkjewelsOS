@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ChevronDown, ExternalLink, MessageCircle, MessageSquareText, Mic, NotebookPen, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, SkipForward, UserPlus } from "lucide-react";
 import {
   callDurationLabel, callPartyName, crmCustomerPath, crmStoreOfClient, dialableNumber,
-  type CallAllocation, type CallDialResult, type CallAllocations, type CallFilters, type CallFollowUps, type CallFollowUpWhen, type CallListItem, type CallOptions, type CallRecord,
+  type CallAllocation, type CallAllocations, type CallFilters, type CallFollowUps, type CallFollowUpWhen, type CallListItem, type CallOptions, type CallRecord,
 } from "@jewelos/core";
 import { callRecordingPlayUrl, dialNumber, loadCallAllocations, loadCallFollowUps, loadCallLog, makeCallClient, skipCallListItem } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";
@@ -10,24 +10,11 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Drawer, EmptyState, ErrorPanel, Pager, Panel, Pill, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
-import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
+import { indiaDaysAgo, indiaToday, useDebounced, useServerRead } from "@/features/crm/CrmShared";
 import { openCallSheet, placeCall, useCallSession } from "./callSession";
 import { WhatsAppMessage } from "./WhatsAppButtons";
 
 const PAGE = 50;
-
-/** A day in India, `days` before today. */
-function daysAgo(days: number): string {
-  const today = new Date(`${indiaToday()}T12:00:00+05:30`);
-  return new Date(today.getTime() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-}
-
-/** Typed text waits this long before it is searched. */
-function useDebounced(value: string, ms = 350): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => { const timer = window.setTimeout(() => setDebounced(value), ms); return () => window.clearTimeout(timer); }, [value, ms]);
-  return debounced;
-}
 
 function initial(name: string | null, code: string): string {
   return (name?.trim()[0] ?? code[0] ?? "?").toUpperCase();
@@ -253,7 +240,7 @@ export function CallLogView({ navigate, options, search }: { navigate: (to: stri
   const [logging, setLogging] = useState(false);
   useEffect(() => { setPage(0); }, [kind, days, person]);
   const filters: CallFilters = {
-    from: daysAgo(Number(days)), to: indiaToday(), staff: options.can_review ? person || undefined : undefined,
+    from: indiaDaysAgo(Number(days)), to: indiaToday(), staff: options.can_review ? person || undefined : undefined,
     direction: kind === "outbound" || kind === "inbound" || kind === "missed" || kind === "rejected" ? kind : undefined,
     channel: kind === "whatsapp" ? "whatsapp" : undefined, outcome: kind === "unsaved" ? "unsaved" : undefined,
   };
@@ -369,32 +356,18 @@ function LogCallDrawer({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [direction, setDirection] = useState<"outbound" | "inbound">("outbound");
   const [channel, setChannel] = useState<"phone" | "whatsapp">("phone");
-  const [found, setFound] = useState<CallDialResult | null>(null);
-  const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const number = dialableNumber(typed);
-  useEffect(() => {
-    setFound(null); setError(null);
-    if (!number) return;
-    let live = true;
-    setLooking(true);
-    const timer = window.setTimeout(() => {
-      dialNumber(number, "lookup").then((result) => { if (live) setFound(result); }).catch((caught: unknown) => { if (live) setError(errorMessage(caught)); })
-        .finally(() => { if (live) setLooking(false); });
-    }, 350);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [number]);
-  const client = found?.found ? found.client ?? null : null;
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!number) { setError("Type the number."); return; }
-    if (!client && !name.trim()) { setError("This number is not a client. Type the client's name to save them."); return; }
     setBusy(true); setError(null);
     try {
-      const result = await dialNumber(number, direction === "outbound" ? "log_out" : "log", { name: client ? null : name.trim(), channel });
+      // A client's number is logged on the client; another number becomes a client when a name is given.
+      const result = await dialNumber(number, direction === "outbound" ? "log_out" : "log", { name: name.trim() || null, channel });
       const logged = result.call?.client;
-      if (!result.call || !logged) { setError("This number could not be saved as a client."); return; }
+      if (!result.call || !logged) { setError("This number is not a client. Type the client's name to save them."); return; }
       onClose();
       openCallSheet({ callId: result.call.id, store: "v1", clientCode: logged.code, clientName: logged.name, fromQueue: false });
     } catch (caught) { setError(errorMessage(caught)); }
@@ -406,16 +379,13 @@ function LogCallDrawer({ onClose }: { onClose: () => void }) {
         <label className="block"><span className="label">Number</span>
           <input autoFocus className="field" inputMode="tel" maxLength={20} onChange={(event) => setTyped(event.target.value.replace(/[^\d+ ]/g, ""))} value={typed} />
         </label>
-        {client ? <p className="text-sm text-task-text"><span className="font-semibold">{client.name ?? client.code}</span> · {client.code}{client.do_not_call ? <span className="text-danger"> · Do not call</span> : null}</p>
-          : number && found && !found.found ? (
-            <label className="block"><span className="label">Client name</span>
-              <input className="field" maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="Not a client yet" value={name} />
-            </label>
-          ) : looking ? <p className="text-xs text-task-text-muted">Looking up…</p> : null}
+        <label className="block"><span className="label">Client name</span>
+          <input className="field" maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="Only for a new number" value={name} />
+        </label>
         <Segmented label="Who called" onChange={setDirection} options={[{ value: "outbound", label: "I called" }, { value: "inbound", label: "They called" }]} value={direction} />
         <Segmented label="Call on" onChange={setChannel} options={[{ value: "phone", label: "Phone" }, { value: "whatsapp", label: "WhatsApp" }]} value={channel} />
         {error ? <ErrorPanel message={error} /> : null}
-        <Button className="min-h-11 w-full" disabled={busy || looking || !number} type="submit">{busy ? "Saving…" : "Log and fill in"}</Button>
+        <Button className="min-h-11 w-full" disabled={busy || !number} type="submit">{busy ? "Saving…" : "Log and fill in"}</Button>
       </form>
     </Drawer>
   );

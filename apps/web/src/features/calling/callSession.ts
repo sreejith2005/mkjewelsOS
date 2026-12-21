@@ -123,6 +123,10 @@ let running: Promise<void> | null = null;
 let again = false;
 let timer: number | null = null;
 let canV2 = false;
+/** Calls already reported while the phone still looks for their recording (migration 0595): not sent again until it ends. */
+const reportedWaiting = new Set<string>();
+/** Clients' numbers the phone was told about, so JewelOS opens when a call with them ends. */
+const marked = new Set<string>();
 
 /** The phone's entry as the server takes it. */
 export function reportEntryOf(entry: NativeCallEntry): CallReportEntry {
@@ -130,7 +134,7 @@ export function reportEntryOf(entry: NativeCallEntry): CallReportEntry {
     entry_id: entry.entry_id, call_id: entry.call_id, direction: entry.direction, phone: entry.phone,
     started_at: new Date(entry.started_ms).toISOString(), ended_at: new Date(entry.ended_ms).toISOString(),
     duration_seconds: entry.duration_seconds, ...(entry.answered === null ? {} : { answered: entry.answered }),
-    ...(entry.rejected ? { rejected: true } : {}), recording: entry.recording ?? null,
+    ...(entry.rejected ? { rejected: true } : {}), ...(entry.recording_wait ? { recording_wait: true } : {}), recording: entry.recording ?? null,
   };
 }
 
@@ -160,8 +164,8 @@ async function upload(entry: NativeCallEntry, result: CallReportResult, store: C
 }
 
 async function syncOnce(): Promise<void> {
-  const pending = await sendNativeCalls<{ entries: NativeCallEntry[]; waiting: number }>("calls.pending");
-  const entries = pending.entries ?? [];
+  const pending = await sendNativeCalls<{ entries: NativeCallEntry[]; waiting: number; soon?: boolean }>("calls.pending");
+  const entries = (pending.entries ?? []).filter((entry) => !(entry.recording_wait && reportedWaiting.has(entry.entry_id)));
   const done: string[] = [];
   const outcomes: Array<{ entry: NativeCallEntry; result: CallReportResult; store: CrmStore }> = [];
   // WhatsApp calls the app saw (app 2) belong to the Calls section, on CRM V1 (migration 0591).
@@ -193,13 +197,20 @@ async function syncOnce(): Promise<void> {
   for (const { entry, result, store } of outcomes) {
     if (!entry) continue;
     if (result.action === "dropped") { done.push(entry.entry_id); continue; }
+    if (result.client_code && entry.phone && !marked.has(entry.phone)) {
+      marked.add(entry.phone);
+      void sendNativeCalls("calls.mark", { number: entry.phone }).catch(() => undefined);
+    }
+    // Logged now, so the sheet opens at once; kept on the phone until its recording is found or given up.
+    if (entry.recording_wait && result.action === "done") { reportedWaiting.add(entry.entry_id); continue; }
+    reportedWaiting.delete(entry.entry_id);
     if (result.action === "upload" && !(await upload(entry, result, store))) continue;
     done.push(entry.entry_id);
   }
   for (const { entry, result, store } of outcomes) maybeOpenSheet(entry, result, store);
   if (done.length) await sendNativeCalls("calls.ack", { entryIds: done });
   if (outcomes.length) set({ round: state.round + 1 });
-  if (pending.waiting > 0 || uploads.size > 0) later(10_000);
+  if (pending.waiting > 0 || uploads.size > 0) later(pending.soon ? 1_500 : 15_000);
 }
 
 /** The call the person just made opens its sheet when the phone hands it over (also after the page was reloaded). */
@@ -284,7 +295,7 @@ export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void
 /** For tests: forget everything this page remembered. */
 export function resetCallSessionForTests() {
   state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
-  uploads.clear(); uploadFailures.clear(); running = null; again = false; canV2 = false;
+  uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false;
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
 }

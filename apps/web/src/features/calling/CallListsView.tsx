@@ -5,7 +5,7 @@ import {
   type CallList, type CallListAddResult, type CallListPurpose, type CallOptions,
 } from "@jewelos/core";
 import {
-  addToCallList, assignCallListItems, loadCallListItems, loadCallLists, loadCallOptions, saveCallList,
+  addToCallList, assignCallListItems, linkInteractionForm, loadCallListItems, loadCallLists, loadCallOptions, saveCallList,
 } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -39,6 +39,7 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
   return (
     <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
+        {options.data?.can_link_form ? <InteractionForm options={options.data} /> : null}
         <div className="flex items-center gap-2">
           <Segmented label="Lists shown" onChange={setShow} options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} value={show} />
           <span className="ml-auto flex gap-1">
@@ -70,6 +71,31 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
       {uploading ? <CallUploadDrawer lists={show === "open" ? lists.data.lists : []} onClose={() => setUploading(false)} onDone={(id) => { setSelected(id); setShow("open"); changed(); }} options={options.data} /> : null}
       {editing ? <ListDrawer list={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSelected(id); changed(); }} options={options.data} /> : null}
     </div>
+  );
+}
+
+/**
+ * The interaction form (migration 0595, "Link the interaction form"): the Forms Library form every call's after-call
+ * sheet opens. A list's own form still comes first for its calls.
+ */
+function InteractionForm({ options }: { options: CallOptions }) {
+  const [value, setValue] = useState(options.interaction_form?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const save = async (id: string) => {
+    setValue(id); setBusy(true); setNote(null);
+    try { await linkInteractionForm(id || null); setNote("Saved"); }
+    catch (caught) { setNote(errorMessage(caught)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <label className="block rounded-xl border border-task-border p-3" data-testid="calls-interaction-form"><span className="label">Interaction form</span>
+      <select className="field" disabled={busy} onChange={(event) => void save(event.target.value)} value={value}>
+        <option value="">None</option>
+        {options.forms.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}
+      </select>
+      {note ? <span className="mt-1 block text-xs text-task-text-muted" role="status">{note}</span> : null}
+    </label>
   );
 }
 

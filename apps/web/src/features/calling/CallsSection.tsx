@@ -39,7 +39,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
     return <div className="p-4"><ErrorPanel message={message} onRetry={options.reload} retrying={options.loading} /></div>;
   }
   if (!data) return <div className="p-4"><SkeletonRows label="Loading Calls" rows={6} /></div>;
-  const allowed = (tab: CallsTab) => tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
+  const allowed = (tab: CallsTab) => tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload || !!data.can_link_form
     : tab === "insights" ? !!data.can_insights : true;
   const requested = callsTabOf(search);
   const tab = allowed(requested) ? requested : "home";

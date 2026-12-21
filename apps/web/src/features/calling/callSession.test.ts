@@ -203,3 +203,28 @@ describe("every call on the phone (migration 0592)", () => {
     expect(callSessionState().sheet).toBeNull();
   });
 });
+
+describe("the sheet at once, the recording later (migration 0595)", () => {
+  it("reports a call before its recording is found, keeps it on the phone, and tells the phone the client's number", async () => {
+    inApp(3);
+    const entry = { entry_id: "l-9", call_id: null, store: null, direction: "inbound", phone: "+919820058701", started_ms: Date.now() - 60_000,
+      ended_ms: Date.now() - 2_000, duration_seconds: 50, answered: true, uploaded: false, channel: "phone", recording_wait: true };
+    let entries: unknown[] = [entry];
+    phone = (message) => (message.kind === "calls.pending" ? { entries, waiting: 1, soon: false } : {});
+    mocks.reportCalls.mockResolvedValue([{ entry_id: "l-9", action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: true }]);
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "l-9", recording_wait: true })], "v1");
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, clientCode: "MKC-101" });
+    expect(sent.some((message) => message.kind === "calls.ack")).toBe(false);
+    expect(sent.find((message) => message.kind === "calls.mark")).toMatchObject({ number: "+919820058701" });
+    // Still looking: not reported again.
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalledTimes(1);
+    // Found: reported with the recording, uploaded, then forgotten.
+    entries = [{ ...entry, recording_wait: false, recording: { mime: "audio/mp4", bytes: 9000 } }];
+    mocks.reportCalls.mockResolvedValue([{ entry_id: "l-9", action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: false }]);
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenLastCalledWith([expect.objectContaining({ entry_id: "l-9", recording: { mime: "audio/mp4", bytes: 9000 } })], "v1");
+    expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["l-9"] });
+  });
+});

@@ -275,3 +275,11 @@ export async function whatsAppNumber(clientCode: string): Promise<{ dial: string
   if (error) throw error;
   return as<{ dial: string }>(data);
 }
+
+// Migration 0595.
+/** Links the Forms Library form every call's sheet opens (null to unlink). */
+export async function linkInteractionForm(formTemplateId: string | null): Promise<Readonly<{ id: string; name: string }> | null> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_link_form", CALLS_STORE), { p_form_template_id: formTemplateId });
+  if (error) throw error;
+  return as<{ interaction_form: Readonly<{ id: string; name: string }> | null }>(data).interaction_form;
+}

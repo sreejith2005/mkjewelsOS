@@ -54,10 +54,12 @@ describe("call logging setup (migration 0594)", () => {
     expect(screen.queryByTestId("calls-setup")).toBeNull();
   });
 
-  it("asks an older app to update first", async () => {
-    inApp(2, () => allowed);
+  it("is left to an older app's own update prompt", async () => {
+    inApp(2, () => fresh);
     render(<CallSetupPrompt />);
-    expect(await screen.findByRole("button", { name: "Update the app" })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId("calls-setup")).toBeNull();
+    expect(sent).toHaveLength(0);
   });
 
   it("is not shown in a browser", () => {

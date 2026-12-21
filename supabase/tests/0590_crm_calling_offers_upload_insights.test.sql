@@ -46,7 +46,7 @@ select set_config('customer.current_franchise', '', true);
 -- 1. Permissions ------------------------------------------------------------------------------------------------------------
 select is((select default_roles::text from permission_catalog where key = 'crm.upload_calls'), '{super_admin}', 'Upload calling lists: Super Admin by default');
 select is((select default_roles::text from permission_catalog where key = 'crm.call_insights'), '{super_admin}', 'See call insights: Super Admin only by default');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 60, 'each calling function has a CRM V1 and a CRM V2 entry (22, 28 since 0591, 30 since 0592)');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 62, 'each calling function has a CRM V1 and a CRM V2 entry (22, 28 since 0591, 30 since 0592, 31 since 0595)');
 select ok(not has_function_privilege('authenticated', 'public.call_ai_claim(integer,text)', 'EXECUTE')
           and not has_function_privilege('authenticated', 'public.call_ai_finish(uuid,text,jsonb)', 'EXECUTE')
           and has_function_privilege('service_role', 'public.call_ai_claim(integer,text)', 'EXECUTE'), 'only the worker (service role) claims and finishes readings');
