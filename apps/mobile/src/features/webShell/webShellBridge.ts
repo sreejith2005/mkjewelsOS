@@ -106,7 +106,8 @@ export type CallsCommand =
   | Readonly<{ kind: "calls.settings"; requestId: string; incoming?: boolean; whatsapp?: boolean; popup?: boolean }>
   // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
   // App 3 (migration 0594): "app" opens the app's own Android settings, for a permission refused for good.
-  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" }>
+  // "recorder": the Phone app's call settings, to switch auto call recording on (owner 2026-12-21).
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
   | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>;
 
@@ -399,7 +400,8 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
       return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
     }
     case "calls.access":
-      return message.what === "notifications" || message.what === "overlay" || message.what === "app" ? { kind: "calls.access", requestId, what: message.what } : null;
+      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder"
+        ? { kind: "calls.access", requestId, what: message.what } : null;
     case "calls.mark":
       return typeof message.number === "string" && /^\+?[0-9 ()-]{6,25}$/.test(message.number) ? { kind: "calls.mark", requestId, number: message.number } : null;
     case "calls.whatsapp": {

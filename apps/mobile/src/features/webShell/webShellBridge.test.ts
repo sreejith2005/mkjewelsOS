@@ -203,6 +203,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "settings" }))).toBeNull();
     // App 3 (migration 0594): the app's own settings, for a permission refused for good.
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "app" }))).toEqual({ kind: "calls.access", requestId: "r8", what: "app" });
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r8", what: "recorder" }))).toEqual({ kind: "calls.access", requestId: "r8", what: "recorder" });
     expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" }))).toEqual({ kind: "calls.mark", requestId: "r9", number: "+91 98200 58701" });
     expect(parseWebShellMessage(message({ kind: "calls.mark", requestId: "r9", number: "javascript:x" }))).toBeNull();
     expect(parseWebShellMessage(message({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "+919820058701", store: "v1" })))

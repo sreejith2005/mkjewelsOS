@@ -451,6 +451,31 @@ the interaction form** (`calls.link_form`): Super Admin by default, given to any
 3. Call the same client from the phone's own dialler: the call shows under **Outgoing** and its sheet opens.
 4. A minute later the call's Timeline entry has **Play recording** (on phones whose recorder is on).
 
+## Permissions at the first start, the recorder, Refresh (2026-12-21, app 3)
+
+**Everything at once.** In the Android app **Allow call logging** opens as soon as JewelOS opens for a person with
+Calls and asks for each step by itself, one after another: Android's own permission questions (phone, call log,
+audio files, contacts, calling), then notification access, then Display over other apps, then the Phone app's call
+settings (`TelecomManager.ACTION_SHOW_CALL_SETTINGS`) to switch auto call recording on. A step Android refused for
+good shows **Open Android settings** (the app's own settings). Steps: Call history, Call recordings, WhatsApp calls,
+Open after a call, Phone app recording.
+
+**The recorder.** Android cannot read the Phone app's recording switch. The app notes whether recordings are found:
+"ok" once one is, "missing" after two answered calls of 10 seconds or more in a row without one. The step is done once
+the person was taken to the call settings, and asked again (at the next app start) when recordings go missing. Phones
+whose Phone app is Google's skip it: that app keeps its recordings where no other app can read them.
+
+**Refresh.** Calls has **Refresh** at the top of every tab: the phone's calls go up now, every list reads again, and the
+person's newest call of the last half hour still waiting for its sheet opens it. It works in the app, a phone browser
+and a computer.
+
+**WhatsApp.** In the app with WhatsApp calls allowed, nothing is asked after WhatsApp opens: a call is logged by itself.
+
+**Browsers and iPhones.** A web page, on any phone or computer, and every iPhone app are not allowed by the phone to
+see its calls, its call history or the Phone app's recordings, so none of this can be asked for there. In a browser:
+the call button opens the phone's dialler, the sheet is open on return, **Refresh** opens a sheet still waiting, and
+**Call log > Log a call** adds any other call. Calls with recordings need the Android app.
+
 ## Validation done for this change (2026-12-19)
 
 - Postgres 16 with a local stand-in for Supabase's auth/storage/vault/cron schemas: every migration through 0588

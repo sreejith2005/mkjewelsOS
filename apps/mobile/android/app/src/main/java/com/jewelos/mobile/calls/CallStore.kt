@@ -45,6 +45,23 @@ object CallStore {
   fun popupEnabled(context: Context): Boolean = prefs(context).getBoolean("popup", false)
   fun enablePopup(context: Context) { prefs(context).edit().putBoolean("popup", true).apply() }
 
+  /**
+   * Whether the phone's own call recorder saves recordings (owner 2026-12-21): "ok" once a recording was found, "missing"
+   * after two answered calls in a row without one, else "unknown". Android has no way to ask the Phone app itself.
+   */
+  fun recorderState(context: Context): String {
+    val prefs = prefs(context)
+    return if (prefs.getInt("recorderMisses", 0) >= 2) "missing" else if (prefs.getBoolean("recorderFound", false)) "ok" else "unknown"
+  }
+  fun recorderConfirmed(context: Context): Boolean = prefs(context).getBoolean("recorderConfirmed", false)
+  fun noteRecording(context: Context, found: Boolean) {
+    val prefs = prefs(context)
+    if (found) prefs.edit().putBoolean("recorderFound", true).putInt("recorderMisses", 0).apply()
+    else prefs.edit().putInt("recorderMisses", prefs.getInt("recorderMisses", 0) + 1).apply()
+  }
+  /** The person was taken to the Phone app's call settings to switch auto recording on. */
+  fun confirmRecorder(context: Context) { prefs(context).edit().putBoolean("recorderConfirmed", true).putInt("recorderMisses", 0).apply() }
+
   /** A call ended in the last half minute: Android may not have written it to its history yet. */
   fun recentlyIdle(context: Context, now: Long): Boolean = now - prefs(context).getLong("lastIdleAt", 0L) < 30_000
 

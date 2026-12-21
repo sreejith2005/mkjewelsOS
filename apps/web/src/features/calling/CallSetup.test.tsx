@@ -7,7 +7,7 @@ const NONCE = "b".repeat(64);
 type Sent = Record<string, unknown> & { kind: string; requestId: string };
 let sent: Sent[] = [];
 
-const allowed = { incoming: true, pending: 0, whatsapp: true, popup: true,
+const allowed = { incoming: true, pending: 0, whatsapp: true, popup: true, recorder: "ok",
   permissions: { call: true, phone_state: true, call_log: true, recordings: true, contacts: true }, access: { notifications: true, overlay: true } };
 const fresh = { incoming: false, pending: 0, whatsapp: false, popup: false,
   permissions: { call: false, phone_state: false, call_log: false, recordings: false, contacts: false }, access: { notifications: false, overlay: false } };
@@ -29,21 +29,46 @@ afterEach(() => {
 });
 
 describe("call logging setup (migration 0594)", () => {
-  it("asks like an app asks for its permissions, and only ever switches logging on", async () => {
-    let status: unknown = fresh;
-    inApp(3, () => status);
+  it("asks for each permission by itself the moment the app opens, takes the person to each Android screen, and only ever switches logging on", async () => {
+    // Every call answers what Android allows after the step just asked.
+    const replies = [
+      fresh,
+      { ...fresh, incoming: true, whatsapp: true, popup: true, permissions: { ...allowed.permissions } },
+      { ...allowed, access: { notifications: true, overlay: false }, recorder: "unknown" },
+      { ...allowed, recorder: "unknown" },
+      { ...allowed, recorder: "unknown", recorder_confirmed: true },
+    ];
+    let step = 0;
+    inApp(3, () => replies[Math.min(step, replies.length - 1)]);
+    const original = (window as unknown as { ReactNativeWebView: { postMessage: (raw: string) => void } }).ReactNativeWebView.postMessage;
+    Object.defineProperty(window, "ReactNativeWebView", { configurable: true, value: { postMessage: (raw: string) => {
+      const kind = (JSON.parse(raw) as Sent).kind;
+      if (kind === "calls.settings" || kind === "calls.access") step += 1;
+      original(raw);
+    } } });
     render(<CallSetupPrompt />);
     expect(await screen.findByTestId("calls-setup")).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    status = { ...fresh, incoming: true, whatsapp: true, popup: true, permissions: { ...allowed.permissions } };
-    fireEvent.click(screen.getByRole("button", { name: "Allow calls and call history" }));
     await waitFor(() => expect(sent.find((message) => message.kind === "calls.settings")).toMatchObject({ incoming: true, whatsapp: true, popup: true }));
+    await waitFor(() => expect(sent.filter((message) => message.kind === "calls.access").map((message) => message.what)).toEqual(["notifications", "overlay", "recorder"]));
     expect(sent.some((message) => message.kind === "calls.settings" && (message.incoming === false || message.whatsapp === false))).toBe(false);
-    await screen.findByRole("button", { name: "Allow whatsapp calls" });
-    status = allowed;
-    fireEvent.click(screen.getByRole("button", { name: "Allow whatsapp calls" }));
-    await waitFor(() => expect(sent.some((message) => message.kind === "calls.access" && message.what === "notifications")).toBe(true));
     await screen.findByRole("button", { name: "Done" });
+  });
+
+  it("offers Android's settings for a permission refused for good", async () => {
+    inApp(3, () => fresh);
+    render(<CallSetupPrompt />);
+    await screen.findByRole("button", { name: "Open Android settings" });
+    fireEvent.click(screen.getByRole("button", { name: "Open Android settings" }));
+    await waitFor(() => expect(sent.some((message) => message.kind === "calls.access" && message.what === "app")).toBe(true));
+  });
+
+  it("skips the recorder on Google's Phone app, which keeps its recordings", async () => {
+    inApp(3, () => ({ ...allowed, recorder: "unknown", google_dialer: true }));
+    render(<CallSetupPrompt />);
+    await waitFor(() => expect(sent.some((message) => message.kind === "calls.status")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId("calls-setup")).toBeNull();
   });
 
   it("shows nothing once the phone logs every call", async () => {

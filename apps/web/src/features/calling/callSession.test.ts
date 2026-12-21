@@ -46,7 +46,7 @@ describe("placing a call", () => {
     expect(mocks.startCall).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledWith("https://wa.me/919820058701", "_blank", "noopener,noreferrer");
     expect(callSessionState().sheet).toBeNull();
-    expect(callSessionState().whatsapp).toMatchObject({ clientCode: "MKC-101", listItemId: "item-1", tracked: false });
+    expect(callSessionState().whatsapp).toMatchObject({ clientCode: "MKC-101", listItemId: "item-1" });
     await answerWhatsAppCheck("called");
     expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "item-1", channel: "whatsapp" });
     expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, clientCode: "MKC-101" });
@@ -66,7 +66,7 @@ describe("placing a call", () => {
     phone = (message) => (message.kind === "calls.whatsapp" ? { placed: "whatsapp", tracking: true } : {});
     await placeCall({ clientCode: "MKC-101", clientName: "Zzq Ravi", channel: "whatsapp" });
     expect(sent[0]).toMatchObject({ kind: "calls.whatsapp", number: "+919820058701", store: "v1" });
-    expect(callSessionState().whatsapp).toMatchObject({ tracked: true });
+    expect(callSessionState().whatsapp).toBeNull();
     expect(mocks.startCall).not.toHaveBeenCalled();
   });
   it("outside the app logs the call: the sheet opens at once", async () => {

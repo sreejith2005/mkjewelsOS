@@ -64,7 +64,6 @@ export function CallTeamView({ options }: { options: CallOptions }) {
                   </tr>
                 </tbody>
               </table>
-              <p className="mt-1 text-xs text-task-text-muted">Assigned: clients given in these dates. Called: those clients called. Pending: still to call now.</p>
             </div>
           )}
         </Panel>

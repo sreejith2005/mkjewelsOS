@@ -9,7 +9,7 @@
 import { useSyncExternalStore } from "react";
 import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
-  callRecordingUploadUrl, finishCallRecording, logWhatsAppMessage, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall, whatsAppNumber,
+  callRecordingUploadUrl, finishCallRecording, loadCallLog, logWhatsAppMessage, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall, whatsAppNumber,
 } from "@jewelos/data/customers/calling";
 import { nativeCallsAvailable, nativeCallsVersion, onNativeCalls, sendNativeCalls, type NativeCallEntry } from "./nativeCalls";
 
@@ -18,9 +18,9 @@ export type CallCountdown = Readonly<{ item: CallListItem; listId: string | null
 export type CallRinging = Readonly<{ number: string; caller: CallerId | null; store: CrmStore | null }>;
 /**
  * WhatsApp was opened on a client (migration 0592): what happened there is asked when the person comes back, since
- * JewelOS cannot see whether they called or only wrote. `tracked`: the Android app logs a WhatsApp call by itself.
+ * JewelOS cannot see whether they called or only wrote. Not asked when the Android app follows WhatsApp's calls itself.
  */
-export type WhatsAppCheck = Readonly<{ clientCode: string; clientName: string | null; listItemId: string | null; fromQueue: boolean; tracked: boolean }>;
+export type WhatsAppCheck = Readonly<{ clientCode: string; clientName: string | null; listItemId: string | null; fromQueue: boolean }>;
 export type CallSessionState = Readonly<{
   sheet: CallSheetTarget | null;
   whatsapp: WhatsAppCheck | null;
@@ -96,7 +96,7 @@ export async function openWhatsAppCall(request: Readonly<{ clientCode: string; c
     } catch { /* WhatsApp missing or an older app: open the link instead */ }
   }
   if (!opened) openOutside(whatsAppLink(dial));
-  set({ countdown: null, whatsapp: { clientCode: request.clientCode, clientName: request.clientName, listItemId: request.listItemId ?? null, fromQueue: !!request.fromQueue, tracked } });
+  set({ countdown: null, whatsapp: tracked ? null : { clientCode: request.clientCode, clientName: request.clientName, listItemId: request.listItemId ?? null, fromQueue: !!request.fromQueue } });
   return "whatsapp";
 }
 
@@ -290,6 +290,22 @@ export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void
   document.addEventListener("visibilitychange", onVisible);
   void syncCalls();
   return () => { stop(); document.removeEventListener("visibilitychange", onVisible); if (timer !== null) window.clearTimeout(timer); timer = null; };
+}
+
+/**
+ * "Refresh" on Calls > Home (owner 2026-12-21): the phone's calls go up now, every list reads again, and the newest
+ * call of the last half hour still waiting for its sheet opens it, in the app, a phone browser or a computer.
+ */
+export async function refreshCalls(me: string): Promise<void> {
+  await syncCalls();
+  set({ round: state.round + 1 });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  try {
+    const call = (await loadCallLog({ outcome: "unsaved", from: today, to: today, staff: me }, 0, 1)).rows[0];
+    if (call?.client && !state.sheet && Date.now() - Date.parse(call.ended_at ?? call.dialed_at) < 30 * 60_000) {
+      set({ sheet: { callId: call.id, store: "v1", clientCode: call.client.code, clientName: call.client.name, fromQueue: false } });
+    }
+  } catch (caught) { set({ syncError: caught instanceof Error ? caught.message : "Calls could not be read. Try again." }); }
 }
 
 /** For tests: forget everything this page remembered. */

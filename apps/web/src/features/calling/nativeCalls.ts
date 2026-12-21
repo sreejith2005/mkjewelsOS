@@ -24,6 +24,8 @@ export type NativeCallsStatus = Readonly<{
   permissions: Readonly<{ call: boolean; phone_state: boolean; call_log: boolean; recordings: boolean; contacts?: boolean }>;
   /** App 2 (migration 0591): WhatsApp calls, and JewelOS opening over the dialler when a call ends. */
   whatsapp?: boolean; popup?: boolean; access?: Readonly<{ notifications: boolean; overlay: boolean }>;
+  /** App 3: whether the Phone app saves recordings ("ok", "missing", "unknown"), and whether it is Google's (keeps them). */
+  recorder?: "ok" | "missing" | "unknown"; recorder_confirmed?: boolean; google_dialer?: boolean;
 }>;
 
 /** What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591). */

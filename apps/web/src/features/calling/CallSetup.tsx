@@ -14,10 +14,13 @@ export const CALLS_APP_VERSION = 3;
 
 export function callSetupSteps(status: NativeCallsStatus) {
   return [
-    { key: "calls", label: "Calls and call history", done: status.incoming && status.permissions.phone_state && status.permissions.call_log },
+    { key: "calls", label: "Call history", done: status.incoming && status.permissions.phone_state && status.permissions.call_log },
     { key: "recordings", label: "Call recordings", done: status.permissions.recordings },
     { key: "whatsapp", label: "WhatsApp calls", done: !!status.whatsapp && !!status.access?.notifications },
-    { key: "popup", label: "Open JewelOS when a call ends", done: !!status.popup && !!status.access?.overlay },
+    { key: "popup", label: "Open after a call", done: !!status.popup && !!status.access?.overlay },
+    // The Phone app's own auto recording: Android cannot read that switch, so the person is taken there once, and again
+    // when answered calls keep coming without a recording. Google's Phone app keeps its recordings: nothing to do.
+    { key: "recorder", label: "Phone app recording", done: !!status.google_dialer || status.recorder === "ok" || (!!status.recorder_confirmed && status.recorder !== "missing") },
   ] as const;
 }
 
@@ -44,22 +47,24 @@ export function CallSetupPrompt() {
   const ready = !!status && !next;
   // Opens by itself while something is missing; stays open (to say Done) until the person closes it.
   useEffect(() => { if (status && !ready && open === null) setOpen(true); }, [status, ready, open]);
-  if (!status || !open) return null;
   const toSettings = !!next && asked.includes(next.key);
+  // Each step is asked for once by itself, the moment the app opens (owner 2026-12-21: like an app's permissions).
+  useEffect(() => { if (open && next && !busy && !toSettings) void go(); }, [open, next?.key, busy, toSettings]);
+  if (!status || !open) return null;
 
-  const go = async () => {
-    if (!next) return;
+  async function go() {
+    if (!next || !status) return;
     setBusy(true); setError(null);
     try {
       if (toSettings) await sendNativeCalls("calls.access", { what: "app" });
       else if (next.key === "calls" || next.key === "recordings" || !status.whatsapp || !status.popup) {
         setStatus(await sendNativeCalls<NativeCallsStatus>("calls.settings", { incoming: true, whatsapp: true, popup: true }));
-      } else await sendNativeCalls("calls.access", { what: next.key === "whatsapp" ? "notifications" : "overlay" });
+      } else await sendNativeCalls("calls.access", { what: next.key === "whatsapp" ? "notifications" : next.key === "popup" ? "overlay" : "recorder" });
     } catch (caught) { setError(errorMessage(caught)); }
     setAsked(asked + next.key);
     await read();
     setBusy(false);
-  };
+  }
 
   return (
     <Drawer onClose={() => setOpen(false)} title="Allow call logging">

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.telecom.TelecomManager
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
@@ -27,7 +28,8 @@ import org.json.JSONObject
  *                  allowed, logging stays on (owner 2026-12-21), and every call comes from Android's call history
  *   calls.status   what Android allows and how many calls wait
  *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2), or the
- *                  app's own settings to allow a permission refused for good (app 3)
+ *                  app's own settings to allow a permission refused for good, or the Phone app's call settings to
+ *                  switch auto call recording on (app 3)
  *   calls.mark     a client's number: open JewelOS when a call with it ends (app 2; remembered since app 3)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  */
@@ -141,8 +143,11 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     if (recording != null) {
       entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
       entry.put("recordingDone", true)
+      CallStore.noteRecording(context, true)
     } else if (now - ended > RECORDING_WAIT_MS) {
       entry.put("recordingDone", true)
+      // Long enough calls only: a few seconds' call may have no file on any phone.
+      if (entry.optInt("durationSeconds") >= 10) CallStore.noteRecording(context, false)
     }
   }
 
@@ -174,6 +179,8 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
       "overlay" -> CallPopup.accessIntent(context)
       "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      // The Phone app's own call settings, where auto call recording is switched on (Samsung, Xiaomi, OnePlus, Vivo...).
+      "recorder" -> { CallStore.confirmRecorder(context); Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
       else -> throw IllegalArgumentException("command_rejected")
     }
     val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
@@ -213,11 +220,17 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     return status()
   }
 
+  private fun defaultDialer(): String? = try { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage } catch (error: Exception) { null }
+
   private fun status(): JSONObject = JSONObject()
     .put("incoming", CallStore.incomingEnabled(context))
     .put("whatsapp", CallStore.whatsappEnabled(context))
     .put("popup", CallStore.popupEnabled(context))
     .put("pending", CallStore.entries(context).length())
+    // App 3 (owner 2026-12-21): whether the Phone app saves recordings, and whether it is Google's, which keeps them.
+    .put("recorder", CallStore.recorderState(context))
+    .put("recorder_confirmed", CallStore.recorderConfirmed(context))
+    .put("google_dialer", defaultDialer()?.startsWith("com.google.android.dialer") == true)
     .put("access", JSONObject()
       .put("notifications", WhatsAppCalls.accessGranted(context))
       .put("overlay", CallPopup.canDraw(context)))

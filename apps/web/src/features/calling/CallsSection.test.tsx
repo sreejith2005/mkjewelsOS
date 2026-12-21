@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { CallsSection } from "./CallsSection";
-import { resetCallSessionForTests } from "./callSession";
+import { callSessionState, resetCallSessionForTests } from "./callSession";
 
 const caller: CallOptions = { can_make: true, can_manage: false, can_review: false, can_upload: false, can_insights: false, can_export: false, can_open_clients: false,
   me: "p1", staff: [], forms: [], offers: [{ id: "o1", name: "Diwali offer" }] };
@@ -104,5 +104,16 @@ describe("the Calls section", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Client name" }), { target: { value: "Zzq Walk" } });
     fireEvent.click(screen.getByRole("button", { name: "Save as client" }));
     await waitFor(() => expect(mocks.makeCallClient).toHaveBeenCalledWith("c2", "Zzq Walk"));
+  });
+
+  it("Refresh hands the phone's calls up, reads again and opens the sheet of the newest call still to fill in", async () => {
+    mocks.loadCallOptions.mockResolvedValue(caller);
+    mocks.loadCallHome.mockResolvedValue(home);
+    mocks.loadCallLog.mockResolvedValue({ total: 1, rows: [{ id: "c9", client: { code: "MKC-101", name: "Zzq Ravi", do_not_call: false },
+      dialed_at: new Date(Date.now() - 120_000).toISOString(), ended_at: new Date(Date.now() - 60_000).toISOString() }] });
+    render(<CallsSection navigate={() => {}} search="" />);
+    fireEvent.click(await screen.findByTestId("calls-refresh"));
+    await waitFor(() => expect(mocks.loadCallLog).toHaveBeenCalledWith(expect.objectContaining({ outcome: "unsaved", staff: "p1" }), 0, 1));
+    await waitFor(() => expect(callSessionState().sheet).toMatchObject({ callId: "c9", clientCode: "MKC-101" }));
   });
 });

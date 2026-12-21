@@ -50,14 +50,12 @@ function WhatsAppCheckBar() {
     <Bar label="WhatsApp">
       <MessageCircle aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{whatsapp.tracked ? `A WhatsApp call with ${name} is logged by itself.` : `Did you call ${name} on WhatsApp?`}</span>
+        <span className="block truncate">Did you call {name} on WhatsApp?</span>
         {error ? <span className="block text-xs text-danger" role="alert">{error}</span> : null}
       </span>
-      {whatsapp.tracked ? null : <Button className="min-h-11 px-3 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("called")} type="button">Called</Button>}
+      <Button className="min-h-11 px-3 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("called")} type="button">Called</Button>
       <Button className="min-h-11 px-2 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("messaged")} type="button" variant="secondary">Messaged</Button>
-      <Button aria-label={whatsapp.tracked ? "Close" : "Neither"} className="min-h-11 px-2 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("neither")} type="button" variant="ghost">
-        {whatsapp.tracked ? <X aria-hidden className="h-4 w-4" /> : "Neither"}
-      </Button>
+      <Button className="min-h-11 px-2 text-xs sm:min-h-9" disabled={busy} onClick={() => void answer("neither")} type="button" variant="ghost">Neither</Button>
     </Bar>
   );
 }
