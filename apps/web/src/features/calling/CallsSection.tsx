@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { BellRing, ClipboardPen, ListChecks, Phone, PhoneCall, PhoneMissed } from "lucide-react";
 import {
   CALL_PERIODS, callsTabOf, callsTabPath, percentOf, talkTimeLabel,
@@ -6,11 +6,9 @@ import {
 } from "@jewelos/core";
 import { loadCallHome, loadCallOptions } from "@jewelos/data/customers/calling";
 import { PageHeader } from "@/components/ds";
-import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorPanel, Panel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { useServerRead } from "@/features/crm/CrmShared";
-import { nativeCallsAvailable, nativeCallsVersion, sendNativeCalls, type NativeCallsStatus } from "./nativeCalls";
 import { syncCalls, useCallSession } from "./callSession";
 // One chunk for the section's everyday screens: smaller in all than a chunk each.
 import { CallAllocationsView, CallFollowUpsView, CallLogView } from "./CallWorkViews";
@@ -20,9 +18,11 @@ const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ d
 // Lists and Insights are for a few people: one chunk for both.
 const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));
 
-const TAB_LABELS: Readonly<Record<CallsTab, string>> = {
-  home: "Home", allocations: "Allocations", log: "Call log", follow_ups: "Follow-ups", team: "Team", lists: "Lists", insights: "Insights",
-};
+/** In this order (owner 2026-12-21: Home, then Call log). */
+const TABS: readonly Readonly<{ value: CallsTab; label: string }>[] = [
+  { value: "home", label: "Home" }, { value: "log", label: "Call log" }, { value: "allocations", label: "Allocations" },
+  { value: "follow_ups", label: "Follow-ups" }, { value: "team", label: "Team" }, { value: "lists", label: "Lists" }, { value: "insights", label: "Insights" },
+];
 
 /**
  * Calls (migration 0591, owner brief 2026-12-21): a section of its own in the main menu, on the CRM V1 client
@@ -44,11 +44,12 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
   const requested = callsTabOf(search);
   const tab = allowed(requested) ? requested : "home";
   const go = (next: CallsTab) => navigate(callsTabPath(next));
-  const tabs = (Object.keys(TAB_LABELS) as CallsTab[]).filter(allowed).map((value) => ({ value, label: TAB_LABELS[value] }));
+  const tabs = TABS.filter((item) => allowed(item.value));
   return (
     <div className="mx-auto w-full max-w-7xl px-3 pb-28 pt-3 sm:px-6 sm:py-6 lg:pb-6">
       <PageHeader eyebrow="Customers" icon={PhoneCall} title="Calls" />
-      <Segmented className="mb-3 w-full sm:mb-4 sm:w-auto" label="Calls pages" onChange={go} options={tabs} value={tab} />
+      {/* Wraps onto a second line on a phone instead of scrolling sideways (owner 2026-12-21). */}
+      <Segmented className="mb-3 w-full flex-wrap sm:mb-4 sm:w-auto" label="Calls pages" onChange={go} options={tabs} value={tab} />
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
         {tab === "home" ? <CallsHome go={go} options={data} />
           : tab === "allocations" ? <CallAllocationsView navigate={navigate} options={data} />
@@ -177,7 +178,6 @@ function CallsHome({ options, go }: { options: CallOptions; go: (tab: CallsTab) 
           ) : null}
         </>
       )}
-      {nativeCallsAvailable() ? <PhoneSetup /> : <p className="text-xs text-task-text-muted">Only the JewelOS Android app sees every call on the phone. Here, the call button opens your phone&apos;s dialler with the number and the call sheet waits; add other calls with Call log &gt; Log a call.</p>}
     </div>
   );
 }
@@ -191,62 +191,5 @@ function OpenAction({ icon: Icon, label, value, onClick }: { icon: typeof Phone;
         <span className="block truncate text-xs text-task-text-muted">{label}</span>
       </span>
     </button>
-  );
-}
-
-/** In the Android app: calls from clients, WhatsApp calls and the popup when a call ends, and what Android allows. */
-function PhoneSetup() {
-  const [status, setStatus] = useState<NativeCallsStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const version = nativeCallsVersion();
-  useEffect(() => {
-    const read = () => void sendNativeCalls<NativeCallsStatus>("calls.status").then(setStatus).catch(() => setStatus(null));
-    read();
-    // Coming back from Android settings.
-    const onVisible = () => { if (document.visibilityState === "visible") read(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
-  const change = async (body: Readonly<Record<string, boolean>>) => {
-    setError(null);
-    try { setStatus(await sendNativeCalls<NativeCallsStatus>("calls.settings", body)); }
-    catch (caught) { setError(errorMessage(caught)); }
-  };
-  const allow = async (what: "notifications" | "overlay") => {
-    setError(null);
-    try { setStatus(await sendNativeCalls<NativeCallsStatus>("calls.access", { what })); }
-    catch (caught) { setError(errorMessage(caught)); }
-  };
-  if (!status) return null;
-  const missing = [!status.permissions.call_log ? "call log" : null, !status.permissions.recordings ? "audio files (recordings)" : null].filter(Boolean);
-  return (
-    <Panel title="Phone setup">
-      <div className="space-y-1 text-sm" data-testid="calls-phone-setup">
-        <label className="flex min-h-11 items-center gap-2 text-task-text">
-          <input checked={status.incoming} className="h-4 w-4" onChange={(event) => void change({ incoming: event.target.checked })} type="checkbox" />Log all calls
-        </label>
-        {version >= 2 ? (
-          <>
-            <label className="flex min-h-11 items-center gap-2 text-task-text">
-              <input checked={!!status.whatsapp} className="h-4 w-4" onChange={(event) => void change({ whatsapp: event.target.checked })} type="checkbox" />Log WhatsApp calls
-            </label>
-            {status.whatsapp && status.access && !status.access.notifications ? (
-              <p className="flex flex-wrap items-center gap-2 text-xs text-warning">Allow notification access for JewelOS so it can see WhatsApp calls.
-                <button className="font-semibold underline" onClick={() => void allow("notifications")} type="button">Allow</button></p>
-            ) : null}
-            <label className="flex min-h-11 items-center gap-2 text-task-text">
-              <input checked={!!status.popup} className="h-4 w-4" onChange={(event) => void change({ popup: event.target.checked })} type="checkbox" />Open JewelOS when a call ends
-            </label>
-            {status.popup && status.access && !status.access.overlay ? (
-              <p className="flex flex-wrap items-center gap-2 text-xs text-warning">Allow &quot;Display over other apps&quot; so the call sheet opens over the dialler.
-                <button className="font-semibold underline" onClick={() => void allow("overlay")} type="button">Allow</button></p>
-            ) : null}
-          </>
-        ) : <p className="text-xs text-task-text-muted">Update the JewelOS app to log WhatsApp calls and to open the call sheet the moment a call ends.</p>}
-        {missing.length ? <p className="text-xs text-warning">Android has not allowed JewelOS the {missing.join(" and ")}. Calls are saved without {missing.length > 1 ? "them" : "it"} until you allow {missing.length > 1 ? "them" : "it"} in Android settings &gt; Apps &gt; JewelOS &gt; Permissions.</p> : null}
-        {status.pending ? <p className="text-xs text-task-text-muted">{status.pending} call{status.pending === 1 ? "" : "s"} waiting on the phone to be saved.</p> : null}
-        {error ? <p className="text-xs text-danger" role="alert">{error}</p> : null}
-      </div>
-    </Panel>
   );
 }

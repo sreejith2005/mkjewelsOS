@@ -261,7 +261,7 @@ export function CallLogView({ navigate, options, search }: { navigate: (to: stri
   const data = read.data;
   return (
     <div className="space-y-3" data-testid="calls-log">
-      <Segmented className="w-full sm:w-auto" label="Calls shown" onChange={setKind} options={LOG_KINDS} value={kind} />
+      <Segmented className="w-full flex-wrap sm:w-auto" label="Calls shown" onChange={setKind} options={LOG_KINDS} value={kind} />
       <div className="flex flex-wrap gap-2">
         <select aria-label="Period" className="field min-h-9 w-auto py-1" onChange={(event) => setDays(event.target.value as typeof days)} value={days}>
           {LOG_DAYS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

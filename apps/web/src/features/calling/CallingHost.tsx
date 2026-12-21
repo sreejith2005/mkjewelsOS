@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
+import { CallSetupPrompt } from "./CallSetup";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, openCallSheet, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 
 /**
@@ -20,7 +21,7 @@ export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : null}
+      {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
     </>
   );
 }

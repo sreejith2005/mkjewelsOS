@@ -7,9 +7,9 @@ import android.telephony.TelephonyManager
 import org.json.JSONObject
 
 /**
- * Follows the phone's call state (declared in the manifest, so it runs even when the app is closed). It only moves
- * JewelOS's own call record along (CallStore); reading the call log and finding the recording happen later, when the
- * page asks for the ended calls, by which time Android has written both.
+ * Follows the phone's call state (declared in the manifest, so it runs even when the app is closed). It moves
+ * JewelOS's own call record along (CallStore), names a ringing client and tells the page when a call ended. The calls
+ * themselves come from Android's call history when the page asks (app 3), by which time Android has written them.
  */
 class CallStateReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
@@ -24,8 +24,9 @@ class CallStateReceiver : BroadcastReceiver() {
         }
       TelephonyManager.EXTRA_STATE_OFFHOOK -> CallStore.onOffhook(context, now)
       TelephonyManager.EXTRA_STATE_IDLE -> {
+        // Any call that ended: the page reads the phone's history again (app 3: every call is logged).
         val ended = CallStore.onIdle(context, now)
-        if (ended.added) CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+        CallsModule.emit(JSONObject().put("kind", "calls.changed"))
         if (ended.popup) CallPopup.show(context)
       }
     }

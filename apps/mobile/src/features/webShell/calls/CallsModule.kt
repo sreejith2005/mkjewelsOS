@@ -22,11 +22,12 @@ import org.json.JSONObject
  *   calls.pending  the calls that ended, with the call log's answer and the recording found
  *   calls.upload   send one call's recording to a one-time storage address
  *   calls.ack      forget calls the server has taken
- *   calls.settings follow calls outside JewelOS too (caller ID, clients' calls, and since 0592 calls dialled from the
- *                  phone's own dialler); since app 2 (migration 0591)
- *                  also WhatsApp calls and the popup when a call ends
+ *   calls.settings switch on logging every call on the phone (caller ID too); since app 2 (migration 0591) also
+ *                  WhatsApp calls and the popup when a call ends. Since app 3 (migration 0594) only switches on: once
+ *                  allowed, logging stays on (owner 2026-12-21), and every call comes from Android's call history
  *   calls.status   what Android allows and how many calls wait
- *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2)
+ *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2), or the
+ *                  app's own settings to allow a permission refused for good (app 3)
  *   calls.mark     the ringing number is a client's: open JewelOS when the call ends (app 2)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  */
@@ -50,9 +51,9 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
         "calls.upload" -> upload(command)
         "calls.ack" -> ack(command)
         "calls.settings" -> {
-          if (command.has("incoming")) CallStore.setIncomingEnabled(context, command.getBoolean("incoming"))
-          if (command.has("whatsapp")) CallStore.setWhatsappEnabled(context, command.getBoolean("whatsapp"))
-          if (command.has("popup")) CallStore.setPopupEnabled(context, command.getBoolean("popup"))
+          if (command.optBoolean("incoming")) CallStore.enableIncoming(context, System.currentTimeMillis())
+          if (command.optBoolean("whatsapp")) CallStore.enableWhatsapp(context)
+          if (command.optBoolean("popup")) CallStore.enablePopup(context)
           status()
         }
         "calls.status" -> status()
@@ -86,9 +87,11 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
   /** Ended calls, completed from the call log and the recorder's folder. A call Android has not finished writing waits. */
   private fun pending(): JSONObject {
     val now = System.currentTimeMillis()
+    // Every call in Android's history since the last time (app 3); a call that just ended may not be written yet.
+    val more = CallStore.importHistory(context, now)
     val all = CallStore.entries(context)
     val ready = JSONArray()
-    var waiting = 0
+    var waiting = if (more || (CallStore.incomingEnabled(context) && CallStore.recentlyIdle(context, now))) 1 else 0
     for (i in 0 until all.length()) {
       val entry = all.getJSONObject(i)
       if (!entry.optBoolean("finalized")) {
@@ -104,16 +107,24 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 
   private fun finalize(entry: JSONObject, now: Long): Boolean {
     val inbound = entry.optString("direction") == "inbound"
-    var number = entry.optString("number")
+    val number = entry.optString("number")
     val started = entry.optLong("startedAt")
     val ended = entry.optLong("endedAt")
     val age = now - ended
     val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
-    // A call dialled from the phone's own dialler, or one that rang without its number, learns the number from the
-    // call log (migration 0592).
-    val row = if (number.isEmpty()) {
-      CallDevice.findNewest(context, started - 60_000, ended + 60_000, inbound)?.let { found -> number = found.first; entry.put("number", number); found.second }
-    } else CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
+    // A call from the history already has its answer; only its recording is looked for.
+    if (entry.optBoolean("fromHistory")) {
+      if (entry.optBoolean("answered")) {
+        val recording = CallDevice.findRecording(context, number, started, ended)
+        if (recording == null && age < 45_000 && CallDevice.granted(context, CallDevice.audioPermission())) return false
+        if (recording != null) {
+          entry.put("recording", JSONObject().put("uri", recording.uri.toString()).put("name", recording.name).put("mime", recording.mime).put("bytes", recording.bytes))
+        }
+      }
+      entry.put("finalized", true)
+      return true
+    }
+    val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
     if (row == null && age < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
     val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
     entry.put("callStartedAt", row?.startedAt ?: started)
@@ -157,6 +168,8 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     val intent = when (what) {
       "notifications" -> WhatsAppCalls.accessIntent()
       "overlay" -> CallPopup.accessIntent(context)
+      "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       else -> throw IllegalArgumentException("command_rejected")
     }
     val activity = context.currentActivity ?: throw IllegalStateException("activity_required")

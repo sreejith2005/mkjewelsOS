@@ -52,9 +52,9 @@ select is((select direction || '|' || status || '|' || duration_seconds || '|' |
           'outbound|ended|48|true', '... as an outgoing call with its talk time');
 select is((pg_temp.row_of('rep', 'd-1') ->> 'needs_outcome')::boolean, true, '... that asks for its sheet');
 select is((select count(*)::int from customer.calls_all c join customer.interactions_all i on i.id = c.interaction_id where c.device_entry_id = 'd-1'), 1, '... on the client''s Timeline');
-select is(pg_temp.row_of('rep', 'd-2') ->> 'action', 'done', 'a call with a number that is not a client is kept too');
+select is(pg_temp.row_of('rep', 'd-2') ->> 'action', 'upload', 'a call with a number that is not a client is kept too (with its recording since 0594)');
 select is((select coalesce(client_id::text, 'none') || '|' || coalesce(interaction_id::text, 'none') || '|' || recording_status from customer.calls_all where device_entry_id = 'd-2'),
-          'none|none|none', '... with no client, no Timeline and no recording uploaded');
+          'none|none|pending', '... with no client and no Timeline');
 select is((pg_temp.row_of('rep', 'd-2') ->> 'needs_outcome')::boolean, false, '... and asks for no sheet');
 select is((select direction || '|' || answered || '|' || rejected from customer.calls_all where device_entry_id = 'i-3'), 'inbound|false|true', 'a rejected call is missed and rejected');
 select is(pg_temp.row_of('rep', 'i-4') ->> 'reason', 'no_number', 'a call the phone gave no number for is not kept');
@@ -66,9 +66,8 @@ select is((public.crm_v1_call_log('{}', 0, 50) ->> 'total')::int, 3, 'the caller
 select is(jsonb_array_length(public.crm_v1_call_allocations('{}') -> 'unsaved'), 1, 'To fill in has the client''s call only');
 
 select pg_temp.sign_in('boss');
-select is((public.crm_v1_call_log(jsonb_build_object('staff', pg_temp.fid('profile_caller')), 0, 50) ->> 'total')::int, 1, 'someone who reviews calls sees only the client''s call');
-select throws_ok(format($$ select public.crm_v1_call_get(%L) $$, (select id from customer.calls_all where device_entry_id = 'd-2')), 'P0002', NULL,
-                 '... and cannot open another person''s other calls');
+select is((public.crm_v1_call_log(jsonb_build_object('staff', pg_temp.fid('profile_caller')), 0, 50) ->> 'total')::int, 3, 'someone who reviews calls sees every call of the person (0594)');
+select is(public.crm_v1_call_get((select id from customer.calls_all where device_entry_id = 'd-2')) ->> 'client', null, '... and opens a call with a number that is not a client');
 
 select pg_temp.sign_in('caller');
 insert into r select 'made', public.crm_v1_call_make_client((select id from customer.calls_all where device_entry_id = 'd-2'), 'Zzq Walk New');

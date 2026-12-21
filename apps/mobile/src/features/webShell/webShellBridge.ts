@@ -105,12 +105,16 @@ export type CallsCommand =
   | Readonly<{ kind: "calls.ack"; requestId: string; entryIds: readonly string[] }>
   | Readonly<{ kind: "calls.settings"; requestId: string; incoming?: boolean; whatsapp?: boolean; popup?: boolean }>
   // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
-  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" }>
+  // App 3 (migration 0594): "app" opens the app's own Android settings, for a permission refused for good.
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
   | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>;
 
-/** What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591). */
-export const CALLS_BRIDGE_VERSION = 2;
+/**
+ * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
+ * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594).
+ */
+export const CALLS_BRIDGE_VERSION = 3;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -395,7 +399,7 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
       return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
     }
     case "calls.access":
-      return message.what === "notifications" || message.what === "overlay" ? { kind: "calls.access", requestId, what: message.what } : null;
+      return message.what === "notifications" || message.what === "overlay" || message.what === "app" ? { kind: "calls.access", requestId, what: message.what } : null;
     case "calls.mark":
       return typeof message.number === "string" && /^\+?[0-9 ()-]{6,25}$/.test(message.number) ? { kind: "calls.mark", requestId, number: message.number } : null;
     case "calls.whatsapp": {

@@ -79,12 +79,6 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
   return "logged";
 }
 
-/** A new id for the phone to follow a WhatsApp call by (it is not a JewelOS call). */
-function followId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return `wa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 /**
  * WhatsApp on a client's number (migration 0592). Nothing is logged yet: a chat opened only to write a message
  * showed as "Called on WhatsApp". The Android app 2 with "Log WhatsApp calls" on logs a WhatsApp call by itself;
@@ -96,7 +90,7 @@ export async function openWhatsAppCall(request: Readonly<{ clientCode: string; c
   let tracked = false;
   if (nativeCallsVersion() >= 2) {
     try {
-      const reply = await sendNativeCalls<{ tracking?: boolean }>("calls.whatsapp", { callId: followId(), number: dial, store: crmStoreOfClient(request.clientCode) });
+      const reply = await sendNativeCalls<{ tracking?: boolean }>("calls.whatsapp", { callId: crypto.randomUUID(), number: dial, store: crmStoreOfClient(request.clientCode) });
       opened = true;
       tracked = reply.tracking === true;
     } catch { /* WhatsApp missing or an older app: open the link instead */ }
