@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Home } from "lucide-react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,27 @@ vi.mock("@/lib/useMediaQuery", () => ({ useIsMobile: () => true }));
 afterEach(cleanup);
 
 describe("NavigationDrawer", () => {
+  it("saves a custom order and restores the default with an empty order", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn().mockResolvedValue(undefined);
+    const props = { branchName: "Bandra", currentPage: "home", logoUrl: "/wordmark.svg",
+      items, onClose: vi.fn(), onLogout: vi.fn(), onOpenSearch: vi.fn(), onNavigate: vi.fn(),
+      profileName: "Asha Shah", roleLabel: "Staff", sidebarOrder: { order: [], save } } as const;
+    const view = render(<NavigationDrawer {...props} />);
+    await user.click(screen.getByRole("button", { name: "Customize sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Move Tasks up" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).toHaveBeenCalledWith(["checklist_tasks", "home"]);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Customize sidebar" })).toBeNull());
+
+    view.rerender(<NavigationDrawer {...props} docked compact sidebarOrder={{ order: ["checklist_tasks", "home"], save }} />);
+    expect(within(screen.getByRole("navigation", { name: "Application navigation" })).getAllByRole("button")[0]?.textContent).toContain("Tasks");
+    await user.click(screen.getByRole("button", { name: "Customize sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Reset to default" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(save).toHaveBeenLastCalledWith([]);
+  });
+
   it("shows Forms Library to an authorized staff member in the mobile web drawer", () => {
     const access = builtinAccessContext({ id: "staff-1", user_role: "staff" });
     const accessible = new Set(getAccessibleMenu(access, DEFAULT_SECTION_CONTROLS).map((item) => item.id));

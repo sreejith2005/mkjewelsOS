@@ -9835,6 +9835,7 @@ export type Database = {
           id: string
           preferences: Json
           record_version: number
+          sidebar_order: string[]
           task_director_picker_enabled: boolean
           task_pinned_assignee_id: string | null
           tenant_id: string
@@ -9847,6 +9848,7 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          sidebar_order?: string[]
           task_director_picker_enabled?: boolean
           task_pinned_assignee_id?: string | null
           tenant_id: string
@@ -9859,6 +9861,7 @@ export type Database = {
           id?: string
           preferences?: Json
           record_version?: number
+          sidebar_order?: string[]
           task_director_picker_enabled?: boolean
           task_pinned_assignee_id?: string | null
           tenant_id?: string
@@ -13956,6 +13959,7 @@ export type Database = {
         }
         Returns: Json
       }
+      save_sidebar_order: { Args: { p_order: string[] }; Returns: string[] }
       save_user_preferences_with_audit: {
         Args: { p_preferences: Json }
         Returns: {
@@ -13963,6 +13967,7 @@ export type Database = {
           id: string
           preferences: Json
           record_version: number
+          sidebar_order: string[]
           task_director_picker_enabled: boolean
           tenant_id: string
           updated_at: string

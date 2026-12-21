@@ -52,3 +52,18 @@ export function matchesNavigationQuery(query: string, label: string, description
   const text = `${label} ${description ?? ""}`.toLowerCase();
   return terms.every((term) => text.includes(term));
 }
+
+type SidebarItem = Readonly<{ id: PageId; navKey?: string }>;
+
+export function sidebarItemKey(item: SidebarItem): string {
+  return item.navKey ?? item.id;
+}
+
+/** Apply personal ordering to the existing accessible menu, keeping new entries visible. */
+export function orderSidebarItems<T extends SidebarItem>(items: readonly T[], order: readonly string[]): readonly T[] {
+  const rank = (item: T) => {
+    const index = order.indexOf(sidebarItemKey(item));
+    return index < 0 ? order.length : index;
+  };
+  return [...items].sort((first, second) => rank(first) - rank(second));
+}

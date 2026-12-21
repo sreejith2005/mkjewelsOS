@@ -9,6 +9,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserProfile } from "@/types";
 import { ApplicationShell, type ShellNavItem } from "./ApplicationShell";
 
+vi.mock("@jewelos/data/settings/sidebarOrder", () => ({
+  loadSidebarOrder: vi.fn().mockResolvedValue([]),
+  saveSidebarOrder: vi.fn(),
+}));
+
 vi.mock("@/features/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 
 const profile: UserProfile = {

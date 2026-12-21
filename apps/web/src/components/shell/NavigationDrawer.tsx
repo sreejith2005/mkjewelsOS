@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronDown, ChevronLeft, Gem, LogOut, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Gem, LogOut, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import { groupNavigation, type PageId } from "@jewelos/core";
+import { groupNavigation, orderSidebarItems, sidebarItemKey, type PageId } from "@jewelos/core";
 import { initials } from "@/lib/format";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { navItemSelected, type ShellNavChild, type ShellNavItem } from "./ApplicationShell";
 import { NavCountBadge } from "./NavCountBadge";
+import { SidebarOrderEditor } from "./SidebarOrderEditor";
+import type { SidebarOrder } from "./useSidebarOrder";
 
 export function NavigationDrawer({
   badges,
@@ -23,6 +25,7 @@ export function NavigationDrawer({
   roleLabel,
   docked = false,
   compact = false,
+  sidebarOrder,
 }: {
   /** Counts shown next to items, by item id. */
   badges?: Readonly<Record<string, number>> | undefined;
@@ -44,12 +47,23 @@ export function NavigationDrawer({
   docked?: boolean;
   /** With `docked`: icons only, a narrow dock (Settings > Appearance > Sidebar: Dock). */
   compact?: boolean;
+  sidebarOrder?: SidebarOrder;
 }) {
   const phone = useIsMobile();
   const mobile = phone && !docked;
   const drawerRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const [editingOrder, setEditingOrder] = useState(false);
+  const editorOpen = useRef(false);
+  const showEditor = (open: boolean) => {
+    editorOpen.current = open;
+    setEditingOrder(open);
+  };
+  const groups = mobile ? [] : groupNavigation(items);
+  const defaultItems = mobile ? items.filter(({ id }) => id !== "notifications") : groups.flatMap((group) => group.items);
+  const customOrder = sidebarOrder?.order;
+  const orderedItems = orderSidebarItems(defaultItems, customOrder ?? []);
 
   useEffect(() => {
     if (docked) return;
@@ -58,7 +72,7 @@ export function NavigationDrawer({
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => drawerRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || editorOpen.current) return;
       event.preventDefault();
       onClose();
     };
@@ -197,6 +211,7 @@ export function NavigationDrawer({
       {docked ? null : <div aria-hidden className="absolute inset-0 bg-obsidian/70 backdrop-blur-sm duration-200 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />}
       <Panel
         aria-labelledby={titleId}
+        aria-hidden={editingOrder || undefined}
         aria-modal={docked ? undefined : true}
         data-focus-sidebar={docked ? "" : undefined}
         data-compact={docked && compact ? "" : undefined}
@@ -256,10 +271,21 @@ export function NavigationDrawer({
             </div>
           </>
         )}
+        {sidebarOrder ? (
+          <div className={cn("shrink-0", compact ? "flex justify-center pb-2" : "px-3 py-2")}>
+            <Button aria-haspopup="dialog" className={compact ? "size-10 p-0" : "w-full justify-start rounded-xl"}
+              onClick={() => showEditor(true)} title={compact ? "Customize sidebar" : undefined} type="button" variant="ghost">
+              <SlidersHorizontal aria-hidden className="size-4" />
+              {compact ? null : "Customize sidebar"}
+            </Button>
+          </div>
+        ) : null}
         <nav aria-label="Application navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", mobile ? "p-3" : "no-scrollbar px-3 pb-3")}>
-          {mobile ? (
-            <div className="flex flex-col gap-1">{items.filter(({ id }) => id !== "notifications").map((item) => <div key={item.navKey ?? item.id}>{renderItem(item)}</div>)}</div>
-          ) : groupNavigation(items).map((group) => (
+          {mobile || customOrder?.length ? (
+            <ul className={mobile ? "space-y-1" : "space-y-0.5"}>
+              {orderedItems.map((item) => <li key={sidebarItemKey(item)}>{renderItem(item)}</li>)}
+            </ul>
+          ) : groups.map((group) => (
             <div aria-label={group.label} className="pt-2" key={group.id} role="group">
               <p aria-hidden className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-soft-grey">{group.label}</p>
               <ul className="space-y-0.5">
@@ -284,6 +310,7 @@ export function NavigationDrawer({
           </div>
         )}
       </Panel>
+      {editingOrder && sidebarOrder ? <SidebarOrderEditor drawerModal={!docked} items={defaultItems} preference={sidebarOrder} onClose={() => showEditor(false)} /> : null}
     </div>
   );
 }

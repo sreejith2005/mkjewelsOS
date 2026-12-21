@@ -46,6 +46,7 @@ export function Modal({
   stickyHeader = true,
   mobileFullscreen = false,
   fitted = false,
+  overNavigationDrawer = false,
 }: {
   title: string;
   children: ReactNode;
@@ -57,6 +58,7 @@ export function Modal({
   mobileFullscreen?: boolean;
   /** The dialog itself never scrolls: its content shares the height (a flex column) and scrolls its own part. */
   fitted?: boolean;
+  overNavigationDrawer?: boolean;
 }) {
   const titleId = useId();
   const depth = useContext(ModalDepth) + 1;
@@ -99,7 +101,7 @@ export function Modal({
   useEffect(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!overNavigationDrawer) document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => {
       const preferred = dialogRef.current?.querySelector<HTMLElement>("[autofocus],[data-autofocus]");
       (preferred ?? dialogRef.current)?.focus();
@@ -118,10 +120,10 @@ export function Modal({
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
       if (entry) openModals.splice(openModals.indexOf(entry), 1);
-      document.body.style.overflow = previousOverflow;
+      if (!overNavigationDrawer) document.body.style.overflow = previousOverflow;
       restoreFocusRef.current?.focus();
     };
-  }, []);
+  }, [overNavigationDrawer]);
 
   const trapFocus = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "Tab" || !dialogRef.current) return;
@@ -144,7 +146,7 @@ export function Modal({
   const markup = (
     <div
       ref={backdropRef}
-      className={cn("fixed inset-0 z-50 flex items-end justify-center bg-obsidian/70 p-0 backdrop-blur-sm duration-200 animate-in fade-in sm:items-center sm:p-4", mobileFullscreen && "transition-none")}
+      className={cn("fixed inset-0 z-50 flex items-end justify-center bg-obsidian/70 p-0 backdrop-blur-sm duration-200 animate-in fade-in sm:items-center sm:p-4", mobileFullscreen && "transition-none", overNavigationDrawer && "z-[90]")}
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section

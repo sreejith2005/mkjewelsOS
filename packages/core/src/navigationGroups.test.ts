@@ -1,3 +1,4 @@
+import { orderSidebarItems } from "./navigationGroups";
 import { describe, expect, it } from "vitest";
 import { ALL_MENU_ITEMS, IMPLEMENTED_PAGE_IDS } from "./roleMenu";
 import { NAVIGATION_GROUPS, groupNavigation, matchesNavigationQuery, navigationGroupLabel } from "./navigationGroups";
@@ -46,4 +47,11 @@ describe("matchesNavigationQuery", () => {
     expect(matchesNavigationQuery("  ", "Home")).toBe(true);
     expect(matchesNavigationQuery("reports leave", "Reports", "Business reports")).toBe(false);
   });
+});
+
+it("orders only accessible sidebar sections and appends newly available ones", () => {
+  const items = [{ id: "home" }, { id: "crm" }, { id: "crm", navKey: "crm_v2" }, { id: "calls" }] as const;
+  expect(orderSidebarItems(items, ["crm_v2", "settings", "home", "crm_v2"])).toEqual([
+    items[2], items[0], items[1], items[3],
+  ]);
 });
