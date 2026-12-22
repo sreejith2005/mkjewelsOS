@@ -9,9 +9,9 @@ colours (owner decision 2026-12-22). Update this page when those change.
 
 ## The approved premium design (owner, 2026-12-22)
 
-`design/premium/README.md` is the look being built for Classic. Where this page differs from it (typeface, icons, tints,
-muted text, card borders, uppercase labels, top bar, drawer, phone bar), that page wins, and this page is corrected as
-each part is built.
+`design/premium/README.md` is the look of Classic, built in every section on `feat/premium-ui`. Where this page differs
+from it, that page wins. Classic and Focus share the pages; the frame, the page tabs and some layouts differ
+(`useClassicFrame()`).
 
 ## How free a design is (owner decision 2026-12-22)
 
@@ -63,6 +63,12 @@ dark text colour.
 | `danger` / `task-overdue` | `#EF4444` | `#EF837D` / `#EF807A` | Overdue, errors, negative change |
 | `shadow` | `#0F172A` | `#000000` | Elevation ink (used at low opacity) |
 
+Premium names, each with a value for both themes: `bg-tint-gold|green|rose|amber|slate` always with its own ink
+(`text-tint-green-ink`, …) for icon tiles, chips and soft figures; `bg-hero` with `text-hero-text`, `text-hero-muted`,
+`text-hero-gold`, `bg-hero-green` + `text-hero-on-green` for the dark cards (`.hero-card`, `.hero-card-green`,
+`.client-glow`) and for the chosen pill (`bg-hero text-hero-text`, in dark `bg-gold text-on-gold`). Rose is trouble,
+amber is attention, green is done or present, gold is the brand and neutral work, slate is no state.
+
 Brand utilities: `bg-gold-sheen` (metallic gold sweep for primary buttons and the active nav
 item), `gold-rule` (fading gold hairline), `shadow-gold`, `shadow-card`, `shadow-lift`,
 `.surface-dark` (the gold-on-black Home hero band in either theme).
@@ -72,9 +78,16 @@ Note: `packages/ui-tokens` still exports a legacy `colors` object (it includes a
 
 ## Type
 
-- Sans: Inter (`font-sans`), with tabular figures for numbers (`tabular-nums`).
-- Display: Cormorant Garamond (`font-display`) for greetings and brand moments only.
-- Section labels: 10–11 px, semibold, uppercase, `tracking-[0.18em]`, `text-soft-grey`.
+- One typeface: Figtree (`font-sans`), with tabular figures for numbers (`tabular-nums`). Page and card titles are bold,
+  figures extra bold or bold.
+- Labels are sentence case, 13 px, `text-task-text-muted`. No uppercase labels, except Users, whose capitals are the
+  owner's decision of 2026-12-09.
+
+## Icons
+
+Phosphor, from `@/components/icons` only: `weight="fill"` for the chosen tab, `duotone` for tiles, regular elsewhere.
+The files are generated from the Phosphor SVGs by `scripts/generate-icons.py`, so only the icons used are in the bundle;
+to add one, add its name there and run the script. Do not import `lucide-react`.
 
 ## Shape, depth, motion
 
@@ -94,9 +107,10 @@ does not fit the page, extend it or build a replacement and say why in the PR.
 
 | Piece | Use |
 |---|---|
+| `kit.tsx` | `Avatar`, `IconTile`, `Chip`, `Pills`, `Card`, `Segmented`, `CountTile`, `StatCard`, rings and charts of the premium design. Start here for Classic |
 | `.page-title` | Every section's `<h1>`: 24 px, 30 px from `sm` |
 | `PageHeader` | Title, one line of context, actions on the right; optional eyebrow, icon and a slot for tabs or filters (`PageHeading` in analytics renders it) |
-| `.ds-card` | The standard card: 22 px radius, `task-border` hairline, `task-bg`, `shadow-card` |
+| `.ds-card` | The standard card: 22 px radius, `task-bg` and a soft shadow, with a hairline only in the dark theme |
 | `SectionCard` | A card with a heading row and an optional action |
 | `KpiCard` | Icon, optional change chip, large value (rolls up once with `CountUp`), label, one line of context, optional `Sparkline`; one card per row may be `featured` (gold). Pass `delta` and `trend` only from real comparison data |
 | `ProgressRing` | A percentage ring, sized by the caller's classes |
@@ -120,6 +134,19 @@ person prefers reduced motion.
 ## Application shell
 
 `apps/web/src/components/shell/`
+
+**Classic** (`ClassicChrome.tsx`, `AllApps.tsx`, `sectionChrome.tsx`):
+
+- Computer: a black rail with the sections and **All apps** at its foot; a white top bar with the section's icon and name,
+  its pages as pills (a second row below 1280 px), search, Kiara, **New task**, notifications and the account.
+- Phone: a top bar with the All apps button, the title, Kiara and notifications, and a bottom bar. The bottom bar shows
+  Home, Tasks, Calls, Alerts and All apps, or, inside a section with pages, that section's first four pages and **More**.
+- A page hands its tabs to the frame with `useSectionTabs(tabs)` (`short` for a shorter phone name, `phoneOrder` for its
+  place). It returns false in Focus, where the page draws its own tabs. `PageTitle` is hidden for sight, not for screen
+  readers, when the frame already shows the same words.
+- The voice button floats only on Home and Tasks; elsewhere **New task** is in All apps.
+
+**Focus:**
 
 - **Application navigation:** **Open navigation** opens the original sidebar with icons as an overlay on
   desktop, and the icon-and-description drawer on phones. It starts closed and closes when a section is selected or the
