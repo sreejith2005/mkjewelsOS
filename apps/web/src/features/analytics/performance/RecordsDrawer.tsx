@@ -69,7 +69,7 @@ export function RecordsDrawer({ selection, onClose }: { selection: RecordsSelect
       >
         <header className="flex items-start justify-between gap-3 border-b border-task-border p-4">
           <div className="min-w-0">
-            <p className="text-xs font-semiboldst text-task-text-muted">{PERFORMANCE_SELECTOR_LABELS[selection.selector]}</p>
+            <p className="text-xs font-semibold text-task-text-muted">{PERFORMANCE_SELECTOR_LABELS[selection.selector]}</p>
             <h2 className="mt-0.5 break-words font-extrabold tracking-[-0.02em]">{selection.title}</h2>
             <p className="text-xs text-task-text-muted" aria-live="polite">
               {data ? `${data.total.toLocaleString("en-IN")} assignment${data.total === 1 ? "" : "s"}` : "Loading…"} · {selection.filter.from} to {selection.filter.to}

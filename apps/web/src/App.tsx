@@ -40,7 +40,7 @@ import {
   hasPermission,
   isImplementedPage,
   resolvePageAccess,
-  type PageId,
+  type PageId, type PermissionKey,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
@@ -55,6 +55,7 @@ import { pageTone } from "@/components/shell/ClassicChrome";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
 import { customerFormServices } from "@/features/customers/formLookup";
+import type { ReportSources } from "@/features/reports/reportTabs";
 import { FormCrmServicesContext } from "@/features/forms/crmServicesContext";
 import { lazyPage, prefetchPagesWhenIdle, shouldSkipPrefetch } from "@/lib/lazyPage";
 import { useKiaraEscalationBadge } from "@/features/assistant/useKiaraEscalationBadge";
@@ -391,6 +392,15 @@ function AppShell() {
     .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
   // Query Studio is a page of Reports (owner 2026-12-19), shown with query_studio.run; the server checks it on every run.
   const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run");
+  // Which figures Reports may show: the same section and permission checks as those sections; every read is checked again.
+  const reportSources = useMemo<ReportSources>(() => {
+    const open = (id: PageId) => effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, id) === "allowed";
+    const may = (key: PermissionKey) => effectiveAccess !== null && hasPermission(effectiveAccess, key);
+    return {
+      tasks: !open("dashboard") ? null : may("dashboard.view_team_performance") ? "team" : "me", attendance: open("attendance") && may("attendance.view_team"),
+      calls: !open("calls") ? null : may("crm.review_calls") ? "team" : "me", crmV1: open("crm"), crmV2: open("crm") && crmV2InMenu, queryStudio: canQueryStudio,
+    };
+  }, [canQueryStudio, crmV2InMenu, effectiveAccess, sectionControls]);
   const reportsPages = useMemo(() => canQueryStudio ? [
     { key: "reports", label: "Reports", path: "/reports", Icon: FileSpreadsheet, selected: path === "/reports" },
     { key: "query_studio", label: "Query Studio", path: QUERY_STUDIO_PATH, Icon: TerminalSquare, selected: path === QUERY_STUDIO_PATH },
@@ -473,8 +483,8 @@ function AppShell() {
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
-    : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
-    : currentPage === "reports" ? <ReportsPage />
+    : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} sources={reportSources} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
+    : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "attendance" ? <AttendancePage company="MK Jewels" navigate={navigate} search={search} />

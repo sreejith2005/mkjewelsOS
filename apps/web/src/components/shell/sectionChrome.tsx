@@ -49,5 +49,5 @@ export function PageTitle({ children, className, ...props }: HTMLAttributes<HTML
   const chrome = useContext(SectionChromeContext);
   const same = (words: string | undefined) => typeof children === "string" && words?.toLowerCase() === children.toLowerCase();
   const repeated = same(chrome?.title) || same(chrome?.current);
-  return <h1 className={repeated ? "sr-only" : cn("page-title", className)} {...props}>{children}</h1>;
+  return <h1 className={repeated ? "page-title-hidden sr-only" : cn("page-title", className)} {...props}>{children}</h1>;
 }

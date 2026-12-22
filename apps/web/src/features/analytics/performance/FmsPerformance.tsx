@@ -84,7 +84,7 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
     <section aria-label={`${flow.flow_name} stage performance`} className="rounded-xl border border-task-accent/40 bg-task-bg p-4 duration-200 animate-in fade-in">
       <header className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semiboldst text-task-text-muted">Stage-wise performance</p>
+          <p className="text-xs font-semibold text-task-text-muted">Stage-wise performance</p>
           <h3 className="font-extrabold tracking-[-0.02em]">{flow.flow_name}</h3>
         </div>
         <button aria-label="Close stage view" className="flex size-10 items-center justify-center rounded-lg hover:bg-task-muted" onClick={onClose} type="button"><X className="size-4" /></button>

@@ -62,20 +62,6 @@ export function useAttendanceLoad<T>(load: () => Promise<T>, key: string) {
   return { data, error, loading, reload };
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: Readonly<{
-  value: T; options: readonly Readonly<{ id: T; label: string; badge?: number }>[]; onChange: (value: T) => void; label: string;
-}>) {
-  return (
-    <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-tint-slate p-1" role="group">
-      {options.map((option) => (
-        <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => onChange(option.id)} type="button">
-          {option.label}
-          {option.badge ? <span className="rounded-full bg-gold px-1.5 text-xs font-bold text-on-gold">{option.badge}</span> : null}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function Stat({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES }>) {
   return (
@@ -85,3 +71,5 @@ export function Stat({ label, value, tone }: Readonly<{ label: string; value: Re
     </div>
   );
 }
+
+export { Segmented } from "@/components/kit";

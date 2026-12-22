@@ -1,4 +1,4 @@
-import { useId, useState, type ButtonHTMLAttributes, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 import type { IconType } from "./icons/createIcon";
@@ -161,8 +161,18 @@ export type LinePoint = Readonly<{ label: string; value: number; before?: number
 export function AreaChart({ points, label, unit = "%", height = 220, domain, className }: Readonly<{ points: readonly LinePoint[]; label: string; unit?: string; height?: number; /** Lowest and highest value of the axis; the data's own range when left out. */ domain?: readonly [number, number]; className?: string }>) {
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
-  if (points.length < 2) return null;
-  const width = 640;
+  // Drawn at its real width, so the words on the axes keep their size on a phone.
+  const figure = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(640);
+  const drawn = points.length >= 2;
+  useEffect(() => {
+    const node = figure.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => { if (node.clientWidth) setWidth(Math.max(260, node.clientWidth)); });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [drawn]);
+  if (!drawn) return null;
   const [left, right, top, bottom] = [40, 16, 34, 26];
   const values = points.flatMap((point) => point.before == null ? [point.value] : [point.value, point.before]);
   const low = domain?.[0] ?? Math.min(0, ...values);
@@ -180,7 +190,7 @@ export function AreaChart({ points, label, unit = "%", height = 220, domain, cla
   const active = hover ?? points.length - 1;
   const chosen = points[active] as LinePoint;
   const text = (value: number) => `${Math.round(value * 10) / 10}${unit}`;
-  const step = Math.max(1, Math.ceil(points.length / 7));
+  const step = Math.max(1, Math.ceil(points.length / Math.max(3, Math.floor(width / 85))));
   const follow = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (!box.width) return;
@@ -188,7 +198,7 @@ export function AreaChart({ points, label, unit = "%", height = 220, domain, cla
     setHover(Math.max(0, Math.min(points.length - 1, Math.round(((at - left) / (width - left - right)) * (points.length - 1)))));
   };
   const box = Math.min(Math.max(x(active) - 30, left), width - 60);
-  return <figure className={cn("m-0", className)}>
+  return <figure className={cn("m-0", className)} ref={figure}>
     <svg aria-label={`${label}: ${points.map((point) => `${point.label} ${text(point.value)}`).join(", ")}`} className="block h-auto w-full touch-pan-y" onPointerLeave={() => setHover(null)} onPointerMove={follow} role="img" viewBox={`0 0 ${width} ${height}`}>
       <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="rgb(var(--color-gold))" stopOpacity="0.34" /><stop offset="1" stopColor="rgb(var(--color-gold))" stopOpacity="0" /></linearGradient></defs>
       {[low, (low + high) / 2, high].map((value) => <g key={value}><line className="stroke-task-border" x1={left} x2={width} y1={y(value)} y2={y(value)} /><text className="fill-task-text-muted" fontSize="13" x="0" y={y(value) + 4}>{text(value)}</text></g>)}
@@ -206,4 +216,19 @@ export function AreaChart({ points, label, unit = "%", height = 220, domain, cla
 
 export function Legend({ items }: Readonly<{ items: readonly Readonly<{ label: string; className: string }>[] }>) {
   return <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-task-text-muted">{items.map((item) => <span className="inline-flex items-center gap-1.5" key={item.label}><Dot className={item.className} />{item.label}</span>)}</span>;
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label }: Readonly<{
+  value: T; options: readonly Readonly<{ id: T; label: string; badge?: number }>[]; onChange: (value: T) => void; label: string;
+}>) {
+  return (
+    <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-tint-slate p-1" role="group">
+      {options.map((option) => (
+        <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => onChange(option.id)} type="button">
+          {option.label}
+          {option.badge ? <span className="rounded-full bg-gold px-1.5 text-xs font-bold text-on-gold">{option.badge}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
 }
