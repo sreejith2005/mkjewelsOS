@@ -6,7 +6,7 @@ import type { CallHome, CallOptions } from "@jewelos/core";
 const mocks = vi.hoisted(() => ({
   loadCallOptions: vi.fn(), loadCallHome: vi.fn(), loadCallAllocations: vi.fn(), loadCallLog: vi.fn(), loadCallFollowUps: vi.fn(),
   skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(), makeCallClient: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
-  startCall: vi.fn(), reportCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
+  startCall: vi.fn(), reportCalls: vi.fn(), linkInteractionForm: vi.fn(), deleteCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { CallsSection } from "./CallsSection";
@@ -35,12 +35,14 @@ describe("the Calls section", () => {
     mocks.loadCallOptions.mockResolvedValue(caller);
     mocks.loadCallHome.mockResolvedValue(home);
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("5Overall4Outgoing1Incoming1WhatsApp"));
-    expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeCall logAllocationsFollow-ups");
-    expect(screen.getByTestId("calls-open").textContent).toContain("7Allocations");
+    await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("Calls54 out · 1 in · 1 WhatsApp"));
+    expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-ups");
+    // To do: only what is waiting, each opening its page.
+    expect(screen.getByTestId("calls-open").textContent).toBe("Clients to call7Follow-ups due2Calls to fill in1Missed calls1");
+    expect(screen.queryByText("Customers")).toBeNull();
     expect(screen.getByTestId("calls-offers").textContent).toContain("Diwali offer");
     expect(mocks.loadCallHome).toHaveBeenCalledWith({ period: "today", team: false, staff: undefined });
-    expect(screen.queryByRole("button", { name: "Me" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Whose calls" })).toBeNull();
   });
 
   it("does not open Lists or Team for a caller, even from the address", async () => {
@@ -56,9 +58,10 @@ describe("the Calls section", () => {
     mocks.startCall.mockResolvedValue({ call: { id: "c1", client: { code: "MKC-101", name: "Zzq Ravi", do_not_call: false } }, dial: "+919820058701" });
     render(<CallsSection navigate={() => {}} search="?tab=allocations" />);
     await waitFor(() => expect(screen.getByTestId("allocation").textContent).toContain("Zzq Ravi"));
-    expect(screen.getByTestId("allocation").textContent).toContain("Not contacted");
-    expect(screen.getByTestId("allocation").textContent).toContain("Given by Zzq Manager");
-    expect(screen.queryByRole("button", { name: "Open 360" })).toBeNull();
+    expect(screen.getByTestId("allocation").textContent).toContain("Not called yet · Diwali calls");
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByTestId("calls-next-brief").textContent).toContain("Given byZzq Manager");
+    expect(screen.queryByRole("button", { name: "Open client" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Call Zzq Ravi" }));
     await waitFor(() => expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "i1", channel: "phone" }));
   });
@@ -67,8 +70,8 @@ describe("the Calls section", () => {
     mocks.loadCallOptions.mockResolvedValue({ ...caller, can_review: true, can_manage: true, can_export: true });
     mocks.loadCallHome.mockResolvedValue({ ...home, can_review: true });
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getAllByRole("group", { name: "Calls pages" })[0]!.textContent).toBe("HomeCall logAllocationsFollow-upsTeamLists"));
-    expect(screen.getAllByRole("button", { name: "Team" })).toHaveLength(2);
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-upsTeamLists"));
+    expect(screen.getByRole("combobox", { name: "Whose calls" })).toBeTruthy();
   });
 
   it("has no dial pad; Log a call saves a new number as a client and opens the call's sheet (migration 0592)", async () => {
@@ -115,5 +118,48 @@ describe("the Calls section", () => {
     fireEvent.click(await screen.findByTestId("calls-refresh"));
     await waitFor(() => expect(mocks.loadCallLog).toHaveBeenCalledWith(expect.objectContaining({ outcome: "unsaved", staff: "p1" }), 0, 1));
     await waitFor(() => expect(callSessionState().sheet).toMatchObject({ callId: "c9", clientCode: "MKC-101" }));
+  });
+
+  it("shows Settings with the interaction form only to people who may link it (migration 0595)", async () => {
+    mocks.loadCallOptions.mockResolvedValue({ ...caller, can_link_form: true, forms: [{ id: "f1", name: "Zzq Call form" }], interaction_form: null });
+    mocks.linkInteractionForm.mockResolvedValue({ id: "f1", name: "Zzq Call form" });
+    render(<CallsSection navigate={() => {}} search="?tab=settings" />);
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "f1" } });
+    await waitFor(() => expect(mocks.linkInteractionForm).toHaveBeenCalledWith("f1"));
+    expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  it("hides Settings from everyone else, even from the address", async () => {
+    mocks.loadCallOptions.mockResolvedValue(caller);
+    mocks.loadCallHome.mockResolvedValue(home);
+    render(<CallsSection navigate={() => {}} search="?tab=settings" />);
+    await waitFor(() => expect(screen.getByTestId("calls-home")).toBeTruthy());
+    expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).not.toContain("Settings");
+  });
+
+  it("lets people with Delete calls pick calls and delete them after a confirmation (migration 0596)", async () => {
+    mocks.loadCallOptions.mockResolvedValue({ ...caller, can_delete: true });
+    const base = { status: "saved", channel: "phone", staff: "Zzq Asha", staff_id: "p1", dialed_at: "2026-12-21T05:00:00Z", started_at: null, ended_at: null,
+      answered: true, duration_seconds: 30, recording_status: "none", recording_path: null, outcome: null, interest: null, outcome_label: null, direction: "outbound",
+      device_outcome: null, notes: null, saved_at: null, offer: null, interaction_code: null, follow_up: null, list: null, list_item_id: null, form_submission_id: null,
+      client: { code: "MKC-101", name: "Zzq Demo", do_not_call: false }, phone: "919820058701", rejected: false };
+    mocks.loadCallLog.mockResolvedValue({ total: 2, rows: [{ ...base, id: "c1", code: "CL-1" }, { ...base, id: "c2", code: "CL-2" }] });
+    mocks.deleteCalls.mockResolvedValue(1);
+    render(<CallsSection navigate={() => {}} search="?tab=log" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByTestId("calls-delete-bar").textContent).toContain("Delete 1 call and their Timeline entries?");
+    expect(mocks.deleteCalls).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(mocks.deleteCalls).toHaveBeenCalledWith(["c1"]));
+  });
+
+  it("does not offer deleting without the right", async () => {
+    mocks.loadCallOptions.mockResolvedValue(caller);
+    mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
+    render(<CallsSection navigate={() => {}} search="?tab=log" />);
+    await screen.findByTestId("calls-log-a-call");
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
   });
 });

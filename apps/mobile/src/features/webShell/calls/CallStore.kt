@@ -3,6 +3,7 @@ package com.jewelos.mobile.calls
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /**
  * The phone's own record of JewelOS calls (migration 0588), kept in app-private preferences so a call that ends while
@@ -172,6 +173,19 @@ object CallStore {
     }
     val ringing = read(context, "ringing") ?: return@synchronized Ended(false, dialledAt)
     write(context, "ringing", null)
+    // The incoming call is handed over at once, from what the phone saw while it rang (owner 2026-12-22: the sheet the
+    // moment the call ends). Android's history row of the same call comes a moment later and the server joins the two.
+    val number = ringing.optString("number")
+    if (number.isNotEmpty() && incomingEnabled(context)) {
+      val offhook = if (ringing.has("offhookAt")) ringing.optLong("offhookAt") else null
+      val started = ringing.optLong("at", now)
+      add(context, JSONObject()
+        .put("entryId", "r-" + UUID.randomUUID()).put("direction", "inbound").put("number", number)
+        .put("startedAt", started).put("callStartedAt", started).put("endedAt", now)
+        .put("durationSeconds", if (offhook != null) ((now - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
+        .put("answered", offhook != null).put("rejected", false).put("offhookAt", offhook ?: JSONObject.NULL)
+        .put("fromHistory", true).put("fromRinging", true))
+    }
     // Only a client's call that was answered brings JewelOS forward for its sheet.
     Ended(ringing.optBoolean("client") && ringing.has("offhookAt"))
   }
@@ -194,12 +208,14 @@ object CallStore {
     val rows = CallDevice.readHistory(context, lastId, since, HISTORY_BATCH) ?: return@synchronized false
     if (rows.isEmpty()) return@synchronized false
     val all = entries(context)
-    val placed = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optString("callId").isNotEmpty() } + listOfNotNull(read(context, "active"))
+    // Calls already handed over by themselves: placed from JewelOS, or seen ringing.
+    val placed = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optString("callId").isNotEmpty() || it.optBoolean("fromRinging") } +
+      listOfNotNull(read(context, "active"))
     var maxId = lastId
     for (row in rows) {
       maxId = maxOf(maxId, row.id)
       if (row.number.isEmpty()) continue // a hidden number: nothing to log it by
-      if (!row.inbound && placed.any { CallDevice.sameNumber(it.optString("number"), row.number) &&
+      if (placed.any { (it.optString("direction", "outbound") == "inbound") == row.inbound && CallDevice.sameNumber(it.optString("number"), row.number) &&
             Math.abs(row.startedAt - it.optLong("startedAt", it.optLong("dialedAt"))) < 180_000 }) continue
       val entry = JSONObject()
         .put("entryId", "l-" + row.id)

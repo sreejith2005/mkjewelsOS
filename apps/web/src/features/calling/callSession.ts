@@ -69,7 +69,9 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
   set({ countdown: null });
   if (nativeCallsAvailable()) {
     const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: started.dial, store: target.store });
-    set({ dialing: target });
+    // The sheet waits behind the dialler, so it is there the moment the call ends (owner 2026-12-22); it fills in the
+    // talk time when the phone hands the call over.
+    set({ dialing: target, sheet: target });
     return reply.placed === "dial_pad" ? "dial_pad" : "dialled";
   }
   // An iPhone, another phone's browser or a computer (Phone Link, FaceTime, a softphone) dials through its own app; the
@@ -215,14 +217,14 @@ async function syncOnce(): Promise<void> {
 
 /** The call the person just made opens its sheet when the phone hands it over (also after the page was reloaded). */
 function maybeOpenSheet(entry: NativeCallEntry | undefined, result: CallReportResult, store: CrmStore) {
+  // The call placed from the app has ended and been handed over: its sheet (already open behind the dialler) stays.
+  if (state.dialing && state.dialing.callId === result.call_id) { set({ sheet: state.sheet ?? state.dialing, dialing: null }); return; }
   if (!entry || result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
   // Every call with a client asks for its sheet as soon as it ends (migration 0591): calls made, answered calls from
   // clients and WhatsApp calls. A missed call waits under To fill in.
   if (entry.direction === "inbound" && entry.answered !== true) return;
-  const dialing = state.dialing;
   const recent = Date.now() - entry.ended_ms < 15 * 60_000;
-  if (dialing?.callId === result.call_id) set({ sheet: dialing, dialing: null });
-  else if (recent && result.client_code) set({ sheet: { callId: result.call_id, store, clientCode: result.client_code, clientName: null, fromQueue: false } });
+  if (recent && result.client_code) set({ sheet: { callId: result.call_id, store, clientCode: result.client_code, clientName: null, fromQueue: false } });
 }
 
 /** Hands over what the phone has. One run at a time; a request during a run runs once more after it. */
@@ -279,7 +281,7 @@ export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void
   const stop = onNativeCalls((event) => {
     if (event.kind === "calls.changed") {
       // The call just placed ended: its sheet opens now, before the phone has written its call log (migration 0591).
-      if (state.dialing && !state.sheet) set({ ringing: null, sheet: state.dialing, dialing: null });
+      if (state.dialing) set({ ringing: null, sheet: state.sheet ?? state.dialing, dialing: null });
       else set({ ringing: null });
       void syncCalls();
     }

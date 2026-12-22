@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Drawer, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { followUpLabel, formatDateTime } from "@/features/customers/format";
 import { indiaToday } from "@/features/crm/CrmShared";
-import { closeCallSheet, startCountdown, type CallSheetTarget } from "./callSession";
+import { closeCallSheet, startCountdown, useCallSession, type CallSheetTarget } from "./callSession";
 import { WhatsAppMessage } from "./WhatsAppButtons";
 
 const CallForm = lazy(() => import("./CallForm").then((module) => ({ default: module.CallForm })));
@@ -62,6 +62,19 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
   const [submission, setSubmission] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { round } = useCallSession();
+
+  // Opened while the call was still going (placed from the app): what the phone saw, once it has handed the call over.
+  useEffect(() => {
+    if (call?.status !== "dialing") return;
+    let live = true;
+    loadCall(target.callId, target.store).then((value) => {
+      if (!live || value.status === "dialing") return;
+      setCall(value);
+      setOutcome((current) => current ?? suggestedOutcome(value));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [round]);
 
   useEffect(() => {
     let live = true;
@@ -132,6 +145,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
             {call.direction === "inbound" ? <PhoneIncoming aria-hidden className="h-4 w-4" /> : <PhoneOutgoing aria-hidden className="h-4 w-4" />}
             <span>{formatDateTime(call.started_at ?? call.dialed_at)}</span>
             <span>· {call.device_outcome}</span>
+            {call.duration_seconds ? <span>· {callDurationLabel(call.duration_seconds)}</span> : null}
             {call.recording_status === "uploaded" || call.recording_status === "pending" ? <Pill icon={<Mic />} tone="muted">{call.recording_status === "uploaded" ? "Recorded" : "Recording uploading"}</Pill> : null}
             {call.channel === "whatsapp" ? <Pill tone="muted">WhatsApp</Pill> : null}
             {call.offer ? <Pill tone="gold">{call.offer.name}</Pill> : null}
@@ -158,7 +172,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
           {call.follow_up ? (
             <p className="text-sm text-task-text"><CalendarPlus aria-hidden className="mr-1 inline h-4 w-4" />{followUpLabel(call.follow_up.kind)} on {formatDateTime(call.follow_up.due_at)}</p>
           ) : (
-            <div className="space-y-2 rounded-lg border border-task-border p-3">
+            <div className="space-y-2 border-t border-task-border pt-3">
               <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-task-text">
                 <input checked={follow} className="h-4 w-4" onChange={(event) => { setTouchedFollow(true); setFollow(event.target.checked); }} type="checkbox" />Follow-up
               </label>
@@ -177,7 +191,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
           )}
 
           {formId ? (
-            <div className="rounded-lg border border-task-border p-3">
+            <div className="border-t border-task-border pt-3">
               {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p>
                 : formOpen ? (
                   <Suspense fallback={<SkeletonRows label="Loading the form" rows={3} />}>
@@ -189,7 +203,6 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
 
           {connected ? <WhatsAppMessage callId={call.id} clientCode={target.clientCode} clientName={target.clientName ?? call.client?.name ?? null} offer={call.offer?.name ?? null} /> : null}
 
-          {call.duration_seconds ? <p className="text-xs text-task-text-muted">Talk time {callDurationLabel(call.duration_seconds)}</p> : null}
           {error ? <ErrorPanel message={error} /> : null}
         </form>
       )}

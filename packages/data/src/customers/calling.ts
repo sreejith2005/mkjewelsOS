@@ -283,3 +283,11 @@ export async function linkInteractionForm(formTemplateId: string | null): Promis
   if (error) throw error;
   return as<{ interaction_form: Readonly<{ id: string; name: string }> | null }>(data).interaction_form;
 }
+
+// Migration 0596.
+/** Deletes calls (up to 200) with their Timeline entries; returns how many were deleted. */
+export async function deleteCalls(callIds: readonly string[]): Promise<number> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_delete", CALLS_STORE), { p_call_ids: [...callIds] });
+  if (error) throw error;
+  return as<{ deleted: number }>(data).deleted;
+}
