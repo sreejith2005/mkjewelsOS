@@ -212,6 +212,15 @@ Dashboard › Supervision (`get_supervision_dashboard_v1`, `get_supervision_reco
 - **Called but stage not completed / actual pending:** no call log is linked to FMS steps, so the
   payload reports `callEvidence: "unavailable"` and the screen shows **Attempt Status Unknown**,
   never zero.
+- **Follow-up slots** (0598, `get_pc_follow_up_slots_v1`): for the supervised work in the period,
+  the morning / afternoon / evening slots due so far (rule in `docs/architecture/process-coordinators.md`),
+  **Done** (followed up in the slot), **Missed** (closed with no follow-up) and still open.
+  **Done %** = done ÷ (done + missed) × 100; open slots are left out; nothing closed → No data.
+  Calculated by `followUpSlotCompliance` in `@jewelos/core`. Leaders also see **On time**,
+  **Delayed** and **Follow-up slots** for each coordinator.
+- **PC Home figures** (0598, `get_pc_home_work_v1`): Today's Total (due today or still open from
+  before, plus completed today), On time, Delayed, Pending (due later today), Overdue and
+  Follow-ups done / due today, for the coordinator's own and supervised work together.
 - Scope: a PC sees only work they supervise or supervised; `supervision.view_all` sees every PC
   in their branch / franchise scope. Every count opens the records for the same filter.
 

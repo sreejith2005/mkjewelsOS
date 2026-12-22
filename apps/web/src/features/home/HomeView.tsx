@@ -26,6 +26,8 @@ import type {DelegatedWork} from "@jewelos/core";
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
 // Clients shifted to the person's store, for people with CRM V2 only.
 const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShiftedClients").then((module)=>({default:module.HomeShiftedClients})));
+// "Your work" for Process Coordinators: their own work and the departments they coordinate (0598).
+const HomePcWork=lazyPage("home-pc-work",()=>import("./HomePcWork").then((module)=>({default:module.HomePcWork})));
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good Morning":hour<17?"Good Afternoon":"Good Evening";}
@@ -112,7 +114,7 @@ export function HomeView({canManageOthers=false,canQuickDelegate=false,canReport
         <DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={today}/>
       </div>,
     follow_ups:show("follow_ups")?<HomeFollowCard delegated={delegated} followUps={followUps} onNavigate={onNavigate} onTab={setFollowTab} tab={followTab} timezone={tz}/>:null,
-    work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2><p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p></div></div><HomeWorkCards data={data} onNavigate={onNavigate}/></section>:null,
+    work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold" id="home-work-heading">Your work</h2>{followUps?.isCoordinator?null:<p className="mt-0.5 text-sm text-task-text-muted lg:hidden">Swipe or tap a type to switch.</p>}</div></div>{followUps?.isCoordinator?<Suspense fallback={<div aria-label="Loading your work" className="skeleton h-72 rounded-2xl" role="status"/>}><HomePcWork onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:<HomeWorkCards data={data} onNavigate={onNavigate}/>}</section>:null,
     // Leaders without the reports keep the team's day here; everyone with them gets the reports.
     reports:teamOnHome?<HomeTeamSection onNavigate={onNavigate} onOpenPerson={(row)=>setPerson({id:row.user_profile_id,name:row.employee_name,subtitle:[row.department_name,row.branch_name].filter(Boolean).join(" · ")||null})} team={teamOnHome}/>:canReports&&show("reports")?<section aria-labelledby="home-reports-heading" className="scroll-mt-24 space-y-3" id="home-reports">
         <div><h2 className="text-lg font-semibold" id="home-reports-heading">Reports</h2></div>

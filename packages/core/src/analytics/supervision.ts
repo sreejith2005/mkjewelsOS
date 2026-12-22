@@ -70,6 +70,7 @@ export const SUPERVISION_GAP_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const SUPERVISION_ACTION_LABELS: Readonly<Record<string, string>> = {
+  follow_up: "Followed up",
   reminder: "Reminder sent",
   remark: "Follow-up remark",
   progress_request: "Progress update requested",
@@ -87,7 +88,7 @@ export const SUPERVISION_RESPONSIBILITY_LABELS: Readonly<Record<string, string>>
 };
 
 /** Follow-up actions a PC can record from the work itself. */
-export const SUPERVISION_ACTIONS = ["reminder", "progress_request", "remark", "flag", "escalate", "resolve_escalation", "schedule_follow_up"] as const;
+export const SUPERVISION_ACTIONS = ["follow_up", "reminder", "progress_request", "remark", "flag", "escalate", "resolve_escalation", "schedule_follow_up"] as const;
 export type SupervisionAction = (typeof SUPERVISION_ACTIONS)[number];
 export const SUPERVISION_ACTIONS_NEEDING_REMARK: ReadonlySet<SupervisionAction> = new Set(["remark", "flag", "escalate"]);
 
@@ -316,4 +317,32 @@ export function supervisionSelectorCount(summary: SupervisionSummary, selector: 
       return summary[selector];
     default: return undefined;
   }
+}
+
+// ------------------------------------------------------------------------------- follow-up slots
+
+/** Follow-up slots in the period (get_pc_follow_up_slots_v1, migration 0598). */
+export type FollowUpSlotCounts = { due: number; done: number; missed: number; open: number };
+export type FollowUpSlotReport = {
+  summary: FollowUpSlotCounts;
+  coordinators: Array<FollowUpSlotCounts & { coordinator_id: string; coordinator_name: string }>;
+};
+
+const isSlotCounts = (v: unknown): v is FollowUpSlotCounts => typeof v === "object" && v !== null
+  && (["due", "done", "missed", "open"] as const).every((k) => typeof (v as Record<string, unknown>)[k] === "number");
+
+export function parseFollowUpSlotReport(v: unknown): FollowUpSlotReport {
+  const r = v as Record<string, unknown> | null;
+  const ok = typeof r === "object" && r !== null && isSlotCounts(r.summary) && Array.isArray(r.coordinators)
+    && r.coordinators.every((c) => isSlotCounts(c) && typeof (c as Record<string, unknown>).coordinator_id === "string"
+      && typeof (c as Record<string, unknown>).coordinator_name === "string");
+  if (!ok) throw new Error("Invalid follow-up slots");
+  // Checked above.
+  return v as FollowUpSlotReport;
+}
+
+/** Done ÷ (done + missed) × 100; slots still open are left out. Null when nothing has closed yet. */
+export function followUpSlotCompliance(c: FollowUpSlotCounts): number | null {
+  const closed = c.done + c.missed;
+  return closed ? Math.round((c.done / closed) * 1000) / 10 : null;
 }

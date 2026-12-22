@@ -14,17 +14,20 @@ import {
 import {
   decodeSupervisionSearch,
   encodeSupervisionSearch,
+  followUpSlotCompliance,
   parseSupervisionFilter,
   SUPERVISION_COVERAGE,
   SUPERVISION_COVERAGE_LABELS,
   SUPERVISION_SELECTOR_LABELS,
   supervisionSelectorCount,
+  type FollowUpSlotCounts,
+  type FollowUpSlotReport,
   type SupervisionFilter,
   type SupervisionOptions,
   type SupervisionPayload,
   type SupervisionSelector,
 } from "@jewelos/core/analytics/supervision";
-import { fetchSupervision, fetchSupervisionOptions } from "@jewelos/data/analytics/index";
+import { fetchFollowUpSlots, fetchSupervision, fetchSupervisionOptions } from "@jewelos/data/analytics/index";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { EmptyMessage, Panel } from "../components";
@@ -68,7 +71,11 @@ export function SupervisionDashboard() {
   const main = usePerformanceRequest(key, load);
   const loadOptions = useCallback((signal: AbortSignal) => fetchSupervisionOptions(signal), []);
   const options = usePerformanceRequest("supervision-options", loadOptions);
-  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: main.refresh, debounceMs: 5000 });
+  // Follow-up slots (0598) load beside the figures; a failure only hides that panel.
+  const loadSlots = useCallback((signal: AbortSignal) => fetchFollowUpSlots(filter, signal), [filter]);
+  const slots = usePerformanceRequest(`${key}:slots`, loadSlots);
+  const refreshAll = useCallback(() => { void slots.refresh(); return main.refresh(); }, [main.refresh, slots.refresh]);
+  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: refreshAll, debounceMs: 5000 });
 
   const data = main.data;
   const open = (selector: SupervisionSelector, title: string = SUPERVISION_SELECTOR_LABELS[selector], narrow: Partial<SupervisionFilter> = {}, expected?: number) => {
@@ -89,17 +96,18 @@ export function SupervisionDashboard() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-task-text-muted">
             <span>{data.from} to {data.to} · {data.coordinatorId ? `Coordinator: ${options.data?.coordinators.find((c) => c.id === data.coordinatorId)?.name ?? "selected"}` : "All coordinators"} · {SUPERVISION_COVERAGE_LABELS[data.coverage]}</span>
-            <button className="inline-flex min-h-10 items-center gap-1.5 font-medium text-task-accent" onClick={() => void main.refresh()} type="button"><RefreshCw className={`size-3.5 ${main.refreshing ? "animate-spin" : ""}`} /> {main.stale ? "Showing last loaded numbers" : "Refresh"}</button>
+            <button className="inline-flex min-h-10 items-center gap-1.5 font-medium text-task-accent" onClick={() => void refreshAll()} type="button"><RefreshCw className={`size-3.5 ${main.refreshing ? "animate-spin" : ""}`} /> {main.stale ? "Showing last loaded numbers" : "Refresh"}</button>
           </div>
           <Cards data={data} onOpen={open} />
           <Lifecycle data={data} onOpen={open} />
+          {slots.data ? <FollowUpSlotsPanel report={slots.data} /> : null}
           {data.callEvidence === "unavailable" ? (
             <div className="flex items-start gap-2 rounded-xl border border-task-border bg-task-bg p-3 text-xs text-task-text-muted">
               <PhoneOff className="mt-0.5 size-4 shrink-0" />
               <p><strong className="text-task-text">Called but stage not completed: Attempt Status Unknown.</strong> No call log is linked to FMS steps yet, so pending work cannot be split into "called, not completed" and "actual pending". All pending work is shown as pending.</p>
             </div>
           ) : null}
-          {data.canAll ? <CoordinatorTable data={data} onNarrow={narrow} onOpen={open} /> : null}
+          {data.canAll ? <CoordinatorTable data={data} onNarrow={narrow} onOpen={open} slots={slots.data} /> : null}
           <EmployeeTable data={data} onNarrow={narrow} onOpen={open} />
           <div className="grid gap-4 xl:grid-cols-2">
             <DepartmentTable data={data} onNarrow={narrow} onOpen={open} />
@@ -237,17 +245,22 @@ function CountCells({ row, onOpen }: { row: PerformanceCounts; onOpen: (selector
 }
 const COUNT_HEAD = ["Total", "Completed", "Not done", "Overdue", "Completion %", "On Time %"];
 
-function CoordinatorTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void }) {
+function CoordinatorTable({ data, onOpen, onNarrow, slots }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void; slots: FollowUpSlotReport | null }) {
+  const slotsBy = new Map((slots?.coordinators ?? []).map((c) => [c.coordinator_id, c]));
   return (
-    <Table info="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "Followed up", "Overdue, no follow-up", "Escalated", "Covering"]} title="Process Coordinator performance">
+    <Table info="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "On time", "Delayed", "Followed up", "Overdue, no follow-up", "Follow-up slots", "Escalated", "Covering"]} title="Process Coordinator performance">
       {data.coordinators.map((c) => {
         const scope = { coordinator_id: c.coordinator_id };
+        const slot = slotsBy.get(c.coordinator_id);
         return (
           <tr className="border-t border-task-border" key={c.coordinator_id}>
             <th className="px-2 py-1.5 text-left font-medium" scope="row"><button className="min-h-9 text-left hover:underline" onClick={() => onNarrow(scope)} type="button">{c.coordinator_name}</button><span className="block text-[0.6875rem] font-normal text-task-text-muted">{c.employees} employees{c.departments.length ? ` · ${c.departments.slice(0, 3).join(", ")}${c.departments.length > 3 ? "…" : ""}` : ""}</span></th>
             <CountCells onOpen={(sel) => onOpen(sel, `${c.coordinator_name} · ${SUPERVISION_SELECTOR_LABELS[sel]}`, scope)} row={c} />
+            <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("on_time", `${c.coordinator_name} · on time`, scope)} tone="good" value={c.on_time} /></td>
+            <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("late", `${c.coordinator_name} · delayed`, scope)} tone="warn" value={c.late} /></td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("followed_up", `${c.coordinator_name} · followed up`, scope)} tone="good" value={c.followed_up} /></td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("overdue_not_followed_up", `${c.coordinator_name} · overdue, no follow-up`, scope)} tone="bad" value={c.overdue_not_followed_up} /></td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{slot ? <span title={`${slot.done} done, ${slot.missed} missed, ${slot.open} still open`}>{slot.done}/{slot.done + slot.missed}{followUpSlotCompliance(slot) === null ? "" : ` · ${followUpSlotCompliance(slot)}%`}</span> : <span className="text-task-text-muted">0</span>}</td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("escalated", `${c.coordinator_name} · escalated`, scope)} tone="bad" value={c.escalated_open} /></td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("temporary", `${c.coordinator_name} · covering`, scope)} value={c.temporary} /></td>
           </tr>
@@ -303,5 +316,21 @@ function FlowTable({ data, onOpen }: { data: SupervisionPayload; onOpen: Open })
         );
       })}
     </Table>
+  );
+}
+
+/** Follow-up slots (0598): morning, afternoon and evening follow-ups due on supervised work in the period. */
+function FollowUpSlotsPanel({ report }: { report: FollowUpSlotReport }) {
+  const s: FollowUpSlotCounts = report.summary;
+  const rate = followUpSlotCompliance(s);
+  return (
+    <Panel info="Each supervised task or FMS step needs a morning, afternoon and evening follow-up on every overdue day, and the slots before its due time on the due day. Slots still open are not counted in the rate." title="Follow-up slots">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card hint="Slots due so far in this period" label="Follow-ups due" value={number(s.due)} />
+        <Card hint="Followed up in the slot" label="Done" tone="good" value={number(s.done)} />
+        <Card hint="Slot closed with no follow-up" label="Missed" tone={s.missed ? "bad" : undefined} value={number(s.missed)} />
+        <Card hint={`${number(s.open)} slots still open`} label="Done %" tone={rate !== null && rate < 100 ? "warn" : "good"} value={rate === null ? "No data" : `${rate}%`} />
+      </div>
+    </Panel>
   );
 }

@@ -11176,6 +11176,11 @@ export type Database = {
           status_reason: string
         }[]
       }
+      get_pc_follow_up_slots_v1: { Args: { p_context?: Json }; Returns: Json }
+      get_pc_home_work_v1: {
+        Args: { p_limit?: number; p_view?: string }
+        Returns: Json
+      }
       get_permission_admin_context: { Args: never; Returns: Json }
       get_recurring_todo_workspace: { Args: { p_filter?: Json }; Returns: Json }
       get_report_data: {

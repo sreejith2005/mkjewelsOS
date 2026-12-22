@@ -17,6 +17,7 @@ import { fetchWorkSupervision, recordSupervisionActivity, type WorkRef } from "@
 import { Button, Notice } from "@/components/ui";
 
 const ACTIONS: ReadonlyArray<[SupervisionAction, string]> = [
+  ["follow_up", "Mark followed up"],
   ["reminder", "Send reminder"],
   ["progress_request", "Ask for an update"],
   ["remark", "Add remark"],

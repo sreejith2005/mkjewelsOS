@@ -22,6 +22,10 @@
       "types": "./src/processCoordinators.ts",
       "import": "./src/processCoordinators.ts"
     },
+    "./pcHome": {
+      "types": "./src/pcHome.ts",
+      "import": "./src/pcHome.ts"
+    },
     "./calling/rpc": {
       "types": "./src/calling/rpc.ts",
       "import": "./src/calling/rpc.ts"
