@@ -192,23 +192,30 @@ under the Git tag `mobile-native-archive` and are not a reference.
    utilities/components. No arbitrary colours, blue accents, or second design
    system. Pages do not explain themselves to users: see "Words on a page" in
    `docs/DESIGN_SYSTEM.md`.
-   **Two presentations (owner brief 2026-12-18):** JewelOS draws every screen in
-   one of two company-wide presentations, **Classic** and **Focus**
-   (`docs/DESIGN_SYSTEM.md`, "Company interface"). Classic keeps every visual
-   rule in this file and the design system unchanged. Focus may have its own
-   semantic token values, typography, layout, composition, navigation details,
-   component shapes, copy and motion, declared in the same maintained token
-   infrastructure (`focusThemes` in `packages/ui-tokens`, the
-   `html[data-interface="focus"]` blocks in `apps/web/src/index.css`, Focus
-   views beside the Classic ones). Edit either presentation without changing
-   the other; a change meant for both must be checked in both. Not relaxed for
-   either: no arbitrary or hard-coded colours outside the token files, one
-   router, session, permission resolver and data path per workflow (never a
-   copied application or a hidden second tree), the security, business,
-   accessibility (WCAG 2.2 AA), test and bundle-budget rules here, and Classic's
-   tests. The company choice is changed only by the actual Super Admin through
-   `set_company_interface_with_audit`; never add an employee override, a
-   remote layout, or an HTML, CSS or script editor.
+   **Classic and Customize (owner decision 2026-12-22, replaces the 2026-12-18
+   brief):** **Classic** is the main interface. Its colours stay as they are in
+   `apps/web/src/index.css`; its layout does not. Navigation, page composition,
+   reports, cards, charts, tables, forms and phone screens may be restructured
+   or replaced, and a shared component that does not fit may be extended or
+   replaced with the reason stated in the PR. The design levels are in
+   `docs/DESIGN_SYSTEM.md` ("How free a design is"). **Customize** replaces
+   Focus: the configurable interface, where colours and page layouts can be
+   changed. Code and stored values keep the name `focus` until a planned rename.
+   - A Classic page is rebuilt one route at a time. Move its data, permission
+     and action logic into a shared hook first, unchanged, and keep the previous
+     layout available as the way back until the owner accepts the new one.
+   - Update a test that only fixes an old layout; keep what it protects
+     (behaviour, access, accessibility). Never delete that coverage.
+   - A saved Customize layout is validated data: named blocks, order, widths,
+     options and colours from an allowed list. It is never HTML, CSS or script,
+     and a block still loads only what the person may see.
+   - Any chosen colour keeps text readable (WCAG 2.2 AA), checked in code.
+   - Not relaxed for either: no hard-coded colours outside the token files, one
+     router, session, permission resolver and data path per workflow (never a
+     copied application or a hidden second tree), and the security, business,
+     accessibility, test and bundle-budget rules here. The company interface is
+     changed only by the actual Super Admin through
+     `set_company_interface_with_audit`; never add an employee override of it.
 8. **Storage is private by default.** Validate MIME type, size, path scope,
    authorization, signed URL use, lifecycle/cleanup, and audit linkage.
 9. **Do not weaken security to unblock UI.** Optional maintenance metadata may
@@ -253,7 +260,8 @@ must, in the same change:
 4. Use `pnpm.cmd` and `supabase.cmd` on this Windows host (`.ps1` shims may be
    blocked). Run commands from the repository root.
 5. Make the smallest scoped change. Do not build adjacent modules because their
-   tables or menus exist.
+   tables or menus exist. An approved interface redesign (rule 7) is scoped by
+   route: restructure that route's presentation as far as the design needs.
 6. For migrations and Edge Functions, test unauthenticated, inactive,
    cross-tenant, cross-branch, ordinary-user, privileged-user, and service-role
    paths where they apply.
@@ -339,7 +347,9 @@ Existing production behaviour is protected.
 
 - Understand a feature's implementation and consumers before changing it, and
   make the smallest safe change. Do not rewrite or restructure working code
-  unless the request requires it.
+  unless the request requires it. An approved redesign under rule 7 requires it
+  for presentation code; business logic, data access and permissions keep the
+  smallest-change rule.
 - Preserve existing behaviour unless the owner asks for a change. Fix root
   causes, not narrow workarounds.
 - Reuse the existing source of truth; never add a second implementation of an

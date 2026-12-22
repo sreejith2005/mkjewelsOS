@@ -5,6 +5,10 @@ stays **Classic** until the owner activates Focus. This file is the checkpoint a
 update the coverage table and the checklist with each batch, and never mark a screen finished
 before it has been reviewed at phone and desktop widths in all four combinations.
 
+**Correction (audit 2026-12-22):** only Home and the shell have a Focus composition of their own.
+Tasks, Notifications, Task Control and Reports are marked "Done" below, but use Classic's page
+structure rearranged by CSS. Focus is to become Customize (`AGENTS.md` rule 7).
+
 ## Status keys
 
 - **Done**: Focus composition implemented and covered by tests; rendered review still needed where marked.

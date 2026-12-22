@@ -2,8 +2,30 @@
 
 The reference for colours, type, surfaces and the application shell. The source of truth is
 code: `apps/web/src/index.css` (CSS variables, both themes), `apps/web/tailwind.config.ts`
-(Tailwind names, radius, shadows) and `packages/ui-tokens` (`themes`, kept equal to the CSS by
-`apps/web/src/theme/tokens.test.ts`). Update this page when those change.
+(Tailwind names, radius, shadows) and `packages/ui-tokens`. `apps/web/src/theme/tokens.test.ts`
+keeps only the Focus colours equal to the CSS. The light `themes` values, and the Light column
+below, differ from `index.css` today; what the web app shows is `index.css`, and Classic keeps those
+colours (owner decision 2026-12-22). Update this page when those change.
+
+## How free a design is (owner decision 2026-12-22)
+
+Classic is the main interface: same colours, open layout. Customize (Focus until its rename) is the
+configurable one. For both:
+
+1. **Protected.** Database access rules, permissions, tenant, franchise and branch scope, masking,
+   audit, CRM V1 / V2 separation, KPI formulas, submission and completion, FMS progress, sign-in,
+   WCAG 2.2 AA, bundle budgets, release approval. No design changes these.
+2. **Consistent.** Token colours with text always paired to its surface, one type scale, one spacing
+   scale, one behaviour each for focus, loading, empty, error and confirmation, 44 px touch targets
+   for main phone actions, one primary action per view, nothing floating over content on a computer.
+3. **Free per page.** Navigation, composition, grouping, density, table, list or chart, panes, cards
+   or none, and where secondary actions sit. The component list and the shapes below are defaults,
+   not requirements.
+4. **Experiments.** Styles live with the view, with one owner, a test and a way back. Do not add new
+   `html[data-interface="focus"]` rules that rearrange another page's markup; build a view.
+
+A page is redesigned only when its structure changed and it was rendered at phone, tablet and
+computer widths. A new colour, radius or shadow is not a redesign.
 
 Layout and interaction take inspiration from CodeXr "Dashboard v63" (owner brief 2026-12-08):
 a hamburger navigation drawer, a compact top bar, generous cards and restrained motion. Its burgundy
@@ -61,8 +83,8 @@ Note: `packages/ui-tokens` still exports a legacy `colors` object (it includes a
 
 ## Components
 
-`apps/web/src/components/ds.tsx` and the shared classes in `index.css`. Use these before
-writing new card or header markup.
+`apps/web/src/components/ds.tsx` and the shared classes in `index.css`. Start from these. When one
+does not fit the page, extend it or build a replacement and say why in the PR.
 
 | Piece | Use |
 |---|---|
@@ -112,6 +134,11 @@ The shell is part of the startup bundle (CI budget: 300 KiB gzip). Anything open
 (switcher, drawer, dialogs) is lazy-loaded with `lazyPage`.
 
 ## Company interface: Classic and Focus (owner brief 2026-12-18)
+
+**Direction since 2026-12-22:** Classic is the main interface and is being given new layouts in its
+present colours. Focus becomes **Customize**: colours for the background, sidebar, top bar, cards,
+borders, accent and text from a full picker, and several saved layouts made of approved blocks. The
+rest of this section describes what is in the code today.
 
 JewelOS has two presentations of the same product. **Classic** is everything above this
 section and stays the default. **Focus** is a calmer, work-first presentation for phones used
