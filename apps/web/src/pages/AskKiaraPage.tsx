@@ -340,14 +340,14 @@ function KiaraTools({ items, current, onSelect }: { items: readonly KiaraToolIte
   const waiting = items.reduce((total, item) => total + item.badge, 0);
   return <div className="relative mt-auto border-t border-task-border pt-2" ref={rootRef}>
     {open ? <div aria-label="Kiara tools" className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-task-border bg-task-bg p-1 shadow-lift" id="kiara-tools" role="menu">
-      {items.map(({ id, label, Icon, badge }) => <button aria-current={current === id ? "page" : undefined} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium ${current === id ? "bg-task-accent-soft text-task-text" : "text-task-text hover:bg-task-muted"}`} key={id} onClick={() => { setOpen(false); onSelect(id); }} role="menuitem" type="button">
+      {items.map(({ id, label, Icon, badge }) => <button aria-current={current === id ? "page" : undefined} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium ${current === id ? "bg-tint-gold text-task-text" : "text-task-text hover:bg-task-muted"}`} key={id} onClick={() => { setOpen(false); onSelect(id); }} role="menuitem" type="button">
         <Icon aria-hidden className="size-4 shrink-0 text-task-text-muted" /><span className="flex-1">{label}</span>
-        {badge > 0 ? <span aria-label={`${badge} waiting`} className="rounded-full bg-task-accent px-1.5 text-xs text-white">{badge}</span> : null}
+        {badge > 0 ? <span aria-label={`${badge} waiting`} className="rounded-full bg-gold px-1.5 text-xs text-on-gold hover:brightness-105">{badge}</span> : null}
       </button>)}
     </div> : null}
     <button aria-controls="kiara-tools" aria-expanded={open} aria-haspopup="menu" className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-task-text hover:bg-task-muted" onClick={() => setOpen((value) => !value)} type="button">
       <Settings2 aria-hidden className="size-4 text-task-text-muted" /><span className="flex-1">Kiara tools</span>
-      {waiting > 0 ? <span aria-label={`${waiting} open questions for you`} className="rounded-full bg-task-accent px-1.5 text-xs text-white">{waiting}</span> : null}
+      {waiting > 0 ? <span aria-label={`${waiting} open questions for you`} className="rounded-full bg-gold px-1.5 text-xs text-on-gold hover:brightness-105">{waiting}</span> : null}
       <ChevronUp aria-hidden className={`size-4 text-task-text-muted transition-transform ${open ? "" : "rotate-180"}`} />
     </button>
   </div>;

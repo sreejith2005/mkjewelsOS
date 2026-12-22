@@ -93,6 +93,7 @@ const NotificationsPage = lazyPage("notifications", () => import("@/pages/Notifi
 // original CRM (@jewelos/crm-ui) and its separate project were retired on 2026-11-20 (owner).
 const CrmWorkspacePage = lazyPage("crm-workspace", () => import("@/pages/CrmWorkspacePage").then((module) => ({ default: module.CrmWorkspacePage })));
 const TasksPage = lazyPage("tasks", () => import("@/pages/TasksPage").then((module) => ({ default: module.TasksPage })));
+const TasksCalendarPage = lazyPage("tasks-calendar", () => import("@/pages/TasksCalendarPage").then((module) => ({ default: module.TasksCalendarPage })));
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
 const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
@@ -481,7 +482,7 @@ function AppShell() {
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
-      : currentPage === "checklist_tasks" ? path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
+      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
       : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
       : currentPage === "availability" ? <AvailabilityPage />
           : currentPage === "forms_library" ? <FormsPage />
@@ -493,7 +494,7 @@ function AppShell() {
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
   const classic = ui.applied !== "focus";
-  const pageHasFloatingAction = currentPage === "checklist_tasks";
+  const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell

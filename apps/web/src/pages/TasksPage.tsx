@@ -1,4 +1,4 @@
-import { PageTitle } from "@/components/shell/sectionChrome";
+import { PageTitle, useClassicFrame, useSectionTabs } from "@/components/shell/sectionChrome";
 import { syncGoogleCalendars } from "@jewelos/data/calendar/google";
 import { verifyRecurringTask } from "@/features/recurringTodo/api";
 import { readTaskViewState, saveTaskViewState } from "@/features/tasks/taskViewState";
@@ -8,7 +8,7 @@ import { isInterruptedRead } from "@jewelos/api-client/readRetry";
 import { TaskSearchControls } from "@/features/tasks/TaskSearchControls";
 import { FmsTaskWorkspace } from "@/features/tasks/fms/FmsTaskWorkspace";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Plus, RefreshCw, ShieldCheck, Upload, UserRoundPlus } from "@/components/icons";
+import { CheckCircle2, Kanban, List, Plus, RefreshCw, ShieldCheck, Upload, UserRoundPlus } from "@/components/icons";
 import { defaultSupervisedWorkFilter } from "@jewelos/core/processCoordinators";
 import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { TASK_IN_LOOP_PATH, canReviewTask, deriveTaskMutationCapability, hasPermission, type TaskFeedStatusFilter } from "@jewelos/core";
@@ -36,6 +36,9 @@ import { TaskAdminControls } from "@/features/tasks/TaskAdminControls";
 import { TASK_PAGE_SIZE, type TaskPageCounts, type TaskWorkspaceView } from "@jewelos/core";
 import { TaskCard, type TaskCardAction } from "@/features/tasks/TaskCard";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
+import { Pills } from "@/components/kit";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { taskTabPath, taskTabs } from "@/features/tasks/taskTabs";
 import { TaskFilterBar } from "@/features/tasks/TaskFilterBar";
 import { OnDemandDutiesPanel } from "@/features/tasks/OnDemandDutiesPanel";
 import type { OnDemandDuty } from "@jewelos/core";
@@ -52,6 +55,11 @@ import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSE
 
 const TASK_TOPICS = ["tasks", "forms", "fms", "organization"] as const;
 const SupervisingPanel = lazyPage("tasks-supervising", () => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
+const TaskBoard = lazyPage("tasks-board", () => import("@/features/tasks/TaskBoard").then((m) => ({ default: m.TaskBoard })));
+const TaskWeekStrip = lazyPage("tasks-week", () => import("@/features/tasks/TaskWeek").then((m) => ({ default: m.TaskWeekStrip })));
+const LAYOUT_KEY = "jewelos.tasks-layout";
+const readLayout = (): "board" | "list" => { try { return window.localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "board"; } catch { return "board"; } };
+const SCOPES: readonly Readonly<{ value: TaskDateScope; label: string }>[] = [{ value: "overall", label: "Overall" }, { value: "today", label: "Today" }, { value: "overdue", label: "Overdue" }];
 const SUPERVISING_SEARCH = "?view=supervising";
 
 export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
@@ -132,6 +140,15 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const canUseVoice = access ? hasPermission(access, "tasks.voice_assign") : false;
   // The server re-checks both permissions and every doer's store on save.
 
+  // Classic on a computer shows the list as a board unless the person prefers the list (remembered on this device).
+  const classic = useClassicFrame();
+  const roomForBoard = useMediaQuery("(min-width: 1180px)");
+  const phone = useMediaQuery("(max-width: 767px)");
+  const [layout, setLayout] = useState(readLayout);
+  const chooseLayout = (next: "board" | "list") => { setLayout(next); try { window.localStorage.setItem(LAYOUT_KEY, next); } catch { /* optional convenience */ } };
+  const boardable = classic && roomForBoard && !focusedTaskId && !supervising && !exploring && workspaceView !== "fms" && !link.status;
+  const board = boardable && layout === "board";
+
   const tabCountsIdentity = `${profile?.id}|${selectedCalendarScope}|${statusFilter}|${exploring ? searchIdentity : "board"}|${canManage}|${hasAdminTaskView}`;
   const pageIdentity = `${calendarScope}|${profile?.id}|${workspaceView}|${statusFilter}|${offset}|${focusedTaskId}|${searchIdentity}`;
 
@@ -196,6 +213,13 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         void refreshTabCounts();
         return;
       }
+      if (board) {
+        // The board reads its own columns; the badges and category names are still needed.
+        await ensureMyRecurringTasks().catch(() => undefined);
+        void loadCategories();
+        void refreshTabCounts();
+        return;
+      }
       if (exploring) {
         const pendingPage = loadTaskSearchPage(profile.id, profile.tenant_id, effectiveFilters, offset);
         void loadCategories();
@@ -225,7 +249,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         setLoading(false);
       }
     }
-  }, [profile, focusedTaskId, workspaceView, statusFilter, offset, pageIdentity, hasAdminTaskView, exploring, effectiveFilters, selectedCalendarScope, canManage, tabCountsIdentity, calendarScope, categoryActor, supervising]);
+  }, [profile, focusedTaskId, workspaceView, statusFilter, offset, pageIdentity, hasAdminTaskView, exploring, effectiveFilters, selectedCalendarScope, canManage, tabCountsIdentity, calendarScope, categoryActor, supervising, board]);
 
   useEffect(() => { hasCompletedInitialLoad.current = false; setTabCounts({}); setCountsError(false); if (!restored || restored.actorId !== profile?.id) { setFilters(defaultTaskSearch()); setQuery(""); setOffset(0); } setSections({}); }, [profile?.id]);
   const previousPath = useRef(path);
@@ -341,9 +365,35 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     await refresh();
   };
 
-  return (
-    <section data-focus-page="tasks" data-focus-plain="" className="-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-bg pb-24 text-task-text sm:-m-6 md:min-h-[calc(100vh-4rem)] md:pb-10">
+  const selectTab = (target: Parameters<Parameters<typeof taskTabs>[0]["onSelect"]>[0]) => {
+    if ("path" in target) navigateTo(target.path);
+    else if (target.tab === "calendar") navigateTo(taskTabPath("calendar"));
+    else if (target.tab === "supervising") { if (focusedTaskId) navigateTo(taskTabPath("supervising")); else openSupervising(); }
+    else if (focusedTaskId) navigateTo(taskListPath({ view: target.tab }));
+    else changeView(target.tab);
+  };
+  useSectionTabs(taskTabs({ all: hasAdminTaskView, assigningLeft: canManage && hasAdminTaskView, importTasks: canManage, supervising: showSupervising, supervisingCount: probe?.open, counts: visibleTabCounts, selected: supervising ? "supervising" : focusedTaskId ? null : workspaceView, onSelect: selectTab }));
+  const chooseScope = (scope: TaskDateScope) => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); };
+  const taskCard = (task: TaskBundle, open = false) => profile ? <TaskCard capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} initiallyOpen={open} key={task.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} onAction={(action) => handleAction(task, action)} task={task} viewerId={profile.id} /> : null;
+  const searching = !focusedTaskId && !supervising && (workspaceView !== "fms" || exploring);
+  const classicTools = focusedTaskId || supervising ? null : <div className="mb-3 space-y-3">
+    {phone && workspaceView === "mine" && !exploring && profile ? <Suspense fallback={<div aria-hidden className="skeleton h-[4.5rem] rounded-[1.375rem]" />}><TaskWeekStrip onNavigate={navigateTo} profileId={profile.id} refreshKey={dutiesVersion} /></Suspense> : null}
+    <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+      {boardable ? <div aria-label="Layout" className="flex shrink-0 rounded-[0.875rem] bg-task-bg p-1 ring-1 ring-inset ring-task-border" role="group">{([["board", "Board", Kanban], ["list", "List", List]] as const).map(([id, label, Icon]) => <button aria-pressed={layout === id} className={cn("inline-flex h-8 items-center gap-1.5 rounded-[0.625rem] px-3 text-[13px] font-semibold", layout === id ? "bg-tint-gold text-tint-gold-ink" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => chooseLayout(id)} type="button"><Icon size={17} />{label}</button>)}</div> : null}
+      {phone ? null : <Pills label="Task date scope" onChange={chooseScope} options={SCOPES} value={calendarScope} />}
+      {searching ? <div className="order-first w-full min-w-0 md:order-none md:ml-auto md:max-w-md md:flex-1"><TaskSearchControls canViewAll={hasAdminTaskView} inline onChange={changeSearch} value={filters} /></div> : null}
+      {canCreateTasks ? <Button aria-label="Create task" className="hidden shrink-0 md:inline-flex" onClick={() => void openComposer()} variant="secondary"><Plus size={18} />Create task</Button> : null}
+    </div>
+    <div className="flex items-center gap-2 empty:hidden">
+    {phone ? <label className="shrink-0"><span className="sr-only">Task date scope</span><select className="min-h-11 rounded-full bg-tint-slate py-0 pl-3.5 pr-8 text-sm font-semibold text-tint-slate-ink" onChange={(event) => chooseScope(event.target.value as TaskDateScope)} value={calendarScope}>{SCOPES.map((scope) => <option key={scope.value} value={scope.value}>{scope.label}</option>)}</select></label> : null}
+    {!exploring && workspaceView !== "fms" && !board ? <Pills className="min-w-0" label="Task filters" onChange={changeStatus} options={[{ value: "pending", label: "To do", count: counts?.pending }, { value: "overdue", label: "Overdue", count: counts?.overdue, dot: "bg-task-overdue" }, { value: "completed", label: "Done", count: counts?.completed, dot: "bg-success" }]} value={statusFilter} /> : null}
+    </div>
+  </div>;
 
+  return (
+    <section data-focus-page="tasks" data-focus-plain="" className={classic ? "pb-20 text-task-text md:pb-4" : "-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-bg pb-24 text-task-text sm:-m-6 md:min-h-[calc(100vh-4rem)] md:pb-10"}>
+
+      {classic ? <><PageTitle>Tasks</PageTitle>{classicTools}</> : <>
       {/* One toolbar: the title, the date scope and search share a row on wide screens. */}
       <div data-focus-plain="" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-task-border px-3 py-2.5 sm:px-5">
         <PageTitle>Tasks</PageTitle>
@@ -359,7 +409,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           ...(hasAdminTaskView ? [["all", "All Tasks", visibleTabCounts.all] as const] : []),
         ] as const).map(([view, label, count]) => <button
           aria-pressed={!supervising && workspaceView === view}
-          className={`relative min-h-11 shrink-0 px-3 pb-3 text-sm font-semibold ${!supervising && workspaceView === view ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-task-accent" : "text-task-text-muted"}`}
+          className={`relative min-h-11 shrink-0 px-3 pb-3 text-sm font-semibold ${!supervising && workspaceView === view ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold" : "text-task-text-muted"}`}
           key={view}
           onClick={() => { if (focusedTaskId) navigateTo(taskListPath({ view })); else changeView(view); }}
           type="button"
@@ -368,7 +418,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         </button>)}
         {showSupervising ? <button
           aria-pressed={supervising}
-          className={`relative inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 px-3 pb-3 text-sm font-semibold ${supervising ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-task-accent" : "text-task-text-muted"}`}
+          className={`relative inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 px-3 pb-3 text-sm font-semibold ${supervising ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold" : "text-task-text-muted"}`}
           onClick={openSupervising}
           type="button"
         ><ShieldCheck aria-hidden className="size-4" />Supervising {probe ? <span className="tabular-nums">({probe.open})</span> : null}</button> : null}
@@ -376,26 +426,26 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           {hasAdminTaskView ? <button aria-label="Assigning Left" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/assigning-left")} type="button"><UserRoundPlus className="size-5 shrink-0" /><span className="hidden sm:inline">Assigning Left</span></button> : null}
           <button aria-label="Bulk Import" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/import")} type="button"><Upload className="size-5 shrink-0" /><span className="hidden sm:inline">Bulk Import</span></button>
         </div> : null}
-      </div>{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
-      <>{focusedTaskId?<div className="px-4 py-3 text-sm text-task-text-muted">Selected task | <button className="min-h-11 text-task-accent" onClick={()=>navigateTo("/tasks")}>Return to task feed</button></div>:null}</>{!exploring && !supervising && workspaceView !== "fms" ? <TaskFilterBar counts={counts} onStatusChange={changeStatus} status={statusFilter} /> : null}
+      </div></>}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
+      <>{focusedTaskId?<div className="px-4 py-3 text-sm text-task-text-muted">Selected task | <button className="min-h-11 text-task-accent" onClick={()=>navigateTo("/tasks")}>Return to task feed</button></div>:null}</>{!classic && !exploring && !supervising && workspaceView !== "fms" ? <TaskFilterBar counts={counts} onStatusChange={changeStatus} status={statusFilter} /> : null}
 
-      <div className="w-full p-3 sm:p-5">
+      <div className={classic ? "w-full" : "w-full p-3 sm:p-5"}>
         {supervising && !focusedTaskId ? <Suspense fallback={<div aria-label="Loading supervised work" className="skeleton h-40 rounded-2xl" role="status" />}><SupervisingPanel canAll={canSeeAllSupervision} onNavigate={navigateTo} /></Suspense> : <>
         {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} /> : null}
         {keepLoadedTasks ? errorPanel : null}
         {countsError ? <Notice tone="danger">Unable to refresh subsection counts. Reopen Tasks to retry.</Notice> : null}
-        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className="grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg" data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}<TaskCard viewerId={profile.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} key={task.id} onAction={(action) => handleAction(task, action)} task={task} /></div>) : null}</div>}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : board && profile ? <Suspense fallback={<div aria-label="Loading the board" className="skeleton h-[28rem] rounded-[1.375rem]" role="status" />}><TaskBoard actorId={profile.id} categoryName={(id) => categoryNames.get(id)} onStatus={(status) => { chooseLayout("list"); changeStatus(status); }} refreshKey={dutiesVersion} renderTask={(task) => taskCard(task, true)} scope={calendarScope} tenantId={profile.tenant_id} view={workspaceView} /></Suspense> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className={classic ? "grid items-start gap-3" : "grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg"} data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}{taskCard(task)}</div>) : null}</div>}
         </>}
       </div>
 
-      {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) && loadedIdentity === pageIdentity ? <nav aria-label="Task pages" className="flex items-center justify-center gap-3 px-4 pb-5">
+      {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) && !board && loadedIdentity === pageIdentity && (!classic || total > TASK_PAGE_SIZE || offset > 0) ? <nav aria-label="Task pages" className="flex items-center justify-center gap-3 px-4 pb-5">
         <Button variant="secondary" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - TASK_PAGE_SIZE))}>Previous</Button>
         <span className="text-sm text-task-text-muted">{total === 0 ? "0 tasks" : `${offset + 1} - ${Math.min(offset + TASK_PAGE_SIZE, total)} of ${total}`}</span>
         <Button variant="secondary" disabled={loading || offset + TASK_PAGE_SIZE >= total} onClick={() => setOffset(offset + TASK_PAGE_SIZE)}>Next</Button>
       </nav> : null}
 
-      {canCreateTasks ? <div className={cn("fixed right-3 z-20 md:right-8", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0], floatingAway && FLOATING_HIDDEN_CLASSES)}>
-        <Button aria-label="Create task" className="size-12 rounded-full p-0 md:size-14 shadow-lift ring-4 ring-task-bg/60 md:h-14 md:w-auto md:rounded-2xl md:px-5" onClick={() => void openComposer()}><Plus className="size-6" /><span className="hidden md:inline">Create Task</span></Button>
+      {canCreateTasks ? <div className={cn("fixed right-3 z-20 md:right-8", classic && "md:hidden", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0], floatingAway && FLOATING_HIDDEN_CLASSES)}>
+        <Button aria-label="Create task" className="size-14 rounded-[1.25rem] p-0 shadow-lift md:w-auto md:px-5" onClick={() => void openComposer()}><Plus className="size-6" /><span className="hidden md:inline">Create Task</span></Button>
       </div> : null}
 
       {composerOpen && canCreateTasks && references && profile ? <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} onClose={() => setComposerOpen(false)} onCreated={() => { setComposerOpen(false); void refresh(); void syncGoogleCalendars().catch(() => undefined); }} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} /> : null}

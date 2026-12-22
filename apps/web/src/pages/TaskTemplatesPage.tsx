@@ -376,7 +376,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               aria-current={tab === item ? "page" : undefined}
               className={
                 tab === item
-                  ? "relative min-h-11 shrink-0 px-3 text-sm font-semibold text-task-text after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-task-accent"
+                  ? "relative min-h-11 shrink-0 px-3 text-sm font-semibold text-task-text after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold"
                   : "min-h-11 shrink-0 px-3 text-sm font-medium text-task-text-muted hover:text-task-text"
               }
               key={item}

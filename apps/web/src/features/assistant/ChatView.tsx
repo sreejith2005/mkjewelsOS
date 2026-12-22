@@ -24,10 +24,10 @@ function EscalationCard({ bubble, busy, onAskPerson, onWithdraw }: {
   const escalation = bubble.escalation;
   if (!escalation) {
     if (dismissed) return null;
-    return <div className="mt-3 rounded-xl border border-task-accent/40 bg-task-accent-soft p-3">
+    return <div className="mt-3 rounded-xl border border-task-accent/40 bg-tint-gold p-3">
       <p className="text-sm text-task-text">Kiara could not answer this confidently. Send your question to a person who can, such as your manager? It does not use one of your daily questions.</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-task-accent px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => onAskPerson(bubble.offer!.messageId)} type="button">
+        <button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gold px-3 text-sm font-semibold text-on-gold hover:brightness-105 hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => onAskPerson(bubble.offer!.messageId)} type="button">
           {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <UserRound aria-hidden className="size-4" />}Ask a person
         </button>
         <button className="min-h-9 rounded-lg border border-task-border px-3 text-sm text-task-text hover:bg-task-muted" disabled={busy} onClick={() => setDismissed(true)} type="button">No thanks</button>
@@ -117,7 +117,7 @@ export function ChatView({
         <p className="mt-2 text-sm text-task-text-muted">Ask me about your work, how to use JewelOS, or company procedures. You can write in English, Hindi, or Hinglish.</p>
         <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
           {KIARA_SUGGESTIONS.map((suggestion) => <button
-            className="min-h-12 rounded-xl border border-task-border bg-task-bg px-4 py-2 text-left text-sm text-task-text transition-colors hover:border-task-accent hover:bg-task-accent-soft disabled:opacity-50"
+            className="min-h-12 rounded-xl border border-task-border bg-task-bg px-4 py-2 text-left text-sm text-task-text transition-colors hover:border-task-accent hover:bg-tint-gold disabled:opacity-50"
             disabled={locked || voiceBusy}
             key={suggestion}
             onClick={() => onSend(suggestion)}
@@ -127,7 +127,7 @@ export function ChatView({
       </div> : null}
       {bubbles.map((bubble) => bubble.role === "user"
         ? <div className="flex justify-end" key={bubble.id}>
-          <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-lg bg-task-accent-soft px-4 py-2.5 text-[15px] leading-relaxed text-task-text sm:max-w-[75%]">{bubble.text}</p>
+          <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-lg bg-tint-gold px-4 py-2.5 text-[15px] leading-relaxed text-task-text sm:max-w-[75%]">{bubble.text}</p>
         </div>
         : bubble.role === "human"
         ? <div className="flex justify-start gap-2" key={bubble.id}>
@@ -169,7 +169,7 @@ export function ChatView({
           value={draft}
         />
         {canUseVoice ? <KiaraMicButton disabled={locked} voice={voice} /> : null}
-        <button aria-label="Send" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-task-accent text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" disabled={locked || voiceBusy || !draft.trim()} type="submit">
+        <button aria-label="Send" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold text-on-gold hover:brightness-105 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" disabled={locked || voiceBusy || !draft.trim()} type="submit">
           {sending ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <SendHorizontal aria-hidden className="size-5" />}
         </button>
       </div>

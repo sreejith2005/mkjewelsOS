@@ -28,6 +28,11 @@ export function useSectionTabs(tabs: readonly SectionTab[]): boolean {
   return chrome !== null;
 }
 
+/** True inside Classic's frame; false in Focus and in a component shown on its own. */
+export function useClassicFrame(): boolean {
+  return useContext(SectionChromeContext) !== null;
+}
+
 export function useSectionChromeState(title: string) {
   const [tabs, setTabs] = useState<readonly SectionTab[] | null>(null);
   return { tabs, chrome: useMemo<Chrome>(() => ({ title, setTabs }), [title]) };

@@ -46,8 +46,8 @@ export const TaskChecklist = forwardRef<HTMLElement, Readonly<{
             aria-disabled={locked || undefined}
             className={cn(
               "flex min-h-14 w-full scroll-mb-32 scroll-mt-24 select-none items-start gap-3 rounded-xl border p-3 text-left transition-[background-color,border-color,transform] duration-100 disabled:cursor-default",
-              interactive && !disabled && !locked && "active:scale-[0.98] active:bg-task-accent-soft",
-              item.is_completed ? "border-task-accent/50 bg-task-accent-soft" : isNext ? "border-task-accent bg-task-bg ring-1 ring-task-accent" : unlocked && interactive ? "border-task-border bg-task-bg" : "border-task-border bg-task-muted",
+              interactive && !disabled && !locked && "active:scale-[0.98] active:bg-tint-gold",
+              item.is_completed ? "border-task-accent/50 bg-tint-gold" : isNext ? "border-task-accent bg-task-bg ring-1 ring-task-accent" : unlocked && interactive ? "border-task-border bg-task-bg" : "border-task-border bg-task-muted",
               locked && "opacity-60",
             )}
             data-next-step={isNext || undefined}
@@ -60,7 +60,7 @@ export const TaskChecklist = forwardRef<HTMLElement, Readonly<{
             role="checkbox"
             type="button"
           >
-            <span aria-hidden="true" className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors duration-100", item.is_completed ? "border-task-accent bg-task-accent text-task-text" : isNext ? "border-task-accent bg-task-bg text-task-text-muted" : "border-task-border bg-task-bg text-task-text-muted")}>
+            <span aria-hidden="true" className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors duration-100", item.is_completed ? "border-task-accent bg-gold text-on-gold hover:brightness-105" : isNext ? "border-task-accent bg-task-bg text-task-text-muted" : "border-task-border bg-task-bg text-task-text-muted")}>
               {item.is_completed ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-3.5" /> : null}
             </span>
             <span className={cn("min-w-0 flex-1 break-words text-base leading-snug text-task-text", item.is_completed && "text-task-text-muted")}>

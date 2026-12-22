@@ -135,7 +135,7 @@ export function TaskSupervision({ work }: Readonly<{ work: WorkRef }>) {
                     </label>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button className="bg-task-accent text-task-text hover:bg-task-accent/90" disabled={busy || (needsRemark && !remark.trim())} type="submit">{busy ? "Saving…" : "Save follow-up"}</Button>
+                    <Button className="bg-gold text-on-gold hover:brightness-105" disabled={busy || (needsRemark && !remark.trim())} type="submit">{busy ? "Saving…" : "Save follow-up"}</Button>
                     {done ? <span aria-live="polite" className="text-xs text-success">{done}</span> : null}
                   </div>
                   <p className="text-[0.6875rem] text-task-text-muted">The Doer is notified. Follow-ups never change the task itself.</p>

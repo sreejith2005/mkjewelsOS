@@ -53,7 +53,7 @@ function Toggle({ pressed, onClick, children, label }: { pressed: boolean; onCli
       aria-pressed={pressed}
       className={cn(
         "min-h-10 min-w-10 rounded-lg border px-2 text-sm",
-        pressed ? "border-task-accent bg-task-accent-soft font-semibold text-task-text" : "border-task-border bg-task-bg text-task-text-muted",
+        pressed ? "border-task-accent bg-tint-gold font-semibold text-task-text" : "border-task-border bg-task-bg text-task-text-muted",
       )}
       onClick={onClick}
       type="button"

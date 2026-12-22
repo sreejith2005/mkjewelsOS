@@ -145,7 +145,7 @@ export function EmployeeTable({
                   return (
                     <td className="px-1 py-1 text-right" key={column.key}>
                       {count > 0 && column.selector ? (
-                        <button className={`min-h-8 min-w-8 rounded-md px-1.5 tabular-nums hover:bg-task-accent-soft hover:underline ${tone}`} onClick={() => onOpenCell(row, column.selector!, count)} title={`Open ${row.employee_name}: ${column.label}`} type="button">
+                        <button className={`min-h-8 min-w-8 rounded-md px-1.5 tabular-nums hover:bg-tint-gold hover:underline ${tone}`} onClick={() => onOpenCell(row, column.selector!, count)} title={`Open ${row.employee_name}: ${column.label}`} type="button">
                           {count.toLocaleString("en-IN")}
                         </button>
                       ) : <span className={`px-1.5 tabular-nums ${tone}`}>{count}</span>}

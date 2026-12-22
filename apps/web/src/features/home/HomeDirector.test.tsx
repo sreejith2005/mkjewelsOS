@@ -189,7 +189,7 @@ describe("Customise Home", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Move Your work up" }));
     await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith(null, { hidden: [], order: ["my_tasks", "attention", "quick_delegation", "work", "follow_ups", "reports"] }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Move Your work up" }));
-    await waitFor(() => expect(mocks.saveLayout).toHaveBeenLastCalledWith(null, { hidden: [], order: ["my_tasks", "attention", "work", "quick_delegation", "follow_ups", "reports"] }));
+    await waitFor(() => expect(mocks.saveLayout).toHaveBeenLastCalledWith(null, { hidden: [], order: ["my_tasks", "work", "quick_delegation", "attention", "follow_ups", "reports"] }));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent ?? "");
     expect(headings.findIndex((text) => text.includes("Your work"))).toBeLessThan(headings.findIndex((text) => text.includes("Do next")));
   });

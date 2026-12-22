@@ -69,7 +69,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
   if(!data)return null;
   const tz=data.timezone;
-  const openTasks=data.tasks.filter((task)=>task.status!=="completed"); 
+  const openTasks=data.tasks.filter((task)=>task.status!=="completed");
   const overdue=openTasks.filter((task)=>task.overdue).length+data.fms_stages.filter((stage)=>stage.sla_breached).length;
   const heroScope=heroChoice??(profile?.user_role==="super_admin"||profile?.user_role==="admin"?"team":"me");
   const teamHero=team&&heroScope==="team"?team.summary:null;

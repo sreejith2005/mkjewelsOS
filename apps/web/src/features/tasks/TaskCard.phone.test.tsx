@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TaskMutationCapability } from "@jewelos/core";
 import type { TaskBundle } from "./api";
 import { TaskCard } from "./TaskCard";
+import { SectionChromeProvider } from "@/components/shell/sectionChrome";
 vi.mock("@/features/fms/FmsWorkContext", () => ({ FmsWorkContext: () => null }));
 vi.mock("./TaskRemarks", () => ({ TaskRemarks: () => null }));
 vi.mock("./TaskSupervision", () => ({ TaskSupervision: () => null }));
@@ -106,4 +107,22 @@ it("offers the next checklist step instead of Complete while steps are open", ()
   const page = screen.getByRole("dialog");
   expect(within(page).queryByRole("button", { name: /Complete/ })).toBeNull();
   expect(within(page).getByRole("button", { name: /Continue checklist · 1 of 3/ })).toBeTruthy();
+});
+
+const inFrame = (node: React.ReactNode) => <SectionChromeProvider value={{ title: "Tasks", setTabs: () => undefined }}>{node}</SectionChromeProvider>;
+it("in Classic's frame shows a card, with the one action on late work only", () => {
+  const onAction = vi.fn().mockResolvedValue(undefined);
+  const late = { ...task, status: "pending", planned_datetime: "2020-01-01T10:00:00Z" } as typeof task;
+  const { rerender } = render(inFrame(<TaskCard capability={capability} categoryLabel={null} onAction={onAction} task={late} />));
+  fireEvent.click(screen.getByRole("button", { name: /^Complete task/ }));
+  return vi.waitFor(() => expect(onAction).toHaveBeenCalledWith({ kind: "complete" })).then(() => {
+    rerender(inFrame(<TaskCard capability={capability} categoryLabel={null} onAction={onAction} task={{ ...late, planned_datetime: "2999-01-01T10:00:00Z" }} />));
+    expect(screen.queryByRole("button", { name: /^Complete task/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Open task/ }));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: /^Complete task/ })).toBeTruthy();
+  });
+});
+it("in Classic's frame offers no action to someone who may not change the task", () => {
+  render(inFrame(<TaskCard capability={{ ...capability, access: "watcher", canMutate: false }} categoryLabel={null} onAction={vi.fn()} task={{ ...task, status: "pending", planned_datetime: "2020-01-01T10:00:00Z" } as typeof task} />));
+  expect(screen.queryByRole("button", { name: /^Complete task/ })).toBeNull();
 });

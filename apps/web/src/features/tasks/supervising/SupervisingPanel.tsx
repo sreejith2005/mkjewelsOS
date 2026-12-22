@@ -126,7 +126,7 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
       <div aria-label="Supervised work" className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group">
         {VIEWS.map((view) => <button
           aria-pressed={filter.view === view}
-          className={`min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium ${filter.view === view ? "border-task-accent bg-task-accent-soft text-task-text font-semibold" : "border-task-border bg-task-bg text-task-text"} ${view === "overdue" && counts?.overdue ? "font-semibold" : ""}`}
+          className={`min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium ${filter.view === view ? "border-task-accent bg-tint-gold text-task-text font-semibold" : "border-task-border bg-task-bg text-task-text"} ${view === "overdue" && counts?.overdue ? "font-semibold" : ""}`}
           key={view}
           onClick={() => set({ view })}
           type="button"

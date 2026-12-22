@@ -221,7 +221,7 @@ function Table({ title, info, head, children, empty }: { title: string; info?: s
       {empty ? <EmptyMessage>No supervised work in this view.</EmptyMessage> : (
         <div className="overflow-x-auto rounded-xl border border-task-border" role="region" aria-label={title} tabIndex={0}>
           <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-task-accent-soft text-left text-xs font-bold"><tr>{head.map((h, i) => <th className={`px-2 py-2.5 ${i ? "text-right" : ""}`} key={h} scope="col">{h}</th>)}</tr></thead>
+            <thead className="bg-tint-gold text-left text-xs font-bold"><tr>{head.map((h, i) => <th className={`px-2 py-2.5 ${i ? "text-right" : ""}`} key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>{children}</tbody>
           </table>
         </div>

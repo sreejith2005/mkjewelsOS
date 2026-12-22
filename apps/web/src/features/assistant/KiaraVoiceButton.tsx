@@ -34,7 +34,7 @@ export function KiaraMicButton({ disabled, voice }: { disabled: boolean; voice: 
     aria-label={recording ? "Stop recording" : "Ask by voice"}
     className={cn(
       "flex size-11 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50",
-      recording ? "border-danger/40 bg-danger/15 text-danger" : "border-task-border bg-task-bg text-task-text hover:border-task-accent hover:bg-task-accent-soft",
+      recording ? "border-danger/40 bg-danger/15 text-danger" : "border-task-border bg-task-bg text-task-text hover:border-task-accent hover:bg-tint-gold",
     )}
     disabled={busy || (disabled && !recording)}
     onClick={() => recording ? voice.stop() : void voice.start()}

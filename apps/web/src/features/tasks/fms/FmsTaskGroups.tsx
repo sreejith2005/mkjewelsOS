@@ -15,7 +15,7 @@ function Disclosure({ name, count, open, onClick, controls, detail, level }: { n
  const Icon = open ? ChevronDown : ChevronRight;
  return <button type="button" aria-expanded={open} aria-controls={controls} onClick={onClick} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-task-muted ${count ? "text-task-text" : "text-task-text-muted"}`}>
   <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 break-words"><span className="block text-xs font-mediumr text-task-text-muted">{LEVEL_LABEL[level]}</span><span className="font-semibold">{name}</span>{detail ? <span className="ml-2 text-xs font-normal text-task-text-muted">{detail}</span> : null}</span>
-  <span className={cn("rounded-full px-2.5 py-1 text-xs tabular-nums", count ? "bg-task-accent-soft font-semibold text-task-text" : "bg-task-muted")}>{count}</span>
+  <span className={cn("rounded-full px-2.5 py-1 text-xs tabular-nums", count ? "bg-tint-gold font-semibold text-task-text" : "bg-task-muted")}>{count}</span>
  </button>;
 }
 export function FmsWorkflowGroup({ family, filters, epoch, onNavigate, open, onToggle, expandedStages, onToggleStage, onStagesLoaded }: { open: boolean; onToggle: () => void; expandedStages: ReadonlySet<string>; onToggleStage: (id: string) => void; family: FmsFamilySummary; filters: FmsWorkspaceFilters; epoch: number; onNavigate: (path: string) => void; onStagesLoaded?: ((stages: readonly FmsStageSummary[]) => void) | undefined }) {
@@ -42,7 +42,7 @@ const STATUS_STYLE: Record<string, { label: string; className: string }> = {
  overdue: { label: "Overdue", className: "border-danger/40 bg-tint-rose text-tint-rose-ink" },
  waiting: { label: "Waiting", className: "border-task-border bg-task-muted text-task-text-muted" },
  completed: { label: "Completed", className: "border-success/40 bg-tint-green text-tint-green-ink" },
- pending: { label: "To do", className: "border-task-accent/40 bg-task-accent-soft text-task-text" },
+ pending: { label: "To do", className: "border-task-accent/40 bg-tint-gold text-task-text" },
 };
 /** The record's main action, named for what is actually waiting. */
 export function fmsRecordAction(record: Pick<FmsWorkspaceRecord, "status" | "target">): string {

@@ -52,7 +52,7 @@ export function QuestionsForYou({ focusId, list = listKiaraEscalations, answer =
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
-      {(["open", "answered"] as const).map((value) => <button aria-pressed={view === value} className={`min-h-9 rounded-lg border px-3 text-sm font-semibold ${view === value ? "border-task-accent bg-task-accent-soft text-task-text" : "border-task-border text-task-text hover:bg-task-muted"}`} key={value} onClick={() => { setLoading(true); setView(value); }} type="button">
+      {(["open", "answered"] as const).map((value) => <button aria-pressed={view === value} className={`min-h-9 rounded-lg border px-3 text-sm font-semibold ${view === value ? "border-task-accent bg-tint-gold text-task-text" : "border-task-border text-task-text hover:bg-task-muted"}`} key={value} onClick={() => { setLoading(true); setView(value); }} type="button">
         {value === "open" ? "Waiting for an answer" : "Answered"}
       </button>)}
       <p className="text-xs text-task-text-muted">Questions Kiara could not answer, sent by people you look after. Only you and others above them can see these.</p>

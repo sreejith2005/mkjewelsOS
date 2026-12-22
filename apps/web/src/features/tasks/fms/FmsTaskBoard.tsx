@@ -156,7 +156,7 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
       {filters.status === "active" ? <div className="no-scrollbar scroll-x -mx-1 flex gap-2 px-1" role="group" aria-label="Due">
         {DUE_TABS.map((tab) => { const value = !counts ? undefined : tab.value === "all" ? counts.active : tab.value === "overdue" ? counts.overdue : tab.value === "today" ? counts.dueToday : counts.upcoming;
           const selected = (filters.due ?? "all") === tab.value;
-          return <button aria-pressed={selected} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", selected ? "border-task-accent bg-task-accent-soft font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted", tab.value === "overdue" && value ? "text-danger" : "")} key={tab.value} onClick={() => change({ due: tab.value })} type="button">{tab.label}{value !== undefined ? ` (${value})` : ""}</button>; })}
+          return <button aria-pressed={selected} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", selected ? "border-task-accent bg-tint-gold font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted", tab.value === "overdue" && value ? "text-danger" : "")} key={tab.value} onClick={() => change({ due: tab.value })} type="button">{tab.label}{value !== undefined ? ` (${value})` : ""}</button>; })}
       </div> : null}
     </div>
 
@@ -165,7 +165,7 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
 
     {board && allColumns.length ? <div className="flex items-center gap-2">
       {columns.length ? <nav aria-label="Stages" className="no-scrollbar scroll-x -mx-1 flex min-w-0 flex-1 gap-2 px-1">
-        {columns.map((column) => <button aria-pressed={column.id === activeStage} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm", column.id === activeStage ? "border-task-accent bg-task-accent-soft font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} key={column.id} onClick={() => jump(column.id)} type="button">
+        {columns.map((column) => <button aria-pressed={column.id === activeStage} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm", column.id === activeStage ? "border-task-accent bg-tint-gold font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} key={column.id} onClick={() => jump(column.id)} type="button">
           <span className="max-w-40 truncate">{column.starting ? "Forms to start" : column.name}</span><span className="tabular-nums">{column.count}</span>{column.overdue ? <span className="size-2 rounded-full bg-danger" aria-label={`${column.overdue} overdue`} /> : null}
         </button>)}
       </nav> : <span className="flex-1" />}
@@ -184,7 +184,7 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
 }
 
 function Count({ label, value, tone }: { label: string; value: number; tone?: "today" | "overdue" }) {
-  return <div className={cn("rounded-full border px-3 py-1", tone === "overdue" && value ? "border-danger/40 bg-tint-rose text-tint-rose-ink" : tone === "today" && value ? "border-task-accent/40 bg-task-accent-soft" : "border-task-border")}>
+  return <div className={cn("rounded-full border px-3 py-1", tone === "overdue" && value ? "border-danger/40 bg-tint-rose text-tint-rose-ink" : tone === "today" && value ? "border-task-accent/40 bg-tint-gold" : "border-task-border")}>
     <dt className="inline">{label}: </dt><dd className="inline font-semibold tabular-nums">{value}</dd>
   </div>;
 }
@@ -210,7 +210,7 @@ function BoardColumn({ active, column, familyId, effective, showVersion, wide, o
       <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
         <span className="rounded-full bg-task-muted px-2 py-0.5 tabular-nums">{column.count} {effective.status === "active" ? "pending" : effective.status === "waiting" ? "waiting" : "done"}</span>
         {column.overdue ? <span className="rounded-full bg-danger/10 px-2 py-0.5 font-semibold tabular-nums text-danger">{column.overdue} overdue</span> : null}
-        {column.dueToday ? <span className="rounded-full bg-task-accent-soft px-2 py-0.5 tabular-nums">{column.dueToday} today</span> : null}
+        {column.dueToday ? <span className="rounded-full bg-tint-gold px-2 py-0.5 tabular-nums">{column.dueToday} today</span> : null}
       </p>
     </header>
     <div className="space-y-2 p-2">

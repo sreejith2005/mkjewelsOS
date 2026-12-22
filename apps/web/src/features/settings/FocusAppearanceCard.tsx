@@ -75,7 +75,7 @@ function Preview() {
       </div>
       <div className="min-w-0 flex-1 space-y-2 p-3">
         <div className="focus-hero rounded-xl p-3"><p className="text-xs focus-hero-muted">Today</p><p className="text-lg font-bold">3 tasks left</p></div>
-        <div className="flex gap-2"><span className="focus-ink rounded-full px-3 py-1 text-xs font-semibold">Primary</span><span className="rounded-full bg-task-accent px-3 py-1 text-xs font-semibold text-on-gold">Accent</span></div>
+        <div className="flex gap-2"><span className="focus-ink rounded-full px-3 py-1 text-xs font-semibold">Primary</span><span className="rounded-full bg-gold px-3 py-1 text-xs font-semibold text-on-gold hover:brightness-105">Accent</span></div>
         <div className="rounded-xl border border-task-border bg-task-bg p-2 text-xs">
           <div className="flex justify-between"><span className="text-task-text">Overdue</span><span className="font-semibold text-task-overdue">2</span></div>
           <div className="mt-1 flex justify-between"><span className="text-task-text">Done</span><span className="font-semibold text-gold-secondary">5</span></div>

@@ -28,7 +28,7 @@ export function ConversationList({
     return needle ? conversations.filter((conversation) => conversation.title.toLowerCase().includes(needle)) : conversations;
   }, [conversations, query]);
   return <div className="flex min-h-0 flex-1 flex-col gap-3">
-    <button className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-task-accent px-4 text-sm font-semibold text-white hover:opacity-90" onClick={onNew} type="button">
+    <button className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-4 text-sm font-semibold text-on-gold hover:brightness-105 hover:opacity-90" onClick={onNew} type="button">
       <MessageSquarePlus aria-hidden className="size-4" /> New chat
     </button>
     {loading && conversations.length === 0 ? <p className="px-1 text-sm text-task-text-muted">Loading your chats…</p> : null}
@@ -41,7 +41,7 @@ export function ConversationList({
         <button
           aria-current={conversation.id === activeId ? "true" : undefined}
           className={conversation.id === activeId
-            ? "min-w-0 flex-1 rounded-lg bg-task-accent-soft px-3 py-2 text-left"
+            ? "min-w-0 flex-1 rounded-lg bg-tint-gold px-3 py-2 text-left"
             : "min-w-0 flex-1 rounded-lg px-3 py-2 text-left hover:bg-task-muted"}
           onClick={() => onSelect(conversation.id)}
           type="button"

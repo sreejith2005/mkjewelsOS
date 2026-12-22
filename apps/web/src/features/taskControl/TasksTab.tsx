@@ -31,8 +31,8 @@ type TaskSelection = Readonly<{ ids: readonly string[]; onChange: (ids: string[]
 const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: IconType; badge: string; edge: string }>> = {
   one_time: { Icon: CircleDot, badge: "border border-task-border bg-task-muted text-task-text", edge: "border-l-task-text-muted/50" },
   recurring: { Icon: Repeat, badge: "bg-tint-gold text-tint-gold-ink", edge: "border-l-gold" },
-  fms_step: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
-  fms_start: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
+  fms_step: { Icon: Workflow, badge: "bg-tint-gold text-task-text", edge: "border-l-task-accent" },
+  fms_start: { Icon: Workflow, badge: "bg-tint-gold text-task-text", edge: "border-l-task-accent" },
   crm: { Icon: Contact, badge: "bg-champagne/40 text-task-text", edge: "border-l-champagne" },
 };
 
@@ -252,7 +252,7 @@ export function TasksTab({
                 aria-pressed={kind === value}
                 className={
                   kind === value
-                    ? "min-h-9 shrink-0 rounded-full border border-task-accent bg-task-accent-soft px-3 text-xs font-semibold text-task-text"
+                    ? "min-h-9 shrink-0 rounded-full border border-task-accent bg-tint-gold px-3 text-xs font-semibold text-task-text"
                     : "min-h-9 shrink-0 rounded-full border border-task-border px-3 text-xs font-medium text-task-text hover:bg-task-muted"
                 }
                 key={value}
