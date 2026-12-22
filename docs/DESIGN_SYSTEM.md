@@ -7,6 +7,12 @@ keeps only the Focus colours equal to the CSS. The light `themes` values, and th
 below, differ from `index.css` today; what the web app shows is `index.css`, and Classic keeps those
 colours (owner decision 2026-12-22). Update this page when those change.
 
+## The approved premium design (owner, 2026-12-22)
+
+`design/premium/README.md` is the look being built for Classic. Where this page differs from it (typeface, icons, tints,
+muted text, card borders, uppercase labels, top bar, drawer, phone bar), that page wins, and this page is corrected as
+each part is built.
+
 ## How free a design is (owner decision 2026-12-22)
 
 Classic is the main interface: same colours, open layout. Customize (Focus until its rename) is the

@@ -30,6 +30,7 @@ maintained documents:
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence pilot rules, AWS processing build, secrets, device matrix and activation |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/ATTENDANCE.md` | Attendance: check-in places, day rules, corrections, automatic absence and buddies, salary |
+| `docs/design/premium/README.md` | The approved premium design: pictures, exact HTML, tokens, navigation and what each screen maps to. Wins over older visual rules |
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
@@ -201,9 +202,18 @@ under the Git tag `mobile-native-archive` and are not a reference.
    `docs/DESIGN_SYSTEM.md` ("How free a design is"). **Customize** replaces
    Focus: the configurable interface, where colours and page layouts can be
    changed. Code and stored values keep the name `focus` until a planned rename.
-   - A Classic page is rebuilt one route at a time. Move its data, permission
-     and action logic into a shared hook first, unchanged, and keep the previous
-     layout available as the way back until the owner accepts the new one.
+   - **The approved premium design (owner, 2026-12-22) is
+     `docs/design/premium/README.md`** with its pictures and HTML. Build it as
+     drawn, section by section, without asking again for each page. Where it
+     differs from a visual rule here, in `docs/DESIGN_SYSTEM.md` or in a test
+     that only fixes an old layout, the design wins: correct the rule or test in
+     the same change and go on. It also covers its new colours, typeface, icon
+     set and navigation. Stop for the owner only for a hosted action, or if a
+     screen cannot be built without weakening something under "Not relaxed".
+   - Move a page's data, permission and action logic into a shared hook first,
+     unchanged. For a page of the approved design the way back is reverting its
+     commit; for any other redesign keep the previous layout until the owner
+     accepts the new one.
    - Update a test that only fixes an old layout; keep what it protects
      (behaviour, access, accessibility). Never delete that coverage.
    - A saved Customize layout is validated data: named blocks, order, widths,
@@ -378,7 +388,7 @@ Authorization:
 - Add deferred-response regression tests for loading dependencies you change.
   Check desktop and phone navigation, slow/failing optional requests, and saves.
 - After the production build run `pnpm.cmd check:web-performance`. CI enforces
-  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1420 KiB (raised from 1400 by the owner on 2026-12-22).
+  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1520 KiB (raised from 1420 by the owner on 2026-12-22 for the premium design).
   Do not raise budgets to make a regression pass; investigate the import graph.
   Bundle checks do not prove authenticated API/database or interaction timing.
 
