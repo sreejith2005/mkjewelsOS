@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { activityBrief, clientBrief, clientBriefReads, type ClientBriefRow } from "@jewelos/core/activityBrief";
 import { loadCrmV2Timeline, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { EmptyMessage, Panel, StatusDot } from "@/features/analytics/components";
 import { signedTaskEvidenceUrl } from "@/features/taskEvidence/api";
@@ -27,9 +28,9 @@ type TaskSelection = Readonly<{ ids: readonly string[]; onChange: (ids: string[]
  * one-time, recurring, FMS or CRM at a glance -- the label carries the meaning,
  * the colour only speeds up scanning.
  */
-const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: ComponentType<{ className?: string }>; badge: string; edge: string }>> = {
+const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: IconType; badge: string; edge: string }>> = {
   one_time: { Icon: CircleDot, badge: "border border-task-border bg-task-muted text-task-text", edge: "border-l-task-text-muted/50" },
-  recurring: { Icon: Repeat, badge: "bg-gold/15 text-gold-secondary", edge: "border-l-gold" },
+  recurring: { Icon: Repeat, badge: "bg-tint-gold text-tint-gold-ink", edge: "border-l-gold" },
   fms_step: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
   fms_start: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
   crm: { Icon: Contact, badge: "bg-champagne/40 text-task-text", edge: "border-l-champagne" },
@@ -38,7 +39,7 @@ const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: ComponentType<{ classNam
 function KindBadge({ kind }: { kind: TaskWorkKind }) {
   const { Icon, badge } = KIND_STYLE[kind];
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold", badge)} data-testid="work-kind">
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", badge)} data-testid="work-kind">
       <Icon className="size-3.5 shrink-0" />
       {TASK_WORK_KIND_LABELS[kind]}
     </span>
@@ -48,8 +49,8 @@ function KindBadge({ kind }: { kind: TaskWorkKind }) {
 function WorkTypeChip({ row }: { row: TaskRow }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        row.is_upload_work ? "bg-task-border/60 text-task-text-muted" : "bg-gold/15 text-gold-secondary"
+      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semiboldr ${
+        row.is_upload_work ? "bg-task-border/60 text-task-text-muted" : "bg-tint-gold text-tint-gold-ink"
       }`}
     >
       {row.is_upload_work ? "Upload" : "Checkbox"}
@@ -65,7 +66,7 @@ function AttachmentChip({ file, onOpen }: { file: TaskAttachmentSummary; onOpen:
   const Icon = file.mime_type?.startsWith("image/") ? ImageIcon : file.mime_type?.startsWith("video/") ? Video : FileText;
   return (
     <button
-      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-task-border px-2.5 py-1 text-[11px] text-task-text hover:bg-gold/10"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-task-border px-2.5 py-1 text-xs text-task-text hover:bg-gold/10"
       onClick={onOpen}
       title={`${file.original_filename ?? "Unnamed file"} · ${fileSize(file.size_bytes)} · uploaded by ${file.uploaded_by_name ?? "Unknown"} on ${dateTime(file.uploaded_at)}`}
       type="button"

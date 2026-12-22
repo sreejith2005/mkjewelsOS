@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mic } from "lucide-react";
+import { Mic } from "@/components/icons";
 import {
   callInterestLabel, callOutcomeLabel, callPartyName, crmCustomerPath, insightInterestLabel,
   type CallFilters, type CallInsightRow, type CallInsights, type CallInsightsSetup,

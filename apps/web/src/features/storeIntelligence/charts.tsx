@@ -47,7 +47,7 @@ export function BarChart({ title, points, valueLabel, format = (value) => String
   const showEvery = Math.max(1, Math.ceil(points.length / 7));
   return <ChartFrame format={format} points={points} summary={summary} title={title} valueLabel={valueLabel}>
     <div aria-hidden className="relative" style={{ height }}>
-      <span className="absolute -top-1 left-0 text-[11px] tabular-nums text-task-text-muted">{format(max)}</span>
+      <span className="absolute -top-1 left-0 text-xs tabular-nums text-task-text-muted">{format(max)}</span>
       <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-task-border" />
       <div className="absolute inset-0 flex items-end gap-0.5 border-b border-task-border pt-4">
         {points.map((point) => {
@@ -62,8 +62,8 @@ export function BarChart({ title, points, valueLabel, format = (value) => String
       </div>
     </div>
     {points.length > 13
-      ? <div aria-hidden className="flex justify-between text-[11px] text-task-text-muted"><span>{points[0]?.label}</span><span>{points[Math.floor(points.length / 2)]?.label}</span><span>{points.at(-1)?.label}</span></div>
-      : <div aria-hidden className="flex gap-0.5">{points.map((point, index) => <span className="min-w-0 flex-1 truncate text-center text-[11px] text-task-text-muted" key={point.key}>{index % showEvery === 0 ? point.label : ""}</span>)}</div>}
+      ? <div aria-hidden className="flex justify-between text-xs text-task-text-muted"><span>{points[0]?.label}</span><span>{points[Math.floor(points.length / 2)]?.label}</span><span>{points.at(-1)?.label}</span></div>
+      : <div aria-hidden className="flex gap-0.5">{points.map((point, index) => <span className="min-w-0 flex-1 truncate text-center text-xs text-task-text-muted" key={point.key}>{index % showEvery === 0 ? point.label : ""}</span>)}</div>}
   </ChartFrame>;
 }
 
@@ -87,7 +87,7 @@ export function LineChart({ title, points, valueLabel, format = (value) => Strin
     <div aria-hidden className="relative" onMouseLeave={() => setActive(null)}
       onMouseMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); const ratio = (event.clientX - box.left) / box.width; setActive(Math.max(0, Math.min(points.length - 1, Math.round(ratio * (points.length - 1))))); }}
       style={{ height }}>
-      <span className="absolute -top-1 left-0 text-[11px] tabular-nums text-task-text-muted">{format(max)}</span>
+      <span className="absolute -top-1 left-0 text-xs tabular-nums text-task-text-muted">{format(max)}</span>
       <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-task-border" />
       <svg className="absolute inset-0 size-full overflow-visible border-b border-task-border" preserveAspectRatio="none" viewBox="0 0 100 100">
         {segments.map((path) => <path className="stroke-gold" d={path} fill="none" key={path} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
@@ -99,7 +99,7 @@ export function LineChart({ title, points, valueLabel, format = (value) => Strin
           <span className="font-semibold">{activePoint.label}</span> · {activePoint.value === null ? "No score" : format(activePoint.value)}</div>
       </> : null}
     </div>
-    <div aria-hidden className="flex justify-between text-[10px] text-task-text-muted"><span>{points[0]?.label}</span><span>{points.at(-1)?.label}</span></div>
+    <div aria-hidden className="flex justify-between text-xs text-task-text-muted"><span>{points[0]?.label}</span><span>{points.at(-1)?.label}</span></div>
   </ChartFrame>;
 }
 

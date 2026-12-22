@@ -1,5 +1,5 @@
 import { forwardRef, useState, type ReactNode } from "react";
-import { Check, ListChecks, Lock } from "lucide-react";
+import { Check, ListChecks, Lock } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { TaskChecklist as TaskChecklistItem } from "./api";
 
@@ -31,7 +31,7 @@ export const TaskChecklist = forwardRef<HTMLElement, Readonly<{
   const [nudge, setNudge] = useState<number | null>(null);
   return <section aria-label="Checklist" className="flex scroll-mt-24 flex-col gap-3 rounded-xl border border-task-border bg-task-bg p-3 outline-none sm:p-4" ref={ref} tabIndex={-1}>
     <div className="flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-base font-semibold text-task-text"><ListChecks className="size-5 text-task-accent" />Checklist</h3>
+      <h3 className="flex items-center gap-2 text-base font-extrabold tracking-[-0.02em] text-task-text"><ListChecks className="size-5 text-task-accent" />Checklist</h3>
       <span aria-live="polite" className="text-sm tabular-nums text-task-text-muted">{saving ? "Saving… · " : ""}{done} of {items.length} done</span>
     </div>
     {interactive && done < items.length ? <p className="text-sm text-task-text-muted">Tap each step after you do it. Steps unlock in order.</p> : null}

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import {
   useCallback,
   useEffect,
@@ -16,7 +17,7 @@ import {
   Trash2,
   ArrowRightLeft,
   UserCog,
-} from "lucide-react";
+} from "@/components/icons";
 import { hasPermission,
   ADMIN_SET_PASSWORD_LENGTH,
   userFormLocationChoices,
@@ -92,13 +93,13 @@ const EMPTY: Data = {
 function Status({ value }: { value: AccountStatus }) {
   const color =
     value === "active"
-      ? "bg-success/15 text-success"
+      ? "bg-tint-green text-tint-green-ink"
       : value === "suspended"
         ? "bg-danger/15 text-danger"
-        : "bg-gold/10 text-gold-secondary";
+        : "bg-tint-gold text-tint-gold-ink";
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${color}`}
+      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}
     >
       {titleCase(value)}
     </span>
@@ -1100,7 +1101,7 @@ export function UserManagementPage() {
             <UserCog className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="page-title">Team</h1>
+            <PageTitle>Team</PageTitle>
             <p className="text-sm text-soft-grey">
               {users.length} authorized profiles ·{" "}
               {users.filter((user) => user.account_status === "active").length}{" "}
@@ -1208,7 +1209,7 @@ export function UserManagementPage() {
         </div>
         <div className="hidden overflow-x-auto rounded-xl border border-gold/15 lg:block">
           <table className="w-full min-w-[1120px] text-left text-sm">
-            <thead className="border-b border-gold/15 bg-charcoal text-xs uppercase text-soft-grey">
+            <thead className="border-b border-gold/15 bg-charcoal text-xs text-soft-grey">
               <tr>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Mobile</th>

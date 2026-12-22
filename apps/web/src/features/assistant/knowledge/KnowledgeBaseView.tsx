@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FilePlus2, FileUp, Loader2, RotateCcw, Search, Tags } from "lucide-react";
+import { FilePlus2, FileUp, Loader2, RotateCcw, Search, Tags } from "@/components/icons";
 import { knowledgeTitleFromFilename } from "@jewelos/core";
 import {
   bulkUpdateKiaraDocumentsAccess,

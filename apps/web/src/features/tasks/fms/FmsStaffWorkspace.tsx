@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import { defaultFmsWorkspaceFilters, fmsWorkspaceFilter, type TaskDateScope, type FmsStageSummary, type FmsWorkspaceStatus } from "@jewelos/core";
 import { loadFmsTaskWorkspace, loadFmsTaskStages } from "@jewelos/data/fms/taskWorkspace";
 import { Button, Field } from "@/components/ui";
@@ -75,7 +75,7 @@ export function FmsStaffWorkspace({ actorId, tenantId, onNavigate, onCount, date
   </div>
   <FmsReadState {...result} />
   {data ? <><p className="px-1 text-sm text-task-text-muted">{data.total} {filters.status} {data.total === 1 ? "assignment" : "assignments"}{filters.status === "active" ? " · Waiting work is shown separately." : ""}</p>
-   {data.families.length ? <div className="space-y-3">{data.families.map(family => <FmsWorkflowGroup key={family.id} family={family} open={expandedFamilies.has(family.id)} onToggle={() => setExpandedFamilies(previous => toggle(previous, family.id))} expandedStages={expandedStages} onToggleStage={id => setExpandedStages(previous => toggle(previous, id))} filters={effective} epoch={epoch} onNavigate={onNavigate} onStagesLoaded={autoStageFamily === family.id ? autoOpenStage : undefined} />)}</div> : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-semibold">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{filters.status === "active" && !filters.query && !filters.familyId && !filters.from && !filters.to ? "You have no workflow work to do right now." : "Try another status or clear your filters."}</p></div>}
+   {data.families.length ? <div className="space-y-3">{data.families.map(family => <FmsWorkflowGroup key={family.id} family={family} open={expandedFamilies.has(family.id)} onToggle={() => setExpandedFamilies(previous => toggle(previous, family.id))} expandedStages={expandedStages} onToggleStage={id => setExpandedStages(previous => toggle(previous, id))} filters={effective} epoch={epoch} onNavigate={onNavigate} onStagesLoaded={autoStageFamily === family.id ? autoOpenStage : undefined} />)}</div> : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-extrabold tracking-[-0.02em]">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{filters.status === "active" && !filters.query && !filters.familyId && !filters.from && !filters.to ? "You have no workflow work to do right now." : "Try another status or clear your filters."}</p></div>}
    {data.familyTotal > 50 ? <nav aria-label="Workflow pages" className="flex items-center justify-center gap-3"><Button variant="secondary" disabled={result.loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous workflows</Button><span className="text-xs">{offset + 1} - {Math.min(offset + 50, data.familyTotal)} of {data.familyTotal}</span><Button variant="secondary" disabled={result.loading || offset + 50 >= data.familyTotal} onClick={() => setOffset(offset + 50)}>Next workflows</Button></nav> : null}
   </> : null}
  </div>;

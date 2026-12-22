@@ -1,7 +1,8 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { UserSectionAccess } from "@/features/permissions/UserSectionAccess";
 import { SectionAccessMatrix } from "@/features/permissions/SectionAccessMatrix";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, KeyRound, Network, Pencil, Plus, Search, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Building2, KeyRound, Network, Pencil, Plus, Search, ShieldCheck, Users } from "@/components/icons";
 import { hasPermission, isFormerEmployee, type MyOrgScope } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
 import { loadOrganization, type OrganizationData } from "@jewelos/data/users/organization";
@@ -30,11 +31,11 @@ const EMPTY: ReferenceData = { employees: [], branches: [], departments: [], des
  */
 function AccountStatus({ value, name, onToggle, busy }: { value: Employee["account_status"]; name: string; onToggle?: ((active: boolean) => void) | undefined; busy?: boolean }) {
   const active = value === "active";
-  if (value === "left") return <span className="rounded-full bg-task-muted px-2 py-0.5 text-[10px] font-semibold uppercase text-task-text-muted">{titleCase(value)}</span>;
-  if (!onToggle) return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${active ? "bg-success/15 text-success" : "bg-task-muted text-task-text-muted"}`}>{active ? "Active" : "Inactive"}</span>;
+  if (value === "left") return <span className="rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold uppercase text-task-text-muted">{titleCase(value)}</span>;
+  if (!onToggle) return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${active ? "bg-tint-green text-tint-green-ink" : "bg-task-muted text-task-text-muted"}`}>{active ? "Active" : "Inactive"}</span>;
   return <button aria-checked={active} aria-label={`${name} account active`} className="inline-flex min-h-9 items-center gap-2 rounded-full disabled:cursor-wait disabled:opacity-60" disabled={busy} onClick={(event) => { event.stopPropagation(); onToggle(!active); }} role="switch" type="button">
     <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${active ? "bg-success" : "bg-task-border"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-task-bg shadow transition-all ${active ? "left-[1.125rem]" : "left-0.5"}`} /></span>
-    <span className={`text-[11px] font-semibold uppercase ${active ? "text-success" : "text-task-text-muted"}`}>{active ? "Active" : "Inactive"}</span>
+    <span className={`text-xs font-semibold uppercase ${active ? "text-success" : "text-task-text-muted"}`}>{active ? "Active" : "Inactive"}</span>
   </button>;
 }
 
@@ -117,7 +118,7 @@ export function TeamDirectoryPage() {
   const empty = (value: string | null | undefined) => value ? value : <span className="text-task-text-muted/70">—</span>;
   // The Users section reads in capitals (owner, 2026-12-09); emails keep their real case.
   return <section className="mx-auto w-full max-w-[110rem] uppercase [&_button]:uppercase [&_select]:uppercase">{sectionAccessEmployee && profile && access && canManageSections ? <UserSectionAccess key={sectionAccessEmployee.id} profileId={sectionAccessEmployee.id} selfId={access.profileId} tenantId={profile.tenant_id} onClose={() => setSectionAccessEmployee(null)} onSaved={load} /> : null}
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><Users className="size-5" /></span><div className="min-w-0"><h1 className="page-title">Employee Directory</h1><p className="text-sm text-soft-grey tabular-nums">{data.employees.length - formerCount} employees{employees.length !== data.employees.length - formerCount ? ` · ${employees.length} shown` : ""}</p></div></div>
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><Users className="size-5" /></span><div className="min-w-0"><PageTitle>Employee Directory</PageTitle><p className="text-sm text-soft-grey tabular-nums">{data.employees.length - formerCount} employees{employees.length !== data.employees.length - formerCount ? ` · ${employees.length} shown` : ""}</p></div></div>
       <div className="flex flex-wrap items-center gap-2">{canManageSections && profile && access ? <Button aria-pressed={sectionMatrixOpen} onClick={() => setSectionMatrixOpen((open) => !open)} type="button" variant="secondary">{sectionMatrixOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><KeyRound className="size-4" />Section access</>}</Button> : null}{canManageFranchises || canAddLocations ? <Button aria-expanded={franchisesOpen} onClick={() => setFranchisesOpen((open) => !open)} type="button" variant="secondary"><Network className="size-4" />Franchises</Button> : null}{canSeeCoordinators ? <Button aria-expanded={coordinatorsOpen} onClick={() => setCoordinatorsOpen((open) => !open)} type="button" variant="secondary"><ShieldCheck className="size-4" />Process Coordinators</Button> : null}{canManageOrganization && organizationData ? <Button aria-expanded={organizationOpen} onClick={() => setOrganizationOpen((open) => !open)} type="button" variant="secondary"><Building2 className="size-4" />Branches &amp; departments</Button> : null}{canManage ? <Button onClick={() => setInviting(true)}><Plus className="size-4" />Add user</Button> : null}</div></header>
     {error ? <div className="mb-4"><Notice tone="danger">{error}</Notice></div> : null}
     {canManageFranchises && franchisesOpen ? <FranchiseManager onChanged={load} people={data.employees} /> : null}
@@ -131,7 +132,7 @@ export function TeamDirectoryPage() {
       {/* Desktop: one spreadsheet-like table across every branch; branch and department are columns and filters. */}
       {desktop ? <div className="-mx-4 overflow-x-auto border-y border-task-border sm:-mx-6">
         <table className="w-full min-w-[60rem] border-separate border-spacing-0 text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-task-text-muted"><tr>{["Employee", ...(showFranchise ? ["Franchise"] : []), "Branch", "Department", "Designation", "Role", "Phone", "Status"].map((heading) => <th className="border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold" key={heading} scope="col">{heading}</th>)}{hasAction ? <th className="sticky right-0 z-10 border-b border-task-border bg-task-muted px-3 py-2.5 text-right font-semibold" scope="col"><span className="sr-only">Actions</span></th> : null}</tr></thead>
+          <thead className="text-xs text-task-text-muted"><tr>{["Employee", ...(showFranchise ? ["Franchise"] : []), "Branch", "Department", "Designation", "Role", "Phone", "Status"].map((heading) => <th className="border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold" key={heading} scope="col">{heading}</th>)}{hasAction ? <th className="sticky right-0 z-10 border-b border-task-border bg-task-muted px-3 py-2.5 text-right font-semibold" scope="col"><span className="sr-only">Actions</span></th> : null}</tr></thead>
           <tbody>{employees.map((employee) => <tr className="group hover:bg-gold/5" key={employee.id}>
             <td className="border-b border-task-border px-3 py-2"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-semibold text-on-gold">{initials(employee.employee_name)}</span><div className="min-w-0"><p className="truncate font-semibold text-task-text">{employee.employee_name}</p><p className="truncate text-xs text-task-text-muted">{employee.employee_code} · <span className="normal-case">{employee.email}</span></p></div></div></td>
             {showFranchise ? <td className="border-b border-task-border px-3 py-2 text-task-text">{empty(franchiseLabel(employee))}</td> : null}

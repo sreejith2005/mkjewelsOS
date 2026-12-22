@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { DEVICE_STATUS, DEVICE_STATUSES, formatRecordedTotal, relativeTime, type DeviceStatus } from "@jewelos/core";
 import { fetchDevices } from "@jewelos/data";
 import { Button, Notice } from "@/components/ui";
@@ -10,7 +11,7 @@ import { useLoad } from "./useLoad";
 
 const PAGE = 25;
 const TONE: Readonly<Record<DeviceStatus, string>> = {
-  interrupted: "border-warning/50 bg-warning/10 text-task-text", recording: "border-danger/30 bg-danger/10 text-danger", paused: "border-gold/30 bg-gold/10 text-task-text",
+  interrupted: "border-warning/50 bg-warning/10 text-task-text", recording: "border-danger/30 bg-tint-rose text-tint-rose-ink", paused: "border-gold/30 bg-gold/10 text-task-text",
   saving: "border-gold/30 bg-gold/10 text-task-text", idle: "border-task-border bg-task-muted text-task-text-muted", not_seen: "border-task-border bg-task-bg text-task-text-muted",
 };
 
@@ -25,7 +26,7 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
   const data = page.data;
   const choose = (next: DeviceStatus | null) => { setStatus(next); setOffset(0); };
   return <div className="space-y-4">
-    <header><h1 className="page-title">Devices</h1>
+    <header><PageTitle>Devices</PageTitle>
       <p className="mt-0.5 text-sm text-task-text-muted">Recorders in your branch. Refreshes every 20 seconds. No location or personal tracking.</p></header>
     {data?.counts.interrupted ? <Notice tone="danger">{data.counts.interrupted} {data.counts.interrupted === 1 ? "phone has" : "phones have"} an open recording that stopped sending audio. Ask the salesperson to open JewelOS and check the recorder.</Notice> : null}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

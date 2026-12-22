@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarClock, Info } from "lucide-react";
+import { CalendarClock, Info } from "@/components/icons";
 import {
   SCHEDULE_ORDINALS,
   SCHEDULE_PRESETS,

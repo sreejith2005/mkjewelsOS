@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
 import type { PayBasis } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
@@ -62,7 +62,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : !people.length ? <EmptyState title="Nobody here" /> : (
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[44rem] text-sm">
-            <thead><tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+            <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
               {["Person", "Checks in at", "Must check in", "Week off", payroll ? "Pay" : null].filter(Boolean).map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
             </tr></thead>
             <tbody>

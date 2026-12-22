@@ -1,4 +1,4 @@
-import { Eye, RefreshCw, TriangleAlert } from "lucide-react";
+import { Eye, RefreshCw, TriangleAlert } from "@/components/icons";
 import { COMPANY_INTERFACE_LABELS } from "@jewelos/core";
 import { useInterface } from "@/theme/InterfaceContext";
 

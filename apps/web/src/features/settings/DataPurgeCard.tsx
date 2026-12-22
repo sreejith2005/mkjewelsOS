@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { Panel } from "@/features/analytics/components";
 import { PURGE_MODULE_KEYS, type PurgeCounts, type PurgeModuleKey } from "./api";

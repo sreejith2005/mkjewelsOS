@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "@/components/icons";
 import {
   CRM_FILTER_CHOICES, CRM_FILTER_LISTS, CRM_FILTER_LIST_LABELS, crmMonthChoices, crmMonthRange, crmServerFilters,
   type CrmFilterChoice, type CrmFilterList, type CrmFilterState,

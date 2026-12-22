@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { RotateCcw, Search } from "lucide-react";
+import { RotateCcw, Search } from "@/components/icons";
 import { Button } from "@/components/ui";
 import type { TaskUser } from "@/features/tasks/api";
 import type { ReportingOptions } from "./api";

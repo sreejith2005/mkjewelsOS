@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronRight, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, Send, ShieldCheck } from "@/components/icons";
 import type { DelegatedWork, DelegatedWorkRow } from "@jewelos/core";
 import { taskListPath } from "@jewelos/core";
 import { defaultSupervisedWorkFilter, supervisedWorkPath, type SupervisedWorkPage, type SupervisedWorkRow } from "@jewelos/core/processCoordinators";
@@ -63,7 +63,7 @@ export function HomeDelegatedSection({ inTabs = false, onNavigate, timezone, wor
 function DelegatedList({ empty, label, onNavigate, rows, timezone }: Readonly<{ empty: string; label: string; onNavigate: (path: string) => void; rows: readonly DelegatedWorkRow[]; timezone: string }>) {
   return (
     <div className="min-w-0">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{label}</h3>
+      <h3 className="text-xs font-semibold text-task-text-muted">{label}</h3>
       {rows.length ? (
         <ul aria-label={label} className="mt-1.5 divide-y divide-task-border">
           {rows.map((row) => (
@@ -78,7 +78,7 @@ function DelegatedList({ empty, label, onNavigate, rows, timezone }: Readonly<{ 
                     {row.assignees ?? "Unassigned"} · {row.completed_at ? `Done ${when(row.completed_at, timezone)}${row.late ? " · late" : ""}` : `Due ${when(row.due, timezone)}`}
                   </span>
                 </span>
-                {row.overdue ? <span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-[11px] font-semibold text-task-overdue">Overdue</span> : null}
+                {row.overdue ? <span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-xs font-semibold text-task-overdue">Overdue</span> : null}
                 <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" />
               </a>
             </li>
@@ -157,7 +157,7 @@ function FollowUpRow({ onNavigate, row, timezone }: Readonly<{ onNavigate: (path
           <span className="block truncate text-sm font-semibold">{row.title}</span>
           <span className="block truncate text-xs text-task-text-muted">{row.doer_names ?? "Unassigned"} · {row.due ? `Due ${when(row.due, timezone)}` : "No due date"}{row.follow_ups ? ` · followed up ${row.follow_ups}×` : " · not followed up"}</span>
         </span>
-        {overdue ? <span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-[11px] font-semibold text-task-overdue">Overdue</span> : null}
+        {overdue ? <span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-xs font-semibold text-task-overdue">Overdue</span> : null}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" />
       </a>
     </li>
@@ -195,7 +195,7 @@ export function HomeFollowCard({ delegated, followUps, onNavigate, onTab, tab, t
           <button aria-selected={tab === id} className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-base transition-colors", tab === id ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => onTab(id)} role="tab" type="button">
             {id === "delegated" ? <Send aria-hidden className="size-4 text-gold-secondary" /> : <ShieldCheck aria-hidden className="size-4 text-gold-secondary" />}
             {label}
-            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", danger ? "bg-task-overdue/10 text-task-overdue" : "bg-task-muted")}>{count}</span>
+            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", danger ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{count}</span>
           </button>
         ))}
       </div>

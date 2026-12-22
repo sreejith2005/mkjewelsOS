@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Search, Trash2, UserPlus } from "lucide-react";
+import { Loader2, Search, Trash2, UserPlus } from "@/components/icons";
 import {
   getKiaraLimits,
   listKiaraUsage,
@@ -81,7 +81,7 @@ function CompanyLimit({ settings, onSaved }: { settings: KiaraLimitSettings; onS
     }
   };
   return <section className="space-y-3">
-    <h2 className="text-base font-semibold text-task-text">Company limit</h2>
+    <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Company limit</h2>
     <div className="flex flex-wrap items-end gap-3">
       <label className="block">
         <span className="text-xs font-semibold text-task-text-muted">Questions per person per day (0-500)</span>
@@ -121,7 +121,7 @@ function Exceptions({ exceptions, onChanged }: { exceptions: readonly KiaraLimit
   };
   return <section className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-base font-semibold text-task-text">Personal exceptions</h2>
+      <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Personal exceptions</h2>
       {!adding ? <Button className="min-h-9" onClick={() => setAdding(true)} type="button"><UserPlus aria-hidden className="size-4" />Add or change a person</Button> : null}
     </div>
     <p className="text-xs text-task-text-muted">A person with an exception gets their own limit (higher or lower) or no limit, instead of the company limit.</p>
@@ -228,7 +228,7 @@ function Usage() {
   const showDays = (usage?.days.length ?? 0) <= 7;
   const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return <section className="space-y-3">
-    <h2 className="text-base font-semibold text-task-text">Usage</h2>
+    <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Usage</h2>
     <div className="flex flex-wrap items-center gap-2">
       {([["Today", 1], ["Last 7 days", 7], ["Last 30 days", 30]] as const).map(([label, days]) =>
         <Button className={`min-h-8 ${quiet}`} disabled={!today} key={label} onClick={() => preset(days)} type="button" variant="secondary">{label}</Button>)}

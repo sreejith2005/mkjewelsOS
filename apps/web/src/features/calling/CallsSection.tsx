@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "@/components/icons";
 import {
   CALL_PERIODS, callsTabOf, callsTabPath, percentOf, talkTimeLabel,
   type CallHome, type CallOptions, type CallPeriod, type CallsTab,
@@ -44,7 +44,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-10" data-testid="calls-section">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-task-text">Calls</h1>
+        <h1 className="text-2xl font-extrabold tracking-[-0.02em]  text-task-text">Calls</h1>
         <RefreshButton me={data.me} />
       </header>
       <nav aria-label="Calls pages" className="mt-3 flex flex-wrap gap-x-5 border-b border-task-border" data-testid="calls-tabs">

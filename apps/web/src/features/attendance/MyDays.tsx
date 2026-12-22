@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, FilePenLine } from "lucide-react";
+import { ChevronLeft, ChevronRight, FilePenLine } from "@/components/icons";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay } from "@jewelos/core/attendance";
 import { loadAttendanceDays, saveAttendanceRequest } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -48,7 +48,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
             <Stat label="Off" value={counts.off} />
             <Stat label="Late" value={counts.late} />
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase text-task-text-muted">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-task-text-muted">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: blanks }, (_, index) => <span key={`blank-${index}`} />)}
             {days.map((day) => (
@@ -62,7 +62,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
                 type="button"
               >
                 <span className="font-semibold">{Number(day.day.slice(8))}</span>
-                <span className="text-[10px] font-bold">{ATTENDANCE_STATUS[day.status].code}{day.late ? "·L" : ""}</span>
+                <span className="text-xs font-bold">{ATTENDANCE_STATUS[day.status].code}{day.late ? "·L" : ""}</span>
               </button>
             ))}
           </div>

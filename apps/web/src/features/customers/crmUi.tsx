@@ -1,6 +1,7 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ export function CrmPageHeader({ title, meta, actions, back, children }: {
       {back}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="page-title">{title}</h1>
+          <PageTitle>{title}</PageTitle>
           {meta ? <div className="mt-1 max-w-3xl text-sm text-task-text-muted">{meta}</div> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}
@@ -43,9 +44,9 @@ const PILL: Record<PillTone, string> = {
   neutral: "border-task-border bg-task-muted text-task-text",
   muted: "border-transparent bg-transparent text-task-text-muted",
   gold: "border-gold/45 bg-gold/10 text-task-text",
-  success: "border-success/40 bg-success/10 text-success",
+  success: "border-success/40 bg-tint-green text-tint-green-ink",
   warning: "border-warning/45 bg-warning/10 text-task-text",
-  danger: "border-danger/40 bg-danger/10 text-danger",
+  danger: "border-danger/40 bg-tint-rose text-tint-rose-ink",
 };
 
 /** A short status word. Its meaning is always in the text, never only in the colour. */
@@ -66,7 +67,7 @@ export function Panel({ title, count, action, children, className, bodyClassName
     // Flat, not a card: a title over a rule, and the content using the full width under it.
     <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("flex min-w-0 flex-col", className)} id={id}>
       <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-task-text" id={id ? `${id}-title` : undefined}>
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-extrabold tracking-[-0.02em] text-task-text" id={id ? `${id}-title` : undefined}>
           <span className="truncate">{title}</span>
           {count !== undefined ? <span className="rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}
         </h2>
@@ -216,7 +217,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
       )} onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
         <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-task-border px-4">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold" id={titleId}>{title}</h2>
+            <h2 className="truncate text-base font-extrabold tracking-[-0.02em]" id={titleId}>{title}</h2>
             {description ? <p className="truncate text-xs text-task-text-muted">{description}</p> : null}
           </div>
           <Button aria-label="Close" className="size-11 shrink-0 p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>

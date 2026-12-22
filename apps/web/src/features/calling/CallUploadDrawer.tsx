@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { FileUp } from "lucide-react";
+import { FileUp } from "@/components/icons";
 import {
   CALL_LIST_PURPOSES, callListPurposeLabel, parseCallUploadCsv,
   type CallList, type CallListPurpose, type CallOptions, type CallUploadFile, type CallUploadResult,

@@ -1,4 +1,5 @@
-import { ArrowRight, Lightbulb, Mic } from "lucide-react";
+import { PageTitle } from "@/components/shell/sectionChrome";
+import { ArrowRight, Lightbulb, Mic } from "@/components/icons";
 import { conversationFiltersToQuery, conversationStatus, formatDuration, formatRecordedTotal, istDateKey, istTime, type ConversationCard, type NextAction } from "@jewelos/core";
 import { fetchToday } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
@@ -62,7 +63,7 @@ export function TodayView({ navigate, canRecordUi }: { navigate: (path: string) 
   return <div className="space-y-5">
     <header>
       <p className="text-sm text-task-text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}</p>
-      <h1 className="page-title">Today</h1>
+      <PageTitle>Today</PageTitle>
     </header>
 
     {live ? <Panel className="border-danger/30">

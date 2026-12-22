@@ -39,7 +39,7 @@ export function ProgressTable<T extends ProgressCounts>({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-xs">
-        <thead className="text-[10px] uppercase tracking-wider text-task-text-muted">
+        <thead className="text-xsr text-task-text-muted">
           <tr>
             {[...columns, "Assigned", "Completed", "Remaining", "Overdue", TASK_PENDING_SCORE_LABEL, TASK_DELAYED_SCORE_LABEL].map((column) => (
               <th className="whitespace-nowrap px-2 py-2 font-semibold" key={column}>{column}</th>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { Panel } from "@/features/analytics/components";
 import { cn } from "@/lib/utils";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Plus, UserRound } from "lucide-react";
+import { Plus, UserRound } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { templateFrequencyLabel, type TaskTemplateDirectoryRow } from "@/features/taskTemplates/api";

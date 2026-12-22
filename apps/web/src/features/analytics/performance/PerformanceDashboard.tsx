@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { RefreshCw, Users, User } from "lucide-react";
+import { RefreshCw, Users, User } from "@/components/icons";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
   PERFORMANCE_PERIOD_LABELS,
@@ -101,10 +102,10 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee task performance</p>
-          <h1 className="page-title mt-1">
+          <p className="text-xs font-semiboldst text-task-text-muted">Employee task performance</p>
+          <PageTitle className="mt-1">
             {team ? (filter.user_profile_id ? options.data?.employees.find((e) => e.id === filter.user_profile_id)?.name ?? "Selected employee" : "All employees") : "My performance"}
-          </h1>
+          </PageTitle>
           <StatusLine refreshing={main.refreshing} stale={main.stale} updatedAt={main.updatedAt} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -297,7 +298,7 @@ function EmployeeDetail({ employee, filter, onClose, onOpen, penalty }: { employ
     <section aria-label={`${employee.employee_name} performance`} className={`scroll-mt-24 rounded-2xl border bg-task-bg p-4 shadow-card duration-200 animate-in fade-in ${delayed ? "border-task-overdue/50" : "border-task-accent/40"}`} id="employee-detail">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee detail</p>
+          <p className="text-xs font-semiboldst text-task-text-muted">Employee detail</p>
           <h2 className={`text-lg font-semibold ${delayed ? "text-task-overdue" : ""}`}>{employee.employee_name}</h2>
           <p className="text-xs text-task-text-muted">{[employee.branch_name, employee.department_name].filter(Boolean).join(" · ")}</p>
         </div>

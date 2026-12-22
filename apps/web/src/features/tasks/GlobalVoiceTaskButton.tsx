@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Loader2, Mic } from "lucide-react";
+import { Loader2, Mic } from "@/components/icons";
 import type { UserProfile } from "@/types";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -60,21 +60,21 @@ export function useFloatingAutoHide(): boolean {
   return hidden;
 }
 
-export function GlobalVoiceTaskButton({ level, profile, raised = false }: { level?: 0 | 1 | 2; profile: UserProfile; raised?: boolean }) {
+export function GlobalVoiceTaskButton({ level, phoneOnly = false, profile, raised = false }: { level?: 0 | 1 | 2; /** Classic on a computer: "New task" in the top bar opens the same composer. */ phoneOnly?: boolean; profile: UserProfile; raised?: boolean }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const close = useCallback(() => { setOpen(false); setLoading(false); }, []);
   const ready = useCallback(() => setLoading(false), []);
   const hidden = useFloatingAutoHide();
-  const position = cn("fixed right-3 z-20 md:right-8", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[level ?? (raised ? 1 : 0)], hidden && FLOATING_HIDDEN_CLASSES);
+  const position = cn("fixed right-3 z-20 md:right-8", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[level ?? (raised ? 1 : 0)], hidden && FLOATING_HIDDEN_CLASSES, phoneOnly && "md:hidden");
 
   return (
     <>
       {open ? null : <div className={position}>
-        <Button aria-label="Assign a task by voice" className="size-12 rounded-full bg-task-accent p-0 text-task-text shadow-xl hover:bg-task-accent/90 md:size-14" onClick={() => { setLoading(true); setOpen(true); }} title="Assign a task by voice"><Mic className="size-6" /></Button>
+        <Button aria-label="Assign a task by voice" className="size-14 rounded-[1.25rem] bg-gold p-0 text-on-gold shadow-lift" onClick={() => { setLoading(true); setOpen(true); }} title="Assign a task by voice"><Mic className="size-6" /></Button>
       </div>}
       {open && loading ? <div className={position}>
-        <span aria-label="Opening voice task" className="flex size-12 items-center md:size-14 justify-center rounded-full bg-task-accent text-task-text shadow-xl" role="status"><Loader2 className="size-6 animate-spin" /></span>
+        <span aria-label="Opening voice task" className="flex size-14 items-center justify-center rounded-[1.25rem] bg-gold text-on-gold shadow-lift" role="status"><Loader2 className="size-6 animate-spin" /></span>
       </div> : null}
       {open ? <Suspense fallback={null}><GlobalVoiceTaskComposer onClose={close} onReady={ready} profile={profile} /></Suspense> : null}
     </>

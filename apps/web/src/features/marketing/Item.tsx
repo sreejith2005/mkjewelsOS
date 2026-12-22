@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ExternalLink, Link2, Minus, Plus, X } from "lucide-react";
+import { Camera, ExternalLink, Link2, Minus, Plus, X } from "@/components/icons";
 import { itemState, type Activity, type Campaign, type Item, type Proof, type Result } from "@jewelos/core/marketing";
 import { addProofFile, addProofLink, marketingFileUrl, moveItem, removeMarketing, removeProof, saveMarketing } from "@jewelos/data/marketing/api";
 import { Button, Notice } from "@/components/ui";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "@/components/icons";
 import { FMS_UPLOAD_FIELD_TYPES, FMS_UPLOAD_MAPPINGS, normalizeFmsUploadHeader, validateFmsUploadSchema, type FmsUploadField, type FmsUploadSchema } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { detectUploadHeader, readFmsUploadFile, uploadHeaders, type UploadSheet } from "./uploadFile";

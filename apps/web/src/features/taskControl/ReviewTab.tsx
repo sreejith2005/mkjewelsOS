@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "@/components/icons";
 import {
   canManageRecurringWorkspace,
   formatTaskPerformanceScore,
@@ -168,7 +168,7 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
             onClick={() => ("bucket" in target ? changeBucket(target.bucket) : onOpenRecurringTasks(target.view))}
             type="button"
           >
-            <span className="block text-[11px] uppercase leading-tight text-task-text-muted sm:text-xs">{label}</span>
+            <span className="block text-xs leading-tight text-task-text-muted sm:text-xs">{label}</span>
             <span className="mt-1 block text-xl font-semibold tabular-nums text-task-text sm:text-2xl">{loading ? "…" : stats[key]}</span>
           </button>
         ))}
@@ -204,7 +204,7 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
       {loading ? <LoadingPanels count={2} /> : bucket === "performance" ? (
         <div className="overflow-x-auto rounded-2xl border border-task-border">
           <table className="w-full min-w-[540px] text-left text-sm">
-            <thead className="bg-charcoal text-xs uppercase text-soft-grey">
+            <thead className="bg-charcoal text-xs text-soft-grey">
               <tr>
                 {["Employee", "Assigned", "Completed", "Verified", "On time", "Delayed", "On behalf"].map((header) => <th className="p-3" key={header}>{header}</th>)}
                 <th className="whitespace-nowrap p-3">{TASK_PENDING_SCORE_LABEL}</th>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { crmCustomerPath, crmInteractionPath } from "@jewelos/core";
 import { loadCrmAnalyticsOptions } from "@jewelos/data/customers/crmAnalytics";
 import { cn } from "@/lib/utils";
@@ -50,7 +50,7 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
   const visit = (row: CrmWalkinListRow) => crmInteractionPath(row.interaction_code, row.client_code);
   return (
     <section aria-label="All walk-ins" className="space-y-3">
-      <h2 className="text-base font-semibold text-task-text">All Walk-ins</h2>
+      <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">All Walk-ins</h2>
       <input aria-label="Search walk-ins" className="field" maxLength={100} onChange={(event) => setText(event.target.value)} placeholder="Search name, mobile or client ID" type="search" value={text} />
       <FilterCard filters={filters} many={!!choices.data} options={choices.data ?? {}} />
       <div aria-label="Walk-in status" className="scroll-x no-scrollbar flex gap-2" role="group">

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Database, ListFilter, X } from "lucide-react";
+import { Database, ListFilter, X } from "@/components/icons";
 import {
   CUSTOMER_SEARCH_SCOPES, CUSTOMER_SEARCH_SCOPE_LABELS, customerDataTermKey, customerDataTermLabel, customerSearchDomainLabel, customerSearchIndexBuilding,
   customerSearchLine, type CustomerDataCounts, type CustomerDataSuggest, type CustomerDataTerm, type CustomerDataWord, type CustomerSearchScope,

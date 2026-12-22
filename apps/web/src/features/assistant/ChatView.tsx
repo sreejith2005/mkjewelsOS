@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Loader2, SendHorizontal, Sparkles, UserRound } from "lucide-react";
+import { Loader2, SendHorizontal, Sparkles, UserRound } from "@/components/icons";
 import { KIARA_DRAFT_COUNTER_FROM, KIARA_SUGGESTIONS, kiaraDateTime } from "@jewelos/core";
 import type { KiaraChatBubble, KiaraChatEscalation } from "@jewelos/data/assistant/chat";
 import { CitationChips } from "./CitationChips";
@@ -113,7 +113,7 @@ export function ChatView({
     <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-2 sm:px-4"><div className="mx-auto w-full max-w-3xl space-y-6">
       {bubbles.length === 0 ? <div className="mx-auto flex min-h-[50dvh] max-w-xl flex-col items-center justify-center py-8 text-center">
         <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-gold-sheen text-on-gold shadow-gold"><Sparkles className="size-7" /></span>
-        <h2 className="mt-4 text-2xl font-semibold text-task-text">Namaste{firstName ? `, ${firstName}` : ""}! I'm Kiara.</h2>
+        <h2 className="mt-4 text-2xl font-extrabold tracking-[-0.02em] text-task-text">Namaste{firstName ? `, ${firstName}` : ""}! I'm Kiara.</h2>
         <p className="mt-2 text-sm text-task-text-muted">Ask me about your work, how to use JewelOS, or company procedures. You can write in English, Hindi, or Hinglish.</p>
         <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
           {KIARA_SUGGESTIONS.map((suggestion) => <button
@@ -173,7 +173,7 @@ export function ChatView({
           {sending ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <SendHorizontal aria-hidden className="size-5" />}
         </button>
       </div>
-      {draft.length >= COUNTER_FROM ? <p className="mt-1 text-right text-xs text-task-text-muted">{draft.length} / {maxLength}</p> : <p className="mt-1.5 hidden text-center text-[11px] text-task-text-muted sm:block">Enter sends · Shift+Enter adds a new line</p>}
+      {draft.length >= COUNTER_FROM ? <p className="mt-1 text-right text-xs text-task-text-muted">{draft.length} / {maxLength}</p> : <p className="mt-1.5 hidden text-center text-xs text-task-text-muted sm:block">Enter sends · Shift+Enter adds a new line</p>}
     </form>
   </div>;
 }

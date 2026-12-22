@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useInterface } from "@/theme/InterfaceContext";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -59,14 +59,14 @@ export function SettingsPage({ path, onNavigate }: Readonly<{ path: string; onNa
 
   const content = active ? <section aria-labelledby="settings-section-title" className="min-w-0 flex-1">
     {phone ? <button className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-task-text-muted" onClick={() => onNavigate("/settings")} type="button"><ChevronRight aria-hidden className="size-4 rotate-180" />Settings</button> : null}
-    <h2 className="mb-4 text-2xl font-semibold tracking-tight text-task-text" id="settings-section-title">{activeSection?.label}</h2>
+    <h2 className="mb-4 text-2xl font-extrabold tracking-[-0.02em]  text-task-text" id="settings-section-title">{activeSection?.label}</h2>
     {active === "diagnostics" ? <ReportDiagnostics />
       : active === "daily-checklists" ? <DailyChecklistManager />
       : <SettingsView section={active} />}
   </section> : null;
 
   return <div className="mx-auto w-full max-w-6xl" data-settings-page="">
-    <h1 className={cn("page-title mb-5 text-3xl font-semibold text-task-text", phone && active && "sr-only")}>Settings</h1>
+    <h1 className="sr-only">Settings</h1>
     {resolved === "denied" ? <div className="mb-4"><Notice tone="task">That settings page is not available to you. Choose one of yours below.</Notice></div> : null}
     {phone ? (active ? content : list)
       : <div className="flex items-start gap-8"><aside className="sticky top-[calc(var(--app-header-height,4rem)+1rem)] w-56 shrink-0">{list}</aside>{content}</div>}

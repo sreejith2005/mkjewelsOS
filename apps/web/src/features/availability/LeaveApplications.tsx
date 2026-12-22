@@ -9,15 +9,15 @@ const durations: LeaveHalf[] = ["FULL DAY", "1ST HALF", "2ND HALF"];
 const halves: ReturnHalf[] = ["1ST HALF", "2ND HALF"];
 const emptyDraft: LeaveDraft = { leaveType: "", duration: "FULL DAY", reason: "", leaveStart: "", leaveEnd: "", workStartDate: "", workStartIn: "1ST HALF" };
 const statusPill: Record<string, string> = {
-  approved: "border-success/40 bg-success/10 text-success",
-  rejected: "border-danger/40 bg-danger/10 text-danger",
-  pending: "border-warning/40 bg-warning/10 text-warning",
+  approved: "border-success/40 bg-tint-green text-tint-green-ink",
+  rejected: "border-danger/40 bg-tint-rose text-tint-rose-ink",
+  pending: "border-warning/40 bg-tint-amber text-tint-amber-ink",
 };
 type Tab = "apply" | "handover" | "history" | "review";
 const tabLabels: Record<Tab, string> = { apply: "Apply leave", handover: "Handover", history: "Leave summary", review: "Review requests" };
 
 function StatusPill({ status }: { status: string }) {
-  return <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase ${statusPill[status] ?? statusPill.pending}`}>{status}</span>;
+  return <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusPill[status] ?? statusPill.pending}`}>{status}</span>;
 }
 
 export function LeaveApplications() {
@@ -153,10 +153,10 @@ export function LeaveApplications() {
     </form> : null}
 
     {tab === "handover" ? <div className="space-y-4">
-      <h3 className="font-semibold text-champagne">Your handover pending leaves</h3>
+      <h3 className="font-extrabold tracking-[-0.02em] text-champagne">Your handover pending leaves</h3>
       {handoverRows.length === 0 ? <Notice tone="task">No handover pending.</Notice> : <div className="overflow-x-auto rounded-xl border border-gold/15">
         <table className="w-full min-w-[36rem] text-left text-sm">
-          <thead className="text-xs uppercase text-soft-grey"><tr><th className="p-3">Unique ID</th><th className="p-3">Type</th><th className="p-3">Start</th><th className="p-3">End</th><th className="p-3">Status</th><th className="p-3">Action</th></tr></thead>
+          <thead className="text-xs text-soft-grey"><tr><th className="p-3">Unique ID</th><th className="p-3">Type</th><th className="p-3">Start</th><th className="p-3">End</th><th className="p-3">Status</th><th className="p-3">Action</th></tr></thead>
           <tbody>{handoverRows.map((row) => <tr className={`border-t border-gold/10 ${row.id === handoverId ? "bg-gold/10" : ""}`} key={row.id}>
             <td className="p-3 font-mono text-xs">{row.reference_code}</td>
             <td className="p-3">{row.leave_type}<br /><span className="text-xs text-soft-grey">{row.duration}</span></td>
@@ -178,7 +178,7 @@ export function LeaveApplications() {
           setTab("history");
         }, "Handover submitted.");
       }}>
-        <h3 className="font-semibold text-champagne sm:col-span-2">Handover form</h3>
+        <h3 className="font-extrabold tracking-[-0.02em] text-champagne sm:col-span-2">Handover form</h3>
         <label className="text-sm sm:col-span-2">Selected leave (Unique ID)<input className="task-field mt-1 w-full" disabled placeholder="Choose Fill handover above" value={selectedHandover?.reference_code ?? ""} /></label>
         <label className="text-sm">Handover done?<select className="task-field mt-1 w-full" ref={handoverDoneRef} required value={handoverDone} onChange={(e) => setHandoverDone(e.target.value)}><option value="">Select</option><option value="YES">YES</option></select></label>
         <label className="text-sm">Handover given to<select className="task-field mt-1 w-full" required value={handoverTo} onChange={(e) => setHandoverTo(e.target.value)}><option value="">Select employee</option>{people.filter((person) => person.id !== profile.id).map((person) => <option key={person.id} value={person.id}>{person.employee_name}</option>)}</select></label>
@@ -190,10 +190,10 @@ export function LeaveApplications() {
     {tab === "history" ? <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([[(canViewOffice ? "Office days requested" : "Total leaves"), totals.total], ["Approved", totals.approved], ["Pending", totals.pending], ["Rejected", totals.rejected]] as const).map(([label, value]) => <div className="rounded-xl border border-gold/15 p-3" key={label}>
-          <p className="text-xs uppercase text-soft-grey">{label}</p><p className="mt-1 text-2xl font-semibold text-champagne">{value}</p><p className="text-xs text-soft-grey">days</p>
+          <p className="text-xs text-soft-grey">{label}</p><p className="mt-1 text-2xl font-semibold text-champagne">{value}</p><p className="text-xs text-soft-grey">days</p>
         </div>)}
       </div>
-      <h3 className="font-semibold text-champagne">{canViewOffice ? "Office leave history" : "My leave history"}</h3>
+      <h3 className="font-extrabold tracking-[-0.02em] text-champagne">{canViewOffice ? "Office leave history" : "My leave history"}</h3>
       {canDelete && summaryRows.length > 0 ? <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-h-10 items-center gap-2"><input type="checkbox" aria-label="Select all leave requests" checked={allSelected} disabled={busy} onChange={() => setSelectedIds(allSelected ? [] : selectableRows.map((row) => row.id))} />Select all</label>
         <Button variant="danger" disabled={busy || selectedIds.length === 0} onClick={() => setDeleteIds([...selectedIds])}>Delete selected ({selectedIds.length})</Button>

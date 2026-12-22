@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
@@ -141,7 +141,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
     };
     return (
       <div className="border-b border-task-border py-4">
-        <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{field.label}</h2>
         <p className="mt-1 text-sm text-task-text">
           {field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers. They are shown exactly as written.
         </p>
@@ -162,7 +162,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
   return (
     <div>
       <div className="mb-3 border-b border-task-border py-4">
-        <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{field.label}</h2>
         {field.meaning ? <p className="text-sm text-task-text-muted">{field.meaning}</p> : null}
         <p className="mt-2 text-sm text-task-text">
           {p.percent}% of answers are clean. {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you.` : ""}
@@ -233,7 +233,7 @@ function Spellings({ field, can, onChanged }: { field: CustomerStdField; can: Ca
   const allowed = can.approve || can.suggest;
   return (
     <div>
-      <h3 className="mb-1 text-[15px] font-semibold text-task-text">Spellings to check</h3>
+      <h3 className="mb-1 text-[15px] font-extrabold tracking-[-0.02em] text-task-text">Spellings to check</h3>
       <p className="mb-2 text-sm text-task-text-muted">{queue ? `${queue.total.toLocaleString("en-IN")} spellings, the ones with most customers first.` : "Loading…"}</p>
       <label className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-task-border bg-task-bg px-3">
         <Search aria-hidden className="h-4 w-4 text-task-text-muted" />

@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { formatDuration, istTime, OUTCOME_LABEL } from "@jewelos/core";
 import { SI_CRM_CLASS_LABEL, SI_DOW_LABEL, SI_TIMEZONE, type SiAnalytics, type SiChange, type SiDefinition, type SiServerFilters, type SiSessionRow } from "@jewelos/core/salesScore/analytics";
 import { fetchSiSessions, type SiCursor } from "@jewelos/data/recordingAnalytics";
@@ -118,8 +118,8 @@ export function Scatter({ points, caption }: { points: readonly Readonly<{ key: 
     {asTable ? <table className="w-full text-sm"><thead><tr className="text-left text-xs text-task-text-muted"><th className="py-1 font-semibold" scope="col">Person</th><th className="py-1 text-right font-semibold" scope="col">Avg score</th><th className="py-1 text-right font-semibold" scope="col">Confirmed %</th><th className="py-1 text-right font-semibold" scope="col">Sample</th></tr></thead>
       <tbody>{points.map((p) => <tr className="border-t border-task-border" key={p.key}><th className="py-1.5 text-left font-normal" scope="row">{p.label}</th><td className="py-1.5 text-right tabular-nums">{p.x}</td><td className="py-1.5 text-right tabular-nums">{p.y}%</td><td className="py-1.5 text-right text-xs text-task-text-muted">{p.n}</td></tr>)}</tbody></table>
       : <div aria-hidden className="relative ml-8 mr-2 h-48 border-b border-l border-task-border">
-        <span className="absolute -left-8 top-0 text-[11px] text-task-text-muted">100%</span><span className="absolute -left-6 bottom-0 text-[11px] text-task-text-muted">0%</span>
-        <span className="absolute -bottom-5 left-0 text-[11px] text-task-text-muted">Score 0</span><span className="absolute -bottom-5 right-0 text-[11px] text-task-text-muted">100</span>
+        <span className="absolute -left-8 top-0 text-xs text-task-text-muted">100%</span><span className="absolute -left-6 bottom-0 text-xs text-task-text-muted">0%</span>
+        <span className="absolute -bottom-5 left-0 text-xs text-task-text-muted">Score 0</span><span className="absolute -bottom-5 right-0 text-xs text-task-text-muted">100</span>
         {points.map((p) => <span className="absolute size-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-gold ring-2 ring-task-bg" key={p.key} style={{ left: `${p.x}%`, bottom: `${p.y}%` }} title={`${p.label}: score ${p.x}, ${p.y}% confirmed (${p.n})`} />)}
       </div>}
     {!asTable ? <p className="pt-4 text-xs text-task-text-muted">Across: average score. Up: confirmed conversion. Use "Show as table" for names and exact values.</p> : null}

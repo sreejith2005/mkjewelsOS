@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, History } from "lucide-react";
+import { ChevronDown, History } from "@/components/icons";
 import { customerTag, customerTags, type CustomerTag, type CustomerTagTone } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ const TONE: Record<CustomerTagTone, string> = {
 
 export function Tag({ tag, className }: { tag: CustomerTag; className?: string }) {
   return (
-    <span className={cn("inline-flex h-5 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold", TONE[tag.tone], className)} title={tag.label}>
+    <span className={cn("inline-flex h-5 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-xs font-semibold", TONE[tag.tone], className)} title={tag.label}>
       <span className="truncate">{tag.label}</span>
     </span>
   );

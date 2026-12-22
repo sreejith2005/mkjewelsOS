@@ -1,7 +1,8 @@
-import { useEffect, useState, type ComponentType } from "react";
+import type { IconType } from "@/components/icons/createIcon";
+import { useEffect, useState } from "react";
 import {
   BriefcaseBusiness, CalendarDays, CalendarHeart, CalendarRange, Clock3, FilePenLine, Inbox, LocateFixed, LogIn, LogOut, MapPin, ReceiptIndianRupee, Umbrella,
-} from "lucide-react";
+} from "@/components/icons";
 import { ATTENDANCE_PLACE, formatWorked, nearestLocation, type AttendanceHome } from "@jewelos/core/attendance";
 import { attendancePunch } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -76,7 +77,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const today = home.today;
   const minutes = today?.in ? Math.max(0, Math.round(((today.out ? new Date(today.out) : now).getTime() - new Date(today.in).getTime()) / 60000)) : 0;
   const pending = home.pending_mine + (home.can.review ? home.pending_review : 0);
-  const links: readonly Readonly<{ label: string; Icon: ComponentType<{ className?: string }>; onClick: () => void; badge?: number }>[] = [
+  const links: readonly Readonly<{ label: string; Icon: IconType; onClick: () => void; badge?: number }>[] = [
     { label: "Regularize", Icon: FilePenLine, onClick: () => setDialog("correction") },
     { label: "Tour / On duty", Icon: BriefcaseBusiness, onClick: () => setDialog("on_duty") },
     { label: "Apply leave", Icon: Umbrella, onClick: () => onGo("leave") },
@@ -108,9 +109,9 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
 
         <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card sm:p-5">
           <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">In</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.in) || "—"}</p></div>
-            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">Out</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.out) || "—"}</p></div>
-            <div className="rounded-xl bg-gold/10 px-2 py-2.5"><p className="text-[11px] font-semibold uppercase tracking-wide text-gold-secondary">Hours logged</p><p className="text-base font-semibold tabular-nums text-task-text">{formatWorked(minutes) || "0m"}</p></div>
+            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-xs font-semibold text-task-text-muted">In</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.in) || "—"}</p></div>
+            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-xs font-semibold text-task-text-muted">Out</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.out) || "—"}</p></div>
+            <div className="rounded-xl bg-gold/10 px-2 py-2.5"><p className="text-xs font-semibold text-gold-secondary">Hours logged</p><p className="text-base font-semibold tabular-nums text-task-text">{formatWorked(minutes) || "0m"}</p></div>
           </div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-task-text-muted">Shift {home.settings.shift_start} – {home.settings.shift_end}</span>
@@ -153,11 +154,11 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
             {links.map((link) => (
               <li key={link.label}>
                 <button className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-center hover:bg-gold/5" onClick={link.onClick} type="button">
-                  <span className="relative flex size-11 items-center justify-center rounded-2xl bg-gold/10 text-gold-secondary">
+                  <span className="relative flex size-11 items-center justify-center rounded-2xl bg-tint-gold text-tint-gold-ink">
                     <link.Icon className="size-5" />
-                    {link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-task-overdue px-1.5 text-[10px] font-bold leading-5 text-task-bg">{link.badge}</span> : null}
+                    {link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-task-overdue px-1.5 text-xs font-bold leading-5 text-task-bg">{link.badge}</span> : null}
                   </span>
-                  <span className="text-[11px] font-medium leading-tight text-task-text sm:text-xs">{link.label}</span>
+                  <span className="text-xs font-medium leading-tight text-task-text sm:text-xs">{link.label}</span>
                 </button>
               </li>
             ))}
@@ -167,12 +168,12 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
 
       <aside className="space-y-4">
         <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card">
-          <h2 className="mb-3 text-base font-semibold text-task-text">Today's punches</h2>
+          <h2 className="mb-3 text-base font-extrabold tracking-[-0.02em] text-task-text">Today's punches</h2>
           {home.punches.length ? (
             <ol className="space-y-2">
               {home.punches.map((item) => (
                 <li className="flex items-start gap-3" key={`${item.kind}-${item.at}`}>
-                  <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", item.kind === "in" ? "bg-success/15 text-success" : "bg-gold/15 text-gold-secondary")}>
+                  <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", item.kind === "in" ? "bg-tint-green text-tint-green-ink" : "bg-tint-gold text-tint-gold-ink")}>
                     {item.kind === "in" ? <LogIn className="size-4" /> : <LogOut className="size-4" />}
                   </span>
                   <span className="min-w-0 flex-1 text-sm">
@@ -188,7 +189,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
           ) : null}
         </section>
         <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card">
-          <h2 className="mb-2 text-base font-semibold text-task-text">Upcoming holidays</h2>
+          <h2 className="mb-2 text-base font-extrabold tracking-[-0.02em] text-task-text">Upcoming holidays</h2>
           {home.holidays.length ? (
             <ul className="space-y-1.5 text-sm">{home.holidays.slice(0, 4).map((holiday) => <li className="flex justify-between gap-2" key={holiday.day}><span className="text-task-text">{holiday.name}</span><span className="text-task-text-muted">{dayLabel(holiday.day)}</span></li>)}</ul>
           ) : <p className="text-sm text-task-text-muted">None in the next months.</p>}

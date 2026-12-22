@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "@/components/icons";
 import {
   activeFilterCount, conversationFiltersFromQuery, conversationFiltersToQuery, CONVERSATION_STAGES, groupByIstDay, OUTCOME_LABEL, SALES_OUTCOMES, STAGE_LABEL,
   type ConversationCard, type ConversationFilters, type ConversationStage, type SalesOutcome,
@@ -63,7 +64,7 @@ export function ConversationsView({ navigate, search, isReviewer }: { navigate: 
 
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="page-title">Conversations</h1></div>
+      <div><PageTitle>Conversations</PageTitle></div>
     </header>
     <div className="flex gap-2">
       <label className="relative min-w-0 flex-1">
@@ -88,7 +89,7 @@ export function ConversationsView({ navigate, search, isReviewer }: { navigate: 
         : <EmptyState title="No conversations yet">Recorded conversations appear here with their summary and score.</EmptyState>)
       : <div className="space-y-5">
         {groups.map((group) => <section aria-labelledby={`day-${group.key}`} key={group.key}>
-          <h2 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-1 bg-task-muted/95 px-1 py-1.5 text-xs font-semibold uppercase tracking-wider text-task-text-muted backdrop-blur md:top-16" id={`day-${group.key}`}>{group.label}</h2>
+          <h2 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-1 bg-task-muted/95 px-1 py-1.5 text-xs font-semiboldr text-task-text-muted backdrop-blur md:top-16" id={`day-${group.key}`}>{group.label}</h2>
           <ul className="divide-y divide-task-border ds-card">
             {group.items.map((card) => <li key={card.id}><ConversationRow card={card} onOpen={(id) => navigate(siPath.conversation(id))} showEmployee={isReviewer} /></li>)}
           </ul>

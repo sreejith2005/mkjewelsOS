@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useMemo, useState, type ReactNode } from "react";
-import { Clock3, Hourglass, Repeat2, Sparkles, UserCheck, UserPlus, type LucideIcon } from "lucide-react";
+import { Clock3, Hourglass, Repeat2, Sparkles, UserCheck, UserPlus, type LucideIcon } from "@/components/icons";
 import { CRM_DASHBOARD_PERIOD_LABELS, NOT_BOUGHT_AGE_BUCKETS, type CrmDashboardPeriod } from "@jewelos/core/crmWorkspace";
 import { formatDate } from "@/features/customers/format";
 import { Drawer, Pager } from "@/features/customers/crmUi";
@@ -143,7 +143,7 @@ export function NotBoughtCard({ life, onOpen }: { life: CrmDashboard["lifecycle"
               <li key={bucket.key}>
                 <button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(`age_${bucket.key}`, `Open Not Bought, ${bucket.label}`)} type="button">
                   <span aria-hidden className="size-3 shrink-0 rounded-[3px]" style={ageStyle(index)} />
-                  <span className="min-w-0"><span className="block text-base font-semibold tabular-nums leading-tight text-task-text">{nf(life.buckets[bucket.key])}</span><span className="block truncate text-[11px] text-task-text-muted">{bucket.label}</span></span>
+                  <span className="min-w-0"><span className="block text-base font-semibold tabular-nums leading-tight text-task-text">{nf(life.buckets[bucket.key])}</span><span className="block truncate text-xs text-task-text-muted">{bucket.label}</span></span>
                 </button>
               </li>
             ))}
@@ -169,12 +169,12 @@ export function ClientsCard({ newClients, repeatClients, onOpen }: { newClients:
         <button className="rounded-xl bg-gold/10 px-3 py-2.5 text-left hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("new_clients", "New clients")} type="button">
           <span className="flex items-center gap-1.5 text-xs text-task-text-muted"><Sparkles aria-hidden className="h-3.5 w-3.5 text-gold-secondary" />First visit</span>
           <span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(newClients)}</span>
-          <span className="block text-[11px] text-task-text-muted">{share(newClients, total)}% of clients</span>
+          <span className="block text-xs text-task-text-muted">{share(newClients, total)}% of clients</span>
         </button>
         <button className="rounded-xl bg-task-muted px-3 py-2.5 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("repeat_clients", "Returning clients")} type="button">
           <span className="flex items-center gap-1.5 text-xs text-task-text-muted"><UserPlus aria-hidden className="h-3.5 w-3.5" />Came before</span>
           <span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(repeatClients)}</span>
-          <span className="block text-[11px] text-task-text-muted">{share(repeatClients, total)}% of clients</span>
+          <span className="block text-xs text-task-text-muted">{share(repeatClients, total)}% of clients</span>
         </button>
       </div>
     </section>
@@ -202,7 +202,7 @@ export function Card({ title, info, action, children }: { title: string; info?: 
     <section className="ds-card p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-semibold text-task-text">{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>
+          <div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>
         </div>
         {action}
       </div>

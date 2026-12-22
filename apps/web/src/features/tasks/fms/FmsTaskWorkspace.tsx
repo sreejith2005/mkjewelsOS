@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search } from "@/components/icons";
 import { defaultFmsWorkspaceFilters, fmsTaskBoardFamily, fmsTaskBoardPath, fmsWorkspaceFilter, FMS_TASKS_BOARD_BASE, hasPermission, type TaskDateScope, type FmsFamilySummary, type FmsWorkspaceStatus } from "@jewelos/core";
 import { loadFmsTaskWorkspace } from "@jewelos/data/fms/taskWorkspace";
 import { useAuth } from "@/auth/AuthContext";
@@ -85,7 +85,7 @@ function FmsBoardWorkspace({ actorId, tenantId, onNavigate, onCount, dateScope }
       </span></span>
      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-task-text-muted" />
     </a></li>)}</ul>
-    : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-semibold">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{status === "active" && !query ? "You have no workflow work to do right now." : "Try another status or clear your search."}</p></div>}
+    : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-extrabold tracking-[-0.02em]">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{status === "active" && !query ? "You have no workflow work to do right now." : "Try another status or clear your search."}</p></div>}
    {data.familyTotal > 50 ? <nav aria-label="Workflow pages" className="flex items-center justify-center gap-3"><Button variant="secondary" disabled={result.loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous workflows</Button><span className="text-xs">{offset + 1} - {Math.min(offset + 50, data.familyTotal)} of {data.familyTotal}</span><Button variant="secondary" disabled={result.loading || offset + 50 >= data.familyTotal} onClick={() => setOffset(offset + 50)}>Next workflows</Button></nav> : null}
   </> : null}
  </div>;

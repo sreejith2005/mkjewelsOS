@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, ChevronDown, Gift, MessageSquareText, UserPlus, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronDown, Gift, MessageSquareText, UserPlus, UserRound, type LucideIcon } from "@/components/icons";
 import { clientPersonaGroups, clientPersonaTags, type ClientPersona, type ClientPersonaEvent } from "@jewelos/core/clientPersona";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ export function ClientPersonaCard({ persona }: { persona: ClientPersona }) {
             <div className="mt-3 grid gap-x-8 gap-y-4 border-t border-task-border/70 pt-3 text-[13px] xl:grid-cols-2" id="client-persona-details">
               {groups.map((group) => (
                 <section aria-label={group.title} key={group.key}>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
+                  <h3 className="mb-1 text-xs font-semibold text-task-text-muted">{group.title}</h3>
                   <BriefList label={group.title} rows={group.rows} />
                 </section>
               ))}

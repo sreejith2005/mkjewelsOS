@@ -1,6 +1,7 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {businessReports,hasPermission,jewelosReportFilters,parseReportFilters,PURCHASE_CLASSES,REPORT_CATEGORIES,reportDisplayName,reportStatusOptions,reportVariants,type ReportDefinition,type ReportFilterKey,type ReportFilters} from "@jewelos/core";
-import {CalendarRange,ChevronDown,Download,FileSpreadsheet,History,Info,RefreshCw,RotateCcw,SlidersHorizontal,Square,X} from "lucide-react";
+import {CalendarRange,ChevronDown,Download,FileSpreadsheet,History,Info,RefreshCw,RotateCcw,SlidersHorizontal,Square,X} from "@/components/icons";
 import {useAuth} from "@/auth/AuthContext";
 import {Button,Modal} from "@/components/ui";
 import {EmptyMessage,ErrorPanel,LoadingPanels,PageHeading,PageSurface,StatusDot} from "@/features/analytics/components";
@@ -117,7 +118,7 @@ export function ReportsView(){
   // then the report itself across the full width, in the design system's cards.
   return <PageSurface>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><h1 className="page-title">Reports</h1></div>
+      <div className="min-w-0"><PageTitle>Reports</PageTitle></div>
       <div className="flex flex-wrap items-center gap-2"><Button className="border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>{setExportsOpen(true);void loadHistory();}} variant="secondary"><History/>Your exports{pendingExports?<span className="rounded-full bg-gold/20 px-1.5 text-xs text-gold-secondary tabular-nums">{pendingExports}</span>:null}</Button>{canExport?<Button disabled={exportDisabled} onClick={()=>void doExport()}><FileSpreadsheet/>{exporting?"Preparing…":"Export CSV"}</Button>:null}</div>
     </header>
 
@@ -172,7 +173,7 @@ export function ReportsView(){
 
     {loading&&!data?<div className="mt-4"><LoadingPanels count={2}/></div>:error?<div className="mt-4"><ErrorPanel message={error} onRetry={()=>void load()}/></div>:data?<section aria-label={definition.name} className="mt-3">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-base font-semibold">{definition.variantLabel?`${definition.name} · ${definition.variantLabel}`:definition.name}</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em]">{definition.variantLabel?`${definition.name} · ${definition.variantLabel}`:definition.name}</h2>
         <p className="text-xs text-task-text-muted tabular-nums" aria-live="polite">{data.total.toLocaleString("en-IN")} record{data.total===1?"":"s"} · {range}{loading?" · updating…":""}</p>
         <p className="w-full text-xs text-task-text-muted">{definition.description}</p>
       </div>

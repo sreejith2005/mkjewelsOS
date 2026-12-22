@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Link2, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Link2, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -151,7 +151,7 @@ function Evidence({ item }: { item: Item }) {
   if (item.note && item.group !== "joined") parts.push(<li key="note">{item.note}</li>);
   return parts.length ? (
     <section aria-label="Evidence" className="flex items-start gap-3 border-b border-task-border py-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Link2 aria-hidden className="h-4 w-4" /></span>
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Link2 aria-hidden className="h-4 w-4" /></span>
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-task-text">Why these two are here</h3>
         <ul className="mt-0.5 space-y-0.5 text-sm text-task-text">{parts}</ul>
@@ -173,7 +173,7 @@ function DecisionBar({ choices, busy, onDecide, onSkip, canSkip }: {
       "md:sticky md:inset-x-auto md:bottom-auto md:right-auto md:top-16 md:z-20 md:flex md:min-h-[4.5rem] md:items-center md:gap-4 md:rounded-none md:border-b md:border-r-0 md:border-t-0 md:px-0 md:py-2 md:shadow-none",
     )}>
       <div className="hidden min-w-0 md:block">
-        <h3 className="text-base font-semibold text-task-text">Your decision</h3>
+        <h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Your decision</h3>
         <p className="text-xs text-task-text-muted" role={busy ? "status" : undefined}>{busy ? "Saving…" : "Same person and different people take effect at once."}</p>
       </div>
       <span className="hidden flex-1 md:block" />
@@ -181,7 +181,7 @@ function DecisionBar({ choices, busy, onDecide, onSkip, canSkip }: {
         {choices.map((choice) => (
           <div className="min-w-0 md:w-44" key={choice.key}>
             <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onDecide(choice.key)} variant={choice.primary ? "primary" : "secondary"}>{choice.label}</Button>
-            <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
+            <p className="mt-0.5 hidden truncate text-xs text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
           </div>
         ))}
         <Button aria-label="Skip for now" className="col-span-2 min-h-10 px-2 text-[13px] md:col-span-1 md:min-h-10 md:px-3" disabled={busy || !canSkip} onClick={onSkip} variant="ghost">
@@ -258,7 +258,7 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
               tab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text",
             )} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
               <span>{item.label}</span>
-              {count !== undefined ? <span className="rounded-full bg-task-muted px-1.5 text-[11px] font-semibold tabular-nums text-task-text-muted">{compactCount(count)}</span> : null}
+              {count !== undefined ? <span className="rounded-full bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{compactCount(count)}</span> : null}
             </button>
           );
         })}

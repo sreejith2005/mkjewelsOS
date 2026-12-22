@@ -1,6 +1,6 @@
 import { canReviewTask, crmFollowUpTaskClientPath, describeDue, fmsWorkTitle, presentFmsWorkContext } from "@jewelos/core";
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "@/components/icons";
 import { calculateTaskChecklistProgress, effectiveTaskDeadline, isTaskFeedItemOverdue, TASK_EVIDENCE_ACCEPT, taskEvidenceFileError, type Enums, type TaskMutationCapability } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ export type TaskCardAction =
   | { datetime: string; kind: "revise"; reason: string };
 
 const PRIORITY_CLASS: Record<Enums<"task_priority">, string> = {
-  high: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue",
+  high: "border-task-overdue/40 bg-tint-rose text-tint-rose-ink",
   medium: "border-task-warning/40 bg-task-warning/10 text-task-text",
   low: "border-task-border bg-task-muted text-task-text-muted",
 };
@@ -262,10 +262,10 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className={cn("text-[15px] font-semibold leading-snug text-task-text sm:text-sm", completed && "line-through text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
-            <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:text-[10px]", completed ? "border-success/40 bg-success/10 text-success" : blocked ? "border-task-warning/50 bg-task-warning/10 text-task-text" : overdue ? "border-task-overdue/40 bg-task-overdue/10 text-task-overdue" : "border-task-border bg-task-muted text-task-text-muted")}>{statusLabel}</span>
-            {capability.watcherLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-task-accent-soft px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-task-text"><Eye className="size-3" />{capability.watcherLabel}</span> : null}
-            {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-gold-secondary">FMS</span> : null}
-            {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-task-accent-soft px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
+            <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold sm:text-xs", completed ? "border-success/40 bg-tint-green text-tint-green-ink" : blocked ? "border-task-warning/50 bg-task-warning/10 text-task-text" : overdue ? "border-task-overdue/40 bg-tint-rose text-tint-rose-ink" : "border-task-border bg-task-muted text-task-text-muted")}>{statusLabel}</span>
+            {capability.watcherLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-task-accent-soft px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text"><Eye className="size-3" />{capability.watcherLabel}</span> : null}
+            {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-xs font-semibold sm:text-xs text-gold-secondary">FMS</span> : null}
+            {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-task-accent-soft px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
           </span>
           {!expanded && descriptionPreview ? <span className="mt-1 block truncate text-sm text-task-text">{descriptionPreview}</span> : null}
           <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-task-text-muted">

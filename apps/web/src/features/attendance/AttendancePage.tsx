@@ -1,4 +1,4 @@
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck } from "@/components/icons";
 import { loadAttendanceHome } from "@jewelos/data/attendance/api";
 import { PageHeader } from "@/components/ds";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";

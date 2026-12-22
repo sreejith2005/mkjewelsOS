@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { AlertTriangle, ChevronDown, Inbox, Loader2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Inbox, Loader2, X } from "@/components/icons";
 import { scoreBand, SCORE_BAND_LABEL, type ConversationStatusText } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ export function Panel({ title, action, children, className, titleId, description
   const generated = useId(); const id = titleId ?? generated;
   return <section aria-labelledby={title ? id : undefined} className={cn("ds-card p-4 shadow-card sm:p-5", className)}>
     {title ? <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-semibold text-task-text" id={id}>{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>{description ? <p className="mt-0.5 text-sm text-task-text-muted">{description}</p> : null}</div>
+      <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text" id={id}>{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>{description ? <p className="mt-0.5 text-sm text-task-text-muted">{description}</p> : null}</div>
       {action}
     </div> : null}
     {children}
@@ -24,7 +24,7 @@ export function Panel({ title, action, children, className, titleId, description
 const PILL_TONES = {
   neutral: "border-task-border bg-task-muted text-task-text-muted",
   progress: "border-gold/30 bg-gold/10 text-task-text",
-  success: "border-success/30 bg-success/10 text-success",
+  success: "border-success/30 bg-tint-green text-tint-green-ink",
   attention: "border-warning/40 bg-warning/10 text-task-text",
 } as const;
 export function StatusPill({ status }: { status: ConversationStatusText }) {
@@ -104,7 +104,7 @@ export function TabBar<T extends string>({ items, current, onSelect, label, mode
     active ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text");
   const list = items.map((item, index) => {
     const active = item.id === current;
-    const content = <>{item.label}{item.badge ? <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-task-bg/20" : "bg-gold/15 text-task-text")}>{item.badge}<span className="sr-only"> waiting</span></span> : null}</>;
+    const content = <>{item.label}{item.badge ? <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-task-bg/20" : "bg-gold/15 text-task-text")}>{item.badge}<span className="sr-only"> waiting</span></span> : null}</>;
     if (mode === "tabs") return <button aria-controls={controls} aria-selected={active} className={itemClass(active)} id={`tab-${item.id}`} key={item.id}
       onClick={() => onSelect(item.id)} onKeyDown={(event) => move(event, index)} ref={(element) => { refs.current[index] = element; }} role="tab" tabIndex={active ? 0 : -1} type="button">{content}</button>;
     return <a aria-current={active ? "page" : undefined} className={itemClass(active)} href={item.href} key={item.id}
@@ -142,7 +142,7 @@ export function Drawer({ title, onClose, children, footer }: { title: string; on
     <section aria-labelledby={titleId} aria-modal="true" className="flex max-h-[88dvh] w-full flex-col rounded-t-3xl border border-task-border bg-task-bg text-task-text shadow-lift duration-300 animate-in slide-in-from-bottom-8 motion-reduce:animate-none sm:max-h-none sm:w-[26rem] sm:rounded-none sm:rounded-l-2xl sm:slide-in-from-bottom-0 sm:slide-in-from-right-8"
       onKeyDown={trap} ref={panel} role="dialog" tabIndex={-1}>
       <header className="flex items-center justify-between gap-3 border-b border-task-border px-4 py-3">
-        <h2 className="text-lg font-semibold" id={titleId}>{title}</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em]" id={titleId}>{title}</h2>
         <Button aria-label="Close" className="size-11 p-0 text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} type="button" variant="ghost"><X /></Button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Loader2, MessageCircleQuestion } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircleQuestion } from "@/components/icons";
 import { KIARA_ESCALATION_REASON_LABELS, kiaraRelativeAge as age } from "@jewelos/core";
 import {
   KIARA_ANSWER_MAX_LENGTH,

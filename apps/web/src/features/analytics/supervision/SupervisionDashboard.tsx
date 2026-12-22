@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { PhoneOff, RefreshCw } from "lucide-react";
+import { PhoneOff, RefreshCw } from "@/components/icons";
 import {
   performancePeriodRange,
   performanceToday,

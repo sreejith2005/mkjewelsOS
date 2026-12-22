@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES } from "@/features/tasks/GlobalVoiceTaskButton";
@@ -41,7 +41,7 @@ export function PhoneActionsDock({ count }: Readonly<{ count: number }>) {
   return <button
     aria-expanded={open}
     aria-label={open ? "Close actions" : "Actions"}
-    className={cn("fixed right-3 z-40 flex size-12 items-center justify-center rounded-full bg-task-text text-task-bg shadow-lift", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0])}
+    className={cn("fixed right-3 z-40 flex size-14 items-center justify-center rounded-[1.25rem] bg-gold text-on-gold shadow-lift", FLOATING_BUTTON_CLASSES, FLOATING_LEVEL_CLASSES[0])}
     data-fab-trigger=""
     onClick={() => setOpen((value) => !value)}
     type="button"

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CRM_V2_CLIENTS_PATH, CRM_V2_PATH, type PageId } from "@jewelos/core";
-import { Home } from "lucide-react";
+import { Home } from "@/components/icons";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserProfile } from "@/types";
 import { ApplicationShell, type ShellNavItem } from "./ApplicationShell";
@@ -61,11 +61,11 @@ function ShellHarness({ navigate, onLogout = async () => {}, onQuickCreateTask, 
 }
 
 describe("navigation stays behind the menu button", () => {
-  it("keeps the menu closed on CRM V2, at every width, until Open navigation is pressed", () => {
+  it("keeps All apps closed on CRM V2 until it is asked for", () => {
     render(<ShellHarness currentPage="crm" navigate={vi.fn()} path="/crm/v2" />);
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Open navigation" }).className).not.toContain("hidden");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open navigation" }).className).toContain("md:hidden");
+    expect(within(screen.getByRole("navigation", { name: "Main sections" })).getByRole("button", { name: "All apps" }).getAttribute("aria-expanded")).toBe("false");
   });
 });
 
@@ -98,14 +98,14 @@ describe("account menu", () => {
 
 describe("application navigation drawer", () => {
   it.each([
-    { path: "/users", page: "users", trail: "TeamUsers", label: "Users" },
-    { path: "/tasks/import", page: "checklist_tasks", trail: "WorkTasks", label: "Tasks" },
-    { path: "/task-templates", page: "task_templates", trail: "WorkTask Control", label: "Task Control" },
-    { path: "/settings/permissions", page: "settings", trail: "AdministrationSettings", label: "Settings" },
-    { path: "/crm/master", page: "crm", trail: "CustomersCRM", label: "CRM" },
-    { path: CRM_V2_PATH, page: "crm", trail: "CustomersCRM V2", label: "CRM V2" },
-    { path: CRM_V2_CLIENTS_PATH, page: "crm", trail: "CustomersCRM V2", label: "CRM V2" },
-  ] as const)("shows $label as the only current section at $path", async ({ path, page, trail, label }) => {
+    { path: "/users", page: "users", label: "Users" },
+    { path: "/tasks/import", page: "checklist_tasks", label: "Tasks" },
+    { path: "/task-templates", page: "task_templates", label: "Task Control" },
+    { path: "/settings/permissions", page: "settings", label: "Settings" },
+    { path: "/crm/master", page: "crm", label: "CRM" },
+    { path: CRM_V2_PATH, page: "crm", label: "CRM V2" },
+    { path: CRM_V2_CLIENTS_PATH, page: "crm", label: "CRM V2" },
+  ] as const)("shows $label as the only current section at $path", async ({ path, page, label }) => {
     const user = userEvent.setup();
     const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
     const items: readonly ShellNavItem[] = [
@@ -121,11 +121,11 @@ describe("application navigation drawer", () => {
     const selected = within(drawer).getAllByRole("button", { current: "page" });
     expect(selected.map((item) => item.textContent)).toEqual([label]);
 
-    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs.textContent).toBe(`MK Jewels${trail}`);
-    expect(crumbs.querySelector('[aria-current="page"]')?.textContent).toBe(label);
+    const rail = screen.getByRole("navigation", { name: "Main sections", hidden: true });
+    expect([...rail.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent)).toEqual([label]);
 
-    await user.click(within(drawer).getByRole("button", { name: "Find a section" }));
+    await user.click(within(drawer).getByRole("button", { name: "Close navigation" }));
+    await user.click(screen.getByRole("button", { name: "Find a section" }));
     await screen.findByRole("combobox", { name: "Search sections and actions" });
     const currentOptions = screen.getAllByRole("option").filter((item) => within(item).queryByText("Current"));
     expect(currentOptions.map((item) => item.textContent)).toEqual([`${label}Current`]);
@@ -162,13 +162,16 @@ describe("application navigation drawer", () => {
     expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 
-  it("opens the original sidebar search and closes the drawer", async () => {
+  it("finds a section by name inside All apps and opens it", async () => {
     const user = userEvent.setup();
-    render(<ShellHarness navigate={vi.fn()} />);
+    const navigate = vi.fn();
+    render(<ShellHarness navigate={navigate} />);
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = await screen.findByRole("dialog", { name: "Navigation" });
-    await user.click(within(drawer).getByRole("button", { name: "Find a section" }));
-    expect(await screen.findByRole("combobox", { name: "Search sections and actions" })).toBeTruthy();
+    await user.type(within(drawer).getByRole("searchbox", { name: "Find a section" }), "drop");
+    expect(within(within(drawer).getByRole("navigation", { name: "Application navigation" })).getAllByRole("button").map((button) => button.textContent)).toEqual(["Dropdown Master"]);
+    await user.keyboard("{Enter}");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/dropdown-master");
     expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 
@@ -185,11 +188,30 @@ describe("application navigation drawer", () => {
 });
 
 describe("topbar", () => {
-  it("shows where you are as a breadcrumb", () => {
+  it("names the section on screen", () => {
     render(<ShellHarness navigate={vi.fn()} />);
-    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs.textContent).toBe("MK JewelsWorkTasks");
-    expect(within(crumbs).getByText("Tasks").getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("banner")).getByText("Tasks")).toBeTruthy();
+  });
+
+  it("shows a section's own pages in the top bar and the phone's bottom bar, the rest under More", async () => {
+    const user = userEvent.setup();
+    const navigate = vi.fn();
+    const child = (key: string, label: string, selected = false) => ({ key, label, path: `/crm/${key}`, Icon: Home, selected });
+    const items: readonly ShellNavItem[] = [...nav, { Icon: Home, id: "crm", label: "CRM V1", path: "/crm/walkin", selected: true,
+      children: [child("walkin", "Walk-in", true), child("dashboard", "Dashboard"), child("purchase_shifted", "Purchase Shifted"), child("not_bought", "Not Bought"), child("referrals", "Add Referrals"), child("clients", "Client Database")] }];
+    render(<ShellHarness currentPage="crm" items={items} navigate={navigate} path="/crm/walkin" />);
+    const pages = screen.getAllByRole("navigation", { name: "CRM V1 pages" })[0] as HTMLElement;
+    expect(within(pages).getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database"]);
+    const bar = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
+    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Not Bought", "Clients", "More"]);
+    await user.click(bar.getByRole("button", { name: "More" }));
+    await user.click(within(screen.getByRole("dialog", { name: "More CRM V1 pages" })).getByRole("button", { name: "Purchase Shifted" }));
+    expect(navigate).toHaveBeenCalledWith("/crm/purchase_shifted");
+  });
+
+  it("offers in the phone's bottom bar only sections the person may open", () => {
+    render(<ShellHarness currentPage="home" navigate={vi.fn()} path="/" />);
+    expect(within(screen.getByRole("navigation", { name: "Mobile navigation" })).getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "Reports", "All apps"]);
   });
 
   it("offers New task only when the person may assign tasks", async () => {

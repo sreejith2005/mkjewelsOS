@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, MessageCircle, MessageSquareText, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Play, Plus, UserPlus } from "lucide-react";
+import { ChevronDown, MessageCircle, MessageSquareText, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Play, Plus, UserPlus } from "@/components/icons";
 import {
   callDurationLabel, callPartyName, crmCustomerPath, crmStoreOfClient, dialableNumber,
   type CallAllocation, type CallAllocations, type CallFilters, type CallFollowUps, type CallFollowUpWhen, type CallListItem, type CallOptions, type CallRecord,
@@ -253,7 +253,7 @@ export function CallIcon({ call }: { call: CallRecord }) {
   const Icon = call.rejected ? PhoneOff : missed ? PhoneMissed : call.direction === "inbound" ? PhoneIncoming : PhoneOutgoing;
   const label = call.rejected ? "Rejected" : missed ? "Missed" : call.direction === "inbound" ? "Incoming" : "Outgoing";
   return (
-    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", missed ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text-muted")}>
+    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", missed ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted text-task-text-muted")}>
       <Icon aria-label={label} className="size-4" />
     </span>
   );
@@ -389,14 +389,14 @@ function CallRow({ call, me, canOpen, navigate, onChanged, onPick, picked }: {
         <button className="min-w-0 flex-1 text-left disabled:cursor-default" disabled={!onPick && (!client || (!mine && !canOpen))} onClick={open} type="button">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-task-text">{callPartyName(call)}</span>
-            {call.channel === "whatsapp" ? <span className="shrink-0 text-[11px] font-semibold text-success">WhatsApp</span> : null}
+            {call.channel === "whatsapp" ? <span className="shrink-0 text-xs font-semibold text-success">WhatsApp</span> : null}
           </span>
           <span className="block truncate text-xs text-task-text-muted">
             {meta(timeOf(call), call.duration_seconds ? callDurationLabel(call.duration_seconds) : null, call.outcome_label ?? call.device_outcome, call.offer?.name, mine ? null : call.staff)}
           </span>
           {call.notes ? <span className="mt-0.5 block line-clamp-1 text-xs text-task-text">{call.notes}</span> : null}
         </button>
-        {status ? <span className={cn("shrink-0 rounded px-1.5 text-[11px] font-semibold leading-5", status === "Rejected" ? "bg-danger/10 text-danger" : "bg-warning/15 text-warning")}>{status}</span> : null}
+        {status ? <span className={cn("shrink-0 rounded px-1.5 text-xs font-semibold leading-5", status === "Rejected" ? "bg-tint-rose text-tint-rose-ink" : "bg-warning/15 text-warning")}>{status}</span> : null}
         {call.recording_status === "uploaded" && !url && !onPick ? (
           <button aria-label="Play recording" className="flex size-9 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => void play()} type="button"><Play aria-hidden className="size-4" /></button>
         ) : null}
@@ -524,7 +524,7 @@ export function CallFollowUpsView() {
                       <span className="text-task-text-muted"> · {followUpLabel(row.kind)}{row.reason ? ` · ${row.reason}` : ""}</span>
                     </span>
                   </span>
-                  {row.client.do_not_call ? <span className="shrink-0 rounded bg-danger/10 px-1.5 text-[11px] font-semibold leading-5 text-danger">Do not call</span>
+                  {row.client.do_not_call ? <span className="shrink-0 rounded bg-danger/10 px-1.5 text-xs font-semibold leading-5 text-danger">Do not call</span>
                     : <ContactActions busy={busy === row.id} name={name} onCall={() => void call(row, "phone")} onMessage={() => setMessage({ code: row.client.code, name: row.client.name, offer: null })} onWhatsApp={() => void call(row, "whatsapp")} />}
                 </li>
               );

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { MessageCircle, PhoneCall, PhoneIncoming, X } from "lucide-react";
+import { MessageCircle, PhoneCall, PhoneIncoming, X } from "@/components/icons";
 import { crmCustomerPath } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";

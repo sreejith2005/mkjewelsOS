@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { FileUp, ListPlus, Plus, UserPlus } from "lucide-react";
+import { FileUp, ListPlus, Plus, UserPlus } from "@/components/icons";
 import {
   CALL_LIST_PURPOSES, callListPurposeLabel, callOutcomeLabel, crmCustomerPath, parseCallListEntries,
   type CallList, type CallListAddResult, type CallListPurpose, type CallOptions,

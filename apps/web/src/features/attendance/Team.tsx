@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "@/components/icons";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, weekRange, type AttendanceRegister } from "@jewelos/core/attendance";
 import { loadAttendanceRegister } from "@jewelos/data/attendance/api";
 import { Button } from "@/components/ui";
@@ -67,7 +67,7 @@ function DayTable({ people, onOpen }: Readonly<{ people: readonly Person[]; onOp
   return (
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
       <table className="w-full min-w-[40rem] text-sm">
-        <thead><tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+        <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
           {["Person", "Store", "Status", "In", "Out", "Worked", "Where"].map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
         </tr></thead>
         <tbody>
@@ -107,7 +107,7 @@ function RegisterTable({ people, onOpen }: Readonly<{ people: readonly Person[];
               <td className="sticky left-0 z-10 whitespace-nowrap border-t border-task-border bg-task-bg px-3 py-1.5 text-sm font-medium text-task-text">{person.name}</td>
               {person.days.map((day) => (
                 <td className="border-t border-task-border px-0.5 py-1" key={day.day} title={`${dayLabel(day.day)}: ${ATTENDANCE_STATUS[day.status].label}${day.in ? ` ${clock(day.in)} – ${clock(day.out)}` : ""}`}>
-                  <span className={cn("mx-auto flex size-6 items-center justify-center rounded border text-[10px] font-bold", day.status === "upcoming" ? "border-transparent" : statusTone(day.status), day.late && "underline")}>{ATTENDANCE_STATUS[day.status].code}</span>
+                  <span className={cn("mx-auto flex size-6 items-center justify-center rounded border text-xs font-bold", day.status === "upcoming" ? "border-transparent" : statusTone(day.status), day.late && "underline")}>{ATTENDANCE_STATUS[day.status].code}</span>
                 </td>
               ))}
               {[person.totals.present, person.totals.half_day + person.totals.short + person.totals.missing_out, person.totals.absent, person.totals.leave + person.totals.half_leave, person.totals.week_off + person.totals.holiday, person.totals.late, (person.totals.minutes / 60).toFixed(1)].map((value, index) => (

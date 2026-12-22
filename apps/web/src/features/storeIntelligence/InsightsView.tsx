@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useMemo, useState } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "@/components/icons";
 import { CONVERSATION_STAGES, formatDuration, formatRecordedTotal, OUTCOME_LABEL, SALES_OUTCOMES, STAGE_LABEL } from "@jewelos/core";
 import { SI_CATEGORIES, SI_CATEGORY_LABEL, SI_CRM_CLASSES, SI_CRM_CLASS_LABEL, SI_DEFINITIONS, SI_ELEMENTS, SI_ELEMENT_LABEL, SI_PERIOD_LABEL, SI_PERIODS, siActiveFilterCount, siChange, siDaysBetween, siFilterKey, siFiltersFromQuery, siFiltersToQuery, siFreshnessText, siPeriodRange, siRank, siRate, siRateText, siServerFilters, type SiAnalytics, type SiFilters, type SiOptions, type SiPeriod, type SiServerFilters } from "@jewelos/core/salesScore/analytics";
 import { fetchSiAnalytics, fetchSiDeviceDays, fetchSiOptions } from "@jewelos/data/recordingAnalytics";
@@ -33,7 +34,7 @@ export function InsightsView({ navigate, view, search }: { navigate: (path: stri
   return <DrillContext.Provider value={api}>
     <div className="space-y-4">
       <header className="space-y-3">
-        <div><h1 className="page-title">Insights</h1>
+        <div><PageTitle>Insights</PageTitle>
           <p className="mt-0.5 text-sm text-task-text-muted">{scopeText(filters, options.data)} · {periodText(filters.from, filters.to)}</p></div>
         <FilterBar filters={filters} key={key} onChange={go} options={options.data} />
       </header>

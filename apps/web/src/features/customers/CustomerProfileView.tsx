@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, GitMerge, MessageCircle, Orbit, Pencil, Phone, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, GitMerge, MessageCircle, Orbit, Pencil, Phone, SlidersHorizontal } from "@/components/icons";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -146,7 +147,7 @@ function FollowUpsPanel({ items, today, onOpenInteraction }: { items: readonly C
             const body = <ul>{list.map((item) => <FollowUpRow group={group} item={item} key={item.code} onOpenInteraction={onOpenInteraction} />)}</ul>;
             return active ? (
               <section aria-label={CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} className="border-t border-task-border pt-1" key={group}>
-                <h3 className={cn("pt-1 text-xs font-semibold uppercase tracking-wide", group === "overdue" ? "text-danger" : "text-task-text-muted")}>{CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} ({list.length})</h3>
+                <h3 className={cn("pt-1 text-xs font-semibold", group === "overdue" ? "text-danger" : "text-task-text-muted")}>{CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} ({list.length})</h3>
                 {body}
               </section>
             ) : (
@@ -289,7 +290,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const detailsPanel = (
     <section aria-label="Customer details" className="min-w-0">
       <header className="flex min-h-11 items-center justify-between gap-2 border-b-2 border-task-border">
-        <h2 className="text-base font-semibold text-task-text">Details</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Details</h2>
         <button aria-pressed={showEmptyFields} className="min-h-9 rounded-md px-2 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={() => setShowEmptyFields((value) => !value)} type="button">
           {showEmptyFields ? "Hide empty fields" : "Show empty fields"}
         </button>
@@ -385,7 +386,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       <header className="mb-2">
         <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="page-title">{name}</h1>
+            <PageTitle>{name}</PageTitle>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <VerificationBadge status={data.verification?.status} />
               <Tags keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />

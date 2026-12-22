@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Mic, RotateCcw, Square } from "lucide-react";
+import { Loader2, Mic, RotateCcw, Square } from "@/components/icons";
 import { VOICE_TASK_SPEAKING_EXAMPLE, VOICE_TASK_SPEAKING_GUIDE } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";

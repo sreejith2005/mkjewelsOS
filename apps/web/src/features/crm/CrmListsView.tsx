@@ -1,7 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
-import { Phone } from "lucide-react";
+import { Phone } from "@/components/icons";
 import {
   crmStoreWalkinPath, currentCrmStore, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
 } from "@jewelos/core";

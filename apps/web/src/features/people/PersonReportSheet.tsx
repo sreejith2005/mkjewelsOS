@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Loader2 } from "lucide-react";
+import { ChevronRight, Loader2 } from "@/components/icons";
 import {
   PERSON_REPORT_RANGES,
   formatTaskPerformanceScore,

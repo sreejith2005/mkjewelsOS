@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
+import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
 import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, crmStoreWalkinPath, customerProfilePath, hasPermission, isMaskedPhone } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
@@ -107,7 +108,7 @@ function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client3
   return (
     <aside aria-label="Customer identity" className="flex min-w-0 flex-col gap-4">
       <div>
-        <h1 className="page-title break-words">{client.name ?? "Name not given"}</h1>
+        <PageTitle className="break-words">{client.name ?? "Name not given"}</PageTitle>
         <p className="mt-0.5 text-sm font-semibold tabular-nums text-task-text-muted">{client.client_code}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {client.verify_status === "verified" ? <Pill tone="success">Verified</Pill> : null}
@@ -174,7 +175,7 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
         ))}
       </dl>
       <section aria-labelledby="crm-v2-sources">
-        <h2 className="text-base font-semibold text-task-text" id="crm-v2-sources">Where this customer came from</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text" id="crm-v2-sources">Where this customer came from</h2>
         <dl className="mt-2 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <Row label="Original source" value={sources.original_source} />
           <Row label="First captured" value={sources.first_capture_at ? formatDateTime(sources.first_capture_at) : null} />
@@ -248,7 +249,7 @@ function MiniEvent({ at, branch, outcome, onOpen }: { at: string; branch: string
 function Card({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-task-border bg-task-bg p-3">
-      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted">
+      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-task-text-muted">
         {icon ? <span aria-hidden className="inline-flex [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}{title}
       </h2>
       {children}

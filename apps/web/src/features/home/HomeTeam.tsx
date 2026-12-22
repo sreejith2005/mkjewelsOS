@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, ChevronRight, Users } from "lucide-react";
+import { ArrowRight, ChevronRight, Users } from "@/components/icons";
 import { canViewTaskControl } from "@jewelos/core";
 import { fetchEmployeeTaskProgress } from "@/features/analytics/api";
 import type { EmployeeProgress, ProgressCounts } from "@/features/analytics/types";
@@ -49,7 +49,7 @@ export function HomeTeamSection({ team, onNavigate, onOpenPerson }: Readonly<{ t
     <section aria-labelledby="team-today-heading">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold" id="team-today-heading">Team today</h2>
+          <h2 className="text-lg font-extrabold tracking-[-0.02em]" id="team-today-heading">Team today</h2>
         </div>
         <button className="group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={() => onNavigate("/task-templates?tab=overview")} type="button">
           Task Control<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
@@ -60,7 +60,7 @@ export function HomeTeamSection({ team, onNavigate, onOpenPerson }: Readonly<{ t
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="min-w-0 ds-card p-4 shadow-card">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-task-text-muted">Needs follow-up</h3>
+            <h3 className="text-sm font-semibold text-task-text-muted">Needs follow-up</h3>
             {people.length ? (
               <ul aria-label="People with pending work" className="mt-2 divide-y divide-task-border">
                 {people.map((row) => (
@@ -81,7 +81,7 @@ export function HomeTeamSection({ team, onNavigate, onOpenPerson }: Readonly<{ t
             ) : <p className="mt-2 text-sm text-task-text-muted">Everyone has finished today&apos;s tasks.</p>}
           </div>
           <div className="min-w-0 ds-card p-4 shadow-card">
-            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted"><Users aria-hidden className="size-4" />By department</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-task-text-muted"><Users aria-hidden className="size-4" />By department</h3>
             <ul className="mt-3 space-y-3">
               {departments.map((row) => (
                 <li key={row.department_id}>

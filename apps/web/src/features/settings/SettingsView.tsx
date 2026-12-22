@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SettingsSectionId } from "./settingsSections";
 import { DEFAULT_SECTION_CONTROLS, DEFAULT_USER_PREFERENCES, hasPermission, validateBranchSettings, validateTenantSettings, validateUserPreferences, type BranchSettings, type SectionControls, type TenantSettings, type UserPreferences } from "@jewelos/core";
-import { Building2, LogOut, Save, Shield, UserRound } from "lucide-react";
+import { Building2, LogOut, Save, Shield, UserRound } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { ErrorPanel, LoadingPanels, Panel } from "@/features/analytics/components";

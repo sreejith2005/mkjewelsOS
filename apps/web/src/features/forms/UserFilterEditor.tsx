@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/icons";
 import {
   FORM_USER_FILTER_ATTRIBUTES, FORM_USER_FILTER_LABELS, FORM_USER_FILTER_OPERATOR_LABELS, FORM_USER_FILTER_ROLES, formUserFilterOperators, formUserFilterProblem, formUserMatchesFilter,
   type FormUserFilter, type FormUserFilterAttribute, type FormUserFilterOperator, type FormUserFilterRule,

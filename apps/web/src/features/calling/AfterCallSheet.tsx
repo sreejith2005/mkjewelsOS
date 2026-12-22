@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarPlus, ClipboardList, Mic, PhoneIncoming, PhoneOutgoing } from "lucide-react";
+import { CalendarPlus, ClipboardList, Mic, PhoneIncoming, PhoneOutgoing } from "@/components/icons";
 import {
   AUTO_DIAL_SECONDS, CALL_INTERESTS, CALL_OUTCOMES, callDurationLabel, callInterestLabel, callOutcomeLabel, isConnectedOutcome,
   suggestedFollowUp, suggestedOutcome, type CallFollowUpKind, type CallInterest, type CallOutcome, type CallRecord,

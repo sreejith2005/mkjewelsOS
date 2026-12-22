@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search } from "@/components/icons";
 import { fmsAssignedWorkPath, fmsTriggerSource } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
 import { inspectFmsTriggerEvent, loadFmsTriggerHistory, retryFmsTriggerEvent, type FmsTriggerEventDetail, type FmsTriggerHistory as History, type FmsTriggerOutcome } from "./triggerApi";

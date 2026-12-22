@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, Hand, Play } from "lucide-react";
+import { ArrowRight, ChevronDown, Hand, Play } from "@/components/icons";
 import { toast } from "sonner";
 import { onDemandDutyProgress, type OnDemandDuty } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { OWN_PASSWORD_MAX_LENGTH, OWN_PASSWORD_MIN_LENGTH, validateOwnPasswordChange } from "@jewelos/core";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { Panel } from "@/features/analytics/components";
 import { changeOwnPassword } from "./api";

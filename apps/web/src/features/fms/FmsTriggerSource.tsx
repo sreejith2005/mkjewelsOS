@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/icons";
 import { fmsTriggerSource } from "@jewelos/core";
 import { loadFmsInstanceTriggerSource, type FmsInstanceTriggerSource } from "./triggerApi";
 

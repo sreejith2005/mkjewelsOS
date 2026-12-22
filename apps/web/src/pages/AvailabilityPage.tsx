@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarCheck, ClipboardList, Search, Users } from "lucide-react";
+import { CalendarCheck, ClipboardList, Search, Users } from "@/components/icons";
 import type { Enums } from "@jewelos/core";
 import { hasPermission } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
@@ -125,13 +126,13 @@ export function AvailabilityPage() {
     } finally { setSavingId(null); }
   };
 
-  const statusTone = (status: Enums<"availability_status">) => status === "absent" ? "bg-danger/15 text-danger" : status === "present" ? "bg-success/15 text-success" : "bg-gold/15 text-gold-secondary";
+  const statusTone = (status: Enums<"availability_status">) => status === "absent" ? "bg-danger/15 text-danger" : status === "present" ? "bg-tint-green text-tint-green-ink" : "bg-tint-gold text-tint-gold-ink";
   const coverageOf = (user: TaskUser) => [user.buddy_id, user.secondary_buddy_id, user.reports_to_user_id].map((id) => users.find((candidate) => candidate.id === id)?.employee_name).filter(Boolean);
   const statusControls = (user: TaskUser, status: Enums<"availability_status">, saving: boolean) => <div className="flex items-center justify-end gap-2"><select aria-label={`Availability for ${user.employee_name}`} className="field min-h-10 w-auto min-w-28 md:text-xs" disabled={saving} onChange={(event) => void setAvailability(user, event.target.value as Enums<"availability_status">)} value={status}><option value="present">Present</option><option value="half_day">Half day</option><option value="remote">Remote</option><option value="absent">Absent</option></select><Button className="min-h-10 px-3" disabled={saving || status === "absent"} onClick={() => void setAvailability(user, "absent")} variant={status === "absent" ? "secondary" : "danger"}>{saving ? "Saving..." : "Mark absent"}</Button></div>;
 
   return <section className="mx-auto w-full max-w-[110rem]">
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><CalendarCheck className="size-5" /></span><div className="min-w-0"><h1 className="page-title">Availability</h1><p className="text-sm text-soft-grey">{date}</p></div></div>
+      <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><CalendarCheck className="size-5" /></span><div className="min-w-0"><PageTitle>Availability</PageTitle><p className="text-sm text-soft-grey">{date}</p></div></div>
       <Button className="min-h-11 w-full sm:w-auto" onClick={() => setLeaveOpen(true)} type="button"><ClipboardList className="size-4" />Leave management</Button>
     </header>
     <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><span className="inline-flex min-h-9 items-center rounded-full bg-success/15 px-3 font-semibold text-success tabular-nums">{countsReady ? presentCount : "—"} present</span><button aria-pressed={onlyAbsent} className="inline-flex min-h-9 items-center rounded-full bg-danger/15 px-3 font-semibold text-danger tabular-nums" onClick={() => { setOnlyAbsent((value) => !value); setOnlyExceptions(false); }} type="button">{onlyAbsent ? "Showing absent" : `${countsReady ? absentCount : "—"} absent`}</button></div>
@@ -143,21 +144,21 @@ export function AvailabilityPage() {
     <p className="mb-3 flex items-center gap-2 text-xs text-soft-grey"><Users aria-hidden className="size-4 shrink-0 text-gold-secondary" />{canLogOthers ? "Mark only the people who are away. Each change is saved immediately." : "Your current working status for today."}</p>
     {loadError ? null : !entriesReady || !referencesReady ? <p className="p-10 text-center text-soft-grey" role="status">Loading availability...</p> : visibleUsers.length === 0 ? <p className="rounded-xl border border-task-border p-10 text-center text-soft-grey">No team members match the selected view.</p> : desktop ? <div className="-mx-4 overflow-x-auto border-y border-task-border sm:-mx-6">
       <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-sm">
-        <thead className="text-xs uppercase tracking-wide text-task-text-muted"><tr>{["Employee", "Department", "Coverage", "Status"].map((heading) => <th className="border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold" key={heading} scope="col">{heading}</th>)}{canLogOthers ? <th className="border-b border-task-border bg-task-muted px-3 py-2.5 text-right font-semibold" scope="col">Set availability</th> : null}</tr></thead>
+        <thead className="text-xs text-task-text-muted"><tr>{["Employee", "Department", "Coverage", "Status"].map((heading) => <th className="border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold" key={heading} scope="col">{heading}</th>)}{canLogOthers ? <th className="border-b border-task-border bg-task-muted px-3 py-2.5 text-right font-semibold" scope="col">Set availability</th> : null}</tr></thead>
         <tbody>{visibleUsers.map((user) => {
           const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const saving = savingId === user.id; const coverageNames = coverageOf(user);
           return <tr className={status === "absent" ? "bg-danger/5" : "hover:bg-gold/5"} key={user.id}>
             <td className="border-b border-task-border px-3 py-2"><div className="flex min-w-0 items-center gap-2.5"><span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-semibold text-on-gold">{initials(user.employee_name)}</span><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {roleTitle(user.user_role)}</p></div></div></td>
             <td className="border-b border-task-border px-3 py-2 text-task-text">{departmentNames.get(user.department_id) ?? "Unassigned department"}</td>
             <td className="max-w-[18rem] border-b border-task-border px-3 py-2 text-xs">{coverageNames.length ? <span className="line-clamp-2 text-task-text-muted" title={coverageNames.join(" → ")}>{coverageNames.join(" → ")}</span> : <span className="text-warning">No coverage chain configured</span>}</td>
-            <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${statusTone(status)}`}>{statusLabels[status]}</span>{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>
+            <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(status)}`}>{statusLabels[status]}</span>{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>
             {canLogOthers ? <td className="border-b border-task-border px-3 py-2">{statusControls(user, status, saving)}</td> : null}
           </tr>;
         })}</tbody>
       </table>
     </div> : <ul className="-mx-4 divide-y divide-task-border border-y border-task-border sm:-mx-6">{visibleUsers.map((user) => {
       const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const saving = savingId === user.id; const coverageNames = coverageOf(user);
-      return <li className={`space-y-2 px-3 py-3 ${status === "absent" ? "bg-danger/5" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold font-semibold text-on-gold">{initials(user.employee_name)}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {departmentNames.get(user.department_id) ?? "Unassigned department"}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${statusTone(status)}`}>{statusLabels[status]}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
+      return <li className={`space-y-2 px-3 py-3 ${status === "absent" ? "bg-danger/5" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold font-semibold text-on-gold">{initials(user.employee_name)}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {departmentNames.get(user.department_id) ?? "Unassigned department"}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(status)}`}>{statusLabels[status]}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
     })}</ul>}
   </section>;
 }

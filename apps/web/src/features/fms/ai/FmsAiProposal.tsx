@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, FilePlus2, RotateCcw, Wand2 } from "lucide-react";
+import { CheckCircle2, FilePlus2, RotateCcw, Wand2 } from "@/components/icons";
 import {
   applyFmsAiOperations, diffFmsDefinitions, fmsAiFormSpecToDefinition, fmsAiIdFactory, fmsDefaultPathTrace, fmsDefinitionFingerprint,
   normalizeFormDefinition, validateFmsDefinition, validateFormDefinition,
@@ -62,7 +62,7 @@ export function FmsAiProposalReview({ source, current, data, readOnly, canManage
     {conflict && !applied && source.operations.length ? <Notice tone="danger">You changed the workflow after asking, so this preview is out of date. Nothing was overwritten. {onRegenerate ? <button className="underline" onClick={onRegenerate} type="button">Ask again with the current draft</button> : null}</Notice> : null}
     {mismatch ? <Notice tone="danger">The preview no longer matches the Forms or people you can see. Reload the builder and ask again.</Notice> : null}
     {diff && source.operations.length ? <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-champagne">Changes</p>
+      <p className="text-xs font-semibold text-champagne">Changes</p>
       <ul className="mt-1 space-y-1 text-xs text-soft-grey">
         {diff.workflow.map((change) => <li key={change.field}>{change.label}: {change.before} → <b className="text-white">{change.after}</b></li>)}
         {diff.added.map((stage) => <li key={`a-${stage.key}`} className="text-success">+ Add {stage.name} ({stage.type.replaceAll("_", " ")})</li>)}

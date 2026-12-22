@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useMemo, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, X } from "@/components/icons";
 import {
   formatTaskPerformanceScore,
   performanceAttentionOrder,
@@ -32,7 +32,7 @@ export function FmsPerformance({ flows, filter, onOpen }: { flows: PerformanceFl
     <div className="grid gap-4">
       <div className="overflow-x-auto rounded-xl border border-task-border">
         <table className="w-full min-w-[56rem] text-left text-xs">
-          <thead className="bg-task-muted text-[0.6875rem] uppercase tracking-wider text-task-text-muted">
+          <thead className="bg-task-muted text-[0.6875rem]r text-task-text-muted">
             <tr>
               {["FMS", "Step assignments", "Done", "Pending", "In progress", "Overdue", "On time", "Delayed", TASK_PENDING_SCORE_LABEL, TASK_DELAYED_SCORE_LABEL, ""].map((label, index) => (
                 <th className={`whitespace-nowrap px-2.5 py-2 font-semibold ${index > 0 ? "text-right" : "sticky left-0 z-10 min-w-48 bg-task-muted"}`} key={label || index} scope="col">{label}</th>
@@ -84,8 +84,8 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
     <section aria-label={`${flow.flow_name} stage performance`} className="rounded-xl border border-task-accent/40 bg-task-bg p-4 duration-200 animate-in fade-in">
       <header className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Stage-wise performance</p>
-          <h3 className="font-semibold">{flow.flow_name}</h3>
+          <p className="text-xs font-semiboldst text-task-text-muted">Stage-wise performance</p>
+          <h3 className="font-extrabold tracking-[-0.02em]">{flow.flow_name}</h3>
         </div>
         <button aria-label="Close stage view" className="flex size-10 items-center justify-center rounded-lg hover:bg-task-muted" onClick={onClose} type="button"><X className="size-4" /></button>
       </header>
@@ -95,7 +95,7 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
         data.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[52rem] text-left text-xs">
-              <thead className="text-[0.6875rem] uppercase tracking-wider text-task-text-muted">
+              <thead className="text-[0.6875rem]r text-task-text-muted">
                 <tr>{["Stage", "Activated", "Assignments", "Done", "Pending", "In progress", "Overdue", "Late", "Median time", "Who is responsible"].map((label, index) => <th className={`whitespace-nowrap px-2 py-2 font-semibold ${index > 0 && index < 9 ? "text-right" : ""}`} key={label}>{label}</th>)}</tr>
               </thead>
               <tbody>

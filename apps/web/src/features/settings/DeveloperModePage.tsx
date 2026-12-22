@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Search, ShieldCheck, Wrench } from "lucide-react";
+import { ArrowLeft, Search, ShieldCheck, Wrench } from "@/components/icons";
 import {
   ALL_MENU_ITEMS, getLauncherMenuForRole, isImplementedPage, NAVIGATION_GROUPS, PERMISSION_CATALOG, type PageId, type SectionControls,
 } from "@jewelos/core";
@@ -68,7 +68,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
           <ul className="max-h-[70vh] space-y-0.5 overflow-y-auto">
             {shown.map((item, index) => (
               <li key={item.page}>
-                {index === 0 || shown[index - 1]?.group !== item.group ? <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">{item.group}</p> : null}
+                {index === 0 || shown[index - 1]?.group !== item.group ? <p className="px-3 pb-1 pt-3 text-xs font-semibold text-task-text-muted">{item.group}</p> : null}
                 <div className={cn("flex items-center gap-2 rounded-xl px-3 py-2", item.page === current.page ? "bg-gold/15" : "hover:bg-task-muted/60")}>
                   <button aria-current={item.page === current.page ? "page" : undefined} className="min-w-0 flex-1 truncate text-left text-sm font-medium text-task-text" onClick={() => setSelected(item.page)} type="button">{item.label}</button>
                   <Toggle disabled={saving} label={`${item.label} on or off`} on={controls.section_availability[item.page] !== false} onChange={() => flip(item.page)} />
@@ -82,8 +82,8 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
           <div className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 sm:p-5">
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{current.group}</p>
-                <h2 className="text-xl font-semibold text-task-text">{current.label}</h2>
+                <p className="text-xs font-semibold text-task-text-muted">{current.group}</p>
+                <h2 className="text-xl font-extrabold tracking-[-0.02em] text-task-text">{current.label}</h2>
                 {current.description ? <p className="mt-1 text-sm text-task-text-muted">{current.description}</p> : null}
               </div>
               <div className="flex items-center gap-3">
@@ -97,13 +97,13 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
           {permissions.length ? (
             <div className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <h3 className="flex-1 text-base font-semibold text-task-text">Features and who can use them</h3>
+                <h3 className="flex-1 text-base font-extrabold tracking-[-0.02em] text-task-text">Features and who can use them</h3>
                 <Button onClick={onOpenPermissions} variant="secondary"><ShieldCheck className="size-4" />Change in Permission management</Button>
               </div>
               <ul className="divide-y divide-task-border rounded-xl border border-task-border">
                 {permissions.map((permission) => (
                   <li className="px-3 py-2.5" key={permission.key}>
-                    <p className="text-sm font-medium text-task-text">{permission.label}{permission.kind === "module" ? <span className="ml-2 rounded-full bg-task-muted px-2 py-0.5 text-[11px] font-semibold text-task-text-muted">Opens the section</span> : null}</p>
+                    <p className="text-sm font-medium text-task-text">{permission.label}{permission.kind === "module" ? <span className="ml-2 rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold text-task-text-muted">Opens the section</span> : null}</p>
                     <p className="text-xs text-task-text-muted">{permission.description}</p>
                     <p className="mt-1 text-xs text-task-text-muted">By default: {permission.defaultRoles.length ? permission.defaultRoles.map((role) => ROLE_NAMES[role] ?? role).join(", ") : "nobody (given person by person)"}</p>
                   </li>

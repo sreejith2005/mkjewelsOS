@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Search } from "@/components/icons";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
   formatTaskPerformanceScore,
@@ -106,7 +106,7 @@ export function EmployeeTable({
       </div>
       <div className="overflow-x-auto rounded-xl border border-task-border">
         <table className="w-full min-w-[64rem] text-left text-xs">
-          <thead className="bg-task-muted text-[0.6875rem] uppercase tracking-wider text-task-text-muted">
+          <thead className="bg-task-muted text-[0.6875rem]r text-task-text-muted">
             <tr>
               {COLUMNS.map((column) => (
                 <th aria-sort={sort.key === column.key ? (sort.desc ? "descending" : "ascending") : "none"} className={`whitespace-nowrap px-2.5 py-2 font-semibold ${column.numeric ? "text-right" : ""} ${column.key === "employee_name" ? "sticky left-0 z-10 bg-task-muted" : ""}`} key={column.key} scope="col">

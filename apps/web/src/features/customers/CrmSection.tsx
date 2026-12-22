@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, Gem, PhoneOff, ShieldAlert, Sparkles, Store, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, Gem, PhoneOff, ShieldAlert, Sparkles, Store, UserPlus, Users, type LucideIcon } from "@/components/icons";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerList } from "./api";
@@ -58,7 +58,7 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
                 navigate(href);
               }}>
                 {label}
-                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
+                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-xs font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
               </a>
             </li>
           );
@@ -90,7 +90,7 @@ function StatTile({ label, value, caption, Icon, tone, onOpen }: {
   return (
     <button className="group flex min-w-0 flex-col gap-3 p-4 text-left transition-colors hover:bg-task-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-5" onClick={onOpen} type="button">
       <span className="flex items-center justify-between gap-2">
-        <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-danger/10 text-danger" : "bg-gold/15 text-gold-secondary")}><Icon aria-hidden className="h-5 w-5" /></span>
+        <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-tint-rose text-tint-rose-ink" : "bg-tint-gold text-tint-gold-ink")}><Icon aria-hidden className="h-5 w-5" /></span>
         <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
       </span>
       <span className="min-w-0">
@@ -125,7 +125,7 @@ function ActionRow({ label, value, Icon, onOpen, tone }: { label: string; value?
   return (
     <li>
       <button className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone === "danger" ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone === "danger" ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-task-text">{label}</span>
         {value !== undefined ? <span className={cn("shrink-0 text-sm font-semibold tabular-nums", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span> : null}
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-task-text-muted" />
@@ -237,7 +237,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
         <Panel title="Sheets">
           {health ? (
             <div className="flex items-start gap-3 py-2">
-              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", health.attention ? "bg-danger/10 text-danger" : "bg-success/10 text-success")}>
+              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", health.attention ? "bg-tint-rose text-tint-rose-ink" : "bg-tint-green text-tint-green-ink")}>
                 {health.attention ? <AlertTriangle aria-hidden className="h-5 w-5" /> : <CheckCircle2 aria-hidden className="h-5 w-5" />}
               </span>
               <div className="min-w-0 flex-1">
@@ -255,7 +255,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
               {franchises.map((item) => (
                 <li key={item.id}>
                   <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ franchise: item.id })} type="button">
-                    <span className="grid size-9 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
+                    <span className="grid size-9 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-task-text">{item.name}</span>
                     <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted" />
                   </button>

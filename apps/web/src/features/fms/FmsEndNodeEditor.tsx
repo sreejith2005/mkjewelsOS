@@ -1,4 +1,4 @@
-import { Flag, Lock } from "lucide-react";
+import { Flag, Lock } from "@/components/icons";
 import { convertFmsEndToStage, FMS_TERMINAL_OUTCOMES, FMS_TERMINAL_OUTCOME_HELP, FMS_TERMINAL_OUTCOME_LABELS, fmsOutgoingStageKeys, type FmsStageDefinition, type FmsTerminalOutcome } from "@jewelos/core";
 import { Button, Field } from "@/components/ui";
 import { cn } from "@/lib/utils";

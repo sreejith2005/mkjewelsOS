@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "@/components/icons";
 import { defaultTaskSearch, taskSearchActive, taskSearchDateRange, taskSearchFilterCount, taskSearchPayload, type TaskSearchFilters } from "@jewelos/core";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 

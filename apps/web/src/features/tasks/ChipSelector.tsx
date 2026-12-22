@@ -1,11 +1,12 @@
-import type { ComponentType, ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import type { ReactNode } from "react";
+import { ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export function ChipSelector({ active, children, Icon, label, onClick, summary }: {
   active: boolean;
   children?: ReactNode;
-  Icon: ComponentType<{ className?: string }>;
+  Icon: IconType;
   label: string;
   onClick: () => void;
   summary?: string | undefined;

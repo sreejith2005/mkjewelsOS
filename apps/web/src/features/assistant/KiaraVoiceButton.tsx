@@ -1,4 +1,4 @@
-import { Loader2, Mic, Square } from "lucide-react";
+import { Loader2, Mic, Square } from "@/components/icons";
 import { appendKiaraTranscript } from "@jewelos/core";
 import { transcribeKiaraVoice, type KiaraTranscript } from "@jewelos/data/assistant/api";
 import { cn } from "@/lib/utils";

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CalendarClock, ChevronDown, ChevronRight } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight } from "@/components/icons";
 import { describeDue, fmsAssignedWorkPath, orderFmsWorkspaceStages, type FmsFamilySummary, type FmsStageSummary, type FmsWorkspaceFilters, type FmsWorkspaceRecord } from "@jewelos/core";
 import { loadFmsTaskStages, loadFmsTaskStagePage } from "@jewelos/data/fms/taskWorkspace";
 import { Button, Notice } from "@/components/ui";
@@ -14,7 +14,7 @@ const LEVEL_LABEL = { workflow: "Workflow", stage: "Stage", starter: "Form to st
 function Disclosure({ name, count, open, onClick, controls, detail, level }: { name: string; count: number; open: boolean; onClick: () => void; controls: string; detail?: string | undefined; level: keyof typeof LEVEL_LABEL }) {
  const Icon = open ? ChevronDown : ChevronRight;
  return <button type="button" aria-expanded={open} aria-controls={controls} onClick={onClick} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-task-muted ${count ? "text-task-text" : "text-task-text-muted"}`}>
-  <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 break-words"><span className="block text-[11px] font-medium uppercase tracking-wider text-task-text-muted">{LEVEL_LABEL[level]}</span><span className="font-semibold">{name}</span>{detail ? <span className="ml-2 text-xs font-normal text-task-text-muted">{detail}</span> : null}</span>
+  <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 break-words"><span className="block text-xs font-mediumr text-task-text-muted">{LEVEL_LABEL[level]}</span><span className="font-semibold">{name}</span>{detail ? <span className="ml-2 text-xs font-normal text-task-text-muted">{detail}</span> : null}</span>
   <span className={cn("rounded-full px-2.5 py-1 text-xs tabular-nums", count ? "bg-task-accent-soft font-semibold text-task-text" : "bg-task-muted")}>{count}</span>
  </button>;
 }
@@ -39,9 +39,9 @@ export function FmsWorkflowGroup({ family, filters, epoch, onNavigate, open, onT
 }
 
 const STATUS_STYLE: Record<string, { label: string; className: string }> = {
- overdue: { label: "Overdue", className: "border-danger/40 bg-danger/10 text-danger" },
+ overdue: { label: "Overdue", className: "border-danger/40 bg-tint-rose text-tint-rose-ink" },
  waiting: { label: "Waiting", className: "border-task-border bg-task-muted text-task-text-muted" },
- completed: { label: "Completed", className: "border-success/40 bg-success/10 text-success" },
+ completed: { label: "Completed", className: "border-success/40 bg-tint-green text-tint-green-ink" },
  pending: { label: "To do", className: "border-task-accent/40 bg-task-accent-soft text-task-text" },
 };
 /** The record's main action, named for what is actually waiting. */
@@ -57,7 +57,7 @@ function FmsRecordCard({ record, stageName, onNavigate }: { record: FmsWorkspace
  const action = fmsRecordAction(record);
  return <a href={path} aria-label={`${action} — ${record.name}`} onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); onNavigate(path); } }} className={cn("block rounded-xl border bg-task-bg p-4 transition-colors hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-task-accent", record.status === "overdue" ? "border-danger/40" : "border-task-border")}>
   <div className="flex items-start justify-between gap-2">
-   <div className="min-w-0"><p className="truncate text-xs font-semibold text-gold-secondary">{stageName}</p><h3 className="break-words font-semibold text-task-text">{record.name}</h3></div>
+   <div className="min-w-0"><p className="truncate text-xs font-semibold text-gold-secondary">{stageName}</p><h3 className="break-words font-extrabold tracking-[-0.02em] text-task-text">{record.name}</h3></div>
    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold", status.className)}>{status.label}</span>
   </div>
   {record.description ? <p className="mt-1 line-clamp-2 text-sm text-task-text-muted">{record.description}</p> : null}

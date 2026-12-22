@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Columns3, Download, MessageSquareText, Play, Save, SlidersHorizontal, Star, TerminalSquare, Trash2, Wand2 } from "lucide-react";
+import { BookOpen, Columns3, Download, MessageSquareText, Play, Save, SlidersHorizontal, Star, TerminalSquare, Trash2, Wand2 } from "@/components/icons";
 import {
   applyQueryValueCodes, crmCustomerPath, customerCellText, describeQuerySpec, emptyQuerySpec, hasPermission, interpretQueryText, parseQuerySql,
   querySpecTableState, querySpecToSql, queryValueTerms, validateQuerySpec, QueryError, QUERY_MAX_LIMIT, QUERY_TEMPLATES,
@@ -342,7 +342,7 @@ function ResultsTable({ byKey, columns, rows, onOpen }: Readonly<{
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
       <table className="w-full min-w-[36rem] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+          <tr className="border-b border-task-border text-left text-xs text-task-text-muted">
             {columns.map((key) => <th className="whitespace-nowrap px-4 py-2 font-semibold sm:px-5" key={key} scope="col">{byKey.get(key)?.label ?? key}</th>)}
           </tr>
         </thead>
@@ -370,7 +370,7 @@ function FieldGuide({ fields, onClose }: Readonly<{ fields: readonly CustomerTab
       <input aria-label="Find a field" className="field mb-3" onChange={(event) => setQuery(event.target.value)} placeholder="Find a field" value={query} />
       {cards.map((card) => (
         <section className="mb-3" key={card}>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{card}</h3>
+          <h3 className="mb-1 text-xs font-semibold text-task-text-muted">{card}</h3>
           <dl className="divide-y divide-task-border/60 rounded-xl border border-task-border">
             {shown.filter((field) => field.card === card).map((field) => (
               <div className="flex items-center gap-3 px-3 py-1.5 text-sm" key={field.key}>

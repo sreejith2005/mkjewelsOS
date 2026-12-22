@@ -1,7 +1,7 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "@/components/icons";
 import { toast } from "sonner";
 import {
   hasPermission, type FormTemplateDefinition,
@@ -80,7 +80,7 @@ export function QueuePanel({ info, navigate, refresh, visitPath, heading, subhea
       <div className="mb-4 grid gap-4 md:border-b md:border-task-border md:pb-4 xl:grid-cols-[minmax(0,1fr)_auto]">
         {heading ? (
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-task-text">{heading}</h2>
+            <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{heading}</h2>
             {subheading ? <p className="mt-0.5 hidden text-sm text-task-text-muted md:block">{subheading}</p> : null}
           </div>
         ) : null}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MessageSquare, SendHorizontal } from "lucide-react";
+import { MessageSquare, SendHorizontal } from "@/components/icons";
 import { addTaskComment, loadTaskComments, TASK_COMMENT_MAX_LENGTH, type TaskComment } from "@jewelos/data/tasks/comments";
 import { Button, Notice } from "@/components/ui";
 import { formatIndiaDateTime } from "./TaskDetails";

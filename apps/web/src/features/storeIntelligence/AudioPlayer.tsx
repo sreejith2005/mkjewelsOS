@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Loader2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { Loader2, Pause, Play, RotateCcw, RotateCw } from "@/components/icons";
 import { EVIDENCE_PLAYBACK_MAX_MS, formatAudioOffset, type AnalysisTranscriptSegment } from "@jewelos/core";
 import { AnalysisActionError, fetchEvidenceAudio } from "@jewelos/data";
 import { cn } from "@/lib/utils";
@@ -111,12 +111,12 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, {
           onKeyUp={() => { if (scrub !== null) { seek(scrub, playing); setScrub(null); } }}
           onPointerDown={() => setScrub(position)} onPointerUp={(event) => { seek(Number((event.target as HTMLInputElement).value), playing); setScrub(null); }}
           step={1000} type="range" value={Math.min(shown, Math.max(durationMs, 1))} />
-        <div className="flex justify-between text-[11px] tabular-nums text-task-text-muted"><span>{formatAudioOffset(shown)}</span><span>{formatAudioOffset(durationMs)}</span></div>
+        <div className="flex justify-between text-xs tabular-nums text-task-text-muted"><span>{formatAudioOffset(shown)}</span><span>{formatAudioOffset(durationMs)}</span></div>
       </div>
       <button aria-label="Forward 10 seconds" className="flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => seek(position + 10_000, playing)} type="button"><RotateCw aria-hidden className="size-5" /></button>
       <button aria-label={`Playback speed ${rate} times. Change speed`} className="min-h-11 min-w-12 shrink-0 rounded-lg border border-task-border px-2 text-xs font-semibold tabular-nums text-task-text hover:border-gold/50" onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]!)} type="button">{rate}×</button>
     </div>
     {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
-    <p className="mt-1 text-[11px] text-task-text-muted">Gold marks the salesperson, grey the customer, where we are sure. Every listen is recorded.</p>
+    <p className="mt-1 text-xs text-task-text-muted">Gold marks the salesperson, grey the customer, where we are sure. Every listen is recorded.</p>
   </div>;
 });

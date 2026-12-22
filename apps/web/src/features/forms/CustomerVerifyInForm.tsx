@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck } from "@/components/icons";
 import {
   CUSTOMER_VERIFY_EXTRA_FIELDS, CUSTOMER_VERIFY_FIELD_LABELS, CUSTOMER_VERIFY_OUTCOME_HINTS, CUSTOMER_VERIFY_OUTCOME_LABELS, CUSTOMER_VERIFY_OUTCOMES,
   CUSTOMER_VERIFY_STATUS_LABELS, isCompletePhone,

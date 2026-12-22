@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "@/components/icons";
 import { hasPermission, kiaraComposerDisabledReason, kiaraLocation, type KiaraQuota, type KiaraTab } from "@jewelos/core";
 import {
   KIARA_CONVERSATION_QUESTION_LIMIT,
@@ -289,10 +289,10 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
     <section aria-label={showChat ? "Chat with Kiara" : current[1]} className="flex min-w-0 flex-1 flex-col">
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-task-border px-2 py-1.5 sm:px-4">
         <button aria-expanded={showList} aria-label="Chats" className={widget ? "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted" : "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted md:hidden"} onClick={() => setShowList(true)} type="button"><MessagesSquare aria-hidden className="size-5" /></button>
-        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-[11px] font-bold text-on-gold shadow-gold">K</span>
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-xs font-bold text-on-gold shadow-gold">K</span>
         <div className="min-w-0 flex-1">
           {widget ? <h2 className="truncate text-sm font-semibold text-task-text" id="kiara-widget-title">Ask Kiara</h2> : <h1 className="truncate text-sm font-semibold text-task-text">{showChat ? "Kiara" : current[1]}</h1>}
-          <p className="truncate text-[11px] text-task-text-muted">{showChat ? "Answers use only what you can already see in JewelOS." : adminSubtitle[tab] ?? ""}</p>
+          <p className="truncate text-xs text-task-text-muted">{showChat ? "Answers use only what you can already see in JewelOS." : adminSubtitle[tab] ?? ""}</p>
         </div>
         {widget ? <>
           <button aria-label="New chat" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={startChat} title="New chat" type="button"><Plus aria-hidden className="size-5" /></button>

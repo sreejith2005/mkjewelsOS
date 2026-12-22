@@ -1,8 +1,9 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { roleGroupTitle } from "@/lib/format";
 import { returnFromFmsWork } from "@/features/tasks/fms/boardReturn";
 import { FmsStartingForm } from "@/features/forms/FmsStartingForm";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Archive, ArrowLeft, BookOpen, ChevronRight, ClipboardList, Copy, FileText, History, Pencil, Plus, Search, Send, Trash2, Workflow } from "lucide-react";
+import { AlertTriangle, Archive, ArrowLeft, BookOpen, ChevronRight, ClipboardList, Copy, FileText, History, Pencil, Plus, Search, Send, Trash2, Workflow } from "@/components/icons";
 import { formatKolkataDateTime, groupFormSubmissions, type FmsBuiltForm, formMatchesLifecycle, hasPermission, presentFormSubmission, WORK_UPLOAD_FORM_NAME, type FormMasterOption, type SubmissionRecord, type SubmissionTemplate } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -76,7 +77,7 @@ export function FormsPage() {
     : <SubmissionList bundles={data.bundles} onView={setView} submissions={data.submissions} />;
   return <><section className="flex min-h-[calc(100dvh-10rem)] w-full flex-col">
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0"><h1 className="page-title">Forms Library</h1></div>
+      <div className="min-w-0"><PageTitle>Forms Library</PageTitle></div>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <div aria-label="Forms views" className="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-task-border bg-task-muted p-1 sm:flex-none" role="group">
           {([["templates", "Forms to fill", ClipboardList], ["submissions", "My submissions", History]] as const).map(([key, label, Icon]) => <button aria-pressed={tab === key} className={cn("inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition", tab === key ? "bg-task-bg text-task-text shadow-sm ring-1 ring-gold/40" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setTab(key)} type="button"><Icon aria-hidden="true" className="size-4" />{label}</button>)}
@@ -97,7 +98,7 @@ export function FormsPage() {
     {sidePanel && data ? <div className="grid flex-1 items-start gap-4 ds-card p-3 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] sm:p-4">
       <div className="min-w-0">{list}</div>
       <aside aria-label="Selected form" ref={detailsRef} className="min-w-0 scroll-mt-32 rounded-xl border border-task-border p-4">
-        {selectedVersions ? <><div className="mb-3 flex items-start gap-3"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold/10 text-gold-secondary"><FileText className="size-5" /></span><div className="min-w-0"><h2 className="break-words text-lg font-semibold leading-snug text-task-text">{selectedVersions[0]!.name}</h2><p className="text-xs text-task-text-muted">{plural(selectedVersions.length, "version")}</p></div></div><FormFamilyDetails {...libraryActions} placeText={fmsPlaceText(undefined, built?.get(selectedVersions[0]!.family_id))} versions={selectedVersions} /></> : <p className="text-sm text-task-text-muted">Select a form to see its versions and actions.</p>}
+        {selectedVersions ? <><div className="mb-3 flex items-start gap-3"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint-gold text-tint-gold-ink"><FileText className="size-5" /></span><div className="min-w-0"><h2 className="break-words text-lg font-extrabold tracking-[-0.02em] leading-snug text-task-text">{selectedVersions[0]!.name}</h2><p className="text-xs text-task-text-muted">{plural(selectedVersions.length, "version")}</p></div></div><FormFamilyDetails {...libraryActions} placeText={fmsPlaceText(undefined, built?.get(selectedVersions[0]!.family_id))} versions={selectedVersions} /></> : <p className="text-sm text-task-text-muted">Select a form to see its versions and actions.</p>}
       </aside>
     </div> : list}
   </section>
@@ -116,8 +117,8 @@ const LAYOUT_FIELDS = new Set(["section_header", "divider"]);
 const questionCount = (form: FormBundle) => form.fields.filter((field) => !LAYOUT_FIELDS.has(field.type)).length;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const LIFECYCLE_BADGE: Readonly<Record<string, { label: string; tone: string }>> = {
-  published: { label: "Live", tone: "bg-success/15 text-success" },
-  draft: { label: "Draft", tone: "bg-gold/15 text-gold-secondary" },
+  published: { label: "Live", tone: "bg-tint-green text-tint-green-ink" },
+  draft: { label: "Draft", tone: "bg-tint-gold text-tint-gold-ink" },
   archived: { label: "Archived", tone: "bg-task-muted text-task-text-muted" },
 };
 const roleList = (item: FormBundle) => Array.isArray((item.permissions as { roles?: unknown })?.roles) ? ((item.permissions as { roles: string[] }).roles.map(roleGroupTitle).join(", ") || "none") : "none";
@@ -165,14 +166,14 @@ function FormLibraryList({ families, place, emptyText, selectedId, onSelect, inl
     const selected = selectedId === latest.family_id;
     return <li key={latest.family_id}><article className={cn("h-full rounded-xl border border-task-border transition-colors hover:border-gold/50", selected && "bg-gold/5")}>
       <div className="relative flex h-full flex-wrap items-start gap-3 p-4">
-        <span aria-hidden="true" className={cn("hidden size-9 shrink-0 place-items-center rounded-lg sm:grid", selected ? "bg-gold/20 text-gold-secondary" : "bg-gold/10 text-gold-secondary")}><FileText className="size-4" /></span>
+        <span aria-hidden="true" className={cn("hidden size-9 shrink-0 place-items-center rounded-lg sm:grid", selected ? "bg-gold/20 text-gold-secondary" : "bg-tint-gold text-tint-gold-ink")}><FileText className="size-4" /></span>
         {author ? <div className="group min-w-0 basis-[calc(100%-4rem)] flex-1">
           <FormRowText badge={badge} draft={!!draft && draft !== shown} latest={latest} placeText={placeText} questionCount={questionCount(shown)} sharedWith={where?.sharedWith} submissions={submissions} versions={versions.length}>
             {/* The tile opens the editor; explicit actions sit above its stretched hit area. */}
             <button className="min-w-0 break-words text-left after:absolute after:inset-0 after:content-[''] focus-visible:ring-offset-task-bg" onClick={() => shown.lifecycle === "archived" ? onSelect(latest.family_id) : onEdit(editLive && live ? live : draft ?? shown)} title={shown.lifecycle === "archived" ? "Show versions and actions" : "Open form builder"} type="button">{latest.name}</button>
           </FormRowText>
         </div> : <div className="min-w-0 flex-1">
-          <h2 className="break-words text-[15px] font-semibold leading-snug text-task-text">{latest.name}</h2>
+          <h2 className="break-words text-[15px] font-extrabold tracking-[-0.02em] leading-snug text-task-text">{latest.name}</h2>
           {latest.description ? <p className="line-clamp-1 break-words text-xs text-task-text-muted" title={latest.description}>{latest.description}</p> : null}
           <p className="mt-0.5 text-xs text-task-text-muted">{plural(questionCount(shown), "question")}{placeText ? ` · ${placeText}` : ""}</p>
         </div>}
@@ -186,7 +187,7 @@ function FormLibraryList({ families, place, emptyText, selectedId, onSelect, inl
 
 function FormRowText({ children, latest, badge, draft, questionCount: questions, versions, submissions, placeText, sharedWith }: { children: ReactNode; latest: FormBundle; badge: { label: string; tone: string }; draft: boolean; questionCount: number; versions: number; submissions: number; placeText: string | null; sharedWith?: readonly string[] | undefined }) {
   return <>
-    <span className="flex min-w-0 items-center gap-2"><h2 className="flex min-w-0 text-[15px] font-semibold leading-snug text-task-text group-hover:text-gold-secondary">{children}</h2><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", badge.tone)}>{badge.label}</span>{draft ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold-secondary">Draft open</span> : null}</span>
+    <span className="flex min-w-0 items-center gap-2"><h2 className="flex min-w-0 text-[15px] font-extrabold tracking-[-0.02em] leading-snug text-task-text group-hover:text-gold-secondary">{children}</h2><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", badge.tone)}>{badge.label}</span>{draft ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold-secondary">Draft open</span> : null}</span>
     <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-task-text-muted tabular-nums"><span>{plural(questions, "question")}</span><span aria-hidden>·</span><span>v{latest.version}{versions > 1 ? ` (${versions} versions)` : ""}</span><span aria-hidden>·</span><span>{plural(submissions, "submission")}</span></span>
     {placeText ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gold-secondary"><Workflow aria-hidden="true" className="size-3.5 shrink-0" /><span className="min-w-0 truncate" title={placeText}>{placeText}</span>{sharedWith?.length ? <span className="inline-flex min-w-0 items-center gap-1 text-task-text-muted"><Copy aria-hidden="true" className="size-3" />Also used in {sharedWith.join(", ")}</span> : null}</span> : null}
   </>;
@@ -219,9 +220,9 @@ function FormFamilyDetails({ versions, placeText, author, built, onVisibilitySav
     })}</ul>
   </div>;
 }
-function SubmissionList({ bundles, submissions, onView }: { bundles: FormBundle[]; submissions: FormSubmission[]; onView: (item: FormSubmission) => void }) { const groups = groupFormSubmissions(submissions.map(submissionRecord), bundles.map(submissionTemplate), (record) => { const row = submissions.find((item) => item.id === record.id); const deleted = row ? deletedFormBundle(row) : null; return deleted ? submissionTemplate(deleted) : null; }, []); return <div className="grid gap-4">{groups.length === 0 ? <Notice>You have not submitted any forms yet.</Notice> : groups.map((group) => <section className="overflow-hidden ds-card" key={group.key}><header className="flex items-center justify-between gap-3 border-b border-task-border bg-task-muted/60 px-4 py-3"><h2 className="min-w-0 break-words font-semibold text-task-text">{group.title}</h2><span className="shrink-0 rounded-full bg-gold/10 px-2.5 py-1 text-xs font-semibold text-gold-secondary">{group.items.length} filled</span></header><div className="divide-y divide-task-border">{group.items.map((item) => <button className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-gold/5" key={item.id} onClick={() => { const row = submissions.find((submission) => submission.id === item.id); if (row) onView(row); }} type="button"><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-task-text">{item.submittedAt ? formatKolkataDateTime(item.submittedAt) : "Submitted"}</span><span className="block text-xs text-task-text-muted">{item.linkedModule ? `Part of ${LINKED_MODULES[item.linkedModule] ?? item.linkedModule.replaceAll("_", " ")}` : "Filled from Forms Library"}</span></span><span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_TONE[item.status] ?? "bg-task-muted text-task-text-muted")}>{submissionStatus(item.status)}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-task-text-muted" /></button>)}</div></section>)}</div>; }
+function SubmissionList({ bundles, submissions, onView }: { bundles: FormBundle[]; submissions: FormSubmission[]; onView: (item: FormSubmission) => void }) { const groups = groupFormSubmissions(submissions.map(submissionRecord), bundles.map(submissionTemplate), (record) => { const row = submissions.find((item) => item.id === record.id); const deleted = row ? deletedFormBundle(row) : null; return deleted ? submissionTemplate(deleted) : null; }, []); return <div className="grid gap-4">{groups.length === 0 ? <Notice>You have not submitted any forms yet.</Notice> : groups.map((group) => <section className="overflow-hidden ds-card" key={group.key}><header className="flex items-center justify-between gap-3 border-b border-task-border bg-task-muted/60 px-4 py-3"><h2 className="min-w-0 break-words font-extrabold tracking-[-0.02em] text-task-text">{group.title}</h2><span className="shrink-0 rounded-full bg-gold/10 px-2.5 py-1 text-xs font-semibold text-gold-secondary">{group.items.length} filled</span></header><div className="divide-y divide-task-border">{group.items.map((item) => <button className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-gold/5" key={item.id} onClick={() => { const row = submissions.find((submission) => submission.id === item.id); if (row) onView(row); }} type="button"><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-task-text">{item.submittedAt ? formatKolkataDateTime(item.submittedAt) : "Submitted"}</span><span className="block text-xs text-task-text-muted">{item.linkedModule ? `Part of ${LINKED_MODULES[item.linkedModule] ?? item.linkedModule.replaceAll("_", " ")}` : "Filled from Forms Library"}</span></span><span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_TONE[item.status] ?? "bg-task-muted text-task-text-muted")}>{submissionStatus(item.status)}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-task-text-muted" /></button>)}</div></section>)}</div>; }
 const SUBMISSION_STATUS: Readonly<Record<string, string>> = { submitted: "Submitted", approved: "Approved", rejected: "Rejected", draft: "Draft" };
-const STATUS_TONE: Readonly<Record<string, string>> = { submitted: "bg-gold/10 text-gold-secondary", approved: "bg-success/15 text-success", rejected: "bg-danger/10 text-danger" };
+const STATUS_TONE: Readonly<Record<string, string>> = { submitted: "bg-tint-gold text-tint-gold-ink", approved: "bg-tint-green text-tint-green-ink", rejected: "bg-tint-rose text-tint-rose-ink" };
 const submissionStatus = (status: string) => SUBMISSION_STATUS[status] ?? (status ? status[0]!.toUpperCase() + status.slice(1).replaceAll("_", " ") : "Unknown");
 const LINKED_MODULES: Readonly<Record<string, string>> = { fms: "an FMS workflow", task: "a task", tasks: "a task", crm: "the CRM" };
 function SubmissionDetails({ submission, bundle, canReview, masters, users, branches, departments, onClose, onRefresh }: { submission: FormSubmission; bundle?: FormBundle | undefined; canReview: boolean; masters: readonly FormMasterOption[]; users: readonly { id: string; label: string }[]; branches: readonly { id: string; label: string }[]; departments: readonly { id: string; label: string }[]; onClose: () => void; onRefresh: () => Promise<void> }) {

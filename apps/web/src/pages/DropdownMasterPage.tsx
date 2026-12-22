@@ -1,7 +1,8 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { ArrowLeft, Eye, EyeOff, FileText, ListFilter, Pencil, Plus, Search } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, FileText, ListFilter, Pencil, Plus, Search } from "@/components/icons";
 import { supabase } from "@jewelos/api-client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -95,7 +96,7 @@ function DropdownEditor({ item, category, existingLists, onClose, onSaved }: { i
   );
 }
 
-const originBadge = (origin: DropdownListOrigin) => <span className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${origin === "form" ? "bg-gold/15 text-gold-secondary" : origin === "built_in" ? "bg-soft-grey/10 text-soft-grey" : "bg-success/10 text-success"}`}>{ORIGIN_LABEL[origin]}</span>;
+const originBadge = (origin: DropdownListOrigin) => <span className={`rounded px-2 py-0.5 text-xs font-semibold ${origin === "form" ? "bg-tint-gold text-tint-gold-ink" : origin === "built_in" ? "bg-soft-grey/10 text-soft-grey" : "bg-tint-green text-tint-green-ink"}`}>{ORIGIN_LABEL[origin]}</span>;
 
 export function DropdownMasterPage() {
   const { access, profile } = useAuth();
@@ -210,7 +211,7 @@ export function DropdownMasterPage() {
   const statLine = <p className="text-xs text-soft-grey tabular-nums">{(metadataReady ? [["lists", totals.lists], ["options", totals.options], ["made here", totals.madeHere], ["made in forms", totals.madeInForms], ["built-in", totals.builtIn], ["used by forms", totals.usedByForms]] : [["lists", totals.lists], ["options", totals.options]]).map(([label, value]) => `${value} ${label}`).join(" · ")}</p>;
   const listTools = <div className="space-y-2">
     <label className="relative block"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-grey" /><input aria-label="Search lists and options" className="field pl-9" onChange={(event) => setListSearch(event.target.value)} placeholder="Search lists and options" type="search" value={listSearch} /></label>
-    <div className="scroll-x no-scrollbar flex gap-1.5" role="group" aria-label="Filter lists by origin">{ORIGIN_FILTERS.map((filter) => <button aria-pressed={originFilter === filter.value} disabled={filter.value !== "all" && !metadataReady} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-medium ${originFilter === filter.value ? "border-gold bg-gold/15 text-gold-secondary" : "border-task-border text-soft-grey hover:text-champagne"}`} key={filter.value} onClick={() => setOriginFilter(filter.value)} type="button">{filter.label}</button>)}</div>
+    <div className="scroll-x no-scrollbar flex gap-1.5" role="group" aria-label="Filter lists by origin">{ORIGIN_FILTERS.map((filter) => <button aria-pressed={originFilter === filter.value} disabled={filter.value !== "all" && !metadataReady} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-medium ${originFilter === filter.value ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border text-soft-grey hover:text-champagne"}`} key={filter.value} onClick={() => setOriginFilter(filter.value)} type="button">{filter.label}</button>)}</div>
     {insightsPending ? <p className="text-xs text-soft-grey" role="status">Loading list details...</p> : null}
     {!insights.complete ? <p className="text-xs text-soft-grey">Some details (where a list came from or which forms use it) could not be loaded. The lists themselves are complete.</p> : null}
   </div>;
@@ -225,8 +226,8 @@ export function DropdownMasterPage() {
     </li>)}</ul>
   );
   const detailHead = category === null ? null : <div className="space-y-2 border-b border-task-border px-4 py-3">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-champagne">{titleCase(category)}</h2>{metadataReady && currentOrigin ? originBadge(currentOrigin) : null}<Button className="min-h-10" onClick={() => { setNewList(false); setEditing(null); }}><Plus className="h-4 w-4" />Add item</Button></div>
-    {currentForms.length ? <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold uppercase tracking-wide text-soft-grey">Used in forms</span>{currentForms.map((form) => <span className="inline-flex items-center gap-1 rounded-full bg-gold/10 px-2.5 py-0.5 text-xs text-champagne" key={form.formTemplateId} title={`Questions: ${form.questions.join(", ")}`}><FileText className="size-3" />{form.name}{form.lifecycle === "draft" ? " (draft)" : ""}</span>)}</div>
+    <div className="flex flex-wrap items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-lg font-extrabold tracking-[-0.02em] text-champagne">{titleCase(category)}</h2>{metadataReady && currentOrigin ? originBadge(currentOrigin) : null}<Button className="min-h-10" onClick={() => { setNewList(false); setEditing(null); }}><Plus className="h-4 w-4" />Add item</Button></div>
+    {currentForms.length ? <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold text-soft-grey">Used in forms</span>{currentForms.map((form) => <span className="inline-flex items-center gap-1 rounded-full bg-gold/10 px-2.5 py-0.5 text-xs text-champagne" key={form.formTemplateId} title={`Questions: ${form.questions.join(", ")}`}><FileText className="size-3" />{form.name}{form.lifecycle === "draft" ? " (draft)" : ""}</span>)}</div>
       : metadataReady ? <p className="text-xs text-soft-grey">No form questions use this list yet. It may still be used by Tasks, Users, Leave or CRM.</p> : null}
     <div className="flex flex-wrap items-center gap-2"><label className="relative min-w-[12rem] flex-1"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-grey" /><input aria-label="Search this list" className="field pl-9" onChange={(event) => setSearch(event.target.value)} placeholder="Search label or code" type="search" value={search} /></label><select aria-label="Status" className="field w-auto" onChange={(event) => setStatus(event.target.value as typeof status)} value={status}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><span className="text-xs text-soft-grey tabular-nums">{counts.total} total · <span className="text-success">{counts.active} active</span> · {counts.inactive} inactive</span></div>
   </div>;
@@ -235,7 +236,7 @@ export function DropdownMasterPage() {
     <ul className="divide-y divide-task-border">{categoryItems.map((item) => <li className={`flex items-center gap-3 px-4 py-2 ${item.is_active === false ? "opacity-60" : ""}`} key={item.id}>
       <span className="w-8 shrink-0 text-center text-xs font-semibold text-gold-secondary tabular-nums">{item.sort_order ?? 0}</span>
       <div className="min-w-0 flex-1"><h3 className="break-words text-sm font-semibold text-white">{item.label}</h3><p className="truncate font-mono text-xs text-soft-grey">{item.value}</p></div>
-      <span className={`shrink-0 rounded px-2 py-0.5 text-[10px] uppercase ${item.is_active === false ? "bg-soft-grey/10 text-soft-grey" : "bg-success/10 text-success"}`}>{item.is_active === false ? "Inactive" : "Active"}</span>
+      <span className={`shrink-0 rounded px-2 py-0.5 text-xs ${item.is_active === false ? "bg-soft-grey/10 text-soft-grey" : "bg-tint-green text-tint-green-ink"}`}>{item.is_active === false ? "Inactive" : "Active"}</span>
       <div className="flex shrink-0 gap-1"><Button aria-label={`Edit ${item.label}`} className="size-10 min-h-10 p-0" onClick={() => setEditing(item)} variant="ghost"><Pencil className="h-4 w-4" /></Button>{item.is_active === false
         ? <Button aria-label={`Turn on ${item.label}`} className="size-10 min-h-10 p-0" onClick={() => void toggleActive(item)} variant="ghost"><Eye className="h-4 w-4" /></Button>
         : <Button aria-label={`Turn off ${item.label}`} className="size-10 min-h-10 p-0" onClick={() => void toggleActive(item)} variant="ghost"><EyeOff className="h-4 w-4 text-danger" /></Button>}</div>
@@ -245,7 +246,7 @@ export function DropdownMasterPage() {
   return (
     <section className="w-full">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold"><ListFilter className="h-5 w-5" /></span><div className="min-w-0"><h1 className="page-title">Dropdown Master</h1>{statLine}</div></div>
+        <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold"><ListFilter className="h-5 w-5" /></span><div className="min-w-0"><PageTitle>Dropdown Master</PageTitle>{statLine}</div></div>
         {wide || category === null ? <Button className="w-full sm:w-auto" onClick={() => { setNewList(true); setEditing(null); }}><Plus className="h-4 w-4" />New list</Button> : null}
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice><Button className="mt-3" onClick={() => void load()} variant="secondary">Retry</Button></div> : null}

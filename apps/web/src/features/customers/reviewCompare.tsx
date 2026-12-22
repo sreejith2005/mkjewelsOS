@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Equal, EqualNot, ExternalLink, Eye, History, Phone, UserCheck } from "lucide-react";
+import { Equal, EqualNot, ExternalLink, Eye, History, Phone, UserCheck } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -125,7 +125,7 @@ export function ProfilePreview({ code, note, onClose, onOpenClient }: { code: st
             const facts = group.fields.map((field) => profileFact(page, field)).filter((fact) => fact.value);
             return facts.length ? (
               <section key={group.id}>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
+                <h3 className="text-xs font-semibold text-task-text-muted">{group.title}</h3>
                 <dl>{facts.map((fact) => <InfoRow earlier={fact.earlier} key={fact.key} label={fact.label}>{fact.value}</InfoRow>)}</dl>
               </section>
             ) : null;
@@ -153,7 +153,7 @@ function SideHead({ label, name, code, kind, detail, onView }: {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-task-text-muted">{label}</span>
+        <span className="text-xs font-semibold text-task-text-muted">{label}</span>
         {kind === "active" ? <Pill icon={<UserCheck />} tone="success">Active</Pill>
           : kind === "historical" ? <Pill icon={<History />} tone="warning">Historical</Pill>
           : <Pill icon={<Phone />} tone="neutral">Other name</Pill>}
@@ -227,7 +227,7 @@ export function Comparison({ item, onPreview }: { item: Item; onPreview: (previe
   return (
     <section aria-label="Comparison" className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-        <h3 className="text-base font-semibold text-task-text">Compare the fields</h3>
+        <h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Compare the fields</h3>
         <Segmented className="w-full sm:w-auto" fill label="Fields to compare" onChange={(next) => { rememberView("review-mode", next); setMode(next); }} options={[
           { value: "all", label: "All fields", count: rows.length },
           { value: "differences", label: "Differences", count: rows.filter(isDifference).length },
@@ -239,14 +239,14 @@ export function Comparison({ item, onPreview }: { item: Item; onPreview: (previe
       <div className="border-y border-task-border">
         {/* The records head their columns and stay in view while the fields scroll under them. */}
         <div className={cn(COLS, "sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-10 items-start border-b-2 border-task-border bg-task-bg py-3 md:top-[8.5rem]")}>
-          <span className="hidden pt-0.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted md:block">Field</span>
+          <span className="hidden pt-0.5 text-xs font-semibold text-task-text-muted md:block">Field</span>
           {headA}
           {headB}
-          <span className="hidden pt-0.5 text-right text-xs font-semibold uppercase tracking-wide text-task-text-muted md:block">Match</span>
+          <span className="hidden pt-0.5 text-right text-xs font-semibold text-task-text-muted md:block">Match</span>
         </div>
         {groups.length === 0 ? <EmptyState title={mode === "differences" ? "No differences in these fields." : mode === "similarities" ? "Nothing is the same in these fields." : "No fields to show."} /> : groups.map(({ group, rows: list }) => (
           <section aria-label={group} key={group}>
-            <h4 className="border-b border-task-border bg-task-muted/60 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-task-text-muted sm:px-4">{group}</h4>
+            <h4 className="border-b border-task-border bg-task-muted/60 px-3 py-1.5 text-xs font-semibold text-task-text-muted sm:px-4">{group}</h4>
             <dl>
               {list.map((row) => {
                 const match = matchOf(row);
@@ -255,7 +255,7 @@ export function Comparison({ item, onPreview }: { item: Item; onPreview: (previe
                     match === "different" ? "border-l-gold bg-gold/[0.07]" : match === "same" ? "border-l-success/60" : "border-l-transparent")} key={row.key}>
                     <dt className="col-span-2 flex items-baseline justify-between gap-2 text-xs font-medium text-task-text-muted md:col-span-1 md:text-[13px]">
                       {row.label}
-                      <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold md:hidden", MATCH_CLASS[match])}>{MATCH_ICON[match]}{MATCH_TEXT[match]}</span>
+                      <span className={cn("inline-flex items-center gap-1 text-xs font-semibold md:hidden", MATCH_CLASS[match])}>{MATCH_ICON[match]}{MATCH_TEXT[match]}</span>
                     </dt>
                     {[row.a, row.b].map((value, index) => (
                       <dd className="min-w-0 break-words text-sm text-task-text sm:text-[15px]" key={index}>

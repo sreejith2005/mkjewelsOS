@@ -2,7 +2,7 @@ import { NewWalkinButton } from "./CrmV2Frame";
 import { Suspense, useState } from "react";
 import {
   AlertTriangle, Hammer, PackageCheck, PackageOpen, RefreshCw, RotateCcw, ShoppingBag, Sparkles, TrendingUp, Users, UserX, Wrench, type LucideIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import type { CrmFilterList } from "@jewelos/core/crmAnalytics";
 import { loadCrmAnalytics, loadCrmAnalyticsOptions, type CrmFilterOptions } from "@jewelos/data/customers/crmAnalytics";
@@ -37,7 +37,7 @@ const TOTALS: readonly Readonly<{ key: string; label: string; Icon: LucideIcon; 
   { key: "product_return", label: "Product Return", Icon: RotateCcw, tone: "plain" },
 ];
 const TONES: Readonly<Record<Tone, string>> = {
-  gold: "bg-gold/10 text-gold-secondary", success: "bg-success/10 text-success", danger: "bg-danger/10 text-danger", plain: "bg-task-muted text-task-text-muted",
+  gold: "bg-tint-gold text-tint-gold-ink", success: "bg-tint-green text-tint-green-ink", danger: "bg-tint-rose text-tint-rose-ink", plain: "bg-task-muted text-task-text-muted",
 };
 const STATUSES = TOTALS.filter((item) => item.key !== "walkins" && item.key !== "new_clients");
 const BREAKDOWNS: readonly Readonly<{ kind: Breakdown; title: string }>[] = [
@@ -81,7 +81,7 @@ export function CrmV2Dashboard({ navigate, walkin = null }: { navigate: (to: str
     <div className="space-y-4">
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-task-text">Dashboard</h1>
+          <h1 className="text-xl font-extrabold tracking-[-0.02em] text-task-text">Dashboard</h1>
           <p className="text-sm text-task-text-muted">{period ? periodText({ period }) : "Walk-ins, purchases, marketing and CRM performance"}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

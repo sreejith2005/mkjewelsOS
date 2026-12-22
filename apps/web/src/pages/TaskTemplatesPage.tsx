@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ListChecks, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, ListChecks, Plus, RefreshCw } from "@/components/icons";
 import { toast } from "sonner";
 import {
   canManageTaskTemplates, canSelectTaskControlBranch, canViewTaskControl,
@@ -352,7 +353,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               <ListChecks className="size-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="page-title">Task Control</h1>
+              <PageTitle>Task Control</PageTitle>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

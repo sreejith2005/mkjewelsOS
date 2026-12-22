@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -339,7 +339,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                     <span className="truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
                     <VerificationBadge className="h-5" status={row.verify_status} />
                     {customerDataProblemText(row.data_problems, row.data_review) ? (
-                      <span className="inline-flex h-5 shrink-0 items-center rounded bg-danger/10 px-1.5 text-[11px] font-semibold text-danger">Data problem: {customerDataProblemText(row.data_problems, row.data_review)}</span>
+                      <span className="inline-flex h-5 shrink-0 items-center rounded bg-danger/10 px-1.5 text-xs font-semibold text-danger">Data problem: {customerDataProblemText(row.data_problems, row.data_review)}</span>
                     ) : null}
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">

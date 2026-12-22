@@ -26,7 +26,7 @@ export function FmsOutcomeStrip({ report, periodLabel, active, onPick }: { repor
     <p className="text-xs text-soft-grey">Runs started: {periodLabel}. Each count is a unique workflow run.</p>
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">{tiles.map((tile) => {
       const pressed = tile.status !== undefined && tile.status === active && tile.status !== "all";
-      const body = <><b className="block text-xl tabular-nums leading-tight">{tile.value}</b><span className="block truncate text-[11px]">{tile.label}</span></>;
+      const body = <><b className="block text-xl tabular-nums leading-tight">{tile.value}</b><span className="block truncate text-xs">{tile.label}</span></>;
       const className = cn("min-h-16 rounded-xl border p-2 text-left transition", tile.tone ?? "border-gold/20 bg-charcoal text-white", pressed && "outline outline-2 outline-offset-1 outline-gold");
       return tile.status ? <button aria-pressed={pressed} className={cn(className, "hover:brightness-110")} key={tile.label} onClick={() => onPick(pressed ? "all" : tile.status!)} title={tile.help} type="button">{body}</button>
         : <div className={className} key={tile.label} title={tile.help}>{body}</div>;
@@ -42,14 +42,14 @@ export function FmsFunnelDetails({ report }: { report: FmsFlowReport }) {
     <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-white">Endings and step reach<span className="text-xs font-normal text-soft-grey group-open:hidden">Show</span></summary>
     <div className="mt-2 grid gap-4 lg:grid-cols-2">
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-champagne">End Nodes</p>
+        <p className="mb-2 text-xs font-semiboldr text-champagne">End Nodes</p>
         {report.endNodes.length ? <ul className="space-y-1.5">{report.endNodes.map((node) => <li className={cn("flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm", FMS_OUTCOME_STYLE[node.outcome])} key={node.stageKey}>
           <span className="min-w-0 truncate">{node.name} <span className="text-xs opacity-80">· {FMS_TERMINAL_OUTCOME_LABELS[node.outcome]}</span></span><b className="tabular-nums">{node.instances}</b></li>)}</ul>
           : <p className="text-sm text-soft-grey">This workflow has no End Nodes. Add them in the builder to see business outcomes.</p>}
         {report.unspecified ? <p className="mt-2 text-xs text-soft-grey">{report.unspecified} finished without an End Node.</p> : null}
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-champagne">Steps reached (unique runs · visits)</p>
+        <p className="mb-2 text-xs font-semiboldr text-champagne">Steps reached (unique runs · visits)</p>
         <ul className="space-y-1.5">{steps.map((stage) => <li key={stage.stageKey}>
           <div className="flex justify-between gap-2 text-sm text-white"><span className="min-w-0 truncate">{stage.name}</span><span className="shrink-0 tabular-nums">{stage.instances}{stage.visits > stage.instances ? <span className="text-xs text-soft-grey"> · {stage.visits} visits</span> : null}</span></div>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-obsidian"><div className="h-full bg-gold" style={{ width: `${Math.round(stage.instances / widest * 100)}%` }} /></div>

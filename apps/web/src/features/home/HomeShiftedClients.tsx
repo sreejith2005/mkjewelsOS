@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarPlus, Phone, Store, UserPlus } from "lucide-react";
+import { ArrowRight, CalendarPlus, Phone, Store, UserPlus } from "@/components/icons";
 import { toast } from "sonner";
 import { crmV2ClientPath, crmV2PurchaseShiftedPath, crmV2WalkinPath, isMaskedPhone } from "@jewelos/core";
 import { loadCrmPurchaseShifted, type CrmShiftPage, type CrmShiftRow } from "@jewelos/data/customers/crmWorkspace";
@@ -57,7 +57,7 @@ export function HomeShiftedClients({ branchId, branchName, onNavigate, refreshSi
     <section aria-labelledby="home-shifted-heading" className="ds-card p-4 shadow-card sm:p-5">
       <div className="mb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg" id="home-shifted-heading"><Store aria-hidden className="size-4 shrink-0 text-gold-secondary" />Clients shifted to {branchName}</h2>
+          <h2 className="flex items-center gap-2 text-base font-extrabold tracking-[-0.02em] sm:text-lg" id="home-shifted-heading"><Store aria-hidden className="size-4 shrink-0 text-gold-secondary" />Clients shifted to {branchName}</h2>
           <p className="mt-0.5 text-sm text-task-text-muted">{clients.length}{more ? "+" : ""} to call. They visited another store and want to buy at yours.</p>
         </div>
         <button className="group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10 sm:px-3" onClick={() => onNavigate(crmV2PurchaseShiftedPath(branchId))} type="button">View all<ArrowRight aria-hidden className="size-4" /></button>

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect } from "react";
 import { CRM_STORE_PATHS, crmStoreVisitPath, hasPermission, type CrmStore } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
@@ -43,7 +44,7 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
     <div className="md:rounded-[1.375rem] md:border md:border-task-border md:bg-task-bg md:p-5 md:shadow-card">
       <header className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="page-title">Walk-in</h1>
+          <PageTitle>Walk-in</PageTitle>
           {today ? <p className="mt-0.5 text-sm text-task-text-muted">{today}</p> : null}
         </div>
         {/* New Walk-in is on this heading and the Dashboard's only (owner 2026-12-17). */}

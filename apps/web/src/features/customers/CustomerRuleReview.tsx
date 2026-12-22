@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Columns2, ExternalLink, GitMerge, Link2, List, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Columns2, ExternalLink, GitMerge, Link2, List, ListChecks, PanelLeftClose, PanelLeftOpen, RefreshCw, Sparkles, Undo2, X } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
       <p className="mb-4 text-sm text-task-text-muted">{NOTHING_CHANGES}</p>
       {(["shared_phone", "same_name"] as const).map((list) => (
         <section className="mb-6" key={list}>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">{list === "shared_phone" ? "One number, different names" : "Same name, different numbers"}</h2>
+          <h2 className="mb-2 text-sm font-semibold text-task-text-muted">{list === "shared_phone" ? "One number, different names" : "Same name, different numbers"}</h2>
           <ul className="divide-y divide-task-border rounded-lg border border-task-border">
             {CUSTOMER_REVIEW_RULE_ORDER.filter((key) => CUSTOMER_REVIEW_RULE_INFO[key].list === list).map((key) => (
               <RuleCard counts={overview.rules[key]} key={key} onDecided={decided} onOpen={() => setRule(key)} rule={key} />
@@ -105,7 +105,7 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
         </section>
       ))}
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">Merge</h2>
+        <h2 className="mb-2 text-sm font-semibold text-task-text-muted">Merge</h2>
         <div className="flex flex-col gap-2 rounded-lg border border-task-border px-3 py-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-task-text"><GitMerge aria-hidden className="h-4 w-4" />Confirmed same person, ready to merge</p>
@@ -121,7 +121,7 @@ export function CustomerRuleReview({ onOpenClient }: { onOpenClient: (code: stri
       </section>
       {overview.batches.length ? (
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-task-text-muted">Recent decisions</h2>
+          <h2 className="mb-2 text-sm font-semibold text-task-text-muted">Recent decisions</h2>
           <ul className="divide-y divide-task-border rounded-lg border border-task-border">
             {overview.batches.map((batch) => (
               <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" key={batch.id}>
@@ -310,7 +310,7 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button className="min-h-9" onClick={onBack} variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" />All rules</Button>
         <span className="rounded bg-task-muted px-1.5 text-xs font-bold text-task-text">{rule}</span>
-        <h2 className="text-base font-semibold text-task-text">{info.title}</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">{info.title}</h2>
         <ProposalPill proposal={info.proposal} />
       </div>
       <p className="mb-3 text-sm text-task-text-muted">{info.catches} {NOTHING_CHANGES}</p>
@@ -525,7 +525,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
             "md:sticky md:inset-x-auto md:bottom-auto md:right-auto md:top-16 md:z-20 md:flex md:min-h-[4.5rem] md:items-center md:gap-4 md:rounded-none md:border-b md:border-r-0 md:border-t-0 md:px-0 md:py-2 md:shadow-none",
           )}>
             <div className="hidden min-w-0 md:block">
-              <h3 className="text-base font-semibold text-task-text">Your decision</h3>
+              <h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Your decision</h3>
               <p className="text-xs text-task-text-muted" role={busy ? "status" : undefined}>{busy ? "Saving…" : "Nothing is merged or separated; undo under Recent decisions."}</p>
             </div>
             <span className="hidden flex-1 md:block" />
@@ -533,7 +533,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
               {choices.map((choice) => (
                 <div className={cn("min-w-0 flex-1 md:flex-none", choices.length > 3 ? "md:w-40" : "md:w-48")} key={choice.action}>
                   <Button className="min-h-11 w-full px-2 md:min-h-10" disabled={busy} onClick={() => onAct(item.id, choice.action)} variant={choice.primary ? "primary" : "secondary"}>{choice.label}</Button>
-                  <p className="mt-0.5 hidden truncate text-[11px] text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
+                  <p className="mt-0.5 hidden truncate text-xs text-task-text-muted md:block" title={choice.means}>{choice.means}</p>
                 </div>
               ))}
               <Button aria-label="Skip for now" className="min-h-11 px-2 text-[13px] md:min-h-10 md:px-3" disabled={busy || (focus >= items.length - 1 && items.length >= total)} onClick={() => step(1)} variant="ghost">
@@ -544,7 +544,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
           {familyPanel ? <div className="mt-3">{familyPanel}</div> : null}
 
           <section aria-label="Evidence" className="flex items-start gap-3 border-b border-task-border py-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Link2 aria-hidden className="h-4 w-4" /></span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Link2 aria-hidden className="h-4 w-4" /></span>
             <div className="min-w-0">
               <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-task-text">
                 Why these two are here <span className="rounded bg-task-muted px-1.5 text-xs font-bold">{rule}</span> {info.title} <ProposalPill proposal={info.proposal} />
@@ -554,7 +554,7 @@ function RuleCompare({ rule, info, items, total, focus, onFocus, manual, decisio
                 {item.kind === "shared_phone" ? <li>"{item.other_name ?? "Unnamed"}" is written with {item.a.client_code}'s number{relation ? `; how the names differ: ${relation}` : ""}{item.other_name_source ? `; second name from ${item.other_name_source}` : ""}.</li> : null}
                 {facts.length ? (
                   <li className="flex flex-wrap gap-1">{facts.map((fact) => (
-                    <span className={cn("rounded px-1.5 text-[11px] font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>
+                    <span className={cn("rounded px-1.5 text-xs font-semibold", fact.tone === "same" ? "bg-tint-green text-tint-green-ink" : "bg-tint-rose text-tint-rose-ink")} key={fact.label}>{fact.label}</span>
                   ))}</li>
                 ) : null}
                 {item.ai ? (
@@ -618,8 +618,8 @@ function SameNameCase({ item, onOpenClient }: { item: CustomerRuleReviewItem; on
       </div>
       <p className="mt-1 flex flex-wrap gap-1">
         {facts.length ? facts.map((fact) => (
-          <span className={cn("rounded px-1.5 text-[11px] font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>
-        )) : <span className="text-[11px] text-task-text-muted">Nothing else in common</span>}
+          <span className={cn("rounded px-1.5 text-xs font-semibold", fact.tone === "same" ? "bg-tint-green text-tint-green-ink" : "bg-tint-rose text-tint-rose-ink")} key={fact.label}>{fact.label}</span>
+        )) : <span className="text-xs text-task-text-muted">Nothing else in common</span>}
       </p>
     </div>
   );
@@ -679,7 +679,7 @@ function MergeList({ initial, counts, onBack, onChanged, onOpenClient }: {
     <div className="pt-3">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button className="min-h-9" onClick={onBack} variant="ghost"><ArrowLeft aria-hidden className="h-4 w-4" />All rules</Button>
-        <h2 className="text-base font-semibold text-task-text">Merge confirmed same person</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Merge confirmed same person</h2>
       </div>
       <p className="mb-3 text-sm text-task-text-muted">Merging joins the two records into one customer: the older record stays, every number, name, visit and answer is kept, and nothing written in the sheets is deleted. Each merge is recorded and can be undone exactly.</p>
       <div className="mb-3 inline-flex rounded-lg border border-task-border p-0.5" role="tablist">
@@ -724,10 +724,10 @@ function MergeList({ initial, counts, onBack, onChanged, onOpenClient }: {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-1 flex flex-wrap gap-1 text-[11px] text-task-text-muted">
+                  <p className="mt-1 flex flex-wrap gap-1 text-xs text-task-text-muted">
                     {item.rule ? <span className="rounded bg-task-muted px-1.5 font-bold text-task-text">{item.rule}</span> : null}
                     <span>Confirmed {item.decided_via === "ai" ? "from the AI's suggestion" : item.decided_via === "manual" ? "by hand" : "by rule"}</span>
-                    {sameNameEvidenceFacts(item.evidence ?? null).map((fact) => <span className={cn("rounded px-1.5 font-semibold", fact.tone === "same" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")} key={fact.label}>{fact.label}</span>)}
+                    {sameNameEvidenceFacts(item.evidence ?? null).map((fact) => <span className={cn("rounded px-1.5 font-semibold", fact.tone === "same" ? "bg-tint-green text-tint-green-ink" : "bg-tint-rose text-tint-rose-ink")} key={fact.label}>{fact.label}</span>)}
                   </p>
                 </>
               ) : (

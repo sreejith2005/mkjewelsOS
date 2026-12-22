@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "@/components/icons";
 import { Panel } from "@/features/analytics/components";
 import type { EmployeeProgress, EmployeeProgressRow } from "@/features/analytics/types";
 import type { EvidenceWorkspace } from "@/features/taskEvidence/types";
