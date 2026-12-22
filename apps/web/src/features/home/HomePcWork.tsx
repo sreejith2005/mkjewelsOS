@@ -1,40 +1,23 @@
-import { ArrowRight, Bell, CheckCircle2, ClipboardList, ListChecks, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, ListChecks, Workflow, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
-  FOLLOW_UP_SLOT_LABELS,
-  FOLLOW_UP_SLOTS,
   PC_HOME_CATEGORIES,
   PC_HOME_TAB_LABELS,
   PC_HOME_TABS,
-  followUpSlotStates,
-  pcDelayLabel,
-  pcHomeRowPath,
-  type FollowUpSlotState,
+  pcWorkPath,
   type PcHomeCategory,
-  type PcHomeRow,
   type PcHomeTab,
   type PcHomeWork,
 } from "@jewelos/core/pcHome";
 import { fetchPcHomeWork } from "@jewelos/data/tasks/pcHome";
-import { recordSupervisionActivity } from "@jewelos/data/users/processCoordinators";
 import { cn } from "@/lib/utils";
-import { dueLabel } from "./HomeWorkCards";
+import { PcWorkRow } from "./pcWork/PcWorkRow";
 
 const ROW_LIMIT = 30;
-const SUPERVISING_PATH = "/tasks?view=supervising";
-const CARDS: Readonly<Record<PcHomeCategory, { title: string; short: string; icon: LucideIcon }>> = {
+export const PC_CARDS: Readonly<Record<PcHomeCategory, { title: string; short: string; icon: LucideIcon }>> = {
   checklist: { title: "Daily Checklist", short: "Checklist", icon: ListChecks },
   delegation: { title: "Delegation", short: "Delegation", icon: ClipboardList },
   fms: { title: "FMS Tasks", short: "FMS", icon: Workflow },
-};
-const SLOT_LETTER: Readonly<Record<string, string>> = { morning: "M", afternoon: "A", evening: "E" };
-const SLOT_STATE_LABEL: Readonly<Record<FollowUpSlotState, string>> = { done: "followed up", now: "due now", missed: "missed", later: "later today", none: "not needed" };
-const SLOT_CLASS: Readonly<Record<FollowUpSlotState, string>> = {
-  done: "border-success/40 bg-success/15 text-success",
-  now: "border-gold bg-gold/10 text-gold-secondary",
-  missed: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue",
-  later: "border-task-border text-task-text-muted",
-  none: "border-dashed border-task-border text-task-text-muted/50",
 };
 
 /**
@@ -49,7 +32,6 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
   const [data, setData] = useState<PcHomeWork | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -60,20 +42,7 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
     return () => controller.abort();
   }, [tab, refreshSignal, reload]);
 
-  const act = async (row: PcHomeRow, action: "follow_up" | "reminder") => {
-    const work = row.task_id ? { taskId: row.task_id } : row.stage_id ? { stageId: row.stage_id } : null;
-    if (!work) return;
-    setBusy(`${row.work_id}:${action}`); setNotice(null);
-    try {
-      await recordSupervisionActivity(work, { action });
-      setNotice({ tone: "ok", text: action === "follow_up" ? `Followed up: ${row.title}` : `Reminder sent: ${row.title}` });
-      setReload((value) => value + 1);
-    } catch (cause) {
-      setNotice({ tone: "error", text: cause instanceof Error ? cause.message : "Could not save the follow-up" });
-    } finally {
-      setBusy(null);
-    }
-  };
+  const saved = (text: string) => { setNotice({ tone: "ok", text }); setReload((value) => value + 1); };
 
   const card = variant === "focus" ? "focus-inset rounded-2xl" : "ds-card";
   if (!data) {
@@ -116,7 +85,7 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
       <nav aria-label="Work type" className={cn("grid grid-cols-3 gap-1 p-1 lg:hidden", card)}>
         {PC_HOME_CATEGORIES.map((id) => (
           <button aria-current={category === id ? "true" : undefined} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors", category === id ? "bg-gold/15 text-task-text ring-1 ring-gold/40" : "text-task-text-muted")} key={id} onClick={() => setCategory(id)} type="button">
-            <span className="truncate">{CARDS[id].short}</span>
+            <span className="truncate">{PC_CARDS[id].short}</span>
             <span className="shrink-0 rounded-full bg-task-muted px-1.5 text-[11px] leading-5 tabular-nums">{data.categories[id].total}</span>
           </button>
         ))}
@@ -124,20 +93,20 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
 
       <div className="grid gap-4 lg:grid-cols-3">
         {PC_HOME_CATEGORIES.map((id) => (
-          <WorkCard busy={busy} cardClass={card} category={id} data={data} hidden={category !== id} key={id} onAct={act} onNavigate={onNavigate} />
+          <WorkCard cardClass={card} category={id} data={data} hidden={category !== id} key={id} onNavigate={onNavigate} onSaved={saved} tab={tab} />
         ))}
       </div>
     </div>
   );
 }
 
-function WorkCard({ busy, cardClass, category, data, hidden, onAct, onNavigate }: Readonly<{
-  busy: string | null; cardClass: string; category: PcHomeCategory; data: PcHomeWork; hidden: boolean;
-  onAct: (row: PcHomeRow, action: "follow_up" | "reminder") => void; onNavigate: (path: string) => void;
+function WorkCard({ cardClass, category, data, hidden, onNavigate, onSaved, tab }: Readonly<{
+  cardClass: string; category: PcHomeCategory; data: PcHomeWork; hidden: boolean; onNavigate: (path: string) => void; onSaved: (message: string) => void; tab: PcHomeTab;
 }>) {
-  const meta = CARDS[category]; const Icon = meta.icon; const count = data.categories[category];
+  const meta = PC_CARDS[category]; const Icon = meta.icon; const count = data.categories[category];
   const rows = data.rows.filter((row) => row.category === category);
   const headingId = `home-pc-${category}`;
+  const allPath = pcWorkPath(category, tab);
   return (
     <article aria-labelledby={headingId} className={cn("flex h-[30rem] min-w-0 flex-col overflow-hidden", cardClass, hidden && "hidden lg:flex")}>
       <header className="flex shrink-0 items-center gap-3 border-b border-task-border px-4 py-3">
@@ -150,7 +119,7 @@ function WorkCard({ busy, cardClass, category, data, hidden, onAct, onNavigate }
       </header>
       {rows.length ? (
         <ul aria-label={meta.title} className="min-h-0 flex-1 divide-y divide-task-border overflow-y-auto">
-          {rows.map((row) => <Row busy={busy} data={data} key={row.work_id} onAct={onAct} onNavigate={onNavigate} row={row} />)}
+          {rows.map((row) => <PcWorkRow key={row.work_id} onNavigate={onNavigate} onSaved={onSaved} row={row} timezone={data.timezone} today={data.today} />)}
         </ul>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-9 text-center">
@@ -159,50 +128,9 @@ function WorkCard({ busy, cardClass, category, data, hidden, onAct, onNavigate }
         </div>
       )}
       {count.total > rows.length ? <p className="shrink-0 px-4 py-2 text-xs text-task-text-muted">Showing {rows.length} of {count.total}</p> : null}
-      <button className="group flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-t border-task-border px-4 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/5" onClick={() => onNavigate(SUPERVISING_PATH)} type="button">
-        Supervising<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
-      </button>
+      <a className="group flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-t border-task-border px-4 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/5" href={allPath} onClick={(event) => { event.preventDefault(); onNavigate(allPath); }}>
+        All {meta.title}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
+      </a>
     </article>
-  );
-}
-
-function Row({ busy, data, onAct, onNavigate, row }: Readonly<{ busy: string | null; data: PcHomeWork; onAct: (row: PcHomeRow, action: "follow_up" | "reminder") => void; onNavigate: (path: string) => void; row: PcHomeRow }>) {
-  const path = pcHomeRowPath(row);
-  const delay = pcDelayLabel(row);
-  const done = row.bucket === "done";
-  const states = row.supervised && !done ? followUpSlotStates(row, data.today, data.timezone) : null;
-  const tone = done ? (row.result === "late" ? "bg-task-warning" : "bg-success") : row.bucket === "overdue" ? "bg-task-overdue" : row.priority === "high" ? "bg-task-warning" : "bg-gold";
-  return (
-    <li className="px-4 py-3">
-      <div className="flex items-start gap-3">
-        <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", tone)} />
-        <div className="min-w-0 flex-1">
-          <a className="block break-words text-[15px] font-semibold leading-snug hover:underline" href={path} onClick={(event) => { event.preventDefault(); onNavigate(path); }}>{row.title}</a>
-          <p className="mt-0.5 truncate text-[13px] text-task-text-muted">
-            {row.mine ? "You" : row.doer_names ?? "Unassigned"} · {done ? `Done ${dueLabel(row.done_at, data.timezone)}` : row.due ? `Due ${dueLabel(row.due, data.timezone)}` : "No due date"}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {delay ? <span className="rounded-full bg-task-overdue/10 px-2 py-0.5 text-[11px] font-semibold text-task-overdue">{delay}</span> : null}
-            {done ? <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", row.result === "late" ? "bg-task-warning/10 text-task-warning" : "bg-success/10 text-success")}>{row.result === "late" ? "Delayed" : row.result === "on_time" ? "On time" : "Done"}</span> : null}
-            {row.priority === "high" && !done ? <span className="rounded-full bg-task-warning/10 px-2 py-0.5 text-[11px] font-semibold text-task-warning">High priority</span> : null}
-          </div>
-          {states ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span aria-label="Follow-ups today" className="inline-flex gap-1" role="group">
-                {FOLLOW_UP_SLOTS.map((slot) => (
-                  <span aria-label={`${FOLLOW_UP_SLOT_LABELS[slot]}: ${SLOT_STATE_LABEL[states[slot]]}`} className={cn("inline-flex size-7 items-center justify-center rounded-full border text-[11px] font-bold", SLOT_CLASS[states[slot]])} key={slot} role="img" title={`${FOLLOW_UP_SLOT_LABELS[slot]}: ${SLOT_STATE_LABEL[states[slot]]}`}>{SLOT_LETTER[slot]}</span>
-                ))}
-              </span>
-              <button className="inline-flex min-h-8 items-center gap-1 rounded-full border border-gold/40 px-3 text-xs font-semibold text-gold-secondary transition-colors hover:bg-gold/10 disabled:opacity-50" disabled={busy !== null} onClick={() => onAct(row, "follow_up")} type="button">
-                <CheckCircle2 aria-hidden className="size-3.5" />{busy === `${row.work_id}:follow_up` ? "Saving…" : "Followed up"}
-              </button>
-              <button aria-label={`Send reminder: ${row.title}`} className="inline-flex size-8 items-center justify-center rounded-full border border-task-border text-task-text-muted transition-colors hover:border-gold/40 hover:text-gold-secondary disabled:opacity-50" disabled={busy !== null} onClick={() => onAct(row, "reminder")} title="Send reminder" type="button">
-                <Bell aria-hidden className="size-3.5" />
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </li>
   );
 }

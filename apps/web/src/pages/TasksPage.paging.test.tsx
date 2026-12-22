@@ -21,7 +21,7 @@ vi.mock("@/features/tasks/api", () => ({
 }));
 vi.mock("@/features/recurringTodo/api", async () => ({ ...await vi.importActual<typeof import("@/features/recurringTodo/api")>("@/features/recurringTodo/api"), verifyRecurringTask: mocks.verify }));
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: mocks.realtime }));
-vi.mock("@/features/tasks/TaskCard", () => ({ TaskCard: ({ task, onAction }: { task: { title: string; isWatchedByViewer?: boolean; status?: string }; onAction: (action: { kind: "review"; decision: "verified"; note: string }) => Promise<void> }) => <div>{task.title}{task.status === "completed" && task.isWatchedByViewer ? <button onClick={() => { void onAction({ kind: "review", decision: "verified", note: "" }).catch(() => undefined); }}>Review watched task</button> : null}</div> }));
+vi.mock("@/features/tasks/TaskCard", () => ({ TaskCard: ({ task, onAction }: { task: { title: string; isWatchedByViewer?: boolean; status?: string }; onAction: (action: { kind: "review"; decision: "verified"; note: string }) => Promise<void> }) => <div>{task.title}{task.status === "completed" ? <button onClick={() => { void onAction({ kind: "review", decision: "verified", note: "" }).catch(() => undefined); }}>Review completed task</button> : null}</div> }));
 vi.mock("@/features/tasks/TaskAdminControls", () => ({ TaskAdminControls: () => null }));
 
 vi.mock("@/features/tasks/fms/FmsTaskWorkspace", async () => {
@@ -88,11 +88,19 @@ describe("task workspace paging", () => {
     expect(screen.getByText(/^1 results/)).toBeTruthy();
   });
 
-  it("routes In Loop review through the review contract without granting doer mutation", async () => {
-    mocks.page.mockResolvedValue({ ...page("Review me", 1), tasks: [{ id: "review-task", title: "Review me", task_type: "delegation", status: "completed", verification_status: "pending", assignees: [], isWatchedByViewer: true }] });
+  it("routes the delegator's review through the review contract without granting doer mutation", async () => {
+    mocks.page.mockResolvedValue({ ...page("Review me", 1), tasks: [{ id: "review-task", title: "Review me", task_type: "delegation", status: "completed", verification_status: "pending", created_by: "admin", assignees: [{ id: "doer" }], isWatchedByViewer: false }] });
     render(<TasksPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review watched task" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review completed task" }));
     await waitFor(() => expect(mocks.verify).toHaveBeenCalledWith("review-task", "verified", ""));
+  });
+
+  it("does not send an In Loop person's review", async () => {
+    mocks.page.mockResolvedValue({ ...page("Watched", 1), tasks: [{ id: "watched-task", title: "Watched", task_type: "delegation", status: "completed", verification_status: "pending", created_by: "someone-else", assignees: [{ id: "doer" }], isWatchedByViewer: true }] });
+    render(<TasksPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Review completed task" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mocks.verify).not.toHaveBeenCalled();
   });
 
   it("keeps restored FMS selected when it was opened from the In Loop URL", async () => {

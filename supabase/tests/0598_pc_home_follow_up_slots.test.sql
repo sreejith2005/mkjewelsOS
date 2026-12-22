@@ -128,7 +128,7 @@ select is(pg_temp.row_of(get_pc_home_work_v1('overall'), 'PCH Sales late')->>'do
 select is(get_pc_home_work_v1('overall')->'categories'->'delegation', '{"total":3,"overdue":1}'::jsonb, 'each group is counted for the tab');
 
 -- Following up: "Followed up" marks the current slot, sends nothing.
-select is(pc_record_activity_v1((select id from ids where kind = 'late'), null, null, 'follow_up'), 1, 'the coordinator records a follow-up');
+select is(pc_record_activity_v1((select id from ids where kind = 'late'), null, null, 'follow_up', 'Called, finishing today'), 1, 'the coordinator records a follow-up');
 select ok(pg_temp.row_of(get_pc_home_work_v1('today'), 'PCH Sales late')->'followed_slots' ? (select slot from slot_now),
   'the follow-up fills the current slot');
 select ok((get_pc_home_work_v1('today')->'slots'->>'done')::int <= (get_pc_home_work_v1('today')->'slots'->>'due')::int,
@@ -139,7 +139,7 @@ select is((select count(*)::int from notifications n where n.user_profile_id = '
 select is((select count(*)::int from audit_logs where action = 'supervision_follow_up' and record_id = (select id from ids where kind = 'late')), 1,
   'a follow-up is audited');
 set local role authenticated;
-select throws_ok($$select pc_record_activity_v1((select id from ids where kind = 'hr'), null, null, 'follow_up')$$, '42501', null,
+select throws_ok($$select pc_record_activity_v1((select id from ids where kind = 'hr'), null, null, 'follow_up', 'Called')$$, '42501', null,
   'work the coordinator does not supervise cannot be followed up');
 select throws_ok($$select get_pc_home_work_v1('nope')$$, '22023', null, 'an unknown tab is refused');
 select throws_ok($$select get_pc_home_work_v1('today', 500)$$, '22023', null, 'an oversized page is refused');
@@ -147,7 +147,7 @@ select throws_ok($$select get_pc_home_work_v1('today', 500)$$, '22023', null, 'a
 -- ---------------------------------------------------------------- everyone else
 select set_config('request.jwt.claim.sub','59800000-0000-4000-8000-000000000003',true);
 select is(get_pc_home_work_v1('today') - 'today' - 'timezone', '{"isCoordinator":false,"view":"today"}'::jsonb, 'a non-coordinator gets nothing');
-select throws_ok($$select pc_record_activity_v1((select id from ids where kind = 'late'), null, null, 'follow_up')$$, '42501', null,
+select throws_ok($$select pc_record_activity_v1((select id from ids where kind = 'late'), null, null, 'follow_up', 'Called')$$, '42501', null,
   'a doer cannot follow up their own work');
 select set_config('request.jwt.claim.sub','59800000-0000-4000-8000-000000000005',true);
 select is((get_pc_home_work_v1('overall')->>'isCoordinator')::boolean, false, 'another company sees nothing');

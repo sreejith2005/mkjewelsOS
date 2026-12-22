@@ -10,7 +10,7 @@ type MobileBottomNavProps = {
   path: string;
 };
 
-const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left"]);
+const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left", "/tasks/coordinator"]);
 
 export function MobileBottomNav({ menuOpen = false, onNavigate, onOpenMenu, path }: MobileBottomNavProps) {
   const destinations = [

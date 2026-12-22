@@ -13,7 +13,7 @@ import type { ShellNavItem } from "./ApplicationShell";
  * accessible menu App already resolved.
  */
 
-const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left"]);
+const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left", "/tasks/coordinator"]);
 
 export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHome, onOpenDrawer, title, developerRow }: Readonly<{
   actions: ReactNode;

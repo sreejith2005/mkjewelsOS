@@ -248,7 +248,7 @@ const COUNT_HEAD = ["Total", "Completed", "Not done", "Overdue", "Completion %",
 function CoordinatorTable({ data, onOpen, onNarrow, slots }: { data: SupervisionPayload; onOpen: Open; onNarrow: (patch: Partial<SupervisionFilter>) => void; slots: FollowUpSlotReport | null }) {
   const slotsBy = new Map((slots?.coordinators ?? []).map((c) => [c.coordinator_id, c]));
   return (
-    <Table info="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "On time", "Delayed", "Followed up", "Overdue, no follow-up", "Follow-up slots", "Escalated", "Covering"]} title="Process Coordinator performance">
+    <Table info="One row per coordinator. A shared assignment counts under every coordinator who supervises it, so rows can add up to more than the total." empty={!data.coordinators.length} head={["Process Coordinator", ...COUNT_HEAD, "On time", "Delayed", "Followed up", "Overdue, no follow-up", "Follow-up slots", "Follow-ups taken", "Revisions", "Escalated", "Covering"]} title="Process Coordinator performance">
       {data.coordinators.map((c) => {
         const scope = { coordinator_id: c.coordinator_id };
         const slot = slotsBy.get(c.coordinator_id);
@@ -261,6 +261,8 @@ function CoordinatorTable({ data, onOpen, onNarrow, slots }: { data: Supervision
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("followed_up", `${c.coordinator_name} · followed up`, scope)} tone="good" value={c.followed_up} /></td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("overdue_not_followed_up", `${c.coordinator_name} · overdue, no follow-up`, scope)} tone="bad" value={c.overdue_not_followed_up} /></td>
             <td className="px-2 py-1.5 text-right tabular-nums">{slot ? <span title={`${slot.done} done, ${slot.missed} missed, ${slot.open} still open`}>{slot.done}/{slot.done + slot.missed}{followUpSlotCompliance(slot) === null ? "" : ` · ${followUpSlotCompliance(slot)}%`}</span> : <span className="text-task-text-muted">0</span>}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{number(slot?.follow_ups ?? 0)}</td>
+            <td className="px-2 py-1.5 text-right tabular-nums">{number(slot?.revisions ?? 0)}</td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("escalated", `${c.coordinator_name} · escalated`, scope)} tone="bad" value={c.escalated_open} /></td>
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("temporary", `${c.coordinator_name} · covering`, scope)} value={c.temporary} /></td>
           </tr>
@@ -330,6 +332,9 @@ function FollowUpSlotsPanel({ report }: { report: FollowUpSlotReport }) {
         <Card hint="Followed up in the slot" label="Done" tone="good" value={number(s.done)} />
         <Card hint="Slot closed with no follow-up" label="Missed" tone={s.missed ? "bad" : undefined} value={number(s.missed)} />
         <Card hint={`${number(s.open)} slots still open`} label="Done %" tone={rate !== null && rate < 100 ? "warn" : "good"} value={rate === null ? "No data" : `${rate}%`} />
+        {s.follow_ups !== undefined ? <Card hint="Follow-ups saved in this period, with their time and note" label="Follow-ups taken" value={number(s.follow_ups)} /> : null}
+        {s.tasks_followed !== undefined ? <Card hint="Tasks and FMS steps with at least one follow-up" label="Tasks followed up" value={number(s.tasks_followed)} /> : null}
+        {s.revisions !== undefined ? <Card hint="Due dates moved at the doer's request" label="Revisions" tone={s.revisions ? "warn" : undefined} value={number(s.revisions)} /> : null}
       </div>
     </Panel>
   );

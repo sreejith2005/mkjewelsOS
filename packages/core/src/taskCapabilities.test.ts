@@ -57,11 +57,15 @@ describe("task mutation capability", () => {
   });
 });
 
-describe("In Loop review", () => {
-  const task = { task_type: "delegation", status: "completed", verification_status: "pending", isWatchedByViewer: true, verifier_user_profile_id: "reviewer" };
-  it("allows an In Loop person to review completed manual work", () => expect(canReviewTask(task, "reviewer")).toBe(true));
+describe("delegation review", () => {
+  const task = { task_type: "delegation", status: "completed", verification_status: "pending", created_by: "delegator", assignees: [{ id: "doer" }] };
+  it("lets the person who delegated it review completed work", () => expect(canReviewTask(task, "delegator")).toBe(true));
+  it("never lets In Loop people, a Process Coordinator or the doer review", () => {
+    expect(canReviewTask(task, "in-loop-coordinator")).toBe(false);
+    expect(canReviewTask(task, "doer")).toBe(false);
+    expect(canReviewTask({ ...task, assignees: [{ id: "delegator" }] }, "delegator")).toBe(false);
+  });
   it.each([
-    { status: "pending" }, { verification_status: "verified" }, { task_type: "fms" },
-    { isWatchedByViewer: false, verifier_user_profile_id: "someone-else" },
-  ])("denies review for %o", (patch) => expect(canReviewTask({ ...task, ...patch }, "reviewer")).toBe(false));
+    { status: "pending" }, { verification_status: "verified" }, { verification_status: "not_required" }, { task_type: "checklist" }, { task_type: "fms" },
+  ])("denies review for %o", (patch) => expect(canReviewTask({ ...task, ...patch }, "delegator")).toBe(false));
 });
