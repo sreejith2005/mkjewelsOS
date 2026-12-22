@@ -30,9 +30,11 @@ export type CallSessionState = Readonly<{
   syncError: string | null;
   /** Bumped when calls were handed to the server, so open lists read again. */
   round: number;
+  /** The page shows the after-call sheet itself (To call on a wide screen), so no panel opens over it. */
+  inline: boolean;
 }>;
 
-let state: CallSessionState = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
+let state: CallSessionState = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false };
 const listeners = new Set<() => void>();
 function set(change: Partial<CallSessionState>) { state = { ...state, ...change }; listeners.forEach((listener) => listener()); }
 function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
@@ -41,6 +43,7 @@ export function callSessionState(): CallSessionState { return state; }
 
 export function openCallSheet(target: CallSheetTarget) { set({ sheet: target, countdown: null }); }
 export function closeCallSheet() { set({ sheet: null }); }
+export function showSheetInline(inline: boolean) { set({ inline }); }
 export function cancelCountdown() { set({ countdown: null }); }
 export function startCountdown(item: CallListItem, listId: string | null, seconds: number) { set({ countdown: { item, listId, endsAt: Date.now() + seconds * 1000 } }); }
 export function dismissRinging() { set({ ringing: null }); }
@@ -312,7 +315,7 @@ export async function refreshCalls(me: string): Promise<void> {
 
 /** For tests: forget everything this page remembered. */
 export function resetCallSessionForTests() {
-  state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0 };
+  state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false };
   uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false;
   if (timer !== null) window.clearTimeout(timer);
   timer = null;

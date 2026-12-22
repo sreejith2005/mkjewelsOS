@@ -41,18 +41,18 @@ export function BackButton({ label, onClick }: { label: string; onClick: () => v
 
 export type PillTone = "neutral" | "muted" | "gold" | "success" | "warning" | "danger";
 const PILL: Record<PillTone, string> = {
-  neutral: "border-task-border bg-task-muted text-task-text",
-  muted: "border-transparent bg-transparent text-task-text-muted",
-  gold: "border-gold/45 bg-gold/10 text-task-text",
-  success: "border-success/40 bg-tint-green text-tint-green-ink",
-  warning: "border-warning/45 bg-warning/10 text-task-text",
-  danger: "border-danger/40 bg-tint-rose text-tint-rose-ink",
+  neutral: "bg-tint-slate text-tint-slate-ink",
+  muted: "bg-task-muted text-task-text-muted",
+  gold: "bg-tint-gold text-tint-gold-ink",
+  success: "bg-tint-green text-tint-green-ink",
+  warning: "bg-tint-amber text-tint-amber-ink",
+  danger: "bg-tint-rose text-tint-rose-ink",
 };
 
 /** A short status word. Its meaning is always in the text, never only in the colour. */
 export function Pill({ tone = "neutral", children, title, className, icon }: { tone?: PillTone; children: ReactNode; title?: string; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs font-semibold leading-none", PILL[tone], className)} title={title}>
+    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold leading-none", PILL[tone], className)} title={title}>
       {icon ? <span aria-hidden className="inline-flex shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}
       <span className="min-w-0 truncate">{children}</span>
     </span>
@@ -64,12 +64,12 @@ export function Panel({ title, count, action, children, className, bodyClassName
   title: ReactNode; count?: number | string | undefined; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string;
 }) {
   return (
-    // Flat, not a card: a title over a rule, and the content using the full width under it.
-    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("flex min-w-0 flex-col", className)} id={id}>
-      <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-extrabold tracking-[-0.02em] text-task-text" id={id ? `${id}-title` : undefined}>
+    // A white card on the grey page: the title, its count and its action, then the content.
+    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn("ds-card flex min-w-0 flex-col px-4 py-3 sm:px-5", className)} id={id}>
+      <header className="flex min-h-11 flex-wrap items-center gap-x-2">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text" id={id ? `${id}-title` : undefined}>
           <span className="truncate">{title}</span>
-          {count !== undefined ? <span className="rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}
+          {count !== undefined ? <span className="rounded-full bg-tint-slate px-2 py-0.5 text-xs font-semibold tabular-nums text-tint-slate-ink">{count}</span> : null}
         </h2>
         {action}
       </header>
@@ -129,7 +129,7 @@ export function SkeletonRows({ rows = 6, label = "Loading" }: { rows?: number; l
 /** A request that failed: what the server said, and a way to try again. */
 export function ErrorPanel({ message, onRetry, retrying = false }: { message: string; onRetry?: (() => void) | undefined; retrying?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger" role="alert">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint-rose px-4 py-3 text-sm font-medium text-tint-rose-ink" role="alert">
       <AlertTriangle aria-hidden className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1">{message}</span>
       {onRetry ? <Button className="min-h-9" disabled={retrying} onClick={onRetry} variant="secondary">{retrying ? "Trying again…" : "Retry"}</Button> : null}
@@ -171,10 +171,12 @@ const openDrawers: HTMLElement[] = [];
  * focus inside while open, closes on Escape, and gives focus back to the
  * control that opened it.
  */
-export function Drawer({ title, onClose, children, footer, width = "md", side = "right", description }: {
+export function Drawer({ title, onClose, children, footer, width = "md", side = "right", description, hero }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: "md" | "lg" | "xl"; description?: ReactNode;
   /** "left" is a menu: never as wide as the phone, so the page stays in sight beside it. */
   side?: "left" | "right";
+  /** A dark top with who or what this is about; the white sheet with the title starts under it. */
+  hero?: ReactNode;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -211,18 +213,20 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
   const markup = (
     <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section aria-labelledby={titleId} aria-modal="true" className={cn(
-        "flex h-full w-full flex-col border-task-border bg-task-bg pt-[env(safe-area-inset-top)] text-task-text shadow-2xl outline-none",
-        side === "left" ? "max-w-[min(20rem,85vw)] border-r pl-[env(safe-area-inset-left)]" : "border-l",
+        "flex h-full w-full flex-col bg-task-bg text-task-text shadow-2xl outline-none",
+        hero ? "overflow-hidden" : "pt-[env(safe-area-inset-top)]",
+        side === "left" ? "max-w-[min(20rem,85vw)] pl-[env(safe-area-inset-left)]" : "sm:rounded-l-[26px]",
         side === "left" ? null : width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
       )} onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
-        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-task-border px-4">
+        {hero ? <div className="hero-card-green relative shrink-0 px-5 pb-12 pt-[max(1.25rem,env(safe-area-inset-top))]">{hero}<button aria-label="Close" className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full text-hero-muted hover:text-hero-text" onClick={onClose} type="button"><X aria-hidden className="h-5 w-5" /></button></div> : null}
+        <header className={cn("flex shrink-0 items-center gap-2 px-4 sm:px-5", hero ? "relative -mt-7 min-h-16 rounded-t-[26px] bg-task-bg pt-2" : "min-h-16")}>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-extrabold tracking-[-0.02em]" id={titleId}>{title}</h2>
+            <h2 className={cn("font-extrabold tracking-[-0.02em]", hero ? "text-[1.375rem] leading-7" : "truncate text-lg")} id={titleId}>{title}</h2>
             {description ? <p className="truncate text-xs text-task-text-muted">{description}</p> : null}
           </div>
-          <Button aria-label="Close" className="size-11 shrink-0 p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>
+          {hero ? null : <Button aria-label="Close" className="size-11 shrink-0 rounded-full bg-task-muted p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1 sm:px-5">{children}</div>
         {footer ? <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-task-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer> : null}
       </section>
     </div>
@@ -238,15 +242,15 @@ export function Segmented<T extends string>({ label, value, options, onChange, f
 }) {
   return (
     <div aria-label={label} className={cn(
-      "rounded-lg border border-task-border bg-task-bg p-0.5",
+      "rounded-full bg-tint-slate p-1",
       fill ? "grid w-full auto-cols-fr grid-flow-col" : "scroll-x no-scrollbar inline-flex max-w-full shrink-0",
       className,
     )} role="group">
       {options.map((option) => (
         <button aria-pressed={value === option.value} className={cn(
-          "inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+          "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
           fill ? "min-w-0 flex-col justify-center gap-0 px-1.5 py-1 text-center leading-tight sm:flex-row sm:gap-1.5" : "shrink-0",
-          value === option.value ? "bg-task-text text-task-bg" : "text-task-text-muted hover:text-task-text",
+          value === option.value ? "bg-task-bg text-task-text shadow-sm" : "text-task-text-muted hover:text-task-text",
         )} key={option.value} onClick={() => onChange(option.value)} type="button">
           {option.label}
           {option.count !== undefined ? <span className="font-normal tabular-nums opacity-80">{option.count.toLocaleString("en-IN")}</span> : null}

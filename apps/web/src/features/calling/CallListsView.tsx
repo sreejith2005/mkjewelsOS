@@ -39,7 +39,7 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
   return (
     <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Lists shown" onChange={setShow} options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} value={show} />
           <span className="ml-auto flex gap-1">
             {canUpload ? <Button className="min-h-11 sm:min-h-9" onClick={() => setUploading(true)} type="button" variant="secondary"><FileUp aria-hidden className="h-4 w-4" />Upload CSV</Button> : null}
@@ -50,8 +50,8 @@ export function CallListsView({ navigate }: { navigate: (to: string) => void }) 
           <ul className="space-y-2">
             {lists.data.lists.map((list) => (
               <li key={list.id}>
-                <button aria-pressed={selected === list.id} className={cn("w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold",
-                  selected === list.id ? "border-gold bg-gold/5" : "border-task-border hover:border-task-text-muted")} onClick={() => setSelected(list.id)} type="button">
+                <button aria-pressed={selected === list.id} className={cn("ds-card w-full p-4 text-left transition-shadow hover:shadow-lift",
+                  selected === list.id && "ring-2 ring-inset ring-gold")} onClick={() => setSelected(list.id)} type="button">
                   <span className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-semibold text-task-text">{list.name}</span>
                     {list.status !== "active" ? <Pill tone="muted">{list.status === "paused" ? "Paused" : "Closed"}</Pill> : null}

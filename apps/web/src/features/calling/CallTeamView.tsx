@@ -34,7 +34,7 @@ export function CallTeamView({ options }: { options: CallOptions }) {
         <section>
           <ListHeading count={team.rows.length}>People</ListHeading>
           {!team.rows.length ? <EmptyState title="No calls in these dates" /> : (
-            <div className="overflow-x-auto border-y border-task-border">
+            <div className="ds-card overflow-x-auto px-4 py-2">
               <table className="w-full min-w-[60rem] text-sm" data-testid="calls-team-table">
                 <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
                   <th className="sticky left-0 bg-task-bg py-2 pr-2 font-medium">Person</th>

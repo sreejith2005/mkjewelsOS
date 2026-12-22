@@ -1,5 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarPlus, ClipboardList, Mic, PhoneIncoming, PhoneOutgoing } from "@/components/icons";
+import {
+  CalendarPlus, ChevronDown, ClipboardList, ClockClockwise, CloseCircle, Fire, Mic, PhoneCall, PhoneEnded, PhoneIncoming, PhoneOutgoing, PhonePause, PhoneSlash, Power, Prohibit, Snowflake, Sun, type IconType,
+} from "@/components/icons";
+import { Avatar, Card, ChoiceTile, type Tone } from "@/components/kit";
 import {
   AUTO_DIAL_SECONDS, CALL_INTERESTS, CALL_OUTCOMES, callDurationLabel, callInterestLabel, callOutcomeLabel, isConnectedOutcome,
   suggestedFollowUp, suggestedOutcome, type CallFollowUpKind, type CallInterest, type CallOutcome, type CallRecord,
@@ -29,15 +32,18 @@ export function indiaMoment(day: string, time: string): string {
   return new Date(`${day}T${time || "11:00"}:00+05:30`).toISOString();
 }
 
-function Choice<T extends string>({ value, options, label, onChange, labelOf }: { value: T | null; options: readonly T[]; label: string; onChange: (value: T) => void; labelOf: (value: T) => string }) {
+const OUTCOME_ICON: Readonly<Record<CallOutcome, IconType>> = {
+  connected: PhoneCall, call_back: ClockClockwise, no_answer: PhoneSlash, busy: PhonePause, switched_off: Power, not_reachable: PhoneEnded, wrong_number: Prohibit,
+};
+const INTEREST_ICON: Readonly<Record<CallInterest, IconType>> = { hot: Fire, warm: Sun, cold: Snowflake, not_interested: CloseCircle };
+const INTEREST_TONE: Readonly<Record<CallInterest, Tone>> = { hot: "rose", warm: "amber", cold: "slate", not_interested: "slate" };
+
+function Choice<T extends string>({ value, options, label, onChange, labelOf, iconOf, toneOf, className }: {
+  value: T | null; options: readonly T[]; label: string; onChange: (value: T) => void; labelOf: (value: T) => string; iconOf: (value: T) => IconType; toneOf: (value: T) => Tone; className: string;
+}) {
   return (
-    <div aria-label={label} className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="group">
-      {options.map((option) => (
-        <button aria-pressed={value === option} className={cn(
-          "min-h-11 rounded-lg border px-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
-          value === option ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text hover:border-task-text-muted",
-        )} key={option} onClick={() => onChange(option)} type="button">{labelOf(option)}</button>
-      ))}
+    <div aria-label={label} className={cn("grid gap-2", className)} role="group">
+      {options.map((option) => <ChoiceTile icon={iconOf(option)} key={option} label={labelOf(option)} onClick={() => onChange(option)} selected={value === option} tone={toneOf(option)} />)}
     </div>
   );
 }
@@ -47,7 +53,7 @@ function Choice<T extends string>({ value, options, label, onChange, labelOf }: 
  * the client's Timeline. A calling list may also ask for one of its Forms Library forms. From the queue, "Save and
  * call next" counts down and dials the next client.
  */
-export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
+export function AfterCallSheet({ target, inline = false }: { target: CallSheetTarget; /** Part of the page instead of a panel over it. */ inline?: boolean }) {
   const [call, setCall] = useState<CallRecord | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<CallOutcome | null>(null);
@@ -58,6 +64,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
   const [day, setDay] = useState(indiaToday());
   const [time, setTime] = useState("11:00");
   const [touchedFollow, setTouchedFollow] = useState(false);
+  const [editFollow, setEditFollow] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [submission, setSubmission] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,14 +139,13 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
   const footer = call ? (
     <>
       <Button onClick={closeCallSheet} type="button" variant="ghost">Later</Button>
-      {canNext ? <Button disabled={busy} onClick={() => void save(true)} type="button" variant="secondary">Save and call next</Button> : null}
-      <Button disabled={busy} form="after-call-sheet" type="submit">{busy ? "Saving…" : "Save call"}</Button>
+      {canNext ? <Button className="min-h-12 flex-[2] rounded-2xl text-base" disabled={busy} onClick={() => void save(true)} type="button">Save and call next</Button> : null}
+      <Button className="min-h-12 flex-1 rounded-2xl text-base" disabled={busy} form="after-call-sheet" type="submit" variant={canNext ? "secondary" : "primary"}>{busy ? "Saving…" : "Save call"}</Button>
     </>
   ) : <Button onClick={closeCallSheet} type="button" variant="ghost">Close</Button>;
 
-  return (
-    <Drawer description={`${name} · ${target.clientCode}`} footer={footer} onClose={closeCallSheet} title="How did the call go?">
-      {loadError ? <ErrorPanel message={loadError} /> : !call ? <SkeletonRows label="Loading the call" rows={4} /> : (
+  const seconds = call?.duration_seconds ? `, ${callDurationLabel(call.duration_seconds)}` : "";
+  const body = loadError ? <ErrorPanel message={loadError} /> : !call ? <SkeletonRows label="Loading the call" rows={4} /> : (
         <form className="space-y-4" id="after-call-sheet" onSubmit={submit}>
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-task-text-muted" data-testid="call-facts">
             {call.direction === "inbound" ? <PhoneIncoming aria-hidden className="h-4 w-4" /> : <PhoneOutgoing aria-hidden className="h-4 w-4" />}
@@ -154,30 +160,33 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
           </div>
 
           <fieldset>
-            <legend className="label">Outcome</legend>
-            <Choice label="Outcome" labelOf={callOutcomeLabel} onChange={(value) => { setOutcome(value); if (!isConnectedOutcome(value)) setInterest(null); }} options={CALL_OUTCOMES} value={outcome} />
+            <legend className="sr-only">Outcome</legend>
+            <Choice className={inline ? "grid-cols-4 2xl:grid-cols-7" : "grid-cols-3"} iconOf={(value) => OUTCOME_ICON[value]} label="Outcome" labelOf={callOutcomeLabel} onChange={(value) => { setOutcome(value); if (!isConnectedOutcome(value)) setInterest(null); }} options={CALL_OUTCOMES} toneOf={(value) => isConnectedOutcome(value) ? "green" : "slate"} value={outcome} />
           </fieldset>
 
           {connected ? (
             <fieldset>
               <legend className="label">Interest</legend>
-              <Choice label="Interest" labelOf={(value) => callInterestLabel(value) ?? value} onChange={setInterest} options={CALL_INTERESTS} value={interest} />
+              <Choice className="grid-cols-4" iconOf={(value) => INTEREST_ICON[value]} label="Interest" labelOf={(value) => callInterestLabel(value) ?? value} onChange={setInterest} options={CALL_INTERESTS} toneOf={(value) => INTEREST_TONE[value]} value={interest} />
             </fieldset>
           ) : null}
 
           <label className="block"><span className="label">Notes</span>
-            <textarea className="field min-h-24" maxLength={1000} onChange={(event) => setNotes(event.target.value)} placeholder="Wants to see the new bridal sets on Saturday" value={notes} />
+            <textarea className="field min-h-20 rounded-2xl" maxLength={1000} onChange={(event) => setNotes(event.target.value)} placeholder="Wants to see the new bridal sets on Saturday" value={notes} />
           </label>
 
           {call.follow_up ? (
             <p className="text-sm text-task-text"><CalendarPlus aria-hidden className="mr-1 inline h-4 w-4" />{followUpLabel(call.follow_up.kind)} on {formatDateTime(call.follow_up.due_at)}</p>
           ) : (
-            <div className="space-y-2 border-t border-task-border pt-3">
-              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-task-text">
-                <input checked={follow} className="h-4 w-4" onChange={(event) => { setTouchedFollow(true); setFollow(event.target.checked); }} type="checkbox" />Follow-up
+            <div className={cn("rounded-2xl px-4 py-2.5", follow ? "bg-tint-gold text-tint-gold-ink" : "bg-task-muted text-task-text")}>
+              <div className="flex items-center gap-3">
+              <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold">
+                <input checked={follow} className="size-5 accent-gold" onChange={(event) => { setTouchedFollow(true); setFollow(event.target.checked); }} type="checkbox" />Follow-up
               </label>
+              {follow ? <button aria-expanded={editFollow} aria-label={`Change the follow-up: ${day ? formatDateTime(indiaMoment(day, time)) : ""}`} className="flex min-h-11 min-w-0 flex-1 items-center justify-end gap-2 text-right text-[15px] font-bold" onClick={() => setEditFollow(!editFollow)} type="button"><span className="min-w-0 break-words">{day ? formatDateTime(indiaMoment(day, time)) : "Choose a date"}</span><ChevronDown aria-hidden className={cn("shrink-0 transition-transform motion-reduce:transition-none", editFollow && "rotate-180")} size={18} /></button> : null}
+              </div>
               {follow ? (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className={cn("grid-cols-2 gap-2 pb-1.5 pt-1 text-task-text sm:grid-cols-3", editFollow || !day ? "grid" : "hidden")}>
                   <label className="col-span-2 block sm:col-span-1"><span className="label">Kind</span>
                     <select className="field" onChange={(event) => { setTouchedFollow(true); setKind(event.target.value as CallFollowUpKind); }} value={kind}>
                       {KINDS.map((item) => <option key={item} value={item}>{followUpLabel(item)}</option>)}
@@ -191,7 +200,7 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
           )}
 
           {formId ? (
-            <div className="border-t border-task-border pt-3">
+            <div>
               {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p>
                 : formOpen ? (
                   <Suspense fallback={<SkeletonRows label="Loading the form" rows={3} />}>
@@ -205,7 +214,16 @@ export function AfterCallSheet({ target }: { target: CallSheetTarget }) {
 
           {error ? <ErrorPanel message={error} /> : null}
         </form>
-      )}
-    </Drawer>
+  );
+  if (inline) return <Card title="How did the call go?">{body}<div className="mt-4 flex flex-wrap items-center gap-2">{footer}</div></Card>;
+  return (
+    <Drawer footer={<div className="flex w-full items-center gap-2">{footer}</div>} hero={
+      <div className="flex flex-col items-center text-center">
+        <Avatar name={name} size={72} tone="rose" />
+        <p className="mt-2.5 max-w-full break-words px-8 text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em]">{name}</p>
+        <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-hero-muted"><PhoneEnded aria-hidden size={18} weight="fill" />{!call ? target.clientCode : call.status === "dialing" ? "On the call" : `Call ended${seconds}`}</p>
+        {call ? <p className="text-[13px] text-hero-muted">{target.clientCode}</p> : null}
+      </div>
+    } onClose={closeCallSheet} title="How did the call go?">{body}</Drawer>
   );
 }

@@ -20,7 +20,7 @@ export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
     </>
   );
 }
