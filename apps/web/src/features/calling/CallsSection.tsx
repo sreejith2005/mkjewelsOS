@@ -6,10 +6,11 @@ import {
 } from "@jewelos/core";
 import { loadCallHome, loadCallOptions } from "@jewelos/data/customers/calling";
 import { PageHeader } from "@/components/ds";
+import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorPanel, Panel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { useServerRead } from "@/features/crm/CrmShared";
-import { syncCalls, useCallSession } from "./callSession";
+import { refreshCalls, syncCalls, useCallSession } from "./callSession";
 // One chunk for the section's everyday screens: smaller in all than a chunk each.
 import { CallAllocationsView, CallFollowUpsView, CallLogView } from "./CallWorkViews";
 import { CallTeamView } from "./CallTeamView";
@@ -33,11 +34,8 @@ const TABS: readonly Readonly<{ value: CallsTab; label: string }>[] = [
 export function CallsSection({ navigate, search }: { navigate: (to: string) => void; search: string }) {
   const options = useServerRead(() => loadCallOptions(), []);
   const data = options.data as CallOptions | null;
-  if (options.error && !data) {
-    const message = /could not find the function|needs the database update/i.test(options.error)
-      ? "Calls needs the database update 0591. Ask the person who runs JewelOS updates to apply it." : options.error;
-    return <div className="p-4"><ErrorPanel message={message} onRetry={options.reload} retrying={options.loading} /></div>;
-  }
+  if (options.error && !data) return <div className="p-4"><ErrorPanel message={options.error} onRetry={options.reload} retrying={options.loading} /></div>;
+
   if (!data) return <div className="p-4"><SkeletonRows label="Loading Calls" rows={6} /></div>;
   const allowed = (tab: CallsTab) => tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload || !!data.can_link_form
     : tab === "insights" ? !!data.can_insights : true;
@@ -47,7 +45,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
   const tabs = TABS.filter((item) => allowed(item.value));
   return (
     <div className="mx-auto w-full max-w-7xl px-3 pb-28 pt-3 sm:px-6 sm:py-6 lg:pb-6">
-      <PageHeader eyebrow="Customers" icon={PhoneCall} title="Calls" />
+      <PageHeader actions={<RefreshButton me={data.me} />} eyebrow="Customers" icon={PhoneCall} title="Calls" />
       {/* Wraps onto a second line on a phone instead of scrolling sideways (owner 2026-12-21). */}
       <Segmented className="mb-3 w-full flex-wrap sm:mb-4 sm:w-auto" label="Calls pages" onChange={go} options={tabs} value={tab} />
       <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
@@ -60,6 +58,15 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
           : <CallInsightsView navigate={navigate} />}
       </Suspense>
     </div>
+  );
+}
+
+/** "Refresh": the phone's calls now, every list again, and the sheet of a call still waiting for it. */
+function RefreshButton({ me }: { me: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button className="min-h-11 sm:min-h-9" data-testid="calls-refresh" disabled={busy}
+      onClick={() => { setBusy(true); void refreshCalls(me).finally(() => setBusy(false)); }} type="button" variant="secondary">{busy ? "Refreshing…" : "Refresh"}</Button>
   );
 }
 
