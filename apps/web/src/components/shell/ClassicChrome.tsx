@@ -89,7 +89,7 @@ function SectionPills({ tabs, title }: Readonly<{ tabs: readonly SectionTab[]; t
   const chosen = tabs.find((tab) => tab.selected)?.key;
   useEffect(() => { row.current?.querySelector<HTMLElement>("[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [chosen]);
   return <nav aria-label={`${title} pages`} className="scroll-x no-scrollbar flex gap-0.5" ref={row}>{tabs.map((tab) => (
-    <button aria-current={tab.selected ? "page" : undefined} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm", tab.selected ? "bg-hero font-bold text-hero-text dark:bg-gold dark:text-on-gold" : "font-medium text-task-text hover:bg-task-text/5")} key={tab.key} onClick={tab.onSelect} type="button">{tab.label}{tab.badge ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-xs font-bold leading-5 tabular-nums", tab.selected ? "bg-hero-text/20" : "bg-tint-rose text-tint-rose-ink")}>{tab.badge > 99 ? "99+" : tab.badge}</span> : null}</button>
+    <button aria-current={tab.selected ? "page" : undefined} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm", tab.selected ? "bg-hero font-bold text-hero-text dark:bg-gold dark:text-on-gold" : "font-medium text-task-text hover:bg-task-text/5")} key={tab.key} onClick={tab.onSelect} title={tab.short ? tab.label : undefined} type="button">{tab.short ?? tab.label}{tab.badge ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-xs font-bold leading-5 tabular-nums", tab.selected ? "bg-hero-text/20" : "bg-tint-rose text-tint-rose-ink")}>{tab.badge > 99 ? "99+" : tab.badge}</span> : null}</button>
   ))}</nav>;
 }
 
@@ -130,7 +130,7 @@ export function PhoneTabBar({ tabs, tone, label, moreOpenInitially = false }: Re
       <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-task-bg pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto grid max-w-lg px-1.5 py-1.5" style={{ gridTemplateColumns: `repeat(${shown.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
           {shown.map((tab) => <TabButton accent={BAR_ACCENT[tone]} key={tab.key} tab={tab} />)}
-          {overflow ? <TabButton accent={BAR_ACCENT[tone]} expanded={more} tab={{ key: "more", label: inRest?.label ?? "More", Icon: inRest?.Icon ?? MoreHorizontal, selected: Boolean(inRest), badge: rest.reduce((sum, tab) => sum + (tab.selected ? 0 : tab.badge ?? 0), 0) || undefined, onSelect: () => setMore((open) => !open) }} /> : null}
+          {overflow ? <TabButton accent={BAR_ACCENT[tone]} expanded={more} tab={{ key: "more", label: inRest?.short ?? inRest?.label ?? "More", Icon: inRest?.Icon ?? MoreHorizontal, selected: Boolean(inRest), badge: rest.reduce((sum, tab) => sum + (tab.selected ? 0 : tab.badge ?? 0), 0) || undefined, onSelect: () => setMore((open) => !open) }} /> : null}
         </div>
       </nav>
     </>

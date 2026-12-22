@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight } from "@/components/icons";
 import { crmCustomerPath, crmInteractionPath } from "@jewelos/core";
 import { loadCrmAnalyticsOptions } from "@jewelos/data/customers/crmAnalytics";
+import { Avatar } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { CRM_PAGE_SIZE, loadCrmWalkinList, type CrmWalkinListRow, type CrmWalkinStatus } from "@/features/crm/api";
 import { AppLink, ReadState, formatPhone, useDebounced, useServerRead } from "@/features/crm/CrmShared";
@@ -49,15 +50,15 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
   const data = list.data;
   const visit = (row: CrmWalkinListRow) => crmInteractionPath(row.interaction_code, row.client_code);
   return (
-    <section aria-label="All walk-ins" className="space-y-3">
-      <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">All Walk-ins</h2>
+    <section aria-label="All walk-ins" className="ds-card space-y-3 p-4 sm:p-5">
+      <h2 className="text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text">All Walk-ins</h2>
       <input aria-label="Search walk-ins" className="field" maxLength={100} onChange={(event) => setText(event.target.value)} placeholder="Search name, mobile or client ID" type="search" value={text} />
-      <FilterCard filters={filters} many={!!choices.data} options={choices.data ?? {}} />
+      <FilterCard bare filters={filters} many={!!choices.data} options={choices.data ?? {}} />
       <div aria-label="Walk-in status" className="scroll-x no-scrollbar flex gap-2" role="group">
         {STATUSES.map((item) => (
           <button aria-pressed={status === item.value} className={cn(
-            "min-h-9 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-            status === item.value ? "border-task-text bg-task-text text-task-bg" : "border-task-border bg-task-bg text-task-text hover:border-gold/45",
+            "min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold md:min-h-9 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
+            status === item.value ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted",
           )} key={item.value} onClick={() => setStatus(item.value)} type="button">
             {item.label}{data ? <span className="ml-1.5 tabular-nums opacity-70">{data.counts[item.value].toLocaleString("en-IN")}</span> : null}
           </button>
@@ -79,9 +80,9 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
                   {data.rows.map((row) => (
                     <tr key={row.interaction_code}>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums text-task-text-muted">{row.interaction_code}</td>
-                      <td className="max-w-[14rem] px-2 py-2">
+                      <td className="max-w-[16rem] px-2 py-2"><span className="flex items-center gap-2.5"><Avatar name={row.client_name || row.client_code} size={36} /><span className="min-w-0">
                         <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
-                        <span className="block truncate text-xs text-task-text-muted">{row.client_code}</span>
+                        <span className="block truncate text-xs text-task-text-muted">{row.client_code}</span></span></span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums">{row.phone ? formatPhone(row.phone) : "—"}</td>
                       <td className="max-w-[10rem] truncate px-2 py-2 text-task-text-muted">{row.branch}</td>
@@ -96,13 +97,14 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
                 </tbody>
               </table>
             </div>
-            <ul className="space-y-2 md:hidden">
+            <ul className="divide-y divide-task-border/70 md:hidden">
               {data.rows.map((row) => (
                 <li key={row.interaction_code}>
-                  <button className="flex w-full items-start gap-2 rounded-xl border border-task-border bg-task-bg p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => navigate(visit(row))} type="button">
+                  <button className="flex w-full items-start gap-3 rounded-xl py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => navigate(visit(row))} type="button">
+                    <Avatar name={row.client_name || row.client_code} size={44} />
                     <span className="min-w-0 flex-1 space-y-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-semibold text-task-text">{row.client_name || row.client_code}</span>
+                        <span className="truncate text-[15px] font-bold text-task-text">{row.client_name || row.client_code}</span>
                         <span className="shrink-0 text-xs text-task-text-muted">{formatDateTime(row.occurred_at)}</span>
                       </span>
                       <span className="block truncate text-xs text-task-text-muted">{row.phone ? formatPhone(row.phone) : row.client_code} · {row.branch} · {row.salesperson}</span>

@@ -44,7 +44,7 @@ export type CrmV2Filters = ReturnType<typeof useCrmV2Filters>;
  * Period, month, stores, people and, with the analytics of migration 0565, the marketing filters. `options` is what
  * CRM V2 has recorded; without it (`many` off) only the filters the dashboard always had are offered, one at a time.
  */
-export function FilterCard({ filters, options, many }: { filters: CrmV2Filters; options: CrmFilterOptions; many: boolean }) {
+export function FilterCard({ filters, options, many, bare = false }: { filters: CrmV2Filters; options: CrmFilterOptions; many: boolean; /** Inside a card already. */ bare?: boolean }) {
   const { state, names } = filters;
   const [more, setMore] = useState(false);
   const chosen = useRef<HTMLButtonElement>(null);
@@ -68,12 +68,12 @@ export function FilterCard({ filters, options, many }: { filters: CrmV2Filters; 
       nameOf={(value) => label(list, value)} onChange={(values) => { filters.remember(list, (options[list] ?? []).filter((option) => values.includes(option.value))); filters.setList(list, values); }} />
   );
   return (
-    <section aria-label="Filters" className="relative z-20 space-y-3 ds-card p-3 sm:p-4">
+    <section aria-label="Filters" className={cn("relative z-20 space-y-3", !bare && "ds-card p-3 sm:p-4")}>
       <div aria-label="Period" className="scroll-x no-scrollbar -mx-1 flex gap-1.5 px-1" role="group">
         {QUICK_PERIODS.map((value) => (
           <button aria-pressed={state.period === value} className={cn(
             "min-h-10 shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-            state.period === value ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text hover:border-gold/45",
+            state.period === value ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text hover:border-gold/45",
           )} key={value} onClick={() => filters.setPeriod(value)} ref={state.period === value ? chosen : undefined} type="button">{CRM_DASHBOARD_PERIOD_LABELS[value]}</button>
         ))}
       </div>

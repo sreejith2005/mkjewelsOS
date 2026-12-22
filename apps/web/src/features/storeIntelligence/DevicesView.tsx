@@ -31,8 +31,8 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
     {data?.counts.interrupted ? <Notice tone="danger">{data.counts.interrupted} {data.counts.interrupted === 1 ? "phone has" : "phones have"} an open recording that stopped sending audio. Ask the salesperson to open JewelOS and check the recorder.</Notice> : null}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <div aria-label="Filter by status" className="scroll-x no-scrollbar -mx-1 flex gap-2 px-1" role="group">
-        <button aria-pressed={status === null} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === null ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text")} onClick={() => choose(null)} type="button">All</button>
-        {DEVICE_STATUSES.map((key) => <button aria-pressed={status === key} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === key ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text")} key={key} onClick={() => choose(key)} type="button">
+        <button aria-pressed={status === null} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === null ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} onClick={() => choose(null)} type="button">All</button>
+        {DEVICE_STATUSES.map((key) => <button aria-pressed={status === key} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === key ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} key={key} onClick={() => choose(key)} type="button">
           {DEVICE_STATUS[key].label}{data ? <span className="ml-1.5 tabular-nums opacity-70">{data.counts[key]}</span> : null}</button>)}
       </div>
       <label className="relative sm:ml-auto sm:w-64"><span className="sr-only">Search by salesperson</span>

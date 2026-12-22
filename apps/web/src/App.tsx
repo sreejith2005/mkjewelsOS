@@ -5,7 +5,7 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardList,
-  Bell, ChartLine, CheckSquareOffset, ClockUser, DiamondsFour, IdCard, PlaneTakeoff, Repeat, Store, UsersThree, Waveform, Workflow,
+  Bell, BellRinging, ChartLine, CheckSquareOffset, ClockUser, DiamondsFour, IdCard, PlaneTakeoff, Repeat, Store, UsersThree, Waveform, Workflow,
   Eye,
   EyeOff,
   FileSpreadsheet,
@@ -176,7 +176,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 
 /** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
-  walkin: Store, dashboard: ChartLine, purchase_shifted: Repeat, not_bought: ShoppingBag, referrals: UserPlus, clients: Users, gifts: Gift,
+  walkin: Store, dashboard: ChartLine, follow_ups: BellRinging, purchase_shifted: Repeat, not_bought: ShoppingBag, referrals: UserPlus, clients: Users, gifts: Gift,
 };
 const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
   overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,

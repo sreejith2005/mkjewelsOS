@@ -24,9 +24,9 @@ export function ClientPersonaCard({ persona }: { persona: ClientPersona }) {
   return (
     <div className="mb-4">
       {tags.length || groups.length ? (
-        <section aria-label="Client persona" className="mb-3 rounded-xl border border-task-border bg-task-bg px-4 py-3">
+        <section aria-label="Client persona" className="mb-3 rounded-2xl bg-task-muted px-4 py-3">
           <div className="flex items-center gap-1.5">
-            <h2 className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-task-text"><UserRound aria-hidden className="h-4 w-4 text-gold" />Client persona</h2>
+            <h2 className="flex flex-1 items-center gap-1.5 text-base font-extrabold tracking-[-0.02em] text-task-text"><UserRound aria-hidden className="h-4 w-4 text-gold" />Client persona</h2>
             {groups.length ? (
               <button aria-controls="client-persona-details" aria-expanded={open} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-task-text sm:min-h-8" onClick={() => setOpen((value) => !value)} type="button">
                 <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />{open ? "Hide persona" : "Show persona"}
@@ -69,9 +69,9 @@ export function PersonaEventRow({ event }: { event: ClientPersonaEvent }) {
   const line = [planned && when ? `${event.type === "appointment" ? "For" : "Due"} ${when}` : null, planned && event.state ? titleCase(event.state) : null,
     event.by ? event.type === "follow_up" ? `Assigned to ${event.by}` : `By ${event.by}` : null].filter(Boolean).join(" · ");
   return (
-    <li className="relative py-1 pl-8">
-      <span aria-hidden className="absolute left-0.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full border border-task-border bg-task-bg text-task-text"><Icon className="h-3 w-3" /></span>
-      <div className="min-w-0 rounded-lg border border-dashed border-task-border px-3 py-2">
+    <li className="relative py-1 pl-10">
+      <span aria-hidden className="absolute left-0.5 top-2.5 grid size-7 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Icon size={16} weight="duotone" /></span>
+      <div className="min-w-0 rounded-xl bg-task-muted px-3 py-2">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-task-text">{title}{event.type === "remark" && event.state === "important" ? <Pill tone="warning">Important</Pill> : null}</p>
         {event.text ? <p className="whitespace-pre-wrap break-words text-[13px] text-task-text">{event.text}</p> : null}
         {line ? <p className="text-xs text-task-text-muted">{line}</p> : null}

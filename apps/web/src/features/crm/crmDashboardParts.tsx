@@ -164,16 +164,16 @@ export function ClientsCard({ newClients, repeatClients, onOpen }: { newClients:
   const total = newClients + repeatClients;
   return (
     <section aria-label="New and returning clients" className="ds-card p-5">
-      <h2 className="text-sm font-semibold text-task-text">New and returning clients</h2>
+      <h2 className="text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text">New and returning clients</h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <button className="rounded-xl bg-gold/10 px-3 py-2.5 text-left hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("new_clients", "New clients")} type="button">
+        <button className="rounded-2xl bg-tint-gold px-4 py-3 text-left hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("new_clients", "New clients")} type="button">
           <span className="flex items-center gap-1.5 text-xs text-task-text-muted"><Sparkles aria-hidden className="h-3.5 w-3.5 text-gold-secondary" />First visit</span>
-          <span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(newClients)}</span>
+          <span className="block text-2xl font-extrabold tracking-[-0.02em] tabular-nums text-task-text">{nf(newClients)}</span>
           <span className="block text-xs text-task-text-muted">{share(newClients, total)}% of clients</span>
         </button>
-        <button className="rounded-xl bg-task-muted px-3 py-2.5 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("repeat_clients", "Returning clients")} type="button">
+        <button className="rounded-2xl bg-task-muted px-4 py-3 text-left hover:bg-tint-slate focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen("repeat_clients", "Returning clients")} type="button">
           <span className="flex items-center gap-1.5 text-xs text-task-text-muted"><UserPlus aria-hidden className="h-3.5 w-3.5" />Came before</span>
-          <span className="block text-2xl font-semibold tabular-nums text-task-text">{nf(repeatClients)}</span>
+          <span className="block text-2xl font-extrabold tracking-[-0.02em] tabular-nums text-task-text">{nf(repeatClients)}</span>
           <span className="block text-xs text-task-text-muted">{share(repeatClients, total)}% of clients</span>
         </button>
       </div>
@@ -184,8 +184,8 @@ export function ClientsCard({ newClients, repeatClients, onOpen }: { newClients:
 export function Fact({ Icon, label, value, onOpen }: { Icon: LucideIcon; label: string; value: string; onOpen?: () => void }) {
   const body = (
     <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-task-muted text-task-text-muted"><Icon aria-hidden className="h-4 w-4" /></span>
-      <span className="min-w-0"><span className="block text-xl font-semibold tabular-nums leading-tight text-task-text">{value}</span><span className="block text-xs text-task-text-muted">{label}</span></span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint-slate text-tint-slate-ink"><Icon aria-hidden className="h-4 w-4" /></span>
+      <span className="min-w-0"><span className="block text-xl font-extrabold tracking-[-0.02em] tabular-nums leading-tight text-task-text">{value}</span><span className="block text-xs text-task-text-muted">{label}</span></span>
     </>
   );
   return (
@@ -202,7 +202,7 @@ export function Card({ title, info, action, children }: { title: string; info?: 
     <section className="ds-card p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-1"><h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>
+          <div className="flex flex-wrap items-center gap-x-1"><h2 className="text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{info ? <InfoNote label={title} text={info} /> : null}</div>
         </div>
         {action}
       </div>

@@ -1,5 +1,5 @@
 import type { IconType } from "@/components/icons/createIcon";
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Moon, Plus, Search, Sun } from "@/components/icons";
 import { type LauncherMenuItem, type PageId } from "@jewelos/core";
 import { Button } from "@/components/ui";
@@ -44,8 +44,8 @@ const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwit
 
 /** Shorter names and the order of a CRM's pages in the phone's bottom bar. */
 const PHONE_TAB: Readonly<Record<string, Pick<SectionTab, "short" | "phoneOrder">>> = {
-  walkin: { phoneOrder: 0 }, dashboard: { phoneOrder: 1 }, not_bought: { phoneOrder: 2 }, clients: { short: "Clients", phoneOrder: 3 },
-  purchase_shifted: { phoneOrder: 5 }, referrals: { phoneOrder: 6 }, gifts: { phoneOrder: 7 },
+  walkin: { phoneOrder: 0 }, dashboard: { phoneOrder: 1 }, follow_ups: { phoneOrder: 2 }, not_bought: { phoneOrder: 4 }, clients: { short: "Clients", phoneOrder: 3 },
+  purchase_shifted: { phoneOrder: 5 }, referrals: { short: "Referrals", phoneOrder: 6 }, gifts: { short: "Gifts", phoneOrder: 7 },
 };
 
 export type ShellNavItem = Readonly<{
@@ -174,8 +174,10 @@ export function ApplicationShell({
   const focusTitle = currentPage === "home" ? "Today" : current?.label ?? "JewelOS";
   // Classic: a section's own pages (its menu group, or the tabs the page hands over) fill the bars.
   const classicTitle = current?.label ?? "JewelOS";
-  const { chrome, tabs: pageTabs } = useSectionChromeState(classicTitle);
+  const { setTabs, tabs: pageTabs } = useSectionChromeState();
   const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({ key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.path), ...PHONE_TAB[child.key] })) ?? [];
+  const currentTab = sectionTabs.find((tab) => tab.selected)?.label;
+  const chrome = useMemo(() => ({ title: classicTitle, current: currentTab, setTabs }), [classicTitle, currentTab, setTabs]);
   const alertsInBottomBar = nav.some((item) => item.id === "notifications");
 
   useEffect(() => prefetchPagesWhenIdle([focus ? NavigationDrawer.preload : AllApps.preload]), [focus]);

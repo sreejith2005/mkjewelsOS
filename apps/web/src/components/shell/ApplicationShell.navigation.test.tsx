@@ -201,9 +201,9 @@ describe("topbar", () => {
       children: [child("walkin", "Walk-in", true), child("dashboard", "Dashboard"), child("purchase_shifted", "Purchase Shifted"), child("not_bought", "Not Bought"), child("referrals", "Add Referrals"), child("clients", "Client Database")] }];
     render(<ShellHarness currentPage="crm" items={items} navigate={navigate} path="/crm/walkin" />);
     const pages = screen.getAllByRole("navigation", { name: "CRM V1 pages" })[0] as HTMLElement;
-    expect(within(pages).getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database"]);
+    expect(within(pages).getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Referrals", "Clients"]);
     const bar = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Not Bought", "Clients", "More"]);
+    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Clients", "Not Bought", "More"]);
     await user.click(bar.getByRole("button", { name: "More" }));
     await user.click(within(screen.getByRole("dialog", { name: "More CRM V1 pages" })).getByRole("button", { name: "Purchase Shifted" }));
     expect(navigate).toHaveBeenCalledWith("/crm/purchase_shifted");

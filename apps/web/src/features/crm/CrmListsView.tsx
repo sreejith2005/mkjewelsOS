@@ -6,6 +6,7 @@ import {
   crmStoreWalkinPath, currentCrmStore, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { Avatar } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { CrmPageHeader, EmptyState, Pager, Pill, Segmented } from "@/features/customers/crmUi";
@@ -42,12 +43,13 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
   return (
     <div>
       <CrmPageHeader title="Purchase shifted" meta={data ? `Visits from ${formatDate(data.from)}${data.to ? ` to ${formatDate(data.to)}` : ""}` : "Clients who will buy at another store"} />
+      <div className="ds-card p-4 sm:p-5">
       {data && data.destinations.length ? (
         <nav aria-label="Destination stores" className="scroll-x no-scrollbar mb-3">
           <ul className="flex min-w-max gap-1.5">
-            <li><Button className="min-h-9" onClick={() => navigate(storePath(null))} variant={branchId ? "secondary" : "primary"}>All stores</Button></li>
+            <li><Button className="min-h-11 md:min-h-9" onClick={() => navigate(storePath(null))} variant={branchId ? "secondary" : "primary"}>All stores</Button></li>
             {data.destinations.map((item) => (
-              <li key={item.branch_id}><Button className="min-h-9" onClick={() => navigate(storePath(item.branch_id))} variant={branchId === item.branch_id ? "primary" : "secondary"}>{item.name} · {item.count}</Button></li>
+              <li key={item.branch_id}><Button className="min-h-11 md:min-h-9" onClick={() => navigate(storePath(item.branch_id))} variant={branchId === item.branch_id ? "primary" : "secondary"}>{item.name} · {item.count}</Button></li>
             ))}
           </ul>
         </nav>
@@ -62,10 +64,10 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
           <ul className="divide-y divide-task-border">
             {data.rows.map((row) => (
               <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_auto] lg:items-center lg:gap-3" key={row.interaction_id}>
-                <span className="min-w-0">
-                  <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
+                <span className="flex min-w-0 items-center gap-3"><Avatar name={row.client_name || row.client_code} size={42} /><span className="min-w-0">
+                  <AppLink className="text-[15px] font-bold" href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
                   <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
-                  <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span>
+                  <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span></span>
                 </span>
                 <span className="min-w-0 text-task-text-muted">
                   <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
@@ -87,6 +89,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
         ) : <EmptyState title="No shifted purchases">Nothing matches these choices.</EmptyState>}
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={data?.total ?? 0} />
       </ReadState>
+      </div>
     </div>
   );
 }
@@ -113,6 +116,7 @@ export function CrmNotBoughtView({ navigate, statusLabel }: { navigate: (to: str
   return (
     <div>
       <CrmPageHeader title="Not bought" meta={data ? `Visits since ${formatDate(data.from)} · ${data.counts.open_clients.toLocaleString("en-IN")} clients still open` : "Visits that ended without a purchase"} />
+      <div className="ds-card p-4 sm:p-5">
       <div className="mb-3 grid grid-cols-2 items-end gap-2 lg:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
         <Segmented className="col-span-2 lg:col-span-1" label="Lifecycle" onChange={setStatus} options={[
           { value: "open", label: "Open", count: data?.counts.open },
@@ -136,6 +140,7 @@ export function CrmNotBoughtView({ navigate, statusLabel }: { navigate: (to: str
         )} navigate={navigate} rows={data?.rows ?? []} statusLabel={statusLabel} />
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={data?.total ?? 0} />
       </ReadState>
+      </div>
     </div>
   );
 }

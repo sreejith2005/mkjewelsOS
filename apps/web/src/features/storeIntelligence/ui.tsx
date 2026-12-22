@@ -101,7 +101,7 @@ export function TabBar<T extends string>({ items, current, onSelect, label, mode
     if (mode === "tabs") onSelect(items[target]!.id); // target is a valid index.
   };
   const itemClass = (active: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
-    active ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text");
+    active ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "text-task-text-muted hover:bg-task-muted hover:text-task-text");
   const list = items.map((item, index) => {
     const active = item.id === current;
     const content = <>{item.label}{item.badge ? <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-task-bg/20" : "bg-gold/15 text-task-text")}>{item.badge}<span className="sr-only"> waiting</span></span> : null}</>;

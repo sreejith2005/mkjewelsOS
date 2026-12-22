@@ -11,7 +11,7 @@ import { useLoad } from "./useLoad";
 
 export function RangePicker({ value, onChange }: { value: RangeDays; onChange: (days: RangeDays) => void }) {
   return <div aria-label="Period" className="inline-flex rounded-full border border-task-border bg-task-bg p-1" role="radiogroup">
-    {RANGES.map((days) => <button aria-checked={value === days} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${value === days ? "bg-task-text text-task-bg" : "text-task-text-muted hover:text-task-text"}`} key={days} onClick={() => onChange(days)} role="radio" type="button">{days} days</button>)}
+    {RANGES.map((days) => <button aria-checked={value === days} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${value === days ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "text-task-text-muted hover:text-task-text"}`} key={days} onClick={() => onChange(days)} role="radio" type="button">{days} days</button>)}
   </div>;
 }
 

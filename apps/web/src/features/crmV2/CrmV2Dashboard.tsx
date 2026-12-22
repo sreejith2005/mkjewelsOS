@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { NewWalkinButton } from "./CrmV2Frame";
 import { Suspense, useState } from "react";
 import {
@@ -79,13 +80,13 @@ export function CrmV2Dashboard({ navigate, walkin = null }: { navigate: (to: str
   const pickPeriod = (point: TrendPoint) => filters.setRange(point.key, main.data?.trend.by === "month" ? monthEnd(point.key) : point.key);
   return (
     <div className="space-y-4">
-      <header className="flex items-end justify-between gap-3">
+      <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-[-0.02em] text-task-text">Dashboard</h1>
-          <p className="text-sm text-task-text-muted">{period ? periodText({ period }) : "Walk-ins, purchases, marketing and CRM performance"}</p>
+          <PageTitle>Dashboard</PageTitle>
+          <p className="text-sm font-bold text-task-text sm:text-base">{period ? periodText({ period }) : "Walk-ins, purchases, marketing and CRM performance"}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button aria-label="Refresh" className="min-h-10 rounded-xl" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} /><span className="hidden sm:inline">Refresh</span></Button>
+          <Button aria-label="Refresh" className="min-h-11 rounded-full" disabled={read.loading} onClick={() => { read.reload(); choices.reload(); }} type="button" variant="secondary"><RefreshCw aria-hidden className={cn("h-4 w-4", read.loading && "animate-spin motion-reduce:animate-none")} /><span className="hidden sm:inline">Refresh</span></Button>
           {walkin ? <NewWalkinButton canRegister={walkin.canRegister} onClick={walkin.onNew} /> : null}
         </div>
       </header>
@@ -117,8 +118,8 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
   return (
     <div className="space-y-4">
       {(t.unclassified ?? 0) > 0 ? (
-        <button className="flex w-full items-center gap-3 rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-left text-sm text-task-text hover:border-warning" onClick={() => onOpen("unclassified", "Visits with an unknown status")} type="button">
-          <AlertTriangle aria-hidden className="h-5 w-5 shrink-0 text-warning" />
+        <button className="flex w-full items-center gap-3 rounded-2xl bg-tint-amber px-4 py-3 text-left text-sm text-tint-amber-ink" onClick={() => onOpen("unclassified", "Visits with an unknown status")} type="button">
+          <AlertTriangle aria-hidden className="h-5 w-5 shrink-0" />
           <span><span className="font-semibold">{nf(t.unclassified ?? 0)} visits have a status the dashboard does not know</span>, so they count only as walk-ins. Show them</span>
         </button>
       ) : null}
@@ -126,10 +127,10 @@ function Body({ data, navigate, onOpen, onPick, onPickPeriod, picked }: {
       <ul aria-label="Totals" className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-5">
         {TOTALS.map(({ key, label, Icon, tone }) => (
           <li key={key}>
-            <button className="flex h-full min-h-20 w-full items-center gap-3 ds-card p-3 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-4" onClick={() => onOpen(key, label)} type="button">
+            <button className="flex h-full min-h-20 w-full items-center gap-3 ds-card p-3 text-left transition-shadow hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-4" onClick={() => onOpen(key, label)} type="button">
               <span className={cn("hidden size-10 shrink-0 place-items-center rounded-xl min-[400px]:grid md:hidden xl:grid", TONES[tone])}><Icon aria-hidden className="h-5 w-5" /></span>
               <span className="min-w-0">
-                <span className="block text-xs font-medium text-task-text-muted">{label}</span>
+                <span className="block text-[13px] font-semibold text-task-text-muted">{label}</span>
                 <span className="block text-2xl font-semibold tabular-nums leading-tight text-task-text">{nf(t[key] ?? 0)}</span>
               </span>
             </button>
@@ -206,7 +207,7 @@ function StatusBars({ totals, walkins, onOpen }: { totals: CrmDashboard["totals"
           <li key={key}>
             <button aria-label={`${label}: ${value}, ${share(value, walkins)}% of walk-ins. Show the list`} className="grid min-h-11 w-full grid-cols-[6.75rem_minmax(0,1fr)_4.75rem] items-center gap-2 rounded-lg px-2 py-1.5 sm:min-h-0 text-left text-sm hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(key, label)} title={`${label}: ${nf(value)} of ${nf(walkins)} walk-ins`} type="button">
               <span className="truncate text-task-text">{label}</span>
-              <span aria-hidden className="h-3 overflow-hidden rounded-r-[4px] bg-task-muted">{value ? <span className="block h-full min-w-1 rounded-r-[4px] bg-gold-secondary" style={{ width: `${(value / walkins) * 100}%` }} /> : null}</span>
+              <span aria-hidden className="h-3 overflow-hidden rounded-full bg-task-muted">{value ? <span className="block h-full min-w-1 rounded-full bg-gold" style={{ width: `${(value / walkins) * 100}%` }} /> : null}</span>
               <span className="text-right tabular-nums text-task-text"><span className="font-semibold">{nf(value)}</span> <span className="text-xs text-task-text-muted">{share(value, walkins)}%</span></span>
             </button>
           </li>

@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { IconType } from "@/components/icons";
 
 /** One page of a section, shown in the phone's bottom bar and as a pill in the computer's top bar. */
 export type SectionTab = Readonly<{ key: string; label: string; Icon: IconType; selected: boolean; onSelect: () => void; badge?: number | undefined; /** For the phone's bottom bar. */ short?: string; phoneOrder?: number }>;
 
-type Chrome = Readonly<{ title: string; setTabs: (tabs: readonly SectionTab[] | null) => void }>;
+type Chrome = Readonly<{ title: string; /** The name of the tab open now: a page need not repeat it. */ current?: string | undefined; setTabs: (tabs: readonly SectionTab[] | null) => void }>;
 const SectionChromeContext = createContext<Chrome | null>(null);
 export const SectionChromeProvider = SectionChromeContext.Provider;
 
@@ -33,9 +33,10 @@ export function useClassicFrame(): boolean {
   return useContext(SectionChromeContext) !== null;
 }
 
-export function useSectionChromeState(title: string) {
+/** The tabs a page gave the frame. */
+export function useSectionChromeState() {
   const [tabs, setTabs] = useState<readonly SectionTab[] | null>(null);
-  return { tabs, chrome: useMemo<Chrome>(() => ({ title, setTabs }), [title]) };
+  return { tabs, setTabs };
 }
 
 /** Whether the top bar already shows these words. */
@@ -46,6 +47,7 @@ export function useTitleShown(title: ReactNode): boolean {
 /** A page's heading. When the top bar already shows the same words, it stays for screen readers only. */
 export function PageTitle({ children, className, ...props }: HTMLAttributes<HTMLHeadingElement> & Readonly<{ children: ReactNode }>) {
   const chrome = useContext(SectionChromeContext);
-  const repeated = typeof children === "string" && chrome?.title === children;
+  const same = (words: string | undefined) => typeof children === "string" && words?.toLowerCase() === children.toLowerCase();
+  const repeated = same(chrome?.title) || same(chrome?.current);
   return <h1 className={repeated ? "sr-only" : cn("page-title", className)} {...props}>{children}</h1>;
 }

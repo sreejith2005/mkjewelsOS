@@ -41,34 +41,34 @@ export function CrmV2Walkin({ navigate, store, tab = "walkins", canRegister, onN
   const shown: CrmV2WalkinTab = tab === "setup" && !canManageForms ? "walkins" : tab;
   const today = info ? longDay(info.today) : null;
   return (
-    <div className="md:rounded-[1.375rem] md:border md:border-task-border md:bg-task-bg md:p-5 md:shadow-card">
-      <header className="mb-3 flex items-start justify-between gap-3">
+    <div>
+      <header className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <PageTitle>Walk-in</PageTitle>
-          {today ? <p className="mt-0.5 text-sm text-task-text-muted">{today}</p> : null}
+          {today ? <p className="text-base font-bold text-task-text">{today}</p> : null}
         </div>
         {/* New Walk-in is on this heading and the Dashboard's only (owner 2026-12-17). */}
         {info ? <NewWalkinButton canRegister={canRegister} onClick={onNew} /> : null}
       </header>
-      <div aria-label="Walk-in views" className="scroll-x no-scrollbar flex gap-2 md:border-b md:border-task-border md:pb-4" role="group">
+      <div aria-label="Walk-in views" className="scroll-x no-scrollbar flex gap-2" role="group">
         {tabs.map((item) => (
           <button aria-pressed={shown === item.value} className={cn(
-            "min-h-10 shrink-0 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-            shown === item.value ? "border-task-text bg-task-text text-task-bg" : "border-task-border bg-task-bg text-task-text hover:border-gold/45",
+            "min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
+            shown === item.value ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted",
           )} key={item.value} onClick={() => navigate(item.href)} type="button">{item.label}</button>
         ))}
       </div>
       <div className="mt-4">
         <ReadState error={workspace.error} hasData={!!info} label="Loading" loading={!info && !workspace.error} onRetry={workspace.reload}>
-          {info && shown === "availability" ? <AvailabilityPanel info={info} />
-            : info && shown === "setup" ? <FormSetupPanel info={info} onSaved={workspace.reload} />
+          {info && shown === "availability" ? <div className="ds-card p-4 sm:p-5"><AvailabilityPanel info={info} /></div>
+            : info && shown === "setup" ? <div className="ds-card p-4 sm:p-5"><FormSetupPanel info={info} onSaved={workspace.reload} /></div>
             : info && info.register_branches.length ? (
-              <div className="space-y-6">
-                <QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} subheading={today} visitPath={(id) => crmStoreVisitPath(store, id)} />
+              <div className="space-y-4">
+                <div className="ds-card p-4 sm:p-5"><QueuePanel emptyAction={<NewWalkinButton canRegister={canRegister} onClick={onNew} />} heading="Today's Walk-ins" info={info} navigate={navigate} refresh={0} visitPath={(id) => crmStoreVisitPath(store, id)} /></div>
                 <CrmV2WalkinList navigate={navigate} />
               </div>
             ) : info ? (
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <EmptyState action={<NewWalkinButton canRegister={false} className="md:hidden" onClick={onNew} />} title="You cannot add walk-ins yet">
                 {mayRegister ? "Ask an admin to set your store." : "Ask an admin to give you walk-in access."}
               </EmptyState>

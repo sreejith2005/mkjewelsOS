@@ -42,9 +42,9 @@ export function ClientBriefCard({ data }: { data: CrmV2Client360 }) {
   // The day is said only for a fact older than the last contact.
   const older = (at: string | null) => at && formatDate(at) !== formatDate(journey.latest_interaction_at) ? formatDate(at) : null;
   return (
-    <section aria-label="Client summary" className="mb-4 rounded-xl border border-gold/40 bg-gold/5 px-4 py-3">
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-task-text"><Sparkles aria-hidden className="h-4 w-4 text-gold" />Client summary</h2>
-      <p className="mt-0.5 text-xs text-task-text-muted">{headline}</p>
+    <section aria-label="Client summary" className="mb-4 rounded-2xl bg-tint-gold px-4 py-3.5">
+      <h2 className="flex items-center gap-1.5 text-base font-extrabold tracking-[-0.02em] text-tint-gold-ink"><Sparkles aria-hidden size={20} weight="duotone" />Client summary</h2>
+      <p className="mt-0.5 text-[13px] text-tint-gold-ink">{headline}</p>
       <div className="mt-2 text-sm">
         {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} />
           : !read.data ? <SkeletonRows label="Loading the client summary" rows={3} />
