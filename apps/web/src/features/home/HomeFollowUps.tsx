@@ -190,9 +190,9 @@ export function HomeFollowCard({ delegated, followUps, onNavigate, onTab, tab, t
   ];
   return (
     <section aria-label="Delegated and follow-ups" className="ds-card p-4 shadow-card sm:p-5" id="home-follow-card">
-      <div aria-label="Delegated and follow-ups" className="mb-4 flex gap-1 overflow-x-auto border-b border-task-border" role="tablist">
+      <div aria-label="Delegated and follow-ups" className="mb-4 flex gap-1 overflow-x-auto rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
         {tabs.map(([id, label, count, danger]) => (
-          <button aria-selected={tab === id} className={cn("-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-base transition-colors", tab === id ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => onTab(id)} role="tab" type="button">
+          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-base transition-colors", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => onTab(id)} role="tab" type="button">
             {id === "delegated" ? <Send aria-hidden className="size-4 text-gold-secondary" /> : <ShieldCheck aria-hidden className="size-4 text-gold-secondary" />}
             {label}
             <span className={cn("rounded-full px-1.5 text-xs tabular-nums", danger ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{count}</span>

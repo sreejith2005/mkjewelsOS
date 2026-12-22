@@ -249,13 +249,13 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
   return (
     <section className="w-full pb-20 md:pb-0">
       <CrmPageHeader meta={current.help} title="Review duplicates" />
-      <div aria-label="Kinds of duplicates" className="mb-0 grid grid-cols-4 border-b border-task-border" role="tablist">
+      <div aria-label="Kinds of duplicates" className="mb-3 grid grid-cols-4 rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
         {TABS.map((item) => {
           const count = counts[item.key];
           return (
             <button aria-selected={tab === item.key} className={cn(
-              "-mb-px flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 border-b-2 px-1.5 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold sm:flex-row sm:gap-2 sm:text-sm",
-              tab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text",
+              "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold sm:flex-row sm:gap-2 sm:text-sm",
+              tab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text",
             )} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
               <span>{item.label}</span>
               {count !== undefined ? <span className="rounded-full bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{compactCount(count)}</span> : null}

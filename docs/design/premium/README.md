@@ -108,3 +108,12 @@ Loading, empty, error and no-permission states are part of each screen, in the s
 For each screen: compared side by side with its picture at 390 x 844 or 1440 wide, and checked at 320, 768 and 1024, in
 light and dark; no sideways scrolling; long names and Hindi text fit; keyboard and screen reader work; tests, typecheck,
 build and `check:web-performance` pass; `appHelp.ts` and its review document carry the new labels.
+
+## As built (2026-12-22)
+
+- Icons are generated files in `apps/web/src/components/icons` (`scripts/generate-icons.py`), not the
+  `@phosphor-icons/react` package: same drawings, only the ones used are in the bundle.
+- No street map in Attendance: the pin and the allowed circle are drawn.
+- Blocks of the pictures without stored data are left out: in CRM Follow-ups the tiles "Did not pick up" and "Birthdays"
+  and the interest on each row; Not bought, Walk-ins today and Purchase shifted stand there instead.
+- A client opens only when chosen, never by itself: opening one is counted (`customer.count_access`).

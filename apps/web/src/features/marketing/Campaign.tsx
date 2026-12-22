@@ -75,7 +75,7 @@ function ActivityCard({ activity, campaign, defaultOpen, onOpen }: { activity: A
   const totals = totalOutputs(activity.items);
   const own = activity.items.length === 1 && activity.items[0]!.id === activity.id;
   return (
-    <article className="rounded-xl border border-task-border bg-task-bg">
+    <article className="ds-card">
       <button aria-expanded={open} className="flex w-full items-center gap-3 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => setOpen(!open)} type="button">
         <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
         <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{activity.name}</span><span className="block text-[13px] text-task-text-muted">{activity.agency_id ? agency(activity.agency_id) : "No agency"} · {person(activity.owner_id)}</span>{totals.length ? <span className="block text-[13px]">{promised(totals)}</span> : null}</span>

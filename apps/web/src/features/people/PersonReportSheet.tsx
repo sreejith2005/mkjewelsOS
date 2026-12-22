@@ -114,9 +114,9 @@ export function PersonReportSheet({ actions, initialRange = "overall", onClose, 
 
         {current?.error ? null : (
           <section aria-label="Tasks">
-            <div aria-label="Which tasks" className="flex gap-1 overflow-x-auto border-b border-task-border" role="tablist">
+            <div aria-label="Which tasks" className="flex gap-1 overflow-x-auto rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
               {LISTS.map(([id, label]) => (
-                <button aria-selected={list === id} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm transition-colors", list === id ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => setList(id)} role="tab" type="button">
+                <button aria-selected={list === id} className={cn("min-h-11 shrink-0 rounded-full px-3 text-sm transition-colors", list === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => setList(id)} role="tab" type="button">
                   {label}{s ? <span className="ml-1.5 rounded-full bg-task-muted px-1.5 text-xs tabular-nums">{countFor(id)}</span> : null}
                 </button>
               ))}
