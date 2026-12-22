@@ -494,6 +494,8 @@ function AppShell() {
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
   const classic = ui.applied !== "focus";
+  // Sections with their own bottom bar keep the corner free on a phone; "New task" is in All apps there.
+  const voiceFloats = !classic || !["attendance", "calls", "crm", "reports", "marketing"].includes(currentPage);
   const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
@@ -523,8 +525,8 @@ function AppShell() {
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} inBar={classic} openSignal={kiaraSignal} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
-    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0)) as 0 | 1 | 2} phoneOnly={classic} profile={profile} /> : null}
-    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0) + (canUseGlobalVoice ? 1 : 0)} />
+    {canUseGlobalVoice && voiceFloats ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0)) as 0 | 1 | 2} phoneOnly={classic} profile={profile} /> : null}
+    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0) + (canUseGlobalVoice && voiceFloats ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}

@@ -179,7 +179,7 @@ export function ActionTile({ icon: TileIcon, onClick, sub, title }: Readonly<{ i
 export function SectionCard({ action, children, className, description, title }: Readonly<{ action?: ReactNode; children: ReactNode; className?: string; description?: ReactNode; title: ReactNode }>) {
   return (
     <section className={cn("overflow-hidden ds-card", className)}>
-      <header className="flex items-start justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-2 pt-4 sm:px-5">
         <div className="min-w-0">
           <h2 className="text-[1.0625rem] font-extrabold leading-6 tracking-[-0.02em] text-task-text">{title}</h2>
           {description ? <p className="mt-0.5 text-xs text-task-text-muted">{description}</p> : null}

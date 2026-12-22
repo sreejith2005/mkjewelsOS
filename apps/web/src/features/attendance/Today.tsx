@@ -1,17 +1,20 @@
 import type { IconType } from "@/components/icons/createIcon";
 import { useEffect, useState } from "react";
 import {
-  BriefcaseBusiness, CalendarDays, CalendarHeart, CalendarRange, Clock3, FilePenLine, Inbox, LocateFixed, LogIn, LogOut, MapPin, ReceiptIndianRupee, Umbrella,
+  BriefcaseBusiness, CalendarDays, CalendarHeart, CalendarRange, CheckCircle2, ChevronRight, Clock3, FilePenLine, Fingerprint, History, Inbox, LocateFixed, ReceiptIndianRupee, SignIn, SignOut, Umbrella,
 } from "@/components/icons";
-import { ATTENDANCE_PLACE, formatWorked, nearestLocation, type AttendanceHome } from "@jewelos/core/attendance";
-import { attendancePunch } from "@jewelos/data/attendance/api";
+import { Card, IconTile, LinkButton, Ring, TimelineRow, TONE, type Tone } from "@/components/kit";
+import { ATTENDANCE_PLACE, formatWorked, nearestLocation, shiftDays, type AttendanceDay, type AttendanceHome } from "@jewelos/core/attendance";
+import { attendancePunch, loadAttendanceDays } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CorrectionDialog } from "./MyDays";
 import { OnDutyDialog } from "./OnDuty";
-import { clock, dayLabel, indiaToday, StatusPill } from "./parts";
+import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
+import { RadiusMap } from "./RadiusMap";
+import { shiftMinutes } from "./shift";
 import type { AttendanceTab } from "./AttendancePage";
 
 type Fix = Readonly<{ latitude: number; longitude: number; accuracy: number }>;
@@ -29,11 +32,6 @@ function locate(): Promise<Fix> {
   });
 }
 
-function greeting(now: Date): string {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(now));
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-}
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
 
 type Dialog = "correction" | "on_duty" | "holidays" | null;
 
@@ -43,6 +41,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<AttendanceDay | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 30000); return () => window.clearInterval(timer); }, []);
@@ -81,122 +80,83 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
     { label: "Regularize", Icon: FilePenLine, onClick: () => setDialog("correction") },
     { label: "Tour / On duty", Icon: BriefcaseBusiness, onClick: () => setDialog("on_duty") },
     { label: "Apply leave", Icon: Umbrella, onClick: () => onGo("leave") },
-    { label: "My attendance", Icon: CalendarDays, onClick: () => onGo("days") },
+    { label: "My days", Icon: CalendarDays, onClick: () => onGo("days") },
     { label: "Requests", Icon: Inbox, onClick: () => onGo("requests"), badge: pending },
     { label: "Holidays", Icon: CalendarHeart, onClick: () => setDialog("holidays") },
     { label: "Salary slip", Icon: ReceiptIndianRupee, onClick: () => onGo("salary") },
     ...(home.can.view_team ? [{ label: "Team", Icon: CalendarRange, onClick: () => onGo("team") }] : []),
   ];
 
+  const month = useAttendanceLoad(() => loadAttendanceDays(null, `${indiaToday().slice(0, 8)}01`, indiaToday()), `${indiaToday()}:${home.punches.length}:${home.pending_mine}`);
+  const days = month.data?.days ?? [];
+  const count = (statuses: readonly string[]) => days.filter((day) => statuses.includes(day.status)).length;
+  const tiles: readonly Readonly<{ label: string; value: number; tone: Tone }>[] = [
+    { label: "Present", value: count(["present", "on_duty"]), tone: "green" }, { label: "Late", value: days.filter((day) => day.late).length, tone: "amber" },
+    { label: "To fix", value: count(["missing_out", "short"]), tone: "slate" }, { label: "Leave", value: count(["leave", "half_leave"]), tone: "rose" }];
+  const toFix = [...days].reverse().find((day) => day.status === "missing_out" && day.day >= shiftDays(indiaToday(), -31));
+  const shift = shiftMinutes(home.settings.shift_start, home.settings.shift_end);
+  const inside = Boolean(anywhere || near?.inside);
+  const status = locating === "finding" ? "Finding your location…"
+    : locating === "denied" ? "Location is blocked. Allow location for JewelOS in the browser or phone settings."
+    : locating === "unavailable" ? "Could not find your location. Turn on GPS and try again."
+    : !fix ? "Location is needed to check in."
+    : anywhere ? `You can check in from anywhere${near?.inside ? ` (at ${near.location.name})` : ""}.`
+    : !near ? (home.rule.allow_outside ? "No check-in location is set for you; you can check in as a visit." : "No check-in location is set for you yet. Ask HR.")
+    : near.inside ? `You are at ${near.location.name}`
+    : `${near.distance.toLocaleString("en-IN")} m from ${near.location.name}. ${home.rule.allow_outside ? "This will be a visit." : "Move closer to check in."}`;
+  const trouble = locating === "denied" || locating === "unavailable" || (Boolean(fix) && blocked);
+  const time = (value: string) => { const match = /^(\d{1,2}):(\d{2})/.exec(value); if (!match) return value; const hour = Number(match[1]); return `${((hour + 11) % 12) + 1}:${match[2]} ${hour < 12 ? "am" : "pm"}`; };
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <h1 className="sr-only">Attendance today</h1>
+      <section aria-label="Check in and out" className="-mx-4 overflow-hidden bg-task-bg md:mx-0 md:rounded-[1.375rem] md:shadow-card dark:md:ring-1 dark:md:ring-inset dark:md:ring-task-border">
+        {home.can.check_in ? <div className="relative">
+          <RadiusMap inside={inside} person={fix} place={near?.location ?? home.locations[0] ?? null} />
+          <div className="absolute inset-x-3 top-3 flex items-start justify-center gap-2">
+            <p className={cn("flex min-h-11 min-w-0 items-center gap-2 rounded-[1.375rem] bg-task-bg px-4 py-2 text-sm font-semibold shadow-card", trouble ? "text-tint-rose-ink" : "text-task-text")} role="status">{inside && !trouble && locating === "idle" ? <CheckCircle2 className="shrink-0 text-tint-green-ink" size={18} weight="fill" /> : null}<span className="min-w-0 break-words">{status}</span></p>
+            <button aria-label="Find my location again" className="grid size-11 shrink-0 place-items-center rounded-full bg-task-bg text-task-text shadow-card" onClick={() => void refresh()} type="button"><LocateFixed size={20} /></button>
+          </div>
+        </div> : null}
+        <div className={cn("relative bg-task-bg px-4 pb-5 pt-6 md:px-6", home.can.check_in && "-mt-9 rounded-t-[1.75rem]")}>
+          <div className="flex items-center gap-4 min-[360px]:gap-5">
+            <Ring className="stroke-hero-green" label={`${formatWorked(minutes) || "0m"} worked today`} size={118} stroke={13} track="stroke-tint-green" value={shift ? minutes / shift : 0}><span className="block text-[1.5rem] font-extrabold leading-8 tabular-nums tracking-[-0.02em] text-task-text">{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, "0")}</span>{shift ? <span className="block text-xs text-task-text-muted">of {Math.round((shift / 60) * 10) / 10} hours</span> : null}</Ring>
+            <dl className="min-w-0 flex-1 space-y-3">
+              <div className="flex items-center gap-3"><IconTile icon={SignIn} size={40} tone="green" /><div className="min-w-0"><dt className="text-[13px] text-task-text-muted">Checked in</dt><dd className="text-lg font-extrabold leading-6 tabular-nums text-task-text">{clock(today?.in) || "Not yet"}</dd></div></div>
+              <div className="flex items-center gap-3"><IconTile icon={SignOut} size={40} tone="slate" /><div className="min-w-0"><dt className="text-[13px] text-task-text-muted">{today?.out && !checkedIn ? "Checked out" : "Shift ends"}</dt><dd className="text-lg font-extrabold leading-6 tabular-nums text-task-text">{today?.out && !checkedIn ? clock(today.out) : time(home.settings.shift_end)}</dd></div></div>
+            </dl>
+          </div>
+          {today && (today.late || today.status !== "working") ? <div className="mt-3"><StatusPill late={today.late} status={today.status} /></div> : null}
+          {home.can.check_in ? <div className="mt-4 space-y-3">
+            {needsNote ? <label className="block"><span className="label">Where are you and why?</span><input className="field" maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Stock count at Andheri store" value={note} /></label> : null}
+            <Button className="h-[3.625rem] w-full rounded-[1.25rem] text-lg font-extrabold shadow-gold" disabled={busy || locating === "finding" || blocked || (needsNote && note.trim().length < 3)} onClick={() => void punch()}><Fingerprint size={26} />{busy ? "Saving…" : checkedIn ? "Check out" : "Check in"}</Button>
+            {failure ? <Notice tone="danger">{failure}</Notice> : null}
+            <p className="text-center text-[13px] text-task-text-muted">{fix ? `${near ? `${near.distance.toLocaleString("en-IN")} m from the pin, ` : ""}accurate to about ${fix.accuracy} m` : null}{fix && home.rule.must_check_in && home.settings.auto_absent && !today?.in ? ". " : ""}{home.rule.must_check_in && home.settings.auto_absent && !today?.in ? `Not in by ${time(home.settings.absent_after)}: marked absent and your tasks go to your buddy.` : ""}</p>
+          </div> : <div className="mt-4"><Notice>Checking in is not turned on for your account.</Notice></div>}
+        </div>
+      </section>
+
       <div className="min-w-0 space-y-4">
-        <section className="relative overflow-hidden rounded-[1.375rem] border border-gold/30 bg-task-bg p-4 shadow-card sm:p-5">
-          <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gold" />
-          <div className="flex items-center gap-4">
-            <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-gold/15 text-lg font-semibold text-gold-secondary sm:size-16">{initials(home.me.name)}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gold-secondary">{greeting(now)}</p>
-              <p className="truncate text-lg font-semibold text-task-text sm:text-xl">{home.me.name}</p>
-              <p className="truncate text-xs text-task-text-muted">{[home.me.code, home.me.designation, home.me.branch].filter(Boolean).join(" · ")}</p>
-            </div>
-            <div className="hidden text-right sm:block">
-              <p className="font-display text-3xl font-semibold tabular-nums text-task-text">{clock(now.toISOString())}</p>
-              <p className="text-xs text-task-text-muted">{dayLabel(indiaToday(), "long")}</p>
-            </div>
-          </div>
+        <section>
+          <div className="flex items-center justify-between gap-2 px-0.5"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{monthLabel(indiaToday()).split(" ")[0]}</h2><LinkButton onClick={() => onGo("days")}>My days<ChevronRight size={14} /></LinkButton></div>
+          {month.data ? <div className="mt-1 grid grid-cols-4 gap-2">{tiles.map((tile) => <button className={cn("rounded-2xl px-3 py-2.5 text-left hover:brightness-95", TONE[tile.tone])} key={tile.label} onClick={() => onGo("days")} type="button"><span className="block text-2xl font-extrabold leading-8 tabular-nums">{tile.value}</span><span className="block text-[13px]">{tile.label}</span></button>)}</div> : month.error ? null : <div aria-hidden className="skeleton mt-1 h-[4.5rem] rounded-2xl" />}
+          {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
         </section>
 
-        <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card sm:p-5">
-          <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-xs font-semibold text-task-text-muted">In</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.in) || "—"}</p></div>
-            <div className="rounded-xl bg-task-muted/60 px-2 py-2.5"><p className="text-xs font-semibold text-task-text-muted">Out</p><p className="text-base font-semibold tabular-nums text-task-text">{clock(today?.out) || "—"}</p></div>
-            <div className="rounded-xl bg-gold/10 px-2 py-2.5"><p className="text-xs font-semibold text-gold-secondary">Hours logged</p><p className="text-base font-semibold tabular-nums text-task-text">{formatWorked(minutes) || "0m"}</p></div>
-          </div>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="text-task-text-muted">Shift {home.settings.shift_start} – {home.settings.shift_end}</span>
-            {today ? <StatusPill late={today.late} status={today.status} /> : null}
-          </div>
-          {home.can.check_in ? (
-            <div className="space-y-3">
-              <div className={cn("flex items-start gap-2 rounded-xl border px-3 py-2 text-sm",
-                locating === "denied" || blocked ? "border-task-overdue/40 bg-task-overdue/10" : near?.inside || anywhere ? "border-success/40 bg-success/10" : "border-task-border bg-task-muted/50")}>
-                <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-task-text-muted" />
-                <span className="flex-1 text-task-text">
-                  {locating === "finding" ? "Finding your location…"
-                    : locating === "denied" ? "Location is blocked. Allow location for JewelOS in the browser or phone settings."
-                    : locating === "unavailable" ? "Could not find your location. Turn on GPS and try again."
-                    : !fix ? "Location is needed to check in."
-                    : anywhere ? `You can check in from anywhere${near?.inside ? ` (at ${near.location.name})` : ""}.`
-                    : !near ? (home.rule.allow_outside ? "No check-in location is set for you; you can check in as a visit." : "No check-in location is set for you yet. Ask HR.")
-                    : near.inside ? `At ${near.location.name} (${near.distance} m)`
-                    : `${near.distance.toLocaleString("en-IN")} m from ${near.location.name}${home.rule.allow_outside ? " — this will be a visit." : " — move closer to check in."}`}
-                  {fix ? <span className="block text-xs text-task-text-muted">Accuracy about {fix.accuracy} m</span> : null}
-                </span>
-                <button aria-label="Find my location again" className="rounded-full p-1 text-task-text-muted hover:text-task-text" onClick={() => void refresh()} type="button"><LocateFixed className="size-4" /></button>
-              </div>
-              {needsNote ? (
-                <label className="block"><span className="label">Where are you and why?</span>
-                  <input className="field" maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Stock count at Andheri store" value={note} />
-                </label>
-              ) : null}
-              <Button className="h-14 w-full text-base" disabled={busy || locating === "finding" || blocked || (needsNote && note.trim().length < 3)} onClick={() => void punch()}>
-                {checkedIn ? <LogOut className="size-5" /> : <LogIn className="size-5" />}
-                {busy ? "Saving…" : checkedIn ? "Check out" : "Check in"}
-              </Button>
-              {failure ? <Notice tone="danger">{failure}</Notice> : null}
-            </div>
-          ) : <Notice>Checking in is not turned on for your account.</Notice>}
-        </section>
+        <Card title="Quick links">
+          <ul className="grid grid-cols-4 gap-x-1 gap-y-3">{links.map((link) => <li key={link.label}><button className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 text-center text-[13px] font-semibold leading-4 text-task-text hover:bg-task-muted" onClick={link.onClick} type="button"><span className="relative"><IconTile icon={link.Icon} size={48} tone="gold" />{link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-hero px-1.5 text-xs font-bold leading-5 text-hero-text dark:bg-gold dark:text-on-gold">{link.badge}</span> : null}</span><span className="max-w-full break-words">{link.label}</span></button></li>)}</ul>
+        </Card>
 
-        <section aria-label="Quick links" className="rounded-[1.375rem] border border-task-border bg-task-bg p-3 shadow-card sm:p-4">
-          <ul className="grid grid-cols-4 gap-1 sm:gap-2">
-            {links.map((link) => (
-              <li key={link.label}>
-                <button className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-center hover:bg-gold/5" onClick={link.onClick} type="button">
-                  <span className="relative flex size-11 items-center justify-center rounded-2xl bg-tint-gold text-tint-gold-ink">
-                    <link.Icon className="size-5" />
-                    {link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-task-overdue px-1.5 text-xs font-bold leading-5 text-task-bg">{link.badge}</span> : null}
-                  </span>
-                  <span className="text-xs font-medium leading-tight text-task-text sm:text-xs">{link.label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Card title="Today's punches">
+          {home.punches.length ? <ol>{home.punches.map((item, index) => <li key={`${item.kind}-${item.at}`}><TimelineRow icon={item.kind === "in" ? SignIn : SignOut} last={index === home.punches.length - 1} meta={clock(item.at)} title={item.kind === "in" ? "Checked in" : "Checked out"} tone={item.kind === "in" ? "green" : "slate"}>{item.location ?? ATTENDANCE_PLACE[item.place]}{item.location && item.place !== "office" ? `, ${ATTENDANCE_PLACE[item.place]}` : ""}{item.note ? `: ${item.note}` : ""}</TimelineRow></li>)}</ol> : <p className="flex items-center gap-2 text-sm text-task-text-muted"><Clock3 size={18} />No punch yet today.</p>}
+        </Card>
+        {home.holidays.length || home.locations.length ? <Card title="Upcoming holidays">
+          {home.holidays.length ? <ul className="space-y-1.5 text-sm">{home.holidays.slice(0, 4).map((holiday) => <li className="flex justify-between gap-2" key={holiday.day}><span className="font-semibold text-task-text">{holiday.name}</span><span className="text-task-text-muted">{dayLabel(holiday.day)}</span></li>)}</ul> : <p className="text-sm text-task-text-muted">None in the next months.</p>}
+          {home.locations.length ? <p className="mt-3 text-[13px] text-task-text-muted">Your locations: {home.locations.map((location) => location.name).join(", ")}</p> : null}
+        </Card> : null}
       </div>
 
-      <aside className="space-y-4">
-        <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card">
-          <h2 className="mb-3 text-base font-extrabold tracking-[-0.02em] text-task-text">Today's punches</h2>
-          {home.punches.length ? (
-            <ol className="space-y-2">
-              {home.punches.map((item) => (
-                <li className="flex items-start gap-3" key={`${item.kind}-${item.at}`}>
-                  <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", item.kind === "in" ? "bg-tint-green text-tint-green-ink" : "bg-tint-gold text-tint-gold-ink")}>
-                    {item.kind === "in" ? <LogIn className="size-4" /> : <LogOut className="size-4" />}
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm">
-                    <span className="block font-semibold text-task-text">{item.kind === "in" ? "In" : "Out"} · {clock(item.at)}</span>
-                    <span className="block truncate text-xs text-task-text-muted">{item.location ?? ATTENDANCE_PLACE[item.place]}{item.location && item.place !== "office" ? ` · ${ATTENDANCE_PLACE[item.place]}` : ""}{item.note ? ` · ${item.note}` : ""}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="flex items-center gap-2 text-sm text-task-text-muted"><Clock3 className="size-4" />No punch yet today.</p>}
-          {home.rule.must_check_in && home.settings.auto_absent ? (
-            <p className="mt-3 border-t border-task-border pt-3 text-xs text-task-text-muted">Not checked in by {home.settings.absent_after}: marked absent and your tasks go to your buddy.</p>
-          ) : null}
-        </section>
-        <section className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 shadow-card">
-          <h2 className="mb-2 text-base font-extrabold tracking-[-0.02em] text-task-text">Upcoming holidays</h2>
-          {home.holidays.length ? (
-            <ul className="space-y-1.5 text-sm">{home.holidays.slice(0, 4).map((holiday) => <li className="flex justify-between gap-2" key={holiday.day}><span className="text-task-text">{holiday.name}</span><span className="text-task-text-muted">{dayLabel(holiday.day)}</span></li>)}</ul>
-          ) : <p className="text-sm text-task-text-muted">None in the next months.</p>}
-          {home.locations.length ? <p className="mt-3 border-t border-task-border pt-3 text-xs text-task-text-muted">Your locations: {home.locations.map((location) => location.name).join(", ")}</p> : null}
-        </section>
-      </aside>
-
+      {fixing ? <CorrectionDialog day={fixing.day} existing={fixing} onClose={() => setFixing(null)} onSaved={() => { setFixing(null); onChanged(); }} /> : null}
       {dialog === "correction" ? <CorrectionDialog day={null} existing={null} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} /> : null}
       {dialog === "on_duty" ? <OnDutyDialog onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} /> : null}
       {dialog === "holidays" ? (

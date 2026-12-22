@@ -4,11 +4,11 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  good: "border-success/40 bg-tint-green text-tint-green-ink",
-  warn: "border-task-warning/40 bg-tint-amber text-tint-amber-ink",
-  bad: "border-task-overdue/40 bg-tint-rose text-tint-rose-ink",
-  info: "border-gold/40 bg-tint-gold text-tint-gold-ink",
-  muted: "border-task-border bg-task-muted text-task-text-muted",
+  good: "border-transparent bg-tint-green text-tint-green-ink",
+  warn: "border-transparent bg-tint-amber text-tint-amber-ink",
+  bad: "border-transparent bg-tint-rose text-tint-rose-ink",
+  info: "border-transparent bg-tint-gold text-tint-gold-ink",
+  muted: "border-transparent bg-tint-slate text-tint-slate-ink",
 } as const;
 
 export function statusTone(status: AttendanceStatus): string {
@@ -66,7 +66,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: readonly Readonly<{ id: T; label: string; badge?: number }>[]; onChange: (value: T) => void; label: string;
 }>) {
   return (
-    <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-task-muted p-1" role="group">
+    <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-tint-slate p-1" role="group">
       {options.map((option) => (
         <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => onChange(option.id)} type="button">
           {option.label}
@@ -79,9 +79,9 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 
 export function Stat({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES }>) {
   return (
-    <div className={cn("rounded-xl border px-3 py-2", tone ? TONES[tone] : "border-task-border bg-task-bg")}>
+    <div className={cn("rounded-2xl border px-3 py-2.5", tone ? TONES[tone] : "border-transparent bg-task-muted text-task-text")}>
       <p className="text-xs font-semibold opacity-80">{label}</p>
-      <p className="text-lg font-semibold tabular-nums text-task-text">{value}</p>
+      <p className="text-xl font-extrabold tabular-nums tracking-[-0.02em]">{value}</p>
     </div>
   );
 }
