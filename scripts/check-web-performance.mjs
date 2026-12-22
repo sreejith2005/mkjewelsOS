@@ -3,7 +3,9 @@ import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-export const WEB_BUDGETS = { startup: 300 * 1024, chunk: 280 * 1024, total: 1400 * 1024 };
+// Total raised from 1400 to 1420 KiB by the owner on 2026-12-22 (Calls redesign); removing one of the two spreadsheet
+// libraries (xlsx, exceljs) would free about 130 KiB.
+export const WEB_BUDGETS = { startup: 300 * 1024, chunk: 280 * 1024, total: 1420 * 1024 };
 
 /** Count static startup dependencies once; lazy routes must stay outside startup. */
 export function startupFiles(manifest) {

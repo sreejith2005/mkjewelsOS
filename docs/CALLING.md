@@ -435,7 +435,7 @@ names a ringing client. Personal calls do not bring JewelOS forward; they are st
 **Recordings.** A recording found after the call was logged, also one first marked "not found", is uploaded to the
 same call. Recordings exist only where the phone's own recorder saves them (see "Phone setup").
 
-**The interaction form.** Calls > Lists > **Interaction form** links one published Forms Library form
+**The interaction form.** Calls > **Settings** > **Interaction form** (Calls > Lists before 0596) links one published Forms Library form
 (`crm_v1_call_link_form`, audited `crm_call_form_linked`, table `customer.call_settings`). It opens at once in every
 client call's after-call sheet, under how the call went; a calling list's own form comes first. Linking needs **Link
 the interaction form** (`calls.link_form`): Super Admin by default, given to anyone in Settings > Permission management
@@ -445,7 +445,7 @@ the interaction form** (`calls.link_form`): Super Admin by default, given to any
 
 ### Owner checklist (0595)
 
-1. Calls > Lists > **Interaction form**: choose the form built in the Form Builder ("Saved").
+1. Calls > **Settings** > **Interaction form**: choose the form built in the Form Builder ("Saved").
 2. With app 3 installed and logging allowed: have a client call the phone, answer, hang up. JewelOS comes to the front
    and the sheet opens within a few seconds, with the form open.
 3. Call the same client from the phone's own dialler: the call shows under **Outgoing** and its sheet opens.
@@ -475,6 +475,34 @@ and a computer.
 see its calls, its call history or the Phone app's recordings, so none of this can be asked for there. In a browser:
 the call button opens the phone's dialler, the sheet is open on return, **Refresh** opens a sheet still waiting, and
 **Call log > Log a call** adds any other call. Calls with recordings need the Android app.
+
+## Redesign, Settings and deleting calls (migration 0596, 2026-12-22)
+
+**Layout (owner: clean, no cards, nothing unneeded, simple for people new to software).** The same in Classic and
+Focus (the owner did not say how far "Focus layout in Classic" should go; this applies it to Calls only). A title
+**Calls** with **Refresh**; one row of page names with an underline (Home, Call log, **To call** (was Allocations),
+Follow-ups, Team, Lists, Insights, **Settings**); then the page. Every page is a toolbar of filters (dropdowns and a
+search box that wrap on a phone) over a flat list of rows separated by hairlines: the person, one line of facts, and
+the actions on the right (WhatsApp message, WhatsApp call, the gold Call button). Home: **To do** (only what is
+waiting: Clients to call, Follow-ups due, Calls to fill in, Missed calls) and **Numbers** (Calls, Connected, Not
+connected, Missed, Talk time) and **By offer**; the Customers breakdown is gone. Call log is grouped by day with a
+search. The after-call sheet keeps its fields with the boxes flattened.
+
+**The sheet at once.** In the app a call placed from JewelOS opens its sheet behind the dialler, so it is there when
+the call ends, and fills in the talk time when the phone hands the call over. An incoming call is handed over the
+moment it ends from what the phone saw while it rang (`r-` entries; the call-history row is joined to it by the
+server); a call dialled from the phone's own dialler is read from the history every quarter second, so the sheet
+opens about a second after the call ends. Needs the Android app built after this change.
+
+**Settings** (people with **Link the interaction form**): **Interaction form**, the Forms Library form every call's
+sheet opens.
+
+**Deleting calls** (`calls.delete`, **Delete calls**, Super Admin by default; `crm_v1_call_delete`): Call log >
+**Select**, tick calls or **Select all**, **Delete**, confirm. A call goes with its Timeline entry and the follow-up
+that entry opened, a calling-list client goes back to its list, and its AI reading goes. Each deletion is audited
+(`crm_call_deleted`, without the number). The recording file stays in private storage, unreadable without its call.
+
+**Size budget.** The owner raised the web total from 1,400 to 1,420 KiB for this change.
 
 ## Validation done for this change (2026-12-19)
 

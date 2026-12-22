@@ -197,6 +197,8 @@ export type CallOptions = Readonly<{
   can_export?: boolean; can_open_clients?: boolean; me: string;
   /** Migration 0595: "Link the interaction form", and the form linked. */
   can_link_form?: boolean; interaction_form?: Readonly<{ id: string; name: string }> | null;
+  /** Migration 0596: "Delete calls". */
+  can_delete?: boolean;
   staff: readonly Readonly<{ id: string; name: string }>[];
   forms: readonly Readonly<{ id: string; name: string }>[];
   offers?: readonly Readonly<{ id: string; name: string }>[];
@@ -423,7 +425,8 @@ export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; cou
 // Calls as a section of its own (migration 0591, owner brief 2026-12-21), on the CRM V1 client database.
 // ---------------------------------------------------------------------------------------------------------------------
 export const CALLS_PATH = "/calls";
-export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights"] as const;
+/** "settings" (migration 0596): the interaction form, for people with "Link the interaction form". */
+export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights", "settings"] as const;
 export type CallsTab = (typeof CALLS_TABS)[number];
 
 /** The section's address for one tab (Home has none). */

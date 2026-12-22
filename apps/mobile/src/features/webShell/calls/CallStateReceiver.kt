@@ -28,21 +28,24 @@ class CallStateReceiver : BroadcastReceiver() {
         val ended = CallStore.onIdle(context, now)
         CallsModule.emit(JSONObject().put("kind", "calls.changed"))
         if (ended.popup) CallPopup.show(context)
-        // Android writes the call to its history a moment after it ends (migration 0595): the page is told again, and a
-        // call dialled from the phone's own dialler to a client's number brings JewelOS forward for its sheet.
+        // A call dialled from the phone's own dialler: its number is in Android's history a fraction of a second after
+        // it ends. Looked for every quarter second; the page is told the moment it is there, and a client's number
+        // brings JewelOS forward for its sheet. Other calls were handed over above; the page is told once more later.
         val result = goAsync()
         Thread {
           try {
-            var shown = ended.popup
-            for (wait in longArrayOf(1_200, 1_500, 2_500)) {
-              Thread.sleep(wait)
-              val dialledAt = ended.dialledAt
-              if (!shown && dialledAt != null && CallStore.isClient(context, CallStore.dialledNumber(context, dialledAt))) {
-                CallPopup.show(context)
-                shown = true
-              }
-              CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+            val dialledAt = ended.dialledAt
+            var number: String? = null
+            var tries = 0
+            while (dialledAt != null && number == null && tries < 16) {
+              Thread.sleep(250)
+              number = CallStore.dialledNumber(context, dialledAt)
+              tries++
             }
+            if (number != null && !ended.popup && CallStore.isClient(context, number)) CallPopup.show(context)
+            CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+            Thread.sleep(2_000)
+            CallsModule.emit(JSONObject().put("kind", "calls.changed"))
           } catch (error: InterruptedException) {
             // The process is going away; the calls are read the next time JewelOS opens.
           } finally { result.finish() }

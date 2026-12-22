@@ -368,7 +368,7 @@ Authorization:
 - Add deferred-response regression tests for loading dependencies you change.
   Check desktop and phone navigation, slow/failing optional requests, and saves.
 - After the production build run `pnpm.cmd check:web-performance`. CI enforces
-  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1400 KiB.
+  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1420 KiB (raised from 1400 by the owner on 2026-12-22).
   Do not raise budgets to make a regression pass; investigate the import graph.
   Bundle checks do not prove authenticated API/database or interaction timing.
 

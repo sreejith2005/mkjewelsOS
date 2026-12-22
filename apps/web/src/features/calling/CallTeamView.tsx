@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { CALL_PERIODS, percentOf, talkTimeLabel, type CallFilters, type CallOptions, type CallPeriod, type CallTeam } from "@jewelos/core";
 import { loadCallTeam } from "@jewelos/data/customers/calling";
-import { EmptyState, ErrorPanel, Panel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { CallReportPanel } from "./CallReportPanel";
+import { Filter, ListHeading, Toolbar } from "./CallWorkViews";
 
 const COLUMNS = [
   ["assigned", "Assigned"], ["called", "Called"], ["pending", "Pending"], ["calls", "Calls"], ["connected", "Connected"], ["not_connected", "Not connected"],
@@ -24,25 +25,21 @@ export function CallTeamView({ options }: { options: CallOptions }) {
   const reportFilters: CallFilters = team ? { from: team.period.from, to: team.period.to, offer: offer || undefined } : {};
   return (
     <div className="space-y-4" data-testid="calls-team">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Segmented fill label="Period" onChange={setPeriod} options={CALL_PERIODS} value={period} className="sm:w-auto sm:min-w-[26rem]" />
-        {options.offers?.length ? (
-          <select aria-label="Offer" className="field min-h-9 py-1 sm:w-56" onChange={(event) => setOffer(event.target.value)} value={offer}>
-            <option value="">All offers</option>
-            {options.offers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        ) : null}
-      </div>
+      <Toolbar>
+        <Filter label="Period" onChange={setPeriod} options={CALL_PERIODS} value={period} />
+        {options.offers?.length ? <Filter label="Offer" onChange={setOffer} options={[{ value: "", label: "All offers" }, ...options.offers.map((item) => ({ value: item.id, label: item.name }))]} value={offer} /> : null}
+      </Toolbar>
       {read.error && !team ? <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} />
         : !team ? <SkeletonRows label="Loading the team" rows={6} /> : (
-        <Panel count={team.rows.length} title="Team">
-          {!team.rows.length ? <EmptyState title="No calls in these dates">People given calls or making calls show here.</EmptyState> : (
-            <div className="overflow-x-auto">
+        <section>
+          <ListHeading count={team.rows.length}>People</ListHeading>
+          {!team.rows.length ? <EmptyState title="No calls in these dates" /> : (
+            <div className="overflow-x-auto border-y border-task-border">
               <table className="w-full min-w-[60rem] text-sm" data-testid="calls-team-table">
-                <thead><tr className="text-left text-xs text-task-text-muted">
-                  <th className="sticky left-0 bg-task-bg py-1 pr-2 font-semibold">Person</th>
-                  {COLUMNS.map(([, label]) => <th className="px-1 py-1 text-right font-semibold" key={label}>{label}</th>)}
-                  <th className="px-1 py-1 text-right font-semibold">Talk time</th><th className="py-1 pl-1 text-right font-semibold">Last call</th>
+                <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
+                  <th className="sticky left-0 bg-task-bg py-2 pr-2 font-medium">Person</th>
+                  {COLUMNS.map(([, label]) => <th className="px-1 py-2 text-right font-medium" key={label}>{label}</th>)}
+                  <th className="px-1 py-2 text-right font-medium">Talk time</th><th className="py-1 pl-1 text-right font-semibold">Last call</th>
                 </tr></thead>
                 <tbody className="divide-y divide-task-border">
                   {team.rows.map((row) => (
@@ -66,7 +63,7 @@ export function CallTeamView({ options }: { options: CallOptions }) {
               </table>
             </div>
           )}
-        </Panel>
+        </section>
       )}
       {team ? <CallReportPanel canExport={!!options.can_export} filters={reportFilters} onOffer={setOffer} onPerson={() => undefined} /> : null}
     </div>

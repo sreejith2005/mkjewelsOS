@@ -82,7 +82,8 @@ describe("placing a call", () => {
     expect(sent[0]).toMatchObject({ ns: "jewelos-shell/1", bridgeNonce: NONCE, kind: "calls.dial", callId: CALL.id, number: "+919820058701", store: "v1" });
     expect(sent[0]).not.toHaveProperty("access_token");
     expect(callSessionState().dialing).toMatchObject({ callId: CALL.id, fromQueue: true });
-    expect(callSessionState().sheet).toBeNull();
+    // The sheet waits behind the dialler (owner 2026-12-22), so it is there the moment the call ends.
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id });
   });
 });
 

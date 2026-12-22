@@ -1,18 +1,17 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
-import { BellRing, ClipboardPen, ListChecks, Phone, PhoneCall, PhoneMissed } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import {
   CALL_PERIODS, callsTabOf, callsTabPath, percentOf, talkTimeLabel,
   type CallHome, type CallOptions, type CallPeriod, type CallsTab,
 } from "@jewelos/core";
-import { loadCallHome, loadCallOptions } from "@jewelos/data/customers/calling";
-import { PageHeader } from "@/components/ds";
-import { Button } from "@/components/ui";
+import { linkInteractionForm, loadCallHome, loadCallOptions } from "@jewelos/data/customers/calling";
+import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { EmptyState, ErrorPanel, Panel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { refreshCalls, syncCalls, useCallSession } from "./callSession";
 // One chunk for the section's everyday screens: smaller in all than a chunk each.
-import { CallAllocationsView, CallFollowUpsView, CallLogView } from "./CallWorkViews";
+import { CallAllocationsView, CallFollowUpsView, CallLogView, Filter, ListHeading, Toolbar } from "./CallWorkViews";
 import { CallTeamView } from "./CallTeamView";
 
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
@@ -21,42 +20,53 @@ const CallInsightsView = lazy(() => import("./CallListsView").then((module) => (
 
 /** In this order (owner 2026-12-21: Home, then Call log). */
 const TABS: readonly Readonly<{ value: CallsTab; label: string }>[] = [
-  { value: "home", label: "Home" }, { value: "log", label: "Call log" }, { value: "allocations", label: "Allocations" },
+  { value: "home", label: "Home" }, { value: "log", label: "Call log" }, { value: "allocations", label: "To call" },
   { value: "follow_ups", label: "Follow-ups" }, { value: "team", label: "Team" }, { value: "lists", label: "Lists" }, { value: "insights", label: "Insights" },
+  { value: "settings", label: "Settings" },
 ];
 
 /**
- * Calls (migration 0591, owner brief 2026-12-21): a section of its own in the main menu, on the CRM V1 client
- * database, laid out like Runo: Home numbers, the clients given to the person to call, their call log and
- * follow-ups. Calls go through the phone's own dialler (no dial pad in JewelOS, owner 2026-12-21). Team, Lists and
- * Insights only for the people allowed them.
+ * Calls (migration 0591; redesign 2026-12-22, owner: clean and clear, no cards, nothing that is not needed, simple for
+ * people new to software, the same layout in Classic and Focus). A title with Refresh, a row of page tabs, then the
+ * page: Home, Call log, the clients to call and follow-ups for everyone; Team, Lists, Insights and Settings for the
+ * people allowed them.
  */
 export function CallsSection({ navigate, search }: { navigate: (to: string) => void; search: string }) {
   const options = useServerRead(() => loadCallOptions(), []);
   const data = options.data as CallOptions | null;
   if (options.error && !data) return <div className="p-4"><ErrorPanel message={options.error} onRetry={options.reload} retrying={options.loading} /></div>;
-
   if (!data) return <div className="p-4"><SkeletonRows label="Loading Calls" rows={6} /></div>;
-  const allowed = (tab: CallsTab) => tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload || !!data.can_link_form
-    : tab === "insights" ? !!data.can_insights : true;
+  const allowed = (tab: CallsTab) => tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
+    : tab === "insights" ? !!data.can_insights : tab === "settings" ? !!data.can_link_form : true;
   const requested = callsTabOf(search);
   const tab = allowed(requested) ? requested : "home";
   const go = (next: CallsTab) => navigate(callsTabPath(next));
-  const tabs = TABS.filter((item) => allowed(item.value));
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 pb-28 pt-3 sm:px-6 sm:py-6 lg:pb-6">
-      <PageHeader actions={<RefreshButton me={data.me} />} eyebrow="Customers" icon={PhoneCall} title="Calls" />
-      {/* Wraps onto a second line on a phone instead of scrolling sideways (owner 2026-12-21). */}
-      <Segmented className="mb-3 w-full flex-wrap sm:mb-4 sm:w-auto" label="Calls pages" onChange={go} options={tabs} value={tab} />
-      <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
-        {tab === "home" ? <CallsHome go={go} options={data} />
-          : tab === "allocations" ? <CallAllocationsView navigate={navigate} options={data} />
-          : tab === "log" ? <CallLogView navigate={navigate} options={data} search={search} />
-          : tab === "follow_ups" ? <CallFollowUpsView />
-          : tab === "team" ? <CallTeamView options={data} />
-          : tab === "lists" ? <CallListsView navigate={navigate} />
-          : <CallInsightsView navigate={navigate} />}
-      </Suspense>
+    <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-10" data-testid="calls-section">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-task-text">Calls</h1>
+        <RefreshButton me={data.me} />
+      </header>
+      <nav aria-label="Calls pages" className="mt-3 flex flex-wrap gap-x-5 border-b border-task-border" data-testid="calls-tabs">
+        {TABS.filter((item) => allowed(item.value)).map((item) => (
+          <button aria-current={item.value === tab ? "page" : undefined} className={cn(
+            "-mb-px border-b-2 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
+            item.value === tab ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text",
+          )} key={item.value} onClick={() => go(item.value)} type="button">{item.label}</button>
+        ))}
+      </nav>
+      <div className="mt-4">
+        <Suspense fallback={<SkeletonRows label="Loading" rows={6} />}>
+          {tab === "home" ? <CallsHome go={go} navigate={navigate} options={data} />
+            : tab === "allocations" ? <CallAllocationsView navigate={navigate} options={data} />
+            : tab === "log" ? <CallLogView navigate={navigate} options={data} search={search} />
+            : tab === "follow_ups" ? <CallFollowUpsView />
+            : tab === "team" ? <CallTeamView options={data} />
+            : tab === "lists" ? <CallListsView navigate={navigate} />
+            : tab === "settings" ? <CallSettings options={data} />
+            : <CallInsightsView navigate={navigate} />}
+        </Suspense>
+      </div>
     </div>
   );
 }
@@ -65,123 +75,102 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
 function RefreshButton({ me }: { me: string }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Button className="min-h-11 sm:min-h-9" data-testid="calls-refresh" disabled={busy}
-      onClick={() => { setBusy(true); void refreshCalls(me).finally(() => setBusy(false)); }} type="button" variant="secondary">{busy ? "Refreshing…" : "Refresh"}</Button>
+    <button className="flex h-10 items-center gap-2 rounded-full border border-task-border px-3.5 text-sm font-medium text-task-text hover:bg-task-muted disabled:opacity-60 sm:h-9"
+      data-testid="calls-refresh" disabled={busy} onClick={() => { setBusy(true); void refreshCalls(me).finally(() => setBusy(false)); }} type="button">
+      <RefreshCw aria-hidden className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")} />{busy ? "Refreshing" : "Refresh"}
+    </button>
   );
 }
 
-/** One number of Home, Runo style: the figure, its label and a share. */
-function Stat({ label, value, share, tone, onClick }: { label: string; value: ReactNode; share?: number | null; tone?: "good" | "bad" | "gold"; onClick?: () => void }) {
+/** One figure in the numbers strip. */
+function Figure({ label, value, note, onClick, className: extra }: { label: string; value: ReactNode; note?: string | null; onClick?: () => void; className?: string }) {
   const body = (
     <>
-      <span className={cn("absolute inset-y-2 left-0 w-1 rounded-r", tone === "good" ? "bg-success" : tone === "bad" ? "bg-danger" : tone === "gold" ? "bg-gold" : "bg-task-border")} />
-      <span className="flex items-baseline justify-between gap-1">
-        <span className="text-xl font-semibold tabular-nums text-task-text">{value}</span>
-        {share !== undefined && share !== null ? <span className="text-xs tabular-nums text-task-text-muted">{share}%</span> : null}
-      </span>
-      <span className="block truncate text-xs text-task-text-muted">{label}</span>
+      <span className="block text-xs text-task-text-muted">{label}</span>
+      <span className="mt-0.5 block text-xl font-semibold tabular-nums leading-tight text-task-text">{value}</span>
+      {note ? <span className="block truncate text-xs text-task-text-muted">{note}</span> : null}
     </>
   );
-  const className = "relative min-w-0 rounded-xl border border-task-border bg-task-bg py-2 pl-4 pr-3 text-left";
-  return onClick ? <button className={cn(className, "hover:border-gold/50")} onClick={onClick} type="button">{body}</button> : <div className={className}>{body}</div>;
+  const className = cn("min-w-0 bg-task-bg px-3 py-3 text-left", extra);
+  return onClick ? <button className={cn(className, "hover:bg-task-muted")} onClick={onClick} type="button">{body}</button> : <div className={className}>{body}</div>;
 }
 
-function CallsHome({ options, go }: { options: CallOptions; go: (tab: CallsTab) => void }) {
+function CallsHome({ options, go, navigate }: { options: CallOptions; go: (tab: CallsTab) => void; navigate: (to: string) => void }) {
   const session = useCallSession();
   const [period, setPeriod] = useState<CallPeriod>("today");
-  const [team, setTeam] = useState(false);
-  const [person, setPerson] = useState("");
-  const read = useServerRead(() => loadCallHome({ period, team: team && !person, staff: person || undefined }),
-    [period, team, person, session.round, session.sheet?.callId ?? null]);
+  // Me, everyone, or one person (people who review calls).
+  const [whose, setWhose] = useState("me");
+  const read = useServerRead(() => loadCallHome({ period, team: whose === "team", staff: whose !== "me" && whose !== "team" ? whose : undefined }),
+    [period, whose, session.round, session.sheet?.callId ?? null]);
   const home = read.data as CallHome | null;
   const totals = home?.totals;
-  const customers = home?.customers;
+  const todo = home ? ([
+    ["Clients to call", home.open.allocations, () => go("allocations")],
+    ["Follow-ups due", home.open.follow_ups, () => go("follow_ups")],
+    ["Calls to fill in", home.open.unsaved, () => navigate(`${callsTabPath("log")}&kind=unsaved`)],
+    ["Missed calls", home.open.missed, () => navigate(`${callsTabPath("log")}&kind=missed`)],
+  ] as const).filter(([, count]) => count > 0) : [];
   return (
-    <div className="space-y-4" data-testid="calls-home">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <Segmented fill label="Period" onChange={setPeriod} options={CALL_PERIODS} value={period} className="sm:w-auto sm:min-w-[26rem]" />
+    <div data-testid="calls-home">
+      <Toolbar>
+        <Filter label="Period" onChange={setPeriod} options={CALL_PERIODS} value={period} />
         {options.can_review ? (
-          <div className="flex gap-2">
-            <Segmented label="Whose calls" onChange={(value) => { setTeam(value === "team"); if (value === "me") setPerson(""); }}
-              options={[{ value: "me", label: "Me" }, { value: "team", label: "Team" }]} value={team ? "team" : "me"} />
-            {team ? (
-              <select aria-label="Person" className="field min-h-9 min-w-0 flex-1 py-1 sm:w-56" onChange={(event) => setPerson(event.target.value)} value={person}>
-                <option value="">Everyone</option>
-                {options.staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
-              </select>
-            ) : null}
-          </div>
+          <Filter label="Whose calls" onChange={setWhose} options={[{ value: "me", label: "My calls" }, { value: "team", label: "Everyone" },
+            ...options.staff.map((member) => ({ value: member.id, label: member.name }))]} value={whose} />
         ) : null}
-      </div>
-      {session.syncError ? <ErrorPanel message={session.syncError} onRetry={() => void syncCalls()} /> : null}
-      {read.error && !home ? <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} />
-        : !home || !totals || !customers ? <SkeletonRows label="Loading your numbers" rows={5} /> : (
+      </Toolbar>
+      {session.syncError ? <div className="mt-3"><ErrorPanel message={session.syncError} onRetry={() => void syncCalls()} /></div> : null}
+      {read.error && !home ? <div className="mt-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div>
+        : !home || !totals ? <div className="mt-3"><SkeletonRows label="Loading your numbers" rows={5} /></div> : (
         <>
-          <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-task-border bg-task-bg text-center" data-testid="calls-directions">
-            {[["Overall", totals.calls], ["Outgoing", totals.outbound], ["Incoming", totals.inbound], ["WhatsApp", totals.whatsapp]].map(([label, value], index) => (
-              <div className={cn("min-w-0 px-1 py-2", index > 0 && "border-l border-task-border")} key={label}>
-                <span className="block text-lg font-semibold tabular-nums text-task-text">{value}</span>
-                <span className="block truncate text-[11px] text-task-text-muted sm:text-xs">{label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Stat label="Connected" share={percentOf(totals.connected, totals.calls)} tone="good" value={totals.connected} />
-            <Stat label="Not connected" share={percentOf(totals.not_connected, totals.calls)} tone="bad" value={totals.not_connected} />
-            <Stat label="Missed" onClick={() => go("log")} value={totals.missed} />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Stat label="Avg talk time" value={talkTimeLabel(totals.avg_talk_seconds)} />
-            <Stat label="Total talk time" value={talkTimeLabel(totals.talk_seconds)} />
-          </div>
+          <ListHeading>To do</ListHeading>
+          {todo.length ? (
+            <ul className="divide-y divide-task-border border-y border-task-border" data-testid="calls-open">
+              {todo.map(([label, count, open]) => (
+                <li key={label}>
+                  <button className="flex w-full items-center gap-3 py-3 text-left hover:bg-task-muted/50" onClick={open} type="button">
+                    <span className="flex-1 text-sm font-medium text-task-text">{label}</span>
+                    <span className="min-w-7 rounded-full bg-gold/15 px-2 text-center text-sm font-semibold tabular-nums text-gold-secondary">{count}</span>
+                    <ChevronRight aria-hidden className="size-4 text-task-text-muted" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="border-y border-task-border py-3 text-sm text-task-text-muted">Nothing waiting.</p>}
 
-          <Panel count={customers.total} title="Customers">
-            {customers.total ? (
-              <ul className="space-y-2" data-testid="calls-customers">
-                {([["Interested", customers.interested, "bg-success"], ["In progress", customers.in_progress, "bg-gold"], ["Visited or bought", customers.won, "bg-success"],
-                   ["Not interested", customers.lost, "bg-danger"], ["Not reached", customers.not_reached, "bg-task-text-muted"]] as const).map(([label, value, bar]) => (
-                  <li className="grid grid-cols-[7.5rem_1fr_2.5rem_2rem] items-center gap-2 text-sm" key={label}>
-                    <span className="truncate text-task-text-muted">{label}</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-task-muted"><span className={cn("block h-full rounded-full", bar)} style={{ width: `${percentOf(value, customers.total) ?? 0}%` }} /></span>
-                    <span className="text-right text-xs tabular-nums text-task-text-muted">{percentOf(value, customers.total) ?? 0}%</span>
-                    <span className="text-right font-semibold tabular-nums text-task-text">{value}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <EmptyState title="No clients called yet">The clients you call show here by where the call left them.</EmptyState>}
-          </Panel>
-
-          <Panel title="Open actions">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="calls-open">
-              <OpenAction icon={ListChecks} label="Allocations" onClick={() => go("allocations")} value={home.open.allocations} />
-              <OpenAction icon={BellRing} label="Follow-ups due" onClick={() => go("follow_ups")} value={home.open.follow_ups} />
-              <OpenAction icon={PhoneMissed} label="Missed calls" onClick={() => go("log")} value={home.open.missed} />
-              <OpenAction icon={ClipboardPen} label="To fill in" onClick={() => go("allocations")} value={home.open.unsaved} />
-            </div>
-          </Panel>
+          <ListHeading>Numbers</ListHeading>
+          {/* Hairlines between the figures: the gaps show the border colour behind them. */}
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-task-border bg-task-border sm:grid-cols-5" data-testid="calls-directions">
+            <Figure label="Calls" note={`${totals.outbound} out · ${totals.inbound} in${totals.whatsapp ? ` · ${totals.whatsapp} WhatsApp` : ""}`} value={totals.calls} />
+            <Figure label="Connected" note={`${percentOf(totals.connected, totals.calls) ?? 0}%`} value={totals.connected} />
+            <Figure label="Not connected" note={`${percentOf(totals.not_connected, totals.calls) ?? 0}%`} value={totals.not_connected} />
+            <Figure label="Missed" onClick={() => navigate(`${callsTabPath("log")}&kind=missed`)} value={totals.missed} />
+            <Figure className="col-span-2 sm:col-span-1" label="Talk time" note={totals.calls ? `${talkTimeLabel(totals.avg_talk_seconds)} a call` : null} value={talkTimeLabel(totals.talk_seconds)} />
+          </div>
 
           {home.offers.length ? (
-            <Panel count={home.offers.length} title="By offer">
+            <>
+              <ListHeading count={home.offers.length}>By offer</ListHeading>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[26rem] text-sm" data-testid="calls-offers">
-                  <thead><tr className="text-left text-xs text-task-text-muted">
-                    <th className="py-1 font-semibold">Offer</th><th className="py-1 text-right font-semibold">Calls</th><th className="py-1 text-right font-semibold">Connected</th>
-                    <th className="py-1 text-right font-semibold">Interested</th><th className="py-1 text-right font-semibold">Still to call</th>
+                <table className="w-full min-w-[28rem] text-sm" data-testid="calls-offers">
+                  <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
+                    <th className="py-2 font-medium">Offer</th><th className="py-2 text-right font-medium">Calls</th><th className="py-2 text-right font-medium">Connected</th>
+                    <th className="py-2 text-right font-medium">Interested</th><th className="py-2 text-right font-medium">Still to call</th>
                   </tr></thead>
                   <tbody className="divide-y divide-task-border">
                     {home.offers.map((offer) => (
                       <tr key={offer.offer_id}>
-                        <td className="py-1.5 font-semibold text-task-text">{offer.name}</td>
-                        <td className="py-1.5 text-right tabular-nums">{offer.calls}</td>
-                        <td className="py-1.5 text-right tabular-nums">{offer.connected}</td>
-                        <td className="py-1.5 text-right tabular-nums">{offer.interested}</td>
-                        <td className="py-1.5 text-right tabular-nums">{offer.pending}</td>
+                        <td className="py-2 font-medium text-task-text">{offer.name}</td>
+                        <td className="py-2 text-right tabular-nums">{offer.calls}</td>
+                        <td className="py-2 text-right tabular-nums">{offer.connected}</td>
+                        <td className="py-2 text-right tabular-nums">{offer.interested}</td>
+                        <td className="py-2 text-right tabular-nums">{offer.pending}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </Panel>
+            </>
           ) : null}
         </>
       )}
@@ -189,14 +178,36 @@ function CallsHome({ options, go }: { options: CallOptions; go: (tab: CallsTab) 
   );
 }
 
-function OpenAction({ icon: Icon, label, value, onClick }: { icon: typeof Phone; label: string; value: number; onClick: () => void }) {
+/**
+ * Settings (migration 0595 / 0596, "Link the interaction form"): the Forms Library form that opens in every call's
+ * after-call sheet. A calling list's own form still comes first for its calls.
+ */
+function CallSettings({ options }: { options: CallOptions }) {
+  const [value, setValue] = useState(options.interaction_form?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const save = async (id: string) => {
+    const before = value;
+    setValue(id); setBusy(true); setNote(null);
+    try { await linkInteractionForm(id || null); setNote("Saved"); }
+    catch (caught) { setValue(before); setNote(errorMessage(caught)); }
+    finally { setBusy(false); }
+  };
   return (
-    <button className="flex min-h-14 items-center gap-2 rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left hover:border-gold/50" onClick={onClick} type="button">
-      <Icon aria-hidden className="size-5 shrink-0 text-gold-secondary" />
-      <span className="min-w-0">
-        <span className="block text-lg font-semibold leading-tight tabular-nums text-task-text">{value}</span>
-        <span className="block truncate text-xs text-task-text-muted">{label}</span>
-      </span>
-    </button>
+    <div className="max-w-xl" data-testid="calls-settings">
+      <ListHeading>Interaction form</ListHeading>
+      <div className="border-y border-task-border py-3" data-testid="calls-interaction-form">
+        <p className="text-sm text-task-text-muted">Opens after every call, under how the call went. Build it in the Forms Library and publish it.</p>
+        <label className="mt-2 block">
+          <span className="sr-only">Interaction form</span>
+          <select className="field h-10 py-0 text-sm" disabled={busy} onChange={(event) => void save(event.target.value)} value={value}>
+            <option value="">No form</option>
+            {options.forms.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}
+          </select>
+        </label>
+        {note ? <p className={cn("mt-1.5 text-xs", note === "Saved" ? "text-success" : "text-danger")} role="status">{note}</p> : null}
+        {!options.forms.length ? <p className="mt-1.5 text-xs text-task-text-muted">No published forms yet.</p> : null}
+      </div>
+    </div>
   );
 }
