@@ -2,7 +2,7 @@
 
 Status, design and runbook for the notification pipeline. Phase 1 (migration 0514, provisional number)
 covers Tasks: one canonical assignment alert, backend task reminders, and outbox reliability fixes.
-Native Android push, browser push and other modules are later phases (section 6). Nothing in this
+Android phone alerts (without Firebase) are built (section 6, phase 3); browser push and other modules are later phases. Nothing in this
 document is live until the steps in section 4 are carried out on production.
 
 ## 1. How it works
@@ -167,25 +167,27 @@ endpoint, or check the Reminders tab daily during the pilot.
 
 Each phase is a separate change with its own tests and owner approval.
 
-### Phase 3: native Android push
+### Phase 3: Android phone alerts without Firebase (built, migration 0600, owner decision 2026-12-22)
 
-- Mobile: `expo-notifications` (SDK 57 line) in `apps/mobile`, Android channels *Task reminders* (high),
-  *Overdue tasks* (high), *General* (default), *Daily summaries* (default); notification icon; tap handler
-  that opens `/tasks?task_id=...` through the existing `incomingWebPath` allowlist; cold-start handling.
-- Registration bridge: the page (already signed in) asks the shell for its device token over the existing
-  namespaced, origin-checked bridge (`jewelos-shell/1`) with a per-session nonce; the page calls a
-  `register_push_endpoint_v1` RPC as the signed-in user. The shell never holds a Supabase session. The
-  server derives tenant and profile from `current_profile()`; one installation id maps to one active
-  profile, so a new sign-in on the same phone replaces the previous employee; sign-out revokes it.
-- Provider: FCM HTTP v1 direct from the Edge worker (service-account JSON in Supabase secrets only), or
-  Expo Push Service if the owner prefers an Expo account. FCM `UNREGISTERED`/`INVALID_ARGUMENT` deactivates
-  the endpoint; 429/5xx retry with backoff. Payload: notification id, event type, safe `/tasks?...` path only.
-- Owner steps: create a Firebase project, add Android app `com.jewelos.mobile`, download
-  `google-services.json` (goes into the APK build, not a secret), create a service account with the
-  *Firebase Cloud Messaging API Admin* role, store its JSON with `supabase secrets set` (never in Git),
-  then schedule the Edge worker with a Vault secret like `schedule_kiara_jobs`.
-- Release: `scripts/release-mobile.ps1` after real-device tests (Samsung, Redmi, OnePlus); `-Mandatory`
-  only after the pilot and explicit owner approval.
+The owner chose Supabase only: no Firebase, no FCM, no Expo push account. The Android app therefore asks JewelOS
+for new notifications itself.
+
+- **Registration.** After sign-in the page (inside the app, bridge version 4) asks the app for its installation id,
+  calls `register_push_device_v1(installation)` as the signed-in person, and hands the app the returned device id and
+  secret over the calls bridge (`alerts.register`). The server stores only the secret's SHA-256 (`push_devices`, no
+  direct table access); one installation = one active person, so a new sign-in replaces the previous one. Sign-out
+  calls `unregister_push_device_v1` and `alerts.unregister`. The app never holds the person's session.
+- **Delivery.** `pull_push_notifications_v1(device, secret)` (granted to the public key; refused for a wrong secret,
+  a revoked device or an inactive account) returns up to 20 unread notifications created since the last pull, once
+  each; a pull within 20 seconds of the last gets nothing. A foreground service (`AlertsService`, type
+  `specialUse`, quiet notification "JewelOS alerts are on") pulls every minute; an inexact alarm every 15 minutes, a
+  phone restart and an app update (`AlertsReceiver`) pull and start it again. Each notification shows in the
+  channel *JewelOS alerts* (high); tapping it opens its page through `jewelos://`.
+- **Limits.** Without Google push, a sleeping phone (Doze) delays checks to Android's maintenance windows; some phone
+  makers stop background apps unless JewelOS is allowed to run without battery limits (Notifications > **Phone
+  alerts** > **Allow in the background**). Typical delay: about a minute while the phone is in use.
+- **Owner steps.** Apply 0600; publish the next APK with `scripts/release-mobile.ps1`; on each phone open the new app
+  once, sign in and allow notifications (Notifications > **Phone alerts** shows On).
 
 ### Phase 6: browser push
 

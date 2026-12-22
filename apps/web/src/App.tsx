@@ -47,6 +47,7 @@ import {
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
+  CALL_SHEET_PATH,
   DEVELOPER_MODE_PATH,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
@@ -83,6 +84,8 @@ const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 // Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
+// The page inside the after-call card that floats over other apps (app 4, 0600).
+const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/CallSheetWindow").then((module) => ({ default: module.CallSheetWindow })));
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
@@ -347,6 +350,13 @@ function AppShell() {
     return () => { active = false; };
   }, [profile?.id, refreshSectionControls]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["settings"], refresh: refreshSectionControls });
+  // Phone alerts in the Android app (0600): this phone is registered for the signed-in person, once.
+  useEffect(() => {
+    if (!profile?.id) return;
+    const id = profile.id;
+    const timer = window.setTimeout(() => { void import("@/features/notifications/phoneAlerts").then((module) => module.startPhoneAlerts(id)).catch(() => undefined); }, 1_500);
+    return () => window.clearTimeout(timer);
+  }, [profile?.id]);
   useEffect(() => {
     document.documentElement.dataset.tableDensity = preferences.table_density;
     return () => { delete document.documentElement.dataset.tableDensity; };
@@ -490,6 +500,8 @@ function AppShell() {
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
   const pageHasFloatingAction = currentPage === "checklist_tasks";
+  // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
+  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} /></Suspense>;
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell

@@ -14,6 +14,12 @@ const PERMISSIONS = [
   'android.permission.READ_MEDIA_AUDIO',
   // A WhatsApp call shows the contact's name: the phone's contacts turn it into the number (migration 0591).
   'android.permission.READ_CONTACTS',
+  // Phone alerts without Firebase (migration 0600): shown in the shade, checked by a small foreground service that
+  // starts again after a restart.
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
 ];
 
 module.exports = function withCalls(config) {
@@ -42,6 +48,31 @@ module.exports = function withCalls(config) {
         $: { 'android:name': 'com.jewelos.mobile.calls.WhatsAppCallListener', 'android:exported': 'true', 'android:label': 'JewelOS WhatsApp calls',
              'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' },
         'intent-filter': [{ action: [{ $: { 'android:name': 'android.service.notification.NotificationListenerService' } }] }],
+      });
+    }
+    // Phone alerts (migration 0600): the service that checks every minute, and the alarm / restart receiver.
+    if (!app.service.some(s => s.$['android:name'] === 'com.jewelos.mobile.calls.AlertsService')) {
+      app.service.push({
+        $: { 'android:name': 'com.jewelos.mobile.calls.AlertsService', 'android:exported': 'false', 'android:foregroundServiceType': 'specialUse' },
+        property: [{ $: { 'android:name': 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE', 'android:value': 'Delivers JewelOS work notifications on phones without Google push' } }],
+      });
+    }
+    if (!app.receiver.some(r => r.$['android:name'] === 'com.jewelos.mobile.calls.AlertsReceiver')) {
+      app.receiver.push({
+        $: { 'android:name': 'com.jewelos.mobile.calls.AlertsReceiver', 'android:exported': 'true' },
+        'intent-filter': [{ action: [
+          { $: { 'android:name': 'android.intent.action.BOOT_COMPLETED' } },
+          { $: { 'android:name': 'android.intent.action.MY_PACKAGE_REPLACED' } },
+        ] }],
+      });
+    }
+    // The after-call form floating over other apps (app 4): its own small task, kept out of recent apps.
+    app.activity ||= [];
+    if (!app.activity.some(a => a.$['android:name'] === 'com.jewelos.mobile.calls.CallSheetActivity')) {
+      app.activity.push({
+        $: { 'android:name': 'com.jewelos.mobile.calls.CallSheetActivity', 'android:exported': 'false', 'android:theme': '@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar',
+             'android:taskAffinity': 'com.jewelos.mobile.callsheet', 'android:excludeFromRecents': 'true', 'android:launchMode': 'singleTask',
+             'android:windowSoftInputMode': 'adjustResize', 'android:configChanges': 'orientation|screenSize|keyboardHidden' },
       });
     }
     return mod;

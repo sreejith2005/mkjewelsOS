@@ -7,6 +7,39 @@
 import { isJewelOSWebShell } from "@/features/recording/nativeCapture";
 
 type ShellWindow = Window & { ReactNativeWebView?: { postMessage: (message: string) => void }; __jewelosCallsBridgeNonce?: unknown; __jewelosCallsVersion?: unknown };
+/** The after-call card floating over other apps (app 4): the phone's own window with its own nonce. */
+type OverlayBridge = { postMessage: (message: string) => void; nonce: () => string; version: () => number; close: () => void };
+
+/** The floating after-call card's bridge, when this page runs inside it (app 4, migration 0600). */
+export function overlayBridge(): OverlayBridge | null {
+  const candidate: unknown = (window as unknown as { JewelOSOverlay?: unknown }).JewelOSOverlay;
+  if (!isJewelOSWebShell() || !candidate || typeof candidate !== "object") return null;
+  const bridge = candidate as Record<string, unknown>;
+  // Checked method by method: the object is the phone's JavascriptInterface.
+  return typeof bridge.postMessage === "function" && typeof bridge.nonce === "function" && typeof bridge.version === "function" && typeof bridge.close === "function"
+    ? candidate as OverlayBridge : null;
+}
+
+/** Closes the floating after-call card (nothing outside it). */
+export function closeOverlay(): void {
+  try { overlayBridge()?.close(); } catch { /* the card is already gone */ }
+}
+
+function channel(): { post: (message: string) => void; nonce: string; version: number } | null {
+  const overlay = overlayBridge();
+  if (overlay) {
+    try {
+      const nonce = overlay.nonce(); const version = overlay.version();
+      return typeof nonce === "string" && /^[0-9a-f]{64}$/.test(nonce) && Number.isInteger(version) && version >= 1 ? { post: (m) => overlay.postMessage(m), nonce, version } : null;
+    } catch { return null; }
+  }
+  const shell = window as ShellWindow;
+  const version = shell.__jewelosCallsVersion;
+  if (!isJewelOSWebShell() || typeof version !== "number" || !Number.isInteger(version) || version < 1 || typeof shell.__jewelosCallsBridgeNonce !== "string"
+      || !/^[0-9a-f]{64}$/.test(shell.__jewelosCallsBridgeNonce) || typeof shell.ReactNativeWebView?.postMessage !== "function") return null;
+  const view = shell.ReactNativeWebView;
+  return { post: (m) => view.postMessage(m), nonce: shell.__jewelosCallsBridgeNonce, version };
+}
 
 /** One ended call as the phone hands it over. `channel` is whatsapp for a call seen in WhatsApp's notifications (app 2). */
 export type NativeCallEntry = Readonly<{
@@ -28,13 +61,12 @@ export type NativeCallsStatus = Readonly<{
   recorder?: "ok" | "missing" | "unknown"; recorder_confirmed?: boolean; google_dialer?: boolean;
 }>;
 
-/** What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591). */
+/**
+ * What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591),
+ * 3 every call from the phone's history (0594), 4 the floating after-call card and phone alerts (0600).
+ */
 export function nativeCallsVersion(): number {
-  const shell = window as ShellWindow;
-  const version = shell.__jewelosCallsVersion;
-  if (!isJewelOSWebShell() || typeof version !== "number" || !Number.isInteger(version) || version < 1 || typeof shell.__jewelosCallsBridgeNonce !== "string"
-      || !/^[0-9a-f]{64}$/.test(shell.__jewelosCallsBridgeNonce) || typeof shell.ReactNativeWebView?.postMessage !== "function") return 0;
-  return version;
+  return channel()?.version ?? 0;
 }
 
 export type NativeCallsEvent =
@@ -87,17 +119,17 @@ function attach() {
 
 /** Sends one command and waits for the app's answer (20 seconds; a dial waits for the person in the dialler). */
 export type NativeCallsKind = "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings"
-  | "calls.access" | "calls.mark" | "calls.whatsapp";
+  | "calls.access" | "calls.mark" | "calls.whatsapp" | "alerts.status" | "alerts.register" | "alerts.unregister";
 
 export function sendNativeCalls<T>(kind: NativeCallsKind, body: Readonly<Record<string, unknown>> = {}): Promise<T> {
-  const shell = window as ShellWindow;
-  if (!nativeCallsAvailable() || !shell.ReactNativeWebView) return Promise.reject(new Error(ERROR_TEXT.calls_unavailable));
+  const bridge = channel();
+  if (!bridge) return Promise.reject(new Error(ERROR_TEXT.calls_unavailable));
   attach();
   const requestId = crypto.randomUUID();
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => { waiting.delete(requestId); reject(new Error("The phone did not answer. Try again.")); }, 20_000);
     waiting.set(requestId, { resolve: resolve as (value: unknown) => void, reject, timer });
-    shell.ReactNativeWebView!.postMessage(JSON.stringify({ ns: "jewelos-shell/1", bridgeNonce: shell.__jewelosCallsBridgeNonce, kind, requestId, ...body }));
+    bridge.post(JSON.stringify({ ns: "jewelos-shell/1", bridgeNonce: bridge.nonce, kind, requestId, ...body }));
   });
 }
 

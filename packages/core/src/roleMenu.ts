@@ -208,6 +208,8 @@ export const LEGACY_RECURRING_TODO_PATH = "/recurring-todo";
 
 /** Query Studio sits inside Reports (owner 2026-12-19); query_studio.run decides who may open it (migration 0586). */
 export const QUERY_STUDIO_PATH = "/reports/query-studio";
+/** The page inside the Android app's floating after-call card (app 4, 0600): only the call's form. */
+export const CALL_SHEET_PATH = "/calls/sheet";
 /** Developer Mode is a Settings page of its own (owner 2026-12-19); developer_mode.manage opens it. */
 export const DEVELOPER_MODE_PATH = "/settings/developer";
 
@@ -224,6 +226,7 @@ export function getPageForPath(path: string): PageId | undefined {
   // Each Settings section has its own address (/settings/<section>); the page decides which ones the person may open.
   if (/^\/settings\/[a-z0-9-]+$/.test(path)) return "settings";
   if (path === QUERY_STUDIO_PATH) return "reports";
+  if (path === CALL_SHEET_PATH) return "calls";
   // Assigned FMS work is protected by Tasks access, independently of builder access.
   if (path === "/tasks/fms") return "checklist_tasks";
   return ALL_MENU_ITEMS.find((item) => item.path === path)?.id;

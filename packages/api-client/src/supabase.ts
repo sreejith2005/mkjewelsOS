@@ -31,6 +31,9 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+/** The project address and public (anon) key the web app already ships; the Android app's phone alerts use them (0600). */
+export const supabasePublicConfig: Readonly<{ url: string; anonKey: string }> = { url: supabaseUrl, anonKey: supabaseAnonKey };
+
 export const supabase: JewelosClient = createJewelosClient({
   url: supabaseUrl,
   anonKey: supabaseAnonKey,

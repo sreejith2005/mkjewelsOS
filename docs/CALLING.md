@@ -458,7 +458,7 @@ Calls and asks for each step by itself, one after another: Android's own permiss
 audio files, contacts, calling), then notification access, then Display over other apps, then the Phone app's call
 settings (`TelecomManager.ACTION_SHOW_CALL_SETTINGS`) to switch auto call recording on. A step Android refused for
 good shows **Open Android settings** (the app's own settings). Steps: Call history, Call recordings, WhatsApp calls,
-Open after a call, Phone app recording.
+Call form over any screen, Phone app recording.
 
 **The recorder.** Android cannot read the Phone app's recording switch. The app notes whether recordings are found:
 "ok" once one is, "missing" after two answered calls of 10 seconds or more in a row without one. The step is done once
@@ -542,3 +542,13 @@ that entry opened, a calling-list client goes back to its list, and its AI readi
 - **Transcript retention.** Transcripts are kept with the call. Decide a period together with recordings.
 - **Runo data.** The existing Runo sheet import (0407/0446) is unchanged. Runo calls and JewelOS calls appear side
   by side on the Timeline.
+
+## App 4: the call form over any screen (migration 0600, owner 2026-12-22)
+
+When a call with a client ends and JewelOS is not on the screen, the Android app (from version 4, with "Display over
+other apps", the setup step **Call form over any screen**) opens a small card over whatever is showing, like Runo's:
+**JewelOS · After the call** with **Close**, and below it the web page `/calls/sheet`. The page is the same signed-in
+web app; it hands the phone's calls to the server and opens the call's form exactly as in the app. When the form is
+saved or skipped, or there is nothing to fill in, the card closes itself. The card answers only the pending, status,
+ack, upload and mark commands, with its own nonce, and loads only the JewelOS origin. With JewelOS on the screen, the
+app opens its own sheet as before.

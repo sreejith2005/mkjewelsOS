@@ -107,15 +107,21 @@ export type CallsCommand =
   // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
   // App 3 (migration 0594): "app" opens the app's own Android settings, for a permission refused for good.
   // "recorder": the Phone app's call settings, to switch auto call recording on (owner 2026-12-21).
-  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" }>
+  // App 4 (migration 0600): "battery" opens Android's list of apps allowed to run without battery limits.
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
-  | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>;
+  | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>
+  // App 4 (migration 0600): phone alerts without Firebase. The page registers the phone with JewelOS and hands the app
+  // the device id and secret it got; the app never gets the person's session.
+  | Readonly<{ kind: "alerts.status" | "alerts.unregister"; requestId: string }>
+  | Readonly<{ kind: "alerts.register"; requestId: string; url: string; anonKey: string; deviceId: string; secret: string }>;
 
 /**
  * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
- * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594).
+ * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
+ * after-call form floating over any screen and phone alerts without Firebase (0600).
  */
-export const CALLS_BRIDGE_VERSION = 3;
+export const CALLS_BRIDGE_VERSION = 4;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -176,6 +182,9 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "calls.access":
     case "calls.mark":
     case "calls.whatsapp":
+    case "alerts.status":
+    case "alerts.register":
+    case "alerts.unregister":
       return parseCallsCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
@@ -400,8 +409,19 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
       return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
     }
     case "calls.access":
-      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder"
+      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder" || message.what === "battery"
         ? { kind: "calls.access", requestId, what: message.what } : null;
+    case "alerts.status":
+    case "alerts.unregister":
+      return { kind: message.kind, requestId };
+    case "alerts.register": {
+      const { url, anonKey, deviceId, secret } = message;
+      if (typeof url !== "string" || !/^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/?$/.test(url)) return null;
+      if (typeof anonKey !== "string" || !/^[A-Za-z0-9._-]{20,1000}$/.test(anonKey)) return null;
+      if (typeof deviceId !== "string" || !RECORDER_UUID.test(deviceId)) return null;
+      if (typeof secret !== "string" || !/^[0-9a-f]{64}$/.test(secret)) return null;
+      return { kind: "alerts.register", requestId, url, anonKey, deviceId: deviceId.toLowerCase(), secret };
+    }
     case "calls.mark":
       return typeof message.number === "string" && /^\+?[0-9 ()-]{6,25}$/.test(message.number) ? { kind: "calls.mark", requestId, number: message.number } : null;
     case "calls.whatsapp": {
