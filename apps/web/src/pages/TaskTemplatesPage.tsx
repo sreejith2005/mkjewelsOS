@@ -1,6 +1,6 @@
-import { PageTitle } from "@/components/shell/sectionChrome";
+import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ListChecks, Plus, RefreshCw } from "@/components/icons";
+import { CalendarDays, ListChecks, Plus, RefreshCw, SquaresFour, UsersThree, CheckCheck, FileText, type IconType } from "@/components/icons";
 import { toast } from "sonner";
 import {
   canManageTaskTemplates, canSelectTaskControlBranch, canViewTaskControl,
@@ -21,6 +21,7 @@ import {
   type TaskTemplateDirectoryRow,
 } from "@/features/taskTemplates/api";
 import { fetchReportingOptions, fetchTaskControlSnapshot, type ReportingOptions, type TaskControlSnapshot } from "@/features/taskControl/api";
+import { chipDay } from "@/features/taskControl/chipDay";
 import { TaskControlFilterBar } from "@/features/taskControl/FilterBar";
 import { TasksTab } from "@/features/taskControl/TasksTab";
 import { TaskManagement } from "@/features/taskControl/TaskManagement";
@@ -49,6 +50,7 @@ import { errorMessage } from "@/lib/format";
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
+const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, tasks: ListChecks, review: CheckCheck, templates: FileText };
 const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
   overview: "Overview",
   people: "People",
@@ -337,6 +339,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     });
   };
 
+  const inFrame = useSectionTabs(authorized ? tabs.map((item) => ({ key: item, label: TAB_LABELS[item], Icon: TAB_ICONS[item], selected: tab === item, onSelect: () => changeTab(item) })) : []);
   if (!authorized) return <Notice tone="danger">Task Control is available only to authorized leaders.</Notice>;
 
   // Review loads and reports its own data.
@@ -344,21 +347,18 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const error = tab === "templates" ? templatesError : tab === "review" ? null : snapshotError ?? (showDuties ? templatesError : null);
 
   return (
-    <section data-focus-plain="" className="-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-bg pb-24 text-task-text sm:-m-6 md:min-h-[calc(100vh-4rem)] md:pb-10">
+    <section data-focus-plain="" className="space-y-4 pb-20 text-task-text md:pb-6">
       {/* Header, tabs, filters and content share one left and right edge across the full width. */}
-      <header data-focus-pagehead="" className="border-b border-task-border bg-task-bg px-4 pt-3 sm:px-6">
+      <header data-focus-pagehead="" >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold">
-              <ListChecks className="size-5" />
-            </span>
             <div className="min-w-0">
               <PageTitle>Task Control</PageTitle>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {canManageTemplates ? (
-              <Button disabled={busyId === "new"} className="bg-gold text-on-gold hover:bg-gold/90" onClick={() => void openNew()}>
+              <Button disabled={busyId === "new"} onClick={() => void openNew()}>
                 <Plus className="size-4" />
                 Add Task
               </Button>
@@ -370,7 +370,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             {tab === "tasks" && canResetCompanyTasks ? <TaskControlAdminMenu onDeleteImported={() => setImportedCleanupOpen(true)} onDeleteAll={() => setCompanyResetOpen(true)} onResetStatistics={() => setStatisticsResetOpen(true)} /> : null}
           </div>
         </div>
-        <nav aria-label="Task Control sections" data-focus-tabs="" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
+        {inFrame ? null : <nav aria-label="Task Control sections" data-focus-tabs="" className="scroll-x no-scrollbar -mx-4 mt-2 flex gap-1 px-4 sm:-mx-6 sm:px-6">
           {tabs.map((item) => (
             <button
               aria-current={tab === item ? "page" : undefined}
@@ -387,12 +387,12 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               {TAB_LABELS[item]}
             </button>
           ))}
-        </nav>
+        </nav>}
       </header>
 
-      <div className="space-y-4 p-4 sm:px-6 sm:py-5">
+      <div className="space-y-4">
         <CollapsibleFilters id="task-control" summary={[
-          activePreset === "all_time" ? RANGE_LABELS.all_time : `${RANGE_LABELS[activePreset]} · ${filters.from} → ${filters.to}`,
+          activePreset === "all_time" ? RANGE_LABELS.all_time : `${RANGE_LABELS[activePreset]} · ${chipDay(filters.from)} to ${chipDay(filters.to)}`,
           filters.branch_id ? options.branches.find((item) => item.id === filters.branch_id)?.name ?? "One branch" : "All branches",
           filters.department_id ? options.departments.find((item) => item.id === filters.department_id)?.name ?? "One department" : null,
           filters.user_profile_id ? users.find((item) => item.id === filters.user_profile_id)?.employee_name ?? "One person" : null,

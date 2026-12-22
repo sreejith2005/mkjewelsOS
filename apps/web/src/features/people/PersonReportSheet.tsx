@@ -95,7 +95,7 @@ export function PersonReportSheet({ actions, initialRange = "overall", onClose, 
           ))}
         </div>
 
-        {current?.error ? <p className="rounded-xl border border-task-border p-4 text-sm text-task-text-muted" role="alert">{current.error}</p> : !s ? (
+        {current?.error ? <p className="ds-card p-4 text-sm text-task-text-muted" role="alert">{current.error}</p> : !s ? (
           <div aria-label="Loading report" className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="status">{[0, 1, 2, 3, 4, 5, 6, 7].map((item) => <div className="skeleton h-[4.5rem] rounded-2xl" key={item} />)}</div>
         ) : (
           <dl aria-label={`${person.name} report`} className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -56,7 +56,7 @@ function Plan({ campaign }: { campaign: Campaign }) {
     <div className="space-y-7">
       {SIDES.map(([side, title]) => { const list = campaign.activities.filter((activity) => activity.side === side); const items = list.flatMap((activity) => activity.items); return (
         <section aria-label={title} key={side}>
-          <header className="mb-2.5 flex min-h-11 flex-wrap items-center gap-x-3 border-b-2 border-task-border"><h2 className="text-lg font-extrabold tracking-[-0.02em]">{title}</h2>{items.length ? <span className="text-[13px] text-task-text-muted">{items.filter((item) => item.is_done).length} of {items.length} done</span> : null}{campaign.can_plan ? <span className="ml-auto"><Mini label={`Add activity to ${title}`} onClick={() => setAdding(side)}><Plus className="size-4" />Add activity</Mini></span> : null}</header>
+          <header className="mb-2.5 flex min-h-11 flex-wrap items-center gap-x-3"><h2 className="text-lg font-extrabold tracking-[-0.02em]">{title}</h2>{items.length ? <span className="text-[13px] text-task-text-muted">{items.filter((item) => item.is_done).length} of {items.length} done</span> : null}{campaign.can_plan ? <span className="ml-auto"><Mini label={`Add activity to ${title}`} onClick={() => setAdding(side)}><Plus className="size-4" />Add activity</Mini></span> : null}</header>
           {list.length ? <div className="space-y-2.5">{list.map((activity) => <ActivityCard activity={activity} campaign={campaign} defaultOpen={activity.id === campaign.found || activity.items.some((item) => item.id === campaign.found)} key={activity.id} onOpen={(item) => setOpenItem(item.id)} />)}</div> : <p className="py-2 text-sm text-task-text-muted">Nothing here yet.</p>}
         </section>); })}
       {spot ? <ItemDrawer activity={spot.activity} campaign={campaign} item={spot.item} key={spot.item.id} onClose={() => setOpenItem(null)} /> : null}
@@ -157,7 +157,7 @@ function Tasks({ campaign }: { campaign: Campaign }) {
       {done ? <Mini onClick={() => setShowDone(!showDone)}>{showDone ? "Hide finished tasks" : `Show ${done} finished`}</Mini> : null}
       {campaign.activities.map((activity) => { const steps = activity.steps.filter((step) => showDone || !step.done); return (
         <section key={activity.id}>
-          <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border"><h2 className="min-w-0 flex-1 truncate font-extrabold tracking-[-0.02em]">{activity.name}</h2>{activity.can_edit ? <Mini label={`Add task to ${activity.name}`} onClick={() => setForm({ activity, step: null })}><Plus className="size-4" />Add task</Mini> : null}</header>
+          <header className="flex min-h-11 items-center gap-2"><h2 className="min-w-0 flex-1 truncate font-extrabold tracking-[-0.02em]">{activity.name}</h2>{activity.can_edit ? <Mini label={`Add task to ${activity.name}`} onClick={() => setForm({ activity, step: null })}><Plus className="size-4" />Add task</Mini> : null}</header>
           {steps.length ? <ul>{steps.map((step) => <li className="border-b border-task-border" key={step.id}><StepRow onOpen={activity.can_edit ? () => setForm({ activity, step }) : undefined} step={step} /></li>)}</ul> : <p className="py-2 text-sm text-task-text-muted">{activity.steps.length ? "All done." : "No tasks."}</p>}
         </section>); })}
       {campaign.activities.length ? null : <EmptyState title="Add an activity first" />}

@@ -42,7 +42,7 @@ export function Figure({ definition, value, sample, change, disclaimer, drill, e
   const id = useId();
   const request: DrillRequest | null = drill === false ? null
     : resolveDrill({ title: drill?.title ?? definition.label, metric: drill?.metric ?? definition.metric, ...(drill?.filters ? { filters: drill.filters } : {}), ...(drill?.note ? { note: drill.note } : {}) }, api.base);
-  return <div className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg p-3 sm:p-4", emphasis && "border-gold/40")}>
+  return <div className={cn("min-w-0 ds-card p-3 sm:p-4", emphasis && "border-gold/40")}>
     <div className="flex items-start justify-between gap-1">
       <p className="min-w-0 truncate text-xs font-medium text-task-text-muted" id={`${id}-label`}>{definition.label}</p>
       <button aria-controls={`${id}-def`} aria-expanded={open} aria-label={`How ${definition.label} is counted`} className="-m-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"

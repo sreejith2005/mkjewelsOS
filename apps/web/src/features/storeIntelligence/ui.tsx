@@ -72,7 +72,7 @@ export function SkeletonRows({ rows = 4, label = "Loading" }: { rows?: number; l
 
 /** A number people can read in one glance. Missing values say so instead of showing 0. */
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
-  return <div className="min-w-0 rounded-xl border border-task-border bg-task-bg p-3 sm:p-4">
+  return <div className="min-w-0 ds-card p-3 sm:p-4">
     <p className="truncate text-xs font-medium text-task-text-muted">{label}</p>
     <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-task-text">{value ?? "—"}</p>
     {hint ? <p className="mt-0.5 text-xs text-task-text-muted">{hint}</p> : null}

@@ -35,7 +35,7 @@ export function PersonTasksBar({ users, personId, onPerson, rows, frequency, onF
     selected ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text-muted hover:border-gold/50 hover:text-task-text",
   );
   return (
-    <div className="rounded-2xl border border-task-border bg-task-bg p-3 sm:p-4" data-testid="person-tasks-bar">
+    <div className="ds-card p-3 sm:p-4" data-testid="person-tasks-bar">
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <label className="min-w-0 md:w-80">
           <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-task-text-muted"><UserRound aria-hidden className="size-3.5" />Show the tasks of</span>

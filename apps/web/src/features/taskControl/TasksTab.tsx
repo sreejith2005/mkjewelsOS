@@ -103,9 +103,9 @@ function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow
   const fms = isFmsWorkKind(kind);
   const late = row.overdue && row.task_status !== "completed";
   return (
-    <article className={cn("rounded-lg border border-l-4 border-task-border p-3", KIND_STYLE[kind].edge)}>
-      {selection && canDeleteTaskControlRow(row) ? <label className="mb-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={selection.ids.includes(row.task_id)} onChange={(event) => selection.onChange(event.target.checked ? [...selection.ids, row.task_id] : selection.ids.filter((id) => id !== row.task_id))} />Select {row.task_title}</label> : null}
+    <article className={cn("rounded-xl border border-l-4 border-task-border bg-task-bg p-3.5", KIND_STYLE[kind].edge)}>
       <div className="flex flex-wrap items-center gap-2">
+        {selection && canDeleteTaskControlRow(row) ? <label className="-my-2 -ml-2 inline-grid size-11 shrink-0 cursor-pointer place-items-center"><input className="size-5 accent-gold" type="checkbox" checked={selection.ids.includes(row.task_id)} onChange={(event) => selection.onChange(event.target.checked ? [...selection.ids, row.task_id] : selection.ids.filter((id) => id !== row.task_id))} /><span className="sr-only">Select {row.task_title}</span></label> : null}
         <KindBadge kind={kind} />
         {fms ? null : <WorkTypeChip row={row} />}
         <span className={cn("ml-auto inline-flex items-center gap-1.5 text-xs", late ? "font-semibold text-task-overdue" : "text-task-text-muted")}>
@@ -200,12 +200,12 @@ export function TasksTab({
 
   return (
     <div className="space-y-4">
-      {selection && onBulkDelete && !dutiesShown ? <div aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-xl border border-task-border bg-task-muted/40 px-3 py-2" role="group">
+      {selection && onBulkDelete && !dutiesShown ? <div aria-label="Bulk actions" className="flex flex-wrap items-center gap-2" role="group">
         <span className="mr-1 text-sm font-semibold tabular-nums">{selection.ids.length} selected</span>
         <Button variant="secondary" onClick={() => selection.onChange([...new Set([...selection.ids, ...evidence.tasks.filter(canDeleteTaskControlRow).map((row) => row.task_id)])])}>Select this page</Button>
         {selection.ids.length ? <Button variant="ghost" onClick={() => selection.onChange([])}>Clear selection</Button> : null}
-        {onReassign ? <Button variant="secondary" disabled={!selection.ids.length} onClick={() => onReassign(selection.ids)}>Reassign selected</Button> : null}
-        <Button variant="danger" disabled={!selection.ids.length} onClick={() => onBulkDelete(selection.ids)}>Delete selected</Button>
+        {onReassign ? <Button className={selection.ids.length ? "" : "hidden sm:inline-flex"} variant="secondary" disabled={!selection.ids.length} onClick={() => onReassign(selection.ids)}>Reassign selected</Button> : null}
+        <Button className={selection.ids.length ? "" : "hidden sm:inline-flex"} variant="danger" disabled={!selection.ids.length} onClick={() => onBulkDelete(selection.ids)}>Delete selected</Button>
         <MatchingActionsMenu onDeleteAll={() => onBulkDelete(null)} onReassignAll={onReassign ? () => onReassign(null) : undefined} />
       </div> : null}
       <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Task view">
@@ -214,7 +214,7 @@ export function TasksTab({
             aria-pressed={!dutiesShown && view === value}
             className={
               !dutiesShown && view === value
-                ? "min-h-9 shrink-0 rounded-full bg-gold px-4 text-xs font-semibold text-on-gold"
+                ? "min-h-9 shrink-0 rounded-full bg-hero px-4 text-xs font-semibold text-hero-text dark:bg-gold dark:text-on-gold"
                 : "min-h-9 shrink-0 rounded-full bg-task-muted px-4 text-xs font-medium text-task-text hover:bg-gold/10"
             }
             key={value}
@@ -229,7 +229,7 @@ export function TasksTab({
             aria-pressed={dutiesShown}
             className={
               dutiesShown
-                ? "min-h-9 shrink-0 rounded-full bg-gold px-4 text-xs font-semibold text-on-gold"
+                ? "min-h-9 shrink-0 rounded-full bg-hero px-4 text-xs font-semibold text-hero-text dark:bg-gold dark:text-on-gold"
                 : "min-h-9 shrink-0 rounded-full bg-task-muted px-4 text-xs font-medium text-task-text hover:bg-gold/10"
             }
             onClick={anytime.onSelect}

@@ -1097,7 +1097,7 @@ export function UserManagementPage() {
     <section>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold">
+          <span className="rounded-xl bg-tint-gold p-2.5 text-tint-gold-ink">
             <UserCog className="h-5 w-5" />
           </span>
           <div>

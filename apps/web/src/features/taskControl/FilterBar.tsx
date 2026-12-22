@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { RotateCcw, Search } from "@/components/icons";
 import { Button } from "@/components/ui";
 import type { TaskUser } from "@/features/tasks/api";
+import { chipDay } from "./chipDay";
 import type { ReportingOptions } from "./api";
 import { applyBranch, applyPreset, RANGE_LABELS, RANGE_PRESETS, type RangePreset, type TaskControlFilters } from "./filters";
 
@@ -103,7 +104,7 @@ export function TaskControlFilterBar({
       </div>
 
       <p className="text-xs text-task-text-muted">
-        {filters.preset === "all_time" ? RANGE_LABELS.all_time : `${filters.from} → ${filters.to}`}
+        {filters.preset === "all_time" ? RANGE_LABELS.all_time : `${chipDay(filters.from)} to ${chipDay(filters.to)}`}
         {filters.branch_id ? " · selected branch" : " · all authorized branches"}
         {filters.department_id ? " · selected department" : ""}
         {filters.user_profile_id ? " · one user" : ""}. Custom ranges cover up to 366 days. Manager scope stays fixed to your own branch.

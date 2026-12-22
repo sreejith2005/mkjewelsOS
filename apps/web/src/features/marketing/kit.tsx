@@ -74,9 +74,9 @@ export function Mini({ children, onClick, danger, disabled, label }: { children:
   return <button aria-label={label} className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold hover:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-50", danger ? "text-danger" : "text-gold-secondary")} disabled={disabled} onClick={onClick} type="button">{children}</button>;
 }
 export function Tile({ label, value, onClick, danger }: { label: string; value: ReactNode; onClick?: () => void; danger?: boolean }) {
-  const body = <><span className="block text-[13px] text-task-text-muted">{label}</span><span className={cn("mt-0.5 block text-2xl font-semibold tabular-nums", danger ? "text-danger" : "text-task-text")}>{value}</span></>;
-  const box = "block min-w-0 rounded-xl border border-task-border bg-task-bg px-3.5 py-3 text-left";
-  return onClick ? <button className={cn(box, "hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold")} onClick={onClick} type="button">{body}</button> : <div className={box}>{body}</div>;
+  const body = <><span className="block text-[13px] text-task-text-muted">{label}</span><span className={cn("mt-0.5 block text-[26px] font-bold leading-tight tabular-nums", danger ? "text-danger" : "text-task-text")}>{value}</span></>;
+  const box = "ds-card block w-full min-w-0 px-4 py-3.5 text-left";
+  return onClick ? <button className={cn(box, "hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold")} onClick={onClick} type="button">{body}</button> : <div className={box}>{body}</div>;
 }
 
 /** A table on a computer, cards on a phone. Columns without a value in any row are left out. */
@@ -93,7 +93,7 @@ export function Rows<T extends Readonly<{ id?: string }>>({ rows, columns, onOpe
         </table>
       </div>
       <ul className="space-y-2 md:hidden">{rows.map((row, index) => (
-        <li className="rounded-xl border border-task-border bg-task-bg p-3 text-sm" key={row.id ?? index}>
+        <li className="ds-card p-3 text-sm" key={row.id ?? index}>
           {first(row)}
           <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5">{rest.map((column) => <div className="min-w-0" key={column.title}><dt className="text-xs text-task-text-muted">{column.title}</dt><dd className="break-words">{column.show(row)}</dd></div>)}</dl>
           {action ? <div className="mt-1 flex flex-wrap">{action(row)}</div> : null}

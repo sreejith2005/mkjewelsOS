@@ -37,7 +37,7 @@ export function OverviewTab({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" data-focus-stats="">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" data-focus-stats="">
         <StatTile hint="Each task counted once" label="Tasks in range" value={stats.tasks_total.toLocaleString("en-IN")} />
         <StatTile hint="Marked complete" label="Completed" tone="good" value={stats.completed.toLocaleString("en-IN")} />
         <StatTile hint="Completed ÷ tasks in range, minus 100" label={TASK_PENDING_SCORE_LABEL} tone={taskPending === null ? "neutral" : "bad"} value={formatTaskPerformanceScore(taskPending)} />

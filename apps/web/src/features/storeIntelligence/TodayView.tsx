@@ -124,7 +124,7 @@ function QueueTile({ label, count, href, navigate, attention = false }: { label:
     <span className="text-xs font-medium text-task-text-muted">{label}</span>
     <span className={cn("mt-1 block text-2xl font-semibold tabular-nums text-task-text", attention && count > 0 && "text-danger")}>{count}</span>
   </>;
-  const className = cn("block min-h-[4.75rem] rounded-xl border border-task-border bg-task-bg p-3 shadow-card", attention && count > 0 && "border-warning/50");
+  const className = cn("block min-h-[4.75rem] ds-card p-3 shadow-card", attention && count > 0 && "border-warning/50");
   if (!href || !navigate || !count) return <div className={className}>{body}</div>;
   return <a className={cn(className, "transition-colors hover:border-gold/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold")} href={href}
     onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; event.preventDefault(); navigate(href); }}>{body}<span className="sr-only">, open list</span></a>;

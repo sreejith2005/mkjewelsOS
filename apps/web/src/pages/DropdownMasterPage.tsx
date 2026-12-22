@@ -2,7 +2,7 @@ import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { ArrowLeft, Eye, EyeOff, FileText, ListFilter, Pencil, Plus, Search } from "@/components/icons";
+import { ArrowLeft, Eye, EyeOff, FileText, Pencil, Plus, Search } from "@/components/icons";
 import { supabase } from "@jewelos/api-client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -246,25 +246,25 @@ export function DropdownMasterPage() {
   return (
     <section className="w-full">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-gold-sheen p-2 text-on-gold shadow-gold"><ListFilter className="h-5 w-5" /></span><div className="min-w-0"><PageTitle>Dropdown Master</PageTitle>{statLine}</div></div>
+        <div className="flex min-w-0 items-center gap-3"><div className="min-w-0"><PageTitle>Dropdown Master</PageTitle>{statLine}</div></div>
         {wide || category === null ? <Button className="w-full sm:w-auto" onClick={() => { setNewList(true); setEditing(null); }}><Plus className="h-4 w-4" />New list</Button> : null}
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice><Button className="mt-3" onClick={() => void load()} variant="secondary">Retry</Button></div> : null}
 
       {/* Both columns grow with their content and share the page scroll. */}
-      {wide ? <div className="-mx-4 grid grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] border-y border-task-border sm:-mx-6">
-        <div className="flex min-h-0 flex-col border-r border-task-border">
+      {wide ? <div className="grid grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] items-start gap-4">
+        <div className="ds-card flex min-h-0 flex-col overflow-hidden">
           <div className="border-b border-task-border p-3">{listTools}</div>
           <div className="min-w-0">{listRows}</div>
         </div>
-        <div className="flex min-h-0 min-w-0 scroll-mt-32 flex-col" ref={detailsRef}>{category === null ? <p className="m-auto p-10 text-center text-soft-grey">Select a list to see and edit its options.</p> : <>
+        <div className="ds-card flex min-h-[16rem] min-w-0 scroll-mt-32 flex-col overflow-hidden" ref={detailsRef}>{category === null ? <p className="m-auto p-10 text-center text-soft-grey">Select a list to see and edit its options.</p> : <>
           {detailHead}
           <div className="min-w-0">{optionRows}</div>
         </>}</div>
-      </div> : category === null ? <div className="-mx-4 border-y border-task-border bg-task-bg sm:-mx-6">
+      </div> : category === null ? <div className="ds-card overflow-hidden">
         <div className="border-b border-task-border p-3">{listTools}</div>
         {listRows}
-      </div> : <div className="-mx-4 scroll-mt-32 border-y border-task-border bg-task-bg sm:-mx-6" ref={detailsRef}>
+      </div> : <div className="ds-card scroll-mt-32 overflow-hidden" ref={detailsRef}>
         <div className="px-2 pt-2"><Button className="min-h-10 px-2" onClick={() => setCategory(null)} variant="ghost"><ArrowLeft className="h-4 w-4" />All lists</Button></div>
         {detailHead}
         {optionRows}

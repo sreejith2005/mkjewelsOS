@@ -102,7 +102,7 @@ export function SupervisionDashboard() {
           <Lifecycle data={data} onOpen={open} />
           {slots.data ? <FollowUpSlotsPanel report={slots.data} /> : null}
           {data.callEvidence === "unavailable" ? (
-            <div className="flex items-start gap-2 rounded-xl border border-task-border bg-task-bg p-3 text-xs text-task-text-muted">
+            <div className="flex items-start gap-2 ds-card p-3 text-xs text-task-text-muted">
               <PhoneOff className="mt-0.5 size-4 shrink-0" />
               <p><strong className="text-task-text">Called but stage not completed: Attempt Status Unknown.</strong> No call log is linked to FMS steps yet, so pending work cannot be split into "called, not completed" and "actual pending". All pending work is shown as pending.</p>
             </div>

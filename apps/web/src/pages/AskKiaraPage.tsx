@@ -1,3 +1,5 @@
+import { useClassicFrame } from "@/components/shell/sectionChrome";
+import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "@/components/icons";
 import { hasPermission, kiaraComposerDisabledReason, kiaraLocation, type KiaraQuota, type KiaraTab } from "@jewelos/core";
@@ -76,6 +78,7 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
   const [notice, setNotice] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [escalationBusy, setEscalationBusy] = useState(false);
+  const classic = useClassicFrame();
   const workspace = useFillViewport<HTMLDivElement>({ enabled: !widget, minHeight: 420 });
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeId;
@@ -277,7 +280,7 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
 
   // An immersive workspace: it fills the content area edge to edge and the room
   // left in the window, with chats on the left and the conversation beside them.
-  return <div className={widget ? "relative flex h-full min-h-0 overflow-hidden bg-task-bg" : "relative -m-4 flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg sm:-m-6 md:border-t-0"} ref={widget ? undefined : workspace.ref} style={widget ? undefined : workspace.style}>
+  return <div className={widget ? "relative flex h-full min-h-0 overflow-hidden bg-task-bg" : cn("relative flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg md:border-t-0", classic ? "-mx-4 -mb-6 -mt-1 md:-my-5 lg:-mx-6" : "-m-4 sm:-m-6")} ref={widget ? undefined : workspace.ref} style={widget ? undefined : workspace.style}>
     {widget ? null : <aside aria-label="Your Kiara chats" className="hidden w-72 shrink-0 flex-col gap-3 border-r border-task-border bg-task-muted/50 p-3 md:flex lg:w-80">{sidebar}</aside>}
     {showList ? <div className={widget ? "absolute inset-0 z-30 flex" : "absolute inset-0 z-30 flex md:hidden"}>
       <aside aria-label="Your Kiara chats" className="flex w-[86%] max-w-sm flex-col gap-3 border-r border-task-border bg-task-bg p-3 shadow-lift">

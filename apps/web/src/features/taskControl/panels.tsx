@@ -5,7 +5,7 @@ import { delayedScore, pendingScore, type ProgressCounts } from "./filters";
 export function StatTile({ label, value, hint, tone = "neutral" }: { label: string; value: string; hint: string; tone?: "neutral" | "good" | "warn" | "bad" }) {
   const valueTone = tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-task-overdue" : "text-task-text";
   return (
-    <div className="rounded-xl border border-task-border bg-task-bg p-4">
+    <div className="ds-card p-4">
       <p className="text-xs text-task-text-muted">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tabular-nums ${valueTone}`}>{value}</p>
       <p className="mt-1 text-[0.6875rem] text-task-text-muted">{hint}</p>

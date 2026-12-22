@@ -63,7 +63,7 @@ export function ReminderSettings() {
       {message ? <Notice tone="task">{message}</Notice> : null}
       {policy.delivery_paused ? <Notice tone="danger">Reminders are paused. No new reminders are created and none are sent. Tasks are not affected.</Notice> : null}
 
-      <article className="rounded-xl border border-task-border bg-task-bg p-4">
+      <article className="ds-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-extrabold tracking-[-0.02em] text-task-text"><Activity className="size-4 text-task-accent"/> Reminder service</h2>
           <Button onClick={() => void refresh()} variant="secondary"><RefreshCw className="size-4"/> Refresh</Button>
@@ -85,7 +85,7 @@ export function ReminderSettings() {
         ) : null}
       </article>
 
-      <article className="rounded-xl border border-task-border bg-task-bg p-4">
+      <article className="ds-card p-4">
         <h2 className="flex items-center gap-2 font-extrabold tracking-[-0.02em] text-task-text"><AlarmClock className="size-4 text-task-accent"/> Task reminders</h2>
         <p className="mt-1 text-sm text-task-text-muted">
           {policy.task_reminders_enabled ? `On since ${displayDate(policy.reminders_active_from)}. Deadlines before that time are not reminded one by one.` : "Off. Check the dry run first: switching on never replays old deadlines."}

@@ -173,7 +173,7 @@ export function ApplicationShell({
   // Focus names the page in the top bar; Home is the day's work.
   const focusTitle = currentPage === "home" ? "Today" : current?.label ?? "JewelOS";
   // Classic: a section's own pages (its menu group, or the tabs the page hands over) fill the bars.
-  const classicTitle = current?.label ?? "JewelOS";
+  const classicTitle = current?.label ?? (currentPage === "ask_kiara" ? "Ask Kiara" : "JewelOS");
   const { setTabs, tabs: pageTabs } = useSectionChromeState();
   const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({ key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.path), ...PHONE_TAB[child.key] })) ?? [];
   const currentTab = sectionTabs.find((tab) => tab.selected)?.label;

@@ -79,7 +79,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
         </nav>
 
         <section className="min-w-0 space-y-4">
-          <div className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 sm:p-5">
+          <div className="ds-card p-4 sm:p-5">
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-task-text-muted">{current.group}</p>
@@ -95,7 +95,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
           </div>
 
           {permissions.length ? (
-            <div className="rounded-[1.375rem] border border-task-border bg-task-bg p-4 sm:p-5">
+            <div className="ds-card p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <h3 className="flex-1 text-base font-extrabold tracking-[-0.02em] text-task-text">Features and who can use them</h3>
                 <Button onClick={onOpenPermissions} variant="secondary"><ShieldCheck className="size-4" />Change in Permission management</Button>
