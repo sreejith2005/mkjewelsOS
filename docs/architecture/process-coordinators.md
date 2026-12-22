@@ -98,6 +98,29 @@ supervision managers. Automatic reminders (when switched on) go once per work it
 however many PCs supervise it, with an idempotency key. Coverage gaps reach managers as one
 digest a day (after 09:30 India time), not per item.
 
+## Home and follow-up slots (0598, owner brief 2026-12-22)
+
+`get_pc_home_work_v1(p_view, p_limit)` (Home section access) gives a coordinator's "Your work":
+their own open tasks and FMS steps and the work they supervise (active `work_supervisions`), plus
+what was completed today. Tabs: **Today** (due by the end of today and still open, or completed
+today), **Overdue** (open past the due time; `days_late` gives T-1, T-2), **Pending** (open, not
+yet due, or no date) and **Overall**. Rows are grouped Daily Checklist (`task_type` checklist),
+Delegation (delegation tasks) and FMS (FMS tasks and steps), up to `p_limit` per group; a
+completed row has `result` on_time / late / untimed by the same rule as the reports. Everyone
+else gets `isCoordinator: false`; Home keeps the ordinary cards for them.
+
+Follow-up slots, in the company timezone: morning 09:00-13:00, afternoon 13:00-17:00, evening
+17:00-21:00. On the due day the morning and each later slot that opens before the due time are
+needed; every overdue day, all three; before the due day, none. A slot is not needed when it
+closed before the PC started supervising the work or after the work was completed, and counts
+once it opens. It is done when the PC recorded a counting follow-up on that work that day
+(before 13:00 morning, 13:00-17:00 afternoon, from 17:00 evening). Counting actions:
+`follow_up` (new in 0598: "Followed up", no notification), reminder, progress request, remark,
+flag, escalate. The rule is `pc_follow_up_slots_due` / `pc_follow_up_slot_of` /
+`pc_follow_up_slot_plan` in SQL and `@jewelos/core/pcHome` in clients, kept in step by shared
+test cases. `get_pc_follow_up_slots_v1(p_context)` counts slots due, done, missed and still open
+per coordinator for the Supervision filter (same rows and attribution as the dashboard).
+
 ## Backfill
 
 0497 queues every open task and actionable FMS step (`reason='backfill_0497'`). Until

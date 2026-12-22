@@ -1,9 +1,11 @@
 import { getSupabase } from "@jewelos/api-client/client";
 import {
+  parseFollowUpSlotReport,
   parseSupervisionOptions,
   parseSupervisionPayload,
   parseSupervisionRecordPage,
   supervisionContext,
+  type FollowUpSlotReport,
   type SupervisionFilter,
   type SupervisionOptions,
   type SupervisionPayload,
@@ -43,4 +45,12 @@ export async function fetchSupervisionOptions(signal?: AbortSignal): Promise<Sup
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return parseSupervisionOptions(data);
+}
+
+/** Follow-up slots per Process Coordinator for the same filter (migration 0598). */
+export async function fetchFollowUpSlots(filter: SupervisionFilter, signal?: AbortSignal): Promise<FollowUpSlotReport> {
+  const request = getSupabase().rpc("get_pc_follow_up_slots_v1", { p_context: supervisionContext(filter) });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseFollowUpSlotReport(data);
 }

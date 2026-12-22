@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   fetchSupervision: vi.fn(),
   fetchSupervisionOptions: vi.fn(),
   fetchSupervisionRecords: vi.fn(),
+  fetchFollowUpSlots: vi.fn(),
 }));
 vi.mock("@jewelos/data/analytics/index", () => api);
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ profile: { tenant_id: null }, access: { permissions: new Set() } }) }));
@@ -31,6 +32,8 @@ const payload = (canAll: boolean) => ({
   callEvidence: "unavailable",
 });
 const options = (canAll: boolean, isCoordinator = true) => ({ canAll, isCoordinator, me: { id: "c1", name: "Priya" }, coordinators: [{ id: "c1", name: "Priya" }], branches: [], departments: [], employees: [], flows: [] });
+
+const slotReport = { summary: { due: 10, done: 6, missed: 3, open: 1 }, coordinators: [{ coordinator_id: "c1", coordinator_name: "Priya", due: 10, done: 6, missed: 3, open: 1 }] };
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.history.replaceState({}, "", "/dashboard"); });
 
@@ -85,5 +88,17 @@ describe("supervision dashboard", () => {
     // 4 completed of 10 -> 40.00%; 1 late of 4 completed -> -25.00%.
     expect(await screen.findByRole("button", { name: "Completion % 40.00%" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Delayed Rate % [−-]25\.00%/ })).toBeTruthy();
+  });
+
+  it("shows follow-up slots for the period, with done % over closed slots", async () => {
+    api.fetchSupervision.mockResolvedValue(payload(true));
+    api.fetchSupervisionOptions.mockResolvedValue(options(true));
+    api.fetchFollowUpSlots.mockResolvedValue(slotReport);
+    render(<SupervisionDashboard />);
+    // 6 done of 9 closed slots -> 66.7%; the open slot is left out.
+    expect(await screen.findByText("Follow-up slots", { selector: "h2,h3" })).toBeTruthy();
+    expect(screen.getByText("66.7%")).toBeTruthy();
+    expect(screen.getByText("6/9 · 66.7%")).toBeTruthy();
+    expect(api.fetchFollowUpSlots.mock.calls[0]?.[0]).toMatchObject({ from: expect.any(String) });
   });
 });
