@@ -242,6 +242,10 @@ main menu, not a page of CRM's bar.
   without those who came or are in the queue. Shown to everyone with CRM V2 at that store; nobody is assigned.
 - **Marketing analytics and CRM performance (migration 0565, owner 2026-12-16).** `crm_v2_analytics`,
   `crm_v2_analytics_drill` (the list behind a figure) and `crm_v2_analytics_options` (what the filters offer).
+  - *Kept for 15 minutes (migration 0603).* The filter choices take seconds to count over every client, so one count
+    serves each CRM store and franchise view for 15 minutes (`customer.result_cache`, server only). Access is checked
+    before it is read, and the communities are still removed for anyone without sensitive fields. A new city or
+    source can therefore take up to 15 minutes to appear among the choices; the figures themselves are not kept.
   - *Where it comes from.* `customer.visit_facts` / `customer.visit_people` hold what one walk-in's form says, written
     by a trigger when the queue entry is completed (`build_visit_facts`; a failure is in `audit_logs` as
     `crm_visit_facts_failed` and never stops the visit). Categories are read from the answers, not from
