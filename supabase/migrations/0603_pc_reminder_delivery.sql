@@ -14,20 +14,25 @@
 -- Permissions: no new one. Sending a reminder keeps pc_record_activity_v1's rule (the coordinator of that work, or
 -- supervision.manage). Home shows a person only reminders sent to them. Sending status needs notifications.manage;
 -- starting the sender also needs the Super Admin role.
+--
+-- Re-runnable (2026-12-23): the first production run stopped part way, leaving some of the objects below in place
+-- ("constraint notification_deliveries_rule_pair already exists"). Each step now skips what is already there and
+-- ends in the same state as one clean run.
 set search_path = public, extensions;
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Deliveries that come from a direct action have no rule or template.
 -- ---------------------------------------------------------------------------------------------
 alter table notification_deliveries alter column rule_id drop not null, alter column template_id drop not null;
+alter table notification_deliveries drop constraint if exists notification_deliveries_rule_pair;
 alter table notification_deliveries add constraint notification_deliveries_rule_pair check ((rule_id is null)=(template_id is null));
-create unique index notification_deliveries_direct on notification_deliveries(event_id,recipient_profile_id,channel) where rule_id is null;
-create index notification_deliveries_email_waiting on notification_deliveries(next_attempt_at)
+create unique index if not exists notification_deliveries_direct on notification_deliveries(event_id,recipient_profile_id,channel) where rule_id is null;
+create index if not exists notification_deliveries_email_waiting on notification_deliveries(next_attempt_at)
   where channel='email' and state in ('pending','scheduled','retry_wait','processing');
-create index supervision_activities_doer_reminders on supervision_activities(doer_id,created_at desc) where action='reminder';
+create index if not exists supervision_activities_doer_reminders on supervision_activities(doer_id,created_at desc) where action='reminder';
 
 -- The official address; the sign-in address when no official one is saved. Never the personal one.
-create function notification_email_address(p_profile uuid)
+create or replace function notification_email_address(p_profile uuid)
 returns text language sql stable security definer set search_path=public as $$
   select x.address from user_profiles u
   cross join lateral (values (1,lower(btrim(u.official_email))),(2,lower(btrim(u.email)))) as x(rank,address)
@@ -36,7 +41,7 @@ returns text language sql stable security definer set search_path=public as $$
 $$;
 
 -- Is the reminded work still open and still this person's?
-create function pc_reminder_open(p_task_id uuid,p_stage_id uuid,p_doer_id uuid)
+create or replace function pc_reminder_open(p_task_id uuid,p_stage_id uuid,p_doer_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
   select case when p_task_id is not null then exists(
       select 1 from task_instances t join task_assignees x on x.task_instance_id=t.id
@@ -50,7 +55,7 @@ $$;
 
 -- One reminder: inbox row now, email queued. Returns the event; the event is already processed, so the minute job
 -- never adds a second row.
-create function pc_deliver_reminder(p_tenant uuid,p_doer uuid,p_task_id uuid,p_stage_id uuid,p_title text,p_message text,p_link text,p_key text,p_actor uuid,p_email boolean)
+create or replace function pc_deliver_reminder(p_tenant uuid,p_doer uuid,p_task_id uuid,p_stage_id uuid,p_title text,p_message text,p_link text,p_key text,p_actor uuid,p_email boolean)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare v_event uuid; v_record uuid:=coalesce(p_task_id,p_stage_id); v_title text:=left(p_title,200); v_message text:=left(p_message,1500);
 begin
@@ -80,6 +85,8 @@ returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body:=replace(pg_get_functiondef(sig::regprocedure),E'\r','');
+  -- Already changed by an earlier, interrupted run of this file (production, 2026-12-23): nothing to do.
+  if position(old_text in body)=0 and position(new_text in body)>0 then return; end if;
   matches:=(length(body)-length(replace(body,old_text,'')))/length(old_text);
   if matches<>1 then raise exception '0603: unexpected contract in % (% matches)',sig,matches; end if;
   execute replace(body,old_text,new_text);
@@ -105,12 +112,12 @@ $o$        coalesce(v_remark,case when p_action='reminder' then 'Please complete
 $n$        pc_reminder_due_text(p_task_id,p_stage_id)||coalesce(v_remark,case when p_action='reminder' then 'Please complete this work.' else 'Please add a progress update on this work.' end),
         v_link,'pc:'||p_action||':'||v_key||':'||v_doer||':'||floor(extract(epoch from clock_timestamp()))::bigint,a.id,p_action='reminder');$n$);
 
-create function pc_work_due(p_task_id uuid,p_stage_id uuid)
+create or replace function pc_work_due(p_task_id uuid,p_stage_id uuid)
 returns timestamptz language sql stable security definer set search_path=public as $$
   select case when p_task_id is not null then (select coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime) from task_instances t where t.id=p_task_id)
     else (select v.planned_datetime from fms_instance_stages v where v.id=p_stage_id) end
 $$;
-create function pc_reminder_due_text(p_task_id uuid,p_stage_id uuid)
+create or replace function pc_reminder_due_text(p_task_id uuid,p_stage_id uuid)
 returns text language sql stable security definer set search_path=public as $$
   select coalesce((select case when d<now() then 'Overdue: was due ' else 'Due ' end||to_char(d at time zone 'Asia/Kolkata','DD Mon YYYY, HH12:MI AM')||'. '
     from pc_work_due(p_task_id,p_stage_id) d where d is not null),'')
@@ -119,7 +126,7 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 -- 2. Home: reminders sent to me on work that is still open, newest per work item.
 -- ---------------------------------------------------------------------------------------------
-create function get_my_pc_reminders_v1()
+create or replace function get_my_pc_reminders_v1()
 returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare a user_profiles;
 begin
@@ -146,7 +153,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- 3. Web push subscriptions (iPhone Home Screen app, desktop and phone browsers)
 -- ---------------------------------------------------------------------------------------------
-create table web_push_subscriptions (
+create table if not exists web_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references tenants(id) on delete cascade,
   user_profile_id uuid not null references user_profiles(id) on delete cascade,
@@ -158,12 +165,12 @@ create table web_push_subscriptions (
   delivered_until timestamptz not null default now(),
   revoked_at timestamptz
 );
-create unique index web_push_one_active on web_push_subscriptions(endpoint) where revoked_at is null;
-create index web_push_profile on web_push_subscriptions(user_profile_id) where revoked_at is null;
+create unique index if not exists web_push_one_active on web_push_subscriptions(endpoint) where revoked_at is null;
+create index if not exists web_push_profile on web_push_subscriptions(user_profile_id) where revoked_at is null;
 alter table web_push_subscriptions enable row level security;
 revoke all on table web_push_subscriptions from public,anon,authenticated;
 
-create table notification_sender_config (
+create table if not exists notification_sender_config (
   singleton boolean primary key default true check (singleton),
   vapid_public text,
   function_url text,
@@ -173,18 +180,18 @@ create table notification_sender_config (
   last_error text,
   last_error_at timestamptz
 );
-insert into notification_sender_config default values;
+insert into notification_sender_config default values on conflict (singleton) do nothing;
 alter table notification_sender_config enable row level security;
 revoke all on table notification_sender_config from public,anon,authenticated;
 
-create function get_web_push_key_v1()
+create or replace function get_web_push_key_v1()
 returns text language plpgsql stable security definer set search_path=public as $$
 begin
   if not current_profile_is_active() then raise exception 'Sign in to turn on phone alerts' using errcode='42501'; end if;
   return (select vapid_public from notification_sender_config where scheduled_at is not null);
 end $$;
 
-create function register_web_push_v1(p_endpoint text,p_p256dh text,p_auth text)
+create or replace function register_web_push_v1(p_endpoint text,p_p256dh text,p_auth text)
 returns void language plpgsql security definer set search_path=public as $$
 declare a user_profiles; v_id uuid;
 begin
@@ -206,7 +213,7 @@ begin
   values(a.tenant_id,a.id,'push_device_registered','notifications',v_id,jsonb_build_object('platform','web'));
 end $$;
 
-create function unregister_web_push_v1(p_endpoint text)
+create or replace function unregister_web_push_v1(p_endpoint text)
 returns integer language plpgsql security definer set search_path=public as $$
 declare a user_profiles; v_count integer;
 begin
@@ -224,7 +231,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- 4. The sender (Edge Function notification-sender, service role only)
 -- ---------------------------------------------------------------------------------------------
-create function notification_sender_secret(p_name text)
+create or replace function notification_sender_secret(p_name text)
 returns text language plpgsql stable security definer set search_path='' as $$
 declare v text;
 begin
@@ -233,18 +240,18 @@ begin
   return v;
 end $$;
 
-create function notification_sender_authorized(p_secret text)
+create or replace function notification_sender_authorized(p_secret text)
 returns boolean language sql stable security definer set search_path=public,extensions as $$
   select coalesce(length(p_secret)=64 and digest(p_secret,'sha256')=digest(notification_sender_secret('notification_sender_cron_secret'),'sha256'),false)
 $$;
 
-create function notification_sender_vapid()
+create or replace function notification_sender_vapid()
 returns jsonb language sql stable security definer set search_path=public as $$
   select jsonb_build_object('public',vapid_public,'private',notification_sender_secret('notification_sender_vapid_private')) from notification_sender_config
 $$;
 
 -- What the minute job checks, so the Edge Function is only called when something is waiting.
-create function notification_sender_has_work()
+create or replace function notification_sender_has_work()
 returns boolean language sql stable security definer set search_path=public as $$
   select (exists(select 1 from notification_sender_config where email_ready_at is not null)
       and exists(select 1 from notification_deliveries d where d.channel='email' and d.attempt_count<d.max_attempts
@@ -255,7 +262,7 @@ returns boolean language sql stable security definer set search_path=public as $
 $$;
 
 -- Super Admin pressed "Start" (or "Send me a test"): who asked, checked with their own session.
-create function notification_sender_setup_actor_v1()
+create or replace function notification_sender_setup_actor_v1()
 returns jsonb language plpgsql volatile security definer set search_path=public as $$
 declare a user_profiles:=assert_notification_admin();
 begin
@@ -265,7 +272,7 @@ begin
   return jsonb_build_object('name',a.employee_name,'email',notification_email_address(a.id));
 end $$;
 
-create function notification_sender_setup(p_function_url text,p_vapid_public text,p_vapid_private text,p_email_ready boolean)
+create or replace function notification_sender_setup(p_function_url text,p_vapid_public text,p_vapid_private text,p_email_ready boolean)
 returns jsonb language plpgsql volatile security definer set search_path=public,extensions as $$
 declare v_cron name; v_command text;
 begin
@@ -294,13 +301,13 @@ begin
   return jsonb_build_object('scheduled',true,'email_ready',p_email_ready);
 end $$;
 
-create function notification_sender_report(p_error text default null)
+create or replace function notification_sender_report(p_error text default null)
 returns void language sql volatile security definer set search_path=public as $$
   update notification_sender_config set last_run_at=now(),last_error=left(p_error,200),last_error_at=case when p_error is null then last_error_at else now() end
 $$;
 
 -- New notifications per browser, each once. Marked before sending: a lost answer never repeats an alert.
-create function web_push_claim(p_limit integer default 200)
+create or replace function web_push_claim(p_limit integer default 200)
 returns jsonb language plpgsql volatile security definer set search_path=public as $$
 declare s record; v_rows jsonb; v_until timestamptz; v_out jsonb:='[]'::jsonb;
 begin
@@ -320,19 +327,19 @@ begin
   return v_out;
 end $$;
 
-create function web_push_gone(p_id uuid)
+create or replace function web_push_gone(p_id uuid)
 returns void language sql volatile security definer set search_path=public as $$
   update web_push_subscriptions set revoked_at=now() where id=p_id and revoked_at is null
 $$;
 
 -- A mobile number inside free text leaves the app only in its masked form.
-create function notification_mask_text(p_text text)
+create or replace function notification_mask_text(p_text text)
 returns text language sql immutable set search_path=public as $$
   select regexp_replace(p_text,'(^|[^0-9])(?:\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]([0-9]{4})(?![0-9])','\1••••••\2','g')
 $$;
 
 -- Everything the email says, read when it is sent. Null: no longer wanted (work done, moved, paused or too old).
-create function notification_email_payload(p_delivery_id uuid)
+create or replace function notification_email_payload(p_delivery_id uuid)
 returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare d notification_deliveries; e notification_events; s record; t task_instances; v_task uuid; v_stage uuid; v jsonb; v_to text; tz constant text:='Asia/Kolkata';
 begin
@@ -372,7 +379,7 @@ begin
 end $$;
 
 -- Notifications > Reminders: is it running, and do people have what they need?
-create function get_notification_sender_v1()
+create or replace function get_notification_sender_v1()
 returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare a user_profiles:=assert_notification_admin(); c notification_sender_config;
 begin
