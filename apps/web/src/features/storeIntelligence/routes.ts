@@ -1,6 +1,8 @@
 /** Store Intelligence lives under the existing Sales Recording page id and path. */
 export const SI_BASE = "/sales-recording";
 export type SiView = "today" | "record" | "conversations" | "conversation" | "coaching" | "insights" | "devices" | "settings";
+/** The tabs of Store Intelligence; each is a Developer Mode part (sales_recording.<tab>). */
+export const SI_TABS = ["today", "conversations", "coaching", "insights", "devices", "settings"] as const satisfies readonly SiView[];
 export const DETAIL_TABS = ["summary", "transcript", "coaching", "actions"] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 export const INSIGHT_VIEWS = ["overview", "conversations", "devices", "sales", "coaching", "customers", "leadership", "rankings"] as const;

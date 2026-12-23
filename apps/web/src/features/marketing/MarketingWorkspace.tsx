@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { marketingRoute, type Choice, type MarketingStart } from "@jewelos/core/marketing";
+import { MARKETING_MENU_PAGES, marketingRoute, type Choice, type MarketingStart } from "@jewelos/core/marketing";
+import { replaceUrl } from "@/lib/backStack";
+import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 import { readMarketingStart, setUpMarketing } from "@jewelos/data/marketing/api";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
@@ -18,6 +20,16 @@ import { ToDo } from "./ToDo";
 
 /** The Marketing section. Its pages are listed under Marketing in the main menu; every read and save is checked by the database. */
 export function MarketingWorkspace({ path, search, navigate }: { path: string; search: string; navigate: (to: string) => void }) {
+  // A page switched off in Developer Mode opens the first open page instead (0608).
+  const featureOpen = useFeatureOpen();
+  const askedPage = (marketingRoute(path) ?? { page: "overview" as const }).page;
+  const firstOpenPath = MARKETING_MENU_PAGES.find((page) => featureOpen(`marketing.${page.id}`))?.path;
+  const askedClosed = !featureOpen(`marketing.${askedPage}`);
+  useEffect(() => {
+    if (!askedClosed || !firstOpenPath) return;
+    replaceUrl(firstOpenPath);
+    navigate(firstOpenPath);
+  }, [askedClosed, firstOpenPath, navigate]);
   const { profile } = useAuth();
   const [start, setStart] = useState<MarketingStart | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +49,7 @@ export function MarketingWorkspace({ path, search, navigate }: { path: string; s
   if (error && !start) return <ErrorPanel message={/could not find the function/i.test(error) ? "Marketing needs the latest database update (0578). Ask the person who runs JewelOS updates to apply it." : error} onRetry={() => void load()} />;
   if (!market || !start) return <SkeletonRows label="Loading Marketing" rows={6} />;
   const route = marketingRoute(path) ?? { page: "overview", id: null };
+  if (askedClosed) return <PartUnavailable part={`marketing.${askedPage}`} />;
   if (!start.kinds.length) return <EmptyState action={start.can.settings ? <Button onClick={() => { setUpMarketing().then(refresh).catch((cause: unknown) => setError(errorMessage(cause))); }}>Set up Marketing</Button> : null} title="Marketing is not set up yet" />;
   return (
     <MarketProvider value={market}>

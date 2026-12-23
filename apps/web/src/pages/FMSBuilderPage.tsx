@@ -34,6 +34,7 @@ import { FMSTasksPage } from "./FMSTasksPage";
 import { FMS_TERMINAL_OUTCOME_LABELS, fmsFlowCapabilities, fmsTaskBoardPath, hasPermission, parseFmsAssignedWorkPath, type FmsFlowAccessLevel, type FmsFlowCapabilities, type FmsLibraryOutcome } from "@jewelos/core";
 import { loadFmsLibraryOutcomes } from "@jewelos/data/fms/outcomes";
 import { pushPage, useBackLayer } from "@/lib/backStack";
+import { useFeatureOpen } from "@/lib/features";
 
 type FlowState = "live" | "paused" | "draft" | "archived";
 type FlowFamily = { key: string; primary: FmsFlowRow; versions: FmsFlowRow[] };
@@ -92,6 +93,10 @@ export function FMSBuilderPage() {
   const [openHistory, setOpenHistory] = useState<string | null>(null);
   // The assistant is optional: its settings read as "all off" on any error.
   const [aiSettings, setAiSettings] = useState<FmsAiSettings | null>(null);
+  // Developer Mode's parts (0608): the run list for managers and the AI assistant.
+  const featureOpen = useFeatureOpen();
+  const runsOpen = featureOpen("fms_builder.runs");
+  const aiOpen = featureOpen("fms_builder.ai_assistant");
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [manualStart, setManualStart] = useState<FmsFlowRow | null>(null);
@@ -162,12 +167,12 @@ export function FMSBuilderPage() {
   // The task board links here (`/fms?runs=<family>`) to open a workflow's runs and outcomes.
   useEffect(() => {
     const runs = new URLSearchParams(window.location.search).get("runs");
-    if (!runs) return;
+    if (!runs || !runsOpen) return;
     const family = families.find((item) => item.key === runs);
     if (!family) return;
     setTasksFor(family);
     window.history.replaceState(window.history.state, "", window.location.pathname);
-  }, [families]);
+  }, [families, runsOpen]);
   const countsFor = useCallback((family: FlowFamily) => {
     const row = outcomes?.get(family.key);
     return { running: (row?.running ?? 0) + (row?.onHold ?? 0), completed: row?.completed ?? 0, mine: row?.mine ?? 0, won: row?.won ?? 0, lost: row?.lost ?? 0,
@@ -255,7 +260,7 @@ export function FMSBuilderPage() {
     const published = builderData.flows.find((item) => item.family_id === flow.family_id && item.status === "published" && item.id !== flow.id);
     return published ? flowToDefinition(published, builderData) : null;
   };
-  const aiEnabled = !!aiSettings && (aiSettings.debuggerEnabled || aiSettings.builderEnabled);
+  const aiEnabled = aiOpen && !!aiSettings && (aiSettings.debuggerEnabled || aiSettings.builderEnabled);
 
   if (edit !== undefined) return (
     <section>
@@ -286,7 +291,7 @@ export function FMSBuilderPage() {
           </div>
         </div>
         {canManage ? <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          {aiSettings?.canConfigure ? <Button aria-label="AI assistant settings" onClick={() => setAiSettingsOpen(true)} variant="secondary"><Settings2 className="size-4" /><span className="hidden sm:inline">AI assistant</span></Button> : null}
+          {aiOpen && aiSettings?.canConfigure ? <Button aria-label="AI assistant settings" onClick={() => setAiSettingsOpen(true)} variant="secondary"><Settings2 className="size-4" /><span className="hidden sm:inline">AI assistant</span></Button> : null}
           <Button aria-label="Trigger history" onClick={() => setHistoryOpen(true)} variant="secondary"><Zap className="size-4" /><span className="hidden sm:inline">Trigger history</span></Button>
           <Button className="flex-1 sm:flex-none" onClick={() => void openBuilder(null)}><Plus className="size-4" />New workflow</Button>
         </div> : null}
@@ -387,7 +392,7 @@ export function FMSBuilderPage() {
                     {uploadSchema && flow.status === "published" && flow.is_active ? <Button className="min-h-10 px-3" onClick={() => setUploadPanel({ flow, view: "upload" })}>Upload Data</Button> : null}
                     {canStart ? <Button className="min-h-10 px-3" onClick={() => setManualStart(flow)}><Play className="size-4" />Start</Button> : null}
                     <Button className="min-h-10 px-3" onClick={() => canSeeTeam ? openUrl(fmsTaskBoardPath(family.key)) : setTasksFor(family)} variant="secondary"><ListChecks className="size-4" />Tasks{countsAvailable && counts.mine ? ` (${counts.mine})` : ""}</Button>
-                    {canSeeTeam ? <Button className="min-h-10 px-3" onClick={() => setTasksFor(family)} variant="secondary"><BarChart3 className="size-4" />Runs</Button> : null}
+                    {canSeeTeam && runsOpen ? <Button className="min-h-10 px-3" onClick={() => setTasksFor(family)} variant="secondary"><BarChart3 className="size-4" />Runs</Button> : null}
                     {caps.edit && draft ? <Button className="min-h-10 px-3" disabled={busy} onClick={() => void openBuilder(draft)} variant="secondary"><Pencil className="size-4" />Edit draft</Button> : null}
                     {caps.view && !caps.edit ? <Button className="min-h-10 px-3" disabled={busy} onClick={() => void openBuilder(draft ?? flow)} variant="secondary"><Eye className="size-4" />View workflow</Button> : null}
                     {caps.edit && !draft && flow.status !== "draft" ? <Button className="min-h-10 px-3" disabled={busy} onClick={() => void revise(flow)} variant="secondary"><Pencil className="size-4" />New version</Button> : null}

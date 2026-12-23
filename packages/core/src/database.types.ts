@@ -9371,6 +9371,7 @@ export type Database = {
         Row: {
           created_at: string
           developer_mode_enabled: boolean
+          feature_availability: Json
           section_availability: Json
           settings_version: number
           sidebar_order: string[]
@@ -9381,6 +9382,7 @@ export type Database = {
         Insert: {
           created_at?: string
           developer_mode_enabled?: boolean
+          feature_availability?: Json
           section_availability?: Json
           settings_version?: number
           sidebar_order?: string[]
@@ -9391,6 +9393,7 @@ export type Database = {
         Update: {
           created_at?: string
           developer_mode_enabled?: boolean
+          feature_availability?: Json
           section_availability?: Json
           settings_version?: number
           sidebar_order?: string[]
@@ -10895,6 +10898,14 @@ export type Database = {
         Args: { p_before: string }
         Returns: number
       }
+      feature_enabled: { Args: { p_feature: string }; Returns: boolean }
+      feature_registry: {
+        Args: never
+        Returns: {
+          id: string
+          parent: string
+        }[]
+      }
       forget_task_calendar_event: {
         Args: { p_profile: string; p_task: string }
         Returns: undefined
@@ -11939,6 +11950,7 @@ export type Database = {
         Returns: undefined
       }
       assert_module_access: { Args: { p_page: string }; Returns: undefined }
+      assert_feature_enabled: { Args: { p_feature: string }; Returns: undefined }
       assert_module_enabled: { Args: { p_page: string }; Returns: undefined }
       assert_notification_admin: {
         Args: never
@@ -13941,6 +13953,16 @@ export type Database = {
       save_task_assignee_pin: {
         Args: { p_user_id?: string }
         Returns: undefined
+      }
+      save_section_controls_with_audit: {
+        Args: {
+          p_developer_mode_enabled: boolean
+          p_expected_version: number
+          p_feature_availability: Json
+          p_request_key: string
+          p_section_availability: Json
+        }
+        Returns: Json
       }
       save_task_import_identity_alias_with_audit: {
         Args: { p_source_label: string; p_user_profile_id: string }

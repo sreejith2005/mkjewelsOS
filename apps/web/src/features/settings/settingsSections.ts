@@ -1,4 +1,4 @@
-import { hasPermission, type AccessContext } from "@jewelos/core";
+import { hasPermission, isFeatureId, type AccessContext } from "@jewelos/core";
 
 /**
  * Settings as separate pages (/settings/<id>). Each section names who may open it, using the same
@@ -14,7 +14,11 @@ export type SettingsSectionId =
 
 export type SettingsGroup = "Personal" | "Organization" | "Data & security" | "Administration";
 
-export type SettingsContext = Readonly<{ access: AccessContext | null; role: string | null; focus: boolean }>;
+/** `open`: Developer Mode's parts (settings.<id>, 0608). Pages that are not parts (account, password, preferences,
+ * Permission management, Developer Mode) never close, so nobody is locked out of their account or of the switches. */
+export type SettingsContext = Readonly<{ access: AccessContext | null; role: string | null; focus: boolean; open?: (part: string) => boolean }>;
+
+const partOpen = (section: SettingsSection, context: SettingsContext) => !isFeatureId(`settings.${section.id}`) || (context.open?.(`settings.${section.id}`) ?? true);
 
 export type SettingsSection = Readonly<{
   id: SettingsSectionId;
@@ -61,7 +65,7 @@ const LEGACY: Readonly<Record<string, SettingsSectionId>> = {
 };
 
 export function visibleSettingsSections(context: SettingsContext): SettingsSection[] {
-  return SETTINGS_SECTIONS.filter((section) => section.visible(context));
+  return SETTINGS_SECTIONS.filter((section) => section.visible(context) && partOpen(section, context));
 }
 
 /**
@@ -75,5 +79,5 @@ export function resolveSettingsSection(path: string, hash: string, context: Sett
   const wanted = (slug === "appearance" ? "interface" : slug) || legacy || null;
   if (!wanted) return null;
   const section = SETTINGS_SECTIONS.find((item) => item.id === wanted);
-  return section && section.visible(context) ? section.id : "denied";
+  return section && section.visible(context) && partOpen(section, context) ? section.id : "denied";
 }

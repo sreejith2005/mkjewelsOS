@@ -32,7 +32,7 @@ import {
   PhoneCall,
 } from "@/components/icons";
 import {
-  ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
+  ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls, FEATURE_REGISTRY, isFeatureEnabled, isFeatureSwitchedOn, type SectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -70,11 +70,12 @@ import { useIsMobile } from "@/lib/useMediaQuery";
 import { SectionMaintenanceNotice } from "@/components/SectionMaintenanceNotice";
 import { RecordingBanner } from "@/features/recording/RecordingBanner";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
-import { saveSectionControls } from "@/features/settings/api";
+import { saveSectionControls } from "@/features/settings/sectionControlsApi";
 // Transparent gold wordmark cut from the MK Jewels logo, so it sits on any surface in both themes.
 import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
 import { replaceUrl, stepBackOr } from "@/lib/backStack";
+import { FeatureProvider, PartUnavailable } from "@/lib/features";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
@@ -330,6 +331,14 @@ function IncompleteAccount({ unavailable = false }: { unavailable?: boolean }) {
 
 const noop = () => undefined;
 
+// The last section controls read in this tab, per company: pages open with them, so a part switched off in Developer
+// Mode is not drawn before the fresh read arrives, and a failed read keeps them instead of opening everything.
+const CONTROLS_CACHE = "jewelos.section-controls.";
+function cachedControls(tenantId: string | null | undefined): SectionControls | null {
+  if (!tenantId) return null;
+  try { const raw = window.sessionStorage.getItem(CONTROLS_CACHE + tenantId); return raw ? validateSectionControls(JSON.parse(raw)) : null; } catch { return null; }
+}
+
 function AppShell() {
   const { access, branch, logout, preferences, profile } = useAuth();
   const ui = useInterface();
@@ -340,16 +349,27 @@ function AppShell() {
   const closeQuickTask = useCallback(() => setQuickTaskOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   useEffect(() => setDrawerOpen(false), [path, search]);
-  const [sectionControls, setSectionControls] = useState(DEFAULT_SECTION_CONTROLS);
+  const [sectionControls, setSectionControlsState] = useState(() => cachedControls(profile?.tenant_id) ?? DEFAULT_SECTION_CONTROLS);
+  // Pages wait for the first read when this tab has none kept, at most a few seconds.
+  const [controlsReady, setControlsReady] = useState(() => cachedControls(profile?.tenant_id) !== null);
   const [savingSectionControls, setSavingSectionControls] = useState(false);
+  const setSectionControls = useCallback((next: SectionControls) => {
+    setSectionControlsState(next);
+    try { if (profile?.tenant_id) window.sessionStorage.setItem(CONTROLS_CACHE + profile.tenant_id, JSON.stringify(next)); } catch { /* private mode: kept in memory only */ }
+  }, [profile?.tenant_id]);
   const refreshSectionControls = useCallback(async () => {
     const { data, error } = await supabase.rpc("get_section_availability");
     // Maintenance controls are a convenience overlay, never an access-control
-    // dependency. A stale deployment or a transient RPC failure must not stop a
-    // signed-in employee from using otherwise authorized sections.
-    if (error) { setSectionControls(DEFAULT_SECTION_CONTROLS); return; }
-    try { setSectionControls(validateSectionControls(data)); } catch { setSectionControls(DEFAULT_SECTION_CONTROLS); }
-  }, []);
+    // dependency: a failed read keeps the last controls read (all open when there
+    // are none), and the database still checks every section and server-checked part.
+    if (!error) { try { setSectionControls(validateSectionControls(data)); } catch { /* keep the last good controls */ } }
+    setControlsReady(true);
+  }, [setSectionControls]);
+  useEffect(() => {
+    if (controlsReady) return;
+    const timer = window.setTimeout(() => setControlsReady(true), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [controlsReady]);
   useEffect(() => {
     let active = true;
     void refreshSectionControls().then(() => { if (!active) return; });
@@ -383,6 +403,10 @@ function AppShell() {
   // Navigation, route guard, and maintenance overlay all come from one
   // decision: feature availability first, then the user's permission.
   const effectiveAccess = useMemo(() => access ?? (profile ? builtinAccessContext(profile) : null), [access, profile]);
+  // Developer Mode's parts (0608): open when the part, the parts above it and its section are on. People who manage
+  // Developer Mode keep every part open, as they keep every section.
+  const managesControls = effectiveAccess !== null && hasPermission(effectiveAccess, "developer_mode.manage");
+  const featureOpen = useCallback((id: string) => managesControls || isFeatureEnabled(sectionControls, id), [managesControls, sectionControls]);
   // A screen aid: the badge RPC itself answers 0 without assistant.answer_escalations.
   const kiaraBadge = useKiaraEscalationBadge(profile?.tenant_id, effectiveAccess !== null
     && hasPermission(effectiveAccess, "assistant.answer_escalations")
@@ -401,17 +425,17 @@ function AppShell() {
   // Each CRM is a group of its pages in the menu (owner 2026-12-17): Walk-in, Dashboard, Purchase Shifted, Not Bought,
   // Add Referrals, Client Database, Offer Gift Data. The CRM opens on Walk-in. The pages check access again.
   const crmPages = useCallback((store: CrmStore) => CRM_MENU_PAGES
-    .filter((page) => !page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission)))
+    .filter((page) => (!page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission))) && featureOpen(`crm.${store}.${page.id}`))
     .map((page) => ({
       key: page.id, label: page.label, path: CRM_STORE_PATHS[store][page.path], Icon: CRM_PAGE_ICONS[page.id],
       selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
-    })), [effectiveAccess, path]);
+    })), [effectiveAccess, featureOpen, path]);
   // Marketing is a group of its pages too (owner 2026-12-17), so the section needs no menu of its own.
   const marketingPages = useMemo(() => MARKETING_MENU_PAGES
-    .filter((page) => !page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key))))
-    .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
+    .filter((page) => (!page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key)))) && featureOpen(`marketing.${page.id}`))
+    .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, featureOpen, path]);
   // Query Studio is a page of Reports (owner 2026-12-19), shown with query_studio.run; the server checks it on every run.
-  const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run");
+  const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run") && featureOpen("reports.query_studio");
   // Which figures Reports may show: the same section and permission checks as those sections; every read is checked again.
   const reportSources = useMemo<ReportSources>(() => {
     const open = (id: PageId) => effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, id) === "allowed";
@@ -431,13 +455,28 @@ function AppShell() {
     if (item.id === "reports" && reportsPages) return [{ ...entry, selected: path === "/reports" || path === QUERY_STUDIO_PATH, children: reportsPages }];
     if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
     if (item.id !== "crm") return [entry];
-    const v1 = { ...entry, label: "CRM V1", path: CRM_STORE_PATHS.v1.walkin, selected: !onCrmV2, children: crmPages("v1") };
-    if (!crmV2InMenu) return [v1];
+    // Each CRM opens on its first open page; a CRM switched off in Developer Mode leaves the menu.
+    const v1Pages = featureOpen("crm.v1") ? crmPages("v1") : [];
+    const v2Pages = crmV2InMenu && featureOpen("crm.v2") ? crmPages("v2") : [];
     return [
-      v1,
-      { ...entry, navKey: "crm_v2", Icon: DiamondsFour, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
+      ...(v1Pages[0] ? [{ ...entry, label: "CRM V1", path: v1Pages[0].path, selected: !onCrmV2, children: v1Pages }] : []),
+      ...(v2Pages[0] ? [{ ...entry, navKey: "crm_v2", Icon: DiamondsFour, label: "CRM V2", path: v2Pages[0].path, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: v2Pages }] : []),
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, reportsPages, path]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, featureOpen, marketingPages, reportsPages, path]);
+  // A CRM page switched off moves to the first open page of that CRM, then of the other; null when none is open.
+  const crmClosedTarget = useMemo(() => {
+    if (!(path === "/crm" || path.startsWith("/crm/"))) return undefined;
+    const store = crmStoreOfPath(path);
+    const page = crmMenuPageOfPath(path);
+    if (featureOpen(`crm.${store}`) && (!page || featureOpen(`crm.${store}.${page}`))) return undefined;
+    const openPages = (other: CrmStore) => (other === "v2" && !crmV2InMenu) || !featureOpen(`crm.${other}`) ? [] : crmPages(other);
+    return (openPages(store)[0] ?? openPages(store === "v1" ? "v2" : "v1")[0])?.path ?? null;
+  }, [crmPages, crmV2InMenu, featureOpen, path]);
+  useEffect(() => {
+    if (!crmClosedTarget || !controlsReady) return;
+    replaceUrl(crmClosedTarget);
+    navigate(crmClosedTarget);
+  }, [controlsReady, crmClosedTarget, navigate]);
   const launcherItems = useMemo(() => {
     const accessible = new Set(menu.map((item) => item.id));
     // The Super Admin launcher lists every implemented section with its
@@ -457,7 +496,8 @@ function AppShell() {
   }, [menuKey, ui.applied]);
   if (!profile || !effectiveAccess) return null;
   const isSuperAdmin = hasPermission(effectiveAccess, "developer_mode.manage");
-  const disabledSectionCount = ALL_MENU_ITEMS.filter((item) => isImplementedPage(item.id) && sectionControls.section_availability[item.id] === false).length;
+  const disabledSectionCount = ALL_MENU_ITEMS.filter((item) => isImplementedPage(item.id) && sectionControls.section_availability[item.id] === false).length
+    + FEATURE_REGISTRY.filter((item) => !isFeatureSwitchedOn(sectionControls, item.id)).length;
   const persistSectionControls = async (nextControls: typeof sectionControls) => {
     setSavingSectionControls(true);
     try {
@@ -501,8 +541,9 @@ function AppShell() {
   });
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => stepBackOr(() => navigate("/settings"))} />
     : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => stepBackOr(() => navigate("/settings"))} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
+    : !controlsReady ? <PageLoading />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in") && featureOpen("home.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage />
     : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} sources={reportSources} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
@@ -520,7 +561,7 @@ function AppShell() {
               : currentPage === "fms_builder" ? <FMSBuilderPage />
                 : currentPage === "notifications" ? <NotificationsPage onNavigate={navigate} />
                 : currentPage === "ask_kiara" ? <AskKiaraPage onNavigate={navigate} search={search} />
-                : currentPage === "crm" ? <CrmWorkspacePage navigate={navigate} path={path} search={search} />
+                : currentPage === "crm" ? crmClosedTarget === null ? <PartUnavailable part={`crm.${crmStoreOfPath(path)}`} /> : crmClosedTarget ? <PageLoading /> : <CrmWorkspacePage navigate={navigate} path={path} search={search} />
             : <DashboardPage />;
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
@@ -531,12 +572,13 @@ function AppShell() {
   // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
   if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} /></Suspense>;
   return (
+    <FeatureProvider open={featureOpen}>
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell
       badges={kiaraBadge ? { ask_kiara: kiaraBadge } : undefined}
       branch={branch}
       currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
-      developerModeControl={isSuperAdmin ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} sections off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
+      developerModeControl={isSuperAdmin ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} switched off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
       kiaraBadge={kiaraBadge}
       onOpenKiara={kiaraShown ? () => setKiaraSignal((value) => value + 1) : undefined}
       launcherItems={launcherItems}
@@ -565,6 +607,7 @@ function AppShell() {
     <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
+    </FeatureProvider>
   );
 }
 

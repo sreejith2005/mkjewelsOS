@@ -48,6 +48,7 @@ import {
 import type { TaskRow, TaskView } from "@/features/taskEvidence/types";
 import { errorMessage } from "@/lib/format";
 import { replaceUrl, useBackTab } from "@/lib/backStack";
+import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
@@ -88,9 +89,12 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const role = profile?.user_role ?? "staff";
   const authorized = canViewTaskControl(role);
   const canManageTemplates = canManageTaskTemplates(role);
-  const tabs = useMemo<TaskControlTab[]>(() => [...taskControlTabsFor(role)], [role]);
+  // Tabs switched off in Developer Mode leave the row (0608).
+  const featureOpen = useFeatureOpen();
+  const tabs = useMemo<TaskControlTab[]>(() => taskControlTabsFor(role).filter((id) => featureOpen(`task_templates.${id}`)), [featureOpen, role]);
 
   const [tab, setTab] = useState<TaskControlTab>(() => initialTab(tabs));
+  useOpenTab(tab, tabs, setTab);
   const [filters, setFilters] = useState<TaskControlFilters>(() => initialFiltersFromSearch(window.location.search));
   const [allTimeTasks, setAllTimeTasks] = useState(false);
   const activePreset = tab === "tasks" && allTimeTasks ? "all_time" : filters.preset;
@@ -345,6 +349,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
 
   const inFrame = useSectionTabs(authorized ? tabs.map((item) => ({ key: item, label: TAB_LABELS[item], Icon: TAB_ICONS[item], selected: tab === item, onSelect: () => selectTab(item) })) : []);
   if (!authorized) return <Notice tone="danger">Task Control is available only to authorized leaders.</Notice>;
+  if (!tabs.length) return <PartUnavailable part="task_templates.overview" />;
 
   // Review loads and reports its own data.
   const loading = tab === "templates" ? templatesLoading : tab === "review" ? false : snapshotLoading || (showDuties && templatesLoading);

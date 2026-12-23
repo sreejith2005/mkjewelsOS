@@ -53,6 +53,7 @@ import { createScheduledTask } from "@/features/recurringTodo/api";
 import { cn } from "@/lib/utils";
 import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
 import { pushPage, useBackTab } from "@/lib/backStack";
+import { useFeatureOpen } from "@/lib/features";
 
 const TASK_LIST_STEPS: readonly (TaskWorkspaceView | "supervising")[] = ["mine", "delegated", "inLoop", "fms", "all", "supervising"];
 
@@ -138,7 +139,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [profile?.id]);
   const probe = supervisingProbe?.actor === profile?.id ? supervisingProbe : null;
-  const showSupervising = canSeeAllSupervision || Boolean(probe?.coordinator) || supervising;
+  // Developer Mode's parts (0608): a Tasks tab switched off leaves the row and gives way to the first open one.
+  const featureOpen = useFeatureOpen();
+  const showSupervising = (canSeeAllSupervision || Boolean(probe?.coordinator) || supervising) && featureOpen("checklist_tasks.supervising");
   // The database resolves this key; the flag only decides whether the control is offered.
   const canUseVoice = access ? hasPermission(access, "tasks.voice_assign") : false;
   // The server re-checks both permissions and every doer's store on save.
@@ -378,7 +381,14 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     else if (focusedTaskId) navigateTo(taskListPath({ view: target.tab }));
     else selectView(target.tab);
   };
-  useSectionTabs(taskTabs({ all: hasAdminTaskView, assigningLeft: canManage && hasAdminTaskView, importTasks: canManage, supervising: showSupervising, supervisingCount: probe?.open, counts: visibleTabCounts, selected: supervising ? "supervising" : focusedTaskId ? null : workspaceView, onSelect: selectTab }));
+  useSectionTabs(taskTabs({ open: featureOpen, all: hasAdminTaskView, assigningLeft: canManage && hasAdminTaskView, importTasks: canManage, supervising: showSupervising, supervisingCount: probe?.open, counts: visibleTabCounts, selected: supervising ? "supervising" : focusedTaskId ? null : workspaceView, onSelect: selectTab }));
+  const firstOpenView = (["mine", "delegated", "inLoop", "fms", "all"] as const).find((view) => featureOpen(`checklist_tasks.${view}`) && (view !== "all" || hasAdminTaskView));
+  const viewClosed = !featureOpen(`checklist_tasks.${workspaceView}`);
+  const supervisingClosed = supervising && !featureOpen("checklist_tasks.supervising");
+  useEffect(() => {
+    if (supervisingClosed) setSupervising(false);
+    if (viewClosed && firstOpenView) setWorkspaceView(firstOpenView);
+  }, [firstOpenView, supervisingClosed, viewClosed]);
   const chooseScope = (scope: TaskDateScope) => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); };
   const taskCard = (task: TaskBundle, open = false) => profile ? <TaskCard capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} initiallyOpen={open} key={task.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} onAction={(action) => handleAction(task, action)} task={task} viewerId={profile.id} /> : null;
   const searching = !focusedTaskId && !supervising && (workspaceView !== "fms" || exploring);
@@ -413,7 +423,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           ["inLoop", "In Loop", visibleTabCounts.inLoop],
           ["fms", "FMS", visibleTabCounts.fms],
           ...(hasAdminTaskView ? [["all", "All Tasks", visibleTabCounts.all] as const] : []),
-        ] as const).map(([view, label, count]) => <button
+        ] as const).filter(([view]) => featureOpen(`checklist_tasks.${view}`)).map(([view, label, count]) => <button
           aria-pressed={!supervising && workspaceView === view}
           className={`relative min-h-11 shrink-0 px-3 pb-3 text-sm font-semibold ${!supervising && workspaceView === view ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold" : "text-task-text-muted"}`}
           key={view}

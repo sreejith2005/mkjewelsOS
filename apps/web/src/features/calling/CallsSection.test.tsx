@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { CallsSection } from "./CallsSection";
+import { FeatureProvider } from "@/lib/features";
 import { callSessionState, resetCallSessionForTests } from "./callSession";
 
 const caller: CallOptions = { can_make: true, can_manage: false, can_review: false, can_upload: false, can_insights: false, can_export: false, can_open_clients: false,
@@ -72,6 +73,16 @@ describe("the Calls section", () => {
     render(<CallsSection navigate={() => {}} search="" />);
     await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-upsTeamLists"));
     expect(screen.getByRole("combobox", { name: "Whose calls" })).toBeTruthy();
+  });
+
+  it("leaves out tabs switched off in Developer Mode and opens the first open tab from their address", async () => {
+    mocks.loadCallOptions.mockResolvedValue({ ...caller, can_review: true, can_manage: true, can_export: true });
+    mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
+    const closed = new Set(["calls.home", "calls.lists"]);
+    render(<FeatureProvider open={(part) => !closed.has(part)}><CallsSection navigate={() => {}} search="?tab=lists" /></FeatureProvider>);
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("Call logTo callFollow-upsTeam"));
+    expect(screen.getByRole("button", { name: "Call log" }).getAttribute("aria-current")).toBe("page");
+    expect(mocks.loadCallHome).not.toHaveBeenCalled();
   });
 
   it("has no dial pad; Log a call saves a new number as a client and opens the call's sheet (migration 0592)", async () => {

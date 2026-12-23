@@ -33,6 +33,7 @@ maintained documents:
 | `docs/design/premium/README.md` | The approved premium design: pictures, exact HTML, tokens, navigation and what each screen maps to. Wins over older visual rules |
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
+| `docs/DEVELOPER_MODE.md` | Developer Mode: section and part switches, server checks, adding a new part |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report, phone setup, deploy and owner checklist |
@@ -260,6 +261,14 @@ must, in the same change:
    with that section's permission and switch (`packages/core/src/assistant/tools.ts`),
    and gets allowed and denied cases in `docs/superpowers/evals/ask-kiara/cases.json`.
 3. Never let a Kiara tool write. Kiara only answers questions.
+
+### Keeping Developer Mode current
+
+Every new section, tab, page or Settings page gets a Developer Mode switch in the same change
+(`docs/DEVELOPER_MODE.md`): an entry in `packages/core/src/settings/featureRegistry.ts`, the same row in the next
+migration's `feature_registry()`, `assert_feature_enabled` in functions only that part reads, and the screen asking
+`useFeature` from `@/lib/features`. The switches never grant permissions; Account, Password, My preferences,
+Permission management and Developer Mode stay switchable by nobody.
 
 ### Keeping Permission management current
 

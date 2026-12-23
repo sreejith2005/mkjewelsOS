@@ -19,6 +19,7 @@ import { OrganizationManager } from "@/features/users/OrganizationManager";
 import { ProcessCoordinatorManager } from "@/features/users/ProcessCoordinatorManager";
 import { FranchiseManager, LocationsManager } from "@/features/users/FranchiseManager";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
+import { useFeature } from "@/lib/features";
 
 type Employee = UserProfile;
 type Franchise = { id: string; name: string; is_active: boolean };
@@ -105,7 +106,9 @@ export function TeamDirectoryPage() {
   const franchiseLabel = (employee: Employee) => franchiseNames.get(franchiseOfBranch.get(employee.branch_id) ?? "");
   const [organizationOpen, setOrganizationOpen] = useState(false);
   // Process Coordinators (migration 0497). Presentation only; every RPC checks these permissions.
-  const canSeeCoordinators = hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all");
+  // Process coordinators is a Developer Mode part of Users (0608).
+  const coordinatorsPart = useFeature("users.coordinators");
+  const canSeeCoordinators = coordinatorsPart && (hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all"));
   const [coordinatorsOpen, setCoordinatorsOpen] = useState(() => new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
   const desktop = useMediaQuery("(min-width: 1024px)");
   // Edit is the one entry point. People who may edit or delete open the employee editor, which

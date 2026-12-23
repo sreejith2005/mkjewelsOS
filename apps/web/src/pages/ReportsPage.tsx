@@ -8,6 +8,7 @@ import { ReportFigures } from "@/features/reports/ReportFigures";
 import { ReportsView } from "@/features/reports/ReportsView";
 import { allowedReportTabs, reportSectionTabs, reportTabOf, TAB_REPORTS, type ReportSources, type ReportTab } from "@/features/reports/reportTabs";
 import { reportViewOf, type ReportView } from "@/features/reports/reportViews";
+import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 import { pushPage } from "@/lib/backStack";
 import { lazyPage } from "@/lib/lazyPage";
 
@@ -56,8 +57,9 @@ function EmExport({ only }: Readonly<{ only: readonly string[] }>) {
 /** Every report in one place (owner 2026-12-23): an overview, the EM report, insights, supervision, one tab per kind of work and Query Studio. */
 export function ReportsPage({ navigate, sources }: Readonly<{ navigate: (path: string) => void; sources: ReportSources }>) {
   const { access, profile } = useAuth();
+  const featureOpen = useFeatureOpen();
   const supervision = useSupervision(reportViewOf(window.location.search) === "supervision");
-  const allowed = allowedReportTabs(profile!.user_role, access, sources, supervision);
+  const allowed = allowedReportTabs(profile!.user_role, access, sources, supervision, featureOpen);
   const [tab, setTab] = useState<ReportTab>(() => reportTabOf(window.location.search, allowed));
   useEffect(() => {
     const back = () => setTab(reportTabOf(window.location.search, allowed));
@@ -69,7 +71,10 @@ export function ReportsPage({ navigate, sources }: Readonly<{ navigate: (path: s
     pushPage(`${window.location.pathname}?${isView(next) ? "view" : "tab"}=${next}`);
     setTab(next);
   };
+  // A tab switched off in Developer Mode gives way to the first open one.
+  useOpenTab(tab, allowed, setTab);
   const inFrame = useSectionTabs(reportSectionTabs(allowed, tab, sources.queryStudio, choose, navigate));
+  if (!allowed.length && !sources.queryStudio) return <PartUnavailable part="reports.overview" />;
   const catalogue = TAB_REPORTS[tab];
   // Without the frame (Focus) the catalogue keeps its own categories, beside the views that came from Home.
   if (!inFrame) {

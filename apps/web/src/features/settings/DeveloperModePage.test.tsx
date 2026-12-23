@@ -24,4 +24,32 @@ describe("Developer Mode page", () => {
     expect(window.confirm).toHaveBeenCalled();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ section_availability: expect.objectContaining({ home: false }) }));
   });
+
+  it("switches one CRM's page off without touching the other CRM or any permission", () => {
+    const onSave = vi.fn();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<DeveloperModePage controls={DEFAULT_SECTION_CONTROLS} onBack={() => undefined} onOpenPermissions={() => undefined} onSave={onSave} saving={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "CRM" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Offer Gift Data in CRM V1 on or off" }));
+    const saved = onSave.mock.calls[0]![0];
+    expect(saved.feature_availability["crm.v1.gifts"]).toBe(false);
+    expect(saved.feature_availability["crm.v2.gifts"]).toBe(true);
+    expect(saved.section_availability).toEqual(DEFAULT_SECTION_CONTROLS.section_availability);
+  });
+
+  it("shows parts closed by a CRM switched off, and keeps their own switches", () => {
+    const controls = { ...DEFAULT_SECTION_CONTROLS, feature_availability: { ...DEFAULT_SECTION_CONTROLS.feature_availability, "crm.v1": false } };
+    render(<DeveloperModePage controls={controls} onBack={() => undefined} onOpenPermissions={() => undefined} onSave={() => undefined} saving={false} />);
+    fireEvent.click(screen.getByRole("button", { name: /^CRM/ }));
+    expect(screen.getAllByText("Closed by CRM V1").length).toBeGreaterThan(3);
+    expect(screen.getByRole("switch", { name: "Offer Gift Data in CRM V1 on or off" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("· 1 off")).toBeTruthy();
+  });
+
+  it("finds a section by the name of a tab inside it", () => {
+    render(<DeveloperModePage controls={DEFAULT_SECTION_CONTROLS} onBack={() => undefined} onOpenPermissions={() => undefined} onSave={() => undefined} saving={false} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Find a section or part" }), { target: { value: "salary" } });
+    expect(screen.getByRole("heading", { level: 2, name: "Attendance" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Salary in Attendance on or off" })).toBeTruthy();
+  });
 });

@@ -12,9 +12,12 @@ import { Setup } from "./Setup";
 import { Team } from "./Team";
 import { Today } from "./Today";
 import { Segmented, useAttendanceLoad } from "./parts";
+import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 
 export type AttendanceTab = "today" | "days" | "requests" | "leave" | "team" | "salary" | "setup";
-const TABS: readonly AttendanceTab[] = ["today", "days", "requests", "leave", "team", "salary", "setup"];
+/** Every Attendance tab, in order; each is a Developer Mode part (attendance.<tab>). */
+export const ATTENDANCE_TABS: readonly AttendanceTab[] = ["today", "days", "requests", "leave", "team", "salary", "setup"];
+const TABS = ATTENDANCE_TABS;
 
 export function attendanceTab(search: string): AttendanceTab {
   const tab = new URLSearchParams(search).get("tab");
@@ -36,12 +39,15 @@ export function AttendancePage({ search, navigate, company }: Readonly<{ search:
   const requested = attendanceTab(search);
   const loaded = state.data;
   const go = (next: AttendanceTab) => navigate(next === "today" ? "/attendance" : `/attendance?tab=${next}`);
-  const options = loaded ? tabsFor(loaded) : [];
-  const shown = options.some((option) => option.id === requested) ? requested : "today";
+  const featureOpen = useFeatureOpen();
+  // Tabs switched off in Developer Mode leave the row; the address of one opens the first open tab.
+  const options = loaded ? tabsFor(loaded).filter((option) => featureOpen(`attendance.${option.id}`)) : [];
+  const shown: AttendanceTab | undefined = options.some((option) => option.id === requested) ? requested : options[0]?.id;
   const inBars = useSectionTabs(options.map((option) => ({ key: option.id, label: option.label, Icon: TAB_ICONS[option.id], badge: option.badge || undefined, selected: option.id === shown, onSelect: () => go(option.id) })));
   if (state.error && !state.data) return <div className="p-4"><ErrorPanel message={/could not find the function/i.test(state.error) ? "Attendance needs the latest database update (0587). Ask the person who runs JewelOS updates to apply it." : state.error} onRetry={() => void state.reload()} /></div>;
   if (!state.data) return <div className="p-4"><SkeletonRows label="Loading Attendance" rows={6} /></div>;
   const home = state.data;
+  if (!shown) return <PartUnavailable part={`attendance.${requested}`} />;
   const tab = shown;
   const changed = () => void state.reload();
   return (

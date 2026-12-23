@@ -20,6 +20,7 @@ import {lazyPage} from "@/lib/lazyPage";
 import {useGoogleCalendarWeek} from "./useGoogleCalendarWeek";
 import {fallbackCalendarItems,useHomeCalendar,type CalendarItem} from "./useHomeCalendar";
 import type {DelegatedWork} from "@jewelos/core";
+import {useFeatureOpen} from "@/lib/features";
 
 // The person's own performance; every other report is in Reports (owner 2026-12-23).
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
@@ -87,7 +88,8 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   // Each figure opens the matching list: the person's own in Tasks, the team's in Task Control.
   const openFigure=(status?:"pending"|"overdue"|"completed")=>onNavigate(teamHero?"/task-templates?tab=overview":taskListPath({view:"mine",scope:status==="overdue"?"overdue":workRange,...(status?{status}:{})}));
   const dateLine=today.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:tz});
-  const show=(id:HomeSection)=>!layout.hidden.includes(id);
+  const featureOpen=useFeatureOpen();
+  const show=(id:HomeSection)=>!layout.hidden.includes(id)&&(id!=="follow_ups"||featureOpen("home.follow_ups"));
   const attentionPanel=<section aria-labelledby="home-attention-heading" className="ds-card px-4 pb-2 pt-4 sm:px-5">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold leading-6 tracking-[-0.02em]" id="home-attention-heading">Do next</h2><LinkButton aria-label="View all tasks" onClick={()=>onNavigate("/tasks")}>All tasks<ChevronRight size={14}/></LinkButton></div>
     {next.length?<ul className="mt-1 divide-y divide-task-border/70">{next.map((task)=>{const path=taskPath(task);return <li key={task.id}><a className="-mx-2 flex min-h-[3.75rem] items-center gap-3 rounded-xl px-2 py-2 hover:bg-task-muted" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span aria-hidden className={cn("size-6 shrink-0 rounded-full border-2",task.overdue?"border-task-overdue":"border-task-text-muted/40")}/><span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.3125rem]">{task.title}</span>{task.overdue||task.priority==="high"?<span className="block text-[13px] text-task-text-muted">{task.overdue?`Due ${dueLabel(task.due_at,tz)}`:"High priority"}</span>:null}</span><Chip tone={task.overdue?"rose":"slate"}>{task.overdue?"Overdue":dueLabel(task.due_at,tz).replace(/^Today, /,"")}</Chip></a></li>;})}</ul>
@@ -105,7 +107,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
         <DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={today}/>
       </div>,
     follow_ups:show("follow_ups")?<HomeFollowCard delegated={delegated} followUps={followUps} onNavigate={onNavigate} onTab={setFollowTab} tab={followTab} timezone={tz}/>:null,
-    work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-extrabold tracking-[-0.02em]" id="home-work-heading">Your work</h2></div></div>{followUps?.isCoordinator?<Suspense fallback={<div aria-label="Loading your work" className="skeleton h-72 rounded-2xl" role="status"/>}><HomePcWork onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:<HomeWorkCards data={data} onNavigate={onNavigate}/>}</section>:null,
+    work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-extrabold tracking-[-0.02em]" id="home-work-heading">Your work</h2></div></div>{followUps?.isCoordinator&&featureOpen("home.your_work")?<Suspense fallback={<div aria-label="Loading your work" className="skeleton h-72 rounded-2xl" role="status"/>}><HomePcWork onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:<HomeWorkCards data={data} onNavigate={onNavigate}/>}</section>:null,
     reports:canReports&&show("reports")?<section aria-labelledby="home-reports-heading" className="scroll-mt-24" id="home-reports">
         <Suspense fallback={<div aria-label="Loading your performance" className="skeleton h-64 rounded-2xl" role="status"/>}><DashboardView/></Suspense>
       </section>:null,
@@ -114,7 +116,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
     <h1 className="sr-only">{greeting(tz)}, {firstName}</h1>
     <div className="space-y-4 md:space-y-5">
       {profile?<Suspense fallback={null}><HomePcReminders onNavigate={onNavigate} profileId={profile.id} refreshSignal={refreshSignal+inboxSignal} timezone={tz}/></Suspense>:null}
-      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&crmV2&&branch?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
+      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&crmV2&&branch&&featureOpen("home.shifted_clients")?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
       {profile?<div className="flex justify-center pt-1"><HomeCustomise canManageOthers={canManageOthers} layout={layout} onChange={changeLayout} options={HOME_SECTIONS.filter((option)=>(option.id!=="quick_delegation"||canQuickDelegate)&&(option.id!=="reports"||canReports))} selfId={profile.id}/></div>:null}
     </div>
     {person&&profile?<Suspense fallback={null}><PersonReportSheet onClose={()=>setPerson(null)} onNavigate={onNavigate} person={person} selfId={profile.id}/></Suspense>:null}
