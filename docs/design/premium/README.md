@@ -113,7 +113,8 @@ build and `check:web-performance` pass; `appHelp.ts` and its review document car
 
 - Icons are generated files in `apps/web/src/components/icons` (`scripts/generate-icons.py`), not the
   `@phosphor-icons/react` package: same drawings, only the ones used are in the bundle.
-- No street map in Attendance: the pin and the allowed circle are drawn.
+- Since 2026-12-23 (owner): the black rail is a sidebar behind the menu button, pages use the full width, the light and
+  dark switch is in the top bar, and Attendance has a street map and the check-in screen (docs/ATTENDANCE.md).
 - Blocks of the pictures without stored data are left out: in CRM Follow-ups the tiles "Did not pick up" and "Birthdays"
   and the interest on each row; Not bought, Walk-ins today and Purchase shifted stand there instead.
 - A client opens only when chosen, never by itself: opening one is counted (`customer.count_access`).

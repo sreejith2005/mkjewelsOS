@@ -2,7 +2,7 @@ import type { AttendanceLocation } from "@jewelos/core/attendance";
 import { MapPin } from "@/components/icons";
 
 type Point = Readonly<{ latitude: number; longitude: number }>;
-const HEIGHT = 230;
+const HEIGHT = 256;
 const RING = 62;
 
 /** Where the person stands from the place's pin, in pixels, true to scale up to the edge of the drawing. */
@@ -17,8 +17,8 @@ export function radiusOffset(place: AttendanceLocation, person: Point): Readonly
 }
 
 /**
- * The check-in place, its allowed radius and the person's dot, drawn from the real coordinates. There is no street map:
- * JewelOS sends nobody's location to a map company, so nothing here pretends to be one.
+ * The check-in place, its allowed radius and the person's dot, drawn from the real coordinates. Shown when the
+ * street map (StreetMap) cannot be loaded.
  */
 export function RadiusMap({ inside, person, place }: Readonly<{ inside: boolean; person: Point | null; place: AttendanceLocation | null }>) {
   const spot = place && person ? radiusOffset(place, person) : null;

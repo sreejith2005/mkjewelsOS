@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceDay, AttendanceHome, AttendanceRegister, AttendanceRequest, PayBasis, SalarySlip } from "@jewelos/core/attendance";
+import type { AttendanceDay, AttendanceHome, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -38,9 +38,29 @@ export type PersonChanges = Partial<{
 }>;
 
 export const loadAttendanceHome = () => call<AttendanceHome>("attendance_home");
-export const attendancePunch = (kind: "in" | "out", latitude: number, longitude: number, accuracy: number | null, note?: string) =>
-  call<Readonly<{ kind: "in" | "out"; at: string; place: string; distance_m: number | null; late: boolean; location: string | null }>>(
-    "attendance_punch", { p_kind: kind, p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy, ...(note ? { p_note: note } : {}) });
+export type Selfie = Readonly<{ descriptor: readonly number[]; photo: string }>;
+type Punched = Readonly<{ kind: "in" | "out"; at: string; place: string; distance_m: number | null; late: boolean; location: string | null; face?: "matched" | "waiting" | "not_matched" }>;
+export async function attendancePunch(kind: "in" | "out", latitude: number, longitude: number, accuracy: number | null, note?: string, selfie?: Selfie): Promise<Punched> {
+  const result = await call<Punched | Readonly<{ refused: true; tries_left: number }>>("attendance_punch", {
+    p_kind: kind, p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy, ...(note ? { p_note: note } : {}), ...(selfie ? { p_face: selfie as unknown as Json } : {}) });
+  // A refused face is an answer, not an error, so the try stays on record for the reviewer.
+  if ("refused" in result) throw new Error("This does not look like your registered face. Face the light, take off sunglasses or a mask, and try again. If it still fails, ask for a correction under My days or ask HR.");
+  return result;
+}
+
+const FACE_OFF: FaceState = { mode: "off", mine: "none", reviewer: false, to_review: 0 };
+/** Before migration 0601 is applied there is no face check. */
+export async function loadAttendanceFaceState(): Promise<FaceState> {
+  const { data, error } = await db().rpc("attendance_face_state");
+  if (error) { if (error.code === "PGRST202") return FACE_OFF; throw error; }
+  return data as unknown as FaceState;
+}
+export const saveAttendanceFaceMode = (mode: FaceMode) => call<null>("attendance_face_mode_save", { p_mode: mode });
+export const registerAttendanceFace = (shots: readonly Selfie[]) => call<null>("attendance_face_register", { p_samples: shots.map((shot) => [...shot.descriptor]), p_photo: shots[0]?.photo ?? "", p_agreed: true });
+export const decideAttendanceFace = (user: string, action: "approve" | "renew" | "excuse") => call<null>("attendance_face_decide", { p_user: user, p_action: action });
+export const loadAttendanceFaceReview = (user: string | null) => call<FaceReview>("attendance_face_review", user ? { p_user: user } : {});
+export const markAttendanceFaceCheckSeen = (id: string) => call<null>("attendance_face_check_seen", { p_id: id });
+export const loadAttendanceFacePhoto = (of: Readonly<{ user: string } | { check: string }>) => call<string | null>("attendance_face_photo", "check" in of ? { p_check: of.check } : { p_user: of.user });
 export const loadAttendanceDays = (user: string | null, from: string, to: string) =>
   call<Readonly<{ user: Readonly<{ id: string; name: string }>; days: readonly AttendanceDay[] }>>("attendance_days", { p_user: user, p_from: from, p_to: to });
 export const loadAttendanceRegister = (from: string, to: string, branch: string | null) =>

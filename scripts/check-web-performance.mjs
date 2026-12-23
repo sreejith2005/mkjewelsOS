@@ -7,6 +7,8 @@ import path from "node:path";
 // libraries (xlsx, exceljs) would free about 130 KiB.
 export const WEB_BUDGETS = { startup: 300 * 1024, chunk: 280 * 1024, total: 1520 * 1024 };
 
+// The face check's engine and models (public/assets/face-*, about 7 MB) are static files outside this count: they are fetched only on
+// the check-in screen, only when Attendance's face check is on (docs/ATTENDANCE.md). Nothing else may load them.
 /** Count static startup dependencies once; lazy routes must stay outside startup. */
 export function startupFiles(manifest) {
   const seen = new Set();

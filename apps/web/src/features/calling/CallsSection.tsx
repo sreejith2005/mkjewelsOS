@@ -46,7 +46,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
   if (options.error && !data) return <div className="p-4"><ErrorPanel message={options.error} onRetry={options.reload} retrying={options.loading} /></div>;
   if (!data) return <div className="p-4"><SkeletonRows label="Loading Calls" rows={6} /></div>;
   return (
-    <div className={cn("mx-auto w-full max-w-[96rem]", !inFrame && "px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-10")} data-testid="calls-section">
+    <div className={cn("w-full", !inFrame && "px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-10")} data-testid="calls-section">
       <PageTitle>Calls</PageTitle>
       {inFrame ? null : <nav aria-label="Calls pages" className="mt-3 flex flex-wrap gap-x-5 border-b border-task-border" data-testid="calls-tabs">
         {pages.map((item) => (

@@ -134,7 +134,7 @@ export function AvailabilityPage() {
   const coverageOf = (user: TaskUser) => [user.buddy_id, user.secondary_buddy_id, user.reports_to_user_id].map((id) => users.find((candidate) => candidate.id === id)?.employee_name).filter(Boolean);
   const statusControls = (user: TaskUser, status: Enums<"availability_status">, saving: boolean) => <div className="flex items-center justify-end gap-2"><select aria-label={`Availability for ${user.employee_name}`} className="field min-h-10 w-auto min-w-28 md:text-xs" disabled={saving} onChange={(event) => void setAvailability(user, event.target.value as Enums<"availability_status">)} value={status}><option value="present">Present</option><option value="half_day">Half day</option><option value="remote">Remote</option><option value="absent">Absent</option></select><Button className="min-h-10 px-3" disabled={saving || status === "absent"} onClick={() => void setAvailability(user, "absent")} variant={status === "absent" ? "secondary" : "danger"}>{saving ? "Saving..." : "Mark absent"}</Button></div>;
 
-  return <section className="mx-auto w-full max-w-[110rem]">
+  return <section className="w-full">
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3"><div className="min-w-0"><PageTitle>Availability</PageTitle><p className="text-base font-bold text-task-text">{availabilityDay(date)}</p></div></div>
       <Button className="min-h-11 w-full sm:w-auto" onClick={() => setLeaveOpen(true)} type="button"><ClipboardList className="size-4" />Leave management</Button>

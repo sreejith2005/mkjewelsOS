@@ -51,7 +51,7 @@ create function pg_temp.back(p_who text) returns void language sql as $$
   update attendance.punches set at = at - interval '5 minutes' where user_profile_id = pg_temp.fid('profile_' || p_who) $$;
 
 -- Grants.
-select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text)', 'EXECUTE'), 'signed-out callers cannot check in');
+select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text,jsonb)', 'EXECUTE'), 'signed-out callers cannot check in');
 select ok(not has_schema_privilege('authenticated', 'attendance', 'USAGE'), 'the attendance tables are not reachable from the app');
 select ok(not has_function_privilege('authenticated', 'attendance.mark_no_shows(timestamptz)', 'EXECUTE'), 'the absence job is not callable from the app');
 select ok(default_section_availability() ? 'attendance', 'Attendance is a Developer Mode section');

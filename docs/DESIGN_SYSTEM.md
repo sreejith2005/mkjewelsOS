@@ -137,8 +137,10 @@ person prefers reduced motion.
 
 **Classic** (`ClassicChrome.tsx`, `AllApps.tsx`, `sectionChrome.tsx`):
 
-- Computer: a black rail with the sections and **All apps** at its foot; a white top bar with the section's icon and name,
-  its pages as pills (a second row below 1280 px), search, Kiara, **New task**, notifications and the account.
+- Computer (owner, 2026-12-23): no fixed sidebar. The menu button opens it over the page in the colours of the theme, and
+  choosing a section closes it. The top bar has the section's icon and name, its pages as pills (a second row below
+  1280 px), search, Kiara, **New task**, the light and dark switch, notifications and the account.
+- Pages use the whole width of the window: no `max-w-*` on a page, only on dialogs and long text.
 - Phone: a top bar with the All apps button, the title, Kiara and notifications, and a bottom bar. The bottom bar shows
   Home, Tasks, Calls, Alerts and All apps, or, inside a section with pages, that section's first four pages and **More**.
 - A page hands its tabs to the frame with `useSectionTabs(tabs)` (`short` for a shorter phone name, `phoneOrder` for its

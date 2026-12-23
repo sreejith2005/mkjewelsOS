@@ -54,7 +54,7 @@ export function OverviewTab({
           <p className="py-6 text-center text-sm text-success">Everyone in this scope has cleared their assigned work.</p>
         ) : (
           <>
-            <ul className="flex flex-col gap-2">
+            <ul className="grid gap-2 2xl:grid-cols-2">
               {behind.slice(0, ATTENTION_LIMIT).map((row) => (
                 <li key={row.user_profile_id}>
                   <button

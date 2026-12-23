@@ -10,6 +10,7 @@ import {
 } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
 import { useAuth } from "@/auth/AuthContext";
+import { cn } from "@/lib/utils";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { ErrorPanel, LoadingPanels } from "@/features/analytics/components";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -347,9 +348,9 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const error = tab === "templates" ? templatesError : tab === "review" ? null : snapshotError ?? (showDuties ? templatesError : null);
 
   return (
-    <section data-focus-plain="" className="space-y-4 pb-20 text-task-text md:pb-6">
+    <section data-focus-plain="" className={cn("space-y-4 pb-20 text-task-text md:pb-6", inFrame && tab !== "templates" && "relative xl:[&>header+*]:!mt-0")}>
       {/* Header, tabs, filters and content share one left and right edge across the full width. */}
-      <header data-focus-pagehead="" >
+      <header className={inFrame && tab !== "templates" ? "xl:absolute xl:right-0 xl:top-0 xl:z-10" : undefined} data-focus-pagehead="">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="min-w-0">

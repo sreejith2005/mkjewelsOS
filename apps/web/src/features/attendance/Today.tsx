@@ -1,21 +1,25 @@
 import type { IconType } from "@/components/icons/createIcon";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   BriefcaseBusiness, CalendarDays, CalendarHeart, CalendarRange, CheckCircle2, ChevronRight, Clock3, FilePenLine, Fingerprint, History, Inbox, LocateFixed, ReceiptIndianRupee, SignIn, SignOut, Umbrella,
 } from "@/components/icons";
 import { Card, IconTile, LinkButton, Ring, TimelineRow, TONE, type Tone } from "@/components/kit";
-import { ATTENDANCE_PLACE, formatWorked, nearestLocation, shiftDays, type AttendanceDay, type AttendanceHome } from "@jewelos/core/attendance";
-import { attendancePunch, loadAttendanceDays } from "@jewelos/data/attendance/api";
+import { ATTENDANCE_PLACE, formatWorked, needsSelfie, nearestLocation, shiftDays, type AttendanceDay, type AttendanceHome } from "@jewelos/core/attendance";
+import { attendancePunch, loadAttendanceDays, loadAttendanceFaceState, registerAttendanceFace, type Selfie } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
+import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
 import { CorrectionDialog } from "./MyDays";
 import { OnDutyDialog } from "./OnDuty";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
-import { RadiusMap } from "./RadiusMap";
+import { StreetMap } from "./StreetMap";
 import { shiftMinutes } from "./shift";
 import type { AttendanceTab } from "./AttendancePage";
+
+// The check-in screen loads when it is needed, or as soon as the person reaches for the button.
+const PunchSheet = lazyPage("attendance-punch", () => import("./PunchSheet").then((module) => ({ default: module.PunchSheet })));
 
 type Fix = Readonly<{ latitude: number; longitude: number; accuracy: number }>;
 type Locating = "idle" | "finding" | "denied" | "unavailable";
@@ -38,8 +42,10 @@ type Dialog = "correction" | "on_duty" | "holidays" | null;
 export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome; onChanged: () => void; onGo: (tab: AttendanceTab) => void }>) {
   const [fix, setFix] = useState<Fix | null>(null);
   const [locating, setLocating] = useState<Locating>("idle");
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<Readonly<{ selfie: boolean; register: boolean }> | null>(null);
+  const [registered, setRegistered] = useState(false);
+  const face = useAttendanceLoad(() => loadAttendanceFaceState(), "face");
   const [failure, setFailure] = useState<string | null>(null);
   const [fixing, setFixing] = useState<AttendanceDay | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -61,15 +67,24 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const needsNote = away && home.rule.allow_outside;
   const blocked = away && !home.rule.allow_outside;
 
-  const punch = async () => {
+  const save = async (note: string, shots: readonly Selfie[]) => {
+    // Asked for again, so the place recorded is where the person is now.
+    const position = await refresh();
+    if (!position) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
+    if (sheet?.register && !registered) { await registerAttendanceFace(shots); setRegistered(true); }
+    const result = await attendancePunch(checkedIn ? "out" : "in", position.latitude, position.longitude, position.accuracy, note || undefined, shots[0]);
+    toast.success(`${result.kind === "in" ? "Checked in" : "Checked out"} at ${clock(result.at)}${result.location ? ` · ${result.location}` : ""}${result.late ? " · late" : ""}`);
+    if (result.face === "not_matched") toast.warning("Your selfie did not match your registered photo. Your reviewer will check it.");
+    setSheet(null);
+    void face.reload();
+    onChanged();
+  };
+  const openSheet = async () => {
     setBusy(true); setFailure(null);
     try {
-      const position = await refresh();
-      if (!position) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
-      const result = await attendancePunch(checkedIn ? "out" : "in", position.latitude, position.longitude, position.accuracy, needsNote ? note : undefined);
-      toast.success(`${result.kind === "in" ? "Checked in" : "Checked out"} at ${clock(result.at)}${result.location ? ` · ${result.location}` : ""}${result.late ? " · late" : ""}`);
-      setNote("");
-      onChanged();
+      if (!fix && !await refresh()) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
+      const state = face.data ?? await loadAttendanceFaceState();
+      setSheet({ selfie: needsSelfie(state), register: needsSelfie(state) && state.mine === "none" && !registered });
     } catch (cause) { setFailure(errorMessage(cause)); } finally { setBusy(false); }
   };
 
@@ -96,13 +111,14 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const toFix = [...days].reverse().find((day) => day.status === "missing_out" && day.day >= shiftDays(indiaToday(), -31));
   const shift = shiftMinutes(home.settings.shift_start, home.settings.shift_end);
   const inside = Boolean(anywhere || near?.inside);
+  const spot = near?.location ?? home.locations[0] ?? null;
   const status = locating === "finding" ? "Finding your location…"
     : locating === "denied" ? "Location is blocked. Allow location for JewelOS in the browser or phone settings."
     : locating === "unavailable" ? "Could not find your location. Turn on GPS and try again."
     : !fix ? "Location is needed to check in."
-    : anywhere ? `You can check in from anywhere${near?.inside ? ` (at ${near.location.name})` : ""}.`
+    : near?.inside ? `You are at ${near.location.name}`
+    : anywhere ? `${near ? `${near.distance.toLocaleString("en-IN")} m from ${near.location.name}. ` : ""}You can check ${checkedIn ? "out" : "in"} from anywhere.`
     : !near ? (home.rule.allow_outside ? "No check-in location is set for you; you can check in as a visit." : "No check-in location is set for you yet. Ask HR.")
-    : near.inside ? `You are at ${near.location.name}`
     : `${near.distance.toLocaleString("en-IN")} m from ${near.location.name}. ${home.rule.allow_outside ? "This will be a visit." : "Move closer to check in."}`;
   const trouble = locating === "denied" || locating === "unavailable" || (Boolean(fix) && blocked);
   const time = (value: string) => { const match = /^(\d{1,2}):(\d{2})/.exec(value); if (!match) return value; const hour = Number(match[1]); return `${((hour + 11) % 12) + 1}:${match[2]} ${hour < 12 ? "am" : "pm"}`; };
@@ -112,7 +128,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
       <h1 className="sr-only">Attendance today</h1>
       <section aria-label="Check in and out" className="-mx-4 overflow-hidden bg-task-bg md:mx-0 md:rounded-[1.375rem] md:shadow-card dark:md:ring-1 dark:md:ring-inset dark:md:ring-task-border">
         {home.can.check_in ? <div className="relative">
-          <RadiusMap inside={inside} person={fix} place={near?.location ?? home.locations[0] ?? null} />
+          <StreetMap accuracy={fix?.accuracy} className="h-64 md:h-[24rem]" credit="bottom-9" inside={inside} person={fix} place={spot} />
           <div className="absolute inset-x-3 top-3 flex items-start justify-center gap-2">
             <p className={cn("flex min-h-11 min-w-0 items-center gap-2 rounded-[1.375rem] bg-task-bg px-4 py-2 text-sm font-semibold shadow-card", trouble ? "text-tint-rose-ink" : "text-task-text")} role="status">{inside && !trouble && locating === "idle" ? <CheckCircle2 className="shrink-0 text-tint-green-ink" size={18} weight="fill" /> : null}<span className="min-w-0 break-words">{status}</span></p>
             <button aria-label="Find my location again" className="grid size-11 shrink-0 place-items-center rounded-full bg-task-bg text-task-text shadow-card" onClick={() => void refresh()} type="button"><LocateFixed size={20} /></button>
@@ -128,8 +144,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
           </div>
           {today && (today.late || today.status !== "working") ? <div className="mt-3"><StatusPill late={today.late} status={today.status} /></div> : null}
           {home.can.check_in ? <div className="mt-4 space-y-3">
-            {needsNote ? <label className="block"><span className="label">Where are you and why?</span><input className="field" maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Stock count at Andheri store" value={note} /></label> : null}
-            <Button className="h-[3.625rem] w-full rounded-[1.25rem] text-lg font-extrabold shadow-gold" disabled={busy || locating === "finding" || blocked || (needsNote && note.trim().length < 3)} onClick={() => void punch()}><Fingerprint size={26} />{busy ? "Saving…" : checkedIn ? "Check out" : "Check in"}</Button>
+            <Button className="h-[3.625rem] w-full rounded-[1.25rem] text-lg font-extrabold shadow-gold" disabled={busy || locating === "finding" || blocked} onClick={() => void openSheet()} onPointerEnter={PunchSheet.preload}><Fingerprint size={26} />{checkedIn ? "Check out" : "Check in"}</Button>
             {failure ? <Notice tone="danger">{failure}</Notice> : null}
             <p className="text-center text-[13px] text-task-text-muted">{fix ? `${near ? `${near.distance.toLocaleString("en-IN")} m from the pin, ` : ""}accurate to about ${fix.accuracy} m` : null}{fix && home.rule.must_check_in && home.settings.auto_absent && !today?.in ? ". " : ""}{home.rule.must_check_in && home.settings.auto_absent && !today?.in ? `Not in by ${time(home.settings.absent_after)}: marked absent and your tasks go to your buddy.` : ""}</p>
           </div> : <div className="mt-4"><Notice>Checking in is not turned on for your account.</Notice></div>}
@@ -156,6 +171,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
         </Card> : null}
       </div>
 
+      {sheet ? <Suspense fallback={null}><PunchSheet accuracy={fix?.accuracy} inside={inside} kind={checkedIn ? "out" : "in"} me={home.me} noteNeeded={needsNote} onClose={() => setSheet(null)} onLocate={() => void refresh()} onSave={save} person={fix} place={spot} register={sheet.register} selfie={sheet.selfie} status={status} /></Suspense> : null}
       {fixing ? <CorrectionDialog day={fixing.day} existing={fixing} onClose={() => setFixing(null)} onSaved={() => { setFixing(null); onChanged(); }} /> : null}
       {dialog === "correction" ? <CorrectionDialog day={null} existing={null} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} /> : null}
       {dialog === "on_duty" ? <OnDutyDialog onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} /> : null}

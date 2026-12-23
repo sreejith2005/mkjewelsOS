@@ -75,7 +75,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
         {...(requested ? { requestedFormTemplateId: requested } : {})} stage={stage} users={runtime.users} />
     </FmsContextFirst> : null;
   };
-  return <section className="mx-auto max-w-5xl space-y-4">
+  return <section className="w-full space-y-4">
     {back}
     {error ? <Notice tone="danger">{error}</Notice> : null}
     <header className="rounded-2xl border border-gold/20 p-5">

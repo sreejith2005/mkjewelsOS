@@ -7,3 +7,6 @@
 # patch-package diffs (apps/mobile/patches) must stay byte-exact LF: context lines are a single
 # space and a CRLF checkout would stop the patch applying on install.
 apps/mobile/patches/*.patch -text whitespace=-blank-at-eol,-blank-at-eof,-trailing-space
+
+# The face engine is served exactly as published (docs/ATTENDANCE.md).
+apps/web/public/assets/face-*/** -text -diff whitespace=-trailing-space,-blank-at-eof,-space-before-tab linguist-vendored

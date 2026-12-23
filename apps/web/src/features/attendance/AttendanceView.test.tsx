@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttendanceHome } from "@jewelos/core/attendance";
-const api = vi.hoisted(() => ({ loadAttendanceDays: vi.fn(), attendancePunch: vi.fn(), loadAttendanceRegister: vi.fn(), loadAttendanceRequests: vi.fn(), decideAttendanceRequest: vi.fn(), saveAttendanceRequest: vi.fn(), cancelAttendanceRequest: vi.fn() }));
+const api = vi.hoisted(() => ({ loadAttendanceDays: vi.fn(), attendancePunch: vi.fn(), loadAttendanceFaceState: vi.fn(), registerAttendanceFace: vi.fn(), loadAttendanceFaceReview: vi.fn(), loadAttendanceFacePhoto: vi.fn(), decideAttendanceFace: vi.fn(), markAttendanceFaceCheckSeen: vi.fn(), loadAttendanceRegister: vi.fn(), loadAttendanceRequests: vi.fn(), decideAttendanceRequest: vi.fn(), saveAttendanceRequest: vi.fn(), cancelAttendanceRequest: vi.fn() }));
 vi.mock("@jewelos/data/attendance/api", () => api);
+const engine = vi.hoisted(() => ({ loadFaceEngine: vi.fn(), readFace: vi.fn() }));
+vi.mock("./faceEngine", () => engine);
+import { fittingZoom, metresPerPixel } from "./StreetMap";
 import { radiusOffset } from "./RadiusMap";
 import { shiftMinutes } from "./shift";
 import { Team } from "./Team";
@@ -16,7 +19,9 @@ const home = (over: Partial<AttendanceHome> = {}): AttendanceHome => ({
   locations: [place], today: null, punches: [], holidays: [], pending_mine: 0, pending_review: 0, ...over,
 });
 const at = (latitude: number, longitude: number) => vi.stubGlobal("navigator", { ...window.navigator, geolocation: { getCurrentPosition: (done: (position: unknown) => void) => done({ coords: { latitude, longitude, accuracy: 10 } }) } });
-beforeEach(() => { api.loadAttendanceDays.mockResolvedValue({ user: { id: "me", name: "Riya" }, days: [] }); });
+const NO_FACE = { mode: "off", mine: "none", reviewer: false, to_review: 0 };
+const confirmIn = async () => fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^(Check in|Take selfie and check in)$/ }));
+beforeEach(() => { api.loadAttendanceFaceState.mockResolvedValue(NO_FACE); api.loadAttendanceDays.mockResolvedValue({ user: { id: "me", name: "Riya" }, days: [] }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); Object.values(api).forEach((mock) => mock.mockReset()); });
 
 it("checks in with the phone's place when the person is inside the radius", async () => {
@@ -25,7 +30,9 @@ it("checks in with the phone's place when the person is inside the radius", asyn
   render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
   expect(await screen.findByText("You are at Bandra Store")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Check in" }));
-  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined));
+  await confirmIn();
+  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, undefined));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 it("keeps Check in off outside the radius unless visits are allowed, and then asks why", async () => {
@@ -34,9 +41,91 @@ it("keeps Check in off outside the radius unless visits are allowed, and then as
   expect(await screen.findByText(/Move closer to check in/)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Check in" }) as HTMLButtonElement).disabled).toBe(true);
   view.rerender(<Today home={home({ rule: { check_mode: "assigned", allow_outside: true, must_check_in: true } })} onChanged={vi.fn()} onGo={vi.fn()} />);
-  expect((screen.getByRole("button", { name: "Check in" }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Where are you and why?"), { target: { value: "Exhibition" } });
-  expect((screen.getByRole("button", { name: "Check in" }) as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect((sheet.getByRole("button", { name: "Check in" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(sheet.getByLabelText(/^Reason/), { target: { value: "Client visit" } });
+  fireEvent.change(sheet.getByLabelText("Remarks"), { target: { value: "Andheri" } });
+  api.attendancePunch.mockResolvedValue({ kind: "in", at: new Date().toISOString(), place: "outside", distance_m: null, late: false, location: null });
+  await confirmIn();
+  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.2, 72.9, 10, "Client visit: Andheri", undefined));
+});
+
+describe("face check", () => {
+  const shot = { descriptor: Array.from({ length: 128 }, () => 0.1), photo: "photo" };
+  const camera = (allowed = true) => {
+    const stop = vi.fn();
+    vi.stubGlobal("navigator", { ...window.navigator, geolocation: { getCurrentPosition: (done: (position: unknown) => void) => done({ coords: { latitude: 19.0597, longitude: 72.8296, accuracy: 10 } }) },
+      mediaDevices: { getUserMedia: allowed ? vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] }) : vi.fn().mockRejectedValue(new DOMException("no", "NotAllowedError")) } });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(640);
+    return stop;
+  };
+  beforeEach(() => { engine.loadFaceEngine.mockResolvedValue({}); engine.readFace.mockResolvedValue(shot); });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("asks for agreement, registers the face once and checks in with the same picture", async () => {
+    const stop = camera();
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "require" });
+    api.attendancePunch.mockResolvedValue({ kind: "in", at: new Date().toISOString(), place: "office", distance_m: 1, late: false, location: "Bandra Store", face: "waiting" });
+    render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    const agree = await screen.findByRole("button", { name: "I agree, open the camera" });
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(agree);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Take selfie and check in" }) as HTMLButtonElement).disabled).toBe(false));
+    await confirmIn();
+    await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, shot), { timeout: 3000 });
+    expect(api.registerAttendanceFace).toHaveBeenCalledWith([shot, shot, shot]);
+    await waitFor(() => expect(stop).toHaveBeenCalled());
+  });
+
+  it("keeps the screen open with the reason when the face does not match", async () => {
+    camera();
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "require", mine: "approved" });
+    api.attendancePunch.mockRejectedValue(new Error("This does not look like your registered face."));
+    render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Take selfie and check in" }) as HTMLButtonElement).disabled).toBe(false));
+    await confirmIn();
+    expect(await screen.findByText(/does not look like your registered face/)).toBeTruthy();
+    expect(api.registerAttendanceFace).not.toHaveBeenCalled();
+  });
+
+  it("does not check in without the camera, and needs none from an excused person", async () => {
+    camera(false);
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "record", mine: "approved" });
+    const view = render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    expect(await screen.findByText(/The camera is blocked/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Take selfie and check in" })).toBeNull();
+    view.unmount();
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "record", mine: "excused" });
+    render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    expect(within(await screen.findByRole("dialog")).queryByLabelText("Camera")).toBeNull();
+  });
+
+  it("shows faces to review only to reviewers while the check is on", async () => {
+    api.loadAttendanceRegister.mockResolvedValue({ from: "", to: "", people: [] });
+    api.loadAttendanceFaceReview.mockResolvedValue({ status: null, checks: [], waiting: [{ user_id: "u", name: "Asha Demo", branch: "Bandra Store", at: new Date().toISOString() }] });
+    api.loadAttendanceFacePhoto.mockResolvedValue("abcd");
+    const view = render(<Team home={home()} onChanged={vi.fn()} />);
+    await screen.findByText("Nobody to show");
+    expect(api.loadAttendanceFaceReview).not.toHaveBeenCalled();
+    view.unmount();
+    api.loadAttendanceFaceState.mockResolvedValue({ mode: "require", mine: "approved", reviewer: true, to_review: 1 });
+    render(<Team home={home()} onChanged={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve Asha Demo's face" }));
+    await waitFor(() => expect(api.decideAttendanceFace).toHaveBeenCalledWith("u", "approve"));
+  });
+});
+
+it("zooms the map to show the whole circle, and does not chase someone kilometres away", () => {
+  const zoom = fittingZoom(place, place, 360, 250);
+  expect(place.radius_m / metresPerPixel(place.latitude, zoom)).toBeLessThan(125);
+  expect(fittingZoom({ ...place, radius_m: 1000 }, null, 360, 250)).toBeLessThan(zoom);
+  expect(fittingZoom(place, { latitude: 19.3, longitude: 72.9 }, 360, 250)).toBe(zoom);
 });
 
 it("offers no check-in to someone it is not turned on for", () => {
