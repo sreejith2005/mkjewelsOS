@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { groupNavigation, orderSidebarItems, type PageId } from "@jewelos/core";
-import { Bell, CheckCircle2, DotsNine, Home, MoreHorizontal, Phone, Plus, Search, Sparkles, X, type IconType } from "@/components/icons";
+import type { PageId } from "@jewelos/core";
+import { Bell, CheckCircle2, DotsNine, Home, Menu, MoreHorizontal, Phone, Plus, Search, Sparkles, X, type IconType } from "@/components/icons";
 import { Avatar, IconTile, type Tone } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
+import type { ShellNavItem } from "./ApplicationShell";
 import type { SectionTab } from "./sectionChrome";
 
 /**
- * Classic's frame (premium design, docs/design/premium): on a computer a dark rail of sections and one top bar with the
- * section's pages; on a phone a top bar and a bottom bar. Inside a section that has pages, the bottom bar shows those
+ * Classic's frame (premium design, docs/design/premium; sidebar as the owner asked on 2026-12-23): on a computer one top
+ * bar with the section's pages, whose menu button opens the sidebar over the page; on a phone a top bar and a bottom bar. Inside a section that has pages, the bottom bar shows those
  * pages, and the nine dots open every section. `nav` is the menu App already resolved; nothing here decides access.
  */
 
@@ -19,51 +19,19 @@ const PAGE_TONE: Partial<Record<PageId, Tone>> = {
 };
 export const pageTone = (id: PageId): Tone => PAGE_TONE[id] ?? "slate";
 
-const itemKey = (item: ShellNavItem) => item.navKey ?? item.id;
-/** Every section in the company's order; alerts have their own place in the bars. */
-export function railItems(nav: readonly ShellNavItem[], order: readonly string[] | null | undefined): readonly ShellNavItem[] {
-  const items = groupNavigation(nav).flatMap((group) => group.items).filter((item) => item.id !== "notifications");
-  return order?.length ? orderSidebarItems(items, order) : items;
-}
-
-export function SectionRail({ badges, currentPage, drawerOpen, logoUrl, nav, navigate, onOpenMenu, order }: Readonly<{
-  badges?: Readonly<Record<string, number>> | undefined; currentPage: PageId; drawerOpen: boolean; logoUrl: string; nav: readonly ShellNavItem[]; navigate: (path: string) => void; onOpenMenu: () => void; order: readonly string[] | null | undefined;
-}>) {
-  const list = useRef<HTMLDivElement>(null);
-  // The section on screen is in view when the rail is longer than the window.
-  useEffect(() => { list.current?.querySelector<HTMLElement>("[aria-current]")?.scrollIntoView?.({ block: "nearest" }); }, [currentPage]);
-  return (
-    <nav aria-label="Main sections" className="fixed inset-y-0 left-0 z-30 hidden w-[5.75rem] flex-col bg-hero px-1.5 pb-3 pt-4 text-hero-text dark:border-r dark:border-task-border md:flex">
-      <button aria-label="MK Jewels, go to Home" className="mx-auto mb-3 flex min-h-11 w-full items-center justify-center rounded-xl px-2 hover:bg-hero-text/10" onClick={() => navigate("/")} type="button"><img alt="" className="h-auto w-full max-w-[4.25rem]" src={logoUrl} /></button>
-      <div className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain" ref={list}>
-        {railItems(nav, order).map((item) => {
-          const selected = navItemSelected(item, currentPage);
-          const Icon = item.Icon;
-          const count = badges?.[item.id];
-          return <button aria-current={selected ? "page" : undefined} className={cn("flex w-full flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-center text-xs leading-[0.9375rem] transition-colors", selected ? "font-bold text-hero-text" : "font-medium text-hero-muted hover:bg-hero-text/10 hover:text-hero-text")} key={itemKey(item)} onClick={() => navigate(item.path)} onFocus={item.preload} onPointerEnter={item.preload} type="button">
-            <span className={cn("relative grid h-[2.125rem] w-[3.25rem] place-items-center rounded-xl", selected && "bg-hero-gold text-on-gold")}><Icon size={23} weight={selected ? "fill" : "regular"} />{count ? <CountDot count={count} /> : null}</span>
-            <span className="max-w-full break-words">{item.label}</span>
-          </button>;
-        })}
-      </div>
-      <button aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="All apps" className="mt-2 flex w-full flex-col items-center gap-1 rounded-xl py-2 text-xs font-medium text-hero-muted hover:bg-hero-text/10 hover:text-hero-text" onClick={onOpenMenu} type="button"><DotsNine size={24} />All apps</button>
-    </nav>
-  );
-}
-
 function CountDot({ count }: Readonly<{ count: number }>) {
   return <span className="absolute -right-0.5 -top-1 min-w-4 rounded-full bg-hero px-1 text-center text-[11px] font-bold leading-4 text-hero-text ring-2 ring-task-bg dark:bg-gold dark:text-on-gold">{count > 99 ? "99+" : count}</span>;
 }
 
-export function ClassicTopBar({ account, bell, current, currentPage, developerRow, drawerOpen, greeting, kiaraBadge = 0, onNewTask, onOpenKiara, onOpenMenu, onSearch, profileName, tabs, title }: Readonly<{
+export function ClassicTopBar({ account, bell, current, currentPage, developerRow, drawerOpen, greeting, kiaraBadge = 0, onNewTask, onOpenKiara, onOpenMenu, onSearch, profileName, tabs, themeToggle, title }: Readonly<{
   account: ReactNode; bell: ReactNode; current: ShellNavItem | undefined; currentPage: PageId; developerRow?: ReactNode; drawerOpen: boolean; greeting: string; kiaraBadge?: number | undefined; onOpenKiara?: (() => void) | undefined; onNewTask?: (() => void) | undefined;
-  onOpenMenu: () => void; onSearch: () => void; profileName: string; tabs: readonly SectionTab[]; title: string;
+  onOpenMenu: () => void; onSearch: () => void; profileName: string; tabs: readonly SectionTab[]; themeToggle: ReactNode; title: string;
 }>) {
   const home = currentPage === "home";
   return (
     <header className="sticky top-0 z-30 bg-obsidian pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:border-b md:border-task-border md:bg-task-bg md:px-4 lg:px-6">
       <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-3">
-        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:hidden", home && "hidden")} onClick={onOpenMenu} type="button"><DotsNine size={24} /></button>
+        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5", home && "hidden md:grid")} onClick={onOpenMenu} title="Menu" type="button"><DotsNine className="md:hidden" size={24} /><Menu className="hidden md:block" size={24} /></button>
         {home ? <span className="ml-2 mr-1 md:hidden"><Avatar name={profileName} size={42} tone="gold" /></span> : null}
         {current ? <IconTile className="hidden md:grid" icon={current.Icon as IconType} size={40} tone={pageTone(current.id)} /> : null}
         <div className="min-w-0 flex-1 md:flex-none">
@@ -72,9 +40,10 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
         </div>
         {tabs.length ? <div className="hidden min-w-0 flex-1 xl:block"><SectionPills tabs={tabs} title={title} /></div> : <span className="hidden flex-1 md:block" />}
         {tabs.length ? <span className="hidden flex-1 md:block xl:hidden" /> : null}
-        <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className={cn("size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:flex md:h-10 md:w-auto md:items-center md:gap-2 md:bg-obsidian md:px-3.5 md:text-sm md:text-task-text-muted md:ring-1 md:ring-inset md:ring-task-border 2xl:w-64", tabs.length ? "hidden" : "grid")} onClick={onSearch} type="button"><Search size={20} /><span className="hidden 2xl:inline">Search</span><kbd className="ml-auto hidden font-sans text-xs font-semibold 2xl:inline">Ctrl K</kbd></button>
+        <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className={cn("size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:flex md:h-10 md:w-auto md:items-center md:gap-2 md:bg-obsidian md:px-3.5 md:text-sm md:text-task-text-muted md:ring-1 md:ring-inset md:ring-task-border 2xl:w-64", tabs.length ? "hidden" : "hidden min-[430px]:grid")} onClick={onSearch} type="button"><Search size={20} /><span className="hidden 2xl:inline">Search</span><kbd className="ml-auto hidden font-sans text-xs font-semibold 2xl:inline">Ctrl K</kbd></button>
         {onOpenKiara ? <button aria-label={kiaraBadge ? `Ask Kiara, ${kiaraBadge} questions waiting for you` : "Ask Kiara"} className="relative grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5" onClick={onOpenKiara} title="Ask Kiara" type="button"><Sparkles size={22} weight="duotone" />{kiaraBadge ? <CountDot count={kiaraBadge} /> : null}</button> : null}
         {onNewTask ? <button className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gold pl-3.5 pr-4 text-sm font-bold text-on-gold hover:brightness-105 md:inline-flex" onClick={onNewTask} type="button"><Plus size={18} />New task</button> : null}
+        {themeToggle}
         {bell}
         <span className={home ? "hidden md:block" : "hidden md:block"}>{account}</span>
       </div>

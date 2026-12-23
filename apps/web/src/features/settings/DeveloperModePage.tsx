@@ -55,7 +55,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
   const on = controls.section_availability[current.page] !== false;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+    <div className="w-full">
       <PageHeader
         actions={<Button onClick={onBack} variant="secondary"><ArrowLeft className="size-4" />Settings</Button>}
         eyebrow={offCount ? `${offCount} section${offCount === 1 ? "" : "s"} off` : "Every section is on"}

@@ -57,7 +57,7 @@ export function SettingsPage({ path, onNavigate }: Readonly<{ path: string; onNa
     })}
   </nav>;
 
-  const content = active ? <section aria-labelledby="settings-section-title" className="min-w-0 max-w-5xl flex-1">
+  const content = active ? <section aria-labelledby="settings-section-title" className="min-w-0 flex-1">
     {phone ? <button className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-task-text-muted" onClick={() => onNavigate("/settings")} type="button"><ChevronRight aria-hidden className="size-4 rotate-180" />Settings</button> : null}
     <h2 className="mb-4 text-2xl font-extrabold tracking-[-0.02em]  text-task-text" id="settings-section-title">{activeSection?.label}</h2>
     {active === "diagnostics" ? <ReportDiagnostics />

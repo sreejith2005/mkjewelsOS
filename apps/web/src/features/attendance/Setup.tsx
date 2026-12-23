@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
-import type { PayBasis } from "@jewelos/core/attendance";
+import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
-  saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  loadAttendanceFaceState, saveAttendanceFaceMode, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -11,6 +11,7 @@ import { SectionCard } from "@/components/ds";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
 import { dayLabel, indiaToday, rupees, Segmented, useAttendanceLoad } from "./parts";
+import { StreetMap } from "./StreetMap";
 
 type Part = "people" | "approvers" | "locations" | "holidays" | "rules";
 
@@ -27,7 +28,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} />}
+        : <><FaceRule /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
     </div>
   );
 }
@@ -214,6 +215,8 @@ function LocationDialog({ draft, branches, onClose, onSaved }: Readonly<{ draft:
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const set = (patch: Partial<LocationDraft>) => setValue((current) => ({ ...current, ...patch }));
+  const spot = value.latitude.trim() && value.longitude.trim() && Math.abs(Number(value.latitude)) <= 85 && Math.abs(Number(value.longitude)) <= 180
+    ? { latitude: Number(value.latitude), longitude: Number(value.longitude), radius_m: Math.max(Number(value.radius_m) || 0, 1) } : null;
   const here = () => navigator.geolocation?.getCurrentPosition(
     (position) => set({ latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }),
     () => setFailure("Could not read your location. Allow location and try again."), { enableHighAccuracy: true, timeout: 20000 });
@@ -230,6 +233,7 @@ function LocationDialog({ draft, branches, onClose, onSaved }: Readonly<{ draft:
           <label className="block"><span className="label">Latitude</span><input className="field" inputMode="decimal" onChange={(event) => set({ latitude: event.target.value })} required value={value.latitude} /></label>
           <label className="block"><span className="label">Longitude</span><input className="field" inputMode="decimal" onChange={(event) => set({ longitude: event.target.value })} required value={value.longitude} /></label>
         </div>
+        {spot ? <StreetMap className="h-56 rounded-xl" inside person={null} place={spot} /> : null}
         <Button onClick={here} type="button" variant="secondary"><LocateFixed className="size-4" />Use my current location</Button>
         <label className="block"><span className="label">Radius (metres)</span><input className="field" max={5000} min={25} onChange={(event) => set({ radius_m: event.target.value })} required type="number" value={value.radius_m} /></label>
         <p className="text-xs text-task-text-muted">Stand at the entrance and press "Use my current location", or paste the position from Google Maps. 100–200 m suits most stores.</p>
@@ -272,6 +276,34 @@ function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onCha
   );
 }
 
+// ------------------------------------------------------------------ Face check
+const FACE_CHOICES: readonly Readonly<{ id: FaceMode; label: string; hint: string }>[] = [
+  { id: "off", label: "Off", hint: "People check in with their location only." },
+  { id: "record", label: "Selfie, and flag", hint: "Everyone takes a selfie. A face that does not match is accepted and shown to the reviewer." },
+  { id: "require", label: "Selfie must match", hint: "A face that does not match cannot check in or out." },
+];
+function FaceRule() {
+  const state = useAttendanceLoad(() => loadAttendanceFaceState(), "face-rule");
+  const [busy, setBusy] = useState(false);
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  if (!state.data) return <SkeletonRows rows={2} />;
+  const mode = state.data.mode;
+  const choose = async (next: FaceMode) => {
+    if (next === mode || busy) return;
+    setBusy(true);
+    try { await saveAttendanceFaceMode(next); toast.success("Face check saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+  };
+  return <SectionCard title="Face check">
+    <fieldset className="grid gap-2 lg:grid-cols-3" disabled={busy}><legend className="sr-only">Face check at check-in and check-out</legend>
+      {FACE_CHOICES.map((choice) => <label className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${mode === choice.id ? "border-gold bg-tint-gold/50" : "border-task-border"}`} key={choice.id}>
+        <input checked={mode === choice.id} className="mt-1 size-4 accent-gold" name="face-check" onChange={() => void choose(choice.id)} type="radio" />
+        <span className="text-sm"><span className="block font-medium text-task-text">{choice.label}</span><span className="block text-xs text-task-text-muted">{choice.hint}</span></span>
+      </label>)}
+    </fieldset>
+    <p className="mt-3 text-xs text-task-text-muted">Each person registers their face at their next check-in; approve them under Team. Selfies are deleted after 30 days.</p>
+  </SectionCard>;
+}
+
 // ------------------------------------------------------------------ Rules
 function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: AttendanceSettings; onSaved: () => void; startedOn: string }>) {
   const [start, setStart] = useState(startedOn);
@@ -306,7 +338,7 @@ function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: Attendance
           <p className="basis-full text-xs text-task-text-muted">Days before it show as “Not started”, never absent.</p>
         </div>
         <div className="space-y-2">
-          <Switch checked={value.auto_absent} hint="People set to \u201cMust check in\u201d who have not checked in by the time below (not on week off, holiday or approved leave) are marked absent; their tasks, CRM follow-ups and FMS steps for the day go to their buddy. A later check-in gives the work back." label="Mark absent when nobody checks in" onChange={(next) => set("auto_absent", next)} />
+          <Switch checked={value.auto_absent} hint="People set to “Must check in” who have not checked in by the time below (not on week off, holiday or approved leave) are marked absent; their tasks, CRM follow-ups and FMS steps for the day go to their buddy. A later check-in gives the work back." label="Mark absent when nobody checks in" onChange={(next) => set("auto_absent", next)} />
           <label className="block max-w-xs"><span className="label">Mark absent after</span><input className="field" onChange={(event) => set("absent_after", event.target.value)} type="time" value={value.absent_after} /></label>
         </div>
         <div className="space-y-2">

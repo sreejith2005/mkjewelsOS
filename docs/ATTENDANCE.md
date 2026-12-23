@@ -1,7 +1,7 @@
 # Attendance
 
-Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team). Migration
-`0587_attendance.sql`, tests `supabase/tests/0587_attendance.test.sql`, shared shapes in
+Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team). Migrations
+`0587_attendance.sql`, `0589`, `0601` (face check), tests `supabase/tests/0587_attendance.test.sql`, `0601_attendance_face_check.test.sql`, shared shapes in
 `packages/core/src/attendance`, data calls in `packages/data/src/attendance/api.ts`, screens in
 `apps/web/src/features/attendance`.
 
@@ -9,7 +9,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 
 | Tab | Who | What |
 |---|---|---|
-| Home (tab id `today`) | everyone with `attendance.check_in` | Distance to the nearest own location drawn as the allowed circle (no street map), hours today, Check in / Check out, this month's figures, today's punches |
+| Home (tab id `today`) | everyone with `attendance.check_in` | Street map with the allowed circle and the person's dot, hours today, Check in / Check out, this month's figures, today's punches |
 | My days | everyone | Month calendar (P, H, S, M, A, L, HL, W, HO), totals, "Ask for correction" on a day |
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
 | Leave | everyone | The existing leave applications (Availability, migrations 0174-0178): apply, handover, summary, HR review |
@@ -45,6 +45,39 @@ The section has a Developer Mode switch like every other section (`assert_module
 - The Android app needs the shell with location enabled (`geolocationEnabled`, `ACCESS_FINE_LOCATION`), versionCode 21
   or later. A determined person can fake GPS on a rooted phone; the place, distance and accuracy are kept with every
   punch for review.
+
+### The check-in screen (owner, 2026-12-23)
+
+`PunchSheet.tsx`: time, street map, place, the person, Reason and Remarks (saved as the punch's note, "Reason: remarks"),
+and the camera when the face check is on. It is a separate download, fetched when somebody reaches for the button.
+
+`StreetMap.tsx` shows about ten OpenStreetMap squares without a map library. The map service sees which squares are
+asked for and the internet address, as with any web page, but no name or exact position. Their rules
+(operations.osmfoundation.org/policies/tiles): the credit stays visible, nothing is fetched ahead, and there is no
+guarantee; when it does not answer, the drawn circle (`RadiusMap.tsx`) shows and check-in works as usual. No street
+address is shown: that would send each person's position to an address service.
+
+### Face check (migration 0601)
+
+Setup > Rules > **Face check**: Off (as released), **Selfie, and flag**, **Selfie must match**.
+
+- **On the phone** (`faceEngine.ts`): face-api 1.7.15 (MIT), served from `apps/web/public/assets/face-1.7.15`, turns the
+  picture into 128 numbers. About 7 MB, downloaded once per device, only on the check-in screen and only when the face
+  check is on; it is not part of the JavaScript budget, so keep it out of every other page. No outside service is used.
+- **In the database**: `attendance_punch` compares the numbers with the registered face (distance up to 0.5 is the same
+  person; `attendance.face_limit()`), and refuses a check-in without a selfie, so an old app cannot skip it. A refused
+  try is an answer, not an error, so it is kept for the reviewer; ten an hour at most.
+- **Registering**: once, by the person, after agreeing (`agreed_at`); then approved under Team > Face check. Until then
+  check-ins are accepted as "Face not approved yet". A reviewer can ask for a new registration or excuse a person.
+- **Who sees photos**: the person, and whoever reviews them (`attendance.review` in store scope, or an approver), one
+  photo at a time through `attendance_face_photo`. Never their own approval.
+- **Deleting**: `attendance.clear_old_faces()` nightly (pg_cron `attendance-clear-faces`): selfies after 30 days,
+  registered faces 30 days after the account is closed.
+- **Limits**: the numbers are made on the phone, so a technical person could forge them, and a good photo of a colleague
+  may pass; the kept selfie is what shows it. There is no blink or head-turn test.
+
+Release: apply 0601, then the web; either order is safe (without 0601 the face check is Off). HR starts with "Selfie, and
+flag" for some days, approves everyone's face, then chooses "Selfie must match".
 
 ## How a day is counted (`attendance.day_rows`)
 

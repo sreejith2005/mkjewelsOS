@@ -40,6 +40,20 @@ export type AttendanceRequest = Readonly<{
   review_note: string | null; reviewer: string | null; recorded: Readonly<{ in: string | null; out: string | null }> | null;
 }>;
 
+/** The face check (migration 0601): a selfie at check-in and check-out, compared by the database. */
+export type FaceMode = "off" | "record" | "require";
+export type FaceStatus = "none" | "pending" | "approved" | "excused";
+export type FaceState = Readonly<{ mode: FaceMode; mine: FaceStatus; reviewer: boolean; to_review: number }>;
+export type FaceWaiting = Readonly<{ user_id: string; name: string; branch: string | null; at: string }>;
+export type FaceCheckRow = Readonly<{ id: string; user_id: string; name: string; branch: string | null; at: string; kind: "in" | "out"; result: "matched" | "waiting" | "not_matched" | "refused"; photo: boolean; reviewed: boolean }>;
+export type FaceReview = Readonly<{ status: FaceStatus | null; waiting: readonly FaceWaiting[]; checks: readonly FaceCheckRow[] }>;
+/** Whether this person's next check-in needs a selfie. The database asks for it too. */
+export const needsSelfie = (state: Pick<FaceState, "mode" | "mine">): boolean => state.mode !== "off" && state.mine !== "excused";
+
+/** Offered on the check-in screen; saved at the start of the note. */
+export const ATTENDANCE_REASONS = ["Out for official reason", "Client visit", "Another store", "Exhibition or event", "Vendor or workshop", "Personal work", "Other"] as const;
+export const punchNote = (reason: string, remarks: string): string => [reason, remarks.trim()].filter(Boolean).join(": ").slice(0, 300);
+
 export type PayBasis = "monthly" | "daily" | "hourly";
 export type SalarySlip = Readonly<{
   user_id: string; name: string; code: string | null; month: string; basis: PayBasis | null; rate: number | null; month_days: number;

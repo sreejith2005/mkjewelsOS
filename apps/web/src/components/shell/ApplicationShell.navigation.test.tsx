@@ -64,8 +64,8 @@ describe("navigation stays behind the menu button", () => {
   it("keeps All apps closed on CRM V2 until it is asked for", () => {
     render(<ShellHarness currentPage="crm" navigate={vi.fn()} path="/crm/v2" />);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Open navigation" }).className).toContain("md:hidden");
-    expect(within(screen.getByRole("navigation", { name: "Main sections" })).getByRole("button", { name: "All apps" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("button", { name: "Open navigation" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("navigation", { name: "Main sections" })).toBeNull();
   });
 });
 
@@ -120,9 +120,6 @@ describe("application navigation drawer", () => {
     const drawer = await screen.findByRole("dialog", { name: "Navigation" });
     const selected = within(drawer).getAllByRole("button", { current: "page" });
     expect(selected.map((item) => item.textContent)).toEqual([label]);
-
-    const rail = screen.getByRole("navigation", { name: "Main sections", hidden: true });
-    expect([...rail.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent)).toEqual([label]);
 
     await user.click(within(drawer).getByRole("button", { name: "Close navigation" }));
     await user.click(screen.getByRole("button", { name: "Find a section" }));
@@ -188,6 +185,15 @@ describe("application navigation drawer", () => {
 });
 
 describe("topbar", () => {
+  it("switches between day and night", async () => {
+    const onThemeChange = vi.fn();
+    render(<ApplicationShell branch={null} currentPage="home" drawerOpen={false} launcherItems={[]} logoDarkUrl="" logoLightUrl="" nav={nav} navigate={vi.fn()} onDrawerOpenChange={vi.fn()} onLogout={vi.fn()} onThemeChange={onThemeChange} path="/" profile={profile} theme="light">Page</ApplicationShell>);
+    const toggle = within(screen.getByRole("banner")).getByRole("switch", { name: "Dark mode" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await userEvent.setup().click(toggle);
+    expect(onThemeChange).toHaveBeenCalledExactlyOnceWith("dark");
+  });
+
   it("names the section on screen", () => {
     render(<ShellHarness navigate={vi.fn()} />);
     expect(within(screen.getByRole("banner")).getByText("Tasks")).toBeTruthy();

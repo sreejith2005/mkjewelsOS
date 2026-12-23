@@ -3,12 +3,13 @@ import { ChevronLeft, ChevronRight, Clock3, Hourglass, MapPin, PlaneTakeoff, Sea
 import { Avatar, Card, Chip, Gauge, Progress, StatCard, TONE, type Tone } from "@/components/kit";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
-import { loadAttendanceRegister, loadAttendanceRequests } from "@jewelos/data/attendance/api";
+import { loadAttendanceFaceState, loadAttendanceRegister, loadAttendanceRequests } from "@jewelos/data/attendance/api";
 import { Button } from "@/components/ui";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { cn } from "@/lib/utils";
 import { DAY_LEGEND, DayMark } from "./day";
 import { MyDays } from "./MyDays";
+import { FacesToReview, PersonFace } from "./Faces";
 import { DecideDialog } from "./Requests";
 import { clock, dayLabel, indiaToday, monthLabel, Segmented, Stat, StatusPill, statusTone, useAttendanceLoad } from "./parts";
 
@@ -30,6 +31,8 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   const stores = useMemo(() => [...new Set((state.data?.people ?? []).map((person) => person.branch).filter((name): name is string => Boolean(name)))].sort(), [state.data]);
   const inStore = (state.data?.people ?? []).filter((person) => !store || person.branch === store);
   const people = inStore.filter((person) => !query.trim() || `${person.name} ${person.code ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const face = useAttendanceLoad(() => loadAttendanceFaceState(), "face");
+  const faces = Boolean(face.data?.reviewer && face.data.mode !== "off");
   const move = (step: number) => setAnchor(span === "month" ? shiftMonths(anchor, step) : shiftDays(anchor, span === "week" ? step * 7 : step));
   const label = span === "day" ? dayLabel(anchor, "long") : span === "week" ? `${dayLabel(range.from)} – ${dayLabel(range.to)}` : monthLabel(anchor);
   const sum = (key: keyof Person["totals"]) => people.reduce((total, person) => total + person.totals[key], 0);
@@ -81,6 +84,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
         </Card>
         <aside className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
           {home.can.review ? <ToApprove onChanged={() => { onChanged(); void state.reload(); }} pending={home.pending_review} /> : null}
+          {faces ? <FacesToReview onChanged={() => void face.reload()} /> : null}
           {live && !store && stores.length > 1 ? <Card title="Stores now"><ul className="space-y-3">{stores.map((name) => {
             const days = (state.data?.people ?? []).filter((person) => person.branch === name).map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day));
             const count = days.filter(isIn).length;
@@ -88,7 +92,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
           })}</ul></Card> : null}
         </aside>
       </div>
-      {open ? <Drawer onClose={() => setOpen(null)} title={open.name} width="lg"><MyDays title={open.branch ?? "Days"} userId={open.id} /></Drawer> : null}
+      {open ? <Drawer onClose={() => setOpen(null)} title={open.name} width="lg"><MyDays title={open.branch ?? "Days"} userId={open.id} />{faces && open.id !== home.me.id ? <PersonFace name={open.name} userId={open.id} /> : null}</Drawer> : null}
     </div>
   );
 }

@@ -263,7 +263,7 @@ export function FMSBuilderPage() {
   );
 
   if (tasksFor) return (
-    <section className="mx-auto w-full max-w-7xl space-y-4">
+    <section className="w-full space-y-4">
       <Button onClick={() => { setTasksFor(null); setUploadRunId(undefined); void refresh(); }} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button>
       <FMSTasksPage
         key={tasksFor === "all" ? "linked" : tasksFor.key}
