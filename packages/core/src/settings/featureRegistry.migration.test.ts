@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PAGE_IDS } from "../roleMenu";
 import { FEATURE_REGISTRY, featureAncestors, featureSection } from "./featureRegistry";
 
-// The database keeps Developer Mode's parts too (feature_registry(), 0607) and the functions each part owns. The
+// The database keeps Developer Mode's parts too (feature_registry(), 0608) and the functions each part owns. The
 // newest migration that redefines either is the one in force.
 const dir = fileURLToPath(new URL("../../../../supabase/migrations/", import.meta.url));
 const migrations = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort().map((name) => readFileSync(dir + name, "utf8"));

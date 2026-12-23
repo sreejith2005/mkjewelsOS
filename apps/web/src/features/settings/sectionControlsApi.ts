@@ -4,7 +4,7 @@ import { validateSectionControls, type SectionControls } from "@jewelos/core";
 // Kept apart from ./api so the app's first screen, which saves Developer Mode, does not carry the Settings page's data
 // functions (purge, retirement, organization saves).
 /**
- * Saves the sections and Developer Mode's parts together (0607). Until the database has 0607 the old save is used: it
+ * Saves the sections and Developer Mode's parts together (0608). Until the database has 0608 the old save is used: it
  * keeps the sections and cannot store parts, so a part switched off then stays on.
  */
 export async function saveSectionControls(controls:SectionControls):Promise<SectionControls>{

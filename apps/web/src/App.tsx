@@ -90,6 +90,8 @@ const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/c
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
+// Phone alerts are on for everyone; asks only what the phone itself must be asked (0600, 0603).
+const PhoneAlertsPrompt = lazyPage("phone-alerts", () => import("@/features/notifications/PhoneAlertsPrompt").then((module) => ({ default: module.PhoneAlertsPrompt })));
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const DropdownMasterPage = lazyPage("dropdown-master", () => import("@/pages/DropdownMasterPage").then((module) => ({ default: module.DropdownMasterPage })));
 const FormsPage = lazyPage("forms", () => import("@/pages/FormsPage").then((module) => ({ default: module.FormsPage })));
@@ -374,13 +376,6 @@ function AppShell() {
     return () => { active = false; };
   }, [profile?.id, refreshSectionControls]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["settings"], refresh: refreshSectionControls });
-  // Phone alerts in the Android app (0600): this phone is registered for the signed-in person, once.
-  useEffect(() => {
-    if (!profile?.id) return;
-    const id = profile.id;
-    const timer = window.setTimeout(() => { void import("@/features/notifications/phoneAlerts").then((module) => module.startPhoneAlerts(id)).catch(() => undefined); }, 1_500);
-    return () => window.clearTimeout(timer);
-  }, [profile?.id]);
   useEffect(() => {
     document.documentElement.dataset.tableDensity = preferences.table_density;
     return () => { delete document.documentElement.dataset.tableDensity; };
@@ -393,10 +388,22 @@ function AppShell() {
     replaceUrl(target);
     navigate(target);
   }, [navigate, path, profile]);
+  // Management insights, Supervision and everyone's performance moved from the Dashboard to Reports (2026-12-23).
+  // Notifications, bookmarks and saved views still carry the old address.
+  useEffect(() => {
+    const { search: old } = window.location;
+    if (path !== "/dashboard" || !profile || !old) return;
+    let current = true;
+    void import("@/features/reports/reportViews").then(({ movedDashboardPath }) => {
+      const target = current ? movedDashboardPath(old) : null;
+      if (target) { replaceUrl(target); navigate(target); }
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [navigate, path, profile]);
   // Navigation, route guard, and maintenance overlay all come from one
   // decision: feature availability first, then the user's permission.
   const effectiveAccess = useMemo(() => access ?? (profile ? builtinAccessContext(profile) : null), [access, profile]);
-  // Developer Mode's parts (0607): open when the part, the parts above it and its section are on. People who manage
+  // Developer Mode's parts (0608): open when the part, the parts above it and its section are on. People who manage
   // Developer Mode keep every part open, as they keep every section.
   const managesControls = effectiveAccess !== null && hasPermission(effectiveAccess, "developer_mode.manage");
   const featureOpen = useCallback((id: string) => managesControls || isFeatureEnabled(sectionControls, id), [managesControls, sectionControls]);
@@ -434,7 +441,8 @@ function AppShell() {
     const open = (id: PageId) => effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, id) === "allowed";
     const may = (key: PermissionKey) => effectiveAccess !== null && hasPermission(effectiveAccess, key);
     return {
-      tasks: !open("dashboard") ? null : may("dashboard.view_team_performance") ? "team" : "me", attendance: open("attendance") && may("attendance.view_team"),
+      // Everyone's work needs the EM report permission; without it, only the person's own (0607).
+      tasks: may("dashboard.view_team_performance") ? "team" : open("dashboard") ? "me" : null, insights: open("dashboard"), attendance: open("attendance") && may("attendance.view_team"),
       calls: !open("calls") ? null : may("crm.review_calls") ? "team" : "me", crmV1: open("crm"), crmV2: open("crm") && crmV2InMenu, queryStudio: canQueryStudio,
     };
   }, [canQueryStudio, crmV2InMenu, effectiveAccess, sectionControls]);
@@ -536,7 +544,7 @@ function AppShell() {
     : !controlsReady ? <PageLoading />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in") && featureOpen("home.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
-    : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
+    : currentPage === "dashboard" ? <DashboardPage />
     : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} sources={reportSources} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
@@ -596,6 +604,7 @@ function AppShell() {
     <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0) + (canUseGlobalVoice && voiceFloats ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
+    <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>

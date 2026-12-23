@@ -8,7 +8,7 @@ JewelOS off for everyone except the people who manage it. It never grants or rem
 | Level | Stored in | Examples | Database check |
 |---|---|---|---|
 | Section | `tenant_section_controls.section_availability` | CRM, Attendance, Reports | `module_enabled` / `assert_module_enabled` (every section RPC) |
-| Part | `tenant_section_controls.feature_availability` (0607) | CRM V1, CRM V1 > Offer Gift Data, Attendance > Salary, Settings > Organization settings | `feature_enabled` / `assert_feature_enabled` (server-checked parts only) |
+| Part | `tenant_section_controls.feature_availability` (0608) | CRM V1, CRM V1 > Offer Gift Data, Attendance > Salary, Settings > Organization settings | `feature_enabled` / `assert_feature_enabled` (server-checked parts only) |
 
 - A part is open only when it, every part above it and its section are on. Switching a section or a part off keeps the
   choices below it, so switching it on again brings back exactly what was there.
@@ -39,7 +39,7 @@ call log and To call (Calls home), Attendance's register (Reports), Purchase Shi
    (`featureRegistry.migration.test.ts` fails otherwise).
 3. If the part has functions nothing else reads, mark it `server` and add them to `feature_gated_functions` with
    `perform public.assert_feature_enabled('<part>');` at the top of each body, before any refusal handler
-   (supabase/tests/0607 checks that every listed function has it).
+   (supabase/tests/0608 checks that every listed function has it).
 4. In the screen, ask `useFeature('<part>')` / `useFeatureOpen()` from `@/lib/features`: leave the tab or menu entry
    out, open the first open tab when the address asks for a closed one (`useOpenTab`, or replace the address), and show
    `PartUnavailable` when nothing in the section is open. Load nothing for a closed part.

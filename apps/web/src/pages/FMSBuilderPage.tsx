@@ -93,7 +93,7 @@ export function FMSBuilderPage() {
   const [openHistory, setOpenHistory] = useState<string | null>(null);
   // The assistant is optional: its settings read as "all off" on any error.
   const [aiSettings, setAiSettings] = useState<FmsAiSettings | null>(null);
-  // Developer Mode's parts (0607): the run list for managers and the AI assistant.
+  // Developer Mode's parts (0608): the run list for managers and the AI assistant.
   const featureOpen = useFeatureOpen();
   const runsOpen = featureOpen("fms_builder.runs");
   const aiOpen = featureOpen("fms_builder.ai_assistant");

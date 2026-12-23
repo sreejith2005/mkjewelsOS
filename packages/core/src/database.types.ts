@@ -12940,6 +12940,7 @@ export type Database = {
       get_task_evidence_workspace: { Args: { p_filter?: Json }; Returns: Json }
       get_task_performance_dashboard_v1: { Args: { p_context?: Json }; Returns: Json }
       get_task_performance_fms_stages_v1: { Args: { p_context: Json }; Returns: Json }
+      get_performance_walkins_v1: { Args: { p_context?: Json }; Returns: Json }
       get_task_performance_options_v1: { Args: never; Returns: Json }
       get_task_performance_records_v1: {
         Args: {

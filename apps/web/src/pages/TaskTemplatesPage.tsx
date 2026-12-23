@@ -89,7 +89,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const role = profile?.user_role ?? "staff";
   const authorized = canViewTaskControl(role);
   const canManageTemplates = canManageTaskTemplates(role);
-  // Tabs switched off in Developer Mode leave the row (0607).
+  // Tabs switched off in Developer Mode leave the row (0608).
   const featureOpen = useFeatureOpen();
   const tabs = useMemo<TaskControlTab[]>(() => taskControlTabsFor(role).filter((id) => featureOpen(`task_templates.${id}`)), [featureOpen, role]);
 

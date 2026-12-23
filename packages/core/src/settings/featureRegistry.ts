@@ -8,7 +8,7 @@ import { MARKETING_MENU_PAGES } from "../marketing/menu.ts";
  * A section (a PageId) is switched by `section_availability`; each part listed here (a CRM, a CRM's page, a tab of a
  * section, a Settings page) by `feature_availability`, keyed by the ids below. A part is open only when it and every
  * part and section above it are on, so switching a section off closes everything in it without losing the parts'
- * own choices. The database keeps the same list (`feature_registry()`, migration 0607), checked by
+ * own choices. The database keeps the same list (`feature_registry()`, migration 0608), checked by
  * featureRegistry.migration.test.ts.
  *
  * `server`: the database refuses the part's own requests while it is off (feature_enabled / assert_feature_enabled).
@@ -24,7 +24,7 @@ export type FeatureNode = Readonly<{
 
 const node = (id: string, parent: string, label: string, server = false): FeatureNode => ({ id, parent, label, ...(server ? { server } : {}) });
 
-/** CRM pages whose own requests the database refuses while the page is off (wrappers named after them, 0607). */
+/** CRM pages whose own requests the database refuses while the page is off (wrappers named after them, 0608). */
 // Dashboard, Purchase Shifted, Not Bought and Follow-ups are left out: Reports, Home and the follow-up lists read the
 // same functions.
 const CRM_SERVER_PAGES = new Set(["walkin", "referrals", "clients", "gifts"]);
@@ -66,6 +66,9 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("notifications.rules", "notifications", "Rules", true),
   node("notifications.logs", "notifications", "Logs", true),
   node("reports.overview", "reports", "Overview"),
+  node("reports.em", "reports", "EM report"),
+  node("reports.insights", "reports", "Management insights"),
+  node("reports.supervision", "reports", "Supervision"),
   node("reports.tasks", "reports", "Tasks"),
   node("reports.attendance", "reports", "Attendance"),
   node("reports.crm", "reports", "CRM"),

@@ -14,12 +14,13 @@ import {
   type TaskPenaltySettings,
 } from "@jewelos/core";
 
-type SortKey = "attention" | "employee_name" | "branch_name" | "department_name" | "assigned" | "completed" | "inProgress" | "pending" | "overdue" | "remaining" | "pendingScore" | "onTime" | "late" | "delayedScore" | "penalty";
+type SortKey = "attention" | "employee_name" | "designation_name" | "branch_name" | "department_name" | "walkins" | "assigned" | "completed" | "inProgress" | "pending" | "overdue" | "remaining" | "pendingScore" | "onTime" | "late" | "delayedScore" | "penalty";
 
 type Column = { key: SortKey; label: string; selector?: PerformanceRecordSelector; numeric?: boolean; tone?: "bad" | "good" | "warn" };
 
 const COLUMNS: Column[] = [
   { key: "employee_name", label: "Employee" },
+  { key: "designation_name", label: "Designation" },
   { key: "branch_name", label: "Branch" },
   { key: "department_name", label: "Department" },
   { key: "assigned", label: "Total task", selector: "assigned", numeric: true },
@@ -35,6 +36,9 @@ const COLUMNS: Column[] = [
   { key: "penalty", label: "Penalty pts", numeric: true },
 ];
 
+/** Walk-ins handled, when the CRM's counts have loaded (0607). */
+const WALKINS: Column = { key: "walkins", label: "Walk-ins", numeric: true };
+
 const PREVIEW = 10;
 
 export function EmployeeTable({
@@ -42,7 +46,9 @@ export function EmployeeTable({
   onOpenEmployee,
   onOpenCell,
   penalty = DEFAULT_TASK_PENALTY_SETTINGS,
+  walkins = null,
 }: {
+  walkins?: ReadonlyMap<string, number> | null | undefined;
   employees: PerformanceEmployee[];
   /** Points per delayed task (Settings › Task penalty points, migration 0517). */
   penalty?: TaskPenaltySettings | undefined;
@@ -55,18 +61,20 @@ export function EmployeeTable({
   const [hideIdle, setHideIdle] = useState(false);
   const [onlyDelayed, setOnlyDelayed] = useState(false);
 
+  const columns = walkins ? [...COLUMNS, WALKINS] : COLUMNS;
+
   const rows = useMemo(() => {
     const term = query.trim().toLowerCase();
     const filtered = employees.filter((row) =>
       (!hideIdle || row.assigned > 0) &&
       (!onlyDelayed || hasDelayedWork(row)) &&
-      (!term || `${row.employee_name} ${row.branch_name ?? ""} ${row.department_name ?? ""}`.toLowerCase().includes(term)));
-    const derive = (row: PerformanceEmployee) => ({ ...performanceScores(row), penalty: taskPenaltyPoints(row, penalty) });
+      (!term || `${row.employee_name} ${row.designation_name ?? ""} ${row.branch_name ?? ""} ${row.department_name ?? ""}`.toLowerCase().includes(term)));
+    const derive = (row: PerformanceEmployee) => ({ ...performanceScores(row), penalty: taskPenaltyPoints(row, penalty), walkins: walkins?.get(row.user_profile_id) ?? 0 });
     if (sort.key === "attention") return performanceAttentionOrder(filtered).map((row) => ({ row, derived: derive(row) }));
     const withScores = filtered.map((row) => ({ row, derived: derive(row) }));
     const value = (item: (typeof withScores)[number]): string | number | null => {
       const key = sort.key;
-      if (key === "employee_name" || key === "branch_name" || key === "department_name") return item.row[key] ?? "";
+      if (key === "employee_name" || key === "designation_name" || key === "branch_name" || key === "department_name") return item.row[key] ?? "";
       if (key === "attention") return null;
       return item.derived[key];
     };
@@ -78,11 +86,11 @@ export function EmployeeTable({
       const order = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
       return (sort.desc ? -order : order) || left.row.employee_name.localeCompare(right.row.employee_name);
     });
-  }, [employees, query, sort, hideIdle, onlyDelayed, penalty]);
+  }, [employees, query, sort, hideIdle, onlyDelayed, penalty, walkins]);
 
   const visible = showAll ? rows : rows.slice(0, PREVIEW);
   const toggle = (key: SortKey) =>
-    setSort((old) => (old.key === key ? { key, desc: !old.desc } : { key, desc: !["employee_name", "branch_name", "department_name", "pendingScore", "delayedScore"].includes(key) }));
+    setSort((old) => (old.key === key ? { key, desc: !old.desc } : { key, desc: !["employee_name", "designation_name", "branch_name", "department_name", "pendingScore", "delayedScore"].includes(key) }));
 
   return (
     <div>
@@ -108,7 +116,7 @@ export function EmployeeTable({
         <table className="w-full min-w-[64rem] text-left text-xs">
           <thead className="bg-task-muted text-[0.6875rem]r text-task-text-muted">
             <tr>
-              {COLUMNS.map((column) => (
+              {columns.map((column) => (
                 <th aria-sort={sort.key === column.key ? (sort.desc ? "descending" : "ascending") : "none"} className={`whitespace-nowrap px-2.5 py-2 font-semibold ${column.numeric ? "text-right" : ""} ${column.key === "employee_name" ? "sticky left-0 z-10 bg-task-muted" : ""}`} key={column.key} scope="col">
                   <button className={`inline-flex items-center gap-1 ${column.numeric ? "flex-row-reverse" : ""}`} onClick={() => toggle(column.key)} type="button">
                     {column.label}
@@ -130,9 +138,10 @@ export function EmployeeTable({
                   {delayed ? <span className="sr-only"> (has delayed work)</span> : null}
                   {!row.active ? <span className="text-[0.625rem] font-normal text-task-text-muted">No longer active</span> : null}
                 </th>
+                <td className="whitespace-nowrap px-2.5 py-2 text-task-text-muted">{row.designation_name ?? "—"}</td>
                 <td className="whitespace-nowrap px-2.5 py-2 text-task-text-muted">{row.branch_name ?? "—"}</td>
                 <td className="whitespace-nowrap px-2.5 py-2 text-task-text-muted">{row.department_name ?? "—"}</td>
-                {COLUMNS.slice(3).map((column) => {
+                {columns.slice(4).map((column) => {
                   if (column.key === "pendingScore" || column.key === "delayedScore") {
                     const score = derived[column.key];
                     return <td className={`whitespace-nowrap px-2.5 py-2 text-right tabular-nums ${score === null ? "text-task-text-muted" : "font-semibold text-task-overdue"}`} key={column.key}>{formatTaskPerformanceScore(score)}</td>;
@@ -155,7 +164,7 @@ export function EmployeeTable({
               </tr>
               );
             })}
-            {!visible.length ? <tr><td className="px-3 py-8 text-center text-sm text-task-text-muted" colSpan={COLUMNS.length}>No employees match.</td></tr> : null}
+            {!visible.length ? <tr><td className="px-3 py-8 text-center text-sm text-task-text-muted" colSpan={columns.length}>No employees match.</td></tr> : null}
           </tbody>
         </table>
       </div>

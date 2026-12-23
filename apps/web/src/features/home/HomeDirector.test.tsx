@@ -38,7 +38,7 @@ vi.mock("@/features/notifications/api", () => ({ subscribeToInbox: () => () => u
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: () => undefined }));
 vi.mock("@jewelos/data/tasks/delegation", () => ({ loadMyDelegatedWork: mocks.delegated }));
 vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.supervised }));
-vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: ({ embedded }: { embedded?: boolean }) => <p>Reports body {embedded ? "embedded" : "page"}</p> }));
+vi.mock("@/features/analytics/DashboardView", () => ({ DashboardView: () => <p>My performance body</p> }));
 vi.mock("@jewelos/data/calendar/google", () => ({ loadGoogleCalendarStatus: mocks.calStatus, loadGoogleCalendarEvents: mocks.calEvents, syncGoogleCalendars: mocks.calSync }));
 vi.mock("@jewelos/data/home/layout", () => ({ loadHomeLayoutV2: mocks.layout, saveHomeLayoutV2: mocks.saveLayout }));
 vi.mock("@jewelos/data/home/myDay", () => ({ loadHomeMyWork: mocks.myDay }));
@@ -219,15 +219,14 @@ describe("Customise Home", () => {
 });
 
 describe("Home includes the Dashboard", () => {
-  it("shows the reports on Home for people with Dashboard access, and only for them", async () => {
+  it("ends with the person's own performance for people with Dashboard access, and only for them", async () => {
     mocks.delegated.mockResolvedValue({ ...delegated, rows: [] });
     mocks.supervised.mockResolvedValue(supervised(false));
     render(<HomeView canReports onNavigate={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: "Reports" })).toBeTruthy();
-    expect(await screen.findByText("Reports body embedded")).toBeTruthy();
+    expect(await screen.findByText("My performance body")).toBeTruthy();
     cleanup();
     render(<HomeView onNavigate={vi.fn()} />);
-    expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
+    expect(screen.queryByText("My performance body")).toBeNull();
   });
 });
 

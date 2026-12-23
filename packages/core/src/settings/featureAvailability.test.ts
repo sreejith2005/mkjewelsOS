@@ -8,7 +8,7 @@ const controls = (features: Record<string, boolean>, sections: Record<string, bo
 });
 
 describe("Developer Mode parts on the client", () => {
-  it("opens every part when a server from before 0607 sends none", () => {
+  it("opens every part when a server from before 0608 sends none", () => {
     const { feature_availability: _drop, ...old } = DEFAULT_SECTION_CONTROLS;
     const result = validateSectionControls(old);
     expect(isFeatureEnabled(result, "crm.v1.gifts")).toBe(true);

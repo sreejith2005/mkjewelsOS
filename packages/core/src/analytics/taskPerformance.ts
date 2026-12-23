@@ -17,7 +17,7 @@ export const PERFORMANCE_KINDS = ["all", "one_time", "recurring", "crm", "fms"] 
 export type PerformanceKind = (typeof PERFORMANCE_KINDS)[number];
 export const PERFORMANCE_KIND_LABELS: Readonly<Record<PerformanceKind, string>> = {
   all: "All task types",
-  one_time: "One-time",
+  one_time: "Delegated",
   recurring: "Recurring",
   crm: "CRM",
   fms: "FMS steps",
@@ -26,7 +26,7 @@ export const PERFORMANCE_KIND_LABELS: Readonly<Record<PerformanceKind, string>> 
 export const PERFORMANCE_GRANULARITIES = ["day", "week", "month"] as const;
 export type PerformanceGranularity = (typeof PERFORMANCE_GRANULARITIES)[number];
 
-export const PERFORMANCE_PERIODS = ["today", "this_week", "this_month", "week", "month", "year", "custom"] as const;
+export const PERFORMANCE_PERIODS = ["today", "this_week", "this_month", "week", "month", "quarter", "year", "custom"] as const;
 export type PerformancePeriod = (typeof PERFORMANCE_PERIODS)[number];
 export const PERFORMANCE_PERIOD_LABELS: Readonly<Record<PerformancePeriod, string>> = {
   today: "Today",
@@ -34,6 +34,7 @@ export const PERFORMANCE_PERIOD_LABELS: Readonly<Record<PerformancePeriod, strin
   this_month: "This month",
   week: "Week",
   month: "Month",
+  quarter: "Quarter",
   year: "Year",
   custom: "Custom",
 };
@@ -69,6 +70,7 @@ export type PerformanceFilter = {
   to: string;
   branch_id?: string | undefined;
   department_id?: string | undefined;
+  designation_id?: string | undefined;
   user_profile_id?: string | undefined;
   flow_id?: string | undefined;
   kind: PerformanceKind;
@@ -101,6 +103,8 @@ export type PerformanceEmployee = PerformanceCounts & {
   branch_name: string | null;
   department_id: string | null;
   department_name: string | null;
+  /** 0607 */
+  designation_name?: string | null;
   active: boolean;
 };
 
@@ -114,7 +118,8 @@ export type PerformanceTrendPoint = {
   completed_untimed: number;
   remaining: number;
 };
-export type PerformanceKindRow = { work_kind: string; assigned: number; completed: number; on_time: number; overdue: number };
+/** Every count of one kind of work (0607). */
+export type PerformanceKindRow = PerformanceCounts & { work_kind: string; completed: number };
 
 export type PerformancePayload = {
   version: 1;
@@ -175,7 +180,9 @@ export type PerformanceOptions = {
   me: PerformanceOption;
   branches: PerformanceOption[];
   departments: Array<PerformanceOption & { branch_id: string | null }>;
-  employees: Array<PerformanceOption & { branch_id: string | null; department_id: string | null }>;
+  /** 0607 */
+  designations?: PerformanceOption[];
+  employees: Array<PerformanceOption & { branch_id: string | null; department_id: string | null; designation_id?: string | null }>;
   flows: PerformanceOption[];
 };
 
@@ -325,6 +332,48 @@ export function emRates(row: PerformanceCounts): EmRates {
   };
 }
 
+// ------------------------------------------------------------------------------- the EM report (0607)
+
+/** The kinds of work in an EM report, in the order they are read out in the meeting. */
+export const EM_KINDS: ReadonlyArray<Readonly<{ kind: string; label: string; filter: PerformanceKind }>> = [
+  { kind: "one_time", label: "Delegated tasks", filter: "one_time" },
+  { kind: "recurring", label: "Recurring tasks", filter: "recurring" },
+  { kind: "fms_step", label: "FMS steps", filter: "fms" },
+  { kind: "crm", label: "CRM tasks", filter: "crm" },
+];
+
+/** One line per kind of work the person had, with the same counts as the total under them. */
+export function emKindRows(kinds: readonly PerformanceKindRow[]): Array<{ label: string; filter: PerformanceKind; counts: PerformanceCounts }> {
+  return EM_KINDS.flatMap(({ kind, label, filter }) => {
+    const counts = kinds.find((row) => row.work_kind === kind);
+    // Before 0607 the server sent only some of the counts: no line is better than a wrong one.
+    return counts && COUNT_KEYS.every((key) => isCount(counts[key])) && counts.assigned > 0 ? [{ label, filter, counts }] : [];
+  });
+}
+
+/** The same number of days just before the chosen period: what "before" means everywhere in Reports. */
+export function previousPerformanceFilter(filter: PerformanceFilter): PerformanceFilter {
+  const days = Math.round((Date.parse(`${filter.to}T00:00:00Z`) - Date.parse(`${filter.from}T00:00:00Z`)) / 86_400_000) + 1;
+  // A whole month, quarter or year is compared with the whole one before it.
+  if (filter.period === "month" || filter.period === "quarter" || filter.period === "year") {
+    const lastDay = addDays(filter.from, -1);
+    return { ...filter, ...performancePeriodRange(filter.period, filter.period === "year" ? lastDay.slice(0, 4) : lastDay.slice(0, 7), lastDay) };
+  }
+  return { ...filter, from: addDays(filter.from, -days), to: addDays(filter.from, -1) };
+}
+
+export type PerformanceWalkins = Readonly<{
+  total: number; bought: number; not_bought: number;
+  people: readonly Readonly<{ user_profile_id: string; total: number; bought: number; not_bought: number }>[];
+}>;
+
+export function parsePerformanceWalkins(v: unknown): PerformanceWalkins {
+  const counts = (row: unknown) => isObject(row) && ["total", "bought", "not_bought"].every((key) => isCount(row[key]));
+  if (!isObject(v) || !counts(v) || !Array.isArray(v.people) || !v.people.every((row) => counts(row) && typeof (row as Record<string, unknown>).user_profile_id === "string"))
+    throw new Error("Invalid walk-in counts");
+  return v as unknown as PerformanceWalkins;
+}
+
 /** Presentation only: rounds at the last step; null renders as "No data", never "0%". */
 export function formatEmRate(value: number | null, digits = 2): string {
   if (value === null || !Number.isFinite(value)) return "No data";
@@ -383,8 +432,9 @@ function monthEnd(month: string): string {
 
 /**
  * Dates for a period. "This week" and "This month" end today, as in Task Control; a chosen
- * Week, Month or Year covers the whole of it. `anchor` is a day inside the chosen week, a
- * `YYYY-MM` month or a `YYYY` year.
+ * Week, Month, Quarter or Year covers the whole of it. `anchor` is a day inside the chosen week, a
+ * `YYYY-MM` month (any month of a quarter) or a `YYYY` year. Quarters are January to March and so on,
+ * the same three months as the quarters of the April to March financial year.
  */
 export function performancePeriodRange(period: PerformancePeriod, anchor?: string, today: string = performanceToday()): { from: string; to: string } {
   if (period === "this_week") return { from: weekStart(today), to: today };
@@ -396,6 +446,12 @@ export function performancePeriodRange(period: PerformancePeriod, anchor?: strin
   if (period === "month") {
     const month = anchor && /^\d{4}-\d{2}$/.test(anchor) ? anchor : today.slice(0, 7);
     return { from: `${month}-01`, to: monthEnd(month) };
+  }
+  if (period === "quarter") {
+    const month = anchor && /^\d{4}-\d{2}$/.test(anchor) ? anchor : today.slice(0, 7);
+    const first = Math.floor((Number(month.slice(5)) - 1) / 3) * 3 + 1;
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return { from: `${month.slice(0, 4)}-${pad(first)}-01`, to: monthEnd(`${month.slice(0, 4)}-${pad(first + 2)}`) };
   }
   if (period === "year") {
     const year = anchor && /^\d{4}$/.test(anchor) ? anchor : today.slice(0, 4);
@@ -421,7 +477,7 @@ export function parsePerformanceFilter(input: unknown, today: string = performan
   const days = (Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000 + 1;
   if (!(days >= 1 && days <= 366)) throw new Error("Choose 1 to 366 days");
   const result: PerformanceFilter = { ...base, period, ...range };
-  for (const key of ["branch_id", "department_id", "user_profile_id", "flow_id"] as const) {
+  for (const key of ["branch_id", "department_id", "designation_id", "user_profile_id", "flow_id"] as const) {
     const value = o[key];
     if (value === undefined || value === null || value === "") continue;
     if (typeof value !== "string" || !UUID.test(value)) throw new Error("Invalid scope");
@@ -430,6 +486,7 @@ export function parsePerformanceFilter(input: unknown, today: string = performan
   if (scope === "me") {
     delete result.branch_id;
     delete result.department_id;
+    delete result.designation_id;
     delete result.user_profile_id;
   }
   const kind = PERFORMANCE_KINDS.find((k) => k === o.kind);
@@ -442,7 +499,7 @@ export function parsePerformanceFilter(input: unknown, today: string = performan
 /** The RPC context: only keys the server accepts, empty values left out. */
 export function performanceContext(filter: PerformanceFilter): Record<string, string> {
   const context: Record<string, string> = { scope: filter.scope, from: filter.from, to: filter.to };
-  for (const key of ["branch_id", "department_id", "user_profile_id", "flow_id", "granularity"] as const) {
+  for (const key of ["branch_id", "department_id", "designation_id", "user_profile_id", "flow_id", "granularity"] as const) {
     const value = filter[key];
     if (value) context[key] = value;
   }
@@ -450,7 +507,7 @@ export function performanceContext(filter: PerformanceFilter): Record<string, st
   return context;
 }
 
-const SEARCH_KEYS = ["scope", "period", "from", "to", "branch_id", "department_id", "user_profile_id", "flow_id", "kind", "granularity"] as const;
+const SEARCH_KEYS = ["scope", "period", "from", "to", "branch_id", "department_id", "designation_id", "user_profile_id", "flow_id", "kind", "granularity"] as const;
 
 export function encodePerformanceSearch(filter: PerformanceFilter): string {
   const params = new URLSearchParams();
@@ -505,7 +562,7 @@ export function parsePerformancePayload(v: unknown): PerformancePayload {
     const list = v[key];
     if (!Array.isArray(list) || !list.every((r) => isObject(r) && typeof r.name === "string" && hasCounts(r))) throw new Error("Invalid performance roll-up");
   }
-  if (!Array.isArray(v.kinds) || !isObject(v.backlog) || !isCount(v.backlog.overdue_before_period) || !isCount(v.pendingStartForms))
+  if (!Array.isArray(v.kinds) || !v.kinds.every((k) => isObject(k) && typeof k.work_kind === "string") || !isObject(v.backlog) || !isCount(v.backlog.overdue_before_period) || !isCount(v.pendingStartForms))
     throw new Error("Invalid performance response");
   // Every rendered field has been checked above.
   return v as unknown as PerformancePayload;

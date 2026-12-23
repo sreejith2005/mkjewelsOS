@@ -139,7 +139,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [profile?.id]);
   const probe = supervisingProbe?.actor === profile?.id ? supervisingProbe : null;
-  // Developer Mode's parts (0607): a Tasks tab switched off leaves the row and gives way to the first open one.
+  // Developer Mode's parts (0608): a Tasks tab switched off leaves the row and gives way to the first open one.
   const featureOpen = useFeatureOpen();
   const showSupervising = (canSeeAllSupervision || Boolean(probe?.coordinator) || supervising) && featureOpen("checklist_tasks.supervising");
   // The database resolves this key; the flag only decides whether the control is offered.

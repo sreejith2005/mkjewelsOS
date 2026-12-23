@@ -29,7 +29,7 @@ const matches = (label: string, query: string) => label.toLowerCase().includes(q
 
 /**
  * Developer Mode as its own page (owner 2026-12-19): every section on the left with its switch; the chosen section's
- * parts (its tabs, pages and, for CRM, each CRM: 0607), then its features (its permissions in the catalog) and who may
+ * parts (its tabs, pages and, for CRM, each CRM: 0608), then its features (its permissions in the catalog) and who may
  * use them by default, on the right. A section or part switched off is hidden from everyone except Super Admins, in the
  * app and, for server-checked parts, on the server; switching a section or part off keeps the choices below it for
  * when it comes back. Each save is audited by save_section_controls_with_audit. The switches never change permissions.

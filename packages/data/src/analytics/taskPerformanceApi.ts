@@ -2,12 +2,14 @@ import { getSupabase } from "@jewelos/api-client/client";
 import {
   parsePerformanceOptions,
   parsePerformancePayload,
+  parsePerformanceWalkins,
   parsePerformanceRecordPage,
   parsePerformanceStages,
   performanceContext,
   type PerformanceFilter,
   type PerformanceOptions,
   type PerformancePayload,
+  type PerformanceWalkins,
   type PerformanceRecordPage,
   type PerformanceRecordSelector,
   type PerformanceStage,
@@ -24,6 +26,14 @@ export async function fetchTaskPerformance(filter: PerformanceFilter, signal?: A
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return parsePerformancePayload(data);
+}
+
+/** Walk-ins each person handled in the period (0607): counts only, no customers. */
+export async function fetchPerformanceWalkins(filter: PerformanceFilter, signal?: AbortSignal): Promise<PerformanceWalkins> {
+  const request = getSupabase().rpc("get_performance_walkins_v1", { p_context: performanceContext(filter) });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parsePerformanceWalkins(data);
 }
 
 export type PerformanceRecordQuery = {

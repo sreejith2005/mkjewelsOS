@@ -44,7 +44,7 @@ export function validateSectionControls(input: unknown): SectionControls {
 }
 
 /**
- * The parts' switches (0607). A server from before 0607 sends none: every part is then on, and its section's own switch
+ * The parts' switches (0608). A server from before 0608 sends none: every part is then on, and its section's own switch
  * (kept above) still decides. A part the app does not know yet is dropped; a value that is not true or false is refused.
  */
 export function validateFeatureAvailability(input: unknown): FeatureAvailability {

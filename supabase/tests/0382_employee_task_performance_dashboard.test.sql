@@ -131,7 +131,8 @@ select ok(not has_function_privilege('authenticated','performance_work_rows_v1(u
 select ok(not has_function_privilege('authenticated','task_performance_context_v1(jsonb)','EXECUTE'),'clients cannot call the scope helper');
 select ok(not has_function_privilege('service_role','performance_work_rows_v1(uuid,timestamptz,timestamptz,uuid,uuid,uuid,uuid,text,boolean)','EXECUTE'),'not even service_role calls the raw row source directly');
 select is((select l.lanname||'/'||p.prosecdef::text from pg_proc p join pg_language l on l.oid=p.prolang where p.oid='performance_work_rows_v1(uuid,timestamptz,timestamptz,uuid,uuid,uuid,uuid,text,boolean)'::regprocedure),'sql/false','row source is an inlinable SQL function, reached only through the authorizing readers');
-select ok(position('assert_module_access(''dashboard'')' in pg_get_functiondef('public.task_performance_context_v1(jsonb)'::regprocedure))>0,'performance reads keep the Dashboard section gate');
+select ok(position('assert_performance_section()' in pg_get_functiondef('public.task_performance_context_v1(jsonb)'::regprocedure))>0
+  and position('module_accessible(''dashboard'', true)' in pg_get_functiondef('public.assert_performance_section()'::regprocedure))>0,'performance reads keep the section gate (Dashboard, or Reports since 0607)');
 select is((select default_roles::text from permission_catalog where key='dashboard.view_team_performance'),'{super_admin,admin}','team performance defaults to Super Admin and Admin only');
 
 set local role authenticated;

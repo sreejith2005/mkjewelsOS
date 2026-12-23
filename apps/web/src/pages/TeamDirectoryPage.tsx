@@ -106,7 +106,7 @@ export function TeamDirectoryPage() {
   const franchiseLabel = (employee: Employee) => franchiseNames.get(franchiseOfBranch.get(employee.branch_id) ?? "");
   const [organizationOpen, setOrganizationOpen] = useState(false);
   // Process Coordinators (migration 0497). Presentation only; every RPC checks these permissions.
-  // Process coordinators is a Developer Mode part of Users (0607).
+  // Process coordinators is a Developer Mode part of Users (0608).
   const coordinatorsPart = useFeature("users.coordinators");
   const canSeeCoordinators = coordinatorsPart && (hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all"));
   const [coordinatorsOpen, setCoordinatorsOpen] = useState(() => new URLSearchParams(window.location.search).get("tab") === "process-coordinators");

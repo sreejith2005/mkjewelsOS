@@ -20,7 +20,7 @@ import { ToDo } from "./ToDo";
 
 /** The Marketing section. Its pages are listed under Marketing in the main menu; every read and save is checked by the database. */
 export function MarketingWorkspace({ path, search, navigate }: { path: string; search: string; navigate: (to: string) => void }) {
-  // A page switched off in Developer Mode opens the first open page instead (0607).
+  // A page switched off in Developer Mode opens the first open page instead (0608).
   const featureOpen = useFeatureOpen();
   const askedPage = (marketingRoute(path) ?? { page: "overview" as const }).page;
   const firstOpenPath = MARKETING_MENU_PAGES.find((page) => featureOpen(`marketing.${page.id}`))?.path;

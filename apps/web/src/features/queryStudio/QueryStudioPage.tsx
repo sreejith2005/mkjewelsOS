@@ -38,7 +38,7 @@ type Ran = Readonly<{ spec: QuerySpec; page: number; result: ResultPage; ms: num
 export function QueryStudioPage({ onNavigate, sources }: Readonly<{ onNavigate: (path: string) => void; sources?: ReportSources }>) {
   const auth = useOptionalAuth();
   const featureOpen = useFeatureOpen();
-  const tabs = sources && auth?.profile ? allowedReportTabs(auth.profile.user_role, auth.access, sources, featureOpen) : [];
+  const tabs = sources && auth?.profile ? allowedReportTabs(auth.profile.user_role, auth.access, sources, false, featureOpen) : [];
   useSectionTabs(reportSectionTabs(tabs, "query_studio", true, (tab) => onNavigate(`/reports?tab=${tab}`), onNavigate));
   const canSave = Boolean(auth?.access && hasPermission(auth.access, "query_studio.save"));
   const canExport = Boolean(auth?.access && hasPermission(auth.access, "customers.export"));

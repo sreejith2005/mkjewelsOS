@@ -9,7 +9,7 @@ export type TaskTab = TaskWorkspaceView | "calendar" | "supervising";
 export function taskTabs({ all, assigningLeft, counts = {}, importTasks, onSelect, open = () => true, selected, supervising, supervisingCount }: Readonly<{
   all: boolean; assigningLeft: boolean; counts?: Partial<Record<TaskWorkspaceView, number | undefined>>; importTasks: boolean;
   onSelect: (target: Readonly<{ tab: TaskTab } | { path: string }>) => void; selected: TaskTab | null; supervising: boolean; supervisingCount?: number | undefined;
-  /** Developer Mode's parts (checklist_tasks.<tab>, 0607): a tab switched off there is left out. */
+  /** Developer Mode's parts (checklist_tasks.<tab>, 0608): a tab switched off there is left out. */
   open?: (part: string) => boolean;
 }>): readonly SectionTab[] {
   const tab = (key: TaskTab, label: string, Icon: SectionTab["Icon"], phoneOrder: number, badge?: number): SectionTab => ({ key, label, Icon, phoneOrder, badge, selected: selected === key, onSelect: () => onSelect({ tab: key }) });

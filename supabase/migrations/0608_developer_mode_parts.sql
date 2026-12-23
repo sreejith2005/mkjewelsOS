@@ -1,4 +1,4 @@
--- 0607: Developer Mode switches every part of the app, not only its sections (owner request 2026-12-23).
+-- 0608: Developer Mode switches every part of the app, not only its sections (owner request 2026-12-23).
 --
 -- Developer Mode could switch only whole sections (section_availability). Each part below a section now has its
 -- own switch: CRM V1 and CRM V2 apart, each CRM page, each tab of a section, each Settings page. The parts and
@@ -69,6 +69,9 @@ as $$
     ('notifications.rules', 'notifications'),
     ('notifications.logs', 'notifications'),
     ('reports.overview', 'reports'),
+    ('reports.em', 'reports'),
+    ('reports.insights', 'reports'),
+    ('reports.supervision', 'reports'),
     ('reports.tasks', 'reports'),
     ('reports.attendance', 'reports'),
     ('reports.crm', 'reports'),
@@ -119,7 +122,7 @@ as $$
 $$;
 
 comment on function public.feature_registry() is
-  'Developer Mode parts and their parents; the same list as packages/core/src/settings/featureRegistry.ts (0607).';
+  'Developer Mode parts and their parents; the same list as packages/core/src/settings/featureRegistry.ts (0608).';
 
 -- Every part on, then the stored choices for parts that still exist.
 create or replace function public.effective_feature_availability(p_stored jsonb)
@@ -286,13 +289,13 @@ grant execute on function public.save_section_controls_with_audit(boolean, jsonb
 -- The functions a part owns alone: each first checks its part. CRM pages apply to both CRMs' wrappers (crm_v1_ in
 -- CRM V1; crm_v2_ and crm_ in CRM V2, 0566) and Calls' to every CRM's call_ wrappers. The check goes in at the top
 -- of the body, before a CRM wrapper's refusal handler, so a closed part is not logged as a security event (0558).
--- A later migration that regenerates one of these functions must keep its check (supabase/tests/0607).
+-- A later migration that regenerates one of these functions must keep its check (supabase/tests/0608).
 create table if not exists public.feature_gated_functions (
   function_name text primary key,
   feature_id text not null
 );
 comment on table public.feature_gated_functions is
-  'Functions that refuse requests while their Developer Mode part is off (0607); checked by pgTAP 0607.';
+  'Functions that refuse requests while their Developer Mode part is off (0608); checked by pgTAP 0608.';
 alter table public.feature_gated_functions enable row level security;
 revoke all on public.feature_gated_functions from public, anon, authenticated;
 
@@ -347,30 +350,30 @@ begin
     loop
       v_feature := case g.kind when 'crm' then 'crm.' || v_store || '.' || g.part else g.part end;
       if not exists (select 1 from public.feature_registry() r where r.id = v_feature) then
-        raise exception '0607: % is not a Developer Mode part', v_feature;
+        raise exception '0608: % is not a Developer Mode part', v_feature;
       end if;
       for f in
         select p.oid, l.lanname from pg_proc p
           join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
          where n.nspname = 'public' and p.proname = v_prefix || g.name
       loop
-        if f.lanname <> 'plpgsql' then raise exception '0607: % is not plpgsql', f.oid::regprocedure; end if;
+        if f.lanname <> 'plpgsql' then raise exception '0608: % is not plpgsql', f.oid::regprocedure; end if;
         insert into public.feature_gated_functions(function_name, feature_id) values (v_prefix || g.name, v_feature)
           on conflict (function_name) do update set feature_id = excluded.feature_id;
         if (select p.prosrc from pg_proc p where p.oid = f.oid) ~ 'assert_feature_enabled\(' then continue; end if;
         v_src := pg_get_functiondef(f.oid);
         v_new := regexp_replace(v_src, '(\$function\$.*?\mbegin\M)',
           '\1' || E'\n  perform public.assert_feature_enabled(''' || v_feature || ''');', 'i');
-        if v_new = v_src then raise exception '0607: no body start found in %', f.oid::regprocedure; end if;
+        if v_new = v_src then raise exception '0608: no body start found in %', f.oid::regprocedure; end if;
         execute v_new;
         v_count := v_count + 1;
       end loop;
     end loop;
   end loop;
   if exists (select 1 from public.feature_gated_functions where function_name like 'crm_v1_%') is not true then
-    raise exception '0607: no CRM V1 function was found';
+    raise exception '0608: no CRM V1 function was found';
   end if;
-  raise notice '0607: % functions check their Developer Mode part', v_count;
+  raise notice '0608: % functions check their Developer Mode part', v_count;
 end
 $migration$;
 

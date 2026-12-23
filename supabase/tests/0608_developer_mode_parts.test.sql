@@ -12,8 +12,8 @@ insert into branches(id, tenant_id, name, code) values ('60720000-0000-4000-8000
 insert into departments(id, tenant_id, branch_id, name, code) values ('60730000-0000-4000-8000-000000000001', '60710000-0000-4000-8000-000000000001', '60720000-0000-4000-8000-000000000001', 'Parts department', 'DP-D');
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, personal_mobile, email, employee_code, user_role, working_status, account_status, is_login_enabled, week_off)
 values
-  ('60740000-0000-4000-8000-000000000001', '60700000-0000-4000-8000-000000000001', '60710000-0000-4000-8000-000000000001', '60720000-0000-4000-8000-000000000001', '60730000-0000-4000-8000-000000000001', 'Parts Admin', '0000060701', 'parts-admin@example.invalid', 'DP-A', 'admin', 'active', 'active', true, '{}'),
-  ('60740000-0000-4000-8000-000000000002', '60700000-0000-4000-8000-000000000002', '60710000-0000-4000-8000-000000000001', '60720000-0000-4000-8000-000000000001', '60730000-0000-4000-8000-000000000001', 'Parts Super Admin', '0000060702', 'parts-super@example.invalid', 'DP-S', 'super_admin', 'active', 'active', true, '{}');
+  ('60740000-0000-4000-8000-000000000001', '60700000-0000-4000-8000-000000000001', '60710000-0000-4000-8000-000000000001', '60720000-0000-4000-8000-000000000001', '60730000-0000-4000-8000-000000000001', 'Parts Admin', '0000060801', 'parts-admin@example.invalid', 'DP-A', 'admin', 'active', 'active', true, '{}'),
+  ('60740000-0000-4000-8000-000000000002', '60700000-0000-4000-8000-000000000002', '60710000-0000-4000-8000-000000000001', '60720000-0000-4000-8000-000000000001', '60730000-0000-4000-8000-000000000001', 'Parts Super Admin', '0000060802', 'parts-super@example.invalid', 'DP-S', 'super_admin', 'active', 'active', true, '{}');
 
 -- The checks stay in the functions that own them, also after a later migration regenerates one.
 select ok((select count(*) from feature_gated_functions) >= 40, 'The parts own their functions');
@@ -66,7 +66,7 @@ select throws_ok(
   $$select attendance_salary(date '2026-12-01', null)$$,
   '42501', null, 'A closed tab refuses its own requests');
 
--- The old save (apps from before 0607) leaves the parts as they are.
+-- The old save (apps from before 0608) leaves the parts as they are.
 select set_config('request.jwt.claim.sub', '60700000-0000-4000-8000-000000000002', true);
 select lives_ok(
   $$select save_section_availability_with_audit(true, jsonb_build_object('crm', false), 1, '60750000-0000-4000-8000-000000000006')$$,

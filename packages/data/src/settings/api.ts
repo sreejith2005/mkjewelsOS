@@ -7,7 +7,7 @@ export async function savePreferences(preferences:UserPreferences){const {error}
 export async function saveTenant(settings:TenantSettings,version:number){const {data,error}=await db().rpc("save_tenant_settings_with_audit",{p_settings:settings,p_expected_version:version,p_request_key:newRequestKey()});if(error)throw error;if(!data)throw new Error("Saved settings response is missing.");return data.settings_version;}
 export async function saveBranch(id:string,settings:BranchSettings,version:number){const {data,error}=await db().rpc("save_branch_settings_with_audit",{p_branch_id:id,p_settings:settings,p_expected_version:version,p_request_key:newRequestKey()});if(error)throw error;if(!data)throw new Error("Saved settings response is missing.");return data.settings_version;}
 /**
- * Saves the sections and Developer Mode's parts together (0607). Until the database has 0607 the old save is used: it
+ * Saves the sections and Developer Mode's parts together (0608). Until the database has 0608 the old save is used: it
  * keeps the sections and cannot store parts, so a part switched off then stays on.
  */
 export async function saveSectionControls(controls:SectionControls):Promise<SectionControls>{

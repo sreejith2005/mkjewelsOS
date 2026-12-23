@@ -14,7 +14,7 @@ export type SettingsSectionId =
 
 export type SettingsGroup = "Personal" | "Organization" | "Data & security" | "Administration";
 
-/** `open`: Developer Mode's parts (settings.<id>, 0607). Pages that are not parts (account, password, preferences,
+/** `open`: Developer Mode's parts (settings.<id>, 0608). Pages that are not parts (account, password, preferences,
  * Permission management, Developer Mode) never close, so nobody is locked out of their account or of the switches. */
 export type SettingsContext = Readonly<{ access: AccessContext | null; role: string | null; focus: boolean; open?: (part: string) => boolean }>;
 

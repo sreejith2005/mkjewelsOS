@@ -3,7 +3,7 @@ import { featureNode } from "@jewelos/core";
 import { SectionMaintenanceNotice } from "@/components/SectionMaintenanceNotice";
 
 /**
- * Developer Mode's parts (0607) for the screens: whether a part is open for the person signed in. App decides it once
+ * Developer Mode's parts (0608) for the screens: whether a part is open for the person signed in. App decides it once
  * (the part's switch, the parts above it and its section; people with developer_mode.manage keep everything open)
  * and every section asks here, so a tab or menu entry is never decided twice. The database refuses a server-checked
  * part's requests on its own; hiding a tab is only the screen's half.
