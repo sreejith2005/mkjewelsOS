@@ -11,6 +11,7 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
+import { FacePhoto } from "./Faces";
 import { CorrectionDialog } from "./MyDays";
 import { OnDutyDialog } from "./OnDuty";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
@@ -21,7 +22,9 @@ import type { AttendanceTab } from "./AttendancePage";
 // The check-in screen loads when it is needed, or as soon as the person reaches for the button.
 const PunchSheet = lazyPage("attendance-punch", () => import("./PunchSheet").then((module) => ({ default: module.PunchSheet })));
 
-type Fix = Readonly<{ latitude: number; longitude: number; accuracy: number }>;
+type Fix = Readonly<{ latitude: number; longitude: number; accuracy: number; at: number }>;
+/** How old a location may be when it is saved with a check-in. */
+const FRESH_MS = 2 * 60 * 1000;
 type Locating = "idle" | "finding" | "denied" | "unavailable";
 
 /** The browser's location, asked for when the person opens Home and again before each check-in. */
@@ -29,7 +32,7 @@ function locate(): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) { reject(new Error("unavailable")); return; }
     navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: Math.round(position.coords.accuracy) }),
+      (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: Math.round(position.coords.accuracy), at: Date.now() }),
       (failure) => reject(new Error(failure.code === failure.PERMISSION_DENIED ? "denied" : "unavailable")),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 },
     );
@@ -68,10 +71,10 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const blocked = away && !home.rule.allow_outside;
 
   const save = async (note: string, shots: readonly Selfie[]) => {
-    // Asked for again, so the place recorded is where the person is now.
-    const position = await refresh();
+    // Asked for again when the screen opened; waiting for GPS a second time here can take 20 seconds.
+    const position = fix && Date.now() - fix.at < FRESH_MS ? fix : await refresh();
     if (!position) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
-    if (sheet?.register && !registered) { await registerAttendanceFace(shots); setRegistered(true); }
+    if (sheet?.register && !registered) { await registerAttendanceFace(shots); setRegistered(true); toast.success("Your face is saved. Every selfie is compared with it."); }
     const result = await attendancePunch(checkedIn ? "out" : "in", position.latitude, position.longitude, position.accuracy, note || undefined, shots[0]);
     toast.success(`${result.kind === "in" ? "Checked in" : "Checked out"} at ${clock(result.at)}${result.location ? ` · ${result.location}` : ""}${result.late ? " · late" : ""}`);
     if (result.face === "not_matched") toast.warning("Your selfie did not match your registered photo. Your reviewer will check it.");
@@ -82,7 +85,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const openSheet = async () => {
     setBusy(true); setFailure(null);
     try {
-      if (!fix && !await refresh()) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
+      if (fix) void refresh(); else if (!await refresh()) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
       const state = face.data ?? await loadAttendanceFaceState();
       setSheet({ selfie: needsSelfie(state), register: needsSelfie(state) && state.mine === "none" && !registered });
     } catch (cause) { setFailure(errorMessage(cause)); } finally { setBusy(false); }
@@ -158,6 +161,9 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
           {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
         </section>
 
+        {face.data && needsSelfie(face.data) && face.data.mine !== "none" ? <Card title="Your face">
+          <div className="flex items-center gap-3"><FacePhoto label="Your registered face" user={home.me.id} /><p className="min-w-0 flex-1 text-sm text-task-text"><b className="block text-[15px]">{face.data.mine === "approved" ? "Saved and approved" : "Saved, waiting for approval"}</b>Every selfie is compared with this photo. HR can ask for a new one.</p></div>
+        </Card> : null}
         <Card title="Quick links">
           <ul className="grid grid-cols-4 gap-x-1 gap-y-3">{links.map((link) => <li key={link.label}><button className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 text-center text-[13px] font-semibold leading-4 text-task-text hover:bg-task-muted" onClick={link.onClick} type="button"><span className="relative"><IconTile icon={link.Icon} size={48} tone="gold" />{link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-hero px-1.5 text-xs font-bold leading-5 text-hero-text dark:bg-gold dark:text-on-gold">{link.badge}</span> : null}</span><span className="max-w-full break-words">{link.label}</span></button></li>)}</ul>
         </Card>
