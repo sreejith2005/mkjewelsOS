@@ -53,6 +53,11 @@ verify_jwt = false
 [functions.call-insights]
 verify_jwt = false
 
+# Phone alerts and reminder emails (migration 0603). The minute job proves itself with x-cron-secret, checked in the
+# database; the only other caller is a Super Admin's own session, checked by notification_sender_setup_actor_v1.
+[functions.notification-sender]
+verify_jwt = false
+
 [functions.google-calendar]
 # The Google consent screen returns to /callback without a JWT; every other
 # action checks the caller's token in the function.

@@ -7096,10 +7096,10 @@ export type Database = {
           resolved_body: string
           resolved_link_url: string | null
           resolved_title: string
-          rule_id: string
+          rule_id: string | null
           scheduled_at: string
           state: string
-          template_id: string
+          template_id: string | null
           tenant_id: string
           updated_at: string
           worker_id: string | null
@@ -7123,10 +7123,10 @@ export type Database = {
           resolved_body: string
           resolved_link_url?: string | null
           resolved_title: string
-          rule_id: string
+          rule_id?: string | null
           scheduled_at?: string
           state?: string
-          template_id: string
+          template_id?: string | null
           tenant_id: string
           updated_at?: string
           worker_id?: string | null
@@ -7150,10 +7150,10 @@ export type Database = {
           resolved_body?: string
           resolved_link_url?: string | null
           resolved_title?: string
-          rule_id?: string
+          rule_id?: string | null
           scheduled_at?: string
           state?: string
-          template_id?: string
+          template_id?: string | null
           tenant_id?: string
           updated_at?: string
           worker_id?: string | null
@@ -11203,6 +11203,15 @@ export type Database = {
       }
       get_franchise_admin_context: { Args: never; Returns: Json }
       get_section_access_matrix: { Args: never; Returns: Json }
+      register_web_push_v1: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
+        Returns: undefined
+      }
+      get_my_pc_reminders_v1: { Args: never; Returns: Json }
+      get_notification_sender_v1: { Args: never; Returns: Json }
+      get_web_push_key_v1: { Args: never; Returns: string }
+      notification_sender_setup_actor_v1: { Args: never; Returns: Json }
+      unregister_web_push_v1: { Args: { p_endpoint: string }; Returns: number }
       register_push_device_v1: {
         Args: { p_installation_id: string; p_platform?: string }
         Returns: Json

@@ -19,6 +19,7 @@ import { useMyWork } from "../useMyDay";
 import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
 
 // Process Coordinators: their own work and the departments they coordinate (0598).
+const HomePcReminders = lazyPage("home-pc-reminders", () => import("../HomePcReminders").then((module) => ({ default: module.HomePcReminders })));
 const HomePcWork = lazyPage("home-pc-work", () => import("../HomePcWork").then((module) => ({ default: module.HomePcWork })));
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 const HomeShiftedClients = lazyPage("home-shifted-clients", () => import("../HomeShiftedClients").then((module) => ({ default: module.HomeShiftedClients })));
@@ -51,6 +52,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
 }) {
   const { branch, profile } = useAuth();
   const [refreshSignal, setRefreshSignal] = useState(0);
+  const [inboxSignal, setInboxSignal] = useState(0);
   const { data, error, loading, retry } = useAsyncData(fetchHomeSummary, [profile?.id]);
   const { team, refresh: refreshTeam } = useTeamToday(profile?.user_role);
   const delegated = useDelegatedWork(profile?.id, refreshSignal);
@@ -62,7 +64,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
   // Leaders choose between their own day and the team's; the team's is shown first.
   const [scope, setScope] = useState<"me" | "team">("team");
   const [person, setPerson] = useState<{ id: string; name: string; subtitle: string | null } | null>(null);
-  useEffect(() => profile?.id ? subscribeToInbox(profile.id, () => { void retry(); }) : undefined, [profile?.id, retry]);
+  useEffect(() => profile?.id ? subscribeToInbox(profile.id, () => { setInboxSignal((value) => value + 1); void retry(); }) : undefined, [profile?.id, retry]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["tasks", "fms", "crm", "organization", "settings"], refresh: () => { refreshTeam(); setRefreshSignal((value) => value + 1); return retry(); } });
 
   if (loading && !data) return <TodaySkeleton />;
@@ -117,6 +119,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
   ];
 
   return <section className="text-task-text" data-focus-today>
+    {profile ? <Suspense fallback={null}><div className="mb-4 empty:hidden"><HomePcReminders onNavigate={onNavigate} profileId={profile.id} refreshSignal={refreshSignal + inboxSignal} timezone={tz} /></div></Suspense> : null}
     {/* Greeting and the page's own actions (frame 00). */}
     <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">

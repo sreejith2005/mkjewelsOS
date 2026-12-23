@@ -3,11 +3,12 @@ import { Bell, CheckCircle2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { sendNativeCalls } from "@/features/calling/nativeCalls";
+import { BrowserAlertsCard } from "./BrowserAlertsCard";
 import { phoneAlertsAvailable, phoneAlertsStatus, startPhoneAlerts, type PhoneAlertsStatus } from "./phoneAlerts";
 
 /**
  * Phone alerts in the Android app (migration 0600): whether this phone shows JewelOS notifications in the phone's
- * notification shade, and the two Android switches it needs. Shown only inside the app.
+ * notification shade, and the two Android switches it needs. Elsewhere, the browser's own alerts (0603).
  */
 export function PhoneAlertsCard() {
   const { profile } = useAuth();
@@ -23,7 +24,8 @@ export function PhoneAlertsCard() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [available]);
-  if (!available || !profile) return null;
+  if (!profile) return null;
+  if (!available) return <BrowserAlertsCard profileId={profile.id} />;
   const on = Boolean(status?.device_id && status.notifications);
   const turnOn = async () => {
     setBusy(true); setError(null);

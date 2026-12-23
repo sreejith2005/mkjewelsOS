@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, AlarmClock, PauseCircle, PlayCircle, RefreshCw } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { expireNotificationBacklog, loadNotificationHealth, loadNotificationPolicy, previewReminderActivation, saveNotificationPolicy } from "./reminderApi";
+import { SenderStatusCard } from "./SenderStatusCard";
 import type { NotificationHealth, NotificationPolicy, NotificationPolicyInput, ReminderActivationPreview } from "./types";
 
 const displayDate = (value: string | null): string => value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString() : "—";
@@ -62,6 +63,8 @@ export function ReminderSettings() {
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {message ? <Notice tone="task">{message}</Notice> : null}
       {policy.delivery_paused ? <Notice tone="danger">Reminders are paused. No new reminders are created and none are sent. Tasks are not affected.</Notice> : null}
+
+      <SenderStatusCard />
 
       <article className="ds-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
