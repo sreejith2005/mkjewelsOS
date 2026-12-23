@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { loadCustomerTableFields, loadCustomerTableValues } from "@/features/customers/api";
 import { ColumnPicker, GroupEditor } from "@/features/customers/CustomerTableView";
 import { CustomerExportDialog } from "@/features/customers/CustomerExportDialog";
+import { useFeatureOpen } from "@/lib/features";
 import { Drawer, EmptyState, ErrorPanel, Pager, SkeletonRows } from "@/features/customers/crmUi";
 
 type Mode = "ask" | "builder" | "sql";
@@ -36,7 +37,8 @@ type Ran = Readonly<{ spec: QuerySpec; page: number; result: ResultPage; ms: num
  */
 export function QueryStudioPage({ onNavigate, sources }: Readonly<{ onNavigate: (path: string) => void; sources?: ReportSources }>) {
   const auth = useOptionalAuth();
-  const tabs = sources && auth?.profile ? allowedReportTabs(auth.profile.user_role, auth.access, sources) : [];
+  const featureOpen = useFeatureOpen();
+  const tabs = sources && auth?.profile ? allowedReportTabs(auth.profile.user_role, auth.access, sources, featureOpen) : [];
   useSectionTabs(reportSectionTabs(tabs, "query_studio", true, (tab) => onNavigate(`/reports?tab=${tab}`), onNavigate));
   const canSave = Boolean(auth?.access && hasPermission(auth.access, "query_studio.save"));
   const canExport = Boolean(auth?.access && hasPermission(auth.access, "customers.export"));

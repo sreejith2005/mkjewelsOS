@@ -8206,6 +8206,7 @@ export type Database = {
         Row: {
           created_at: string
           developer_mode_enabled: boolean
+          feature_availability: Json
           section_availability: Json
           settings_version: number
           tenant_id: string
@@ -8215,6 +8216,7 @@ export type Database = {
         Insert: {
           created_at?: string
           developer_mode_enabled?: boolean
+          feature_availability?: Json
           section_availability?: Json
           settings_version?: number
           tenant_id: string
@@ -8224,6 +8226,7 @@ export type Database = {
         Update: {
           created_at?: string
           developer_mode_enabled?: boolean
+          feature_availability?: Json
           section_availability?: Json
           settings_version?: number
           tenant_id?: string
@@ -9668,6 +9671,14 @@ export type Database = {
         Args: { p_before: string }
         Returns: number
       }
+      feature_enabled: { Args: { p_feature: string }; Returns: boolean }
+      feature_registry: {
+        Args: never
+        Returns: {
+          id: string
+          parent: string
+        }[]
+      }
       get_fms_upload_batch: {
         Args: { p_batch_id: string; p_offset?: number; p_status?: string }
         Returns: Json
@@ -10301,6 +10312,7 @@ export type Database = {
         Returns: undefined
       }
       assert_module_access: { Args: { p_page: string }; Returns: undefined }
+      assert_feature_enabled: { Args: { p_feature: string }; Returns: undefined }
       assert_module_enabled: { Args: { p_page: string }; Returns: undefined }
       assert_notification_admin: {
         Args: never
@@ -12216,6 +12228,16 @@ export type Database = {
         Args: {
           p_developer_mode_enabled: boolean
           p_expected_version: number
+          p_request_key: string
+          p_section_availability: Json
+        }
+        Returns: Json
+      }
+      save_section_controls_with_audit: {
+        Args: {
+          p_developer_mode_enabled: boolean
+          p_expected_version: number
+          p_feature_availability: Json
           p_request_key: string
           p_section_availability: Json
         }

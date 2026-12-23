@@ -15,8 +15,11 @@ import type { InboxNotification, NotificationRuleRow, NotificationTemplateRow, P
 import { PhoneAlertsCard } from "@/features/notifications/PhoneAlertsCard";
 import { hasPermission } from "@jewelos/core";
 import { useBackTab } from "@/lib/backStack";
+import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 
-type Tab = "inbox" | "reminders" | "templates" | "rules" | "logs";
+/** Every Notifications tab; each is a Developer Mode part (notifications.<tab>). */
+export const NOTIFICATION_TABS = ["inbox", "reminders", "templates", "rules", "logs"] as const;
+type Tab = (typeof NOTIFICATION_TABS)[number];
 
 export function NotificationsPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { access, profile } = useAuth();
@@ -45,11 +48,15 @@ export function NotificationsPage({ onNavigate }: { onNavigate: (path: string) =
   useEffect(()=>{void refreshAdmin();return()=>{adminGeneration.current+=1;};},[refreshAdmin,tab]);
   useEffect(()=>profile?subscribeToInbox(profile.id,requestRefresh):undefined,[profile?.id,requestRefresh]);
   const tabs:Array<{id:Tab;label:string;Icon:typeof Bell;admin?:boolean}>=[{id:"inbox",label:"Inbox",Icon:Bell},{id:"reminders",label:"Reminders",Icon:AlarmClock,admin:true},{id:"templates",label:"Templates",Icon:FileText,admin:true},{id:"rules",label:"Rules",Icon:Settings,admin:true},{id:"logs",label:"Delivery logs",Icon:History,admin:true}];
-  const shownTabs=tabs.filter((item)=>!item.admin||isAdmin);
+  const featureOpen=useFeatureOpen();
+  const shownTabs=tabs.filter((item)=>(!item.admin||isAdmin)&&featureOpen(`notifications.${item.id}`));
+  // A tab switched off in Developer Mode gives way to the first open one.
+  useOpenTab(tab,shownTabs.map((item)=>item.id),setTab);
   // Each tab switch is one step: Back shows the previous tab (lib/backStack).
   const selectTab=useBackTab("notifications",tab,setTab,shownTabs.map((item)=>item.id));
   // One tab needs no bar: people who only read see just their messages.
   const inFrame=useSectionTabs(shownTabs.map((item)=>({key:item.id,label:item.label,Icon:item.Icon,selected:tab===item.id,onSelect:()=>selectTab(item.id)})));
   if(!profile)return null;
+  if(!shownTabs.length)return <PartUnavailable part="notifications.inbox"/>;
   return <div className="space-y-4"><header><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><PageTitle>Notifications</PageTitle></div><Button onClick={()=>void refreshAll()} variant="secondary"><RefreshCw className="size-4"/> Refresh</Button></div>{isAdmin&&!loading&&tab!=="inbox"?<div className="mt-3"><ProviderStatus providers={providers}/></div>:null}</header><PhoneAlertsCard/>{error?<Notice tone="danger">{error}</Notice>:null}{adminError?<Notice tone="danger">Notification administration: {adminError}</Notice>:null}{inFrame?null:<nav aria-label="Notification sections" className="scroll-x no-scrollbar flex gap-2">{shownTabs.map(({id,label,Icon})=><button aria-current={tab===id?"page":undefined} className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold ${tab===id?"bg-hero text-hero-text dark:bg-gold dark:text-on-gold":"bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted"}`} key={id} onClick={()=>selectTab(id)} type="button"><Icon className="size-4"/>{label}</button>)}</nav>}{!isAdmin&&tab!=="inbox"?<Notice tone="danger">Only administrators can manage notification rules, templates, providers, and delivery logs.</Notice>:tab==="inbox"?<NotificationInbox error={error} items={items} loading={loading} onNavigate={onNavigate} onRefresh={refreshInbox}/>:tab==="reminders"?<ReminderSettings/>:tab==="templates"?<TemplateManager onRefresh={refreshAdmin} providers={providers} templates={templates}/>:tab==="rules"?<RuleManager onRefresh={refreshAdmin} profiles={profiles} providers={providers} rules={rules} templates={templates}/>:tab==="logs"?<DeliveryLogs/>:<Notice tone="task"><ShieldCheck className="mr-2 inline size-4"/>This administration surface is protected by Postgres RPC authorization.</Notice>}{isAdmin&&!loading&&tab==="inbox"?<ProviderStatus providers={providers}/>:null}</div>;
 }

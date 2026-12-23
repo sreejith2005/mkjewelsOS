@@ -6,7 +6,17 @@ export async function fetchSettings():Promise<SettingsData>{const [tenant,branch
 export async function savePreferences(preferences:UserPreferences){const {error}=await db().rpc("save_user_preferences_with_audit",{p_preferences:preferences});if(error)throw error;}
 export async function saveTenant(settings:TenantSettings,version:number){const {data,error}=await db().rpc("save_tenant_settings_with_audit",{p_settings:settings,p_expected_version:version,p_request_key:newRequestKey()});if(error)throw error;if(!data)throw new Error("Saved settings response is missing.");return data.settings_version;}
 export async function saveBranch(id:string,settings:BranchSettings,version:number){const {data,error}=await db().rpc("save_branch_settings_with_audit",{p_branch_id:id,p_settings:settings,p_expected_version:version,p_request_key:newRequestKey()});if(error)throw error;if(!data)throw new Error("Saved settings response is missing.");return data.settings_version;}
-export async function saveSectionControls(controls:SectionControls):Promise<SectionControls>{const {data,error}=await db().rpc("save_section_availability_with_audit",{p_developer_mode_enabled:controls.developer_mode_enabled,p_section_availability:controls.section_availability,p_expected_version:controls.settings_version,p_request_key:newRequestKey()});if(error)throw error;return validateSectionControls(data);}
+/**
+ * Saves the sections and Developer Mode's parts together (0607). Until the database has 0607 the old save is used: it
+ * keeps the sections and cannot store parts, so a part switched off then stays on.
+ */
+export async function saveSectionControls(controls:SectionControls):Promise<SectionControls>{
+  const requestKey=newRequestKey();
+  const saved=await db().rpc("save_section_controls_with_audit",{p_developer_mode_enabled:controls.developer_mode_enabled,p_section_availability:controls.section_availability,p_feature_availability:controls.feature_availability,p_expected_version:controls.settings_version,p_request_key:requestKey});
+  if(saved.error?.code!=="PGRST202"){if(saved.error)throw saved.error;return validateSectionControls(saved.data);}
+  const {data,error}=await db().rpc("save_section_availability_with_audit",{p_developer_mode_enabled:controls.developer_mode_enabled,p_section_availability:controls.section_availability,p_expected_version:controls.settings_version,p_request_key:requestKey});
+  if(error)throw error;return validateSectionControls(data);
+}
 export type ProductionDemoDataRetirementPreview={operation_id:string;manifest_hash:string;expires_at:string;removal_counts:Record<string,number>;retained_counts:Record<string,number>};
 function unwrapFunctionData(data:unknown,message:string):Record<string,unknown>{if(typeof data!=="object"||data===null||!("data" in data)||typeof (data as {data:unknown}).data!=="object"||(data as {data:unknown}).data===null)throw new Error(message);return (data as {data:Record<string,unknown>}).data;}
 const retirementData=(data:unknown)=>unwrapFunctionData(data,"Retirement operation returned an invalid response.");

@@ -17,6 +17,7 @@ import { HomeTeamSection, useTeamToday, type TeamToday } from "../HomeTeam";
 import { initials } from "@/lib/format";
 import { useMyWork } from "../useMyDay";
 import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
+import { useFeatureOpen } from "@/lib/features";
 
 // Process Coordinators: their own work and the departments they coordinate (0598).
 const HomePcReminders = lazyPage("home-pc-reminders", () => import("../HomePcReminders").then((module) => ({ default: module.HomePcReminders })));
@@ -80,7 +81,8 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
   const approximate = !myWork && capped;
   const overdueCount = rows.filter((row) => row.overdue).length;
   const dateLine = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
-  const show = (id: HomeSection) => !layout.hidden.includes(id);
+  const featureOpen = useFeatureOpen();
+  const show = (id: HomeSection) => !layout.hidden.includes(id) && (id !== "follow_ups" || featureOpen("home.follow_ups"));
   const go = (path: string) => (event: { preventDefault: () => void }) => { event.preventDefault(); onNavigate(path); };
   const teamOnHome = team && !canReports ? team : null;
   const openPerson = (value: { id: string; name: string; subtitle: string | null }) => setPerson(value);
@@ -180,7 +182,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
       </> : <p className="focus-inset flex items-center gap-2 px-4 py-5 text-base"><CheckCircle2 aria-hidden className="size-5 text-success" />All caught up</p>}
     </section>
 
-    {followUps?.isCoordinator ? (
+    {followUps?.isCoordinator && featureOpen("home.your_work") ? (
       <section aria-labelledby="focus-pc-work-heading" className="focus-glass mt-4 rounded-[1.75rem] p-4 sm:p-5">
         <h2 className="mb-3 text-xl font-semibold tracking-tight" id="focus-pc-work-heading">Departments you coordinate</h2>
         <Suspense fallback={<div aria-label="Loading your work" className="skeleton h-72 rounded-xl" role="status" />}><HomePcWork onNavigate={onNavigate} refreshSignal={refreshSignal} variant="focus" /></Suspense>
@@ -189,7 +191,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
 
     {team && canReports ? <div className="mt-4"><TeamLine onNavigate={onNavigate} team={team.summary} /></div> : null}
 
-    {crmV2 && branch ? <Suspense fallback={null}><div className="mt-4"><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal} /></div></Suspense> : null}
+    {crmV2 && branch && featureOpen("home.shifted_clients") ? <Suspense fallback={null}><div className="mt-4"><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal} /></div></Suspense> : null}
 
     <div className="mt-4 space-y-4">
       {orderedHomeSections(layout.order).map((id) => <Fragment key={id}>{sections[id] ?? null}</Fragment>)}

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Notice } from "@/components/ui";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { resolveSettingsSection, SETTINGS_GROUPS, visibleSettingsSections, type SettingsSection, type SettingsSectionId } from "@/features/settings/settingsSections";
+import { useFeatureOpen } from "@/lib/features";
 
 // Sections with their own data load only when opened.
 const ReportDiagnostics = lazyPage("settings-diagnostics", () => import("@/features/settings/ReportDiagnostics").then((module) => ({ default: module.ReportDiagnostics })));
@@ -22,7 +23,8 @@ export function SettingsPage({ path, onNavigate }: Readonly<{ path: string; onNa
   const { access, profile } = useAuth();
   const focus = useInterface().applied === "focus";
   const phone = useMediaQuery("(max-width: 767px)");
-  const context = useMemo(() => ({ access, role: profile?.user_role ?? null, focus }), [access, profile?.user_role, focus]);
+  const featureOpen = useFeatureOpen();
+  const context = useMemo(() => ({ access, role: profile?.user_role ?? null, focus, open: featureOpen }), [access, profile?.user_role, focus, featureOpen]);
   const sections = visibleSettingsSections(context);
   const resolved = resolveSettingsSection(path, typeof window === "undefined" ? "" : window.location.hash, context);
   const first = sections[0]?.id ?? "account";

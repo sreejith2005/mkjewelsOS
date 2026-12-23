@@ -15,6 +15,7 @@ import { CallsByHour, talkShort, whenShort } from "./CallDay";
 import { placeCall, refreshCalls, syncCalls, useCallSession } from "./callSession";
 // One chunk for the section's everyday screens: smaller in all than a chunk each.
 import { CallAllocationsView, CallFollowUpsView, CallLogView, Filter, NextCall, Toolbar } from "./CallWorkViews";
+import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 import { CallTeamView } from "./CallTeamView";
 
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
@@ -36,15 +37,18 @@ const TABS: readonly Readonly<{ value: CallsTab; label: string; Icon: IconType }
 export function CallsSection({ navigate, search }: { navigate: (to: string) => void; search: string }) {
   const options = useServerRead(() => loadCallOptions(), []);
   const data = options.data as CallOptions | null;
-  const allowed = (tab: CallsTab) => !data ? false : tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
+  const featureOpen = useFeatureOpen();
+  const allowed = (tab: CallsTab) => !data || !featureOpen(`calls.${tab}`) ? false : tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
     : tab === "insights" ? !!data.can_insights : tab === "settings" ? !!data.can_link_form : true;
   const requested = callsTabOf(search);
-  const tab = allowed(requested) ? requested : "home";
-  const go = (next: CallsTab) => navigate(callsTabPath(next));
   const pages = TABS.filter((item) => allowed(item.value));
+  // A tab switched off in Developer Mode (or not allowed) opens the first open one.
+  const tab = allowed(requested) ? requested : pages[0]?.value ?? "home";
+  const go = (next: CallsTab) => navigate(callsTabPath(next));
   const inFrame = useSectionTabs(pages.map((item) => ({ key: item.value, label: item.label, Icon: item.Icon, selected: item.value === tab, onSelect: () => go(item.value) })));
   if (options.error && !data) return <div className="p-4"><ErrorPanel message={options.error} onRetry={options.reload} retrying={options.loading} /></div>;
   if (!data) return <div className="p-4"><SkeletonRows label="Loading Calls" rows={6} /></div>;
+  if (!pages.length) return <PartUnavailable part={`calls.${requested}`} />;
   return (
     <div className={cn("w-full", !inFrame && "px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:pb-10")} data-testid="calls-section">
       <PageTitle>Calls</PageTitle>

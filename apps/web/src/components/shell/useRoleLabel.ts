@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { loadMyOrgScope } from "@jewelos/data/users/franchise";
 import { roleTitle } from "@/lib/format";
 import type { UserProfile } from "@/types";
 
@@ -15,7 +14,9 @@ export function useRoleLabel(profile: Pick<UserProfile, "id" | "user_role">): st
     setDirector(false);
     if (profile.user_role !== "admin") return;
     let live = true;
-    loadMyOrgScope()
+    // Loaded only for Admins, after the header is drawn: the franchise module stays off the first screen.
+    import("@jewelos/data/users/franchise")
+      .then((module) => module.loadMyOrgScope())
       .then((scope) => { if (live) setDirector(!scope.companyScope && scope.authorities.includes("director")); })
       .catch(() => undefined);
     return () => { live = false; };

@@ -17,13 +17,14 @@ const TABS: readonly Readonly<{ id: ReportTab; label: string; Icon: IconType; ph
   { id: "calls", label: "Calls", Icon: PhoneCall, phoneOrder: 5 }, { id: "fms", label: "FMS", Icon: Workflow, phoneOrder: 6 }, { id: "forms", label: "Forms", Icon: ClipboardList, phoneOrder: 7 },
 ];
 
-export function allowedReportTabs(role: UserRole, access: AccessContext | null, sources: ReportSources): ReportTab[] {
+/** `open`: Developer Mode's parts (reports.<tab>, 0607); a tab switched off there is left out. */
+export function allowedReportTabs(role: UserRole, access: AccessContext | null, sources: ReportSources, open: (part: string) => boolean = () => true): ReportTab[] {
   const reports = new Set(businessReports(role, (key) => hasPermission(access, key)).map((item) => item.key as string));
   const figures: Readonly<Record<ReportTab, boolean>> = {
     overview: !!sources.tasks || sources.attendance || !!sources.calls || sources.crmV1 || sources.crmV2,
     tasks: !!sources.tasks, attendance: sources.attendance, crm: sources.crmV1 || sources.crmV2, calls: !!sources.calls, fms: false, forms: false,
   };
-  return TABS.map((tab) => tab.id).filter((id) => figures[id] || TAB_REPORTS[id].some((key) => reports.has(key)));
+  return TABS.map((tab) => tab.id).filter((id) => (figures[id] || TAB_REPORTS[id].some((key) => reports.has(key))) && open(`reports.${id}`));
 }
 
 /** The tab an address asks for: ?tab=, or the tab that holds its ?report=. */
