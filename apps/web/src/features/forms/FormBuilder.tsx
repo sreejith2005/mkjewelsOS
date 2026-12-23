@@ -1,7 +1,7 @@
 import { roleGroupTitle } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dropdownMasterKey, eligibleRecordNameFields, formLocationParents, supportedFormPrefill, type FormLocation } from "@jewelos/core";
-import { ArrowLeft, Banknote, CalendarDays, Camera, CheckSquare, ChevronDown, ChevronUp, CircleDot, Copy, Eye, EyeOff, FileUp, Filter, GitBranch, Hash, Heading, ListChecks, ListTree, Mail, Minus, Monitor, Pencil, Phone, Plus, RotateCcw, Rows3, Settings2, Smartphone, Split, Star, Trash2, Type, UserRound, X } from "@/components/icons";
+import { ArrowLeft, Banknote, CalendarDays, Camera, CheckSquare, ChevronDown, ChevronUp, CircleDot, Copy, Eye, EyeOff, FileUp, Filter, GitBranch, Hash, Heading, ListChecks, ListTree, Mail, MapPin, Minus, Monitor, Pencil, Phone, Plus, RotateCcw, Rows3, Settings2, Smartphone, Split, Star, Trash2, Type, UserRound, X } from "@/components/icons";
 import { duplicateFormField, createFormField, formAnswerOptions, setQuestionAnswerCondition, describePublishedFormEdit, formRuleHasIncompletePredicate, FORM_SUBMIT_TARGET, nextFormFieldKey as sharedNextFormFieldKey, normalizeFormDefinition, pruneFormRules, updateFormField, validateFormDefinition, type FormAnswer, type FormBranch, type FormFieldDefinition, type FormOption, type FormRule, type FormRuleOperator, type FormSectionDefinition, type FormTemplateDefinition, type Json, type UserRole } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -30,6 +30,7 @@ const TEXT_TYPES = new Set<FormFieldDefinition["type"]>(["text", "textarea"]);
 // Text and Phone Number lead the palette; there is a single unified Text field.
 const FIELD_KINDS = [
   { type: "text", label: "Text", icon: Type }, { type: "phone", label: "Phone Number", icon: Phone }, { type: "number", label: "Number", icon: Hash }, { type: "select", label: "Dropdown", icon: ChevronDown }, { type: "user_dropdown", label: "Users", icon: UserRound },
+  { type: "location", label: "Location", icon: MapPin },
   { type: "date", label: "Date Picker", icon: CalendarDays }, { type: "datetime", label: "Date and time", icon: CalendarDays }, { type: "checkbox", label: "Checkbox", icon: CheckSquare }, { type: "radio", label: "Radio Group", icon: CircleDot },
   { type: "email", label: "Email", icon: Mail }, { type: "currency", label: "Currency", icon: Banknote }, { type: "rating", label: "Rating", icon: Star }, { type: "file", label: "File Upload", icon: FileUp },
   { type: "section_header", label: "Heading", icon: Type }, { type: "divider", label: "Divider", icon: Minus },
@@ -37,11 +38,18 @@ const FIELD_KINDS = [
   { type: "repeat", label: "Repeating group (CRM)", icon: Rows3 }, { type: "crm_photo", label: "CRM photo / video", icon: Camera },
 ] as const;
 type FieldKind = (typeof FIELD_KINDS)[number];
+type BuilderFieldType = FormFieldDefinition["type"] | "location";
+const LOCATION_LABELS: Record<FormLocation["kind"], string> = {
+  country: "Country", state: "State or province", city: "City", district: "District", india_pin: "Indian PIN code",
+};
+const DEFAULT_LOCATION: FormLocation = { kind: "country" };
+// A Location field uses the existing text answer and location validation in saved forms.
+const builderFieldType = (field: FormFieldDefinition): BuilderFieldType => field.type === "text" && field.validation?.location ? "location" : field.type;
 // Legacy drafts may still hold a Long Text field; it keeps rendering and editing
 // even though the palette now offers a single Text field.
 const LEGACY_LABELS: Partial<Record<FormFieldDefinition["type"], string>> = { textarea: "Text (long)", user_dropdown: "User", branch_dropdown: "Branch", department_dropdown: "Department" };
-const fieldLabel = (type: FormFieldDefinition["type"]) => FIELD_KINDS.find((item) => item.type === type)?.label ?? LEGACY_LABELS[type] ?? type.replaceAll("_", " ");
-const fieldIcon = (type: FormFieldDefinition["type"]) => FIELD_KINDS.find((item) => item.type === type)?.icon ?? Type;
+const fieldLabel = (type: BuilderFieldType) => FIELD_KINDS.find((item) => item.type === type)?.label ?? (type === "location" ? "Location" : LEGACY_LABELS[type]) ?? type.replaceAll("_", " ");
+const fieldIcon = (type: BuilderFieldType) => FIELD_KINDS.find((item) => item.type === type)?.icon ?? Type;
 const DEFAULT_SECTION: FormSectionDefinition = { key: "section_1", title: "Section 1" };
 // Headings and dividers hold no answer, so nothing can be shown based on them.
 const LAYOUT_TYPES = LAYOUT_FIELD_TYPES;
@@ -53,8 +61,9 @@ const sectionKeyFor = (title: string, used: readonly string[]) => {
   return candidate;
 };
 export const nextFormFieldKey = sharedNextFormFieldKey;
-const newField = (type: FormFieldDefinition["type"], fields: readonly FormFieldDefinition[], sectionKey: string): FormFieldDefinition => ({
-  ...createFormField(type, fields, sectionKey), label: fieldLabel(type),
+const newField = (type: BuilderFieldType, fields: readonly FormFieldDefinition[], sectionKey: string): FormFieldDefinition => ({
+  ...createFormField(type === "location" ? "text" : type, fields, sectionKey), label: fieldLabel(type),
+  ...(type === "location" ? { validation: { location: DEFAULT_LOCATION } } : {}),
 });
 /** The editable definition of a saved Form (or a blank one), as the builder opens it. */
 export const formBuilderDefinition = (bundle?: FormBundle): FormTemplateDefinition => ({
@@ -185,10 +194,19 @@ export function FormBuilder({ bundle, dynamicOptions, onClose, onSaved, host }: 
     setEditing(index + 1); setAddMenu(null);
     return duplicateFormField(current, source.key);
   });
-  const changeFieldType = (index: number, type: FormFieldDefinition["type"]) => {
-    const conversion = convertFormFieldType(form.fields, index, type);
+  const changeFieldType = (index: number, type: BuilderFieldType) => {
+    const field = form.fields[index];
+    if (!field || type === builderFieldType(field)) return;
+    const storedType = type === "location" ? "text" : type;
+    const conversion = convertFormFieldType(form.fields, index, storedType);
     if (conversion.cleared.length && !window.confirm(`Changing the field type will clear incompatible ${conversion.cleared.join(" and ")}. Continue?`)) return;
-    setForm((current) => ({ ...current, fields: settle(convertFormFieldType(current.fields, index, type).fields) }));
+    setForm((current) => {
+      const fields = convertFormFieldType(current.fields, index, storedType).fields;
+      if (storedType !== "text") return { ...current, fields: settle(fields) };
+      return { ...current, fields: settle(fields.map((item, position) => position === index ? {
+        ...item, validation: { ...item.validation, location: type === "location" ? DEFAULT_LOCATION : undefined },
+      } : item)) };
+    });
   };
   const selectField = (key: string) => {
     const index = form.fields.findIndex((field) => field.key === key); if (index < 0) return;
@@ -398,6 +416,7 @@ function FieldPaletteButton({ kind, onAdd }: { kind: FieldKind; onAdd: (type: Fi
 
 /** What the person filling the form will see under the question, as Google Forms shows it while editing. */
 function answerPreview(field: FormFieldDefinition): string {
+  if (field.type === "text" && field.validation?.location) return LOCATION_LABELS[field.validation.location.kind];
   const choices = field.optionSource ? `Choices from Dropdown Master: ${field.optionSource.masterType.replaceAll("_", " ")}` : (field.options ?? []).slice(0, 3).map((option) => option.label).join(" · ") + ((field.options?.length ?? 0) > 3 ? " · …" : "");
   switch (field.type) {
     case "text": return "Short answer";
@@ -421,9 +440,9 @@ function answerPreview(field: FormFieldDefinition): string {
   }
 }
 
-function CompactFieldRow({ field, fields, index, editing, dynamicOptions, masterOptions, sections, onAddAfter, onChangeType, onDuplicate, onEdit, onPatch, onMove, onRemove, onSetQuestionCondition, onSetRoute, onMasterCreated, pendingMasterLists }: { field: FormFieldDefinition; fields: readonly FormFieldDefinition[]; index: number; editing: boolean; dynamicOptions: DynamicOptions; masterOptions: MasterOption[]; sections: readonly FormSectionDefinition[]; onAddAfter: () => void; onChangeType: (index: number, type: FormFieldDefinition["type"]) => void; onDuplicate: (index: number) => void; onEdit: () => void; onPatch: (index: number, patch: Partial<FormFieldDefinition>) => void; onMove: (index: number, direction: number) => void; onRemove: (index: number) => void; onSetQuestionCondition: (targetKey: string, sourceKey: string | undefined, optionValue: FormAnswer | undefined) => void; onSetRoute: (sourceKey: string, optionValue: FormAnswer, route: AnswerRoute) => void; onMasterCreated: () => Promise<void>; pendingMasterLists: PendingMasterLists }) {
-  const Icon = fieldIcon(field.type);
-  const name = field.label || fieldLabel(field.type);
+function CompactFieldRow({ field, fields, index, editing, dynamicOptions, masterOptions, sections, onAddAfter, onChangeType, onDuplicate, onEdit, onPatch, onMove, onRemove, onSetQuestionCondition, onSetRoute, onMasterCreated, pendingMasterLists }: { field: FormFieldDefinition; fields: readonly FormFieldDefinition[]; index: number; editing: boolean; dynamicOptions: DynamicOptions; masterOptions: MasterOption[]; sections: readonly FormSectionDefinition[]; onAddAfter: () => void; onChangeType: (index: number, type: BuilderFieldType) => void; onDuplicate: (index: number) => void; onEdit: () => void; onPatch: (index: number, patch: Partial<FormFieldDefinition>) => void; onMove: (index: number, direction: number) => void; onRemove: (index: number) => void; onSetQuestionCondition: (targetKey: string, sourceKey: string | undefined, optionValue: FormAnswer | undefined) => void; onSetRoute: (sourceKey: string, optionValue: FormAnswer, route: AnswerRoute) => void; onMasterCreated: () => Promise<void>; pendingMasterLists: PendingMasterLists }) {
+  const Icon = fieldIcon(builderFieldType(field));
+  const name = field.label || fieldLabel(builderFieldType(field));
   const links = readGuidedConditionLinks(field);
   const summary = links === null ? "Advanced condition" : links.length ? `Shown after: ${links.map((link) => `${fields.find((item) => item.key === link.sourceKey)?.label ?? link.sourceKey} = ${String(link.optionValue)}`).join(" or ")}` : "";
   const optionPreview = field.options?.slice(0, 2).map((option) => option.label).join(" · ");
@@ -438,26 +457,27 @@ function CompactFieldRow({ field, fields, index, editing, dynamicOptions, master
   </div>{editing ? <><FieldEditor dynamicOptions={dynamicOptions} field={field} fields={fields} index={index} masterOptions={masterOptions} onChangeType={onChangeType} onMasterCreated={onMasterCreated} onPatch={onPatch} onSetQuestionCondition={onSetQuestionCondition} onSetRoute={onSetRoute} pendingMasterLists={pendingMasterLists} sections={sections} /><button aria-label={`Add question after ${name}`} className="flex w-full items-center justify-center gap-1 border-t border-dashed border-gold/20 py-2 text-xs font-medium text-gold-secondary hover:bg-gold/5" onClick={onAddAfter} type="button"><Plus className="size-3.5" />Add question here</button></> : null}</article>;
 }
 
-function FieldEditor({ field, fields, index, dynamicOptions, masterOptions, sections, onChangeType, onPatch, onSetQuestionCondition, onSetRoute, onMasterCreated, pendingMasterLists }: { field: FormFieldDefinition; fields: readonly FormFieldDefinition[]; index: number; dynamicOptions: DynamicOptions; masterOptions: MasterOption[]; sections: readonly FormSectionDefinition[]; onChangeType: (index: number, type: FormFieldDefinition["type"]) => void; onPatch: (index: number, patch: Partial<FormFieldDefinition>) => void; onSetQuestionCondition: (targetKey: string, sourceKey: string | undefined, optionValue: FormAnswer | undefined) => void; onSetRoute: (sourceKey: string, optionValue: FormAnswer, route: AnswerRoute) => void; onMasterCreated: () => Promise<void>; pendingMasterLists: PendingMasterLists }) {
+function FieldEditor({ field, fields, index, dynamicOptions, masterOptions, sections, onChangeType, onPatch, onSetQuestionCondition, onSetRoute, onMasterCreated, pendingMasterLists }: { field: FormFieldDefinition; fields: readonly FormFieldDefinition[]; index: number; dynamicOptions: DynamicOptions; masterOptions: MasterOption[]; sections: readonly FormSectionDefinition[]; onChangeType: (index: number, type: BuilderFieldType) => void; onPatch: (index: number, patch: Partial<FormFieldDefinition>) => void; onSetQuestionCondition: (targetKey: string, sourceKey: string | undefined, optionValue: FormAnswer | undefined) => void; onSetRoute: (sourceKey: string, optionValue: FormAnswer, route: AnswerRoute) => void; onMasterCreated: () => Promise<void>; pendingMasterLists: PendingMasterLists }) {
   const validation = field.validation ?? {};
-  const location = validation.location;
+  const type = builderFieldType(field);
+  const location = type === "location" ? validation.location : undefined;
   const parents = location ? formLocationParents(field, fields, location.kind) : [];
+  const parentLabel = location?.kind === "state" ? "Country question" : "State or province question";
   const prefill = supportedFormPrefill(field);
   const prefillEnabled = prefill !== undefined && validation.prefill === prefill;
   const updateValidation = (key: "min" | "max" | "minLength" | "maxLength", raw: string) => onPatch(index, { validation: { ...validation, [key]: raw === "" ? undefined : Number(raw) } });
   return <div className="grid gap-3 border-t border-gold/15 p-3 sm:grid-cols-2">
     <Field label="Question"><input className="field" onChange={(event) => onPatch(index, { label: event.target.value })} value={field.label} /></Field>
-    <Field label="Field type"><select aria-label="Field type" className="field" onChange={(event) => onChangeType(index, event.target.value as FormFieldDefinition["type"])} value={field.type}>{FIELD_KINDS.some((kind) => kind.type === field.type) ? null : <option value={field.type}>{fieldLabel(field.type)} (legacy)</option>}{FIELD_KINDS.map((kind) => <option key={kind.type} value={kind.type}>{kind.label}</option>)}</select></Field>
-    {field.type === "text" ? <Field label="Location answer"><select className="field" value={location?.kind ?? ""} onChange={event => {
-      const kind = event.target.value as FormLocation["kind"] | "";
-      const parentKey = kind ? formLocationParents(field, fields, kind)[0]?.key : undefined;
-      onPatch(index, { validation: { ...validation, location: kind ? { kind, parentKey } : undefined } });
+    <Field label="Field type"><select aria-label="Field type" className="field" onChange={(event) => onChangeType(index, event.target.value as BuilderFieldType)} value={type}>{FIELD_KINDS.some((kind) => kind.type === type) ? null : <option value={type}>{fieldLabel(type)} (legacy)</option>}{FIELD_KINDS.map((kind) => <option key={kind.type} value={kind.type}>{kind.label}</option>)}</select></Field>
+    {location ? <Field label="Location type"><select aria-label="Location type" className="field" value={location.kind} onChange={event => {
+      const kind = event.target.value as FormLocation["kind"];
+      const parentKey = formLocationParents(field, fields, kind)[0]?.key;
+      onPatch(index, { validation: { ...validation, location: { kind, parentKey } } });
     }}>
-      <option value="">Free text</option><option value="country">Country</option><option value="state">State or province</option>
-      <option value="city">City</option><option value="district">District</option><option value="india_pin">Indian PIN code</option>
+      {Object.entries(LOCATION_LABELS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
     </select></Field> : null}
-    {location && (location.kind === "state" || location.kind === "city" || location.kind === "district") ? <Field label={location.kind === "state" ? "Country question" : "State or province question"}>
-      <select className="field" value={location.parentKey ?? ""} onChange={event => onPatch(index, { validation: {
+    {location && (location.kind === "state" || location.kind === "city" || location.kind === "district") ? <Field label={parentLabel}>
+      <select aria-label={parentLabel} className="field" value={location.parentKey ?? ""} onChange={event => onPatch(index, { validation: {
         ...validation, location: { ...location, parentKey: event.target.value || undefined },
       } })}>
         <option value="">Choose an earlier question</option>{parents.map(parent => <option key={parent.key} value={parent.key}>{parent.label}</option>)}

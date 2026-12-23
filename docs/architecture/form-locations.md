@@ -1,6 +1,6 @@
 # Forms location questions
 
-Use **Location answer** on a Text question. Add a **Country** question before **State or province**, then **City** and optionally **District**. Link each child to its parent. Set an existing street address question to **Free text**. **Indian PIN code** checks the six-digit format. It is a separate setting from the existing PIN lookup.
+Choose **Location** from **Add question** or **Field type**, then set **Location type**. Add a **Country** question before **State or province**, then **City** and optionally **District**. Link each child to its parent. Use **Text** for street addresses. **Indian PIN code** checks the six-digit format. It is a separate setting from the existing PIN lookup.
 
 The form saves the exact displayed label. For places shared with the customer reference catalogue, the migration uses the existing canonical label and makes its aliases searchable. For example, Bangalore and Bengaluru find the same choice. Changing a parent clears its descendants. Forms without this setting and historical responses keep their existing values.
 
