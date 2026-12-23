@@ -33,11 +33,17 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
   };
   const choosePeriod = (period: PerformancePeriod) => {
     if (period === "custom") return apply({ period, from: custom.from, to: custom.to });
-    const anchor = period === "week" ? filter.from : period === "month" ? filter.from.slice(0, 7) : period === "year" ? filter.from.slice(0, 4) : undefined;
+    const anchor = period === "week" ? filter.from : period === "month" || period === "quarter" ? filter.from.slice(0, 7) : period === "year" ? filter.from.slice(0, 4) : undefined;
     apply({ period, ...performancePeriodRange(period, anchor, today) });
   };
   const departments = (options?.departments ?? []).filter((d) => !filter.branch_id || !d.branch_id || d.branch_id === filter.branch_id);
-  const employees = (options?.employees ?? []).filter((e) => (!filter.branch_id || e.branch_id === filter.branch_id) && (!filter.department_id || e.department_id === filter.department_id));
+  const employees = (options?.employees ?? []).filter((e) => (!filter.branch_id || e.branch_id === filter.branch_id) && (!filter.department_id || e.department_id === filter.department_id) && (!filter.designation_id || e.designation_id === filter.designation_id));
+  const quarters = Array.from({ length: 12 }, (_, index) => {
+    const month = new Date(Date.UTC(Number(today.slice(0, 4)), Math.floor((Number(today.slice(5, 7)) - 1) / 3) * 3 - index * 3, 1)).toISOString().slice(0, 7);
+    const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) + 1, 1));
+    const name = (date: Date) => date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+    return { month, label: `${name(new Date(`${month}-01T00:00:00Z`))} to ${name(last)} ${month.slice(0, 4)}` };
+  });
   const years = Array.from({ length: 5 }, (_, index) => String(Number(today.slice(0, 4)) - index));
 
   return (
@@ -65,6 +71,11 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
         {filter.period === "month" ? (
           <input aria-label="Month" className={`${field} w-auto`} max={today.slice(0, 7)} onChange={(e) => e.target.value && apply(performancePeriodRange("month", e.target.value, today))} type="month" value={filter.from.slice(0, 7)} />
         ) : null}
+        {filter.period === "quarter" ? (
+          <select aria-label="Quarter" className={`${field} w-auto`} onChange={(e) => apply(performancePeriodRange("quarter", e.target.value, today))} value={filter.from.slice(0, 7)}>
+            {quarters.map((quarter) => <option key={quarter.month} value={quarter.month}>{quarter.label}</option>)}
+          </select>
+        ) : null}
         {filter.period === "year" ? (
           <select aria-label="Year" className={`${field} w-auto`} onChange={(e) => apply(performancePeriodRange("year", e.target.value, today))} value={filter.from.slice(0, 4)}>
             {years.map((year) => <option key={year} value={year}>{year}</option>)}
@@ -83,7 +94,7 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
           <RotateCcw className="size-3.5" /> Reset
         </button>
       </div>
-      <div className={`mt-2 grid gap-2 sm:grid-cols-2 ${team ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+      <div className={`mt-2 grid gap-2 sm:grid-cols-2 ${team ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-4"}`}>
         {team ? (
           <>
             <select aria-label="Branch" className={field} onChange={(e) => apply({ branch_id: e.target.value, department_id: undefined, user_profile_id: undefined })} value={filter.branch_id ?? ""}>
@@ -93,6 +104,10 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
             <select aria-label="Department" className={field} onChange={(e) => apply({ department_id: e.target.value, user_profile_id: undefined })} value={filter.department_id ?? ""}>
               <option value="">All departments</option>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            <select aria-label="Designation" className={field} onChange={(e) => apply({ designation_id: e.target.value, user_profile_id: undefined })} value={filter.designation_id ?? ""}>
+              <option value="">All designations</option>
+              {(options?.designations ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
             <select aria-label="Employee" className={field} onChange={(e) => apply({ user_profile_id: e.target.value })} value={filter.user_profile_id ?? ""}>
               <option value="">All employees</option>

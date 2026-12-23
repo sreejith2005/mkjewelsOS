@@ -13,7 +13,7 @@ vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ profile: { tenant_id: n
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: () => () => {} }));
 
 import { SupervisionDashboard } from "./SupervisionDashboard";
-import { dashboardSectionFromSearch } from "../DashboardView";
+import { movedDashboardPath } from "@/features/reports/reportViews";
 
 const counts = { assigned: 10, on_time: 3, late: 1, completed_untimed: 0, pending: 2, in_progress: 1, overdue: 3 };
 const summary = {
@@ -39,7 +39,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); window.history.replaceState({},
 
 describe("supervision dashboard", () => {
   it("is reachable by link", () => {
-    expect(dashboardSectionFromSearch("?view=supervision&coverage=temporary")).toBe("supervision");
+    expect(movedDashboardPath("?view=supervision&coverage=temporary")).toBe("/reports?view=supervision&coverage=temporary");
   });
 
   it("shows a coordinator their own supervised work and no coordinator table", async () => {

@@ -10,6 +10,8 @@ import {
   performanceAttentionOrder,
   performanceContext,
   performancePeriodRange,
+  previousPerformanceFilter,
+  emKindRows,
   performanceReconciles,
   performanceScores,
   timingSegments,
@@ -183,5 +185,27 @@ describe("personReportFilter", () => {
     const own = personReportFilter("me", true, "today", "2026-12-09");
     expect(own).toMatchObject({ scope: "me", from: "2026-12-09", to: "2026-12-09" });
     expect(own.user_profile_id).toBeUndefined();
+  });
+});
+
+describe("EM report (0607)", () => {
+  it("covers whole quarters and compares like with like", () => {
+    expect(performancePeriodRange("quarter", "2026-11", "2026-12-23")).toEqual({ from: "2026-10-01", to: "2026-12-31" });
+    expect(performancePeriodRange("quarter", undefined, "2026-02-10")).toEqual({ from: "2026-01-01", to: "2026-03-31" });
+    const base = { scope: "team" as const, kind: "all" as const };
+    expect(previousPerformanceFilter({ ...base, period: "quarter", from: "2026-01-01", to: "2026-03-31" })).toMatchObject({ from: "2025-10-01", to: "2025-12-31" });
+    expect(previousPerformanceFilter({ ...base, period: "month", from: "2026-03-01", to: "2026-03-31" })).toMatchObject({ from: "2026-02-01", to: "2026-02-28" });
+    expect(previousPerformanceFilter({ ...base, period: "year", from: "2026-01-01", to: "2026-12-31" })).toMatchObject({ from: "2025-01-01", to: "2025-12-31" });
+    expect(previousPerformanceFilter({ ...base, period: "week", from: "2026-12-21", to: "2026-12-27" })).toMatchObject({ from: "2026-12-14", to: "2026-12-20" });
+  });
+  it("sends a designation for everyone's work and drops it from a person's own", () => {
+    const designation_id = "b6070000-0000-4000-8000-000000000001";
+    expect(performanceContext(parsePerformanceFilter({ scope: "team", designation_id }, "2026-12-23")).designation_id).toBe(designation_id);
+    expect(performanceContext(parsePerformanceFilter({ scope: "me", designation_id }, "2026-12-23")).designation_id).toBeUndefined();
+  });
+  it("lists kinds of work in the meeting's order and leaves out what the server did not count fully", () => {
+    const row = { assigned: 2, on_time: 1, late: 0, completed_untimed: 0, pending: 1, in_progress: 0, overdue: 0, completed: 1 };
+    expect(emKindRows([{ work_kind: "fms_step", ...row }, { work_kind: "one_time", ...row }, { work_kind: "crm", ...row, assigned: 0 }]).map((kind) => kind.label)).toEqual(["Delegated tasks", "FMS steps"]);
+    expect(emKindRows([{ work_kind: "one_time", assigned: 2, completed: 1, on_time: 1, overdue: 0 } as never])).toEqual([]);
   });
 });

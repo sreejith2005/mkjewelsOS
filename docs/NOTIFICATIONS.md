@@ -184,10 +184,15 @@ for new notifications itself.
   phone restart and an app update (`AlertsReceiver`) pull and start it again. Each notification shows in the
   channel *JewelOS alerts* (high); tapping it opens its page through `jewelos://`.
 - **Limits.** Without Google push, a sleeping phone (Doze) delays checks to Android's maintenance windows; some phone
-  makers stop background apps unless JewelOS is allowed to run without battery limits (Notifications > **Phone
-  alerts** > **Allow in the background**). Typical delay: about a minute while the phone is in use.
+  makers stop background apps unless JewelOS is allowed to run without battery limits (asked when the app starts:
+  **Keep reminders coming**). Typical delay: about a minute while the phone is in use.
 - **Owner steps.** Apply 0600; publish the next APK with `scripts/release-mobile.ps1`; on each phone open the new app
-  once, sign in and allow notifications (Notifications > **Phone alerts** shows On).
+  once, sign in and allow notifications.
+
+**On for everyone (owner, 2026-12-23).** There is no switch in Notifications or on Home. `PhoneAlertsPrompt` registers
+the device when JewelOS starts and asks only for what the phone or browser itself still needs: one press for the
+browser's own permission question, or the Android setting, opened directly. No code can grant that permission for a
+person.
 
 ### Phase 6: Process Coordinator reminders, email and browser alerts (built, migration 0603, owner request 2026-12-23)
 

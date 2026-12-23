@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { BellRinging, ChevronRight } from "@/components/icons";
 import { Chip } from "@/components/kit";
-import { Button } from "@/components/ui";
 import { loadMyPcReminders, type PcReminder } from "@jewelos/data/notifications/pcReminders";
-import { BROWSER_ALERT_TEXT, useBrowserAlerts } from "@/features/notifications/BrowserAlertsCard";
 import { dueLabel } from "./HomeWorkCards";
 
 const SHOWN = 3;
@@ -16,7 +14,6 @@ const SHOWN = 3;
 export function HomePcReminders({ onNavigate, profileId, refreshSignal, timezone }: Readonly<{ onNavigate: (path: string) => void; profileId: string; refreshSignal: number; timezone: string }>) {
   const [rows, setRows] = useState<readonly PcReminder[]>([]);
   const [all, setAll] = useState(false);
-  const alerts = useBrowserAlerts(rows.length ? profileId : undefined);
   useEffect(() => {
     const controller = new AbortController();
     loadMyPcReminders(controller.signal).then((next) => { if (!controller.signal.aborted) setRows(next); }).catch(() => undefined);
@@ -46,9 +43,6 @@ export function HomePcReminders({ onNavigate, profileId, refreshSignal, timezone
         })}
       </ul>
       {rows.length > SHOWN ? <button className="min-h-11 rounded-xl text-sm font-semibold text-gold-secondary" onClick={() => setAll((value) => !value)} type="button">{all ? "Show fewer" : `Show all ${rows.length}`}</button> : null}
-      {alerts.state === "off" ? <div className="mt-2"><Button disabled={alerts.busy} onClick={() => void alerts.turnOn()} type="button" variant="secondary">{alerts.busy ? "Switching on…" : "Turn on phone alerts"}</Button></div> : null}
-      {alerts.state === "install" ? <p className="mt-2 text-sm text-task-text-muted">{BROWSER_ALERT_TEXT.install}</p> : null}
-      {alerts.error ? <p className="mt-1 text-sm text-danger" role="alert">{alerts.error}</p> : null}
     </section>
   );
 }

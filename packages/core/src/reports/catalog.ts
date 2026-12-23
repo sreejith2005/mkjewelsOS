@@ -79,7 +79,7 @@ export const REPORT_CATALOG: readonly ReportDefinition[] = [
       col("delayed_completed","Delayed completed","number"),col("completion_rate","Completion %","percent"),col("on_time_rate","On-time %","percent"),
       col("average_delay_minutes","Average delay","minutes")],
     summary:[{key:"assigned",label:"Assigned"},{key:"completed",label:"Completed"},{key:"pending",label:"Pending"},{key:"overdue",label:"Overdue"},{key:"on_time_completed",label:"On time"},{key:"delayed_completed",label:"Delayed"}],
-    defaultSort:"employee",maxDateRangeDays:366,exportEligible:true,
+    permission:"dashboard.view_team_performance",defaultSort:"employee",maxDateRangeDays:366,exportEligible:true,
     notes:["Assigned = tasks and FMS steps due in the period where the person is a current assignee. Shared work counts once for each assignee.",
       "Reassigned work counts for the person it is assigned to now. Each recurring occurrence is one task. Reopened work counts by its current state.",
       "Completion % = completed ÷ assigned. On-time % = completed by the due time ÷ completed. Average delay is over delayed completions only.",

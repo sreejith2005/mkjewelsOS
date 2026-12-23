@@ -175,6 +175,11 @@ reset role;
 -- ---------------------------------------------------------------- Tasks and performance
 select pg_temp.as_user('manager');
 set local role authenticated;
+select throws_ok($$select pg_temp.report('employee_task_performance','{}')$$,'42501','Report access denied','a manager without the EM report permission cannot open everyone''s performance (0607)');
+reset role;
+insert into user_permission_overrides(user_profile_id,tenant_id,permission_key,effect)
+select u.id,u.tenant_id,'dashboard.view_team_performance','grant' from user_profiles u where u.auth_user_id=(select id from br_fixture where name='manager_auth');
+set local role authenticated;
 select is((pg_temp.report('work_register','{"work_kind":"task"}')->>'total')::int,4,'the task register lists regular tasks due in the period');
 select is((pg_temp.report('work_register','{"work_kind":"task","status":"delayed"}')->'rows'->0->>'title'),'BR late task','the timing filter selects the late completion');
 select is((pg_temp.report('work_register','{"work_kind":"fms"}')->>'total')::int,
