@@ -96,7 +96,7 @@ select is((get_task_performance_dashboard_v1(pg_temp.date_filter())->'summary'->
   'the late completion contributes to the dashboard penalty inputs before cleanup');
 select is((get_task_performance_dashboard_v1(pg_temp.overdue_filter())->'summary'->>'overdue')::int,1,
   'the unfinished recurring occurrence contributes to the dashboard overdue penalty input');
-select throws_ok($test$select delete_imported_tasks_with_audit('batch',pg_temp.batch_filter(),'stale','DELETE IMPORTED TASKS','Wrong schedules')$test$,'40001','The selection changed. Preview it again.','stale preview cannot write');
+select throws_ok($test$select delete_imported_tasks_with_audit('batch',pg_temp.batch_filter(),'stale','DELETE IMPORTED TASKS','Wrong schedules')$test$,'PT409','The selection changed. Preview it again.','stale preview cannot write');
 select is((delete_imported_tasks_with_audit('batch',pg_temp.batch_filter(),(select result->>'snapshot' from import_cleanup_preview),'DELETE IMPORTED TASKS','Wrong schedules')->>'tasks')::int,2,'batch confirmation removes occurrences across dates');
 select is((select count(*)::int from task_instances_live where title in ('Valid manual','Valid one-off','Bad schedule')),2,'live reporting keeps manual and one-time tasks and excludes the deleted completion');
 select is((select count(*)::int from task_templates where title in ('Bad schedule','Bad inactive')),0,'both schedules are retired');

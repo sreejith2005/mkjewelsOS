@@ -301,7 +301,7 @@ reset role;
 
 select pg_temp.as_user(1);
 select is((get_kiara_limits()->'settings'->>'daily_question_limit')::integer, 10, 'the company limit starts at 10');
-select throws_ok($$select save_kiara_settings_with_audit(5, 180, 99)$$, '40001', null, 'a stale version is refused');
+select throws_ok($$select save_kiara_settings_with_audit(5, 180, 99)$$, 'PT409', null, 'a stale version is refused');
 select throws_ok($$select save_kiara_settings_with_audit(501, 180, 1)$$, '22023', null, 'the limit is 0 to 500');
 select throws_ok($$select save_kiara_settings_with_audit(5, 20, 1)$$, '22023', null, 'retention is 30 to 730 days');
 select is((save_kiara_settings_with_audit(2, 90, 1)->>'daily_question_limit')::integer, 2, 'Super Admin sets the company limit to 2');

@@ -159,7 +159,7 @@ select throws_ok($$select save_branch_settings_with_audit('2d130000-0000-0000-00
 
 select set_config('request.jwt.claim.sub','ad130000-0000-0000-0000-000000000002',true);
 select lives_ok($$select save_tenant_settings_with_audit('{"name":"Synthetic Analytics Tenant A","currency":"INR","timezone":"Asia/Kolkata","export_retention_days":7,"export_max_rows":5000}',1,'6d130000-0000-0000-0000-000000000004')$$,'admin edits tenant settings with fresh version');
-select throws_ok($$select save_tenant_settings_with_audit('{"name":"Stale","currency":"INR","timezone":"Asia/Kolkata","export_retention_days":7,"export_max_rows":5000}',1,'6d130000-0000-0000-0000-000000000005')$$,'40001',null,'stale tenant settings version is rejected');
+select throws_ok($$select save_tenant_settings_with_audit('{"name":"Stale","currency":"INR","timezone":"Asia/Kolkata","export_retention_days":7,"export_max_rows":5000}',1,'6d130000-0000-0000-0000-000000000005')$$,'PT409',null,'stale tenant settings version is rejected');
 select ok((select count(*) from audit_logs where module='settings')>=3,'preference and shared settings changes are audited');
 
 -- Export allowlist, idempotency, claims, cancellation, retry, expiry, download, and audit.

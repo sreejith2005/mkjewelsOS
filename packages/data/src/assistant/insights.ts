@@ -1,5 +1,5 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
-import { KIARA_CLASSIFICATIONS, type KiaraClassification, type KiaraInsightStatus } from "@jewelos/core";
+import { isStaleSaveError, KIARA_CLASSIFICATIONS, type KiaraClassification, type KiaraInsightStatus } from "@jewelos/core";
 
 /**
  * Ask Kiara insights and limits (spec 5.1, 5.5; migration 0220). Insights:
@@ -24,7 +24,7 @@ export function insightsErrorMessage(error: NonNullable<RpcError>): string {
       : "Insights were refreshed less than an hour ago. Please try again later.";
   }
   if (error.message === "kiara_insights_not_configured") return "The insights job is not set up yet. Ask the person who deploys JewelOS to schedule it.";
-  if (error.code === "40001") return "Someone else changed these settings. Refresh and try again.";
+  if (isStaleSaveError(error)) return "Someone else changed these settings. Refresh and try again.";
   if (error.code === "42501") return error.message === "This section is currently unavailable" ? "Ask Kiara is switched off right now." : "You do not have access to this.";
   return error.message || "That did not work. Please try again.";
 }

@@ -68,7 +68,7 @@ select is(pg_temp.answer('feedback'), null, 'a field cleared on purpose stays cl
 select is(pg_temp.field('address') ->> 'sheet_value', 'Another flat, Kalyan', 'the newer sheet value is kept as evidence');
 
 -- Stale edits are refused; nothing is half-saved.
-select throws_ok($$ select public.customer_save_edits(pg_temp.code(), 0, '[{"type": "field", "key": "address", "value": "Mine"}]') $$, '40001', null, 'a save from an older version is refused');
+select throws_ok($$ select public.customer_save_edits(pg_temp.code(), 0, '[{"type": "field", "key": "address", "value": "Mine"}]') $$, 'PT409', null, 'a save from an older version is refused');
 select throws_ok($$ select public.customer_save_edits(pg_temp.code(), 1, '[{"type": "field", "key": "address", "value": "Half"}, {"type": "field", "key": "nope", "value": "x"}]') $$, '22023', null, 'one bad change refuses the whole save');
 select is((pg_temp.c()).address, 'Flat 12, Shanti Niwas, Ulhasnagar 3', '... and nothing of it was kept');
 

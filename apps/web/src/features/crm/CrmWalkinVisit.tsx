@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "@/components/icons";
 import { toast } from "sonner";
 import {
-  crmInteractionPath, crmCustomerPath, type FormTemplateDefinition,
+  crmInteractionPath, crmCustomerPath, isStaleSaveError, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { clientDetailsForForm, formChoiceValueFromText, formCompletionProgress, resolveFormOptions } from "@jewelos/core";
 import { crmLinkedQuestions } from "@jewelos/core/crmForms";
@@ -168,8 +168,7 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
       toast.success(`Visit of ${entry.client_name} recorded.`);
     } catch (caught) {
       submitting.current = false;
-      const code = (caught as { code?: string } | null)?.code;
-      if (code === "40001") throw new Error("The walk-in form was changed while you were filling it. Reload the page: your saved draft is kept.");
+      if (isStaleSaveError(caught)) throw new Error("The walk-in form was changed while you were filling it. Reload the page: your saved draft is kept.");
       throw new Error(errorMessage(caught));
     }
   };

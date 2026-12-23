@@ -184,6 +184,9 @@ under the Git tag `mobile-native-archive` and are not a reference.
    regenerate database types when the schema changes. Before numbering, read
    the production `schema_migrations` ledger and `origin/main`: parallel
    branches take numbers too.
+   Never raise SQLSTATE `40001` yourself: PostgREST 14 retries it without
+   limit (production at 95% CPU on 2026-12-23, migration 0605). Refuse a stale
+   save with `PT409` (HTTP 409) and check it with `isStaleSaveError`.
 5. **Shared business logic stays shared.** Recurrence, SLA, task, FMS, forms,
    notification, CRM, analytics, reports, settings, and role-menu rules live in
    `packages/core`; do not duplicate them across clients.

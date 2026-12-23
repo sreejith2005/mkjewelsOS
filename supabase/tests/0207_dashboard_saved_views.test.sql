@@ -64,7 +64,7 @@ select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','ad130000-0000-0000-0000-000000000002',true);
 select lives_ok($$select save_dashboard_view_with_audit(null,'My overview','{"version":1,"filter":{},"sections":["attention","comparison"]}',null)$$,'owner saves validated config');
 select is((select count(*)::int from dashboard_saved_views),1,'owner reads own view');
-select throws_ok($$select save_dashboard_view_with_audit((select id from dashboard_saved_views limit 1),'My overview','{"version":1,"filter":{},"sections":[]}',0)$$,'40001',null,'stale writes denied');
+select throws_ok($$select save_dashboard_view_with_audit((select id from dashboard_saved_views limit 1),'My overview','{"version":1,"filter":{},"sections":[]}',0)$$,'PT409',null,'stale writes denied');
 select throws_ok($$select save_dashboard_view_with_audit(null,'Bad','{"version":1,"filter":{"password":"bad"},"sections":[]}',null)$$,'22023',null,'private and unknown fields denied');
 select set_config('test.saved_view_id',(select id::text from dashboard_saved_views limit 1),true);
 select throws_ok($$select save_dashboard_view_with_audit(null,'Bad null','{"version":null,"filter":{},"sections":[]}',null)$$,'22023',null,'null configuration version denied');

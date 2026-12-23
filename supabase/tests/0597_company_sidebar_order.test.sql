@@ -80,7 +80,7 @@ select throws_ok($$ select save_company_sidebar_order(array['home', null], '{}')
 select throws_ok($$ select save_company_sidebar_order(array[['home', 'calls']], '{}') $$, '22023', null, 'Multidimensional orders are rejected');
 select is(save_company_sidebar_order(array['calls','home'], '{}'), array['calls','home'], 'The actual Super Admin can publish');
 select is(save_company_sidebar_order(array['calls','home'], '{}'), array['calls','home'], 'Retry after a lost response is safe');
-select throws_ok($$ select save_company_sidebar_order(array['crm'], '{}') $$, '40001', null, 'A stale editor cannot overwrite another change');
+select throws_ok($$ select save_company_sidebar_order(array['crm'], '{}') $$, 'PT409', null, 'A stale editor cannot overwrite another change');
 select is((select count(*)::int from audit_logs where action = 'company_sidebar_order_saved' and tenant_id = pg_temp.fid('tenant')), 1, 'One audit record for one change');
 select ok(exists (select 1 from tenant_realtime_events where tenant_id = pg_temp.fid('tenant') and topic = 'settings'),
           'Company settings listeners receive sidebar order changes');
