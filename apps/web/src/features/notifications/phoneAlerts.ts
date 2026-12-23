@@ -1,6 +1,7 @@
 import { supabasePublicConfig } from "@jewelos/api-client";
 import { registerPushDevice, unregisterPushDevice } from "@jewelos/data/notifications/phoneAlerts";
 import { nativeCallsVersion, overlayBridge, sendNativeCalls } from "@/features/calling/nativeCalls";
+import { resumeBrowserAlerts, stopBrowserAlerts } from "./browserAlerts";
 
 /** What the Android app reports about phone alerts (app 4, migration 0600). */
 export type PhoneAlertsStatus = Readonly<{ installation_id: string; device_id: string | null; notifications: boolean; battery: boolean }>;
@@ -32,7 +33,7 @@ export function phoneAlertsStatus(): Promise<PhoneAlertsStatus> {
  * previous person's registration on the server. Android asks for notification permission the first time.
  */
 export async function startPhoneAlerts(profileId: string, options: Readonly<{ force?: boolean }> = {}): Promise<PhoneAlertsStatus | null> {
-  if (!phoneAlertsAvailable()) return null;
+  if (!phoneAlertsAvailable()) { await resumeBrowserAlerts(profileId); return null; }
   const status = await phoneAlertsStatus();
   const known = saved();
   if (!options.force && status.device_id && known?.profileId === profileId && known.deviceId === status.device_id) return status;
@@ -46,11 +47,11 @@ export async function startPhoneAlerts(profileId: string, options: Readonly<{ fo
 
 /** Signing out: the server forgets this phone and the app stops asking. Never blocks sign-out for long. */
 export async function stopPhoneAlerts(): Promise<void> {
-  if (!phoneAlertsAvailable()) return;
-  save(null);
-  const work = (async () => {
+  const app = phoneAlertsAvailable();
+  if (app) save(null);
+  const work = app ? (async () => {
     const status = await phoneAlertsStatus();
     await Promise.allSettled([unregisterPushDevice(status.installation_id), sendNativeCalls("alerts.unregister")]);
-  })();
+  })() : stopBrowserAlerts();
   await Promise.race([work.catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, 2_500))]);
 }

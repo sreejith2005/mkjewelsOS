@@ -12,6 +12,7 @@ vi.mock("@jewelos/api-client", () => ({ supabase: {} }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
 vi.mock("./api", () => ({ ...mocks, subscribeToInbox: () => () => undefined }));
 vi.mock("./reminderApi", () => mocks);
+vi.mock("./SenderStatusCard", () => ({ SenderStatusCard: () => null }));
 
 import { NotificationBell } from "./NotificationBell";
 import { ReminderSettings } from "./ReminderSettings";

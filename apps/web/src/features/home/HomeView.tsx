@@ -27,6 +27,7 @@ const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/P
 const HomeAttendance=lazyPage("home-attendance",()=>import("./HomeAttendance").then((module)=>({default:module.HomeAttendance})));
 const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShiftedClients").then((module)=>({default:module.HomeShiftedClients})));
 // "Your work" for Process Coordinators: their own work and the departments they coordinate (0598).
+const HomePcReminders=lazyPage("home-pc-reminders",()=>import("./HomePcReminders").then((module)=>({default:module.HomePcReminders})));
 const HomePcWork=lazyPage("home-pc-work",()=>import("./HomePcWork").then((module)=>({default:module.HomePcWork})));
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
@@ -55,7 +56,7 @@ const calendarPath=(item:CalendarItem)=>taskListPath({taskId:item.id,view:item.d
  * same permission. `canVoice` (tasks.voice_assign) decides mic or Type.
  */
 export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,crmV2=false,focusReports=false,onNavigate}:{apps?:readonly HomeApp[];/** The person may open Attendance and check in. */attendance?:boolean;canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** CRM V2 access: clients shifted to the person's store show here. */crmV2?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
-  const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
+  const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const [inboxSignal,setInboxSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
   const [layout,changeLayout]=useHomeLayout(profile?.id); const [workRange,setWorkRange]=useState<"overall"|"today">("today"); const myWork=useMyWork(profile?.id,workRange,refreshSignal); const [followTab,setFollowTab]=useState<HomeFollowTab>("delegated");
   // A pinned person's name opens their full report here instead of leaving Home.
@@ -63,7 +64,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   // The hero shows each person their own day; directors (Super Admin, Admin) start on the team (owner, 2026-12-09).
   const [heroChoice,setHeroChoice]=useState<"me"|"team"|null>(null);
   useEffect(()=>{if(!focusReports||!data)return;const timer=window.setTimeout(()=>document.getElementById("home-reports")?.scrollIntoView({behavior:"smooth",block:"start"}),300);return()=>window.clearTimeout(timer);},[focusReports,data]);
-  useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{void retry();}) : undefined,[profile?.id,retry]);
+  useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{setInboxSignal((value)=>value+1);void retry();}) : undefined,[profile?.id,retry]);
   useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();setRefreshSignal((value)=>value+1);return retry();}});
   if(loading)return <section className="min-h-[calc(100dvh-7.875rem)]"><LoadingPanels count={6}/></section>;
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
@@ -116,6 +117,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   return <section className="text-task-text">
     <h1 className="sr-only">{greeting(tz)}, {firstName}</h1>
     <div className="space-y-4 md:space-y-5">
+      {profile?<Suspense fallback={null}><HomePcReminders onNavigate={onNavigate} profileId={profile.id} refreshSignal={refreshSignal+inboxSignal} timezone={tz}/></Suspense>:null}
       {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&crmV2&&branch?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
       {profile?<div className="flex justify-center pt-1"><HomeCustomise canManageOthers={canManageOthers} layout={layout} onChange={changeLayout} options={HOME_SECTIONS.filter((option)=>(option.id!=="quick_delegation"||canQuickDelegate)&&(option.id!=="reports"||canReports))} selfId={profile.id}/></div>:null}
     </div>
