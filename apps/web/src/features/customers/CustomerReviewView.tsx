@@ -11,6 +11,7 @@ import { compactCount, CrmPageHeader, Disclosure, Drawer, EmptyState, ErrorPanel
 import { CustomerRuleReview } from "./CustomerRuleReview";
 import { FamilyPicker } from "./FamilyPicker";
 import { Comparison, ProfilePreview, profiles, type Item, type Preview, type ReviewTab } from "./reviewCompare";
+import { useBackTab } from "@/lib/backStack";
 
 const RESULT_TEXT: Record<string, string> = {
   merged: "Merged into one customer.",
@@ -235,6 +236,8 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
   const [tab, setTabState] = useState<ReviewTab>(() => recallView<ReviewTab>("review-tab") ?? "rules");
   const [counts, setCounts] = useState<Partial<Record<ReviewTab, number | undefined>>>({});
   const setTab = (next: ReviewTab) => { rememberView("review-tab", next); setTabState(next); };
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab("customer-review", tab, setTab, TABS.map((item) => item.key));
   const current = TABS.find((item) => item.key === tab)!;
   useEffect(() => {
     // The counts the CRM bar already read (shared, not asked again).
@@ -256,7 +259,7 @@ export function CustomerReviewView({ onOpenClient }: { onOpenClient: (clientCode
             <button aria-selected={tab === item.key} className={cn(
               "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold sm:flex-row sm:gap-2 sm:text-sm",
               tab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text",
-            )} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+            )} key={item.key} onClick={() => selectTab(item.key)} role="tab" type="button">
               <span>{item.label}</span>
               {count !== undefined ? <span className="rounded-full bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{compactCount(count)}</span> : null}
             </button>

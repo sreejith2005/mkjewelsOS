@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Poi
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 import type { IconType } from "./icons/createIcon";
+import { useBackTab } from "@/lib/backStack";
 
 /**
  * The shared pieces of the premium design (docs/design/premium). Presentation only: they draw the values they are
@@ -218,13 +219,17 @@ export function Legend({ items }: Readonly<{ items: readonly Readonly<{ label: s
   return <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-task-text-muted">{items.map((item) => <span className="inline-flex items-center gap-1.5" key={item.label}><Dot className={item.className} />{item.label}</span>)}</span>;
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: Readonly<{
+export function Segmented<T extends string>({ value, options, onChange, label, historyKey }: Readonly<{
   value: T; options: readonly Readonly<{ id: T; label: string; badge?: number }>[]; onChange: (value: T) => void; label: string;
+  /** The choice switches the page's view: each switch is one step, so Back shows the previous view (lib/backStack). */
+  historyKey?: string;
 }>) {
+  const step = useBackTab(historyKey, value, onChange, options.map((option) => option.id));
+  const choose = historyKey ? step : onChange;
   return (
     <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-tint-slate p-1" role="group">
       {options.map((option) => (
-        <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => onChange(option.id)} type="button">
+        <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => choose(option.id)} type="button">
           {option.label}
           {option.badge ? <span className="rounded-full bg-gold px-1.5 text-xs font-bold text-on-gold">{option.badge}</span> : null}
         </button>

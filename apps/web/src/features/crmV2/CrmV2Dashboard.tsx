@@ -90,7 +90,7 @@ export function CrmV2Dashboard({ navigate, walkin = null }: { navigate: (to: str
           {walkin ? <NewWalkinButton canRegister={walkin.canRegister} onClick={walkin.onNew} /> : null}
         </div>
       </header>
-      <Segmented className="flex w-full" label="Dashboard views" onChange={setTab} options={TABS} value={tab} />
+      <Segmented className="flex w-full" historyKey="crm-dashboard" label="Dashboard views" onChange={setTab} options={TABS} value={tab} />
       <FilterCard filters={filters} many={!!choices.data} options={options} />
 
       {!ready ? <p className="text-sm text-task-text-muted">Choose both dates.</p> : (

@@ -9,6 +9,7 @@ import { navItemSelected, type ShellNavChild, type ShellNavItem } from "./Applic
 import { NavCountBadge } from "./NavCountBadge";
 import { SidebarOrderEditor } from "./SidebarOrderEditor";
 import type { SidebarOrder } from "./useSidebarOrder";
+import { useBackLayer } from "@/lib/backStack";
 
 export function NavigationDrawer({
   badges,
@@ -49,6 +50,8 @@ export function NavigationDrawer({
   compact?: boolean;
   sidebarOrder?: SidebarOrder;
 }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose, !docked);
   const phone = useIsMobile();
   const mobile = phone && !docked;
   const drawerRef = useRef<HTMLElement>(null);

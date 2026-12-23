@@ -3,6 +3,7 @@ import type { Theme } from "@/components/ThemeToggle";
 import { LogOut, Moon, Settings, Sun } from "@/components/icons";
 import { initials, roleTitle } from "@/lib/format";
 import type { UserProfile } from "@/types";
+import { useBackLayer } from "@/lib/backStack";
 
 export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navigate, onLogout, developerMode, theme, onThemeChange }: {
   developerMode?: ReactNode;
@@ -22,6 +23,8 @@ export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navi
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  // Back (browser, phone) folds the open menu (lib/backStack).
+  useBackLayer(() => setOpen(false), open);
 
   useEffect(() => {
     if (!open) return;

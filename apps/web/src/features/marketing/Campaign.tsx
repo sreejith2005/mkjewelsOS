@@ -33,7 +33,7 @@ function Page({ campaign }: { campaign: Campaign }) {
         {campaign.can_plan ? <Button onClick={() => setEditing(true)} variant="secondary"><Pencil className="size-4" />Change</Button> : null}
       </>} meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1"><StatePill state={CAMPAIGN_STATE[campaign.state]} /><span>{day(campaign.start)} to {longDay(campaign.end)}</span>{campaign.key_date ? <span>Main day {day(campaign.key_date)}</span> : null}<span>{campaign.branch_ids.length ? campaign.branch_ids.map(store).join(", ") : "All stores"}</span><span>{person(campaign.owner_id)}</span></span>} title={campaign.name} />
       {campaign.offer ? <p className="-mt-1 mb-4 max-w-3xl whitespace-pre-line text-sm">{campaign.offer}</p> : null}
-      <Segmented className="mb-4" label="Campaign" onChange={setTab} options={[{ value: "plan", label: "Plan" }, { value: "tasks", label: "Tasks", ...(open ? { count: open } : {}) }, { value: "report", label: "Report" }]} value={tab} />
+      <Segmented className="mb-4" historyKey="campaign" label="Campaign" onChange={setTab} options={[{ value: "plan", label: "Plan" }, { value: "tasks", label: "Tasks", ...(open ? { count: open } : {}) }, { value: "report", label: "Report" }]} value={tab} />
       {tab === "plan" ? <Plan campaign={campaign} /> : tab === "tasks" ? <Tasks campaign={campaign} /> : <div ref={report}><CampaignReport campaign={campaign} /></div>}
       {tab === "plan" && campaign.can_plan ? <div className="mt-8 flex flex-wrap gap-2 border-t border-task-border pt-3">
         {campaign.state === "cancelled" ? <Mini onClick={() => void run(() => saveMarketing("campaign", campaign, { cancelled: false }), "The campaign is on again")}>Start this campaign again</Mini>

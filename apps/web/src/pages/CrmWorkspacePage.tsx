@@ -4,6 +4,7 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { CustomerWatermark } from "@/features/customers/CustomerWatermark";
+import { replaceUrl } from "@/lib/backStack";
 
 // CRM V1 and CRM V2 are the same pages, each over its own customers (owner 2026-12-16, migration 0566).
 const CrmV2Workspace = lazyPage("crm-v2", () => import("@/features/crmV2/CrmV2Workspace").then((module) => ({ default: module.CrmV2Workspace })));
@@ -24,7 +25,7 @@ function CrmWorkspaceContent({ path, search, navigate }: { path: string; search:
   const redirect = crmLegacyWalkinRedirect(path, search);
   useEffect(() => {
     if (!redirect) return;
-    window.history.replaceState({}, "", redirect);
+    replaceUrl(redirect);
     navigate(redirect);
   }, [navigate, redirect]);
   const store: CrmStore = route.section === "v2" ? "v2" : "v1";

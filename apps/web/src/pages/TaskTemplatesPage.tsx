@@ -47,6 +47,7 @@ import {
 } from "@/features/taskControl/filters";
 import type { TaskRow, TaskView } from "@/features/taskEvidence/types";
 import { errorMessage } from "@/lib/format";
+import { replaceUrl, useBackTab } from "@/lib/backStack";
 
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
@@ -69,7 +70,7 @@ function initialTab(available: readonly TaskControlTab[]): TaskControlTab {
 function rememberTab(tab: TaskControlTab) {
   const params = new URLSearchParams(window.location.search);
   params.set("tab", tab);
-  window.history.replaceState({}, "", `${window.location.pathname}?${params}`);
+  replaceUrl(`${window.location.pathname}?${params}`);
 }
 
 /**
@@ -188,6 +189,8 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["tasks", "organization"], refresh });
 
   const changeTab = (next: TaskControlTab) => { setTab(next); rememberTab(next); };
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab("task-control", tab, changeTab, tabs);
   const changeFilters = (next: TaskControlFilters) => {
     if (tab === "tasks") setAllTimeTasks(next.preset === "all_time");
     setFilters((previous) => next.preset === "all_time" ? { ...next, preset: previous.preset } : next);
@@ -197,7 +200,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const goTo = onNavigate ?? ((path: string) => window.location.assign(path));
   const focusUser = (userProfileId: string, next: TaskControlTab) => {
     changeFilters({ ...filters, user_profile_id: userProfileId });
-    changeTab(next);
+    selectTab(next);
   };
 
   // The templates directory already searched server-side; scope is applied here
@@ -302,7 +305,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     setKind("recurring");
     setView(next);
     setPage(1);
-    changeTab("tasks");
+    selectTab("tasks");
   };
 
   const remove = (row: TaskTemplateDirectoryRow) => {
@@ -340,7 +343,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     });
   };
 
-  const inFrame = useSectionTabs(authorized ? tabs.map((item) => ({ key: item, label: TAB_LABELS[item], Icon: TAB_ICONS[item], selected: tab === item, onSelect: () => changeTab(item) })) : []);
+  const inFrame = useSectionTabs(authorized ? tabs.map((item) => ({ key: item, label: TAB_LABELS[item], Icon: TAB_ICONS[item], selected: tab === item, onSelect: () => selectTab(item) })) : []);
   if (!authorized) return <Notice tone="danger">Task Control is available only to authorized leaders.</Notice>;
 
   // Review loads and reports its own data.
@@ -381,7 +384,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
                   : "min-h-11 shrink-0 px-3 text-sm font-medium text-task-text-muted hover:text-task-text"
               }
               key={item}
-              onClick={() => changeTab(item)}
+              onClick={() => selectTab(item)}
               title={TASK_CONTROL_TAB_DESCRIPTIONS[item]}
               type="button"
             >
@@ -442,7 +445,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             snapshot.tab === "overview" ? (
               <OverviewTab
                 evidence={snapshot.evidence}
-                onOpenTab={changeTab}
+                onOpenTab={selectTab}
                 onSelectUser={setReportPerson}
                 progress={snapshot.progress}
               />
@@ -528,7 +531,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         onClose={() => {
           setReassign(null);
           const params = new URLSearchParams(window.location.search);
-          if (params.has("reassign")) { params.delete("reassign"); window.history.replaceState({}, "", `${window.location.pathname}?${params}`); }
+          if (params.has("reassign")) { params.delete("reassign"); replaceUrl(`${window.location.pathname}?${params}`); }
         }}
         onFinished={async () => { setSelectedTaskIds([]); if (page === 1) await refresh(); else { setPage(1); await loadTemplates(); } }} /> : null}
 

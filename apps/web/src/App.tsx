@@ -74,6 +74,7 @@ import { saveSectionControls } from "@/features/settings/api";
 // Transparent gold wordmark cut from the MK Jewels logo, so it sits on any surface in both themes.
 import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
+import { replaceUrl, stepBackOr } from "@/lib/backStack";
 
 const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
@@ -369,7 +370,7 @@ function AppShell() {
   useEffect(() => {
     if (path !== LEGACY_RECURRING_TODO_PATH || !profile) return;
     const target = legacyRecurringTodoDestination(profile.user_role);
-    window.history.replaceState({}, "", target);
+    replaceUrl(target);
     navigate(target);
   }, [navigate, path, profile]);
   // Navigation, route guard, and maintenance overlay all come from one
@@ -490,8 +491,8 @@ function AppShell() {
     const item = nav.find((entry) => entry.id === id);
     return item ? [{ key: item.id, label: item.id === "crm" ? "CRM" : item.label, path: item.path, Icon: item.Icon, tone: pageTone(item.id) }] : [];
   });
-  const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
-    : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => navigate("/settings")} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
+  const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => stepBackOr(() => navigate("/settings"))} />
+    : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => stepBackOr(() => navigate("/settings"))} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />

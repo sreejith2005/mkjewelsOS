@@ -14,6 +14,7 @@ import { fetchSupervisionRecords } from "@jewelos/data/analytics/index";
 import { usePerformanceRequest } from "../performance/usePerformanceRequest";
 import { performanceRecordPath } from "../performance/RecordsDrawer";
 import { swatchStyle } from "../performance/charts";
+import { useBackLayer } from "@/lib/backStack";
 
 const PAGE = 25;
 const when = (value: string | null) =>
@@ -23,6 +24,8 @@ export type SupervisionSelection = { filter: SupervisionFilter; selector: Superv
 
 /** Supervised assignments behind a count; same filter as the count, so the totals reconcile. */
 export function SupervisionRecordsDrawer({ selection, onClose }: { selection: SupervisionSelection; onClose: () => void }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [selection]);
   const key = JSON.stringify([selection.filter, selection.selector, offset]);

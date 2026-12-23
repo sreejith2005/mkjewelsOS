@@ -23,7 +23,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const setup = state.data;
   return (
     <div className="space-y-3">
-      <Segmented label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
+      <Segmented historyKey="attendance-setup" label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
       {part === "people" ? <People payroll={payroll} setup={setup} />
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />

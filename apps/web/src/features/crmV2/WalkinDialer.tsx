@@ -9,6 +9,7 @@ import { formatPhone } from "@/features/crm/CrmShared";
 import { CrmV2ClientContext } from "./CrmV2ClientContext";
 import { useWalkinDial, type WalkinDial } from "./useWalkinDial";
 import { SameDayVisits, useWalkinRegister } from "./walkinRegister";
+import { useBackLayer } from "@/lib/backStack";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const TYPE_TONE: Record<DialResult["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
@@ -27,6 +28,8 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
   find?: ReactNode; startOnFind?: boolean;
 }) {
   const [finding, setFinding] = useState(startOnFind);
+  // Back (browser, phone) returns from the search to the number (lib/backStack).
+  useBackLayer(() => setFinding(false), finding);
   const [digits, setDigits] = useState("");
   const [chosen, setChosen] = useState<DialResult | null>(null);
   const [newName, setNewName] = useState("");

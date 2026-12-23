@@ -9,6 +9,7 @@ import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
 import { pageTone } from "./ClassicChrome";
 import { SidebarOrderEditor } from "./SidebarOrderEditor";
 import type { SidebarOrder } from "./useSidebarOrder";
+import { useBackLayer } from "@/lib/backStack";
 
 /**
  * Every section the person may open: an app launcher over the whole screen on a phone, a sidebar at the left edge on a
@@ -18,6 +19,8 @@ export function AllApps({ badges, branchName, currentPage, descriptions, extra, 
   badges?: Readonly<Record<string, number>> | undefined; branchName: string; currentPage: PageId; descriptions?: ReadonlyMap<PageId, string>; /** Developer Mode, for the Super Admin. */ extra?: ReactNode; items: readonly ShellNavItem[]; logoUrl: string;
   onNewTask?: (() => void) | undefined; onClose: () => void; onLogout: () => Promise<void>; onNavigate: (path: string) => void; onThemeChange: (theme: Theme) => void; profileName: string; roleLabel: string; sidebarOrder?: SidebarOrder; theme: Theme;
 }>) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const computer = useMediaQuery("(min-width: 768px)");
   const panel = useRef<HTMLElement>(null);
   const restore = useRef<HTMLElement | null>(null);

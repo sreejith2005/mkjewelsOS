@@ -5,6 +5,7 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import type { FmsData } from "./api";
 import { flowToDefinition } from "./definition";
+import { useBackTab } from "@/lib/backStack";
 
 type Point = Readonly<{ x: number; y: number }>;
 export type FmsImportRequest = Readonly<{ payload: FmsTransferPayload; replace: boolean }>;
@@ -26,6 +27,8 @@ export function FmsWorkflowTransfer({ data, definition, currentFlowId, selectedK
   onImport: (request: FmsImportRequest) => void;
 }) {
   const [tab, setTab] = useState<"import" | "export">(initialTab);
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab<"import" | "export">("fms-transfer", tab, setTab, ["import", "export"]);
   const [source, setSource] = useState<"flow" | "file" | "paste">("flow");
   const [scope, setScope] = useState<"all" | "selected">(selectedKeys.length ? "selected" : "all");
   const [text, setText] = useState("");
@@ -76,7 +79,7 @@ export function FmsWorkflowTransfer({ data, definition, currentFlowId, selectedK
     onImport({ payload: ready, replace });
   };
 
-  const tabButton = (value: typeof tab, label: string) => <button aria-selected={tab === value} className={cn("min-h-10 flex-1 rounded-lg text-sm font-semibold", tab === value ? "bg-gold text-on-gold" : "text-champagne")} onClick={() => setTab(value)} role="tab" type="button">{label}</button>;
+  const tabButton = (value: typeof tab, label: string) => <button aria-selected={tab === value} className={cn("min-h-10 flex-1 rounded-lg text-sm font-semibold", tab === value ? "bg-gold text-on-gold" : "text-champagne")} onClick={() => selectTab(value)} role="tab" type="button">{label}</button>;
   const sourceButton = (value: typeof source, label: string) => <button aria-pressed={source === value} className={cn("min-h-9 rounded-lg border px-3 text-xs font-semibold", source === value ? "border-gold bg-gold/10 text-white" : "border-gold/20 text-champagne")} onClick={() => { setSource(value); setError(null); }} type="button">{label}</button>;
 
   return <Modal onClose={onClose} title="Import or export" wide>

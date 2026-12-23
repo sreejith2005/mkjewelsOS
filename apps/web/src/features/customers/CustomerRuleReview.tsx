@@ -17,6 +17,7 @@ import { Drawer, EmptyState, ErrorPanel, Pill, SkeletonRows } from "./crmUi";
 import { Comparison, ProfilePreview, profiles, type Item, type Preview } from "./reviewCompare";
 import { FamilyPicker } from "./FamilyPicker";
 import { formatDateTime } from "./format";
+import { useBackLayer, useBackTab } from "@/lib/backStack";
 
 const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-IN");
 const PAGE = 50;
@@ -204,9 +205,13 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
   ai: { used_today: number; daily_limit: number } | null;
   onBack: () => void; onDecided: (text: string, batch: string | null) => void; onOpenClient: (code: string) => void;
 }) {
+  // Back (browser, phone) returns to the list (lib/backStack).
+  useBackLayer(onBack);
   const info = CUSTOMER_REVIEW_RULE_INFO[rule];
   // A rule without a proposal (N1) only has cases for a person to decide.
   const [view, setView] = useState<"open" | "rejected">(info.proposal || !counts?.rejected ? "open" : "rejected");
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectView = useBackTab<"open" | "rejected">("rule-proposals", view, setView, ["open", "rejected"]);
   const manual = view === "rejected" || !info.proposal;
   const [items, setItems] = useState<CustomerRuleReviewItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -317,7 +322,7 @@ function RuleList({ rule, counts, ai, onBack, onDecided, onOpenClient }: {
       {info.proposal ? (
         <div className="mb-3 inline-flex rounded-lg border border-task-border p-0.5" role="tablist">
           {(["open", "rejected"] as const).map((key) => (
-            <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setView(key)} role="tab" type="button">
+            <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => selectView(key)} role="tab" type="button">
               {key === "open" ? `Suggestions (${count(counts?.open)})` : `Rejected, decide yourself (${count(counts?.rejected)})`}
             </button>
           ))}
@@ -629,7 +634,11 @@ function MergeList({ initial, counts, onBack, onChanged, onOpenClient }: {
   initial: "ready" | "merged"; counts: { ready: number; merged: number };
   onBack: () => void; onChanged: (text: string) => void; onOpenClient: (code: string) => void;
 }) {
+  // Back (browser, phone) returns to the list (lib/backStack).
+  useBackLayer(onBack);
   const [view, setView] = useState<"ready" | "merged">(initial);
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectView = useBackTab<"ready" | "merged">("rule-merges", view, setView, ["ready", "merged"]);
   const [items, setItems] = useState<CustomerRuleMergeItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -684,7 +693,7 @@ function MergeList({ initial, counts, onBack, onChanged, onOpenClient }: {
       <p className="mb-3 text-sm text-task-text-muted">Merging joins the two records into one customer: the older record stays, every number, name, visit and answer is kept, and nothing written in the sheets is deleted. Each merge is recorded and can be undone exactly.</p>
       <div className="mb-3 inline-flex rounded-lg border border-task-border p-0.5" role="tablist">
         {(["ready", "merged"] as const).map((key) => (
-          <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => setView(key)} role="tab" type="button">
+          <button aria-selected={view === key} className={cn("min-h-9 rounded-md px-3 text-sm font-semibold", view === key ? "bg-task-muted text-task-text" : "text-task-text-muted hover:text-task-text")} key={key} onClick={() => selectView(key)} role="tab" type="button">
             {key === "ready" ? `Ready to merge (${count(counts.ready)})` : `Merged (${count(counts.merged)})`}
           </button>
         ))}

@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useState } from "react";
+import { pushPage } from "@/lib/backStack";
 import { rememberFmsBoardReturn } from "@/features/tasks/fms/boardReturn";
 
 /** Stable navigation keeps host adapters and page loading effects mounted. */
@@ -14,7 +15,7 @@ export function usePathname() {
     const next = `${nextUrl.pathname}${nextUrl.search}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       if (nextUrl.pathname === "/tasks/fms" && window.location.pathname !== "/tasks/fms") rememberFmsBoardReturn(`${window.location.pathname}${window.location.search}`, next);
-      window.history.pushState({}, "", next);
+      pushPage(next);
     }
     startTransition(() => setHref(nextUrl.href));
   }, []);

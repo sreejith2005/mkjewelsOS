@@ -32,7 +32,7 @@ export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; o
       title="Requests"
     >
       <div className="mb-3 flex flex-wrap gap-2">
-        {home.can.review ? <Segmented label="Whose requests" onChange={setView} options={[{ id: "mine", label: "Mine" }, { id: "review", label: "To review", badge: home.pending_review }]} value={view} /> : null}
+        {home.can.review ? <Segmented historyKey="attendance-requests" label="Whose requests" onChange={setView} options={[{ id: "mine", label: "Mine" }, { id: "review", label: "To review", badge: home.pending_review }]} value={view} /> : null}
         <Segmented label="Status" onChange={setStatus} options={[{ id: "pending", label: "Waiting" }, { id: "all", label: "All" }]} value={status} />
       </div>
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={3} /> : !state.data.length ? (

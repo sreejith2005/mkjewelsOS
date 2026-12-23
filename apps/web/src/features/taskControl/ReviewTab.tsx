@@ -27,6 +27,7 @@ import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { RecurringWorkCard } from "./RecurringWorkCard";
 import type { TaskControlFilters } from "./filters";
+import { replaceUrl } from "@/lib/backStack";
 
 /**
  * The review buckets of the retired Recurring / To-Do page. Today, Completed
@@ -136,7 +137,7 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
     setBucket(next);
     const params = new URLSearchParams(window.location.search);
     params.set("bucket", next);
-    window.history.replaceState({}, "", `${window.location.pathname}?${params}`);
+    replaceUrl(`${window.location.pathname}?${params}`);
   };
 
   const templateFollowups = useMemo(() => new Map(workspace.templates.map((template) => [template.id, Boolean(template.followup_enabled)])), [workspace.templates]);

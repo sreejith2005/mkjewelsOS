@@ -8,6 +8,7 @@ import { loadFormDynamicOptions, type FormBundle } from "@/features/forms/api";
 import type { FmsData } from "./api";
 import { FmsImportSectionDialog } from "./FmsImportSectionDialog";
 import { blankQuestionnaire, loadFormDefinition, loadStageQuestionnaire, publishQuestionnaireDraft, questionnaireTarget, saveQuestionnaireDraft, UnavailableQuestionnaireError } from "./questionnaire";
+import { useBackLayer } from "@/lib/backStack";
 
 /**
  * The questionnaire editor for one FMS step, opened over the canvas so the
@@ -30,6 +31,8 @@ export function FmsQuestionnaireStudio({ stage, workflowName, data, seed, onClos
   onUse: (formId: string) => Promise<void>;
   onForgetDraft: () => Promise<void>;
 }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const [bundle, setBundle] = useState<FormBundle | null | undefined>(undefined);
   const [options, setOptions] = useState<DynamicOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +112,8 @@ export function FmsQuestionnaireStudio({ stage, workflowName, data, seed, onClos
 
 /** The step's form exactly as its doer will see it: its own section only, when it has one. */
 export function FmsQuestionnairePreview({ stage, onClose }: { stage: FmsStageDefinition; onClose: () => void }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const [definition, setDefinition] = useState<FormTemplateDefinition | null>(null);
   const [options, setOptions] = useState<DynamicOptions | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -13,6 +13,7 @@ import { fetchPcWorkList } from "@jewelos/data/tasks/pcHome";
 import { cn } from "@/lib/utils";
 import { PC_CARDS } from "../HomePcWork";
 import { PcWorkRow } from "./PcWorkRow";
+import { stepBackOr } from "@/lib/backStack";
 
 const PAGE = 50;
 const pill = (active: boolean) => cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
@@ -64,7 +65,7 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
   return (
     <section aria-labelledby="pc-work-heading" className="space-y-4 text-task-text">
       <header className="flex flex-wrap items-center gap-3">
-        <button aria-label="Back to Home" className="inline-flex size-10 items-center justify-center rounded-full border border-task-border hover:bg-task-muted" onClick={() => go("/")} type="button"><ArrowLeft aria-hidden className="size-5" /></button>
+        <button aria-label="Back to Home" className="inline-flex size-10 items-center justify-center rounded-full border border-task-border hover:bg-task-muted" onClick={() => stepBackOr(() => go("/"))} type="button"><ArrowLeft aria-hidden className="size-5" /></button>
         <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight" id="pc-work-heading">{meta.title}</h1>
         <nav aria-label="Work type" className="grid w-full grid-cols-3 rounded-full border border-task-border bg-task-bg p-0.5 sm:inline-flex sm:w-auto">
           {PC_HOME_CATEGORIES.map((id) => (

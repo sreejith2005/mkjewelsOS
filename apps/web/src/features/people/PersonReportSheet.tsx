@@ -15,6 +15,7 @@ import { fetchTaskPerformance, fetchTaskPerformanceRecords } from "@jewelos/data
 import { Sheet } from "@/components/Sheet";
 import { performanceRecordPath } from "@/features/analytics/performance/RecordsDrawer";
 import { cn } from "@/lib/utils";
+import { useBackTab } from "@/lib/backStack";
 
 export type PersonReportSubject = Readonly<{ id: string; name: string; subtitle?: string | null | undefined }>;
 
@@ -53,6 +54,8 @@ export function PersonReportSheet({ actions, initialRange = "overall", onClose, 
 }>) {
   const [range, setRange] = useState<PersonReportRange>(initialRange);
   const [list, setList] = useState<PerformanceRecordSelector>("remaining");
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectList = useBackTab("person-report", list, setList, LISTS.map(([id]) => id));
   const filter = useMemo(() => personReportFilter(person.id, person.id === selfId, range), [person.id, selfId, range]);
   const [summary, setSummary] = useState<{ key: string; value: PerformanceSummary | null; error: string | null } | null>(null);
   const [records, setRecords] = useState<{ key: string; rows: PerformanceRecord[]; total: number; error: string | null } | null>(null);
@@ -116,7 +119,7 @@ export function PersonReportSheet({ actions, initialRange = "overall", onClose, 
           <section aria-label="Tasks">
             <div aria-label="Which tasks" className="flex gap-1 overflow-x-auto rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
               {LISTS.map(([id, label]) => (
-                <button aria-selected={list === id} className={cn("min-h-11 shrink-0 rounded-full px-3 text-sm transition-colors", list === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => setList(id)} role="tab" type="button">
+                <button aria-selected={list === id} className={cn("min-h-11 shrink-0 rounded-full px-3 text-sm transition-colors", list === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => selectList(id)} role="tab" type="button">
                   {label}{s ? <span className="ml-1.5 rounded-full bg-task-muted px-1.5 text-xs tabular-nums">{countFor(id)}</span> : null}
                 </button>
               ))}

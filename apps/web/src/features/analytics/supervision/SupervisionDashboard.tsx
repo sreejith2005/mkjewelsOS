@@ -35,6 +35,7 @@ import { Donut } from "../performance/charts";
 import { EmRates } from "../performance/EmRates";
 import { usePerformanceRequest } from "../performance/usePerformanceRequest";
 import { SupervisionRecordsDrawer, type SupervisionSelection } from "./SupervisionRecordsDrawer";
+import { pushPage } from "@/lib/backStack";
 
 /**
  * Dashboard › Supervision (migration 0497). A Process Coordinator sees the work they supervise;
@@ -56,7 +57,7 @@ function useFilter() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   const update = useCallback((next: SupervisionFilter) => {
-    window.history.pushState({}, "", `${window.location.pathname}?${encodeSupervisionSearch(next)}`);
+    pushPage(`${window.location.pathname}?${encodeSupervisionSearch(next)}`);
     setFilter(next);
   }, []);
   return { filter, update };

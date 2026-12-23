@@ -12,6 +12,7 @@ import {cn} from "@/lib/utils";
 import {useTenantRealtimeRefresh} from "@/features/realtime/useTenantRealtimeRefresh";
 import {cancelExport,fetchReport,fetchReportFilterOptions,requestExport,retryExport,signedExportUrl,type ReportFilterOptions,type ReportPayload} from "./api";
 import {reportCellText,ReportTable,serverColumns} from "./ReportTable";
+import { replaceUrl } from "@/lib/backStack";
 
 const istDay=(date:Date)=>date.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const shiftDay=(day:string,days:number)=>{const value=new Date(`${day}T00:00:00+05:30`);value.setDate(value.getDate()+days);return istDay(value);};
@@ -27,7 +28,7 @@ function startingFilters(definition:ReportDefinition,source:URLSearchParams|Reco
   if(!definition.dateOptional&&(!params.get("from")||!params.get("to"))){const defaults=quickRange("30");params.set("from",defaults.from);params.set("to",defaults.to);}
   try{return parseReportFilters(params,definition);}catch{const fallback:Record<string,string>={page:"1",page_size:"25"};if(!definition.dateOptional)Object.assign(fallback,quickRange("30"));return parseReportFilters(fallback,definition);}
 }
-function writeUrl(report:string,filters:ReportFilters){const params=new URLSearchParams({report});for(const [key,value] of Object.entries(filters))if(value!==undefined&&value!=="")params.set(key,String(value));window.history.replaceState({},"",`${window.location.pathname}?${params}`);}
+function writeUrl(report:string,filters:ReportFilters){const params=new URLSearchParams({report});for(const [key,value] of Object.entries(filters))if(value!==undefined&&value!=="")params.set(key,String(value));replaceUrl(`${window.location.pathname}?${params}`);}
 
 const WORK_KINDS=[["all","Tasks and FMS steps"],["task","Regular tasks"],["fms","FMS steps"]] as const;
 const STATUS_LABEL:Readonly<Record<string,string>>={customer_report_followups:"Follow-up status",fms_workflow_summary:"Status or outcome",fms_stage_visits:"Status or timing",work_register:"Status or timing",people_availability:"Availability",form_answers:"Review status"};

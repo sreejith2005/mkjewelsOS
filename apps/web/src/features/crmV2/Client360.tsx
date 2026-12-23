@@ -68,7 +68,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
         </aside>
         <main aria-label="Customer workspace" className="ds-card min-w-0 p-4 sm:p-5">
           <ClientBriefCard data={data} key={code} />
-          <Segmented label="Client 360 view" onChange={setTab} options={[
+          <Segmented historyKey="client360" label="Client 360 view" onChange={setTab} options={[
             { value: "overview", label: "Overview" },
             { value: "timeline", label: "Timeline", count: data.journey.total },
             { value: "visits", label: "Visits", count: data.journey.counts.visit },

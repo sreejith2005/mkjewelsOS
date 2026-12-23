@@ -2,8 +2,11 @@ import { ArrowDown, ArrowRight, GitBranch, X } from "@/components/icons";
 import { formRoutingWarnings, validateFormDefinition, type FormFieldDefinition, type FormSectionDefinition } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { buildFormRoutingMap } from "./routingMap";
+import { useBackLayer } from "@/lib/backStack";
 
 export function FormRoutingMap({ fields, onClose, onNavigate, sections }: { fields: readonly FormFieldDefinition[]; onClose: () => void; onNavigate: (fieldKey: string) => void; sections: readonly FormSectionDefinition[] }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const map = buildFormRoutingMap(fields, sections);
   const issues = validateFormDefinition({ name: "Routing map", sections, fields });
   const warnings = formRoutingWarnings({ name: "Routing map", sections, fields });

@@ -5,8 +5,9 @@ import { Button, Notice } from "@/components/ui";
 import { useAuth } from "@/auth/AuthContext";
 import { AssigningLeftPanel } from "@/features/tasks/import/AssigningLeftPanel";
 import { assignImportedTask, loadAssigningLeftTasks, loadTaskImportIdentityCandidates, type AssigningLeftRecord, type TaskImportIdentityCandidate } from "@/features/tasks/import/api";
+import { pushPage } from "@/lib/backStack";
 
-function goToTasks(){window.history.pushState({},"","/tasks");window.dispatchEvent(new PopStateEvent("popstate"));}
+function goToTasks(){pushPage("/tasks");window.dispatchEvent(new PopStateEvent("popstate"));}
 export function AssigningLeftPage(){
   const {profile}=useAuth();const [records,setRecords]=useState<AssigningLeftRecord[]>([]);const [candidates,setCandidates]=useState<TaskImportIdentityCandidate[]>([]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const authorized=profile?["super_admin","admin"].includes(profile.user_role):false;
   const refresh=useCallback(async()=>{if(!authorized)return;setLoading(true);setError(null);try{const [nextRecords,nextCandidates]=await Promise.all([loadAssigningLeftTasks(),loadTaskImportIdentityCandidates()]);setRecords(nextRecords);setCandidates(nextCandidates);}catch(caught){setError(caught instanceof Error?caught.message:"Unable to load Assigning Left");}finally{setLoading(false);}},[authorized]);

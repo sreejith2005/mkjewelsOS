@@ -8,6 +8,7 @@ import { useCrmWorkspace } from "@/features/crm/CrmShared";
 import { CrmV2Walkin } from "./CrmV2Walkin";
 import { NewWalkin, type NewWalkinStart } from "./NewWalkin";
 import { Client360 } from "./Client360";
+import { replaceUrl } from "@/lib/backStack";
 
 // Each page loads when it is opened.
 const CustomerMasterPage = lazyPage("crm-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterPage })));
@@ -71,6 +72,6 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
 
 /** An old address that now lives elsewhere: replaced at once, so Back does not return to it. */
 function RedirectTo({ navigate, to }: { navigate: (to: string) => void; to: string }) {
-  useEffect(() => { window.history.replaceState({}, "", to); navigate(to); }, [navigate, to]);
+  useEffect(() => { replaceUrl(to); navigate(to); }, [navigate, to]);
   return <SkeletonRows label="Opening" rows={2} />;
 }

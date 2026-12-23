@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { stepBackOr, useBackLayer, useBackTab } from "@/lib/backStack";
 
 /**
  * The CRM's own presentation pieces, built only on the JewelOS semantic
@@ -30,10 +31,15 @@ export function CrmPageHeader({ title, meta, actions, back, children }: {
   );
 }
 
-/** The way back to where a page was opened from. */
-export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+/**
+ * The way back to where a page was opened from: one step back, like the
+ * browser's and the phone's Back. `onClick` is where it goes when there is no
+ * earlier step (the page was opened from a link or a notification);
+ * `historyBack` false: `onClick` decides alone (it already walks the history).
+ */
+export function BackButton({ label, onClick, historyBack = true }: { label: string; onClick: () => void; historyBack?: boolean }) {
   return (
-    <button className="-ml-1 mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-[13px] font-semibold text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onClick} type="button">
+    <button className="-ml-1 mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-[13px] font-semibold text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => { if (historyBack) stepBackOr(onClick); else onClick(); }} type="button">
       <ArrowLeft aria-hidden className="h-4 w-4" />{label}
     </button>
   );
@@ -178,6 +184,8 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
   /** A dark top with who or what this is about; the white sheet with the title starts under it. */
   hero?: ReactNode;
 }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
@@ -235,11 +243,15 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
 }
 
 /** A segmented choice (All / Clients / Leads), with counts when known. */
-export function Segmented<T extends string>({ label, value, options, onChange, fill = false, className }: {
+export function Segmented<T extends string>({ label, value, options, onChange, fill = false, className, historyKey }: {
   label: string; value: T; options: readonly Readonly<{ value: T; label: string; count?: number | undefined }>[]; onChange: (value: T) => void;
   /** Share the full width equally (a page-level switch); otherwise as wide as its labels. */
   fill?: boolean; className?: string;
+  /** The choice switches the page's view: each switch is one step, so Back shows the previous view (lib/backStack). */
+  historyKey?: string | undefined;
 }) {
+  const step = useBackTab(historyKey, value, onChange, options.map((option) => option.value));
+  const choose = historyKey ? step : onChange;
   return (
     <div aria-label={label} className={cn(
       "rounded-full bg-tint-slate p-1",
@@ -251,7 +263,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, f
           "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none",
           fill ? "min-w-0 flex-col justify-center gap-0 px-1.5 py-1 text-center leading-tight sm:flex-row sm:gap-1.5" : "shrink-0",
           value === option.value ? "bg-task-bg text-task-text shadow-sm" : "text-task-text-muted hover:text-task-text",
-        )} key={option.value} onClick={() => onChange(option.value)} type="button">
+        )} key={option.value} onClick={() => choose(option.value)} type="button">
           {option.label}
           {option.count !== undefined ? <span className="font-normal tabular-nums opacity-80">{option.count.toLocaleString("en-IN")}</span> : null}
         </button>

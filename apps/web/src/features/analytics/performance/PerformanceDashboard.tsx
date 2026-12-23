@@ -37,6 +37,7 @@ import { PerformanceOverview } from "./PerformanceOverview";
 import { TeamDelaySummary } from "./TeamDelaySummary";
 import { QuickDelegationAccess } from "./QuickDelegationAccess";
 import { CollapsibleFilters } from "@/components/CollapsibleFilters";
+import { pushPage } from "@/lib/backStack";
 
 // Quick delegation is a granted extra; it loads only for people who have it.
 const HomeDelegationSection = lazyPage("dashboard-quick-delegation", () => import("@/features/home/HomeDelegation").then((module) => ({ default: module.HomeDelegationSection })));
@@ -52,7 +53,7 @@ function useFilterState(canTeam: boolean) {
     return () => window.removeEventListener("popstate", restore);
   }, [canTeam]);
   const update = useCallback((next: PerformanceFilter) => {
-    window.history.pushState({}, "", `${window.location.pathname}?${encodePerformanceSearch(next)}`);
+    pushPage(`${window.location.pathname}?${encodePerformanceSearch(next)}`);
     setFilter(next);
   }, []);
   return { filter, update };
