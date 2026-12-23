@@ -1,4 +1,4 @@
-import { ListChecks } from "lucide-react";
+import { ListChecks } from "@/components/icons";
 import { kolkataDateKey, prettyTemplateDate, prettyTemplateTime } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import {
@@ -12,8 +12,8 @@ export const prettyTime = prettyTemplateTime;
 function Chip({ children, tone }: { children: string; tone: "gold" | "muted" }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        tone === "gold" ? "bg-gold/15 text-gold-secondary" : "bg-task-border/60 text-task-text-muted"
+      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semiboldr ${
+        tone === "gold" ? "bg-tint-gold text-tint-gold-ink" : "bg-task-border/60 text-task-text-muted"
       }`}
     >
       {children}
@@ -24,8 +24,8 @@ function Chip({ children, tone }: { children: string; tone: "gold" | "muted" }) 
 function EvidenceFlag({ required }: { required: boolean }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        required ? "bg-warning/15 text-warning" : "bg-success/15 text-success"
+      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semiboldr ${
+        required ? "bg-warning/15 text-warning" : "bg-tint-green text-tint-green-ink"
       }`}
     >
       {required ? "Required" : "Not Required"}
@@ -37,7 +37,7 @@ function StatusText({ row }: { row: TaskTemplateDirectoryRow }) {
   const label = templateStatusLabel(row);
   const tone =
     label === "ACTIVE" ? "text-success" : label === "INACTIVE" ? "text-task-text-muted" : "text-warning";
-  return <span className={`whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider ${tone}`}>{label}</span>;
+  return <span className={`whitespace-nowrap text-xs font-semiboldr ${tone}`}>{label}</span>;
 }
 
 /**
@@ -68,7 +68,7 @@ function RowActions({
   onDelete?: (() => void) | undefined;
 }) {
   const activateBlocked = !row.is_active && !templateCanActivate(row);
-  const style = "min-h-7 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold";
+  const style = "min-h-7 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold";
   return (
     <div className={`flex items-center gap-1 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
       <Button className={style} disabled={busy} onClick={onEdit} title="Change the task, the person, how often it repeats, its times or checklist." variant="secondary">
@@ -166,7 +166,7 @@ export function TemplatesTab({
     <>
       <div className="hidden overflow-x-auto rounded-2xl border border-task-border lg:block">
         <table className="w-full min-w-[72rem] table-auto text-left text-xs">
-          <thead className="bg-charcoal text-[10px] uppercase tracking-wider text-soft-grey">
+          <thead className="bg-charcoal text-xsr text-soft-grey">
             <tr>
               {HEADERS.map((header) => (
                 <th className="whitespace-nowrap px-2 py-2 font-semibold" key={header}>
@@ -180,7 +180,7 @@ export function TemplatesTab({
               <tr className="border-t border-task-border align-middle hover:bg-gold/5" key={row.id}>
                 <td className="whitespace-nowrap px-2 py-2 uppercase text-task-text">{row.assignee_name || "—"}</td>
                 <td className="whitespace-nowrap px-2 py-2 uppercase text-task-text-muted">{row.department_name || "—"}</td>
-                <td className="w-full min-w-64 px-2 py-2"><span className="font-semibold text-white">{row.title}</span>{templateScheduleDescription(row) ? <span className="block text-[11px] text-task-text-muted">{templateScheduleDescription(row)}</span> : null}</td>
+                <td className="w-full min-w-64 px-2 py-2"><span className="font-semibold text-white">{row.title}</span>{templateScheduleDescription(row) ? <span className="block text-xs text-task-text-muted">{templateScheduleDescription(row)}</span> : null}</td>
                 <td className="px-2 py-2">
                   <Chip tone={templateWorkTypeLabel(row) === "UPLOAD" ? "muted" : "gold"}>{templateWorkTypeLabel(row)}</Chip>
                 </td>
@@ -190,7 +190,7 @@ export function TemplatesTab({
                 <td className="whitespace-nowrap px-2 py-2 text-task-text-muted">{prettyTime(row.due_time ?? row.planned_time)}</td>
                 <td className="whitespace-nowrap px-2 py-2 text-task-text-muted">{nextLabel(row)}</td>
                 <td className="px-2 py-2"><EvidenceFlag required={row.requires_upload} /></td>
-                <td className="whitespace-nowrap px-2 py-2 text-[10px] uppercase tracking-wider text-task-text-muted">{templateSourceLabel(row)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-xsr text-task-text-muted">{templateSourceLabel(row)}</td>
                 <td className="whitespace-nowrap px-2 py-2"><StatusText row={row} /></td>
                 <td className="w-px whitespace-nowrap px-2 py-2">{actions(row)}</td>
               </tr>
@@ -205,8 +205,8 @@ export function TemplatesTab({
           <article className="rounded-2xl border border-task-border bg-charcoal p-4" key={row.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="font-semibold text-white">{row.title}</h3>
-                <p className="mt-1 text-xs uppercase tracking-wider text-task-text-muted">
+                <h3 className="font-extrabold tracking-[-0.02em] text-white">{row.title}</h3>
+                <p className="mt-1 text-xsr text-task-text-muted">
                   {row.assignee_name || "Unassigned"} · {row.department_name || "No department"}
                 </p>
               </div>

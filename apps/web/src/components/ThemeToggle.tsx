@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export type Theme = "light" | "dark";

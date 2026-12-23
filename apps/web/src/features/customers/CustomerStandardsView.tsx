@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
@@ -34,7 +34,7 @@ function fieldProgress(field: CustomerStdField) {
 }
 
 function tabClass(active: boolean): string {
-  return cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", active ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text");
+  return cn("flex min-h-11 min-w-0 items-center justify-center rounded-full px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", active ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text");
 }
 
 /** What one value of this field is called, for buttons ("city", "community"). */
@@ -71,7 +71,7 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
       {!overview && !error ? <div><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
 
       {overview ? (
-        <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col border-b border-task-border" role="tablist">
+        <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
           <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
           {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
           <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>
@@ -141,7 +141,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
     };
     return (
       <div className="border-b border-task-border py-4">
-        <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{field.label}</h2>
         <p className="mt-1 text-sm text-task-text">
           {field.observations.toLocaleString("en-IN")} answers from {field.customers.toLocaleString("en-IN")} customers. They are shown exactly as written.
         </p>
@@ -162,7 +162,7 @@ function FieldPanel({ field, can, onChanged }: { field: CustomerStdField; can: C
   return (
     <div>
       <div className="mb-3 border-b border-task-border py-4">
-        <h2 className="text-lg font-semibold text-task-text">{field.label}</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{field.label}</h2>
         {field.meaning ? <p className="text-sm text-task-text-muted">{field.meaning}</p> : null}
         <p className="mt-2 text-sm text-task-text">
           {p.percent}% of answers are clean. {p.toCheck ? `${p.toCheck.toLocaleString("en-IN")} answers need you.` : ""}
@@ -233,7 +233,7 @@ function Spellings({ field, can, onChanged }: { field: CustomerStdField; can: Ca
   const allowed = can.approve || can.suggest;
   return (
     <div>
-      <h3 className="mb-1 text-[15px] font-semibold text-task-text">Spellings to check</h3>
+      <h3 className="mb-1 text-[15px] font-extrabold tracking-[-0.02em] text-task-text">Spellings to check</h3>
       <p className="mb-2 text-sm text-task-text-muted">{queue ? `${queue.total.toLocaleString("en-IN")} spellings, the ones with most customers first.` : "Loading…"}</p>
       <label className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-task-border bg-task-bg px-3">
         <Search aria-hidden className="h-4 w-4 text-task-text-muted" />

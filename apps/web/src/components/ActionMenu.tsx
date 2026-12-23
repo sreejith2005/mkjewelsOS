@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, useState, type ComponentType } from "react";
-import { MoreHorizontal } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import { useEffect, useId, useRef, useState } from "react";
+import { MoreHorizontal } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export type ActionMenuItem = Readonly<{
   label: string;
   onSelect: () => void;
-  icon?: ComponentType<{ className?: string }>;
+  icon?: IconType;
   danger?: boolean;
   disabled?: boolean;
 }>;

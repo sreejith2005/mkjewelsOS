@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Check } from "lucide-react";
+import { ArrowRightLeft, Check } from "@/components/icons";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { handOverFmsStep, listFmsHandoverCandidates, type FmsHandoverCandidate } from "./api";

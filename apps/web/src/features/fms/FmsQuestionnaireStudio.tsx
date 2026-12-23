@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Import } from "lucide-react";
+import { Import } from "@/components/icons";
 import { fmsStageFormDefinition, formDefinitionForSection, importFormSectionCopy, type FmsStageDefinition, type FormTemplateDefinition } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
 import { FormBuilder, formBuilderDefinition } from "@/features/forms/FormBuilder";

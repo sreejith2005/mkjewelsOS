@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { MessageSquarePlus, Star } from "lucide-react";
+import { MessageSquarePlus, Star } from "@/components/icons";
 import {
   addCrmV2Remark, createCrmV2FollowUp, loadCrmV2Tab, withdrawCrmV2Remark,
   type CrmV2FollowUpKind, type CrmV2Remark,
@@ -117,7 +117,7 @@ export function RemarksCard({ clientCode, round, onAdd, onChanged }: { clientCod
   return (
     <section className="rounded-xl border border-task-border bg-task-bg p-3" data-testid="crm-v2-remarks">
       <div className="mb-2 flex items-center gap-1.5">
-        <h2 className="flex-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Remarks{read.data ? ` (${read.data.total})` : ""}</h2>
+        <h2 className="flex-1 text-xs font-semibold text-task-text-muted">Remarks{read.data ? ` (${read.data.total})` : ""}</h2>
         <Button className="min-h-11 px-2 text-xs sm:min-h-8" onClick={onAdd} type="button" variant="ghost"><MessageSquarePlus aria-hidden className="h-3.5 w-3.5" />Add remark</Button>
       </div>
       {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} /> : null}

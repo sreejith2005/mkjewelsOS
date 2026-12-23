@@ -39,7 +39,7 @@ export function TaskDetails({ task }: { task: TaskBundle }) {
     {shown.length ? <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
       {shown.map(({ label, value }) =>
         <div key={label}>
-          <dt className="text-[11px] font-semibold tracking-wide text-task-text-muted">{label}</dt>
+          <dt className="text-xs font-semibold tracking-wide text-task-text-muted">{label}</dt>
           <dd className="mt-0.5 text-sm text-task-text">{value}</dd>
         </div>)}
     </dl> : null}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { toast } from "sonner";
 import {
   crmInteractionPath, crmCustomerPath, type FormTemplateDefinition,
@@ -198,7 +198,7 @@ function VisitForm({ entry, definition, templateId, options, navigate, onComplet
           {entry.origin_interaction_code ? <Pill tone="muted">Shifted from <AppLink className="ml-1" href={crmInteractionPath(entry.origin_interaction_code, entry.client_code)} navigate={navigate}>{entry.origin_interaction_code}</AppLink></Pill> : null}
         </div>
         <div aria-label="Draft" className="rounded-lg border border-task-border bg-task-bg px-3 py-2" role="status">
-          <p aria-live="polite" className="flex flex-wrap gap-x-2 text-xs font-semibold uppercase tracking-wide text-task-text-muted">
+          <p aria-live="polite" className="flex flex-wrap gap-x-2 text-xs font-semibold text-task-text-muted">
             <span className={cn(draft === "failed" || draft === "conflict" ? "text-danger" : draft === "restored" || draft === "saved" ? "text-gold" : undefined)}>{status}</span>
             <span aria-hidden>·</span><span>{percent}% complete</span>
             {savedAt ? <><span aria-hidden>·</span><span>Last saved {formatDateTime(savedAt)}</span></> : null}

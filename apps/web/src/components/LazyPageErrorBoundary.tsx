@@ -28,7 +28,7 @@ export class LazyPageErrorBoundary extends Component<Props, State> {
     const surface = loadFailed ? "border-task-border bg-task-bg" : "border-danger/40 bg-danger/10";
     return (
       <section className={`mx-auto max-w-xl rounded-2xl border p-6 text-center ${surface}`}>
-        <h1 className="font-display text-2xl text-task-text">
+        <h1 className="text-2xl text-task-text">
           {loadFailed ? "This section could not finish loading" : "This page could not be displayed"}
         </h1>
         <div className="mt-3">

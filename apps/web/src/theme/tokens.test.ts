@@ -104,3 +104,22 @@ describe("Focus accent themes", () => {
     }
   }
 });
+
+describe("Premium design tints (docs/design/premium)", () => {
+  const roots = { light: block(":root"), dark: block('html[data-theme="dark"], .surface-dark') } as const;
+  const muted = { light: "--color-task-text-muted", dark: "--color-task-text-muted" } as const;
+  for (const theme of ["light", "dark"] as const) {
+    it(`keeps each tint readable with its own ink in ${theme}`, () => {
+      for (const tint of ["gold", "green", "rose", "amber", "slate"]) {
+        expect(contrast(cssVariable(roots[theme], `--tint-${tint}-ink`), cssVariable(roots[theme], `--tint-${tint}`)), tint).toBeGreaterThanOrEqual(4.5);
+        // The inks also carry status text on cards.
+        expect(contrast(cssVariable(roots[theme], `--tint-${tint}-ink`), cssColour(roots[theme], "task-bg")), `${tint} on a card`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(cssVariable(roots[theme], muted[theme]), cssColour(roots[theme], "obsidian"))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+  it("keeps text on the dark card readable", () => {
+    for (const ink of ["--hero-text", "--hero-muted", "--hero-gold"]) expect(contrast(cssVariable(roots.light, ink), cssVariable(roots.light, "--hero"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(cssVariable(roots.light, "--hero-on-green"), cssVariable(roots.light, "--hero-green"))).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, History, Minus, ShieldCheck, X } from "lucide-react";
+import { Check, History, Minus, ShieldCheck, X } from "@/components/icons";
 import {
   MARKETING_CONSENT_CHANNELS, MARKETING_CONSENT_CHANNEL_LABELS, MARKETING_CONSENT_METHODS, MARKETING_CONSENT_METHOD_LABELS,
   MARKETING_CONSENT_PURPOSES, MARKETING_CONSENT_PURPOSE_LABELS, MARKETING_CONSENT_PURPOSE_SHORT_LABELS, MARKETING_CONSENT_STATUS_LABELS,
@@ -35,7 +35,7 @@ export function ConsentCard({ clientCode, round, onRecord, onHistory }: { client
   const data = read.data && !isCrmV2Merged(read.data) ? read.data : null;
   return (
     <section aria-labelledby="crm-v2-consent" className="rounded-xl border border-task-border bg-task-bg p-3" data-testid="crm-v2-consent">
-      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted" id="crm-v2-consent">
+      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-task-text-muted" id="crm-v2-consent">
         <ShieldCheck aria-hidden className="h-3.5 w-3.5" />Marketing consent
       </h2>
       {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /> : null}

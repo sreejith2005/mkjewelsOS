@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Pause, Search, Sparkles, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Pause, Search, Sparkles, Undo2, X } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -207,7 +207,7 @@ export function CustomerStdBoard({ can, picker, onChanged }: { can: Can; picker:
                   {can.approve && canApprove(item)
                     ? <input aria-label={`Choose ${item.input_key}`} checked={chosen.has(key(item))} className="h-4 w-4" disabled={Boolean(busy)} onChange={() => toggle(item)} type="checkbox" />
                     : <span className="hidden lg:block" />}
-                  <span className="text-xs font-semibold uppercase tracking-wide text-task-text-muted lg:text-sm lg:normal-case lg:tracking-normal">{item.field_label}</span>
+                  <span className="text-xs font-semibold text-task-text-muted lg:text-sm lg:normal-case lg:tracking-normal">{item.field_label}</span>
                   <span className="break-words text-sm font-semibold text-task-text"><span className="text-xs font-normal text-task-text-muted lg:hidden">Before: </span>"{item.written ?? item.input_key}"</span>
                   <ArrowRight aria-hidden className="hidden h-4 w-4 text-task-text-muted lg:block" />
                   <span className="min-w-0 text-sm text-task-text"><span className="text-xs text-task-text-muted lg:hidden">After: </span>{item.means ?? (item.status === "done" ? "As written" : "Not decided yet")}{item.note ? <span className="block text-xs text-task-text-muted">{item.note}</span> : null}</span>

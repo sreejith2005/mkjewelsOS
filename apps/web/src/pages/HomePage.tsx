@@ -1,2 +1,6 @@
-import {HomeView} from "@/features/home/HomeView";
-export function HomePage({canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,crmV2=false,focusReports=false,notificationsPath,onNavigate}: {canManageOthers?:boolean;canQuickDelegate?:boolean;canReports?:boolean;canVoice?:boolean;crmV2?:boolean;focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){return <HomeView canManageOthers={canManageOthers} canQuickDelegate={canQuickDelegate} canReports={canReports} canVoice={canVoice} crmV2={crmV2} focusReports={focusReports} notificationsPath={notificationsPath} onNavigate={onNavigate}/>;}
+import type { ComponentProps } from "react";
+import { HomeView } from "@/features/home/HomeView";
+
+export function HomePage(props: ComponentProps<typeof HomeView>) {
+  return <HomeView {...props} />;
+}

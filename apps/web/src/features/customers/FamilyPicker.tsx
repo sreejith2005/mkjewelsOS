@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Users } from "lucide-react";
+import { Users } from "@/components/icons";
 import {
   CUSTOMER_FAMILY_RELATION_LABELS, CUSTOMER_FAMILY_RELATIONS, familyPhrase, type CustomerFamilyDetails, type CustomerFamilyRelation,
 } from "@jewelos/core";

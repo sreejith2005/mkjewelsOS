@@ -15,11 +15,11 @@ export function TaskFilterBar({ counts, onStatusChange, status }: {
   const filters: TaskFeedStatusFilter[] = ["pending", "overdue", "completed"];
   return (
     <section aria-label="Task filters" className="border-b border-task-border bg-task-bg" data-focus-plain="">
-      <div className="grid grid-cols-3 bg-task-accent-soft px-1 pt-1" data-focus-segments="">
+      <div className="grid grid-cols-3 bg-tint-gold px-1 pt-1" data-focus-segments="">
         {filters.map((filter) => (
           <button
             aria-pressed={status === filter}
-            className={cn("relative flex min-h-14 min-w-0 items-center justify-center gap-1.5 px-1 pb-1 text-xs font-semibold text-task-text-muted sm:text-sm", status === filter && "text-task-text after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-task-accent")}
+            className={cn("relative flex min-h-14 min-w-0 items-center justify-center gap-1.5 px-1 pb-1 text-xs font-semibold text-task-text-muted sm:text-sm", status === filter && "text-task-text after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold")}
             key={filter}
             onClick={() => onStatusChange(filter)}
             type="button"

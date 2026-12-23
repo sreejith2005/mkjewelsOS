@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useMemo, useState } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "@/components/icons";
 import { CONVERSATION_STAGES, formatDuration, formatRecordedTotal, OUTCOME_LABEL, SALES_OUTCOMES, STAGE_LABEL } from "@jewelos/core";
 import { SI_CATEGORIES, SI_CATEGORY_LABEL, SI_CRM_CLASSES, SI_CRM_CLASS_LABEL, SI_DEFINITIONS, SI_ELEMENTS, SI_ELEMENT_LABEL, SI_PERIOD_LABEL, SI_PERIODS, siActiveFilterCount, siChange, siDaysBetween, siFilterKey, siFiltersFromQuery, siFiltersToQuery, siFreshnessText, siPeriodRange, siRank, siRate, siRateText, siServerFilters, type SiAnalytics, type SiFilters, type SiOptions, type SiPeriod, type SiServerFilters } from "@jewelos/core/salesScore/analytics";
 import { fetchSiAnalytics, fetchSiDeviceDays, fetchSiOptions } from "@jewelos/data/recordingAnalytics";
@@ -33,13 +34,13 @@ export function InsightsView({ navigate, view, search }: { navigate: (path: stri
   return <DrillContext.Provider value={api}>
     <div className="space-y-4">
       <header className="space-y-3">
-        <div><h1 className="page-title">Insights</h1>
+        <div><PageTitle>Insights</PageTitle>
           <p className="mt-0.5 text-sm text-task-text-muted">{scopeText(filters, options.data)} · {periodText(filters.from, filters.to)}</p></div>
         <FilterBar filters={filters} key={key} onChange={go} options={options.data} />
       </header>
       <nav aria-label="Insight views" className="scroll-x no-scrollbar -mx-1 flex gap-1 px-1 py-1">
         {VIEWS.map((item) => <a aria-current={item.id === view ? "page" : undefined} className={cn("inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold",
-          item.id === view ? "bg-task-text text-task-bg" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} href={siPath.insights(item.id, siFiltersToQuery(filters))} key={item.id}
+          item.id === view ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} href={siPath.insights(item.id, siFiltersToQuery(filters))} key={item.id}
           onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; event.preventDefault(); go(filters, item.id); }}>{item.label}</a>)}
       </nav>
       {freshness ? <p aria-live="polite" className={cn("text-xs", freshness.tone === "lag" ? "text-task-text" : "text-task-text-muted")}>
@@ -84,7 +85,7 @@ function FilterBar({ filters, options, onChange }: { filters: SiFilters; options
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2">
       <div aria-label="Period" className="inline-flex flex-wrap rounded-full border border-task-border bg-task-bg p-1" role="radiogroup">
-        {SI_PERIODS.map((period) => <button aria-checked={filters.period === period} className={cn("min-h-11 rounded-full px-3 text-sm font-semibold", filters.period === period ? "bg-task-text text-task-bg" : "text-task-text-muted hover:text-task-text")}
+        {SI_PERIODS.map((period) => <button aria-checked={filters.period === period} className={cn("min-h-11 rounded-full px-3 text-sm font-semibold", filters.period === period ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "text-task-text-muted hover:text-task-text")}
           key={period} onClick={() => choose(period)} role="radio" type="button">{SI_PERIOD_LABEL[period]}</button>)}
       </div>
       <Button className="min-h-11" onClick={() => setOpen(true)} type="button" variant="secondary"><SlidersHorizontal aria-hidden className="size-4" />Filters{siActiveFilterCount(filters) ? ` (${siActiveFilterCount(filters)})` : ""}</Button>

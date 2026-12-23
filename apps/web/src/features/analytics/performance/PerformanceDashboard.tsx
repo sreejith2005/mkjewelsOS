@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { RefreshCw, Users, User } from "lucide-react";
+import { RefreshCw, Users, User } from "@/components/icons";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
   PERFORMANCE_PERIOD_LABELS,
@@ -101,20 +102,19 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee task performance</p>
-          <h1 className="page-title mt-1">
+          <PageTitle>
             {team ? (filter.user_profile_id ? options.data?.employees.find((e) => e.id === filter.user_profile_id)?.name ?? "Selected employee" : "All employees") : "My performance"}
-          </h1>
+          </PageTitle>
           <StatusLine refreshing={main.refreshing} stale={main.stale} updatedAt={main.updatedAt} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canTeam ? (
-            <div aria-label="Whose performance" className="flex rounded-xl bg-task-muted p-1" role="group">
-              <button aria-pressed={!team} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm ${!team ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} onClick={() => setScope("me")} type="button"><User className="size-4" /> My performance</button>
-              <button aria-pressed={team} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm ${team ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} onClick={() => setScope("team")} type="button"><Users className="size-4" /> All employees</button>
+            <div aria-label="Whose performance" className="flex rounded-full bg-tint-slate p-1" role="group">
+              <button aria-pressed={!team} className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm md:min-h-9 ${!team ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} onClick={() => setScope("me")} type="button"><User className="size-4" /> My performance</button>
+              <button aria-pressed={team} className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm md:min-h-9 ${team ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} onClick={() => setScope("team")} type="button"><Users className="size-4" /> All employees</button>
             </div>
           ) : null}
-          <button className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-task-border bg-task-bg px-3 text-sm disabled:opacity-60" disabled={main.loading || main.refreshing} onClick={() => void main.refresh()} type="button">
+          <button className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-task-bg px-4 text-sm font-semibold ring-1 ring-inset ring-task-border disabled:opacity-60 md:min-h-10" disabled={main.loading || main.refreshing} onClick={() => void main.refresh()} type="button">
             <RefreshCw className={`size-4 ${main.refreshing || main.loading ? "animate-spin" : ""}`} /> Refresh
           </button>
         </div>
@@ -150,14 +150,14 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
       {options.error ? <p className="text-xs text-task-text-muted">Filter choices could not load; the dashboard still works. <button className="text-task-accent" onClick={() => void options.refresh()} type="button">Retry</button></p> : null}
 
       {main.error && !data ? (
-        <div className="rounded-2xl border border-task-overdue/40 bg-task-bg p-5" role="alert">
+        <div className="ds-card p-5" role="alert">
           <p className="font-semibold">Performance could not load</p>
           <p className="mt-1 text-sm text-task-text-muted">{main.error}</p>
           <button className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-task-border px-3 text-sm" onClick={() => void main.refresh()} type="button"><RefreshCw className="size-4" /> Retry</button>
         </div>
       ) : null}
       {main.error && data ? (
-        <p className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="status">
+        <p className="rounded-2xl bg-tint-amber px-4 py-2.5 text-sm text-tint-amber-ink" role="status">
           {main.error} Showing the numbers from {main.updatedAt ? time(main.updatedAt) : "earlier"}. <button className="font-medium text-task-accent" onClick={() => void main.refresh()} type="button">Retry now</button>
         </p>
       ) : null}
@@ -226,8 +226,8 @@ function Kpi({ label, value, hint, tone, onClick, icon }: { label: string; value
   const body = (
     <>
       <span className="flex items-center justify-between gap-2 text-xs text-task-text-muted">{label}{icon}</span>
-      <span className={`mt-1.5 block text-2xl font-semibold tabular-nums ${color}`}>{value}</span>
-      <span className="mt-1 block text-[0.6875rem] leading-snug text-task-text-muted">{hint}</span>
+      <span className={`mt-1.5 block text-2xl font-extrabold tracking-[-0.02em] tabular-nums ${color}`}>{value}</span>
+      <span className="mt-1 block text-xs leading-snug text-task-text-muted">{hint}</span>
     </>
   );
   const className = "flex min-w-0 flex-col ds-card p-3.5 text-left shadow-card";
@@ -266,7 +266,7 @@ function RecordPreview({ filter, selector, title, empty, onOpen }: { filter: Per
                   <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={swatchStyle(row.bucket)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{row.title}</span>
-                    <span className="block text-[0.6875rem] text-task-text-muted">Due {fmt(row.due)}{row.done_at ? ` · done ${fmt(row.done_at)}` : ""}</span>
+                    <span className="block text-xs text-task-text-muted">Due {fmt(row.due)}{row.done_at ? ` · done ${fmt(row.done_at)}` : ""}</span>
                   </span>
                   <span className={`shrink-0 text-xs ${row.bucket === "overdue" ? "font-semibold text-task-overdue" : row.bucket === "late" ? "text-warning" : "text-task-text-muted"}`}>{row.bucket.replaceAll("_", " ")}</span>
                 </>
@@ -294,10 +294,9 @@ function EmployeeDetail({ employee, filter, onClose, onOpen, penalty }: { employ
     ["completed", "Completed", d.completed], ["on_time", "On time", d.onTime], ["late", "Delayed", d.late],
   ];
   return (
-    <section aria-label={`${employee.employee_name} performance`} className={`scroll-mt-24 rounded-2xl border bg-task-bg p-4 shadow-card duration-200 animate-in fade-in ${delayed ? "border-task-overdue/50" : "border-task-accent/40"}`} id="employee-detail">
+    <section aria-label={`${employee.employee_name} performance`} className={`scroll-mt-24 ds-card p-4 sm:p-5 duration-200 animate-in fade-in ${delayed ? "border-task-overdue/50" : "border-task-accent/40"}`} id="employee-detail">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Employee detail</p>
           <h2 className={`text-lg font-semibold ${delayed ? "text-task-overdue" : ""}`}>{employee.employee_name}</h2>
           <p className="text-xs text-task-text-muted">{[employee.branch_name, employee.department_name].filter(Boolean).join(" · ")}</p>
         </div>
@@ -361,9 +360,9 @@ function Comparisons({ data, filter, onOpen, onGranularity }: { data: Performanc
       <Panel info={`Assigned work by deadline (${data.granularity}). Cohort measure: each bar is work due in that ${data.granularity}, split by its outcome now.`} title="Task trend">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Legend items={[["on_time", "On time"], ["late", "Late"], ["completed_untimed", "No completion time"], ["remaining", "Remaining"]]} />
-          <div className="flex gap-1 rounded-lg bg-task-muted p-0.5" role="group" aria-label="Trend interval">
+          <div className="flex gap-1 rounded-full bg-tint-slate p-1" role="group" aria-label="Trend interval">
             {(["day", "week", "month"] as const).map((g) => (
-              <button aria-pressed={data.granularity === g} className={`min-h-8 rounded-md px-2.5 text-xs capitalize ${data.granularity === g ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} key={g} onClick={() => onGranularity(g)} type="button">{g === "day" ? "Daily" : g === "week" ? "Weekly" : "Monthly"}</button>
+              <button aria-pressed={data.granularity === g} className={`min-h-8 rounded-full px-3 text-xs capitalize ${data.granularity === g ? "bg-task-bg font-semibold shadow-card" : "text-task-text-muted"}`} key={g} onClick={() => onGranularity(g)} type="button">{g === "day" ? "Daily" : g === "week" ? "Weekly" : "Monthly"}</button>
             ))}
           </div>
         </div>

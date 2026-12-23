@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { deriveRecurringWorkCardState, recurringStatusPill } from "@jewelos/core";
-import { Check, CheckCircle2, MessageSquareMore, ShieldCheck, Upload } from "lucide-react";
+import { Check, CheckCircle2, MessageSquareMore, ShieldCheck, Upload } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { completeRecurringTaskWithImage, updateTask, uploadTaskAttachment } from "@/features/tasks/api";
@@ -14,13 +14,13 @@ function dueLabel(value: string): string {
 const PILL_TONE = {
   danger: "bg-danger/15 text-danger",
   warning: "bg-warning/15 text-warning",
-  success: "bg-success/15 text-success",
-  neutral: "bg-gold/10 text-gold-secondary",
+  success: "bg-tint-green text-tint-green-ink",
+  neutral: "bg-tint-gold text-tint-gold-ink",
 } as const;
 
 function StatusPill({ task }: { task: RecurringInstance }) {
   const { label, tone } = recurringStatusPill(task);
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${PILL_TONE[tone]}`}>{titleCase(label)}</span>;
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PILL_TONE[tone]}`}>{titleCase(label)}</span>;
 }
 
 /**
@@ -87,7 +87,7 @@ export function RecurringWorkCard({
     <article className="rounded-2xl border border-task-border bg-charcoal p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate font-semibold text-white">{task.title}</h3>
+          <h3 className="truncate font-extrabold tracking-[-0.02em] text-white">{task.title}</h3>
           <p className="mt-1 text-xs text-soft-grey">
             Start {dueLabel(task.planned_datetime)} · Due {dueLabel(task.revised_datetime ?? task.due_datetime ?? task.planned_datetime)} |{" "}
             {task.assignees.map((item) => item.name).join(", ") || "Coverage required"}

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, CalendarPlus, ClipboardList, Database, MapPin, MessageSquarePlus, Phone, ShoppingBag, Store, Tag } from "lucide-react";
-import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, crmStoreWalkinPath, customerProfilePath, hasPermission, isMaskedPhone } from "@jewelos/core";
+import { CalendarClock, Database, MapPin, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
+import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, customerProfilePath, hasPermission } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BackButton, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import { BackButton, EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
 import { Client360Timeline } from "./Client360Timeline";
@@ -15,8 +15,8 @@ import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from 
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientBriefCard } from "./ClientBriefCard";
-import { CallButton } from "@/features/calling/CallButton";
-import { WhatsAppCallButton, WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
+import { ClientFacts, ClientHead } from "./ClientHead";
+import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
@@ -58,9 +58,15 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   return (
     <div>
       {back}
-      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_17rem]">
-        <Identity data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} />
-        <main aria-label="Customer workspace" className="min-w-0">
+      <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)_20rem]">
+        <aside aria-label="Customer identity" className="contents lg:block lg:space-y-4">
+          <section aria-label="Client" className="ds-card client-glow min-w-0 p-5">
+            <ClientHead data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={<h1 className="break-words text-[1.625rem] font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>} />
+            <ClientFacts className="mt-5 border-t border-task-border pt-4" data={data} />
+          </section>
+          <div className="max-lg:order-4"><Identity data={data} navigate={navigate} /></div>
+        </aside>
+        <main aria-label="Customer workspace" className="ds-card min-w-0 p-4 sm:p-5">
           <ClientBriefCard data={data} key={code} />
           <Segmented label="Client 360 view" onChange={setTab} options={[
             { value: "overview", label: "Overview" },
@@ -93,58 +99,31 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   );
 }
 
-function Identity({ data, navigate, onFollowUp, onRemark }: { data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void }) {
+/** Who the client is on record: numbers, place, where they came from. */
+function Identity({ data, navigate }: { data: CrmV2Client360; navigate: (to: string) => void }) {
   const auth = useOptionalAuth();
-  const canWalkin = !!auth?.access && hasPermission(auth.access, "crm.walkin");
-  // JewelOS Calling (0588): the call is saved on the Timeline; without the permission the phone's dialler opens as before.
-  // Calls are made through the Calls section, on CRM V1 clients (migration 0591).
-  const canLogCalls = !!auth?.access && hasPermission(auth.access, "crm.make_calls") && hasPermission(auth.access, "calls.view") && crmStoreOfClient(data.client.client_code) === "v1";
   const { client } = data;
   const phones = client.phones;
-  const primary = client.phones[0]?.phone ?? null;
-  const canCall = primary !== null && !isMaskedPhone(primary) && !client.do_not_call;
+  const canMessage = hasPermission(auth?.access ?? null, "crm.make_calls") && hasPermission(auth?.access ?? null, "calls.view") && crmStoreOfClient(client.client_code) === "v1" && !client.do_not_call && phones.length > 0;
   const place = [client.locality, client.city, client.state, client.pincode].filter(Boolean).join(", ");
   return (
-    <aside aria-label="Customer identity" className="flex min-w-0 flex-col gap-4">
-      <div>
-        <h1 className="page-title break-words">{client.name ?? "Name not given"}</h1>
-        <p className="mt-0.5 text-sm font-semibold tabular-nums text-task-text-muted">{client.client_code}</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {client.verify_status === "verified" ? <Pill tone="success">Verified</Pill> : null}
-          {client.do_not_call ? <Pill tone="danger">Do not call</Pill> : null}
-          {client.archived ? <Pill tone="warning">Archived</Pill> : null}
-          {client.franchise ? <Pill tone="muted">{client.franchise}</Pill> : null}
-        </div>
-      </div>
-      {/* On a phone: what to do first, then the facts in two columns, so the Client summary is near the top. */}
-      <dl className="order-3 grid grid-cols-2 gap-3 text-sm lg:order-2 lg:block lg:space-y-3">
-        <Fact icon={<Phone />} label="Mobile">
+    <section aria-label="On record" className="ds-card p-4 sm:p-5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 text-[15px]">
+        <Fact className="col-span-2" icon={<Phone />} label="Mobile">
           {phones.length ? phones.map((item, index) => <span className="block tabular-nums" key={`${item.kind}-${index}`}>{formatPhone(item.phone)}{item.kind !== "primary" ? <span className="text-task-text-muted"> · {titleCase(item.kind)}</span> : null}</span>) : "—"}
         </Fact>
-        <Fact icon={<MapPin />} label="Location">{place || "—"}</Fact>
+        <Fact className="col-span-2" icon={<MapPin />} label="Location">{place || "—"}</Fact>
         <Fact label="Original source">{client.original_source ?? "—"}</Fact>
         <Fact label="Customer type">{client.customer_type ? titleCase(client.customer_type) : "—"}</Fact>
         <Fact label="Last interaction">{client.last_contacted_at ? formatDate(client.last_contacted_at) : "—"}</Fact>
         <Fact label="First seen">{client.first_seen_at ? formatDate(client.first_seen_at) : "—"}</Fact>
       </dl>
-      <div className="order-2 grid grid-cols-2 gap-2 lg:order-3 lg:flex lg:flex-col [&>*]:min-h-11 [&>*]:px-2 lg:[&>*]:min-h-10">
-        {canLogCalls && !client.do_not_call && phones.length ? <CallButton clientCode={client.client_code} clientName={client.name} />
-          : canCall ? <a className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-sheen text-sm font-semibold text-on-gold shadow-gold lg:hidden" href={`tel:+${primary.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
-        {canLogCalls && !client.do_not_call && phones.length ? <WhatsAppCallButton clientCode={client.client_code} clientName={client.name} /> : null}
-        {canLogCalls && !client.do_not_call && phones.length ? <WhatsAppMessage className="col-span-2 lg:col-span-1" clientCode={client.client_code} clientName={client.name} /> : null}
-        {canWalkin ? (
-          <Button onClick={() => navigate(crmStoreWalkinPath(crmStoreOfClient(client.client_code), primary && !isMaskedPhone(primary) ? primary.replace(/^91(?=\d{10}$)/, "") : client.client_code))} type="button">
-            <ClipboardList aria-hidden className="h-4 w-4" />Add walk-in
-          </Button>
-        ) : null}
-        <Button onClick={onFollowUp} type="button" variant="secondary"><CalendarPlus aria-hidden className="h-4 w-4" />Create follow-up</Button>
-        <Button onClick={onRemark} type="button" variant="secondary"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
-      </div>
+      {canMessage ? <WhatsAppMessage className="mt-3" clientCode={client.client_code} clientName={client.name} /> : null}
       {/* CRM V1's own customer page, where the record is corrected, verified and merged. */}
       {crmStoreOfClient(client.client_code) === "v1" ? (
-        <Button className="order-4 min-h-11 lg:min-h-10" onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="ghost"><Database aria-hidden className="h-4 w-4" />Full record and edits</Button>
+        <Button className="mt-3 min-h-11 w-full rounded-2xl" onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="secondary"><Database aria-hidden className="h-4 w-4" />Full record and edits</Button>
       ) : null}
-    </aside>
+    </section>
   );
 }
 
@@ -165,16 +144,16 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
   return (
     <div className="space-y-6">
       {journey.total === 0 ? <EmptyState title="No contacts yet">This customer has no recorded contacts. A walk-in or a call adds the first one.</EmptyState> : null}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-task-border bg-task-border sm:grid-cols-3" data-testid="crm-v2-journey">
+      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" data-testid="crm-v2-journey">
         {tiles.map(([label, value]) => (
-          <div className="bg-task-bg px-3 py-2.5 last:col-span-2 sm:last:col-span-1" key={label}>
+          <div className="flex flex-col-reverse justify-end rounded-2xl bg-task-muted px-3.5 py-3 last:col-span-2 sm:last:col-span-1" key={label}>
             <dt className="text-xs text-task-text-muted">{label}</dt>
-            <dd className="mt-0.5 text-base font-semibold tabular-nums text-task-text">{value}</dd>
+            <dd className="text-lg font-extrabold tabular-nums tracking-[-0.02em] text-task-text">{value}</dd>
           </div>
         ))}
       </dl>
       <section aria-labelledby="crm-v2-sources">
-        <h2 className="text-base font-semibold text-task-text" id="crm-v2-sources">Where this customer came from</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text" id="crm-v2-sources">Where this customer came from</h2>
         <dl className="mt-2 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <Row label="Original source" value={sources.original_source} />
           <Row label="First captured" value={sources.first_capture_at ? formatDateTime(sources.first_capture_at) : null} />
@@ -192,7 +171,7 @@ function Related({ data, onTimeline, remarks, consent }: { data: CrmV2Client360;
   // A CRM V2 visit has no page of its own (migration 0535): the card opens the Timeline, which holds it.
   const open = (_code: string) => onTimeline();
   return (
-    <aside aria-label="Related information" className="min-w-0 space-y-4 lg:max-xl:col-start-2">
+    <aside aria-label="Related information" className="grid min-w-0 gap-4 sm:max-2xl:grid-cols-2 lg:max-2xl:col-start-2 [&>*]:min-w-0">
       {remarks}
       {consent}
       <Card icon={<Store />} title="Recent visit">
@@ -247,19 +226,19 @@ function MiniEvent({ at, branch, outcome, onOpen }: { at: string; branch: string
 
 function Card({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-task-border bg-task-bg p-3">
-      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-task-text-muted">
-        {icon ? <span aria-hidden className="inline-flex [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}{title}
+    <section className="ds-card p-4 sm:p-5">
+      <h2 className="mb-3 flex items-center gap-2.5 text-base font-extrabold tracking-[-0.02em] text-task-text">
+        {icon ? <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-tint-gold text-tint-gold-ink [&>svg]:size-5">{icon}</span> : null}{title}
       </h2>
       {children}
     </section>
   );
 }
 
-function Fact({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
+function Fact({ label, icon, children, className }: { label: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div>
-      <dt className="flex items-center gap-1 text-xs text-task-text-muted">{icon ? <span aria-hidden className="inline-flex [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}{label}</dt>
+    <div className={className}>
+      <dt className="flex items-center gap-1 text-[13px] text-task-text-muted">{icon ? <span aria-hidden className="inline-flex [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}{label}</dt>
       <dd className="mt-0.5 font-medium text-task-text">{children}</dd>
     </div>
   );

@@ -33,12 +33,12 @@ export function ScoreSettings() {
   };
 
   return <section aria-label="Sales score settings" className="space-y-4 ds-card p-4 md:p-6">
-    <h2 className="text-lg font-semibold text-task-text">Sales score settings</h2>
+    <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">Sales score settings</h2>
     {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
     <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-task-text">Conversation analysis is <strong>{settings.analysis_enabled ? "on" : "off"}</strong>.</p>
       {settings.can_configure ? <Button disabled={busy} onClick={() => void act(async () => { await configureAnalysis(!settings.analysis_enabled); return settings.analysis_enabled ? "Analysis switched off. Existing reviews are kept." : "Analysis switched on for new finished recordings."; })} type="button" variant="secondary">{settings.analysis_enabled ? "Turn analysis off" : "Turn analysis on"}</Button> : null}</div>
 
-    <div className="space-y-2"><h3 className="text-base font-semibold text-task-text">Rubric versions</h3>
+    <div className="space-y-2"><h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Rubric versions</h3>
       <ul className="space-y-2">{versions.rubrics.map((r) => <li className="rounded-lg border border-task-border p-3 text-sm text-task-text" key={r.id}>
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">v{r.version} · {r.name} · {r.status}</span>
           {r.status === "draft" && settings.can_manage_versions ? <Button disabled={busy} onClick={() => void act(async () => { await activateRubricVersion(r.id); return `Rubric v${r.version} is now active for new analyses. Earlier scores keep their version.`; })} type="button" variant="secondary">Activate</Button> : null}</div>
@@ -57,7 +57,7 @@ export function ScoreSettings() {
           })} type="button">Save draft rubric</Button></div></details> : null}
     </div>
 
-    <div className="space-y-2"><h3 className="text-base font-semibold text-task-text">SOP versions</h3>
+    <div className="space-y-2"><h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">SOP versions</h3>
       {!versions.sops.length ? <p className="text-sm text-task-text-muted">No SOP version yet. Without an approved SOP, analyses make no SOP findings.</p> : null}
       <ul className="space-y-2">{versions.sops.map((s) => <li className="rounded-lg border border-task-border p-3 text-sm text-task-text" key={s.id}>
         <div className="flex flex-wrap items-center justify-between gap-2"><button className="text-left font-medium" onClick={() => setOpenSop(openSop === s.id ? null : s.id)} type="button">v{s.version} · {s.title} · {s.status} · {s.clauses.length} clauses</button>

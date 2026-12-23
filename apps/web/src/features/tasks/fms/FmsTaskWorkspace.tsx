@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search } from "@/components/icons";
 import { defaultFmsWorkspaceFilters, fmsTaskBoardFamily, fmsTaskBoardPath, fmsWorkspaceFilter, FMS_TASKS_BOARD_BASE, hasPermission, type TaskDateScope, type FmsFamilySummary, type FmsWorkspaceStatus } from "@jewelos/core";
 import { loadFmsTaskWorkspace } from "@jewelos/data/fms/taskWorkspace";
 import { useAuth } from "@/auth/AuthContext";
@@ -67,7 +67,7 @@ function FmsBoardWorkspace({ actorId, tenantId, onNavigate, onCount, dateScope }
   <div className="space-y-3 rounded-2xl border border-task-border p-3 sm:p-4" role="search" aria-label="Find an FMS workflow">
    <label className="relative block"><Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" /><span className="sr-only">Search FMS work</span>
     <input className="task-field pl-9" maxLength={200} onChange={event => { setSearch(event.target.value); setOffset(0); }} placeholder="Search workflow, customer or reference" type="search" value={search} /></label>
-   <div className="no-scrollbar scroll-x -mx-1 flex items-center gap-2 px-1">{STATUSES.map(item => <button key={item.value} type="button" aria-pressed={status === item.value} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", status === item.value ? "border-task-accent bg-task-accent-soft font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} onClick={() => { setStatus(item.value); setOffset(0); }}>{item.label}{data ? ` (${data.counts[item.value]})` : ""}</button>)}</div>
+   <div className="no-scrollbar scroll-x -mx-1 flex items-center gap-2 px-1">{STATUSES.map(item => <button key={item.value} type="button" aria-pressed={status === item.value} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", status === item.value ? "border-task-accent bg-tint-gold font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} onClick={() => { setStatus(item.value); setOffset(0); }}>{item.label}{data ? ` (${data.counts[item.value]})` : ""}</button>)}</div>
    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-task-text-muted">{scope === "all" ? "Your team's FMS work." : STATUS_HELP[status]}</p>
     <select aria-label="Whose work" className="task-field w-auto" onChange={event => { setScope(event.target.value === "mine" ? "mine" : "all"); setOffset(0); }} value={scope}><option value="all">My team</option><option value="mine">My work</option></select></div>
   </div>
@@ -85,7 +85,7 @@ function FmsBoardWorkspace({ actorId, tenantId, onNavigate, onCount, dateScope }
       </span></span>
      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-task-text-muted" />
     </a></li>)}</ul>
-    : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-semibold">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{status === "active" && !query ? "You have no workflow work to do right now." : "Try another status or clear your search."}</p></div>}
+    : <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h2 className="font-extrabold tracking-[-0.02em]">No FMS work here</h2><p className="mt-1 text-sm text-task-text-muted">{status === "active" && !query ? "You have no workflow work to do right now." : "Try another status or clear your search."}</p></div>}
    {data.familyTotal > 50 ? <nav aria-label="Workflow pages" className="flex items-center justify-center gap-3"><Button variant="secondary" disabled={result.loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous workflows</Button><span className="text-xs">{offset + 1} - {Math.min(offset + 50, data.familyTotal)} of {data.familyTotal}</span><Button variant="secondary" disabled={result.loading || offset + 50 >= data.familyTotal} onClick={() => setOffset(offset + 50)}>Next workflows</Button></nav> : null}
   </> : null}
  </div>;

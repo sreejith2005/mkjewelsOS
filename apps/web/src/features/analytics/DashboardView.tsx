@@ -48,9 +48,9 @@ export function DashboardView({canQuickDelegate=false,canVoice=true,embedded=fal
  const showSupervision=useSupervisionTab(section);
  const choose=(next:DashboardSection)=>{if(next===section)return;window.history.pushState({},"",`${window.location.pathname}?view=${next}`);setSection(next);};
  const tabs:ReadonlyArray<readonly [DashboardSection,string]>=[["performance","Employee performance"],["insights","Management insights"],...(showSupervision?[["supervision","Supervision"] as const]:[])];
- return <section className={embedded?"text-task-text":"-m-4 min-h-screen bg-task-muted p-4 text-task-text sm:-m-6 sm:p-6"}><div className="w-full min-w-0 space-y-4">
-  <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-b border-task-border">
-   {tabs.map(([id,label])=><button aria-current={section===id?"page":undefined} className={`-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm transition-colors ${section===id?"border-task-accent font-semibold text-task-text":"border-transparent text-task-text-muted hover:text-task-text"}`} key={id} onClick={()=>choose(id)} type="button">{label}</button>)}
+ return <section className={embedded?"text-task-text":"text-task-text"}><div className="w-full min-w-0 space-y-4">
+  <nav aria-label="Dashboard sections" className="no-scrollbar flex gap-2 overflow-x-auto">
+   {tabs.map(([id,label])=><button aria-current={section===id?"page":undefined} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold md:min-h-10 ${section===id?"bg-hero text-hero-text dark:bg-gold dark:text-on-gold":"bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted"}`} key={id} onClick={()=>choose(id)} type="button">{label}</button>)}
   </nav>
   {section==="performance"?<PerformanceDashboard canQuickDelegate={canQuickDelegate} canVoice={canVoice} onNavigate={onNavigate} onOpenInsights={()=>choose("insights")}/>
    :section==="supervision"?<Suspense fallback={<div className="skeleton h-64 rounded-2xl" role="status" aria-label="Loading supervision"/>}><SupervisionDashboard/></Suspense>

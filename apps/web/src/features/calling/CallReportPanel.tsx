@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 import { callPerformanceCsv, connectRate, type CallFilters, type CallPerformance, type CallPerformanceRow } from "@jewelos/core";
 import { loadCallPerformance } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";

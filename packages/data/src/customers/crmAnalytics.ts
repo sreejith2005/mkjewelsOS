@@ -1,6 +1,7 @@
 // Marketing analytics and CRM performance (migration 0565), of the CRM on screen (0566). Read only: permission-checked RPCs, masked numbers.
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
+import type { CrmStore } from "@jewelos/core";
 import type { CrmFilterList, CrmPerformanceFigure, CrmServerFilters } from "@jewelos/core/crmAnalytics";
 import { crmRpc } from "./crmStore";
 import { CRM_PAGE_SIZE, type CrmPage, type CrmVisitRow } from "./crmWorkspace";
@@ -51,8 +52,9 @@ function failure(error: { code?: string; message: string }): Error {
   return error.code === "PGRST202" || error.code === "42883" ? new CrmAnalyticsNotReady() : error as Error;
 }
 
-export async function loadCrmAnalytics(filters: CrmServerFilters): Promise<CrmAnalytics> {
-  const { data, error } = await db().rpc(crmRpc("crm_v2_analytics"), { p_filters: asJson(filters) });
+/** For the CRM on screen, or for the one asked for (Reports reads each CRM by itself). */
+export async function loadCrmAnalytics(filters: CrmServerFilters, store?: CrmStore): Promise<CrmAnalytics> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_analytics", store), { p_filters: asJson(filters) });
   if (error) throw failure(error);
   // Shape fixed by migration 0565.
   return data as unknown as CrmAnalytics;

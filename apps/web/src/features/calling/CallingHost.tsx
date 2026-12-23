@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { MessageCircle, PhoneCall, PhoneIncoming, X } from "lucide-react";
+import { MessageCircle, PhoneCall, PhoneIncoming, X } from "@/components/icons";
 import { crmCustomerPath } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -20,7 +20,7 @@ export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
     </>
   );
 }

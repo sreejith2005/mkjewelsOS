@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Gavel } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Gavel } from "@/components/icons";
 import { teamDelaySummary, type PerformanceEmployee, type TaskPenaltySettings } from "@jewelos/core";
 
 /**
@@ -18,7 +18,7 @@ export function TeamDelaySummary({ children, employees, penalty }: Readonly<{
   return (
     <section aria-labelledby="team-delay-heading" className="ds-card p-4 shadow-card sm:p-5">
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold" id="team-delay-heading">Who is on time, who is delayed</h2>
+        <h2 className="text-lg font-extrabold tracking-[-0.02em]" id="team-delay-heading">Who is on time, who is delayed</h2>
         <p className="mt-0.5 text-sm text-task-text-muted">
           {summary.withWork ? `${summary.withWork} ${summary.withWork === 1 ? "person had" : "people had"} work due in this period.` : "Nobody had work due in this period."}
           {" "}Penalty points: {penalty.pointsPerLateTask} per delayed task, {penalty.pointsPerOverdueTask} per overdue task. Click a name for their full report, or any number for the matching tasks.

@@ -1,5 +1,7 @@
+import { useClassicFrame } from "@/components/shell/sectionChrome";
+import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, ChevronUp, Gauge, Maximize2, MessageCircleQuestion, MessagesSquare, Plus, Settings2, X, type LucideIcon } from "@/components/icons";
 import { hasPermission, kiaraComposerDisabledReason, kiaraLocation, type KiaraQuota, type KiaraTab } from "@jewelos/core";
 import {
   KIARA_CONVERSATION_QUESTION_LIMIT,
@@ -76,6 +78,7 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
   const [notice, setNotice] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [escalationBusy, setEscalationBusy] = useState(false);
+  const classic = useClassicFrame();
   const workspace = useFillViewport<HTMLDivElement>({ enabled: !widget, minHeight: 420 });
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeId;
@@ -277,7 +280,7 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
 
   // An immersive workspace: it fills the content area edge to edge and the room
   // left in the window, with chats on the left and the conversation beside them.
-  return <div className={widget ? "relative flex h-full min-h-0 overflow-hidden bg-task-bg" : "relative -m-4 flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg sm:-m-6 md:border-t-0"} ref={widget ? undefined : workspace.ref} style={widget ? undefined : workspace.style}>
+  return <div className={widget ? "relative flex h-full min-h-0 overflow-hidden bg-task-bg" : cn("relative flex min-h-0 overflow-hidden border-t border-task-border bg-task-bg md:border-t-0", classic ? "-mx-4 -mb-6 -mt-1 md:-my-5 lg:-mx-6" : "-m-4 sm:-m-6")} ref={widget ? undefined : workspace.ref} style={widget ? undefined : workspace.style}>
     {widget ? null : <aside aria-label="Your Kiara chats" className="hidden w-72 shrink-0 flex-col gap-3 border-r border-task-border bg-task-muted/50 p-3 md:flex lg:w-80">{sidebar}</aside>}
     {showList ? <div className={widget ? "absolute inset-0 z-30 flex" : "absolute inset-0 z-30 flex md:hidden"}>
       <aside aria-label="Your Kiara chats" className="flex w-[86%] max-w-sm flex-col gap-3 border-r border-task-border bg-task-bg p-3 shadow-lift">
@@ -289,10 +292,10 @@ export function AskKiaraPage({ onClose, onNavigate, search = window.location.sea
     <section aria-label={showChat ? "Chat with Kiara" : current[1]} className="flex min-w-0 flex-1 flex-col">
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-task-border px-2 py-1.5 sm:px-4">
         <button aria-expanded={showList} aria-label="Chats" className={widget ? "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted" : "flex size-10 shrink-0 items-center justify-center rounded-lg text-task-text hover:bg-task-muted md:hidden"} onClick={() => setShowList(true)} type="button"><MessagesSquare aria-hidden className="size-5" /></button>
-        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-[11px] font-bold text-on-gold shadow-gold">K</span>
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-xs font-bold text-on-gold shadow-gold">K</span>
         <div className="min-w-0 flex-1">
           {widget ? <h2 className="truncate text-sm font-semibold text-task-text" id="kiara-widget-title">Ask Kiara</h2> : <h1 className="truncate text-sm font-semibold text-task-text">{showChat ? "Kiara" : current[1]}</h1>}
-          <p className="truncate text-[11px] text-task-text-muted">{showChat ? "Answers use only what you can already see in JewelOS." : adminSubtitle[tab] ?? ""}</p>
+          <p className="truncate text-xs text-task-text-muted">{showChat ? "Answers use only what you can already see in JewelOS." : adminSubtitle[tab] ?? ""}</p>
         </div>
         {widget ? <>
           <button aria-label="New chat" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={startChat} title="New chat" type="button"><Plus aria-hidden className="size-5" /></button>
@@ -340,14 +343,14 @@ function KiaraTools({ items, current, onSelect }: { items: readonly KiaraToolIte
   const waiting = items.reduce((total, item) => total + item.badge, 0);
   return <div className="relative mt-auto border-t border-task-border pt-2" ref={rootRef}>
     {open ? <div aria-label="Kiara tools" className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-task-border bg-task-bg p-1 shadow-lift" id="kiara-tools" role="menu">
-      {items.map(({ id, label, Icon, badge }) => <button aria-current={current === id ? "page" : undefined} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium ${current === id ? "bg-task-accent-soft text-task-text" : "text-task-text hover:bg-task-muted"}`} key={id} onClick={() => { setOpen(false); onSelect(id); }} role="menuitem" type="button">
+      {items.map(({ id, label, Icon, badge }) => <button aria-current={current === id ? "page" : undefined} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium ${current === id ? "bg-tint-gold text-task-text" : "text-task-text hover:bg-task-muted"}`} key={id} onClick={() => { setOpen(false); onSelect(id); }} role="menuitem" type="button">
         <Icon aria-hidden className="size-4 shrink-0 text-task-text-muted" /><span className="flex-1">{label}</span>
-        {badge > 0 ? <span aria-label={`${badge} waiting`} className="rounded-full bg-task-accent px-1.5 text-xs text-white">{badge}</span> : null}
+        {badge > 0 ? <span aria-label={`${badge} waiting`} className="rounded-full bg-gold px-1.5 text-xs text-on-gold hover:brightness-105">{badge}</span> : null}
       </button>)}
     </div> : null}
     <button aria-controls="kiara-tools" aria-expanded={open} aria-haspopup="menu" className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-task-text hover:bg-task-muted" onClick={() => setOpen((value) => !value)} type="button">
       <Settings2 aria-hidden className="size-4 text-task-text-muted" /><span className="flex-1">Kiara tools</span>
-      {waiting > 0 ? <span aria-label={`${waiting} open questions for you`} className="rounded-full bg-task-accent px-1.5 text-xs text-white">{waiting}</span> : null}
+      {waiting > 0 ? <span aria-label={`${waiting} open questions for you`} className="rounded-full bg-gold px-1.5 text-xs text-on-gold hover:brightness-105">{waiting}</span> : null}
       <ChevronUp aria-hidden className={`size-4 text-task-text-muted transition-transform ${open ? "" : "rotate-180"}`} />
     </button>
   </div>;

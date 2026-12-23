@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { marketingCampaignPath, workTitle, type Work } from "@jewelos/core/marketing";
 import { readMarketingHome } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";

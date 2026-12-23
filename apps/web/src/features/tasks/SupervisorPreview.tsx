@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/components/icons";
 import { SUPERVISION_ORIGIN_LABELS } from "@jewelos/core/analytics/supervision";
 import type { SupervisorPreview as Preview } from "@jewelos/core/processCoordinators";
 import { previewSupervisors } from "@jewelos/data/users/processCoordinators";

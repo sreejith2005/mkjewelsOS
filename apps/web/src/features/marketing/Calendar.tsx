@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { marketingCampaignPath, workTitle, type CampaignRow, type Work } from "@jewelos/core/marketing";
 import { readCampaigns, readWork } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";

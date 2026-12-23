@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Loader2, Pin, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Pin, Search, X } from "@/components/icons";
 import { HOME_PIN_LIMIT, matchesPersonSearch, movePinnedPerson, pinPerson, unpinPerson } from "@jewelos/core";
 import { saveHomePinnedEmployees, type HomePinnedEmployee } from "@jewelos/data/tasks/homePins";
 import { loadTaskAssignmentUsers } from "@jewelos/data/tasks/api";

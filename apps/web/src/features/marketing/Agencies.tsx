@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, Phone, Plus } from "lucide-react";
+import { Mail, Phone, Plus } from "@/components/icons";
 import { marketingCampaignPath, percent, type Agency } from "@jewelos/core/marketing";
 import { readAgencies, saveMarketing } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";

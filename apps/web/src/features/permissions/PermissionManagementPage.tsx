@@ -1,7 +1,7 @@
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { DepartmentPermissionsTab } from "./DepartmentPermissionsTab";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Lock, RotateCcw, Save, Search } from "lucide-react";
+import { ArrowLeft, Lock, RotateCcw, Save, Search } from "@/components/icons";
 import {
   DASHBOARD_AUTHORITIES,
   PERMISSION_CATALOG,
@@ -51,7 +51,7 @@ const isDefaultFor = (key: PermissionKey, role: UserRole) => (getPermissionDefin
 const lockedReason = (item: CatalogItem) => (item.kind === "protected" ? "Super Admin authority only" : "Follows dashboard authority");
 
 function Pill({ active, children, onClick }: { active: boolean; children: string; onClick: () => void }) {
-  return <button aria-pressed={active} className={active ? "min-h-10 shrink-0 rounded-full bg-task-accent-soft px-4 text-sm font-semibold text-task-accent" : "min-h-10 shrink-0 rounded-full px-4 text-sm text-task-text-muted hover:bg-task-muted"} onClick={onClick} type="button">{children}</button>;
+  return <button aria-pressed={active} className={active ? "min-h-10 shrink-0 rounded-full bg-tint-gold px-4 text-sm font-semibold text-task-accent" : "min-h-10 shrink-0 rounded-full px-4 text-sm text-task-text-muted hover:bg-task-muted"} onClick={onClick} type="button">{children}</button>;
 }
 
 function Allowed({ value }: { value: boolean }) {
@@ -92,7 +92,7 @@ function RolePermissionsTab({ context, onSaved }: { context: PermissionAdminCont
     {GROUPS.map((group) => <Panel key={group.category} title={permissionCategoryTitle(group.category)}><ul className="-mx-4 -my-3 divide-y divide-task-border">{group.items.map((item) => <li className="flex items-start justify-between gap-3 px-4 py-3" key={item.key}>
       <div className="min-w-0"><p className="text-sm font-medium">{item.label}</p><p className="text-xs text-task-text-muted">{item.description}</p></div>
       {isConfigurablePermission(item.key) && role !== "super_admin" ? <div className="flex shrink-0 items-center gap-2">
-        <span className="text-[11px] text-task-text-muted">{isCustomised(item.key) ? "Customised" : "Default"}</span>
+        <span className="text-xs text-task-text-muted">{isCustomised(item.key) ? "Customised" : "Default"}</span>
         {isCustomised(item.key) ? <button aria-label={`Reset ${item.label} to default`} className="rounded p-1 text-task-text-muted hover:bg-task-muted" onClick={() => setDraft((current) => ({ ...current, [item.key]: null }))} type="button"><RotateCcw className="size-3.5" /></button> : null}
         <input aria-label={`${item.label} for ${roleTitle(role)}`} checked={valueFor(item.key)} className="size-4 accent-gold" onChange={(event) => setDraft((current) => ({ ...current, [item.key]: event.target.checked }))} type="checkbox" />
       </div> : <span className="flex shrink-0 items-center gap-1.5 text-xs text-task-text-muted"><Lock className="size-3.5" />{role === "super_admin" ? "Super Admin authority" : lockedReason(item)} · <Allowed value={explainPermission({ role, dashboardAuthority: null }, item.key).effective} /></span>}
@@ -209,9 +209,9 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
     <Panel title="Users" description={`${context.users.length} people`}>
       <label className="relative mb-3 block"><Search className="absolute left-3 top-2.5 size-4 text-task-text-muted" /><input aria-label="Search users" className="task-field pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="Name or employee code" value={query} /></label>
       {users.length > shownUsers.length ? <p className="mb-2 text-xs text-task-text-muted">Showing {shownUsers.length} of {users.length}. Search by name or employee code to find others.</p> : null}
-      <ul className="-mx-4 -mb-3 divide-y divide-task-border">{shownUsers.map((user) => <li key={user.id}><button aria-current={user.id === selectedId} className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-task-muted ${user.id === selectedId ? "bg-task-accent-soft" : ""}`} onClick={() => void select(user.id)} type="button">
+      <ul className="-mx-4 -mb-3 divide-y divide-task-border">{shownUsers.map((user) => <li key={user.id}><button aria-current={user.id === selectedId} className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-task-muted ${user.id === selectedId ? "bg-tint-gold" : ""}`} onClick={() => void select(user.id)} type="button">
         <span className="min-w-0"><span className="block truncate text-sm font-medium">{user.employeeName}</span><span className="block truncate text-xs text-task-text-muted">{roleTitle(user.role)}{user.dashboardAuthority ? ` · ${titleCase(user.dashboardAuthority)} authority` : ""}{user.employeeCode ? ` · ${user.employeeCode}` : ""}</span></span>
-        {user.overrideCount ? <span className="shrink-0 rounded-full bg-task-muted px-2 py-0.5 text-[11px] text-task-text-muted">{user.overrideCount}</span> : null}
+        {user.overrideCount ? <span className="shrink-0 rounded-full bg-task-muted px-2 py-0.5 text-xs text-task-text-muted">{user.overrideCount}</span> : null}
       </button></li>)}</ul>
     </Panel>
     <div className="min-w-0 scroll-mt-32" ref={detailsRef}>
@@ -220,7 +220,7 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
         <Panel title={breakdown.employeeName} description={`Role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(authority ?? breakdown.baseRole)}`}>
           {isSelf ? <div className="mb-3"><Notice>You cannot change your own access. Ask another Super Admin.</Notice></div> : null}
           <fieldset disabled={isSelf}><legend className="mb-2 text-xs font-medium text-task-text-muted">Dashboard authority</legend><div className="flex flex-wrap gap-2">
-            {[null, ...DASHBOARD_AUTHORITIES].map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-task-accent-soft" : "border-task-border"}`} key={level ?? "inherit"}>
+            {[null, ...DASHBOARD_AUTHORITIES].map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-tint-gold" : "border-task-border"}`} key={level ?? "inherit"}>
               <input checked={authority === level} className="accent-gold" name="dashboard-authority" onChange={() => setAuthority(level)} type="radio" />
               {level ? titleCase(level) : `Inherit (${roleTitle(breakdown.baseRole)})`}
             </label>)}
@@ -237,11 +237,11 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
                 const pending = serverEffective !== undefined && serverEffective !== explanation.effective;
                 return <tr key={item.key}>
                   <td className="px-4 py-2"><span className="font-medium">{item.label}</span></td>
-                  <td className="px-3 py-2"><Allowed value={explanation.roleDefault} /><span className="block text-[11px] text-task-text-muted">{explanation.decidedBy === "protected" || explanation.decidedBy === "authority" ? lockedReason(item) : `${titleCase(explanation.effectiveRole)}${explanation.roleConfigured ? " · customised" : ""}`}</span></td>
+                  <td className="px-3 py-2"><Allowed value={explanation.roleDefault} /><span className="block text-xs text-task-text-muted">{explanation.decidedBy === "protected" || explanation.decidedBy === "authority" ? lockedReason(item) : `${titleCase(explanation.effectiveRole)}${explanation.roleConfigured ? " · customised" : ""}`}</span></td>
                   <td className="px-3 py-2 text-xs">{explanation.department ? titleCase(explanation.department) : <span className="text-task-text-muted">—</span>}</td>
                   <td className="px-3 py-2 text-xs">{explanation.designation ? titleCase(explanation.designation) : <span className="text-task-text-muted">—</span>}</td>
                   <td className="px-3 py-2">{isConfigurablePermission(item.key) && explanation.effectiveRole !== "super_admin" ? <EffectSelect disabled={isSelf} label={`${item.label} override for ${breakdown.employeeName}`} onChange={(value) => setDraft((current) => ({ ...current, [item.key]: value }))} value={explanation.user} /> : <Lock aria-label="Locked" className="size-3.5 text-task-text-muted" />}</td>
-                  <td className="px-3 py-2"><Allowed value={explanation.effective} />{pending ? <span className="block text-[11px] text-task-text-muted">unsaved</span> : null}</td>
+                  <td className="px-3 py-2"><Allowed value={explanation.effective} />{pending ? <span className="block text-xs text-task-text-muted">unsaved</span> : null}</td>
                 </tr>;
               }),
             ])}</tbody>

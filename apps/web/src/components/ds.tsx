@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import { PageTitle, useTitleShown } from "@/components/shell/sectionChrome";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,7 +12,7 @@ import { cn } from "@/lib/utils";
  * invent a number, a trend or a comparison they were not given.
  */
 
-type Icon = ComponentType<{ className?: string }>;
+type Icon = IconType;
 
 function prefersReducedMotion() {
   return typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -43,30 +45,28 @@ export function CountUp({ value, format = (n) => n.toLocaleString("en-IN") }: Re
   return <>{format(shown)}</>;
 }
 
-/** Page title block: large title, one line of context, actions on the right. */
-export function PageHeader({ actions, children, description, eyebrow, icon: HeaderIcon, title }: Readonly<{
+/** Page title block: the title (left out of sight when the top bar already shows it), one line of context, actions. */
+export function PageHeader({ actions, children, description, title }: Readonly<{
   actions?: ReactNode;
   /** Extra content under the description (tabs, filters). */
   children?: ReactNode;
   description?: ReactNode;
+  /** Kept for callers; the top bar carries the section and its icon. */
   eyebrow?: ReactNode;
   icon?: Icon | undefined;
   title: ReactNode;
 }>) {
+  const shown = useTitleShown(title);
   return (
-    <header className="mb-5 duration-300 animate-in fade-in slide-in-from-bottom-1 sm:mb-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          {HeaderIcon ? <span className="mt-1 hidden size-11 shrink-0 items-center justify-center rounded-2xl bg-gold-sheen text-on-gold shadow-gold sm:flex"><HeaderIcon className="size-5" /></span> : null}
-          <div className="min-w-0">
-            {eyebrow ? <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-secondary">{eyebrow}</p> : null}
-            <h1 className="page-title">{title}</h1>
-            {description ? <p className="mt-1 text-sm leading-relaxed text-task-text-muted">{description}</p> : null}
-          </div>
+    <header className={shown && !actions && !children && !description ? undefined : "mb-4"}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>{title}</PageTitle>
+          {description ? <p className="mt-1 text-sm leading-relaxed text-task-text-muted">{description}</p> : null}
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {children ? <div className="mt-4">{children}</div> : null}
+      {children ? <div className="mt-3">{children}</div> : null}
     </header>
   );
 }
@@ -135,15 +135,15 @@ export function KpiCard({ delta, featured = false, icon: CardIcon, label, onClic
   const Body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <span className={cn("flex size-10 items-center justify-center rounded-full", featured ? "bg-on-gold/10 text-on-gold" : "bg-task-muted text-gold-secondary ring-1 ring-task-border")}><CardIcon className="size-[18px]" /></span>
+        <span className={cn("flex size-10 items-center justify-center rounded-[0.8rem]", featured ? "bg-on-gold/10 text-on-gold" : "bg-tint-gold text-tint-gold-ink")}><CardIcon className="size-[22px]" weight="duotone" /></span>
         {delta ? (
-          <span className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", featured ? "bg-task-bg/90 text-task-text" : good ? "bg-success/10 text-success" : "bg-task-overdue/10 text-task-overdue")} title={delta.label}>
+          <span className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", featured ? "bg-task-bg/90 text-task-text" : good ? "bg-tint-green text-tint-green-ink" : "bg-tint-rose text-tint-rose-ink")} title={delta.label}>
             {up ? <ArrowUpRight aria-hidden className="size-3" /> : <ArrowDownRight aria-hidden className="size-3" />}{Math.abs(delta.value).toLocaleString("en-IN", { maximumFractionDigits: 1 })}%
             <span className="sr-only">{up ? " up" : " down"}{delta.label ? ` ${delta.label}` : ""}</span>
           </span>
         ) : null}
       </div>
-      <p className="mt-4 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
+      <p className="mt-4 text-[2rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
       <div className="mt-3 flex items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{label}</p>
@@ -154,8 +154,8 @@ export function KpiCard({ delta, featured = false, icon: CardIcon, label, onClic
     </>
   );
   const className = cn(
-    "group relative flex min-h-[10.5rem] flex-col rounded-[1.375rem] border p-4 text-left transition-[transform,box-shadow,border-color] duration-200 motion-reduce:transition-none",
-    featured ? "border-gold/40 bg-gold-sheen text-on-gold shadow-gold" : "border-task-border bg-task-bg/90 text-task-text shadow-card supports-[backdrop-filter]:backdrop-blur-sm",
+    "group relative flex min-h-[9.5rem] flex-col rounded-[1.375rem] border p-4 text-left transition-[transform,box-shadow,border-color] duration-200 motion-reduce:transition-none",
+    featured ? "border-transparent bg-gold text-on-gold" : "border-transparent bg-task-bg text-task-text shadow-card dark:border-task-border",
     onClick && "hover:-translate-y-0.5 hover:shadow-lift focus-visible:-translate-y-0.5",
   );
   return onClick ? <button className={className} onClick={onClick} type="button">{Body}</button> : <div className={className}>{Body}</div>;
@@ -164,8 +164,8 @@ export function KpiCard({ delta, featured = false, icon: CardIcon, label, onClic
 /** A quick-action tile: icon, title, one line of context. */
 export function ActionTile({ icon: TileIcon, onClick, sub, title }: Readonly<{ icon: Icon; onClick: () => void; sub?: ReactNode; title: ReactNode }>) {
   return (
-    <button className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-task-border bg-task-bg/90 px-3 py-2.5 text-left shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-gold/40 hover:shadow-lift motion-reduce:transition-none" onClick={onClick} type="button">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-task-muted text-gold-secondary ring-1 ring-task-border"><TileIcon className="size-4" /></span>
+    <button className="group flex min-h-14 w-full items-center gap-3 rounded-[1.375rem] border border-transparent bg-task-bg px-3 py-2.5 text-left shadow-card transition-shadow duration-200 hover:shadow-lift motion-reduce:transition-none dark:border-task-border" onClick={onClick} type="button">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-[0.75rem] bg-tint-gold text-tint-gold-ink"><TileIcon className="size-5" weight="duotone" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-task-text">{title}</span>
         {sub ? <span className="block truncate text-xs text-task-text-muted">{sub}</span> : null}
@@ -178,10 +178,10 @@ export function ActionTile({ icon: TileIcon, onClick, sub, title }: Readonly<{ i
 /** Glass card section with a heading row, the reference's panel. */
 export function SectionCard({ action, children, className, description, title }: Readonly<{ action?: ReactNode; children: ReactNode; className?: string; description?: ReactNode; title: ReactNode }>) {
   return (
-    <section className={cn("overflow-hidden rounded-[1.375rem] border border-task-border bg-task-bg/90 shadow-card supports-[backdrop-filter]:backdrop-blur-sm", className)}>
-      <header className="flex items-start justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
+    <section className={cn("overflow-hidden ds-card", className)}>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-2 pt-4 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-task-text">{title}</h2>
+          <h2 className="text-[1.0625rem] font-extrabold leading-6 tracking-[-0.02em] text-task-text">{title}</h2>
           {description ? <p className="mt-0.5 text-xs text-task-text-muted">{description}</p> : null}
         </div>
         {action}

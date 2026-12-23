@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 
 const RATINGS = [1, 2, 3, 4, 5] as const;
 

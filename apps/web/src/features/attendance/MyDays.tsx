@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, FilePenLine } from "lucide-react";
+import { ChevronLeft, ChevronRight, FilePenLine } from "@/components/icons";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay } from "@jewelos/core/attendance";
 import { loadAttendanceDays, saveAttendanceRequest } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -7,8 +7,10 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
+import { TONE } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { clock, dayLabel, indiaToday, monthLabel, Stat, StatusPill, statusTone, useAttendanceLoad } from "./parts";
+import { dayTone } from "./day";
+import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -16,6 +18,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string | null; title?: string; onRequested?: () => void }>) {
   const today = indiaToday();
   const [month, setMonth] = useState(today.slice(0, 8) + "01");
+  const [picked, setPicked] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const range = monthRange(month);
   const state = useAttendanceLoad(() => loadAttendanceDays(userId, range.from, range.to), `${userId}:${month}`);
@@ -26,6 +29,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
   }, [days]);
   const blanks = (new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7;
   const mine = userId === null;
+  const chosen = days.find((day) => day.day === picked) ?? days.find((day) => day.day === today) ?? null;
 
   return (
     <SectionCard
@@ -36,37 +40,28 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
           <Button aria-label="Next month" className="min-h-9 px-2" disabled={month >= today.slice(0, 8) + "01"} onClick={() => setMonth(shiftMonths(month, 1))} variant="ghost"><ChevronRight className="size-4" /></Button>
         </div>
       }
-      title={title ?? "My attendance"}
+      title={title ?? "My days"}
     >
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            <Stat label="Present" tone="good" value={counts.present} />
-            <Stat label="Half / short" tone="warn" value={counts.half} />
-            <Stat label="Absent" tone="bad" value={counts.absent} />
-            <Stat label="Leave" tone="info" value={counts.leave} />
-            <Stat label="Off" value={counts.off} />
-            <Stat label="Late" value={counts.late} />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div>
+            <div className="grid grid-cols-7 pb-1.5 text-center text-xs font-semibold text-task-text-muted">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: blanks }, (_, index) => <span key={`blank-${index}`} />)}
+              {days.map((day) => { const tone = dayTone(day); return (
+                <button
+                  aria-label={`${dayLabel(day.day)}: ${ATTENDANCE_STATUS[day.status].label || "to come"}${day.late ? ", late" : ""}`}
+                  aria-pressed={day.day === chosen?.day}
+                  className={cn("mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-[0.875rem] text-[15px] tabular-nums", tone ? cn(TONE[tone], "font-bold") : "text-task-text-muted", day.day === chosen?.day && "ring-2 ring-inset ring-task-text")}
+                  disabled={day.day > today || day.status === "upcoming"}
+                  key={day.day} onClick={() => setPicked(day.day)} title={day.in ? `${clock(day.in)} – ${clock(day.out) || "…"}` : undefined} type="button"
+                >{Number(day.day.slice(8))}</button>
+              ); })}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">{([["Present", counts.present, "green"], ["Late", counts.late, "amber"], ["Half, short or no check-out", counts.half, "amber"], ["Leave", counts.leave, "rose"], ["Absent", counts.absent, "rose"], ["Off", counts.off, "slate"]] as const).map(([label, value, tone]) => <span className="inline-flex items-center gap-1.5 text-[13px] text-task-text-muted" key={label}><span aria-hidden className={cn("size-3 rounded", TONE[tone], "bg-current")} /><b className="tabular-nums text-task-text">{value}</b>{label}</span>)}</div>
+            {chosen ? <ChosenDay day={chosen} onAsk={mine && chosen.day >= shiftDays(today, -31) && chosen.status !== "week_off" && chosen.status !== "holiday" ? () => setAsking(chosen.day) : undefined} /> : null}
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase text-task-text-muted">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: blanks }, (_, index) => <span key={`blank-${index}`} />)}
-            {days.map((day) => (
-              <button
-                aria-label={`${dayLabel(day.day)}: ${ATTENDANCE_STATUS[day.status].label || "upcoming"}`}
-                className={cn("flex min-h-14 flex-col items-center justify-center rounded-lg border px-0.5 text-xs", day.status === "upcoming" ? "border-transparent text-task-text-muted" : statusTone(day.status), day.day === today && "ring-2 ring-gold")}
-                disabled={!mine || day.day > today || day.day < shiftDays(today, -31)}
-                key={day.day}
-                onClick={() => setAsking(day.day)}
-                title={day.in ? `${clock(day.in)} – ${clock(day.out) || "…"}` : undefined}
-                type="button"
-              >
-                <span className="font-semibold">{Number(day.day.slice(8))}</span>
-                <span className="text-[10px] font-bold">{ATTENDANCE_STATUS[day.status].code}{day.late ? "·L" : ""}</span>
-              </button>
-            ))}
-          </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 divide-y divide-task-border/70">
             {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
           </div>
         </div>
@@ -76,13 +71,27 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
   );
 }
 
+/** The day pressed in the calendar: when it began and ended, and how much of 24 hours was worked. */
+function ChosenDay({ day, onAsk }: Readonly<{ day: AttendanceDay; onAsk?: (() => void) | undefined }>) {
+  const at = (iso: string) => { const [hour, minute] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date(iso)).split(":"); return (Number(hour) % 24) * 60 + Number(minute); };
+  // The bar runs from 8 am to 10 pm, wider when the day did.
+  const from = day.in ? at(day.in) : 0;
+  const to = day.out ? Math.max(from, at(day.out)) : day.status === "working" ? Math.max(from, at(new Date().toISOString())) : from + (day.minutes ?? 0);
+  const [low, high] = [Math.min(480, from), Math.max(1320, to)];
+  return <div className="mt-4 rounded-[1.125rem] bg-task-muted p-4">
+    <div className="flex items-start justify-between gap-2"><div><p className="text-[15px] font-bold text-task-text">{dayLabel(day.day, "long")}</p>{day.place ? <p className="text-[13px] text-task-text-muted">{ATTENDANCE_PLACE[day.place]}</p> : null}</div><StatusPill late={day.late} status={day.status} /></div>
+    {day.in ? <><div aria-hidden className="relative mt-3 h-3 rounded-full bg-tint-slate"><span className="absolute inset-y-0 min-w-3 rounded-full bg-hero-green" style={{ left: `${((from - low) / (high - low)) * 100}%`, right: `${((high - to) / (high - low)) * 100}%` }} /></div><p className="mt-2 flex justify-between gap-2 text-[13px] font-semibold tabular-nums text-task-text"><span>In {clock(day.in)}</span>{day.minutes ? <span className="font-normal text-task-text-muted">{formatWorked(day.minutes)}</span> : null}<span>{day.out ? `Out ${clock(day.out)}` : day.status === "working" ? "In now" : "No check-out"}</span></p></> : null}
+    {onAsk ? <Button className="mt-3 w-full" onClick={onAsk} variant="secondary"><FilePenLine size={18} />Ask for correction</Button> : null}
+  </div>;
+}
+
 function DayRow({ day, onAsk }: Readonly<{ day: AttendanceDay; onAsk?: (() => void) | undefined }>) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-task-border px-3 py-2 text-sm">
-      <span className="w-28 shrink-0 font-medium text-task-text">{dayLabel(day.day)}</span>
+    <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+      <span className="w-28 shrink-0 font-semibold text-task-text">{dayLabel(day.day)}</span>
       <StatusPill late={day.late} status={day.status} />
       <span className="flex-1 text-task-text-muted">
-        {day.in ? `${clock(day.in)} – ${clock(day.out) || "no check-out"}` : ""}
+        {day.in ? `${clock(day.in)} – ${clock(day.out) || (day.status === "working" ? "now" : "no check-out")}` : ""}
         {day.minutes ? ` · ${formatWorked(day.minutes)}` : ""}
         {day.place && day.place !== "office" ? ` · ${ATTENDANCE_PLACE[day.place]}` : ""}
         {day.off && day.in ? ` · worked on ${day.off === "holiday" ? "a holiday" : "week off"}` : ""}

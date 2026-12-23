@@ -1,6 +1,7 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {businessReports,hasPermission,jewelosReportFilters,parseReportFilters,PURCHASE_CLASSES,REPORT_CATEGORIES,reportDisplayName,reportStatusOptions,reportVariants,type ReportDefinition,type ReportFilterKey,type ReportFilters} from "@jewelos/core";
-import {CalendarRange,ChevronDown,Download,FileSpreadsheet,History,Info,RefreshCw,RotateCcw,SlidersHorizontal,Square,X} from "lucide-react";
+import {CalendarRange,ChevronDown,Download,FileSpreadsheet,History,Info,RefreshCw,RotateCcw,SlidersHorizontal,Square,X} from "@/components/icons";
 import {useAuth} from "@/auth/AuthContext";
 import {Button,Modal} from "@/components/ui";
 import {EmptyMessage,ErrorPanel,LoadingPanels,PageHeading,PageSurface,StatusDot} from "@/features/analytics/components";
@@ -31,14 +32,15 @@ function writeUrl(report:string,filters:ReportFilters){const params=new URLSearc
 const WORK_KINDS=[["all","Tasks and FMS steps"],["task","Regular tasks"],["fms","FMS steps"]] as const;
 const STATUS_LABEL:Readonly<Record<string,string>>={customer_report_followups:"Follow-up status",fms_workflow_summary:"Status or outcome",fms_stage_visits:"Status or timing",work_register:"Status or timing",people_availability:"Availability",form_answers:"Review status"};
 const field="task-field";
-const chip=(selected:boolean)=>cn("min-h-9 rounded-full px-3 text-xs font-medium",selected?"bg-gold font-semibold text-on-gold":"bg-task-muted text-task-text hover:bg-gold/10");
+const chip=(selected:boolean)=>cn("min-h-11 rounded-full px-4 text-sm font-semibold md:min-h-9",selected?"bg-hero text-hero-text dark:bg-gold dark:text-on-gold":"bg-task-muted text-task-text hover:bg-tint-slate");
 function Labelled({label,children}:{label:string;children:ReactNode}){return <label className="min-w-0"><span className="mb-1 block text-xs font-medium text-task-text-muted">{label}</span>{children}</label>;}
 type FilterPatch=Partial<Record<keyof ReportFilters,string|number|undefined>>;
 
-export function ReportsView(){
+/** `only`: the reports of the tab it is shown in; without it the whole catalogue with its categories. */
+export function ReportsView({only}:{only?:readonly string[]}={}){
   const {access,profile}=useAuth();
   const role=profile!.user_role;
-  const catalog=useMemo(()=>businessReports(role,(key)=>hasPermission(access,key)).filter((item)=>item.source!=="crm"),[role,access]);
+  const catalog=useMemo(()=>businessReports(role,(key)=>hasPermission(access,key)).filter((item)=>item.source!=="crm"&&(!only||only.includes(item.key))),[role,access,only]);
   const [definition,setDefinition]=useState<ReportDefinition|undefined>(()=>{const requested=new URLSearchParams(window.location.search).get("report");return catalog.find((item)=>item.key===requested)??catalog[0];});
   const [filters,setFilters]=useState<ReportFilters>(()=>definition?startingFilters(definition,new URLSearchParams(window.location.search)):{page:1,page_size:25});
   const [data,setData]=useState<ReportPayload|null>(null);const [history,setHistory]=useState<ReportPayload|null>(null);
@@ -99,7 +101,7 @@ export function ReportsView(){
   const has=(key:ReportFilterKey)=>definition.filters.includes(key);
   const category=definition.category??"operations";
   // One card per report family (the FMS journey's two modes share a card).
-  const cards=catalog.filter((item,index)=>item.category===category&&(!item.family||catalog.findIndex((other)=>other.family===item.family)===index));
+  const cards=catalog.filter((item,index)=>(only||item.category===category)&&(!item.family||catalog.findIndex((other)=>other.family===item.family)===index));
   const variants=reportVariants(definition).filter((item)=>catalog.includes(item));
   const columns=data?.columns?.length?serverColumns(data.columns):definition.columns;
   const totalPages=Math.max(1,Math.ceil((data?.total??0)/filters.page_size));
@@ -115,28 +117,29 @@ export function ReportsView(){
 
   // A data-first workspace: one compact card to pick the report and its filters,
   // then the report itself across the full width, in the design system's cards.
-  return <PageSurface>
+  const Surface=only?Plain:PageSurface;
+  return <Surface>
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><h1 className="page-title">Reports</h1></div>
+      <div className="min-w-0">{only?<h2 className="text-xl font-extrabold tracking-[-0.02em]">Records</h2>:<PageTitle>Reports</PageTitle>}</div>
       <div className="flex flex-wrap items-center gap-2"><Button className="border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>{setExportsOpen(true);void loadHistory();}} variant="secondary"><History/>Your exports{pendingExports?<span className="rounded-full bg-gold/20 px-1.5 text-xs text-gold-secondary tabular-nums">{pendingExports}</span>:null}</Button>{canExport?<Button disabled={exportDisabled} onClick={()=>void doExport()}><FileSpreadsheet/>{exporting?"Preparing…":"Export CSV"}</Button>:null}</div>
     </header>
 
-    <div data-focus-report-picker="" className="rounded-[1.375rem] border border-task-border bg-task-bg/90 px-4 py-3 shadow-card supports-[backdrop-filter]:backdrop-blur-sm sm:px-5">
+    <div data-focus-report-picker="" className="ds-card px-4 py-3 sm:px-5">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <nav aria-label="Report categories" className="scroll-x no-scrollbar flex gap-1.5">
-      {REPORT_CATEGORIES.filter((item)=>catalog.some((report)=>report.category===item.id)).map((item)=><button aria-pressed={item.id===category} className={cn("min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold",item.id===category?"bg-gold text-on-gold":"bg-task-bg text-task-text hover:bg-gold/10")} key={item.id} onClick={()=>changeReport(catalog.find((report)=>report.category===item.id))} title={item.description} type="button">{item.name}</button>)}
+        {only?null:<><nav aria-label="Report categories" className="scroll-x no-scrollbar flex gap-1.5">
+      {REPORT_CATEGORIES.filter((item)=>catalog.some((report)=>report.category===item.id)).map((item)=><button aria-pressed={item.id===category} className={cn("min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold md:min-h-10",item.id===category?"bg-hero text-hero-text dark:bg-gold dark:text-on-gold":"bg-task-muted text-task-text hover:bg-tint-slate")} key={item.id} onClick={()=>changeReport(catalog.find((report)=>report.category===item.id))} title={item.description} type="button">{item.name}</button>)}
     </nav>
-        <span aria-hidden className="hidden h-6 w-px shrink-0 bg-task-border lg:block"/>
+        <span aria-hidden className="hidden h-6 w-px shrink-0 bg-task-border lg:block"/></>}
         <label className="sm:hidden"><span className="sr-only">Report</span><select aria-label="Report" className={field} onChange={(event)=>changeReport(cards.find((item)=>item.key===event.target.value))} value={cards.find((item)=>item.key===definition.key||(!!item.family&&item.family===definition.family))?.key??definition.key}>{cards.map((item)=><option key={item.key} value={item.key}>{item.name}</option>)}</select></label>
         <nav aria-label="Reports" className="scroll-x no-scrollbar hidden min-w-0 gap-1.5 sm:flex">
-      {cards.map((item)=>{const selected=item.key===definition.key||(!!item.family&&item.family===definition.family);return <button aria-pressed={selected} className={cn("min-h-10 shrink-0 rounded-lg border px-3 text-left text-sm transition-colors",selected?"border-gold bg-gold/10 font-semibold text-task-text":"border-task-border bg-task-bg text-task-text-muted hover:border-gold/50 hover:text-task-text")} title={item.description} key={item.key} onClick={()=>changeReport(item)} type="button">
+      {cards.map((item)=>{const selected=item.key===definition.key||(!!item.family&&item.family===definition.family);return <button aria-pressed={selected} className={cn("min-h-11 shrink-0 rounded-full px-4 text-left text-sm font-semibold md:min-h-10",selected?"bg-tint-gold text-tint-gold-ink":"text-task-text-muted hover:bg-task-muted hover:text-task-text")} title={item.description} key={item.key} onClick={()=>changeReport(item)} type="button">
         <span className="block whitespace-nowrap">{item.name}</span>
       </button>;})}
         </nav>
       </div>
     </div>
 
-    <details data-focus-filter-band="" className="group -mx-4 border-b border-task-border bg-task-bg px-4 sm:-mx-6 sm:px-6" onToggle={(event)=>setFiltersOpen(event.currentTarget.open)} open={filtersOpen}>
+    <details data-focus-filter-band="" className="ds-card group mt-3 px-4 py-1 sm:px-5" onToggle={(event)=>setFiltersOpen(event.currentTarget.open)} open={filtersOpen}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-task-text"><SlidersHorizontal aria-hidden className="size-4 text-task-text-muted"/>Filters{narrowing?<span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs text-gold-secondary">Filtered</span>:null}<span className="ml-auto truncate text-xs font-normal text-task-text-muted">{range}</span><ChevronDown aria-hidden className="size-4 shrink-0 text-task-text-muted transition-transform group-open:rotate-180"/></summary>
       <section aria-label="Report filters" className="pb-3">
       {variants.length>1?<div aria-label="Report view" className="mb-3 inline-flex rounded-full bg-task-muted p-1" role="group">{variants.map((item)=><button aria-pressed={item.key===definition.key} className={cn("min-h-9 rounded-full px-3 text-xs font-semibold",item.key===definition.key?"bg-task-bg shadow-card":"text-task-text-muted")} key={item.key} onClick={()=>changeReport(item)} type="button">{item.variantLabel}</button>)}</div>:null}
@@ -168,15 +171,15 @@ export function ReportsView(){
     </details>
 
     {historyError&&!exportsOpen?<div className="mt-3"><ErrorPanel message={historyError} onRetry={()=>void loadHistory()}/></div>:null}
-    {message?<p aria-live="polite" className="mt-3 rounded-xl border border-success/40 bg-task-bg p-3 text-sm text-success">{message}</p>:null}
+    {message?<p aria-live="polite" className="mt-3 rounded-2xl bg-tint-green p-3.5 text-sm font-medium text-tint-green-ink">{message}</p>:null}
 
-    {loading&&!data?<div className="mt-4"><LoadingPanels count={2}/></div>:error?<div className="mt-4"><ErrorPanel message={error} onRetry={()=>void load()}/></div>:data?<section aria-label={definition.name} className="mt-3">
+    {loading&&!data?<div className="mt-4"><LoadingPanels count={2}/></div>:error?<div className="mt-4"><ErrorPanel message={error} onRetry={()=>void load()}/></div>:data?<section aria-label={definition.name} className="ds-card mt-3 p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-base font-semibold">{definition.variantLabel?`${definition.name} · ${definition.variantLabel}`:definition.name}</h2>
+        <h2 className="text-[1.0625rem] font-extrabold tracking-[-0.02em]">{definition.variantLabel?`${definition.name} · ${definition.variantLabel}`:definition.name}</h2>
         <p className="text-xs text-task-text-muted tabular-nums" aria-live="polite">{data.total.toLocaleString("en-IN")} record{data.total===1?"":"s"} · {range}{loading?" · updating…":""}</p>
         <p className="w-full text-xs text-task-text-muted">{definition.description}</p>
       </div>
-      {summary.length?<dl className="mb-2 flex flex-wrap gap-x-6 gap-y-1 border-b border-task-border pb-2">{summary.map((item)=><div className="flex items-baseline gap-2" key={item.key}><dt className="text-xs text-task-text-muted">{item.label}</dt><dd className="font-display text-lg font-semibold tabular-nums">{(data.summary?.[item.key]??0).toLocaleString("en-IN")}</dd></div>)}</dl>:null}
+      {summary.length?<dl className="mb-3 flex flex-wrap gap-x-7 gap-y-2 rounded-2xl bg-task-muted px-4 py-3">{summary.map((item)=><div className="flex flex-col-reverse" key={item.key}><dt className="text-[13px] text-task-text-muted">{item.label}</dt><dd className="text-xl font-extrabold tracking-[-0.02em] tabular-nums">{(data.summary?.[item.key]??0).toLocaleString("en-IN")}</dd></div>)}</dl>:null}
       {data.rows.length===0?<EmptyMessage>{definition.dateOptional?"No records match these filters.":"No records match these filters. Try a wider date range or clear a filter."}</EmptyMessage>
           :<ReportTable columns={columns} rows={data.rows}/>}
         {data.total>filters.page_size||filters.page>1?<div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -205,5 +208,6 @@ export function ReportsView(){
         </li>;})}</ul>}
         <Button className="mt-3 border-task-border bg-task-bg text-task-text hover:bg-task-muted" onClick={()=>void loadHistory()} variant="secondary"><RefreshCw/>Refresh</Button>
     </Modal>:null}
-  </PageSurface>;
+  </Surface>;
 }
+function Plain({children}:{children:ReactNode}){return <div>{children}</div>;}

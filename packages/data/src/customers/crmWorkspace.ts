@@ -3,6 +3,7 @@
 // audited, permission-checked RPC; nothing here reads a table directly.
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
+import type { CrmStore } from "@jewelos/core";
 import type { CrmServerFilters } from "@jewelos/core/crmAnalytics";
 import { crmRpc, rememberVisitStore, visitRpc } from "./crmStore";
 
@@ -77,8 +78,8 @@ export const CRM_PAGE_SIZE = 50;
 
 export type CrmPage<Row> = Readonly<{ total: number; rows: readonly Row[] }>;
 
-export async function loadCrmDashboard(filters: CrmDashboardFilters): Promise<CrmDashboard> {
-  const { data, error } = await db().rpc(crmRpc("crm_dashboard"), { p_filters: asJson(filters) });
+export async function loadCrmDashboard(filters: CrmDashboardFilters, store?: CrmStore): Promise<CrmDashboard> {
+  const { data, error } = await db().rpc(crmRpc("crm_dashboard", store), { p_filters: asJson(filters) });
   if (error) throw error;
   return data as unknown as CrmDashboard;
 }

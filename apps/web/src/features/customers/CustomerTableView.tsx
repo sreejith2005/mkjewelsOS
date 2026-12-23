@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Columns3, Download, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Download, Plus, Search, SlidersHorizontal, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
@@ -264,7 +264,7 @@ export function ColumnPicker({ fields, columns, onChange, onClose }: {
         <div className="max-h-[60dvh] overflow-y-auto pr-1">
           {cards.map((card) => (
             <fieldset className="mb-2" key={card}>
-              <legend className="text-xs font-semibold uppercase tracking-wide text-task-text-muted">{card}</legend>
+              <legend className="text-xs font-semibold text-task-text-muted">{card}</legend>
               {shown.filter((field) => field.card === card).map((field) => (
                 <label className="flex min-h-9 items-center gap-2 text-sm text-task-text" key={field.key}>
                   <input checked={columns.includes(field.key)} className="h-4 w-4" onChange={() => toggle(field.key)} type="checkbox" />{field.label}

@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { formatDuration, istTime, OUTCOME_LABEL } from "@jewelos/core";
 import { SI_CRM_CLASS_LABEL, SI_DOW_LABEL, SI_TIMEZONE, type SiAnalytics, type SiChange, type SiDefinition, type SiServerFilters, type SiSessionRow } from "@jewelos/core/salesScore/analytics";
 import { fetchSiSessions, type SiCursor } from "@jewelos/data/recordingAnalytics";
@@ -42,7 +42,7 @@ export function Figure({ definition, value, sample, change, disclaimer, drill, e
   const id = useId();
   const request: DrillRequest | null = drill === false ? null
     : resolveDrill({ title: drill?.title ?? definition.label, metric: drill?.metric ?? definition.metric, ...(drill?.filters ? { filters: drill.filters } : {}), ...(drill?.note ? { note: drill.note } : {}) }, api.base);
-  return <div className={cn("min-w-0 rounded-xl border border-task-border bg-task-bg p-3 sm:p-4", emphasis && "border-gold/40")}>
+  return <div className={cn("min-w-0 ds-card p-3 sm:p-4", emphasis && "border-gold/40")}>
     <div className="flex items-start justify-between gap-1">
       <p className="min-w-0 truncate text-xs font-medium text-task-text-muted" id={`${id}-label`}>{definition.label}</p>
       <button aria-controls={`${id}-def`} aria-expanded={open} aria-label={`How ${definition.label} is counted`} className="-m-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
@@ -118,8 +118,8 @@ export function Scatter({ points, caption }: { points: readonly Readonly<{ key: 
     {asTable ? <table className="w-full text-sm"><thead><tr className="text-left text-xs text-task-text-muted"><th className="py-1 font-semibold" scope="col">Person</th><th className="py-1 text-right font-semibold" scope="col">Avg score</th><th className="py-1 text-right font-semibold" scope="col">Confirmed %</th><th className="py-1 text-right font-semibold" scope="col">Sample</th></tr></thead>
       <tbody>{points.map((p) => <tr className="border-t border-task-border" key={p.key}><th className="py-1.5 text-left font-normal" scope="row">{p.label}</th><td className="py-1.5 text-right tabular-nums">{p.x}</td><td className="py-1.5 text-right tabular-nums">{p.y}%</td><td className="py-1.5 text-right text-xs text-task-text-muted">{p.n}</td></tr>)}</tbody></table>
       : <div aria-hidden className="relative ml-8 mr-2 h-48 border-b border-l border-task-border">
-        <span className="absolute -left-8 top-0 text-[11px] text-task-text-muted">100%</span><span className="absolute -left-6 bottom-0 text-[11px] text-task-text-muted">0%</span>
-        <span className="absolute -bottom-5 left-0 text-[11px] text-task-text-muted">Score 0</span><span className="absolute -bottom-5 right-0 text-[11px] text-task-text-muted">100</span>
+        <span className="absolute -left-8 top-0 text-xs text-task-text-muted">100%</span><span className="absolute -left-6 bottom-0 text-xs text-task-text-muted">0%</span>
+        <span className="absolute -bottom-5 left-0 text-xs text-task-text-muted">Score 0</span><span className="absolute -bottom-5 right-0 text-xs text-task-text-muted">100</span>
         {points.map((p) => <span className="absolute size-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-gold ring-2 ring-task-bg" key={p.key} style={{ left: `${p.x}%`, bottom: `${p.y}%` }} title={`${p.label}: score ${p.x}, ${p.y}% confirmed (${p.n})`} />)}
       </div>}
     {!asTable ? <p className="pt-4 text-xs text-task-text-muted">Across: average score. Up: confirmed conversion. Use "Show as table" for names and exact values.</p> : null}

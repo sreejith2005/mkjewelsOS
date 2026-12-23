@@ -1,4 +1,4 @@
-import { ExternalLink, Sparkles } from "lucide-react";
+import { ExternalLink, Sparkles } from "@/components/icons";
 import { crmCustomerPath, daysAgoLabel } from "@jewelos/core";
 import { isCrmV2Merged, loadCrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { titleCase } from "@/lib/format";

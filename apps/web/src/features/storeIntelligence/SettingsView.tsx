@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useState } from "react";
 import { hasPermission, REDACTION_RULES, relativeTime, type IntegrationHealth, type WorkspaceSettings } from "@jewelos/core";
 import { fetchIntegrationHealth, fetchWorkspaceSettings, saveCrmOutcomeSettings, saveRecordingAccess, WorkspaceError } from "@jewelos/data";
@@ -17,7 +18,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
   if (!s) return <SkeletonRows label="Loading settings" rows={4} />;
   const h = s.health;
   return <div className="space-y-5">
-    <header><h1 className="page-title">Settings</h1></header>
+    <header><PageTitle>Settings</PageTitle></header>
     {flash ? <Notice tone="success">{flash}</Notice> : null}
 
     <Panel action={s.can_configure ? <Button onClick={() => setEditing(true)} type="button" variant="secondary">Change</Button> : null}

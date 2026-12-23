@@ -29,7 +29,7 @@ export function DepartmentPicker({ departments, disabled, label = "Departments",
       {departments.length === 0 ? <span className="text-xs text-task-text-muted">No departments are set up yet.</span> : null}
       {shown.map((option) => {
         const on = chosen.has(option.name.toLowerCase());
-        return <label className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm ${on ? "border-task-accent bg-task-accent-soft text-task-text" : "border-task-border text-task-text hover:bg-task-muted"}`} key={option.key}>
+        return <label className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm ${on ? "border-task-accent bg-tint-gold text-task-text" : "border-task-border text-task-text hover:bg-task-muted"}`} key={option.key}>
           <input checked={on} className="size-3.5" onChange={() => toggle(option.name)} type="checkbox" />
           {option.name}
           {option.branches > 1 ? <span className="text-xs text-task-text-muted">· {option.branches} branches</span> : null}

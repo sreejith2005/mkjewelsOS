@@ -1,4 +1,4 @@
-import { Eye, RefreshCw, TriangleAlert } from "lucide-react";
+import { Eye, RefreshCw, TriangleAlert } from "@/components/icons";
 import { COMPANY_INTERFACE_LABELS } from "@jewelos/core";
 import { useInterface } from "@/theme/InterfaceContext";
 
@@ -13,7 +13,7 @@ import { useInterface } from "@/theme/InterfaceContext";
 export function InterfaceNotices({ onOpenSettings }: Readonly<{ onOpenSettings?: (() => void) | undefined }>) {
   const ui = useInterface();
   if (ui.previewing) {
-    return <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-gold/40 bg-task-accent-soft px-4 py-1.5 text-sm text-task-text" role="status">
+    return <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-gold/40 bg-tint-gold px-4 py-1.5 text-sm text-task-text" role="status">
       <span className="inline-flex items-center gap-1.5 font-semibold"><Eye aria-hidden className="size-4" />Preview: {COMPANY_INTERFACE_LABELS[ui.applied]} on this device only</span>
       <button className="min-h-11 rounded-md px-2 font-semibold text-gold-secondary underline underline-offset-2" onClick={ui.exitPreview} type="button">Exit preview</button>
     </div>;

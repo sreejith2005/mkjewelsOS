@@ -3,7 +3,7 @@
 // documents (FormCrmServices); any other saved form uploads them to its own private storage
 // (migration 0399). Only a preview or an unsaved form cannot take uploads.
 import { useRef, useState } from "react";
-import { Camera, Paperclip, X } from "lucide-react";
+import { Camera, Paperclip, X } from "@/components/icons";
 import { formRepeatRowCount, isFormCrmFilesAnswer, isFormRepeatAnswer, type FormAnswer, type FormCrmFile, type FormCrmServices, type FormFieldDefinition, type FormRepeatAnswer, type FormRepeatRow } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 
@@ -34,7 +34,7 @@ export function RepeatField({ field, value, disabled, onChange, registerRef }: {
       </select>
     </label>
     {size > 0 ? <ol className="space-y-2">{Array.from({ length: size }, (_, rowIndex) => <li className="rounded-xl border border-task-border bg-task-muted/40 p-3" key={rowIndex}>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{field.label} {rowIndex + 1}</p>
+      <p className="mb-2 text-xs font-semibold text-task-text-muted">{field.label} {rowIndex + 1}</p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{config.fields.map((sub) => {
         const cell = answer.rows[rowIndex]?.[sub.key] ?? "";
         const label = `${sub.label} ${rowIndex + 1}`;

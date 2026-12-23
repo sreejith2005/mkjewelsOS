@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, History, Workflow } from "lucide-react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, History, Workflow } from "@/components/icons";
 import type { FmsWorkflowFormGroup, FmsWorkflowStatus } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -9,8 +9,8 @@ export type FmsFormPlace = { workflow: string; step?: string; sharedWith: readon
 type Family = { family_id: string };
 
 const STATUS: Readonly<Record<FmsWorkflowStatus, { label: string; tone: string }>> = {
-  published: { label: "Live", tone: "bg-success/15 text-success" },
-  draft: { label: "Draft", tone: "bg-gold/15 text-gold-secondary" },
+  published: { label: "Live", tone: "bg-tint-green text-tint-green-ink" },
+  draft: { label: "Draft", tone: "bg-tint-gold text-tint-gold-ink" },
   archived: { label: "Turned off", tone: "bg-task-muted text-task-text-muted" },
 };
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -64,7 +64,7 @@ export function FmsWorkflowFormList<T extends Family>({ groups, searching, empty
       return <section className={cn("min-w-0 overflow-hidden rounded-2xl border bg-task-bg shadow-sm transition", expanded ? "border-gold/50" : "border-task-border")} key={group.id}>
         <h2>
           <button aria-controls={domId(group.id)} aria-expanded={expanded} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-gold/5" onClick={() => toggle(group.id)} type="button">
-            <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl", expanded ? "bg-gold/20 text-gold-secondary" : "bg-gold/10 text-gold-secondary")}><Workflow className="size-5" /></span>
+            <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl", expanded ? "bg-gold/20 text-gold-secondary" : "bg-tint-gold text-tint-gold-ink")}><Workflow className="size-5" /></span>
             <span className="min-w-0 flex-1">
               <span className="block break-words text-base font-semibold leading-snug text-task-text sm:text-lg">{group.name}</span>
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-task-text-muted">
@@ -79,7 +79,7 @@ export function FmsWorkflowFormList<T extends Family>({ groups, searching, empty
           {group.stages.length ? <ol className="space-y-5">{group.stages.map((stage, index) => <li className="min-w-0" key={stage.id}>
             <div className="mb-2 flex items-center gap-2 px-1">
               <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-gold/20 text-xs font-bold text-gold-secondary">{index + 1}</span>
-              <h3 className="min-w-0 break-words font-semibold text-task-text"><span className="sr-only">Step {index + 1}: </span>{stage.name}</h3>
+              <h3 className="min-w-0 break-words font-extrabold tracking-[-0.02em] text-task-text"><span className="sr-only">Step {index + 1}: </span>{stage.name}</h3>
               <span className="ml-auto shrink-0 text-xs text-task-text-muted">{plural(stage.families.length, "form")}</span>
             </div>
             {renderForms(stage.families, familyId => ({ workflow: group.name, step: `Step ${index + 1} · ${stage.name}`, sharedWith: others(familyId) }))}
@@ -88,8 +88,8 @@ export function FmsWorkflowFormList<T extends Family>({ groups, searching, empty
             <div className="mb-2 flex items-start gap-2 px-1">
               <History aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-task-text-muted" />
               {group.id === "unlinked"
-                ? <div className="min-w-0"><h3 className="font-semibold text-task-text">Not linked to a step</h3><p className="text-xs text-task-text-muted">Made in FMS or moved here. Link one in an FMS step, or use Versions &amp; actions → Move to Forms Library.</p></div>
-                : <div className="min-w-0"><h3 className="font-semibold text-task-text">Not in the live version</h3><p className="text-xs text-task-text-muted">Used only by a draft or an older version of this workflow.</p></div>}
+                ? <div className="min-w-0"><h3 className="font-extrabold tracking-[-0.02em] text-task-text">Not linked to a step</h3><p className="text-xs text-task-text-muted">Made in FMS or moved here. Link one in an FMS step, or use Versions &amp; actions → Move to Forms Library.</p></div>
+                : <div className="min-w-0"><h3 className="font-extrabold tracking-[-0.02em] text-task-text">Not in the live version</h3><p className="text-xs text-task-text-muted">Used only by a draft or an older version of this workflow.</p></div>}
             </div>
             {renderForms(group.elsewhere, familyId => ({ workflow: group.name, sharedWith: others(familyId) }))}
           </div> : null}

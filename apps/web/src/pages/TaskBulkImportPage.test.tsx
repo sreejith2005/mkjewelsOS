@@ -98,7 +98,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 describe("TaskBulkImportPage", () => {
   it("uses store-hour defaults on first parse and preserves other families when one is edited", async () => {
     render(<TaskBulkImportPage onBack={vi.fn()} />);
-    expect(screen.getByText(/one-sheet 20-column/i)).toBeTruthy();
+    expect(screen.getByText(/one sheet with 20 columns/i)).toBeTruthy();
     const file = await uploadSheet();
 
     await waitFor(() => expect(mocks.parseTaskImportFile).toHaveBeenCalledWith(file, expect.objectContaining({

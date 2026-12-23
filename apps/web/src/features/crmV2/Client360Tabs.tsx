@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarPlus, Check, X } from "lucide-react";
+import { CalendarPlus, Check, X } from "@/components/icons";
 import { crmCustomerPath } from "@jewelos/core";
 import {
   CRM_V2_TAB_PAGE_SIZE, closeCrmV2FollowUp, loadCrmV2Family, loadCrmV2Tab,

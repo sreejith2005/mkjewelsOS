@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "@/components/icons";
 import { CAMPAIGN_STATE, marketingCampaignPath, type Campaign, type CampaignRow, type Kind, type Side } from "@jewelos/core/marketing";
 import { readCampaigns, saveMarketing } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";
@@ -14,8 +14,8 @@ export function CampaignCard({ campaign }: { campaign: CampaignRow }) {
   const href = marketingCampaignPath(campaign.id);
   const notes = [campaign.late ? `${campaign.late} late` : "", campaign.problems ? `${campaign.problems} with a problem` : "", campaign.waiting ? `${campaign.waiting} waiting for a plan` : ""].filter(Boolean);
   return (
-    <a className="flex min-w-0 flex-col gap-3 rounded-xl border border-task-border bg-task-bg p-4 hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" href={href} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); go(href); }}>
-      <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words text-base font-semibold">{campaign.name}</h3><p className="text-[13px] text-task-text-muted">{day(campaign.start)} to {longDay(campaign.end)}</p></div><StatePill state={CAMPAIGN_STATE[campaign.state]} /></div>
+    <a className="flex min-w-0 flex-col gap-3 ds-card p-4 hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" href={href} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); go(href); }}>
+      <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words text-base font-extrabold tracking-[-0.02em]">{campaign.name}</h3><p className="text-[13px] text-task-text-muted">{day(campaign.start)} to {longDay(campaign.end)}</p></div><StatePill state={CAMPAIGN_STATE[campaign.state]} /></div>
       <Progress done={campaign.done} total={campaign.items} />
       <dl className="grid grid-cols-2 gap-2 text-sm"><div><dt className="text-[13px] text-task-text-muted">Online</dt><dd className="font-semibold">{campaign.online ? `${campaign.online_done} of ${campaign.online}` : "—"}</dd></div><div><dt className="text-[13px] text-task-text-muted">Offline</dt><dd className="font-semibold">{campaign.offline ? `${campaign.offline_done} of ${campaign.offline}` : "—"}</dd></div>
         {campaign.visitors || campaign.customers ? <><div><dt className="text-[13px] text-task-text-muted">Store visitors</dt><dd className="font-semibold">{num(campaign.visitors)}</dd></div><div><dt className="text-[13px] text-task-text-muted">Bought</dt><dd className="font-semibold">{num(campaign.customers)}{campaign.sales ? ` · ${rupees(campaign.sales)}` : ""}</dd></div></> : null}</dl>
@@ -83,7 +83,7 @@ function NewCampaign({ campaigns, onClose }: { campaigns: readonly CampaignRow[]
           {campaigns.length ? <Pick empty="No, start fresh" label="Copy the plan of a past campaign?" onChange={setCopy} options={campaigns.map((row) => ({ id: row.id, name: `${row.name} (${longDay(row.start)})`, active: true }))} value={copy} /> : null}
         </> : SIDES.map(([side, title]) => (
           <section key={side}>
-            <h3 className="mb-2 text-base font-semibold">{title}</h3>
+            <h3 className="mb-2 text-base font-extrabold tracking-[-0.02em]">{title}</h3>
             <div className="space-y-2">{start.kinds.filter((kind) => kind.side === side && kind.is_active).map((kind) => { const on = chosen[kind.id]; const set = (next: Partial<NonNullable<typeof on>>) => setChosen((old) => ({ ...old, [kind.id]: { agency_id: null, owner_id: null, ...old[kind.id], ...next } })); return (
               <div className={cn("rounded-xl border bg-task-bg", on ? "border-gold" : "border-task-border")} key={kind.id}>
                 <button aria-pressed={!!on} className="flex min-h-12 w-full items-center gap-3 px-3.5 text-left font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => toggle(kind)} type="button"><span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md border", on ? "border-gold bg-gold text-on-gold" : "border-task-border")}>{on ? <Check className="size-4" /> : null}</span>{kind.name}</button>

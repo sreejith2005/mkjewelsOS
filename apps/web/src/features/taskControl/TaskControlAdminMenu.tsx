@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "@/components/icons";
 
 /**
  * Rarely used, irreversible admin actions, kept behind one "Admin actions" menu

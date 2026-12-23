@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, MessageCircle, MessageSquareText, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Play, Plus, UserPlus } from "lucide-react";
+import { ChevronDown, Fire, MessageCircle, MessageSquareText, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Play, Plus, SkipForward, Store, UserPlus, WhatsApp } from "@/components/icons";
 import {
   callDurationLabel, callPartyName, crmCustomerPath, crmStoreOfClient, dialableNumber,
   type CallAllocation, type CallAllocations, type CallFilters, type CallFollowUps, type CallFollowUpWhen, type CallListItem, type CallOptions, type CallRecord,
@@ -8,12 +8,17 @@ import {
   callRecordingPlayUrl, deleteCalls, dialNumber, loadCallAllocations, loadCallFollowUps, loadCallLog, makeCallClient, skipCallListItem,
 } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";
+import { Avatar, Card, Chip, TONE, type Tone } from "@/components/kit";
+import { useClassicFrame } from "@/components/shell/sectionChrome";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { indiaDaysAgo, indiaToday, useDebounced, useServerRead } from "@/features/crm/CrmShared";
-import { openCallSheet, placeCall, useCallSession } from "./callSession";
+import { AfterCallSheet } from "./AfterCallSheet";
+import { CalledToday, CallsByHour, MyDay, dueShort } from "./CallDay";
+import { openCallSheet, placeCall, showSheetInline, useCallSession } from "./callSession";
 import { WhatsAppMessage } from "./WhatsAppButtons";
 
 /*
@@ -38,7 +43,7 @@ export function Filter<T extends string>({ label, value, onChange, options, clas
   label: string; value: T; onChange: (value: T) => void; options: readonly Readonly<{ value: T; label: string }>[]; className?: string;
 }) {
   return (
-    <select aria-label={label} className={cn("field h-10 min-w-[6.5rem] flex-1 py-0 text-sm sm:h-9 sm:w-auto sm:flex-none", className)} onChange={(event) => onChange(event.target.value as T)} value={value}>
+    <select aria-label={label} className={cn("field h-11 min-w-[6.5rem] flex-1 rounded-full py-0 text-sm font-semibold sm:h-10 sm:w-auto sm:flex-none", className)} onChange={(event) => onChange(event.target.value as T)} value={value}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   );
@@ -47,35 +52,83 @@ export function Filter<T extends string>({ label, value, onChange, options, clas
 /** A small heading over a list, with how many. */
 export function ListHeading({ children, count, action }: { children: ReactNode; count?: number; action?: ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-2 pb-1.5 pt-4">
-      <h2 className="text-sm font-semibold text-task-text">{children}{count !== undefined ? <span className="ml-1.5 font-normal tabular-nums text-task-text-muted">{count}</span> : null}</h2>
+    <div className="flex items-end justify-between gap-2 px-1 pb-2 pt-5">
+      <h2 className="text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text">{children}{count !== undefined ? <span className="ml-2 text-sm font-semibold tabular-nums tracking-normal text-task-text-muted">{count}</span> : null}</h2>
       {action}
     </div>
   );
 }
 
-/** Rows separated by hairlines, edge to edge. */
+/** Rows in a white card, separated by hairlines. */
 function Rows({ children, label }: { children: ReactNode; label: string }) {
-  return <ul aria-label={label} className="divide-y divide-task-border border-y border-task-border">{children}</ul>;
+  return <ul aria-label={label} className="ds-card divide-y divide-task-border/70 px-3 py-1 sm:px-4">{children}</ul>;
 }
 
-function Avatar({ name, code }: { name: string | null; code: string }) {
+const KIND_TONE: Readonly<Record<string, Tone>> = { hot: "rose", call_later: "amber", retry: "amber", not_bought: "gold" };
+/** What is promised to the client next, as a small chip: Hot, Call later, Retry. */
+export function NextChip({ item }: { item: CallListItem }) {
+  if (!item.open_follow_up) return null;
+  const kind = item.open_follow_up.kind;
+  return <Chip tone={KIND_TONE[kind] ?? "slate"} {...(kind === "hot" ? { icon: Fire } : {})}>{followUpLabel(kind)}</Chip>;
+}
+
+/** The client to call next, large and dark, with the call buttons. */
+export function NextCall({ item, position, busy, onCall, onSkip, onOpen }: {
+  item: CallAllocation; position: string; busy: boolean; onCall: (channel: "phone" | "whatsapp") => void; onSkip?: (() => void) | undefined; onOpen?: (() => void) | undefined;
+}) {
+  const name = item.client.name ?? item.client.code;
+  const last = item.recent?.[0];
+  const note = item.open_follow_up?.reason ?? (last ? [last.outcome, last.notes].filter(Boolean).join(": ") : "");
+  const side = "flex min-h-[3.75rem] items-center justify-center gap-2 rounded-2xl bg-hero-text/15 px-4 text-[15px] font-bold text-hero-text hover:bg-hero-text/25 disabled:opacity-50 max-sm:w-[3.75rem] max-sm:px-0";
   return (
-    <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-task-muted text-sm font-semibold text-task-text">
-      {(name?.trim()[0] ?? code[0] ?? "?").toUpperCase()}
-    </span>
+    <section className="hero-card-green rounded-[26px] p-5 sm:p-6" data-testid="next-call">
+      <div className="flex min-h-6 items-center justify-between gap-2"><p className="text-sm text-hero-muted">{position}</p><NextChip item={item} /></div>
+      <div className="mt-2.5 flex items-center gap-4">
+        <Avatar className="max-sm:!size-16" name={name} size={84} />
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em] sm:text-[1.75rem] sm:leading-9">{onOpen ? <button className="text-left hover:underline" onClick={onOpen} type="button">{name}</button> : name}</p>
+          <p className="break-words text-sm text-hero-muted sm:text-base">{[item.client.phone, item.client.code, item.client.city].filter(Boolean).join(", ")}</p>
+        </div>
+      </div>
+      <p className="mt-3 line-clamp-3 break-words text-[15px] leading-[1.375rem]">{[item.offer?.name, note || (item.attempts ? item.last_outcome_label ?? "Tried" : "Not called yet")].filter(Boolean).join(". ")}</p>
+      <div className="mt-4 flex gap-2.5">
+        <button aria-label={`Call ${name}`} className="flex min-h-[3.75rem] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-hero-green px-4 text-lg font-extrabold text-hero-on-green hover:brightness-105 disabled:opacity-50" disabled={busy} onClick={() => onCall("phone")} type="button"><PhoneCall aria-hidden size={24} weight="fill" />{busy ? "Calling…" : "Call"}</button>
+        <button aria-label={`WhatsApp call ${name}`} className={side} disabled={busy} onClick={() => onCall("whatsapp")} type="button"><WhatsApp aria-hidden size={24} weight="fill" /><span className="max-sm:sr-only">WhatsApp</span></button>
+        {onSkip ? <button aria-label={`Skip ${name}`} className={side} disabled={busy} onClick={onSkip} type="button"><SkipForward aria-hidden size={22} weight="fill" /><span className="max-sm:sr-only">Skip</span></button> : null}
+      </div>
+    </section>
+  );
+}
+
+/** What was said before, newest first. */
+function Earlier({ item }: { item: CallAllocation }) {
+  const recent = item.recent ?? [];
+  if (!recent.length) return null;
+  return (
+    <Card title={`Earlier with ${(item.client.name ?? item.client.code).split(" ")[0]}`}>
+      <ul className="space-y-3">{recent.map((contact, index) => {
+        const channel = contact.channel;
+        const Icon = channel.includes("whatsapp") ? WhatsApp : /call|phone/.test(channel) ? PhoneCall : /store|walk|visit/.test(channel) ? Store : MessageSquareText;
+        return <li className="flex gap-3" key={`${contact.occurred_at}-${index}`}>
+          <span aria-hidden className={cn("grid size-10 shrink-0 place-items-center rounded-xl", TONE[Icon === Store ? "gold" : Icon === MessageSquareText ? "slate" : "green"])}><Icon size={21} weight="duotone" /></span>
+          <span className="min-w-0"><span className="block break-words text-[15px] font-bold leading-5 text-task-text">{contact.outcome ?? channelLabel(channel)}</span>
+            <span className="block break-words text-[13px] text-task-text-muted">{[formatDate(contact.occurred_at), contact.staff ? `with ${contact.staff}` : null].filter(Boolean).join(", ")}</span>
+            {contact.notes ? <span className="mt-0.5 block line-clamp-2 break-words text-[13px] text-task-text">{contact.notes}</span> : null}</span>
+        </li>;
+      })}</ul>
+    </Card>
   );
 }
 
 /** Call (the phone's own dialler), WhatsApp call and WhatsApp message: three choices, side by side. */
 function ContactActions({ name, busy, onCall, onWhatsApp, onMessage }: { name: string; busy: boolean; onCall: () => void; onWhatsApp: () => void; onMessage: () => void }) {
-  const ghost = "flex size-10 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-50";
+  const ghost = "grid size-11 place-items-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-50";
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <button aria-label={`WhatsApp message ${name}`} className={ghost} disabled={busy} onClick={onMessage} title="WhatsApp message" type="button"><MessageSquareText aria-hidden className="size-[18px]" /></button>
-      <button aria-label={`WhatsApp call ${name}`} className={ghost} disabled={busy} onClick={onWhatsApp} title="WhatsApp call" type="button"><MessageCircle aria-hidden className="size-[18px]" /></button>
-      <button aria-label={`Call ${name}`} className="ml-1 flex size-10 items-center justify-center rounded-full bg-gold text-on-gold hover:brightness-105 disabled:opacity-50" disabled={busy} onClick={onCall} title="Call" type="button">
-        <Phone aria-hidden className="size-[18px]" />
+      <button aria-label={`WhatsApp message ${name}`} className={cn(ghost, "max-sm:hidden")} disabled={busy} onClick={onMessage} title="WhatsApp message" type="button"><MessageSquareText aria-hidden size={21} /></button>
+      <button aria-label={`WhatsApp call ${name}`} className={ghost} disabled={busy} onClick={onWhatsApp} title="WhatsApp call" type="button"><MessageCircle aria-hidden size={21} /></button>
+      <button aria-label={`Call ${name}`} className="ml-0.5 grid size-11 place-items-center rounded-full bg-tint-green text-tint-green-ink hover:brightness-95 disabled:opacity-50" disabled={busy} onClick={onCall} title="Call" type="button">
+        <Phone aria-hidden size={21} weight="fill" />
       </button>
     </div>
   );
@@ -111,10 +164,16 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
   const read = useServerRead(() => loadCallAllocations({ q: q || undefined, list: list || undefined, offer: offer || undefined }, page * PAGE, PAGE),
     [q, list, offer, page, session.round, session.sheet?.callId ?? null]);
   const data = read.data as CallAllocations | null;
+  // On a wide screen the page works like a calling desk: the list, the client chosen, and the sheet of the call just made.
+  const wide = useMediaQuery("(min-width: 1180px)") && useClassicFrame();
+  useEffect(() => { showSheetInline(wide); return () => showSheetInline(false); }, [wide]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [calledItem, setCalledItem] = useState<CallAllocation | null>(null);
+  const current = (session.sheet && calledItem?.client.code === session.sheet.clientCode ? calledItem : null) ?? data?.rows.find((item) => item.id === chosen) ?? data?.rows[0] ?? null;
   const unsaved = (data?.unsaved ?? []).flatMap((item) => item.client ? [{ item, client: item.client }] : []);
 
-  const call = async (item: CallListItem, channel: "phone" | "whatsapp") => {
-    setBusy(item.id); setError(null);
+  const call = async (item: CallAllocation, channel: "phone" | "whatsapp") => {
+    setBusy(item.id); setError(null); setCalledItem(item);
     try { await placeCall({ clientCode: item.client.code, clientName: item.client.name, listItemId: item.id, fromQueue: true, channel }); }
     catch (caught) { setError(errorMessage(caught)); }
     finally { setBusy(null); read.reload(); }
@@ -129,7 +188,7 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
   return (
     <div data-testid="calls-allocations">
       <Toolbar>
-        <input aria-label="Search" className="field h-10 w-full py-0 text-sm sm:h-9 sm:w-72" onChange={(event) => setText(event.target.value)} placeholder="Search name, Client ID or number" type="search" value={text} />
+        <input aria-label="Search" className="field h-11 w-full rounded-full py-0 text-sm sm:h-10 sm:w-72" onChange={(event) => setText(event.target.value)} placeholder="Search name, Client ID or number" type="search" value={text} />
         {data && data.lists.length > 1 ? (
           <Filter label="List" onChange={setList} options={[{ value: "", label: "All lists" }, ...data.lists.map((item) => ({ value: item.id, label: `${item.name} (${item.pending})` }))]} value={list} />
         ) : null}
@@ -139,30 +198,58 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
       {read.error && !data ? <div className="mt-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div>
         : !data ? <div className="mt-3"><SkeletonRows label="Loading your clients" rows={6} /></div> : (
         <>
-          {unsaved.length ? (
-            <>
-              <ListHeading count={unsaved.length}>To fill in</ListHeading>
-              <Rows label="Calls to fill in">
-                {unsaved.map(({ item, client }) => (
-                  <li className="flex items-center gap-3 py-2.5" key={item.id}>
-                    <CallIcon call={item} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-task-text">{client.name ?? client.code}</span>
-                      <span className="block truncate text-xs text-task-text-muted">{meta(formatDateTime(item.started_at ?? item.dialed_at), item.device_outcome, item.offer?.name)}</span>
-                    </span>
-                    <Button className="h-9 px-3 text-xs" onClick={() => openCallSheet({ callId: item.id, store: crmStoreOfClient(client.code), clientCode: client.code, clientName: client.name, fromQueue: false })} type="button" variant="secondary">Fill in</Button>
-                  </li>
-                ))}
-              </Rows>
-            </>
-          ) : null}
-          <ListHeading count={data.total}>To call</ListHeading>
-          {!data.rows.length ? <EmptyState title={q || list || offer ? "No clients match" : "No clients to call"} /> : (
-            <Rows label="Clients to call">
-              {data.rows.map((item) => <AllocationRow busy={busy === item.id} canOpen={!!options.can_open_clients} item={item} key={item.id} navigate={navigate}
-                onCall={(channel) => void call(item, channel)} onMessage={() => setMessage({ code: item.client.code, name: item.client.name, offer: item.offer?.name ?? null })} onSkip={() => void skip(item)} />)}
-            </Rows>
-          )}
+          <div className={cn(wide && "mt-4 grid grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)_minmax(15rem,18rem)] items-start gap-4")}>
+            <div className="min-w-0">
+              {unsaved.length ? (
+                <div className={cn(wide && "mb-4 [&>div]:pt-0")}>
+                  <ListHeading count={unsaved.length}>To fill in</ListHeading>
+                  <Rows label="Calls to fill in">
+                    {unsaved.map(({ item, client }) => (
+                      <li className="flex items-center gap-3 py-2.5" key={item.id}>
+                        <CallIcon call={item} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-bold text-task-text">{client.name ?? client.code}</span>
+                          <span className="block truncate text-[13px] text-task-text-muted">{meta(formatDateTime(item.started_at ?? item.dialed_at), item.device_outcome, item.offer?.name)}</span>
+                        </span>
+                        <Button className="min-h-11 rounded-full bg-tint-gold px-3.5 text-tint-gold-ink" onClick={() => openCallSheet({ callId: item.id, store: crmStoreOfClient(client.code), clientCode: client.code, clientName: client.name, fromQueue: false })} type="button" variant="ghost">Fill in</Button>
+                      </li>
+                    ))}
+                  </Rows>
+                </div>
+              ) : null}
+              {wide ? (
+                <Card action={<Chip tone="green">{data.total} left</Chip>} title="To call">
+                  <CalledToday left={data.total} round={session.round + (session.sheet ? 1 : 0)} />
+                  {!data.rows.length ? <EmptyState title={q || list || offer ? "No clients match" : "No clients to call"} /> : <ul aria-label="Clients to call" className="-mx-2 mt-2">{data.rows.map((item) => {
+                    const selected = item.id === current?.id;
+                    return <li key={item.id}><button aria-pressed={selected} className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left", selected ? "bg-tint-gold" : "hover:bg-task-muted")} onClick={() => setChosen(item.id)} type="button">
+                      <Avatar name={item.client.name ?? item.client.code} size={42} />
+                      <span className="min-w-0 flex-1"><span className={cn("block truncate text-[15px] font-bold", selected ? "text-tint-gold-ink" : "text-task-text")}>{item.client.name ?? item.client.code}</span><span className={cn("block truncate text-[13px]", selected ? "text-tint-gold-ink" : item.open_follow_up && Date.parse(item.open_follow_up.due_at) < Date.now() ? "text-danger" : "text-task-text-muted")}>{item.open_follow_up ? dueShort(item.open_follow_up.due_at) : item.attempts ? `Tried ${item.attempts === 1 ? "once" : `${item.attempts} times`}` : "Not called yet"}</span></span>
+                      <NextChip item={item} />
+                    </button></li>;
+                  })}</ul>}
+                </Card>
+              ) : (
+                <>
+                  <ListHeading count={data.total}>To call</ListHeading>
+                  {!data.rows.length ? <EmptyState title={q || list || offer ? "No clients match" : "No clients to call"} /> : (
+                    <Rows label="Clients to call">
+                      {data.rows.map((item) => <AllocationRow busy={busy === item.id} canOpen={!!options.can_open_clients} item={item} key={item.id} navigate={navigate}
+                        onCall={(channel) => void call(item, channel)} onMessage={() => setMessage({ code: item.client.code, name: item.client.name, offer: item.offer?.name ?? null })} onSkip={() => void skip(item)} />)}
+                    </Rows>
+                  )}
+                </>
+              )}
+            </div>
+            {wide ? (
+              <div className="min-w-0 space-y-4">
+                {current ? <NextCall busy={busy === current.id} item={current} onCall={(channel) => void call(current, channel)} onOpen={options.can_open_clients ? () => navigate(crmCustomerPath(current.client.code)) : undefined} onSkip={() => void skip(current)} position={[current.list_name, current.added_by_name ? `given by ${current.added_by_name}` : null].filter(Boolean).join(", ")} /> : null}
+                {session.sheet ? <AfterCallSheet inline key={session.sheet.callId} target={session.sheet} /> : null}
+                {current ? <Card action={<Button className="rounded-full" onClick={() => setMessage({ code: current.client.code, name: current.client.name, offer: current.offer?.name ?? null })} type="button" variant="ghost"><MessageSquareText aria-hidden size={18} />WhatsApp message</Button>} title="About the client"><ClientBrief item={current} withRecent={false} /></Card> : null}
+              </div>
+            ) : null}
+            {wide ? <aside className="min-w-0 space-y-4"><MyDay round={session.round + (session.sheet ? 1 : 0)} /><CallsByHour me={options.me} round={session.round + (session.sheet ? 1 : 0)} />{current ? <Earlier item={current} /> : null}</aside> : null}
+          </div>
           <Pager label="Allocation pages" loading={read.loading} onPage={setPage} page={page} size={PAGE} total={data.total} />
         </>
       )}
@@ -179,25 +266,27 @@ function AllocationRow({ item, busy, canOpen, navigate, onCall, onMessage, onSki
   return (
     <li className="py-2.5" data-testid="allocation">
       <div className="flex items-center gap-3">
-        <Avatar code={item.client.code} name={item.client.name} />
+        <Avatar name={item.client.name ?? item.client.code} size={44} />
         <button aria-expanded={open} className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} type="button">
           <span className="flex items-center gap-1">
-            <span className="truncate text-sm font-semibold text-task-text">{name}</span>
+            <span className="truncate text-[15px] font-bold text-task-text">{name}</span>
             <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </span>
-          <span className="block truncate text-xs text-task-text-muted">
+          <span className="block truncate text-[13px] text-task-text-muted">
             {item.offer ? <span className="font-semibold text-gold-secondary">{item.offer.name} · </span> : null}
             {meta(item.attempts ? item.last_outcome_label ?? "Tried" : "Not called yet", item.list_name, formatDate(item.added_at))}
           </span>
         </button>
+        <span className="max-sm:hidden"><NextChip item={item} /></span>
         <ContactActions busy={busy} name={name} onCall={() => onCall("phone")} onMessage={onMessage} onWhatsApp={() => onCall("whatsapp")} />
       </div>
       {open ? (
-        <div className="ml-12 mt-2 space-y-2">
+        <div className="ml-14 mt-2 space-y-2">
           {item.open_follow_up ? <p className="text-sm text-task-text">{followUpLabel(item.open_follow_up.kind)} due {formatDate(item.open_follow_up.due_at)}{item.open_follow_up.reason ? `: ${item.open_follow_up.reason}` : ""}</p> : null}
           <ClientBrief item={item} />
-          <div className="flex flex-wrap gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
             {canOpen ? <button className="font-semibold text-gold-secondary hover:underline" onClick={() => navigate(crmCustomerPath(item.client.code))} type="button">Open client</button> : null}
+            <button className="min-h-11 font-semibold text-task-text sm:hidden" disabled={busy} onClick={onMessage} type="button">WhatsApp message</button>
             <button className="text-task-text-muted hover:text-task-text disabled:opacity-50" disabled={busy} onClick={onSkip} type="button">Skip</button>
           </div>
         </div>
@@ -207,7 +296,7 @@ function AllocationRow({ item, busy, canOpen, navigate, onCall, onMessage, onSki
 }
 
 /** What the client database knows, so the caller knows who they are calling. */
-function ClientBrief({ item }: { item: CallAllocation }) {
+function ClientBrief({ item, withRecent = true }: { item: CallAllocation; withRecent?: boolean }) {
   const client = item.client;
   const facts: [string, string][] = [];
   facts.push(["Client ID", client.code + (client.city ? `, ${client.city}` : "")]);
@@ -224,7 +313,7 @@ function ClientBrief({ item }: { item: CallAllocation }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
         {facts.map(([label, value]) => <div className="min-w-0" key={label}><dt className="text-xs text-task-text-muted">{label}</dt><dd className="truncate text-task-text">{value}</dd></div>)}
       </dl>
-      {item.recent?.length ? (
+      {withRecent && item.recent?.length ? (
         <ul className="space-y-1 text-sm">
           {item.recent.map((contact, index) => (
             <li className="text-task-text" key={`${contact.occurred_at}-${index}`}>
@@ -253,8 +342,8 @@ export function CallIcon({ call }: { call: CallRecord }) {
   const Icon = call.rejected ? PhoneOff : missed ? PhoneMissed : call.direction === "inbound" ? PhoneIncoming : PhoneOutgoing;
   const label = call.rejected ? "Rejected" : missed ? "Missed" : call.direction === "inbound" ? "Incoming" : "Outgoing";
   return (
-    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", missed ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text-muted")}>
-      <Icon aria-label={label} className="size-4" />
+    <span className={cn("grid size-11 shrink-0 place-items-center rounded-full", missed ? "bg-tint-rose text-tint-rose-ink" : call.direction === "inbound" ? "bg-tint-green text-tint-green-ink" : "bg-tint-slate text-tint-slate-ink")}>
+      <Icon aria-label={label} size={20} weight="fill" />
     </span>
   );
 }
@@ -301,7 +390,7 @@ export function CallLogView({ navigate, options, search }: { navigate: (to: stri
   return (
     <div data-testid="calls-log">
       <Toolbar>
-        <input aria-label="Search calls" className="field h-10 w-full py-0 text-sm sm:h-9 sm:w-60" onChange={(event) => setText(event.target.value)} placeholder="Search name or number" type="search" value={text} />
+        <input aria-label="Search calls" className="field h-11 w-full rounded-full py-0 text-sm sm:h-10 sm:w-60" onChange={(event) => setText(event.target.value)} placeholder="Search name or number" type="search" value={text} />
         <Filter label="Calls shown" onChange={setKind} options={LOG_KINDS} value={kind} />
         <Filter label="Period" onChange={setDays} options={LOG_DAYS} value={days} />
         {options.can_review ? <Filter label="Person" onChange={setPerson} options={[{ value: "", label: "Everyone" }, ...options.staff.map((member) => ({ value: member.id, label: member.name }))]} value={person} /> : null}
@@ -346,7 +435,7 @@ function DeleteBar({ ids, onAll, onDone }: { ids: ReadonlySet<string>; onAll: ()
     catch (caught) { setError(errorMessage(caught)); setBusy(false); }
   };
   return (
-    <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-task-border bg-task-bg p-2 shadow-lg lg:bottom-4" data-testid="calls-delete-bar" role="region" aria-label="Delete calls">
+    <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-task-bg p-2.5 shadow-lift ring-1 ring-task-border lg:bottom-4" data-testid="calls-delete-bar" role="region" aria-label="Delete calls">
       <span className="flex-1 px-1 text-sm text-task-text">{confirming ? `Delete ${ids.size} ${ids.size === 1 ? "call" : "calls"} and their Timeline entries? This cannot be undone.` : `${ids.size} selected`}</span>
       {error ? <span className="w-full px-1 text-xs text-danger" role="alert">{error}</span> : null}
       {confirming ? (
@@ -388,25 +477,25 @@ function CallRow({ call, me, canOpen, navigate, onChanged, onPick, picked }: {
         <CallIcon call={call} />
         <button className="min-w-0 flex-1 text-left disabled:cursor-default" disabled={!onPick && (!client || (!mine && !canOpen))} onClick={open} type="button">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-task-text">{callPartyName(call)}</span>
-            {call.channel === "whatsapp" ? <span className="shrink-0 text-[11px] font-semibold text-success">WhatsApp</span> : null}
+            <span className="truncate text-[15px] font-bold text-task-text">{callPartyName(call)}</span>
+            {call.channel === "whatsapp" ? <span className="shrink-0 text-xs font-semibold text-success">WhatsApp</span> : null}
           </span>
-          <span className="block truncate text-xs text-task-text-muted">
+          <span className="block truncate text-[13px] text-task-text-muted">
             {meta(timeOf(call), call.duration_seconds ? callDurationLabel(call.duration_seconds) : null, call.outcome_label ?? call.device_outcome, call.offer?.name, mine ? null : call.staff)}
           </span>
           {call.notes ? <span className="mt-0.5 block line-clamp-1 text-xs text-task-text">{call.notes}</span> : null}
         </button>
-        {status ? <span className={cn("shrink-0 rounded px-1.5 text-[11px] font-semibold leading-5", status === "Rejected" ? "bg-danger/10 text-danger" : "bg-warning/15 text-warning")}>{status}</span> : null}
+        {status ? <span className={cn("shrink-0 rounded-full px-2.5 text-xs font-semibold leading-6", status === "Rejected" ? "bg-tint-rose text-tint-rose-ink" : "bg-tint-amber text-tint-amber-ink")}>{status}</span> : null}
         {call.recording_status === "uploaded" && !url && !onPick ? (
-          <button aria-label="Play recording" className="flex size-9 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => void play()} type="button"><Play aria-hidden className="size-4" /></button>
+          <button aria-label="Play recording" className="grid size-11 shrink-0 place-items-center rounded-full bg-task-muted text-task-text hover:bg-tint-slate" onClick={() => void play()} type="button"><Play aria-hidden size={19} weight="fill" /></button>
         ) : null}
         {!client && mine && !call.contact?.staff && !saving && !onPick ? (
-          <button aria-label={`Save ${callPartyName(call)} as a client`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => setSaving(true)} title="Save as client" type="button"><UserPlus aria-hidden className="size-4" /></button>
+          <button aria-label={`Save ${callPartyName(call)} as a client`} className="grid size-11 shrink-0 place-items-center rounded-full bg-task-muted text-task-text hover:bg-tint-slate" onClick={() => setSaving(true)} title="Save as client" type="button"><UserPlus aria-hidden size={20} /></button>
         ) : null}
       </div>
       {saving ? <SaveAsClient call={call} onClose={() => setSaving(false)} onSaved={onChanged} /> : null}
-      {url ? <audio aria-label="Call recording" autoPlay className="ml-12 mt-2 w-[calc(100%-3rem)]" controls src={url} /> : null}
-      {error ? <p className="ml-12 text-xs text-danger" role="alert">{error}</p> : null}
+      {url ? <audio aria-label="Call recording" autoPlay className="ml-14 mt-2 w-[calc(100%-3.5rem)]" controls src={url} /> : null}
+      {error ? <p className="ml-14 text-xs text-danger" role="alert">{error}</p> : null}
     </li>
   );
 }
@@ -425,7 +514,7 @@ function SaveAsClient({ call, onClose, onSaved }: { call: CallRecord; onClose: (
     finally { setBusy(false); }
   };
   return (
-    <form className="ml-12 mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => void save(event)}>
+    <form className="ml-14 mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => void save(event)}>
       <label className="min-w-0 flex-1"><span className="label">Client name</span>
         <input autoFocus className="field h-10 py-0" maxLength={120} onChange={(event) => setName(event.target.value)} value={name} />
       </label>
@@ -515,17 +604,18 @@ export function CallFollowUpsView() {
             {data.rows.map((row) => {
               const name = row.client.name ?? row.client.code;
               return (
-                <li className="flex items-center gap-3 py-2.5" key={row.id}>
-                  <Avatar code={row.client.code} name={row.client.name} />
+                <li className="flex flex-wrap items-center gap-x-3 py-2.5" key={row.id}>
+                  <Avatar name={name} size={44} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-task-text">{name}</span>
-                    <span className="block truncate text-xs">
-                      <span className={row.overdue ? "font-semibold text-danger" : "text-task-text-muted"}>{row.overdue ? `Overdue, ${formatDateTime(row.due_at)}` : formatDateTime(row.due_at)}</span>
+                    <span className="block break-words text-[15px] font-bold leading-5 text-task-text">{name}</span>
+                    <span className="block break-words text-[13px]">
+                      <span className={row.overdue ? "font-semibold text-danger" : "text-task-text-muted"}>{row.overdue ? "Overdue, " : ""}{formatDateTime(row.due_at)}</span>
                       <span className="text-task-text-muted"> · {followUpLabel(row.kind)}{row.reason ? ` · ${row.reason}` : ""}</span>
                     </span>
                   </span>
-                  {row.client.do_not_call ? <span className="shrink-0 rounded bg-danger/10 px-1.5 text-[11px] font-semibold leading-5 text-danger">Do not call</span>
+                  {row.client.do_not_call ? <span className="shrink-0 rounded-full bg-tint-rose px-2.5 text-xs font-semibold leading-6 text-tint-rose-ink">Do not call</span>
                     : <ContactActions busy={busy === row.id} name={name} onCall={() => void call(row, "phone")} onMessage={() => setMessage({ code: row.client.code, name: row.client.name, offer: null })} onWhatsApp={() => void call(row, "whatsapp")} />}
+                  {row.client.do_not_call ? null : <button className="ml-14 min-h-11 text-sm font-semibold text-task-text-muted hover:text-task-text sm:hidden" onClick={() => setMessage({ code: row.client.code, name: row.client.name, offer: null })} type="button">WhatsApp message</button>}
                 </li>
               );
             })}
