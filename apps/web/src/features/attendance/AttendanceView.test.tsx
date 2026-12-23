@@ -5,7 +5,8 @@ import type { AttendanceHome } from "@jewelos/core/attendance";
 const api = vi.hoisted(() => ({ loadAttendanceDays: vi.fn(), attendancePunch: vi.fn(), loadAttendanceFaceState: vi.fn(), registerAttendanceFace: vi.fn(), loadAttendanceFaceReview: vi.fn(), loadAttendanceFacePhoto: vi.fn(), decideAttendanceFace: vi.fn(), markAttendanceFaceCheckSeen: vi.fn(), loadAttendanceRegister: vi.fn(), loadAttendanceRequests: vi.fn(), decideAttendanceRequest: vi.fn(), saveAttendanceRequest: vi.fn(), cancelAttendanceRequest: vi.fn() }));
 vi.mock("@jewelos/data/attendance/api", () => api);
 const engine = vi.hoisted(() => ({ loadFaceEngine: vi.fn(), readFace: vi.fn() }));
-vi.mock("./faceEngine", () => engine);
+vi.mock("./faceEngine", async (original) => ({ ...await original<typeof import("./faceEngine")>(), ...engine }));
+import { within as inTime } from "./faceEngine";
 import { fittingZoom, metresPerPixel } from "./StreetMap";
 import { radiusOffset } from "./RadiusMap";
 import { shiftMinutes } from "./shift";
@@ -21,7 +22,7 @@ const home = (over: Partial<AttendanceHome> = {}): AttendanceHome => ({
 const at = (latitude: number, longitude: number) => vi.stubGlobal("navigator", { ...window.navigator, geolocation: { getCurrentPosition: (done: (position: unknown) => void) => done({ coords: { latitude, longitude, accuracy: 10 } }) } });
 const NO_FACE = { mode: "off", mine: "none", reviewer: false, to_review: 0 };
 const confirmIn = async () => fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^(Check in|Take selfie and check in)$/ }));
-beforeEach(() => { api.loadAttendanceFaceState.mockResolvedValue(NO_FACE); api.loadAttendanceDays.mockResolvedValue({ user: { id: "me", name: "Riya" }, days: [] }); });
+beforeEach(() => { api.loadAttendanceFaceState.mockResolvedValue(NO_FACE); api.loadAttendanceFacePhoto.mockResolvedValue(null); api.loadAttendanceDays.mockResolvedValue({ user: { id: "me", name: "Riya" }, days: [] }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); Object.values(api).forEach((mock) => mock.mockReset()); });
 
 it("checks in with the phone's place when the person is inside the radius", async () => {
@@ -78,6 +79,39 @@ describe("face check", () => {
     await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, shot), { timeout: 3000 });
     expect(api.registerAttendanceFace).toHaveBeenCalledWith([shot, shot, shot]);
     await waitFor(() => expect(stop).toHaveBeenCalled());
+  });
+
+  it("saves the face from the first picture even when the extra pictures fail or show someone else", async () => {
+    camera();
+    engine.readFace.mockReset();
+    engine.readFace.mockResolvedValueOnce(shot).mockRejectedValueOnce(new Error("No face found.")).mockResolvedValueOnce({ ...shot, descriptor: shot.descriptor.map(() => 0.9) });
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "require" });
+    api.attendancePunch.mockResolvedValue({ kind: "in", at: new Date().toISOString(), place: "office", distance_m: 1, late: false, location: "Bandra Store", face: "waiting" });
+    render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "I agree, open the camera" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Take selfie and check in" }) as HTMLButtonElement).disabled).toBe(false));
+    await confirmIn();
+    await waitFor(() => expect(api.registerAttendanceFace).toHaveBeenCalledWith([shot]), { timeout: 3000 });
+  });
+
+  it("does not ask the phone for its place again after the selfie", async () => {
+    camera();
+    api.loadAttendanceFaceState.mockResolvedValue({ ...NO_FACE, mode: "require", mine: "approved" });
+    api.attendancePunch.mockResolvedValue({ kind: "in", at: new Date().toISOString(), place: "office", distance_m: 1, late: false, location: "Bandra Store", face: "matched" });
+    render(<Today home={home()} onChanged={vi.fn()} onGo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Take selfie and check in" }) as HTMLButtonElement).disabled).toBe(false));
+    const never = vi.fn(); // GPS that never answers
+    (navigator.geolocation as unknown as { getCurrentPosition: unknown }).getCurrentPosition = never;
+    await confirmIn();
+    await waitFor(() => expect(api.attendancePunch).toHaveBeenCalled());
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it("gives up on work that never ends", async () => {
+    await expect(inTime(new Promise(() => undefined), 0.01, "too long")).rejects.toThrow("too long");
+    await expect(inTime(Promise.resolve(3), 1, "too long")).resolves.toBe(3);
   });
 
   it("keeps the screen open with the reason when the face does not match", async () => {

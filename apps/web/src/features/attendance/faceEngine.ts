@@ -9,12 +9,21 @@ type Found = Readonly<{ detection: Readonly<{ box: Box; score: number }>; descri
 type Net = Readonly<{ loadFromUri: (uri: string) => Promise<void> }>;
 type Engine = Readonly<{
   tf: Readonly<{ setBackend: (name: string) => Promise<boolean>; ready: () => Promise<void> }>;
-  nets: Readonly<{ tinyFaceDetector: Net; faceLandmark68Net: Net; faceRecognitionNet: Net }>;
+  nets: Readonly<{ tinyFaceDetector: Net; faceLandmark68Net: Net & Readonly<{ detectLandmarks: (input: HTMLCanvasElement) => Promise<unknown> }>; faceRecognitionNet: Net & Readonly<{ computeFaceDescriptor: (input: HTMLCanvasElement) => Promise<unknown> }> }>;
   TinyFaceDetectorOptions: new (options: Readonly<{ inputSize: number; scoreThreshold: number }>) => object;
   detectAllFaces: (input: HTMLCanvasElement, options: object) => Readonly<{ withFaceLandmarks: () => Readonly<{ withFaceDescriptors: () => Promise<readonly Found[]> }> }>;
 }>;
 
+/** Nothing on this screen may wait for ever: a phone can stop answering in the middle of a picture. */
+export function within<T>(work: Promise<T>, seconds: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), seconds * 1000);
+    work.then(resolve, reject).finally(() => window.clearTimeout(timer));
+  });
+}
+
 let engine: Promise<Engine> | null = null;
+/** Resolves when the first picture can be read at once: the slow first run is done here, before the button turns on. */
 export function loadFaceEngine(): Promise<Engine> {
   engine ??= (async () => {
     await new Promise<void>((resolve, reject) => {
@@ -29,10 +38,20 @@ export function loadFaceEngine(): Promise<Engine> {
     if (!await loaded.tf.setBackend("webgl").catch(() => false)) await loaded.tf.setBackend("cpu");
     await loaded.tf.ready();
     await Promise.all([loaded.nets.tinyFaceDetector, loaded.nets.faceLandmark68Net, loaded.nets.faceRecognitionNet].map((net) => net.loadFromUri(BASE)));
+    // The very first run prepares the phone's graphics and can take many seconds; every later one is quick.
+    const blank = document.createElement("canvas");
+    blank.width = blank.height = 224;
+    blank.getContext("2d")?.fillRect(0, 0, 224, 224);
+    await loaded.detectAllFaces(blank, new loaded.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+    await loaded.nets.faceLandmark68Net.detectLandmarks(blank);
+    await loaded.nets.faceRecognitionNet.computeFaceDescriptor(blank);
     return loaded;
   })().catch((cause: unknown) => { engine = null; throw cause; });
   return engine;
 }
+
+/** How different two pictures are; the database compares them again and decides. */
+export const faceDistance = (a: readonly number[], b: readonly number[]): number => Math.sqrt(a.reduce((sum, value, index) => sum + (value - (b[index] ?? 0)) ** 2, 0));
 
 export type FaceShot = Readonly<{ descriptor: readonly number[]; photo: string }>;
 /** What to tell the person when the picture cannot be used, or null when it can. */

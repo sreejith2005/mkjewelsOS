@@ -69,6 +69,10 @@ Setup > Rules > **Face check**: Off (as released), **Selfie, and flag**, **Selfi
   try is an answer, not an error, so it is kept for the reviewer; ten an hour at most.
 - **Registering**: once, by the person, after agreeing (`agreed_at`); then approved under Team > Face check. Until then
   check-ins are accepted as "Face not approved yet". A reviewer can ask for a new registration or excuse a person.
+- **Speed**: the engine's slow first run happens while the camera opens, before the button turns on (`loadFaceEngine`);
+  the place found when the screen opened is used if it is under two minutes old; every wait ends with a message.
+- **Which photo is compared**: always the registered one (up to three pictures taken together, the closest counts), never
+  the last selfie. With the face check on, nobody checks in without a registered face. Home shows it under "Your face".
 - **Who sees photos**: the person, and whoever reviews them (`attendance.review` in store scope, or an approver), one
   photo at a time through `attendance_face_photo`. Never their own approval.
 - **Deleting**: `attendance.clear_old_faces()` nightly (pg_cron `attendance-clear-faces`): selfies after 30 days,
