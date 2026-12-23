@@ -105,7 +105,7 @@ select ok(not (public.settings_crm_integration_mode() ? 'history'), 'a CRM sees 
 select pg_temp.sign_in('owner');
 select throws_ok($$ select pg_temp.mode('unified', 'Merge it all now') $$, '22023', null, 'UNIFIED cannot be chosen before the merge');
 select throws_ok($$ select pg_temp.mode('isolated', 'no') $$, '22023', 'Say why (5 to 300 characters)', 'a reason is needed');
-select throws_ok($$ select public.settings_crm_integration_mode_set('isolated', 'Project manager approved', 99) $$, '40001', null, 'a stale version is refused');
+select throws_ok($$ select public.settings_crm_integration_mode_set('isolated', 'Project manager approved', 99) $$, 'PT409', null, 'a stale version is refused');
 create temp table before_switch as select pg_temp.store_rows() as rows;
 select throws_ok($$ select pg_temp.mode('linked', 'Project manager approved') $$, '22023', 'CRM V1 and CRM V2 are separate and cannot be linked', 'E02 not even a Super Admin can link the two CRMs (0566)');
 -- Even a setting written by hand changes nothing.

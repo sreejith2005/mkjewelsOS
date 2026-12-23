@@ -296,7 +296,7 @@ values(pg_temp.id('tenant'),'system_alert','system',pg_temp.id('tenant'),'{"aler
 insert into notification_deliveries(tenant_id,event_id,rule_id,template_id,recipient_profile_id,channel,state,resolved_title,resolved_body,attempt_count,max_attempts,worker_id,lease_expires_at)
 select pg_temp.id('tenant'),:'ev_id',r.id,(r.channel_templates->>'in_app')::uuid,pg_temp.id('doer1'),'push','processing','t','m',1,3,'00000000-0000-4000-8000-000000000001',now()+interval '5 minutes'
 from notification_rules r where r.tenant_id=pg_temp.id('tenant') and r.event_type='system_alert' limit 1 returning id \gset push_
-select throws_ok(format($$select finish_notification_delivery(%L,'delivered','fcm',null,false,'00000000-0000-4000-8000-000000000002')$$,:'push_id'),'40001',null,
+select throws_ok(format($$select finish_notification_delivery(%L,'delivered','fcm',null,false,'00000000-0000-4000-8000-000000000002')$$,:'push_id'),'PT409',null,
   'a worker whose lease was taken over cannot finish the delivery');
 select is(finish_notification_delivery(:'push_id','delivered','fcm',null,false,'00000000-0000-4000-8000-000000000001'),'delivered','a provider success is recorded as delivered, not as a failure');
 select ok((select provider_accepted_at is not null and provider_receipt_at is null from notification_deliveries where id=:'push_id'),

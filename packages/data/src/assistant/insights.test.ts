@@ -28,6 +28,7 @@ describe("insights data API", () => {
     await expect(requestKiaraInsightsRefresh()).rejects.toThrow(/less than an hour ago/);
     expect(insightsErrorMessage({ code: "P0001", message: "kiara_insights_not_configured" })).toMatch(/not set up yet/);
     expect(insightsErrorMessage({ code: "40001", message: "x" })).toMatch(/Someone else changed/);
+    expect(insightsErrorMessage({ code: "PT409", message: "x" })).toMatch(/Someone else changed/);
   });
 
   it("saves company settings with the expected version", async () => {

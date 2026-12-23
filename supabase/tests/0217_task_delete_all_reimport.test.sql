@@ -78,7 +78,7 @@ select is((select (value->>'tasks')::integer from company_task_preview),16,'prev
 select is((select (value->>'schedules')::integer from company_task_preview),31,'preview includes inactive schedules');
 select begin_task_bulk_import(repeat('f',64),'unfinished.csv',2);
 select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Test reset')$$,
-  '40001','Tasks changed. Close this dialog and preview the deletion again.','a new unfinished import invalidates a preview');
+  'PT409','Tasks changed. Close this dialog and preview the deletion again.','a new unfinished import invalidates a preview');
 truncate company_task_preview;
 insert into company_task_preview select reset_company_tasks_with_audit();
 select is((select (value->>'imports')::integer from company_task_preview),1,'preview counts the unfinished import');
@@ -86,7 +86,7 @@ select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapsh
   '22023','Type DELETE ALL TASKS and enter a reason.','confirmation phrase is checked by the database');
 select lives_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Test reset')$$,'company reset succeeds');
 select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Retry')$$,
-  '40001','Tasks changed. Close this dialog and preview the deletion again.','retrying a stale preview cannot delete new work');
+  'PT409','Tasks changed. Close this dialog and preview the deletion again.','retrying a stale preview cannot delete new work');
 select is((select count(*)::integer from task_instances where task_type<>'fms'),0,'all non-FMS tasks are hidden across stores');
 select is((select count(*)::integer from task_templates),0,'no schedules remain active or visible');
 truncate reimport_batches;

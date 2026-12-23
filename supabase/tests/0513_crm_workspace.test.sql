@@ -163,7 +163,7 @@ select is(crm_walkin_save_draft((pg_temp.r('r1') #>> '{entry,id}')::uuid, pg_tem
 select is(crm_walkin_save_draft((pg_temp.r('r1') #>> '{entry,id}')::uuid, pg_temp.fx('form'), '{"client_name":"Riya M"}', 0) ->> 'result', 'conflict',
           'a draft saved from an older copy is not overwritten silently');
 select is(crm_walkin_entry((pg_temp.r('r1') #>> '{entry,id}')::uuid) #>> '{draft,answers,client_name}', 'Riya Mehta', 'the draft reopens with its answers');
-select throws_ok($$ select crm_walkin_submit((pg_temp.r('r1') #>> '{entry,id}')::uuid, gen_random_uuid(), '{}', gen_random_uuid()) $$, '40001', null,
+select throws_ok($$ select crm_walkin_submit((pg_temp.r('r1') #>> '{entry,id}')::uuid, gen_random_uuid(), '{}', gen_random_uuid()) $$, 'PT409', null,
                  'an answer set made on another form version is refused');
 select pg_temp.save('s1', crm_walkin_submit((pg_temp.r('r1') #>> '{entry,id}')::uuid, pg_temp.fx('form'),
   '{"client_name":"Riya Mehta","mobile":"9820051001","visit_status":"yes","city":"Pune","other_store":"","seen":["rings","chains"]}', gen_random_uuid()));

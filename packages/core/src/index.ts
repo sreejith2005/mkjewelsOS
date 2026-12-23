@@ -1,5 +1,6 @@
 export * from "./recording";
 export * from "./salesScore";
+export * from "./staleSave";
 export type {
   CompositeTypes,
   Database,

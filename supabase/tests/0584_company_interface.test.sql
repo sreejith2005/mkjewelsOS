@@ -84,7 +84,7 @@ select throws_ok($$ select set_company_interface_with_audit('focus', 0, gen_rand
 -- The Super Admin.
 select pg_temp.sign_in('owner');
 select throws_ok($$ select set_company_interface_with_audit('modern', 0, gen_random_uuid()) $$, '22023', null, 'only classic or focus');
-select throws_ok($$ select set_company_interface_with_audit('focus', 5, gen_random_uuid()) $$, '40001', null, 'a stale revision is refused');
+select throws_ok($$ select set_company_interface_with_audit('focus', 5, gen_random_uuid()) $$, 'PT409', null, 'a stale revision is refused');
 create temp table k(key uuid); insert into k values (gen_random_uuid());
 select is(set_company_interface_with_audit('focus', 0, (select key from k)), '{"interface": "focus", "revision": 1}'::jsonb, 'Focus is published');
 select is(set_company_interface_with_audit('focus', 0, (select key from k)), '{"interface": "focus", "revision": 1}'::jsonb, 'a duplicate submit replays the first answer');
