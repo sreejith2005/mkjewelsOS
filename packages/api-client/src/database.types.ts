@@ -9737,6 +9737,10 @@ export type Database = {
         Args: { p_doer_ids: string[] }
         Returns: Json
       }
+      pc_revise_task_v1: {
+        Args: { p_remark: string; p_revised_to: string; p_task_id: string }
+        Returns: string
+      }
       pc_record_activity_v1: {
         Args: {
           p_action: string
@@ -11177,6 +11181,10 @@ export type Database = {
         }[]
       }
       get_pc_follow_up_slots_v1: { Args: { p_context?: Json }; Returns: Json }
+      get_pc_work_list_v1: {
+        Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       get_pc_home_work_v1: {
         Args: { p_limit?: number; p_view?: string }
         Returns: Json

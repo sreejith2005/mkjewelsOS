@@ -322,7 +322,7 @@ export function supervisionSelectorCount(summary: SupervisionSummary, selector: 
 // ------------------------------------------------------------------------------- follow-up slots
 
 /** Follow-up slots in the period (get_pc_follow_up_slots_v1, migration 0598). */
-export type FollowUpSlotCounts = { due: number; done: number; missed: number; open: number };
+export type FollowUpSlotCounts = { due: number; done: number; missed: number; open: number; follow_ups?: number; tasks_followed?: number; revisions?: number };
 export type FollowUpSlotReport = {
   summary: FollowUpSlotCounts;
   coordinators: Array<FollowUpSlotCounts & { coordinator_id: string; coordinator_name: string }>;

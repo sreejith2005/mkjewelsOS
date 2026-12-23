@@ -410,11 +410,11 @@ describe("TaskCard checklist on a phone", () => {
   });
 });
 
-describe("In Loop completed-work review", () => {
-  it("approves manual work and requires a note to return it", async () => {
+describe("delegation review", () => {
+  it("lets the person who delegated it approve, and requires a note to return it", async () => {
     const onAction = vi.fn().mockResolvedValue(undefined);
-    const reviewer = deriveTaskMutationCapability({ assigneeIds: ["doer"], isWatcher: true, viewerId: "reviewer", viewerRole: "staff" });
-    render(<TaskCard task={{ ...task, status: "completed", verification_status: "pending", isWatchedByViewer: true }} capability={reviewer} categoryLabel="Task" onAction={onAction} viewerId="reviewer" />);
+    const delegator = deriveTaskMutationCapability({ assigneeIds: ["doer"], isWatcher: false, viewerId: "delegator", viewerRole: "staff" });
+    render(<TaskCard task={{ ...task, task_type: "delegation", created_by: "delegator", status: "completed", verification_status: "pending", isWatchedByViewer: false }} capability={delegator} categoryLabel="Task" onAction={onAction} viewerId="delegator" />);
     fireEvent.click(screen.getByRole("button", { name: /View details/i }));
     expect(screen.getByRole("button", { name: "Return for rework" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Approve completed work" }));
@@ -423,5 +423,12 @@ describe("In Loop completed-work review", () => {
     fireEvent.click(screen.getByRole("button", { name: "Return for rework" }));
     await waitFor(() => expect(onAction).toHaveBeenCalledWith({ kind: "review", decision: "rejected", note: "Please recheck stock" }));
     expect(screen.queryByRole("button", { name: /Complete task:/ })).toBeNull();
+  });
+
+  it("never asks an In Loop person (such as a Process Coordinator) to approve", () => {
+    const watcher = deriveTaskMutationCapability({ assigneeIds: ["doer"], isWatcher: true, viewerId: "coordinator", viewerRole: "staff" });
+    render(<TaskCard task={{ ...task, task_type: "delegation", created_by: "delegator", status: "completed", verification_status: "pending", isWatchedByViewer: true }} capability={watcher} categoryLabel="Task" onAction={vi.fn()} viewerId="coordinator" />);
+    fireEvent.click(screen.getByRole("button", { name: /View details/i }));
+    expect(screen.queryByRole("button", { name: "Approve completed work" })).toBeNull();
   });
 });

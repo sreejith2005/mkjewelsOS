@@ -25,10 +25,14 @@ export type PcHomeCategory = (typeof PC_HOME_CATEGORIES)[number];
 export const FOLLOW_UP_SLOTS = ["morning", "afternoon", "evening"] as const;
 export type FollowUpSlot = (typeof FOLLOW_UP_SLOTS)[number];
 export const FOLLOW_UP_SLOT_LABELS: Readonly<Record<FollowUpSlot, string>> = {
-  morning: "Morning",
-  afternoon: "Afternoon",
-  evening: "Evening",
+  morning: "Follow-up 1 (morning)",
+  afternoon: "Follow-up 2 (afternoon)",
+  evening: "Follow-up 3 (evening)",
 };
+/** The number shown on each follow-up circle (owner 2026-12-22: Follow-up 1, 2, 3). */
+export const FOLLOW_UP_SLOT_NUMBER: Readonly<Record<FollowUpSlot, string>> = { morning: "1", afternoon: "2", evening: "3" };
+/** Quick notes for "Followed up"; the PC can write their own. */
+export const FOLLOW_UP_QUICK_NOTES = ["Called", "Met in person", "WhatsApp message", "No answer"] as const;
 /** Minutes after midnight (company timezone): when each slot opens and closes. */
 export const FOLLOW_UP_SLOT_HOURS: Readonly<Record<FollowUpSlot, Readonly<{ opens: number; closes: number }>>> = {
   morning: { opens: 9 * 60, closes: 13 * 60 },
@@ -38,6 +42,9 @@ export const FOLLOW_UP_SLOT_HOURS: Readonly<Record<FollowUpSlot, Readonly<{ open
 
 export type PcHomeBucket = "overdue" | "today" | "upcoming" | "no_date" | "done";
 export type PcHomeResult = "on_time" | "late" | "untimed";
+
+/** One follow-up recorded today by the coordinator (its time is when it was saved). */
+export type PcFollowUpEntry = { slot: FollowUpSlot; at: string; action: string; remark: string | null; revised_to: string | null };
 
 export type PcHomeRow = {
   work_id: string;
@@ -63,6 +70,15 @@ export type PcHomeRow = {
   department_names: string | null;
   followed_slots: FollowUpSlot[];
   last_follow_up_at: string | null;
+  /** 0599: who delegated it, today's follow-ups, all follow-ups, revisions, and the FMS workflow and step. */
+  assigner_name?: string | null;
+  follow_ups_today?: PcFollowUpEntry[];
+  follow_ups_total?: number;
+  revisions?: number;
+  flow_id?: string | null;
+  flow_name?: string | null;
+  stage_key?: string | null;
+  stage_name?: string | null;
 };
 
 export type PcHomeWork = {
@@ -95,7 +111,13 @@ function isRow(r: unknown): r is PcHomeRow {
     && Array.isArray(r.doer_ids) && r.doer_ids.every((id) => typeof id === "string")
     && Array.isArray(r.followed_slots) && r.followed_slots.every(isSlot)
     && isStrOrNull(r.task_id) && isStrOrNull(r.stage_id) && isStrOrNull(r.instance_id) && isStrOrNull(r.due) && isStrOrNull(r.done_at)
-    && isStrOrNull(r.supervised_since) && isStrOrNull(r.doer_names) && isStrOrNull(r.department_names);
+    && isStrOrNull(r.supervised_since) && isStrOrNull(r.doer_names) && isStrOrNull(r.department_names)
+    && (r.follow_ups_today === undefined || (Array.isArray(r.follow_ups_today) && r.follow_ups_today.every(isEntry)))
+    && (r.revisions === undefined || isNum(r.revisions)) && (r.follow_ups_total === undefined || isNum(r.follow_ups_total));
+}
+
+function isEntry(e: unknown): e is PcFollowUpEntry {
+  return isRecord(e) && isSlot(e.slot) && typeof e.at === "string" && typeof e.action === "string" && isStrOrNull(e.remark) && isStrOrNull(e.revised_to);
 }
 
 /** Checks get_pc_home_work_v1's answer. A non-coordinator gets `isCoordinator: false` and nothing else. */
@@ -195,4 +217,72 @@ export function pcHomeRowPath(row: Pick<PcHomeRow, "task_id" | "instance_id" | "
   if (row.instance_id) return fmsAssignedWorkPath({ kind: "stage", instanceId: row.instance_id, instanceStageId: row.stage_id ?? null });
   if (row.task_id) return row.mine ? taskListPath({ taskId: row.task_id, view: "mine" }) : `/tasks?task_id=${encodeURIComponent(row.task_id)}`;
   return "/tasks";
+}
+
+// ------------------------------------------------------------------------------- the "All" list
+
+/** Where a Home card's "All" goes: every piece of work of that type (migration 0599). */
+export const PC_WORK_PATH = "/tasks/coordinator";
+export function pcWorkPath(category: PcHomeCategory, view: PcHomeTab = "today"): string {
+  return `${PC_WORK_PATH}?type=${category}${view === "today" ? "" : `&view=${view}`}`;
+}
+export function parsePcWorkSearch(search: string): { category: PcHomeCategory; view: PcHomeTab } {
+  const params = new URLSearchParams(search);
+  const type = params.get("type"); const view = params.get("view");
+  return {
+    category: (PC_HOME_CATEGORIES as readonly string[]).includes(type ?? "") ? type as PcHomeCategory : "checklist",
+    view: (PC_HOME_TABS as readonly string[]).includes(view ?? "") ? view as PcHomeTab : "today",
+  };
+}
+
+export type PcWorkFilter = { category: PcHomeCategory; view: PcHomeTab; flow_id?: string | undefined; stage_key?: string | undefined; doer_id?: string | undefined; query?: string | undefined };
+export type PcWorkGroup = { total: number; overdue: number };
+export type PcWorkList = {
+  isCoordinator: boolean;
+  category: PcHomeCategory;
+  view: PcHomeTab;
+  timezone: string;
+  today: string;
+  tabs: Record<PcHomeTab, number>;
+  flows: Array<PcWorkGroup & { id: string; name: string }>;
+  stages: Array<PcWorkGroup & { key: string; name: string }>;
+  people: Array<PcWorkGroup & { id: string; name: string; followed_today: number }>;
+  total: number;
+  rows: PcHomeRow[];
+};
+
+/** The filter as the server takes it: strings only, empty values left out. */
+export function pcWorkPayload(filter: PcWorkFilter): Record<string, string> {
+  const out: Record<string, string> = { category: filter.category, view: filter.view };
+  for (const key of ["flow_id", "stage_key", "doer_id", "query"] as const) {
+    const value = filter[key]?.trim();
+    if (value) out[key] = value;
+  }
+  return out;
+}
+
+const isGroup = (g: unknown): g is PcWorkGroup => isRecord(g) && isNum(g.total) && isNum(g.overdue);
+
+export function parsePcWorkList(v: unknown): PcWorkList {
+  if (!isRecord(v) || typeof v.isCoordinator !== "boolean" || typeof v.category !== "string" || !(PC_HOME_CATEGORIES as readonly string[]).includes(v.category)
+    || typeof v.view !== "string" || !(PC_HOME_TABS as readonly string[]).includes(v.view) || typeof v.timezone !== "string" || typeof v.today !== "string") {
+    throw new Error("Invalid coordinator work list");
+  }
+  const base = { category: v.category as PcHomeCategory, view: v.view as PcHomeTab, timezone: v.timezone, today: v.today };
+  if (!v.isCoordinator) return { isCoordinator: false, ...base, tabs: { today: 0, overdue: 0, pending: 0, overall: 0 }, flows: [], stages: [], people: [], total: 0, rows: [] };
+  const tabs = v.tabs;
+  const ok = isRecord(tabs) && PC_HOME_TABS.every((k) => isNum(tabs[k])) && isNum(v.total)
+    && Array.isArray(v.flows) && v.flows.every((f) => isGroup(f) && typeof (f as Record<string, unknown>).id === "string" && typeof (f as Record<string, unknown>).name === "string")
+    && Array.isArray(v.stages) && v.stages.every((g) => isGroup(g) && typeof (g as Record<string, unknown>).key === "string" && typeof (g as Record<string, unknown>).name === "string")
+    && Array.isArray(v.people) && v.people.every((p) => isGroup(p) && typeof (p as Record<string, unknown>).id === "string" && typeof (p as Record<string, unknown>).name === "string"
+      && isNum((p as Record<string, unknown>).followed_today))
+    && Array.isArray(v.rows) && v.rows.every(isRow);
+  if (!ok) throw new Error("Invalid coordinator work list");
+  // Checked above.
+  return v as unknown as PcWorkList;
+}
+
+/** "10:42 am" in the company timezone. */
+export function pcTime(value: string, timezone: string): string {
+  return new Date(value).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
 }

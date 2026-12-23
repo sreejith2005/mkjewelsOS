@@ -232,6 +232,9 @@ Dashboard › Supervision (`get_supervision_dashboard_v1`, `get_supervision_reco
   **Done %** = done ÷ (done + missed) × 100; open slots are left out; nothing closed → No data.
   Calculated by `followUpSlotCompliance` in `@jewelos/core`. Leaders also see **On time**,
   **Delayed** and **Follow-up slots** for each coordinator.
+- **Follow-ups taken** (0599) = follow-ups saved by the coordinator in the period (one per save, whatever
+  the number of doers); **Tasks followed up** = distinct tasks / FMS steps among them; **Revisions** =
+  due dates moved through Revise. Shown per coordinator and in total.
 - **PC Home figures** (0598, `get_pc_home_work_v1`): Today's Total (due today or still open from
   before, plus completed today), On time, Delayed, Pending (due later today), Overdue and
   Follow-ups done / due today, for the coordinator's own and supervised work together.
