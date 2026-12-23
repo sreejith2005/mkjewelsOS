@@ -15,8 +15,8 @@ import { LifecycleMatrix } from "./LifecycleMatrix";
 type Open = (selector: PerformanceRecordSelector, title: string, expected?: number, narrow?: Partial<PerformanceFilter>) => void;
 const number = (value: number) => value.toLocaleString("en-IN");
 
-export function PerformanceOverview({ data, onOpen }: { data: PerformancePayload; onOpen: Open }) {
-  return <div className="min-w-0 space-y-4"><KpiRow data={data} onOpen={onOpen} /><LifecycleMatrix data={data} onOpen={onOpen} /><Attention data={data} onOpen={onOpen} /></div>;
+export function PerformanceOverview({ data, glance = true, onOpen }: { data: PerformancePayload; /** Off beside a person's own report, which already starts with these figures. */ glance?: boolean; onOpen: Open }) {
+  return <div className="min-w-0 space-y-4">{glance ? <KpiRow data={data} onOpen={onOpen} /> : null}<LifecycleMatrix data={data} onOpen={onOpen} /><Attention data={data} onOpen={onOpen} /></div>;
 }
 
 /**

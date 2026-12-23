@@ -87,7 +87,7 @@ export function ReportFigures({ tab, sources, onTab }: Readonly<{ tab: ReportTab
         <Button aria-label="Refresh" className={cn("min-h-11 rounded-full px-3 md:min-h-10", !(sources.crmV1 && sources.crmV2) && "sm:ml-auto")} onClick={() => { for (const read of [...reads, data.before, data.reasons]) read.reload(); }} variant="secondary"><RefreshCw aria-hidden className={cn(reads.some((read) => read.loading) && "animate-spin motion-reduce:animate-none")} size={18} /></Button>
       </div>
       {overview ? <Overview data={data} days={days} onTab={onTab} sources={sources} />
-        : tab === "tasks" ? <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]"><TrendBlock data={data} /><PeopleBlock data={data} /></div>
+        : tab === "tasks" ? <TrendBlock data={data} />
         : tab === "attendance" ? <AttendanceBlock data={data} />
         : tab === "calls" ? <CallsBlock data={data} team={sources.calls === "team"} />
         : <CrmBlock data={data} />}
@@ -124,7 +124,7 @@ function Overview({ data, sources, onTab, days }: Readonly<{ days: Days; data: F
       {sources.calls ? <Share icon={PhoneCall} label="Calls connected" onClick={() => onTab("calls")} read={data.calls} sub={calls ? `${calls.totals.connected.toLocaleString("en-IN")} of ${calls.totals.calls.toLocaleString("en-IN")} calls${days === "14" ? ", last 7 days" : ""}` : ""} tone="green" value={calls ? percentOf(calls.totals.connected, calls.totals.calls) : null} /> : null}
       {sources.crmV1 || sources.crmV2 ? <Share icon={ShoppingBag} label="Walk-ins bought" onClick={() => onTab("crm")} read={data.crm} sub={`${(crm?.totals.bought ?? 0).toLocaleString("en-IN")} of ${walkins.toLocaleString("en-IN")} walk-ins`} tone="rose" value={crm ? percentOf(crm.totals.bought ?? 0, walkins) : null} /> : null}
     </div>
-    {sources.tasks ? <div className={cn("grid items-start gap-4", sources.tasks === "team" && "xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]")}><TrendBlock data={data} />{sources.tasks === "team" ? <PeopleBlock data={data} limit={5} onAll={() => onTab("tasks")} /> : null}</div> : null}
+    {sources.tasks ? <div className={cn("grid items-start gap-4", sources.tasks === "team" && "xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]")}><TrendBlock data={data} />{sources.tasks === "team" ? <PeopleBlock data={data} limit={5} onAll={() => onTab("em")} /> : null}</div> : null}
     <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
       {sources.crmV1 || sources.crmV2 ? <><WalkinsByDay action={more("crm")} data={data} /><Reasons data={data} /></> : null}
       {sources.calls ? <CallsByDay action={more("calls")} data={data} /> : null}

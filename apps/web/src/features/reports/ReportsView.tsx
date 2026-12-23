@@ -37,8 +37,8 @@ const chip=(selected:boolean)=>cn("min-h-11 rounded-full px-4 text-sm font-semib
 function Labelled({label,children}:{label:string;children:ReactNode}){return <label className="min-w-0"><span className="mb-1 block text-xs font-medium text-task-text-muted">{label}</span>{children}</label>;}
 type FilterPatch=Partial<Record<keyof ReportFilters,string|number|undefined>>;
 
-/** `only`: the reports of the tab it is shown in; without it the whole catalogue with its categories. */
-export function ReportsView({only}:{only?:readonly string[]}={}){
+/** `only`: the reports of the tab it is shown in; without it the whole catalogue with its categories. `keepAddress`: the page's own filters are in the address (EM report), so this list never writes there. */
+export function ReportsView({keepAddress=false,only}:{keepAddress?:boolean;only?:readonly string[]}={}){
   const {access,profile}=useAuth();
   const role=profile!.user_role;
   const catalog=useMemo(()=>businessReports(role,(key)=>hasPermission(access,key)).filter((item)=>item.source!=="crm"&&(!only||only.includes(item.key))),[role,access,only]);
@@ -85,7 +85,7 @@ export function ReportsView({only}:{only?:readonly string[]}={}){
   const hasReports=!!definition;
   useEffect(()=>{if(hasReports)void loadHistory();},[hasReports,loadHistory]);
   useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","forms","organization","settings"],refresh:async()=>{await Promise.all([load(false),loadHistory()]);}});
-  useEffect(()=>{if(!definition)return;writeUrl(definition.key,filters);void load();},[definition,filters,load]);
+  useEffect(()=>{if(!definition)return;if(!keepAddress)writeUrl(definition.key,filters);void load();},[definition,filters,keepAddress,load]);
   const pending=history?.rows.some((row)=>row.status==="queued"||row.status==="processing")??false;
   useEffect(()=>{if(!pending||historyLoading)return;const timer=window.setInterval(()=>void loadHistory(),5000);return()=>window.clearInterval(timer);},[pending,historyLoading,loadHistory]);
 

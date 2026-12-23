@@ -51,10 +51,19 @@ export async function turnOnBrowserAlerts(profileId: string): Promise<BrowserAle
   return "on";
 }
 
-/** After sign-in: a browser that is already allowed follows the person who is signed in now. Never asks anything. */
+/**
+ * After sign-in: alerts are on for everyone (owner 2026-12-23), so a browser that already allows notifications is
+ * registered for the person who is signed in now, without asking anything.
+ */
 export async function resumeBrowserAlerts(profileId: string): Promise<void> {
-  if (nativeCallsVersion() > 0 || !supported() || Notification.permission !== "granted" || saved() === profileId || !await subscription()) return;
+  if (nativeCallsVersion() > 0 || !supported() || Notification.permission !== "granted") return;
+  if (saved() === profileId && await subscription()) return;
   await register(profileId);
+}
+
+/** Has the administrator started sending? Nobody is asked for a permission that would bring nothing. */
+export async function browserAlertsStarted(): Promise<boolean> {
+  return Boolean(await loadBrowserAlertKey());
 }
 
 /** Signing out: this browser stops getting the person's alerts. */

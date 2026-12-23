@@ -170,9 +170,28 @@ Delay = completed time − due. FMS steps without a deadline are not due work.
   `dashboard.view_team_performance` permission (default Super Admin and Admin); everyone else sees
   only their own work. Every count opens `get_task_performance_records_v1` with the same filter.
 
+### EM report (Executive Performance Meeting, migration 0607)
+
+Reports › EM report is the only place that shows other people's performance; Home ends with **My performance**,
+the same report over the person's own work.
+
+- Same row source and scores as above. Penalty points are `taskPenaltyPoints` with the points in
+  Settings › Task penalty points.
+- Filters: period (week, month, quarter, year and the others), branch, department, designation, person, FMS
+  workflow, type of work. A person is filtered by their current branch, department and designation.
+- **By type of work** (`emKindRows`): Delegated tasks (`one_time`), Recurring tasks, FMS steps, CRM. The rows
+  use the same outcomes as the total.
+- **Walk-ins** (`get_performance_walkins_v1`): the walk-ins of the CRM Dashboard (`customer.crm_visits`) the person attended as CRM or
+  salesperson, once per visit, from CRM V1's store. CRM V1 already holds a copy of every CRM V2 walk-in
+  (migration 0567), so the two CRMs are never added together.
+- "Before" is the previous period of the same kind: the week, month, quarter or year before, or the same number
+  of days.
+- Access: `dashboard.view_team_performance` ("Open the EM report"), default Super Admin and Admin. The report
+  Employee Task Performance and its export need it too.
+
 ### EM report rates
 
-Shown beside the scores above (Dashboard lifecycle panel and Supervision), never replacing them.
+Shown beside the scores above (EM report lifecycle panel and Supervision), never replacing them.
 `emRates` in `@jewelos/core` (`packages/core/src/analytics/taskPerformance.ts`):
 
 | Rate | Formula | Zero denominator |
@@ -203,7 +222,7 @@ A display score beside the Dashboard's employee figures; no salary or payroll is
 
 ### Process Coordinator supervision
 
-Dashboard › Supervision (`get_supervision_dashboard_v1`, `get_supervision_records_v1`,
+Reports › Supervision (`get_supervision_dashboard_v1`, `get_supervision_records_v1`,
 `get_supervision_options_v1`; design in `docs/architecture/process-coordinators.md`).
 
 - Rows are the same assignments as Employee Task Performance (`performance_work_rows_v1`, with

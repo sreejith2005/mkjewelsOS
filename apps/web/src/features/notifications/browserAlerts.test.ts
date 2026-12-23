@@ -36,7 +36,12 @@ it("follows the person who is signed in now, without asking", async () => {
   expect(await browserAlertState("me")).toBe("off");
 });
 
-it("never registers a refused browser, one that was never switched on, or the Android app", async () => {
+it("registers a browser that already allows notifications by itself", async () => {
+  permission = "granted"; await resumeBrowserAlerts("me");
+  expect(await browserAlertState("me")).toBe("on");
+});
+
+it("never registers a browser that was not allowed, or the Android app", async () => {
   await resumeBrowserAlerts("me"); expect(api.register).not.toHaveBeenCalled();
   permission = "denied";
   expect(await browserAlertState("me")).toBe("blocked"); expect(await turnOnBrowserAlerts("me")).toBe("blocked");

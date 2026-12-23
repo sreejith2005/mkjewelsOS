@@ -13,7 +13,7 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { HOME_SECTIONS, HomeCustomise, orderedHomeSections, useHomeLayout, type HomeSection } from "../HomeCustomise";
 import { HomeDelegationSection } from "../HomeDelegation";
 import { HomeFollowCard, useDelegatedWork, useSupervisedFollowUps, type HomeFollowTab } from "../HomeFollowUps";
-import { HomeTeamSection, useTeamToday, type TeamToday } from "../HomeTeam";
+import { useTeamToday, type TeamToday } from "../HomeTeam";
 import { initials } from "@/lib/format";
 import { useMyWork } from "../useMyDay";
 import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
@@ -82,7 +82,6 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
   const dateLine = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
   const show = (id: HomeSection) => !layout.hidden.includes(id);
   const go = (path: string) => (event: { preventDefault: () => void }) => { event.preventDefault(); onNavigate(path); };
-  const teamOnHome = team && !canReports ? team : null;
   const openPerson = (value: { id: string; name: string; subtitle: string | null }) => setPerson(value);
 
   const sections: Partial<Record<HomeSection, ReactNode>> = {
@@ -90,11 +89,9 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
       ? <HomeDelegationSection canVoice={canVoice} onNavigate={onNavigate} onOpenPerson={(pinned) => openPerson({ id: pinned.id, name: pinned.name, subtitle: [pinned.designation, pinned.departmentName, pinned.branchName].filter(Boolean).join(" · ") || null })} profile={profile} refreshSignal={refreshSignal} />
       : null,
     follow_ups: show("follow_ups") ? <HomeFollowCard delegated={delegated} followUps={followUps} onNavigate={onNavigate} onTab={setFollowTab} tab={followTab} timezone={tz} /> : null,
-    reports: teamOnHome
-      ? <HomeTeamSection onNavigate={onNavigate} onOpenPerson={(row) => openPerson({ id: row.user_profile_id, name: row.employee_name, subtitle: [row.department_name, row.branch_name].filter(Boolean).join(" · ") || null })} team={teamOnHome} />
-      : canReports && show("reports")
-        ? <Disclosure id="home-reports" open={focusReports} title="Reports">{(open) => open ? <Suspense fallback={<div aria-label="Loading reports" className="skeleton h-64 rounded-xl" role="status" />}><DashboardView embedded onNavigate={onNavigate} /></Suspense> : null}</Disclosure>
-        : null,
+    reports: canReports && show("reports")
+      ? <Disclosure id="home-reports" open={focusReports} title="My performance">{(open) => open ? <Suspense fallback={<div aria-label="Loading your performance" className="skeleton h-64 rounded-xl" role="status" />}><DashboardView /></Suspense> : null}</Disclosure>
+      : null,
   };
 
   const total = myWork?.total ?? rows.length;
@@ -115,7 +112,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
     ...(notificationsPath ? [{ key: "alerts", icon: Bell, title: "Notifications", sub: data.unread_notifications ? `${data.unread_notifications} unread` : "All read", path: notificationsPath }] : []),
     ...(crmV2 ? [{ key: "crm", icon: UsersRound, title: "Clients", sub: "Walk-ins and follow-ups", path: "/crm" }] : []),
     ...(team && canReports ? [{ key: "team", icon: Users, title: "Task Control", sub: `${team.summary.remaining} open for the team`, path: "/task-templates?tab=overview" }] : []),
-    ...(canReports ? [{ key: "reports", icon: PieChart, title: "Reports", sub: "Today's figures", path: "/dashboard" }] : []),
+    ...(canReports ? [{ key: "reports", icon: PieChart, title: "My performance", sub: "Your own figures", path: "/dashboard" }] : []),
   ];
 
   return <section className="text-task-text" data-focus-today>

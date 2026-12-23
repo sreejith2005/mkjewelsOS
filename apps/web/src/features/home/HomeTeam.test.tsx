@@ -40,14 +40,9 @@ describe("Home for leaders", () => {
     expect(await screen.findByRole("group", { name: "Team figures for today" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: /team tasks? left today/ })).toBeTruthy();
     expect(mocks.progress).toHaveBeenCalledWith({});
-    const people = screen.getByRole("list", { name: "People with pending work" });
-    expect(people.textContent).toContain("Asha Rao");
-    expect(people.textContent).not.toContain("Ravi Kumar");
     expect(screen.getByRole("group", { name: "Team figures for today" }).textContent).toContain("Team tasks");
-    fireEvent.click(screen.getByRole("button", { name: /Asha Rao/ }));
-    // A name opens that person's full report over Home instead of leaving it.
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(navigate).not.toHaveBeenCalledWith(expect.stringContaining("/task-templates?tab=tasks&user="));
+    // Names and their figures are in Reports > EM report, never on Home (owner 2026-12-23).
+    expect(screen.queryByText("Asha Rao")).toBeNull();
   });
 
   it("starts a manager on their own figures and lets them switch to the team", async () => {

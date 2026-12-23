@@ -10,7 +10,7 @@ import {useAsyncData} from "@/features/analytics/useAsyncData";
 import {subscribeToInbox} from "@/features/notifications/api";
 import {useTenantRealtimeRefresh} from "@/features/realtime/useTenantRealtimeRefresh";
 import type {HomeSummary,HomeTask} from "@/features/analytics/types";
-import {HomeTeamSection,useTeamToday} from "./HomeTeam";
+import {useTeamToday} from "./HomeTeam";
 import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
 import {HomeDelegationSection} from "./HomeDelegation";
 import {HomeFollowCard,useDelegatedWork,useSupervisedFollowUps,type HomeFollowTab} from "./HomeFollowUps";
@@ -21,7 +21,7 @@ import {useGoogleCalendarWeek} from "./useGoogleCalendarWeek";
 import {fallbackCalendarItems,useHomeCalendar,type CalendarItem} from "./useHomeCalendar";
 import type {DelegatedWork} from "@jewelos/core";
 
-// The reports (former Dashboard) load only when Home shows them, after the personal sections.
+// The person's own performance; every other report is in Reports (owner 2026-12-23).
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
 // Clients shifted to the person's store, for people with CRM V2 only.
 const HomeAttendance=lazyPage("home-attendance",()=>import("./HomeAttendance").then((module)=>({default:module.HomeAttendance})));
@@ -55,7 +55,7 @@ const calendarPath=(item:CalendarItem)=>taskListPath({taskId:item.id,view:item.d
  * grant, 0517) with the Tasks section open; the pinned-people RPCs check the
  * same permission. `canVoice` (tasks.voice_assign) decides mic or Type.
  */
-export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,crmV2=false,focusReports=false,onNavigate}:{apps?:readonly HomeApp[];/** The person may open Attendance and check in. */attendance?:boolean;canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: the reports now live on Home (2026-12-09). */canReports?:boolean;canVoice?:boolean;/** CRM V2 access: clients shifted to the person's store show here. */crmV2?:boolean;/** Opened from /dashboard: scroll to the reports. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
+export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuickDelegate=false,canReports=false,canVoice=true,crmV2=false,focusReports=false,onNavigate}:{apps?:readonly HomeApp[];/** The person may open Attendance and check in. */attendance?:boolean;canManageOthers?:boolean;canQuickDelegate?:boolean;/** Dashboard section access: "My performance" at the end of Home. */canReports?:boolean;canVoice?:boolean;/** CRM V2 access: clients shifted to the person's store show here. */crmV2?:boolean;/** Opened from /dashboard: scroll to My performance. */focusReports?:boolean;notificationsPath?:string|undefined;onNavigate:(path:string)=>void}){
   const {branch,profile}=useAuth(); const [refreshSignal,setRefreshSignal]=useState(0); const [inboxSignal,setInboxSignal]=useState(0); const {data,error,loading,retry}=useAsyncData(fetchHomeSummary,[profile?.id]); const {team,refresh:refreshTeam}=useTeamToday(profile?.user_role);
   const delegated=useDelegatedWork(profile?.id,refreshSignal); const followUps=useSupervisedFollowUps(profile?.id,refreshSignal);
   const [layout,changeLayout]=useHomeLayout(profile?.id); const [workRange,setWorkRange]=useState<"overall"|"today">("today"); const myWork=useMyWork(profile?.id,workRange,refreshSignal); const [followTab,setFollowTab]=useState<HomeFollowTab>("delegated");
@@ -88,8 +88,6 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   const openFigure=(status?:"pending"|"overdue"|"completed")=>onNavigate(teamHero?"/task-templates?tab=overview":taskListPath({view:"mine",scope:status==="overdue"?"overdue":workRange,...(status?{status}:{})}));
   const dateLine=today.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:tz});
   const show=(id:HomeSection)=>!layout.hidden.includes(id);
-  // Team figures live in the reports when the person can see them; otherwise Home keeps its own.
-  const teamOnHome=team&&!canReports?team:null;
   const attentionPanel=<section aria-labelledby="home-attention-heading" className="ds-card px-4 pb-2 pt-4 sm:px-5">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold leading-6 tracking-[-0.02em]" id="home-attention-heading">Do next</h2><LinkButton aria-label="View all tasks" onClick={()=>onNavigate("/tasks")}>All tasks<ChevronRight size={14}/></LinkButton></div>
     {next.length?<ul className="mt-1 divide-y divide-task-border/70">{next.map((task)=>{const path=taskPath(task);return <li key={task.id}><a className="-mx-2 flex min-h-[3.75rem] items-center gap-3 rounded-xl px-2 py-2 hover:bg-task-muted" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span aria-hidden className={cn("size-6 shrink-0 rounded-full border-2",task.overdue?"border-task-overdue":"border-task-text-muted/40")}/><span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.3125rem]">{task.title}</span>{task.overdue||task.priority==="high"?<span className="block text-[13px] text-task-text-muted">{task.overdue?`Due ${dueLabel(task.due_at,tz)}`:"High priority"}</span>:null}</span><Chip tone={task.overdue?"rose":"slate"}>{task.overdue?"Overdue":dueLabel(task.due_at,tz).replace(/^Today, /,"")}</Chip></a></li>;})}</ul>
@@ -108,10 +106,8 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
       </div>,
     follow_ups:show("follow_ups")?<HomeFollowCard delegated={delegated} followUps={followUps} onNavigate={onNavigate} onTab={setFollowTab} tab={followTab} timezone={tz}/>:null,
     work:show("work")?<section aria-labelledby="home-work-heading"><div className="mb-3 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-extrabold tracking-[-0.02em]" id="home-work-heading">Your work</h2></div></div>{followUps?.isCoordinator?<Suspense fallback={<div aria-label="Loading your work" className="skeleton h-72 rounded-2xl" role="status"/>}><HomePcWork onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:<HomeWorkCards data={data} onNavigate={onNavigate}/>}</section>:null,
-    // Leaders without the reports keep the team's day here; everyone with them gets the reports.
-    reports:teamOnHome?<HomeTeamSection onNavigate={onNavigate} onOpenPerson={(row)=>setPerson({id:row.user_profile_id,name:row.employee_name,subtitle:[row.department_name,row.branch_name].filter(Boolean).join(" · ")||null})} team={teamOnHome}/>:canReports&&show("reports")?<section aria-labelledby="home-reports-heading" className="scroll-mt-24 space-y-3" id="home-reports">
-        <div><h2 className="text-lg font-extrabold tracking-[-0.02em]" id="home-reports-heading">Reports</h2></div>
-        <Suspense fallback={<div aria-label="Loading reports" className="skeleton h-64 rounded-2xl" role="status"/>}><DashboardView embedded onNavigate={onNavigate}/></Suspense>
+    reports:canReports&&show("reports")?<section aria-labelledby="home-reports-heading" className="scroll-mt-24" id="home-reports">
+        <Suspense fallback={<div aria-label="Loading your performance" className="skeleton h-64 rounded-2xl" role="status"/>}><DashboardView/></Suspense>
       </section>:null,
   };
   return <section className="text-task-text">

@@ -16,7 +16,7 @@ export const HOME_SECTIONS: ReadonlyArray<Readonly<{ id: HomeSection; label: str
   { id: "quick_delegation", label: "Quick delegation", hint: "Only for people given it" },
   { id: "follow_ups", label: "Delegated and follow-ups", hint: "Work you gave others; Process Coordinator follow-ups" },
   { id: "work", label: "Your work", hint: "Tasks, FMS steps and forms by type" },
-  { id: "reports", label: "Reports", hint: "Employee performance, Management insights, Supervision" },
+  { id: "reports", label: "My performance", hint: "Your own tasks, scores and walk-ins" },
 ];
 export type HomeLayoutState = Readonly<{ hidden: readonly HomeSection[]; order: readonly HomeSection[] }>;
 const VALID = new Set<string>(HOME_SECTIONS.map((section) => section.id));

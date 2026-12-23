@@ -11,7 +11,7 @@ vi.mock("@jewelos/data/customers/crmWorkspace", () => ({ loadCrmDashboard: mocks
 import { ReportFigures, checkedInByDay, onTimeShare } from "./ReportFigures";
 import { reportTabOf, type ReportSources } from "./reportTabs";
 
-const none: ReportSources = { tasks: null, attendance: false, calls: null, crmV1: false, crmV2: false, queryStudio: false };
+const none: ReportSources = { tasks: null, attendance: false, calls: null, crmV1: false, crmV2: false, queryStudio: false, insights: false };
 const point = (day: string, on_time: number, late: number) => ({ bucket_start: day, due: 10, on_time, late, completed_untimed: 0, remaining: 0 });
 const payload = (on_time: number, late: number) => ({ summary: { on_time, late, completed_untimed: 0, overdue: 1 }, employees: [], trend: [point("2026-12-01", on_time, late), point("2026-12-02", 0, 0), point("2026-12-03", on_time, late)] });
 beforeEach(() => { Object.values(mocks).forEach((mock) => mock.mockResolvedValue({})); mocks.crm.mockResolvedValue({ totals: {}, trend: { by: "day", rows: [] } }); mocks.analytics.mockResolvedValue({ reasons: [] }); });
