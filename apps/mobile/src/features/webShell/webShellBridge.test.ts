@@ -210,6 +210,17 @@ describe("calling bridge (migration 0588)", () => {
       .toEqual({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "+919820058701", store: "v1" });
     expect(parseWebShellMessage(message({ kind: "calls.whatsapp", requestId: "r10", callId: CALL, number: "https://evil.example", store: "v1" }))).toBeNull();
   });
+  it("reads app 4's phone alerts commands (migration 0600)", () => {
+    const register = { kind: "alerts.register", requestId: "r11", url: "https://abc.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiJ9.e30.sig_part", deviceId: CALL, secret: "a".repeat(64) };
+    expect(parseWebShellMessage(message(register))).toEqual({ ...register, deviceId: CALL });
+    expect(parseWebShellMessage(message({ ...register, url: "http://abc.supabase.co" }))).toBeNull();
+    expect(parseWebShellMessage(message({ ...register, url: "https://abc.supabase.co/rest/v1" }))).toBeNull();
+    expect(parseWebShellMessage(message({ ...register, secret: "short" }))).toBeNull();
+    expect(parseWebShellMessage(message({ ...register, anonKey: "bad key with spaces" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "alerts.status", requestId: "r12" }))).toEqual({ kind: "alerts.status", requestId: "r12" });
+    expect(parseWebShellMessage(message({ kind: "alerts.unregister", requestId: "r13" }))).toEqual({ kind: "alerts.unregister", requestId: "r13" });
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r14", what: "battery" }))).toEqual({ kind: "calls.access", requestId: "r14", what: "battery" });
+  });
   it("needs the calling nonce, not the recorder's", () => {
     const nonce = "c".repeat(64);
     const raw = message({ kind: "calls.pending", requestId: "r6", bridgeNonce: nonce });
@@ -218,7 +229,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 3");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 4");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

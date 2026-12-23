@@ -157,8 +157,11 @@ function WebApp({ origin }: { origin: string }) {
       case "calls.access":
       case "calls.mark":
       case "calls.whatsapp":
+      case "alerts.status":
+      case "alerts.register":
+      case "alerts.unregister":
         if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) return;
-        void sendCallsCommand(message).then(emitCalls).catch((error: unknown) => {
+        void sendCallsCommand(message, origin).then(emitCalls).catch((error: unknown) => {
           const code = error instanceof Error && ["permission_denied", "unsupported_device", "calls_unavailable", "no_dialer", "upload_failed", "no_whatsapp"].includes(error.message) ? error.message : "command_rejected";
           emitCalls(JSON.stringify({ kind: "calls.reply", requestId: message.requestId, ok: false, error: code }));
         });

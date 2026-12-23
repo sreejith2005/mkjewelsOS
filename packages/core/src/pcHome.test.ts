@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followUpSlotAt, followUpSlotStates, followUpSlotsDue, parsePcHomeWork, pcDelayLabel, pcHomeRowPath, type PcHomeRow } from "./pcHome";
+import { followUpSlotAt, followUpSlotStates, followUpSlotsDue, parsePcHomeWork, parsePcWorkList, parsePcWorkSearch, pcDelayLabel, pcHomeRowPath, pcWorkPath, pcWorkPayload, type PcHomeRow } from "./pcHome";
 
 const TZ = "Asia/Kolkata";
 
@@ -92,5 +92,26 @@ describe("parsePcHomeWork", () => {
   it("refuses a malformed answer", () => {
     expect(() => parsePcHomeWork({ ...page, rows: [{ ...row, followed_slots: ["night"] }] })).toThrow();
     expect(() => parsePcHomeWork({ ...page, tabs: { today: 1 } })).toThrow();
+  });
+});
+
+describe("the All list", () => {
+  it("builds and reads its address", () => {
+    expect(pcWorkPath("fms")).toBe("/tasks/coordinator?type=fms");
+    expect(pcWorkPath("delegation", "overdue")).toBe("/tasks/coordinator?type=delegation&view=overdue");
+    expect(parsePcWorkSearch("?type=fms&view=pending")).toEqual({ category: "fms", view: "pending" });
+    expect(parsePcWorkSearch("?type=nope")).toEqual({ category: "checklist", view: "today" });
+  });
+  it("sends only filled filters", () => {
+    expect(pcWorkPayload({ category: "fms", view: "today", flow_id: "f1", stage_key: "", query: "  " })).toEqual({ category: "fms", view: "today", flow_id: "f1" });
+  });
+  it("reads the server's list and refuses a malformed one", () => {
+    const list = { isCoordinator: true, category: "fms", view: "today", timezone: "Asia/Kolkata", today: "2026-01-05",
+      tabs: { today: 1, overdue: 1, pending: 0, overall: 1 }, flows: [{ id: "f1", name: "Repair", total: 1, overdue: 1 }],
+      stages: [{ key: "collect", name: "Collect", total: 1, overdue: 1 }], people: [{ id: "u1", name: "Asha", total: 1, overdue: 1, followed_today: 0 }],
+      total: 0, rows: [] };
+    expect(parsePcWorkList(list).flows[0]?.name).toBe("Repair");
+    expect(() => parsePcWorkList({ ...list, people: [{ id: "u1" }] })).toThrow();
+    expect(parsePcWorkList({ isCoordinator: false, category: "fms", view: "today", timezone: "Asia/Kolkata", today: "2026-01-05" }).rows).toEqual([]);
   });
 });

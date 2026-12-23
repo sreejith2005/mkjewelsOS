@@ -253,6 +253,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const logout = useCallback(async () => {
+    // The phone stops getting this person's alerts (Android app, 0600); never holds sign-out up for long.
+    await import("@/features/notifications/phoneAlerts").then((module) => module.stopPhoneAlerts()).catch(() => undefined);
     await supabase.auth.signOut();
   }, []);
 

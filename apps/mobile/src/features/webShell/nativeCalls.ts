@@ -30,11 +30,17 @@ export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolea
     // WhatsApp calls show a saved contact's name: the contacts turn it into the number (migration 0591).
     // App 3 (migration 0594): switching on asks for direct calling too, so the call button dials without a second press.
     case "calls.settings": return [...(incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio, P.CALL_PHONE] : []), ...(whatsapp ? [P.READ_CONTACTS] : [])];
+    // Phone alerts (app 4): Android 13+ asks before an app may show notifications.
+    case "alerts.register": return sdk >= 33 && P.POST_NOTIFICATIONS ? [P.POST_NOTIFICATIONS] : [];
     default: return [];
   }
 }
 
-export async function sendCallsCommand(command: CallsCommand): Promise<string> {
+/**
+ * Sends one page command to Android. `origin` is the app's own web origin (from its configuration, never from the
+ * page): Android keeps it so the after-call card floating over other apps loads only JewelOS (app 4).
+ */
+export async function sendCallsCommand(command: CallsCommand, origin?: string): Promise<string> {
   const module = native();
   if (!module) throw new Error("calls_unavailable");
   if (Platform.OS !== "android") throw new Error("unsupported_device");
@@ -51,7 +57,7 @@ export async function sendCallsCommand(command: CallsCommand): Promise<string> {
       throw new Error("permission_denied");
     }
   }
-  const reply = await module.command(JSON.stringify(command));
+  const reply = await module.command(JSON.stringify(origin ? { ...command, shellOrigin: origin } : command));
   const value: unknown = reply ? JSON.parse(reply) : {};
   return JSON.stringify({ kind: "calls.reply", requestId: command.requestId, ok: true, data: value && typeof value === "object" ? value : {} });
 }

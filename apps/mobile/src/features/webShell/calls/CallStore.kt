@@ -45,6 +45,9 @@ object CallStore {
   /** JewelOS comes to the front when a call with a client ends, so its sheet is filled in at once (migration 0591). */
   fun popupEnabled(context: Context): Boolean = prefs(context).getBoolean("popup", false)
   fun enablePopup(context: Context) { prefs(context).edit().putBoolean("popup", true).apply() }
+  /** The JewelOS web origin, told by the app itself (never by the page); the floating after-call window loads it. */
+  fun webOrigin(context: Context): String? = prefs(context).getString("webOrigin", null)
+  fun setWebOrigin(context: Context, origin: String) { if (origin != webOrigin(context)) prefs(context).edit().putString("webOrigin", origin).apply() }
 
   /**
    * Whether the phone's own call recorder saves recordings (owner 2026-12-21): "ok" once a recording was found, "missing"

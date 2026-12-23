@@ -44,6 +44,7 @@ import {
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
+  CALL_SHEET_PATH,
   DEVELOPER_MODE_PATH,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
@@ -82,6 +83,8 @@ const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/
 const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
 // Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
+// The page inside the after-call card that floats over other apps (app 4, 0600).
+const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/CallSheetWindow").then((module) => ({ default: module.CallSheetWindow })));
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
@@ -98,6 +101,8 @@ const TasksCalendarPage = lazyPage("tasks-calendar", () => import("@/pages/Tasks
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
 const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
+// A Process Coordinator's "All" list for one work type (0599).
+const PcWorkPage = lazyPage("pc-work", () => import("@/features/home/pcWork/PcWorkPage").then((module) => ({ default: module.PcWorkPage })));
 const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/AssigningLeftPage").then((module) => ({ default: module.AssigningLeftPage })));
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
@@ -348,6 +353,13 @@ function AppShell() {
     return () => { active = false; };
   }, [profile?.id, refreshSectionControls]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["settings"], refresh: refreshSectionControls });
+  // Phone alerts in the Android app (0600): this phone is registered for the signed-in person, once.
+  useEffect(() => {
+    if (!profile?.id) return;
+    const id = profile.id;
+    const timer = window.setTimeout(() => { void import("@/features/notifications/phoneAlerts").then((module) => module.startPhoneAlerts(id)).catch(() => undefined); }, 1_500);
+    return () => window.clearTimeout(timer);
+  }, [profile?.id]);
   useEffect(() => {
     document.documentElement.dataset.tableDensity = preferences.table_density;
     return () => { delete document.documentElement.dataset.tableDensity; };
@@ -492,7 +504,7 @@ function AppShell() {
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
-      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
+      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : path === "/tasks/coordinator" ? <PcWorkPage onNavigate={navigate} search={search} /> : <TasksPage path={path} />
       : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
       : currentPage === "availability" ? <AvailabilityPage />
           : currentPage === "forms_library" ? <FormsPage />
@@ -507,6 +519,8 @@ function AppShell() {
   // Only Home and Tasks keep the button: elsewhere it covers list actions, and "New task" is in All apps.
   const voiceFloats = !classic || ["home", "dashboard", "checklist_tasks"].includes(currentPage);
   const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
+  // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
+  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} /></Suspense>;
   return (
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
     <ApplicationShell

@@ -89,7 +89,7 @@ select lives_ok($$select search_assignment_recipients('{"kind":"task"}','4382000
 select throws_ok($$select pg_temp.assign_to('43840000-0000-4000-8000-000000000010')$$,'42501',null,'cross tenant assignment denied');
 
 select lives_ok($$select create_manual_task_with_mode_with_audit(
-  '{"title":"Author in loop","planned_datetime":"2030-11-22T10:00:00Z","branch_id":"43820000-0000-4000-8000-000000000001","department_id":"43830000-0000-4000-8000-000000000002","task_type":"delegation"}',
+  '{"title":"Author in loop","planned_datetime":"2030-11-22T10:00:00Z","branch_id":"43820000-0000-4000-8000-000000000001","department_id":"43830000-0000-4000-8000-000000000002","task_type":"delegation","requires_upload":false}',
   array['43840000-0000-4000-8000-000000000005'::uuid],
   array['43840000-0000-4000-8000-000000000004'::uuid,'43840000-0000-4000-8000-000000000006'::uuid],'[]')$$,'author can include themselves and another person in loop');
 insert into task_test_ids values ('review_schedule', save_recurring_todo_template_with_audit(null,
@@ -119,32 +119,50 @@ set local role authenticated;
 select lives_ok($$select start_on_demand_task_with_audit((select id from task_test_ids where kind='review_schedule'))$$,'named reviewer can assign an as-needed checklist occurrence');
 select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);
 
--- A checklist permits completion without uploading artificial evidence.
-insert into task_test_ids values ('manual',create_manual_task_with_mode_with_audit(
-  '{"title":"In Loop review","planned_datetime":"2030-11-22T10:00:00Z","branch_id":"43820000-0000-4000-8000-000000000001","department_id":"43830000-0000-4000-8000-000000000001","task_type":"checklist"}',
+-- A checklist permits completion without uploading artificial evidence. Since 0599 In Loop people only
+-- watch and follow up: a checklist needs no review, and a delegated task is reviewed by its delegator.
+insert into task_test_ids values ('checklist_loop',create_manual_task_with_mode_with_audit(
+  '{"title":"In Loop watch","planned_datetime":"2030-11-22T10:00:00Z","branch_id":"43820000-0000-4000-8000-000000000001","department_id":"43830000-0000-4000-8000-000000000001","task_type":"checklist"}',
   array['43840000-0000-4000-8000-000000000004'::uuid],
   array['43840000-0000-4000-8000-000000000005'::uuid,'43840000-0000-4000-8000-000000000006'::uuid],
   '[{"item_text":"Check","is_required":true,"sort_order":0}]'));
-select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'pending','In Loop enables manual task review');
-select lives_ok($$select update_task_with_audit((select id from task_test_ids where kind='manual'),'checklist',
-  (select id from task_checklists where task_instance_id=(select id from task_test_ids where kind='manual')),true)$$,'doer ticks required checklist');
-select lives_ok($$select update_task_with_audit((select id from task_test_ids where kind='manual'),'complete')$$,'doer completes work for review');
+select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='checklist_loop')),'not_required','In Loop does not make anyone a reviewer');
+select lives_ok($$select update_task_with_audit((select id from task_test_ids where kind='checklist_loop'),'checklist',
+  (select id from task_checklists where task_instance_id=(select id from task_test_ids where kind='checklist_loop')),true)$$,'doer ticks required checklist');
+select lives_ok($$select update_task_with_audit((select id from task_test_ids where kind='checklist_loop'),'complete')$$,'doer completes the checklist');
+select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='checklist_loop')),'not_required','a completed checklist needs no review');
+
+-- The assistant delegates to Accounts with Store Staff In Loop.
+insert into task_test_ids values ('manual',create_manual_task_with_mode_with_audit(
+  '{"title":"Delegation review","planned_datetime":"2030-11-22T10:00:00Z","branch_id":"43820000-0000-4000-8000-000000000001","department_id":"43830000-0000-4000-8000-000000000002","task_type":"delegation","requires_upload":false}',
+  array['43840000-0000-4000-8000-000000000005'::uuid],
+  array['43840000-0000-4000-8000-000000000006'::uuid],
+  '[]'));
+select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'pending','delegated work will be reviewed by the delegator');
+-- Delegated work needs uploaded evidence to complete; the fixture completes it directly.
+reset role;
+update task_instances set status='completed',actual_datetime=now() where id=(select id from task_test_ids where kind='manual');
+set local role authenticated;
+select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'pending','completed delegated work waits for review');
+select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000009',true);
 select throws_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'verified','')$$,'42501',null,'unrelated employee cannot review');
 select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000006',true);
-select ok((task_workspace_page('{"mode":"board","subsection":"inLoop","status":"pending","scope":"overall"}')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='manual')]),'completed work awaiting review appears in pending In Loop');
+select throws_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'verified','')$$,'42501',null,'In Loop cannot review');
+select ok(not ((task_workspace_page('{"mode":"board","subsection":"inLoop","status":"pending","scope":"overall"}')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='manual')])),'completed work is not pending in In Loop');
+select ok((task_workspace_page('{"mode":"board","subsection":"inLoop","status":"completed","scope":"overall"}')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='manual')]),'completed work shows as completed in In Loop');
 select ok(can_read_task((select id from task_test_ids where kind='manual')),'cross-store In Loop user reads this task');
-select throws_ok($$select update_task_with_audit((select id from task_test_ids where kind='manual'),'complete')$$,'42501',null,'reviewer cannot perform doer actions');
-select throws_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'rejected','')$$,'22023',null,'rejection requires reason');
-select lives_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'rejected','Please recheck')$$,'second In Loop person can return completed manual work');
-select is((select status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'rejected','rejected work returns to doer');
+select throws_ok($$select update_task_with_audit((select id from task_test_ids where kind='manual'),'complete')$$,'42501',null,'In Loop cannot perform doer actions');
 select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);
-select lives_ok($$select update_task_with_audit((select id from task_test_ids where kind='manual'),'complete')$$,'doer resubmits rejected work');
-select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000005',true);
-select lives_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'verified','')$$,'first In Loop person approves resubmitted work');
+select throws_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'rejected','')$$,'22023',null,'rejection requires reason');
+select lives_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'rejected','Please recheck')$$,'the delegator returns completed work');
+select is((select status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'rejected','rejected work returns to doer');
+reset role;
+update task_instances set status='completed',actual_datetime=now() where id=(select id from task_test_ids where kind='manual');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','43800000-0000-4000-8000-000000000004',true);
+select lives_ok($$select verify_recurring_task_with_audit((select id from task_test_ids where kind='manual'),'verified','')$$,'the delegator approves resubmitted work');
 select is((select verification_status::text from task_instances where id=(select id from task_test_ids where kind='manual')),'verified','review decision persists');
-
-select ok(not ((task_workspace_page('{"mode":"board","subsection":"inLoop","status":"pending","scope":"overall"}')->'ids') @> to_jsonb(array[(select id from task_test_ids where kind='manual')])),'approved work leaves pending In Loop');
 
 reset role;
 select ok(exists(select 1 from audit_logs where record_id=(select id from task_test_ids where kind='manual') and action='recurring_task_verified'),'review writes audit');

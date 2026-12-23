@@ -1,7 +1,9 @@
 package com.jewelos.mobile.calls
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.telecom.TelecomManager
@@ -35,6 +37,7 @@ import org.json.JSONObject
  */
 class CallsModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = "JewelOSCalls"
+  private val commands = CallsCommands(context) { context.currentActivity }
 
   init { emitter = { value -> if (context.hasActiveReactInstance()) context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("JewelOSCalls", value.toString()) } }
 
@@ -46,27 +49,9 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 
   @ReactMethod fun command(raw: String, promise: Promise) {
     try {
-      val command = JSONObject(raw)
-      val reply = when (command.getString("kind")) {
-        "calls.dial" -> dial(command)
-        "calls.pending" -> pending()
-        "calls.upload" -> upload(command)
-        "calls.ack" -> ack(command)
-        "calls.settings" -> {
-          if (command.optBoolean("incoming")) CallStore.enableIncoming(context, System.currentTimeMillis())
-          if (command.optBoolean("whatsapp")) CallStore.enableWhatsapp(context)
-          if (command.optBoolean("popup")) CallStore.enablePopup(context)
-          status()
-        }
-        "calls.status" -> status()
-        "calls.access" -> access(command.getString("what"))
-        "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
-        "calls.whatsapp" -> whatsapp(command)
-        else -> throw IllegalArgumentException("command_rejected")
-      }
-      promise.resolve(reply.toString())
+      promise.resolve(commands.run(JSONObject(raw)).toString())
     } catch (error: Exception) {
-      val code = error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp") } ?: "command_rejected"
+      val code = CallsCommands.errorCode(error)
       promise.reject(code, code)
     }
   }
@@ -74,10 +59,53 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
   @ReactMethod fun addListener(name: String) {}
   @ReactMethod fun removeListeners(count: Int) {}
 
+  companion object {
+    @Volatile private var emitter: ((JSONObject) -> Unit)? = null
+    /** The floating after-call window (CallOverlay) hears the same events while it is open. */
+    @Volatile var overlayEmitter: ((JSONObject) -> Unit)? = null
+    fun emit(value: JSONObject) { emitter?.invoke(value); overlayEmitter?.invoke(value) }
+  }
+}
+
+/**
+ * The calls commands, shared by the app's page (CallsModule) and the floating after-call window (CallOverlay), which
+ * has no activity: commands that open another app need one and are refused there. Since app 4 also phone alerts
+ * (migration 0600): alerts.status, alerts.register, alerts.unregister.
+ */
+class CallsCommands(private val context: Context, private val currentActivity: () -> Activity?) {
+  fun run(command: JSONObject): JSONObject {
+    // Added by the app itself (never by the page): the web origin the floating window loads.
+    command.optString("shellOrigin").takeIf { Regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?$").matches(it) }?.let { CallStore.setWebOrigin(context, it) }
+    return when (command.getString("kind")) {
+      "calls.dial" -> dial(command)
+      "calls.pending" -> pending()
+      "calls.upload" -> upload(command)
+      "calls.ack" -> ack(command)
+      "calls.settings" -> {
+        if (command.optBoolean("incoming")) CallStore.enableIncoming(context, System.currentTimeMillis())
+        if (command.optBoolean("whatsapp")) CallStore.enableWhatsapp(context)
+        if (command.optBoolean("popup")) CallStore.enablePopup(context)
+        status()
+      }
+      "calls.status" -> status()
+      "calls.access" -> access(command.getString("what"))
+      "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
+      "calls.whatsapp" -> whatsapp(command)
+      "alerts.status" -> Alerts.status(context)
+      "alerts.register" -> {
+        Alerts.save(context, command.getString("url"), command.getString("anonKey"), command.getString("deviceId"), command.getString("secret"))
+        AlertsService.start(context)
+        Alerts.status(context)
+      }
+      "alerts.unregister" -> { Alerts.clear(context); AlertsService.stop(context); Alerts.status(context) }
+      else -> throw IllegalArgumentException("command_rejected")
+    }
+  }
+
   private fun dial(command: JSONObject): JSONObject {
     val number = command.getString("number")
     require(Regex("^\\+[1-9][0-9]{7,14}$").matches(number)) { "command_rejected" }
-    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    val activity = currentActivity() ?: throw IllegalStateException("activity_required")
     // Without the dialler permission the dial pad opens with the number and the person presses Call.
     val direct = CallDevice.granted(context, Manifest.permission.CALL_PHONE)
     val intent = Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))
@@ -181,9 +209,11 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       // The Phone app's own call settings, where auto call recording is switched on (Samsung, Xiaomi, OnePlus, Vivo...).
       "recorder" -> { CallStore.confirmRecorder(context); Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+      // Phone alerts (app 4): Android's list where JewelOS is allowed to run without battery limits.
+      "battery" -> Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       else -> throw IllegalArgumentException("command_rejected")
     }
-    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    val activity = currentActivity() ?: throw IllegalStateException("activity_required")
     try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("activity_required") }
     return status()
   }
@@ -192,7 +222,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
   private fun whatsapp(command: JSONObject): JSONObject {
     val number = command.getString("number")
     require(Regex("^\\+[1-9][0-9]{7,14}$").matches(number)) { "command_rejected" }
-    val activity = context.currentActivity ?: throw IllegalStateException("activity_required")
+    val activity = currentActivity() ?: throw IllegalStateException("activity_required")
     CallStore.startWhatsApp(context, command.getString("callId"), command.getString("store"), number, System.currentTimeMillis())
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + number.removePrefix("+")))
     try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("no_whatsapp") }
@@ -209,7 +239,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     Thread {
       val ok = CallDevice.upload(context, uri, url, mime)
       if (ok) CallStore.update(context, entryId) { it.put("uploaded", true) }
-      emit(JSONObject().put("kind", "calls.uploaded").put("entryId", entryId).put("ok", ok))
+      CallsModule.emit(JSONObject().put("kind", "calls.uploaded").put("entryId", entryId).put("ok", ok))
     }.start()
     return JSONObject().put("started", true)
   }
@@ -222,7 +252,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 
   private fun defaultDialer(): String? = try { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage } catch (error: Exception) { null }
 
-  private fun status(): JSONObject = JSONObject()
+  fun status(): JSONObject = JSONObject()
     .put("incoming", CallStore.incomingEnabled(context))
     .put("whatsapp", CallStore.whatsappEnabled(context))
     .put("popup", CallStore.popupEnabled(context))
@@ -244,8 +274,8 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
   companion object {
     /** How long the recorder's file is looked for after a call ends. */
     private const val RECORDING_WAIT_MS = 180_000L
-    @Volatile private var emitter: ((JSONObject) -> Unit)? = null
-    fun emit(value: JSONObject) { emitter?.invoke(value) }
+    fun errorCode(error: Exception): String =
+      error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp") } ?: "command_rejected"
   }
 }
 
