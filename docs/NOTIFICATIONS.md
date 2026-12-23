@@ -222,6 +222,8 @@ When a coordinator presses the reminder bell (`pc_record_activity_v1`, action `r
 `MAIL_USER` (the sending address) and `MAIL_PASSWORD` (for Google: an app password, not the account password), typed by
 the owner; then Notifications > Reminders > **Phone alerts and email** > **Start**. Optional secrets: `MAIL_HOST`
 (default `smtp.gmail.com`; port 465 with TLS, since Supabase blocks 25 and 587), `MAIL_FROM`, `JEWELOS_APP_URL`.
+Hosted API sessions refuse an UPDATE or DELETE without WHERE (pg-safeupdate), also inside functions; plain local
+Postgres does not. 0606 corrected two such updates in 0603 that made **Start** fail.
 **Stop:** `select cron.unschedule('notification-sender');` stops email and browser alerts; notifications and Home go on.
 
 ### Phase 7: other modules
