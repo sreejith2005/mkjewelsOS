@@ -93,3 +93,12 @@ Deno.test("Start proves email with a real message and says what is missing", asy
   assertEquals((await (await handleSender(start(), missing.gateway, null, config, noPost)).json()).email_ready, false);
   assertEquals(missing.log.setup, [false]);
 });
+
+Deno.test("a failed Start names the step, never data", async () => {
+  const actor = { setupActor: async () => ({ name: "Owner", email: null }) };
+  const start = () => new Request("http://x", { method: "POST", headers: { Authorization: "Bearer owner" } });
+  const known = fake({ ...actor, setup: () => Promise.reject(new Error("notification_sender_setup_failed 21000")) });
+  assertEquals(await (await handleSender(start(), known.gateway, null, config, noPost)).json(), { error: "Sending failed", step: "notification_sender_setup_failed 21000" });
+  const other = fake({ ...actor, setup: () => Promise.reject(new Error("row (sales@shop.example)")) });
+  assertEquals((await (await handleSender(start(), other.gateway, null, config, noPost)).json()).step, "unknown");
+});

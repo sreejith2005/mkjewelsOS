@@ -114,7 +114,9 @@ export async function handleSender(request: Request, gateway: SenderGateway | nu
     if (emailError && mailer) await gateway.report(emailError);
     return json(200, { started: true, email_ready: emailError === null, email_error: emailError, test_sent_to: testSentTo });
   } catch (error) {
-    console.error("notification_sender_failed", error instanceof Error ? error.message : "unknown");
-    return json(500, { error: "Sending failed" });
+    // The failing step and its database code only ("notification_sender_setup_failed 21000"), never data.
+    const step = error instanceof Error && /^[a-z0-9_]+_failed( [A-Z0-9]+)?$/.test(error.message) ? error.message : "unknown";
+    console.error("notification_sender_failed", step);
+    return json(500, { error: "Sending failed", step });
   }
 }

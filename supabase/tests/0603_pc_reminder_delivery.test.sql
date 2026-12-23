@@ -102,7 +102,7 @@ select throws_ok($$select * from web_push_subscriptions$$, '42501', null, 'the b
 reset role;
 create temp table mail as select d.id from notification_deliveries d join notification_events e on e.id = d.event_id where e.source_record_id = (select id from ids where kind = 'quote') and d.channel = 'email';
 select is(notification_sender_has_work(), false, 'nothing is called before email is set up');
-update notification_sender_config set email_ready_at = now();
+update notification_sender_config set email_ready_at = now() where singleton;
 select is(notification_sender_has_work(), true, 'a waiting email is work');
 select is(notification_email_payload((select id from mail))->>'to', 'sales.staff@pcr-shop.in', 'it goes to the official address');
 select is(notification_email_payload((select id from mail))->>'title', 'PCR Send quotation', 'with the task');
