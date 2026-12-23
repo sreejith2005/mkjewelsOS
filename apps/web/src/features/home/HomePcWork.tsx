@@ -12,6 +12,7 @@ import {
 import { fetchPcHomeWork } from "@jewelos/data/tasks/pcHome";
 import { cn } from "@/lib/utils";
 import { PcWorkRow } from "./pcWork/PcWorkRow";
+import { useBackTab } from "@/lib/backStack";
 
 const ROW_LIMIT = 30;
 export const PC_CARDS: Readonly<Record<PcHomeCategory, { title: string; short: string; icon: LucideIcon }>> = {
@@ -28,6 +29,8 @@ export const PC_CARDS: Readonly<Record<PcHomeCategory, { title: string; short: s
  */
 export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: Readonly<{ onNavigate: (path: string) => void; refreshSignal: number; variant?: "classic" | "focus" }>) {
   const [tab, setTab] = useState<PcHomeTab>("today");
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab("pc-home", tab, setTab, PC_HOME_TABS);
   const [category, setCategory] = useState<PcHomeCategory>("delegation");
   const [data, setData] = useState<PcHomeWork | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
     <div className="space-y-3">
       <div aria-label="Show work" className="grid grid-cols-4 rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border sm:inline-flex sm:gap-1" role="tablist">
         {PC_HOME_TABS.map((id) => (
-          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-sm transition-colors sm:shrink-0 sm:px-3", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => setTab(id)} role="tab" type="button">
+          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-sm transition-colors sm:shrink-0 sm:px-3", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => selectTab(id)} role="tab" type="button">
             {PC_HOME_TAB_LABELS[id]}
             <span className={cn("rounded-full px-1.5 text-xs tabular-nums", id === "overdue" && data.tabs.overdue ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{data.tabs[id]}</span>
           </button>

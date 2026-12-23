@@ -12,6 +12,7 @@ import {
 import { fetchTaskPerformanceRecords } from "@jewelos/data/analytics/index";
 import { usePerformanceRequest } from "./usePerformanceRequest";
 import { swatchStyle } from "./charts";
+import { useBackLayer } from "@/lib/backStack";
 
 const PAGE = 25;
 const when = (value: string | null) =>
@@ -40,6 +41,8 @@ export type RecordsSelection = {
 };
 
 export function RecordsDrawer({ selection, onClose }: { selection: RecordsSelection; onClose: () => void }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [selection]);
   const key = JSON.stringify([selection.filter, selection.selector, selection.stageKey ?? null, offset]);

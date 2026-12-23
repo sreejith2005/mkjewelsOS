@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, Inbox, Loader2, X } from "@/components/icon
 import { scoreBand, SCORE_BAND_LABEL, type ConversationStatusText } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "@/lib/backStack";
 
 /** A calm card: the one surface style used across Store Intelligence. */
 export function Panel({ title, action, children, className, titleId, description, info }: {
@@ -121,6 +122,8 @@ export function TabBar<T extends string>({ items, current, onSelect, label, mode
  * Escape closes, and focus returns to the opener.
  */
 export function Drawer({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const titleId = useId(); const panel = useRef<HTMLElement>(null); const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

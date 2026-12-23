@@ -25,10 +25,11 @@ import { IdentityConfirmationPanel } from "@/features/tasks/import/IdentityConfi
 import { taskImportOutcomeMessage } from "@/features/tasks/import/outcomeMessage";
 import { TimingPresetFields } from "@/features/tasks/import/TimingPresetFields";
 import { hashTaskImportPayload, parseTaskImportFile, type TaskBulkImportIssue, type TaskBulkImportPayload } from "@/features/tasks/import/workbook";
+import { pushPage } from "@/lib/backStack";
 
 function downloadBlob(contents: BlobPart, name: string, type: string) { const url=URL.createObjectURL(new Blob([contents],{type})); const anchor=document.createElement("a"); anchor.href=url; anchor.download=name; anchor.click(); URL.revokeObjectURL(url); }
 async function hashRows(rows: readonly unknown[]) { const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(rows))); return [...new Uint8Array(digest)].map((item)=>item.toString(16).padStart(2,"0")).join(""); }
-function navigate(path: string) { window.history.pushState({},"",path); window.dispatchEvent(new PopStateEvent("popstate")); }
+function navigate(path: string) { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); }
 
 export function TaskBulkImportPage({ onBack }: { onBack: () => void }) {
   const [payload,setPayload]=useState<TaskBulkImportPayload|null>(null);

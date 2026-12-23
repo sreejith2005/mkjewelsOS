@@ -16,6 +16,7 @@ import { CustomerStdBoard } from "./CustomerStdBoard";
 import { CustomerNameReview } from "./CustomerNameReview";
 import { CrmPageHeader, ErrorPanel, SkeletonRows } from "./crmUi";
 import { hasPermission } from "@jewelos/core";
+import { useBackTab } from "@/lib/backStack";
 
 type Can = CustomerStdOverview["can"];
 
@@ -53,6 +54,8 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
   const [field, setField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"board" | "fields" | "names">("board");
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab<"board" | "fields" | "names">("customer-standards", tab, setTab, ["board", "fields", "names"]);
   const auth = useOptionalAuth();
   const canNames = Boolean(auth?.access && hasPermission(auth.access, "customers.review_data"));
   const reload = useCallback(() => {
@@ -72,9 +75,9 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
 
       {overview ? (
         <div aria-label="Clean-up workspace" className="mb-4 grid auto-cols-fr grid-flow-col rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
-          <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => setTab("board")} role="tab" type="button">Clean up</button>
-          {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => setTab("names")} role="tab" type="button">Names</button> : null}
-          <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => setTab("fields")} role="tab" type="button">Lists and settings</button>
+          <button aria-selected={tab === "board"} className={tabClass(tab === "board")} onClick={() => selectTab("board")} role="tab" type="button">Clean up</button>
+          {canNames ? <button aria-selected={tab === "names"} className={tabClass(tab === "names")} onClick={() => selectTab("names")} role="tab" type="button">Names</button> : null}
+          <button aria-selected={tab === "fields"} className={tabClass(tab === "fields")} onClick={() => selectTab("fields")} role="tab" type="button">Lists and settings</button>
         </div>
       ) : null}
       {overview && tab === "board" ? (

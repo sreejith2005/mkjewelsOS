@@ -27,6 +27,7 @@ import {
   type DepartmentAssignment,
 } from "@jewelos/data/users/processCoordinators";
 import { Button, Field, Modal, Notice } from "@/components/ui";
+import { useBackTab } from "@/lib/backStack";
 
 /**
  * Users › Process Coordinators (migration 0497). Department responsibility is the main path:
@@ -52,6 +53,8 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
   const [data, setData] = useState<PcManagement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "process-coordinators" ? "gaps" : "matrix"));
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab<Tab>("process-coordinators", tab, setTab, ["matrix", "coverage", "gaps", "advanced", "reminders", "history"]);
   const [editing, setEditing] = useState<PcCoordinator | null>(null);
   const [open, setOpen] = useState(() => !!onClose || new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
 
@@ -86,10 +89,10 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
           {!data && !error ? <div aria-label="Loading Process Coordinators" className="skeleton h-40 rounded-xl" role="status" /> : null}
           {data ? (
             <>
-              <Summary data={data} onOpenGaps={() => setTab("gaps")} />
+              <Summary data={data} onOpenGaps={() => selectTab("gaps")} />
               <div aria-label="Process Coordinator views" className="flex flex-wrap gap-1 rounded-xl bg-charcoal/60 p-1" role="tablist">
                 {TABS.map(([key, label]) => (
-                  <button aria-selected={tab === key} className={`min-h-10 rounded-lg px-3 text-sm ${tab === key ? "bg-gold/15 font-semibold text-champagne ring-1 ring-gold/40" : "text-soft-grey hover:text-champagne"}`} key={key} onClick={() => setTab(key)} role="tab" type="button">
+                  <button aria-selected={tab === key} className={`min-h-10 rounded-lg px-3 text-sm ${tab === key ? "bg-gold/15 font-semibold text-champagne ring-1 ring-gold/40" : "text-soft-grey hover:text-champagne"}`} key={key} onClick={() => selectTab(key)} role="tab" type="button">
                     {label}{key === "gaps" && data.uncovered ? <span className="ml-1.5 rounded-full bg-danger/20 px-1.5 text-xs text-danger">{data.uncovered}</span> : null}
                   </button>
                 ))}

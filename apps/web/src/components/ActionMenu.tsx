@@ -2,6 +2,7 @@ import type { IconType } from "@/components/icons/createIcon";
 import { useEffect, useId, useRef, useState } from "react";
 import { MoreHorizontal } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "@/lib/backStack";
 
 export type ActionMenuItem = Readonly<{
   label: string;
@@ -31,6 +32,8 @@ export function ActionMenu({ label, items, className }: { label: string; items: 
   }, [open]);
   if (!items.length) return null;
   const close = () => { setOpen(false); buttonRef.current?.focus(); };
+  // Back (browser, phone) folds the open menu (lib/backStack).
+  useBackLayer(() => setOpen(false), open);
   const onMenuKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const entries = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])];
     const at = entries.indexOf(document.activeElement as HTMLButtonElement);

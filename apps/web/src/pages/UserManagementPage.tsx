@@ -37,6 +37,7 @@ import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorSco
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
 import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase, roleTitle } from "@/lib/format";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
+import { pushPage, useBackTab } from "@/lib/backStack";
 
 /** A System role choice: a stored role, or Director (the Admin role limited to chosen franchises and stores). */
 type RoleChoice = UserRole | typeof DIRECTOR_CHOICE;
@@ -133,10 +134,12 @@ export function EditUser({
   const oldCrmRole = user.user_role === "crm" && !data.departments.some((item) => item.id === user.department_id && (item.is_crm ?? /crm/i.test(item.name)));
   const initialRole: RoleChoice = wasDirector ? DIRECTOR_CHOICE : user.user_role;
   const [editorTab, setEditorTab] = useState<"details" | "access">("details");
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectEditorTab = useBackTab<"details" | "access">("employee-editor", editorTab, setEditorTab, ["details", "access"]);
   const canDelete = hasPermission(access, "users.delete");
   const canReassign = hasPermission(access, "tasks.view_all");
   const openReassign = () => {
-    window.history.pushState({}, "", `/task-templates?tab=tasks&user=${encodeURIComponent(user.id)}&reassign=1`);
+    pushPage(`/task-templates?tab=tasks&user=${encodeURIComponent(user.id)}&reassign=1`);
     window.dispatchEvent(new PopStateEvent("popstate"));
     onClose();
   };
@@ -309,7 +312,7 @@ export function EditUser({
   return (
     <Modal onClose={onClose} title={`Edit ${user.employee_name}`} wide>
       {sectionAccess ? <div aria-label="Employee editor" className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-task-border bg-task-muted p-1 sm:inline-grid" role="tablist">
-        {([["details", "Employee details"], ["access", "Section access"]] as const).map(([key, label]) => <button aria-controls={`employee-editor-${key}`} aria-selected={editorTab === key} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${editorTab === key ? "bg-task-bg text-task-text shadow-sm ring-1 ring-gold/40" : "text-task-text-muted hover:text-task-text"}`} id={`employee-editor-tab-${key}`} key={key} onClick={() => setEditorTab(key)} role="tab" type="button">{label}</button>)}
+        {([["details", "Employee details"], ["access", "Section access"]] as const).map(([key, label]) => <button aria-controls={`employee-editor-${key}`} aria-selected={editorTab === key} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${editorTab === key ? "bg-task-bg text-task-text shadow-sm ring-1 ring-gold/40" : "text-task-text-muted hover:text-task-text"}`} id={`employee-editor-tab-${key}`} key={key} onClick={() => selectEditorTab(key)} role="tab" type="button">{label}</button>)}
       </div> : null}
       {sectionAccess && editorTab === "access" ? <div aria-labelledby="employee-editor-tab-access" id="employee-editor-access" role="tabpanel">{sectionAccess}</div> : null}
       <form className={editorTab === "access" && sectionAccess ? "hidden" : "space-y-5"} id="employee-editor-details" onSubmit={submit}>

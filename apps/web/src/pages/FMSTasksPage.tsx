@@ -13,6 +13,7 @@ import { FmsFunnelDetails, FmsOutcomeStrip } from "@/features/fms/workspace/FmsO
 import { FmsInstanceDetail } from "@/features/fms/workspace/FmsInstanceDetail";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { cn } from "@/lib/utils";
+import { pushPage } from "@/lib/backStack";
 
 export type FmsWorkspacePerson = Readonly<{ id: string; employee_name: string }>;
 export type FmsWorkspaceVersion = Readonly<{ id: string; version: number; status: string }>;
@@ -25,7 +26,7 @@ const STATUS_OPTIONS: readonly { value: FmsRecordStatus; label: string }[] = [
   { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "do_not_contact", label: "Do not contact" }, { value: "other", label: "Other ending" },
   { value: "unspecified", label: "Finished without End Node" }, { value: "completed", label: "All completed" }, { value: "cancelled", label: "Cancelled" },
 ];
-const navigate = (path: string) => { window.history.pushState({}, "", path); window.dispatchEvent(new PopStateEvent("popstate")); };
+const navigate = (path: string) => { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); };
 
 /** What the row's main button does, named for what is waiting. */
 export function fmsRecordNextAction(record: FmsFlowRecord): { label: string; path: string | null } {

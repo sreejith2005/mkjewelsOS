@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, X } from "@/components/icons";
+import { useBackLayer } from "@/lib/backStack";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,6 +24,8 @@ export function Sheet({ back = false, children, closeLabel = "Close", descriptio
   back?: boolean;
 }>) {
   const titleId = useId();
+  // Back (browser, phone) closes the sheet, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

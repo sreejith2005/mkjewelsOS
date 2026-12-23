@@ -6,6 +6,7 @@ import { defaultSupervisedWorkFilter, supervisedWorkPath, type SupervisedWorkPag
 import { loadMyDelegatedWork } from "@jewelos/data/tasks/delegation";
 import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { cn } from "@/lib/utils";
+import { useBackTab } from "@/lib/backStack";
 
 const SUPERVISING_PATH = "/tasks?view=supervising";
 // Work you gave someone opens in Tasks › Delegated.
@@ -182,6 +183,8 @@ export function HomeFollowCard({ delegated, followUps, onNavigate, onTab, tab, t
 }>) {
   const hasDelegated = Boolean(delegated?.rows.length);
   const hasFollowUps = Boolean(followUps?.isCoordinator && followUps.counts.open > 0);
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const select = useBackTab<HomeFollowTab>("home-follow", tab, onTab, ["delegated", "follow_ups"]);
   if (!hasDelegated && !hasFollowUps) return null;
   if (!hasFollowUps && delegated) return <HomeDelegatedSection onNavigate={onNavigate} timezone={timezone} work={delegated} />;
   if (!hasDelegated && followUps) return <HomeFollowUpsSection onNavigate={onNavigate} page={followUps} timezone={timezone} />;
@@ -193,7 +196,7 @@ export function HomeFollowCard({ delegated, followUps, onNavigate, onTab, tab, t
     <section aria-label="Delegated and follow-ups" className="ds-card p-4 shadow-card sm:p-5" id="home-follow-card">
       <div aria-label="Delegated and follow-ups" className="mb-4 flex gap-1 overflow-x-auto rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
         {tabs.map(([id, label, count, danger]) => (
-          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-base transition-colors", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => onTab(id)} role="tab" type="button">
+          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-base transition-colors", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => select(id)} role="tab" type="button">
             {id === "delegated" ? <Send aria-hidden className="size-4 text-gold-secondary" /> : <ShieldCheck aria-hidden className="size-4 text-gold-secondary" />}
             {label}
             <span className={cn("rounded-full px-1.5 text-xs tabular-nums", danger ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{count}</span>

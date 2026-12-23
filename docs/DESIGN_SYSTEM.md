@@ -163,6 +163,24 @@ person prefers reduced motion.
   descriptions and shell actions. It never searches records.
 - **Phones:** the hamburger and **More** in the bottom bar open the same drawer.
 
+## Back, one step at a time (owner request 2026-12-23)
+
+The browser's Back button, the phone's Back gesture (the Android app's WebView walks the same history) and the app's own Back links
+always go exactly one step back: the newest popup closes first, then the previous tab of the page comes back, then the previous page.
+Nothing on screen changes for this. It lives in `apps/web/src/lib/backStack.ts`:
+
+- **Popups are steps by themselves.** `Modal`, `Sheet`, the CRM `Drawer`, the Store Intelligence drawer, menus (`ActionMenu`, the
+  account menu), the navigation drawer, the section switcher and the phone's More sheet call `useBackLayer(onClose)`. A new
+  overlay built by hand calls it too. A gate that must not be dismissed (the daily checklist) does not.
+- **A record opened inside a page** (an FMS run, a rule's cases, a list in Dropdown Master) calls `useBackLayer(onBack)` while shown.
+- **A page's views are steps.** A tab bar that keeps its tab in React state switches with `useBackTab(group, value, setValue,
+  allowed)`; a `Segmented` that switches views (not a filter) gets `historyKey`. Coming back to a page shows the tab it was left on.
+  Filters, sort orders and form choices are not steps.
+- **Pages change with `pushPage(url)`, addresses with `replaceUrl(url)`.** Never call `window.history.pushState` or
+  `replaceState({}, …)` directly: they would drop the step records. A page opened from inside a popup takes the popup's place.
+- **A Back link** (`BackButton`, "← Settings", "Back to Home") goes one step back with `stepBackOr(fallback)`; the page it names is
+  used only when nothing came before (opened from a notification or a link).
+
 ## Budgets
 
 The shell is part of the startup bundle (CI budget: 300 KiB gzip). Anything opened on demand

@@ -3,6 +3,7 @@ import { Sparkles, X } from "@/components/icons";
 import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
 import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
+import { useBackLayer } from "@/lib/backStack";
 
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 
@@ -28,6 +29,8 @@ export function KiaraWidget({ badge = 0, inBar = false, onNavigate, openSignal =
     setOpen((value) => !value);
   }, [openSignal]);
   const close = () => { setOpen(false); window.requestAnimationFrame(() => (button.current ?? opener.current)?.focus()); };
+  // Back (browser, phone) closes the chat while it is open (lib/backStack).
+  useBackLayer(close, open);
 
   useEffect(() => {
     if (!open) return;

@@ -4,6 +4,7 @@ import {fetchSupervisionOptions} from "@jewelos/data/analytics/index";
 import {useAuth} from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import {PerformanceDashboard} from "./performance/PerformanceDashboard";
+import { pushPage } from "@/lib/backStack";
 const ManagementDashboard = lazyPage("dashboard-insights", () => import("./insights/ManagementDashboard").then((module) => ({ default: module.ManagementDashboard })));
 const SupervisionDashboard = lazyPage("dashboard-supervision", () => import("./supervision/SupervisionDashboard").then((module) => ({ default: module.SupervisionDashboard })));
 
@@ -46,7 +47,7 @@ export function DashboardView({canQuickDelegate=false,canVoice=true,embedded=fal
  const [section,setSection]=useState<DashboardSection>(()=>dashboardSectionFromSearch(window.location.search));
  useEffect(()=>{const restore=()=>setSection(dashboardSectionFromSearch(window.location.search));window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
  const showSupervision=useSupervisionTab(section);
- const choose=(next:DashboardSection)=>{if(next===section)return;window.history.pushState({},"",`${window.location.pathname}?view=${next}`);setSection(next);};
+ const choose=(next:DashboardSection)=>{if(next===section)return;pushPage(`${window.location.pathname}?view=${next}`);setSection(next);};
  const tabs:ReadonlyArray<readonly [DashboardSection,string]>=[["performance","Employee performance"],["insights","Management insights"],...(showSupervision?[["supervision","Supervision"] as const]:[])];
  return <section className={embedded?"text-task-text":"text-task-text"}><div className="w-full min-w-0 space-y-4">
   <nav aria-label="Dashboard sections" className="no-scrollbar flex gap-2 overflow-x-auto">

@@ -17,6 +17,7 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { cn } from "@/lib/utils";
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { pushPage, replaceUrl } from "@/lib/backStack";
 
 const EMPTY: DynamicOptions = { users: [], branches: [], departments: [], masters: [] };
 const submissionRecord = (row: FormSubmission): SubmissionRecord => ({ id: row.id, formTemplateId: row.form_template_id, status: row.status, submittedAt: row.submitted_at, submittedBy: row.submitted_by, linkedModule: row.linked_module, linkedRecordId: row.linked_record_id, reviewedBy: row.reviewed_by, reviewedAt: row.reviewed_at, reviewNotes: row.review_notes, answers: (row.data ?? {}) as Readonly<Record<string, unknown>> });
@@ -43,7 +44,7 @@ export function FormsPage() {
     if (!editFamily || !data || !author) return;
     const versions = data.bundles.filter((bundle) => bundle.family_id === editFamily).sort((left, right) => right.version - left.version);
     const params = new URLSearchParams(window.location.search); params.delete("editForm");
-    window.history.replaceState({}, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    replaceUrl(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
     const target = versions.find((bundle) => bundle.lifecycle === "draft") ?? versions[0];
     if (target) setEdit(target);
   }, [author, data, editFamily]); const families = useMemo(() => { const groups = new Map<string, FormBundle[]>(); for (const item of data?.bundles ?? []) { if (!author && item.library_visible === false) continue; groups.set(item.family_id, [...(groups.get(item.family_id) ?? []), item]); } return [...groups.values()].map((items) => items.sort((a, b) => b.version - a.version)).filter((items) => items.some((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query.toLowerCase()) && formMatchesLifecycle(item.lifecycle, life))).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name)); }, [data, life, query, author]);
@@ -105,12 +106,12 @@ export function FormsPage() {
   {!sidePanel && author && tab === "templates" && narrowVersions ? <Modal mobileFullscreen onClose={() => setSelectedFamily(null)} title={narrowVersions[0]!.name} wide><div className="space-y-3"><Button className="-ml-2 min-h-10 px-2" onClick={() => setSelectedFamily(null)} type="button" variant="ghost"><ArrowLeft className="size-4" />Back to forms</Button><p className="text-xs text-task-text-muted">{plural(narrowVersions.length, "version")}</p><FormFamilyDetails {...libraryActions} placeText={fmsPlaceText(undefined, built?.get(narrowVersions[0]!.family_id))} versions={narrowVersions} /></div></Modal> : null}
   {fill ? <Modal mobileFullscreen onClose={() => setFill(null)} title={fill.name} stickyHeader wide><div className="mx-auto max-w-2xl"><FmsStartingForm formId={fill.id} {...(starter ? { starterAssignmentId: starter.id } : {})} onSaved={async () => {
     setFill(null);
-    if (starter) returnFromFmsWork(path => { window.history.pushState({}, "", path); window.dispatchEvent(new PopStateEvent("popstate")); });
+    if (starter) returnFromFmsWork(path => { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); });
     else await refresh();
   }} definition={{ name: fill.name, description: fill.description ?? undefined, sections: fill.sections, fields: fill.fields }} dynamicOptions={options} initialAnswers={fill.name === WORK_UPLOAD_FORM_NAME ? { ...(new URLSearchParams(window.location.search).get("referenceNumber") ? { reference_number: new URLSearchParams(window.location.search).get("referenceNumber")! } : {}), ...(options.users.some((user) => user.id === profile.id) ? { crm_follow_up: profile.id } : {}) } : {}} templateId={fill.id} /></div></Modal> : null}
   {remove ? <DeleteFormDialog form={remove} onCancel={() => setRemove(null)} onDeleted={(impact) => { setRemove(null); setRemoved(impact); void refresh(); }} /> : null}
   {removed ? <DeletedFormSummary impact={removed} onClose={() => setRemoved(null)} /> : null}
-  {view ? <SubmissionDetails bundle={data!.bundles.find((item) => item.id === view.form_template_id)} canReview={author} masters={options.masters} users={options.users} branches={options.branches} departments={options.departments} onClose={() => {const params=new URLSearchParams(window.location.search);params.delete("submission_id");window.history.replaceState({},"",`${window.location.pathname}?${params}`);setView(null);}} onRefresh={refresh} submission={view} /> : null}</>;
+  {view ? <SubmissionDetails bundle={data!.bundles.find((item) => item.id === view.form_template_id)} canReview={author} masters={options.masters} users={options.users} branches={options.branches} departments={options.departments} onClose={() => {const params=new URLSearchParams(window.location.search);params.delete("submission_id");replaceUrl(`${window.location.pathname}?${params}`);setView(null);}} onRefresh={refresh} submission={view} /> : null}</>;
 }
 
 const LAYOUT_FIELDS = new Set(["section_header", "divider"]);

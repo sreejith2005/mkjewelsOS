@@ -52,6 +52,9 @@ import { loadFmsTaskDeepLink } from "@/features/tasks/api";
 import { createScheduledTask } from "@/features/recurringTodo/api";
 import { cn } from "@/lib/utils";
 import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
+import { pushPage, useBackTab } from "@/lib/backStack";
+
+const TASK_LIST_STEPS: readonly (TaskWorkspaceView | "supervising")[] = ["mine", "delegated", "inLoop", "fms", "all", "supervising"];
 
 const TASK_TOPICS = ["tasks", "forms", "fms", "organization"] as const;
 const SupervisingPanel = lazyPage("tasks-supervising", () => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
@@ -295,6 +298,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     setWorkspaceView(view); setOffset(0);
   };
   const openSupervising = () => { setSupervising(true); window.history.replaceState(window.history.state, "", `${window.location.pathname}${SUPERVISING_SEARCH}`); };
+  // Each list switch is one step: Back shows the previous list (lib/backStack).
+  const selectView = useBackTab<TaskWorkspaceView | "supervising">("tasks", supervising ? "supervising" : workspaceView,
+    (next) => { if (next === "supervising") openSupervising(); else changeView(next); }, TASK_LIST_STEPS);
   const changeStatus = (status: TaskFeedStatusFilter) => { clearLinkParams(); setStatusFilter(status); setOffset(0); };
   const emptyState = exploring ? { title: "No matching tasks", detail: "Try a different search or clear the filters." }
     : focusedTaskId ? { title: "Task not available", detail: "This task is finished, removed, or not visible to your account." }
@@ -307,7 +313,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       saveTaskViewState({ actorId: profile?.id ?? "", view: workspaceView, calendarScope: selectedCalendarScope, status: statusFilter, offset, filters });
       rememberFmsBoardReturn(`${window.location.pathname}${window.location.search}`, path);
     }
-    window.history.pushState({}, "", path);
+    pushPage(path);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
   const openTask = (taskId: string) => navigateTo(`/tasks?task_id=${encodeURIComponent(taskId)}`);
@@ -368,9 +374,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const selectTab = (target: Parameters<Parameters<typeof taskTabs>[0]["onSelect"]>[0]) => {
     if ("path" in target) navigateTo(target.path);
     else if (target.tab === "calendar") navigateTo(taskTabPath("calendar"));
-    else if (target.tab === "supervising") { if (focusedTaskId) navigateTo(taskTabPath("supervising")); else openSupervising(); }
+    else if (target.tab === "supervising") { if (focusedTaskId) navigateTo(taskTabPath("supervising")); else selectView("supervising"); }
     else if (focusedTaskId) navigateTo(taskListPath({ view: target.tab }));
-    else changeView(target.tab);
+    else selectView(target.tab);
   };
   useSectionTabs(taskTabs({ all: hasAdminTaskView, assigningLeft: canManage && hasAdminTaskView, importTasks: canManage, supervising: showSupervising, supervisingCount: probe?.open, counts: visibleTabCounts, selected: supervising ? "supervising" : focusedTaskId ? null : workspaceView, onSelect: selectTab }));
   const chooseScope = (scope: TaskDateScope) => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); };
@@ -411,7 +417,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           aria-pressed={!supervising && workspaceView === view}
           className={`relative min-h-11 shrink-0 px-3 pb-3 text-sm font-semibold ${!supervising && workspaceView === view ? "text-task-text after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold" : "text-task-text-muted"}`}
           key={view}
-          onClick={() => { if (focusedTaskId) navigateTo(taskListPath({ view })); else changeView(view); }}
+          onClick={() => { if (focusedTaskId) navigateTo(taskListPath({ view })); else selectView(view); }}
           type="button"
         >
           {label} {count !== undefined ? <span className="tabular-nums">({count})</span> : null}

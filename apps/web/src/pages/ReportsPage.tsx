@@ -4,6 +4,7 @@ import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import { ReportFigures } from "@/features/reports/ReportFigures";
 import { ReportsView } from "@/features/reports/ReportsView";
 import { allowedReportTabs, reportSectionTabs, reportTabOf, TAB_REPORTS, type ReportSources, type ReportTab } from "@/features/reports/reportTabs";
+import { pushPage } from "@/lib/backStack";
 
 /** Reports: an overview, one tab per kind of work (its figures, then its reports) and Query Studio. */
 export function ReportsPage({ navigate, sources }: Readonly<{ navigate: (path: string) => void; sources: ReportSources }>) {
@@ -17,7 +18,7 @@ export function ReportsPage({ navigate, sources }: Readonly<{ navigate: (path: s
   }, [allowed.join()]);
   const choose = (next: ReportTab) => {
     if (next === tab) return;
-    window.history.pushState({}, "", `${window.location.pathname}?tab=${next}`);
+    pushPage(`${window.location.pathname}?tab=${next}`);
     setTab(next);
   };
   const inFrame = useSectionTabs(reportSectionTabs(allowed, tab, sources.queryStudio, choose, navigate));

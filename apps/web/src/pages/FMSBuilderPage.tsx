@@ -33,10 +33,11 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { FMSTasksPage } from "./FMSTasksPage";
 import { FMS_TERMINAL_OUTCOME_LABELS, fmsFlowCapabilities, fmsTaskBoardPath, hasPermission, parseFmsAssignedWorkPath, type FmsFlowAccessLevel, type FmsFlowCapabilities, type FmsLibraryOutcome } from "@jewelos/core";
 import { loadFmsLibraryOutcomes } from "@jewelos/data/fms/outcomes";
+import { pushPage, useBackLayer } from "@/lib/backStack";
 
 type FlowState = "live" | "paused" | "draft" | "archived";
 type FlowFamily = { key: string; primary: FmsFlowRow; versions: FmsFlowRow[] };
-const openUrl = (path: string) => { window.history.pushState({}, "", path); window.dispatchEvent(new PopStateEvent("popstate")); };
+const openUrl = (path: string) => { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); };
 type Filter = "all" | FlowState | "mine";
 
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -126,6 +127,9 @@ export function FMSBuilderPage() {
   }, [refresh]);
 
   const closeBuilder = () => { editorOpen.current = false; ++builderRequest.current; setEdit(undefined); setBuilderData(undefined); };
+  // Back (browser, phone) closes the workflow editor or the runs view and returns to the FMS list (lib/backStack).
+  useBackLayer(closeBuilder, edit !== undefined);
+  useBackLayer(() => { setTasksFor(null); setUploadRunId(undefined); void refresh(); }, tasksFor !== null);
   const openBuilder = async (flow: FmsFlowRow | null) => {
     const request = ++builderRequest.current;
     setEditCaps(flow ? capsFor(flow.family_id) : fmsFlowCapabilities(canManage, null));

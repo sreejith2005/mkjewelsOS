@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "@/components/icons";
+import { useBackLayer } from "@/lib/backStack";
 import { cn } from "@/lib/utils";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -60,6 +61,8 @@ export function Modal({
   fitted?: boolean;
   overNavigationDrawer?: boolean;
 }) {
+  // Back (browser, phone) closes the dialog, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const titleId = useId();
   const depth = useContext(ModalDepth) + 1;
   const dialogRef = useRef<HTMLElement>(null);

@@ -12,6 +12,7 @@ import {InsightsTrend,InsightsComparison} from "./InsightsCharts";
 import {InsightsRecords} from "./InsightsRecords";
 import {SavedViews} from "./SavedViews";
 import {ErrorPanel,LoadingPanels,Panel} from "../components";
+import { replaceUrl } from "@/lib/backStack";
 const INSIGHTS_TOPICS=["tasks","fms","forms","organization","settings"] as const;
 export function ManagementDashboard({renderCrmSummary,crmAllowed=false}:{renderCrmSummary?:(filter:InsightsFilter)=>ReactNode;crmAllowed?:boolean}){
  const {profile}=useAuth();
@@ -20,8 +21,8 @@ export function ManagementDashboard({renderCrmSummary,crmAllowed=false}:{renderC
  useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:INSIGHTS_TOPICS,refresh:retry});
  useEffect(()=>{setSelection(s=>s&&JSON.stringify(s.filter)!==key?null:s);},[key]);
  useEffect(()=>{const restore=()=>{const p=new URLSearchParams(window.location.search);const metricKey=p.get("metric");setSelection(metricKey&&/^[a-z_]{1,50}$/.test(metricKey)?{filter:decodeInsightsSearch(window.location.search),metricKey,groupId:p.get("group")??undefined}:null);};window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
- const closeRecords=()=>{const p=new URLSearchParams(window.location.search);p.delete("metric");p.delete("group");window.history.replaceState({},"",`${window.location.pathname}?${p}`);setSelection(null);};
- const open=useCallback((metricKey:string,groupId?:string)=>{const p=new URLSearchParams(window.location.search);p.set("metric",metricKey);if(groupId)p.set("group",groupId);else p.delete("group");window.history.pushState({},"",`${window.location.pathname}?${p}`);setSelection({filter,metricKey,groupId});},[filter]);
+ const closeRecords=()=>{const p=new URLSearchParams(window.location.search);p.delete("metric");p.delete("group");replaceUrl(`${window.location.pathname}?${p}`);setSelection(null);};
+ const open=useCallback((metricKey:string,groupId?:string)=>{const p=new URLSearchParams(window.location.search);p.set("metric",metricKey);if(groupId)p.set("group",groupId);else p.delete("group");replaceUrl(`${window.location.pathname}?${p}`);setSelection({filter,metricKey,groupId});},[filter]);
  const selected=useMemo(()=>{const keys=filter.tab==="overview"?["due","open","overdue","on_time_rate","active_stages","available_people"]:filter.tab==="tasks"?["due","cohort_completed","completion_rate","throughput","overdue","uncovered"]:filter.tab==="workflows"?["open_instances","active_stages","blocked_stages","pending_starters","review_forms","required_forms"]:filter.tab==="people"?["active_people","available_people","uncovered"]:[];return keys.flatMap(k=>{const m=data?.metrics.find(x=>x.key===k);return m?[m]:[];});},[data,filter.tab]);
  const findings=buildAttentionFindings(data?.metrics??[]);
  const currentModule=filter.tab==="workflows"?"workflows":filter.tab==="people"?"people":"tasks";

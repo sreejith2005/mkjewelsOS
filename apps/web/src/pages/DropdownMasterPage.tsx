@@ -11,6 +11,7 @@ import { errorMessage, titleCase } from "@/lib/format";
 import type { DropdownMaster } from "@/types";
 import { invalidateMasterOptions, loadDropdownListInsights, loadDropdownMasterRows, type DropdownListInsights, type DropdownListOrigin } from "@/features/dropdowns/api";
 import { dropdownMasterCounts, dropdownMasterKey, filterDropdownMasterItems, hasPermission, isDropdownMasterItemActive } from "@jewelos/core";
+import { useBackLayer } from "@/lib/backStack";
 
 const REQUIRED_EMPTY_CATEGORIES = ["designation", "week_off", "resignation_reason", "task_category", "task_priority", "crm_source", "client_type", "potential_category", "product_category", "buy_status", "not_bought_reason", "communication_preference"] as const;
 const EMPTY_INSIGHTS: DropdownListInsights = { madeInForms: new Map(), builtIn: new Set(), usedBy: new Map(), complete: true };
@@ -118,6 +119,8 @@ export function DropdownMasterPage() {
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const generation = useRef(0);
   useEffect(() => () => { generation.current += 1; }, []);
+  // Back (browser, phone) returns to the list (lib/backStack).
+  useBackLayer(() => setCategory(null), category !== null);
 
   const setCategory = (next: string | null) => {
     if (next === category) revealPageDetail(detailsRef.current);

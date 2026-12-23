@@ -14,6 +14,7 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { cn } from "@/lib/utils";
 import { FMS_OUTCOME_STYLE } from "../outcomeStyle";
 import { FmsJourneyTimeline } from "./FmsJourneyTimeline";
+import { useBackLayer } from "@/lib/backStack";
 
 const EMPTY_OPTIONS: DynamicOptions = { users: [], branches: [], departments: [], masters: [] };
 const OPEN = new Set(["pending", "in_progress", "in_review", "overdue"]);
@@ -25,6 +26,8 @@ type Runtime = Awaited<ReturnType<typeof loadFmsRuntime>>;
  * Everything loads for this one run only.
  */
 export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; onBack: () => void }) {
+  // Back (browser, phone) returns to the list (lib/backStack).
+  useBackLayer(onBack);
   const { profile } = useAuth();
   const deepLink = (() => { const parsed = parseFmsAssignedWorkPath(window.location.href); return parsed?.kind === "stage_form" ? parsed : null; })();
   const [runtime, setRuntime] = useState<Runtime>();

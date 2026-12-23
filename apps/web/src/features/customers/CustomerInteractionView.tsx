@@ -34,7 +34,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
 
   // Opened directly (no CRM page before it): Back goes to the interaction's customer once known.
   const fallbackCode = data?.client.client_code ?? null;
-  const back = <BackButton label={`Back to ${backLabel ?? fallbackCode ?? "Client database"}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
+  const back = <BackButton historyBack={false} label={`Back to ${backLabel ?? fallbackCode ?? "Client database"}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
   if (error) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
   if (!data) return <section className="w-full">{back}<div className="mt-2"><SkeletonRows label="Loading interaction" rows={6} /></div></section>;
 

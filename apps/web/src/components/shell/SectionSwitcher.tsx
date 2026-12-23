@@ -4,6 +4,7 @@ import { CornerDownLeft, Search } from "@/components/icons";
 import { groupNavigation, matchesNavigationQuery, type PageId } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
+import { useBackLayer } from "@/lib/backStack";
 
 export type SwitcherAction = Readonly<{
   id: string;
@@ -28,6 +29,8 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
   onClose: () => void;
   sections: readonly ShellNavItem[];
 }>) {
+  // Back (browser, phone) closes it, one step at a time (lib/backStack).
+  useBackLayer(onClose);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);

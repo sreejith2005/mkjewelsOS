@@ -4,6 +4,7 @@ import { canSubmitLeave, deleteLeaveRequests, editPendingLeave, leaveHandoverCan
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Button, Modal, Notice } from "@/components/ui";
+import { useBackTab } from "@/lib/backStack";
 
 const durations: LeaveHalf[] = ["FULL DAY", "1ST HALF", "2ND HALF"];
 const halves: ReturnHalf[] = ["1ST HALF", "2ND HALF"];
@@ -117,12 +118,14 @@ export function LeaveApplications() {
     catch (caught) { setError(caught instanceof Error ? caught.message : "Image unavailable"); }
   };
   const switchTab = (next: Tab) => { setTab(next); setError(""); setMessage(""); if (next !== "apply") void load(); };
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab<Tab>("leave", tab, switchTab, ["apply", "handover", "history", "review"]);
   const fillHandover = (id: string) => { setHandoverId(id); setHandoverDone(""); setHandoverTo(""); setHandoverImage(null); setFileInputKey((key) => key + 1); setTab("handover"); setHandoverFocus((tick) => tick + 1); };
 
   if (!profile) return null;
   return <section aria-label="Leave management" className="space-y-4">
     {canApply !== null ? <div className="flex flex-wrap gap-2" role="tablist" aria-label="Leave management">
-      {tabs.map((item) => <Button aria-selected={tab === item} key={item} onClick={() => switchTab(item)} role="tab" variant={tab === item ? "primary" : "secondary"}>{tabLabels[item]}{item === "handover" && handoverRows.length ? ` (${handoverRows.length})` : ""}</Button>)}
+      {tabs.map((item) => <Button aria-selected={tab === item} key={item} onClick={() => selectTab(item)} role="tab" variant={tab === item ? "primary" : "secondary"}>{tabLabels[item]}{item === "handover" && handoverRows.length ? ` (${handoverRows.length})` : ""}</Button>)}
     </div> : null}
     {error && !deleteIds ? <Notice tone="danger">{error}</Notice> : null}
     {message ? <Notice tone="success">{message}</Notice> : null}

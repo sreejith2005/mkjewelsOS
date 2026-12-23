@@ -5,6 +5,7 @@ import { Avatar, IconTile, type Tone } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import type { ShellNavItem } from "./ApplicationShell";
 import type { SectionTab } from "./sectionChrome";
+import { useBackLayer } from "@/lib/backStack";
 
 /**
  * Classic's frame (premium design, docs/design/premium; sidebar as the owner asked on 2026-12-23): on a computer one top
@@ -116,6 +117,8 @@ function TabButton({ accent, expanded, tab }: Readonly<{ accent: string; expande
 
 function MoreSheet({ label, onClose, tabs, tone }: Readonly<{ label: string; onClose: () => void; tabs: readonly SectionTab[]; tone: Tone }>) {
   const panel = useRef<HTMLDivElement>(null);
+  // Back (browser, phone) closes the sheet (lib/backStack).
+  useBackLayer(onClose);
   useEffect(() => {
     const before = document.activeElement;
     panel.current?.querySelector<HTMLElement>("button")?.focus();

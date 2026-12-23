@@ -21,6 +21,7 @@ import { CustomerVerificationPanel, VerificationBadge } from "./CustomerVerifica
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "./format";
 import { InfoRow, splitTags, Tags } from "./parts";
 import { clientCount, clientText, fieldOf, firstSourceLabel, otherFacts, PROFILE_GROUPS, profileFact, type ProfileFact } from "./profileModel";
+import { useBackTab } from "@/lib/backStack";
 
 export { TimelineEntry } from "./CustomerTimeline";
 
@@ -223,6 +224,8 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const setTab = (next: Tab) => { rememberView(`profile-tab:${clientCode}`, next); setTabState(next); };
   // The tab last used for this customer, else the person's chosen opening tab.
   const shownTab: Tab = tab ?? view.prefs.default_tab ?? "overview";
+  // Each tab switch is one step: Back shows the previous tab (lib/backStack).
+  const selectTab = useBackTab<Tab>("customer-profile", shownTab, setTab, ["overview", "activity"]);
   const saveView = view.save;
   const timeline = useCustomerTimeline(data ? String(data.client.id) : null, data !== null, view.prefs.timeline_sort ?? "latest",
     useCallback((sort: CustomerTimelineSort) => { void saveView({ ...view.prefs, timeline_sort: sort }).catch(() => undefined); }, [saveView, view.prefs]));
@@ -245,7 +248,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
     if (y) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
   }, [data, tab, timeline.data]);
 
-  const back = <BackButton label={`Back to ${backLabel}`} onClick={onBack} />;
+  const back = <BackButton historyBack={false} label={`Back to ${backLabel}`} onClick={onBack} />;
   if (error && !data) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
   if (!data) return <section className="w-full">{back}<div className="mt-2"><SkeletonRows label="Loading customer" rows={6} /></div></section>;
 
@@ -361,7 +364,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
     visits: visitsPanel,
     activity: (
       <Panel count={timeline.data ? timeline.data.counts.all : undefined} title="Recent activity">
-        <RecentActivity onOpen={onOpenInteraction} onShowAll={() => { setTab("activity"); window.scrollTo?.({ top: 0 }); }} state={timeline} />
+        <RecentActivity onOpen={onOpenInteraction} onShowAll={() => { selectTab("activity"); window.scrollTo?.({ top: 0 }); }} state={timeline} />
       </Panel>
     ),
     products: productsPanel,
@@ -451,7 +454,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
 
       <div aria-label="Customer sections" className="mb-4 grid auto-cols-fr grid-flow-col rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
         {tabs.map((item) => (
-          <button aria-controls={`customer-${item.key}`} aria-selected={shownTab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center rounded-full px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", shownTab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+          <button aria-controls={`customer-${item.key}`} aria-selected={shownTab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center rounded-full px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", shownTab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => selectTab(item.key)} role="tab" type="button">
             {item.label}
           </button>
         ))}

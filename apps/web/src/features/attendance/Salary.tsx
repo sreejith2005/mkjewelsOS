@@ -17,7 +17,7 @@ export function Salary({ payroll, company }: Readonly<{ payroll: boolean; compan
   const [view, setView] = useState<"mine" | "payroll">(payroll ? "payroll" : "mine");
   return (
     <div className="space-y-3">
-      {payroll ? <Segmented label="Salary view" onChange={setView} options={[{ id: "payroll", label: "Payroll" }, { id: "mine", label: "My slips" }]} value={view} /> : null}
+      {payroll ? <Segmented historyKey="attendance-salary" label="Salary view" onChange={setView} options={[{ id: "payroll", label: "Payroll" }, { id: "mine", label: "My slips" }]} value={view} /> : null}
       {view === "payroll" ? <Payroll company={company} /> : <MySlips company={company} />}
     </div>
   );

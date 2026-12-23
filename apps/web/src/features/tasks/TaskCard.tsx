@@ -74,21 +74,12 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
   // task on its own full-screen page with a single primary action, instead of growing in place.
   const phone = useMediaQuery("(max-width: 639px)");
   const [sheetOpen, setSheetOpen] = useState(false);
-  const sheetEntry = useRef(false);
-  useEffect(() => {
-    if (!sheetOpen) return;
-    // Back (browser, Android) closes the task and returns to the same place in the list.
-    const onPop = () => { sheetEntry.current = false; setSheetOpen(false); setExpanded(false); };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [sheetOpen]);
+  // The phone's task page is a Sheet: Back (browser, Android) closes it and returns to the same place in the list (lib/backStack).
   const openSheet = () => {
     setExpanded(true);
     setSheetOpen(true);
-    try { window.history.pushState({ ...(window.history.state as object | null), jewelosTaskSheet: taskInput.id ?? true }, ""); sheetEntry.current = true; } catch { sheetEntry.current = false; }
   };
   const closeSheet = () => {
-    if (sheetEntry.current) { window.history.back(); return; }
     setSheetOpen(false);
     setExpanded(false);
   };
