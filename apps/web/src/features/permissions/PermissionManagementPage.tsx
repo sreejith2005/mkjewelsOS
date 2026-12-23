@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Lock, RotateCcw, Save, Search } from "@/components/icons";
 import {
   DASHBOARD_AUTHORITIES,
+  EXPLICIT_GRANT_ONLY,
   PERMISSION_CATALOG,
   PERMISSION_CATEGORIES,
   explainPermission,
@@ -129,7 +130,7 @@ function DesignationPermissionsTab({ context, onSaved }: { context: PermissionAd
   </div>;
 }
 
-function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionAdminContext; onSaved: () => Promise<void>; selfId: string | undefined }) {
+function UserPermissionsTab({ context, onSaved, selfId, canAssignSuperAdmin }: { context: PermissionAdminContext; onSaved: () => Promise<void>; selfId: string | undefined; canAssignSuperAdmin: boolean }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectionRevision, setSelectionRevision] = useState(0);
@@ -140,7 +141,10 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
   const saveEpoch = useRef(0);
   useEffect(() => () => { readEpoch.current++; saveEpoch.current++; }, []);
   const [breakdown, setBreakdown] = useState<UserAccessBreakdown | null>(null);
-  const authorityDraft = useSyncedDraft<DashboardAuthority | null>(breakdown?.dashboardAuthority ?? null, selectedId ?? "none");
+  const authorityDraft = useSyncedDraft<DashboardAuthority | "system_super_admin" | null>(
+    breakdown?.dashboardAuthority ?? null,
+    `${selectedId ?? "none"}:${breakdown?.baseRole ?? "loading"}`,
+  );
   const authority = authorityDraft.value;
   const setAuthority = authorityDraft.setValue;
   const [draft, setDraft] = useState<Partial<Record<PermissionKey, PermissionEffect | null>>>({});
@@ -177,10 +181,15 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
   const changes = Object.entries(draft).filter(([key, value]) => (savedUser[key as PermissionKey] ?? null) !== value);
   const authorityChanged = breakdown ? authority !== breakdown.dashboardAuthority : false;
   const isSelf = breakdown?.profileId === selfId;
+  const isSystemSuperAdmin = breakdown?.baseRole === "super_admin";
+  const promoted = authority === "system_super_admin";
+  const levels = [null, ...DASHBOARD_AUTHORITIES.filter((level) =>
+    level === "super_admin" ? breakdown?.dashboardAuthority === level : !isSystemSuperAdmin || breakdown?.dashboardAuthority === level
+  ), ...(!isSystemSuperAdmin && canAssignSuperAdmin ? ["system_super_admin" as const] : [])];
   const activeDesignation = breakdown?.designationId && context.designations.some((item) => item.id === breakdown.designationId) ? breakdown.designationId : null;
   const subject: AccessSubject | null = breakdown ? {
-    role: breakdown.baseRole,
-    dashboardAuthority: authority,
+    role: promoted ? "super_admin" : breakdown.baseRole,
+    dashboardAuthority: promoted ? null : authority,
     rolePermissions: context.rolePermissions,
     departmentOverrides: breakdown.departmentId && context.departments.some(item => item.id === breakdown.departmentId) ? context.departmentOverrides[breakdown.departmentId] ?? {} : {},
     designationOverrides: activeDesignation ? context.designationOverrides[activeDesignation] ?? {} : {},
@@ -196,11 +205,12 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
     const isCurrent = () => epoch === saveEpoch.current && selection.current === selectedId;
     setSaving(true); setFeedback(null);
     try {
-      const next = await saveUserAccess(breakdown.profileId, authority, Object.fromEntries(changes) as OverrideChanges);
-      if (!isCurrent()) return;
-      readEpoch.current++;
-      setBreakdown(next); authorityDraft.saved(authority, next.dashboardAuthority);
-      setDraft((current) => Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== submittedDraft[key as PermissionKey])));
+      const next = await saveUserAccess(breakdown.profileId, authorityChanged ? authority : "unchanged", Object.fromEntries(changes) as OverrideChanges);
+      if (isCurrent()) {
+        readEpoch.current++;
+        setBreakdown(next); authorityDraft.saved(authority, next.dashboardAuthority);
+        setDraft((current) => Object.fromEntries(Object.entries(current).filter(([key, value]) => value !== submittedDraft[key as PermissionKey])));
+      }
       await onSaved();
       if (isCurrent()) setFeedback({ tone: "success", text: `${next.employeeName}'s access saved. It applies on their next request.` });
     } catch (cause) { if (isCurrent()) setFeedback({ tone: "danger", text: errorText(cause) }); } finally { if (isCurrent()) setSaving(false); }
@@ -217,14 +227,14 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
     <div className="min-w-0 scroll-mt-32" ref={detailsRef}>
       <FeedbackNotice feedback={feedback} />
       {loading ? <LoadingPanels count={2} /> : !breakdown || !subject ? <Notice>Select a user to see and change their access.</Notice> : <div className="flex flex-col gap-4">
-        <Panel title={breakdown.employeeName} description={`Role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(authority ?? breakdown.baseRole)}`}>
+        <Panel title={breakdown.employeeName} description={`System role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(promoted ? "super_admin" : authority ?? breakdown.baseRole)}`}>
           {isSelf ? <div className="mb-3"><Notice>You cannot change your own access. Ask another Super Admin.</Notice></div> : null}
-          <fieldset disabled={isSelf}><legend className="mb-2 text-xs font-medium text-task-text-muted">Dashboard authority</legend><div className="flex flex-wrap gap-2">
-            {[null, ...DASHBOARD_AUTHORITIES].map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-tint-gold" : "border-task-border"}`} key={level ?? "inherit"}>
-              <input checked={authority === level} className="accent-gold" name="dashboard-authority" onChange={() => setAuthority(level)} type="radio" />
-              {level ? titleCase(level) : `Inherit (${roleTitle(breakdown.baseRole)})`}
+          {isSystemSuperAdmin && !breakdown.dashboardAuthority ? null : <fieldset disabled={isSelf}><legend className="mb-2 text-xs font-medium text-task-text-muted">Dashboard authority and Super Admin access</legend><div className="flex flex-wrap gap-2">
+            {levels.map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-tint-gold" : "border-task-border"}`} key={level ?? "inherit"}>
+              <input checked={authority === level} className="accent-gold" disabled={level === "super_admin"} name="dashboard-authority" onChange={() => setAuthority(level)} type="radio" />
+              {level === "system_super_admin" ? "Super Admin (system role)" : level === "super_admin" ? "Super Admin (legacy override)" : level ? roleTitle(level) : `Inherit (${roleTitle(breakdown.baseRole)})`}
             </label>)}
-          </div></fieldset>
+          </div></fieldset>}
         </Panel>
         <div className="overflow-x-auto rounded-xl border border-task-border bg-task-bg">
           <table className="w-full min-w-[40rem] text-left text-sm">
@@ -240,7 +250,7 @@ function UserPermissionsTab({ context, onSaved, selfId }: { context: PermissionA
                   <td className="px-3 py-2"><Allowed value={explanation.roleDefault} /><span className="block text-xs text-task-text-muted">{explanation.decidedBy === "protected" || explanation.decidedBy === "authority" ? lockedReason(item) : `${titleCase(explanation.effectiveRole)}${explanation.roleConfigured ? " · customised" : ""}`}</span></td>
                   <td className="px-3 py-2 text-xs">{explanation.department ? titleCase(explanation.department) : <span className="text-task-text-muted">—</span>}</td>
                   <td className="px-3 py-2 text-xs">{explanation.designation ? titleCase(explanation.designation) : <span className="text-task-text-muted">—</span>}</td>
-                  <td className="px-3 py-2">{isConfigurablePermission(item.key) && explanation.effectiveRole !== "super_admin" ? <EffectSelect disabled={isSelf} label={`${item.label} override for ${breakdown.employeeName}`} onChange={(value) => setDraft((current) => ({ ...current, [item.key]: value }))} value={explanation.user} /> : <Lock aria-label="Locked" className="size-3.5 text-task-text-muted" />}</td>
+                  <td className="px-3 py-2">{isConfigurablePermission(item.key) && (explanation.effectiveRole !== "super_admin" || EXPLICIT_GRANT_ONLY.has(item.key)) ? <EffectSelect disabled={isSelf} label={`${item.label} override for ${breakdown.employeeName}`} onChange={(value) => setDraft((current) => ({ ...current, [item.key]: value }))} value={explanation.user} /> : <Lock aria-label="Locked" className="size-3.5 text-task-text-muted" />}</td>
                   <td className="px-3 py-2"><Allowed value={explanation.effective} />{pending ? <span className="block text-xs text-task-text-muted">unsaved</span> : null}</td>
                 </tr>;
               }),
@@ -280,12 +290,12 @@ export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
       <Pill active={tab === "users"} onClick={() => setTab("users")}>Users</Pill>
       <Pill active={tab === "quick_delegation"} onClick={() => setTab("quick_delegation")}>Quick delegation</Pill>
     </div>
-    {tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} /> : null)
+    {tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} tenantId={profile.tenant_id} /> : null)
       : loading ? <LoadingPanels count={3} /> : error && !context ? <ErrorPanel message={error} onRetry={() => void load()} /> : context ? (
       tab === "roles" ? <RolePermissionsTab context={context} onSaved={afterSave} />
         : tab === "departments" ? <DepartmentPermissionsTab context={context} onSaved={afterSave} />
         : tab === "designations" ? <DesignationPermissionsTab context={context} onSaved={afterSave} />
-          : <UserPermissionsTab context={context} onSaved={afterSave} selfId={access?.profileId} />
+          : <UserPermissionsTab context={context} onSaved={afterSave} selfId={access?.profileId} canAssignSuperAdmin={access?.baseRole === "super_admin"} />
     ) : null}
   </PageSurface>;
 }

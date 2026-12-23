@@ -105,7 +105,7 @@ it("edits a Director's franchises and stores through the Director contract", asy
   await waitFor(() => expect(saved).toHaveBeenCalled());
   const [name, args] = mocks.rpc.mock.calls[0] as [string, { p_changes: Record<string, unknown> }];
   expect(name).toBe("update_user_profile_with_audit");
-  expect(Object.keys(args.p_changes).sort()).toEqual(["account_status", "employee_code", "employee_name", "official_mobile", "personal_mobile"]);
+  expect(Object.keys(args.p_changes).sort()).toEqual(["employee_code", "employee_name", "official_mobile", "personal_mobile"]);
   expect(mocks.saveDirector).toHaveBeenCalledWith("yash", { franchiseGroupIds: ["ahd"], branchIds: ["bandra"] }, null, "Changed in Users");
 });
 

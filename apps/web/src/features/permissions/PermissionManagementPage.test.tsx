@@ -6,12 +6,29 @@ import { PermissionManagementPage } from "./PermissionManagementPage";
 
 const mocks = vi.hoisted(() => ({ context: vi.fn(), departmentSave: vi.fn(), breakdown: vi.fn(), save: vi.fn(), refresh: undefined as (() => Promise<void>) | undefined }));
 vi.mock("./api", () => ({ fetchPermissionAdminContext: mocks.context, fetchUserAccessBreakdown: mocks.breakdown, saveDesignationPermissions: vi.fn(), saveRolePermissions: vi.fn(), saveUserAccess: mocks.save, saveDepartmentPermissions: mocks.departmentSave }));
-vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ access: { permissions: { "permissions.manage": true }, profileId: "actor" }, profile: { tenant_id: "tenant" }, refreshAccess: vi.fn() }) }));
+vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ access: { permissions: { "permissions.manage": true }, profileId: "actor", baseRole: "super_admin" }, profile: { tenant_id: "tenant" }, refreshAccess: vi.fn() }) }));
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: ({ refresh }: { refresh: () => Promise<void> }) => { mocks.refresh = refresh; } }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.refresh = undefined; });
 
 const context: PermissionAdminContext = { crmByDepartment: true, departments: [], departmentOverrides: {}, roles: ["staff"], rolePermissions: {}, designations: [], designationOverrides: {}, users: [{ id: "target", employeeName: "Synthetic User", employeeCode: "TEST", role: "staff", designationId: null, departmentId: null, accountStatus: "active", dashboardAuthority: null, overrideCount: 0 }] };
 const breakdown: UserAccessBreakdown = { profileId: "target", employeeName: "Synthetic User", employeeCode: "TEST", baseRole: "staff", departmentId: null, departmentName: null, designationId: null, designationLabel: null, dashboardAuthority: null, effectiveRole: "staff", rows: [{ key: "tasks.view", roleDefault: true, roleConfigured: false, department: null, designation: null, user: null, effective: true }] };
+
+it("explicitly promotes a legacy Dashboard authority override to the shared System role", async () => {
+  const legacy = { ...breakdown, dashboardAuthority: "super_admin", effectiveRole: "super_admin" } as const;
+  const promoted = { ...breakdown, baseRole: "super_admin", effectiveRole: "super_admin" } as const;
+  mocks.context.mockResolvedValue(context);
+  mocks.breakdown.mockResolvedValueOnce(legacy).mockResolvedValue(promoted);
+  mocks.save.mockResolvedValue(promoted);
+  render(<PermissionManagementPage onBack={() => {}} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Users" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Synthetic User/ })); });
+  fireEvent.click(screen.getByRole("radio", { name: "Super Admin (system role)" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save access" })); });
+  expect(mocks.save).toHaveBeenCalledWith("target", "system_super_admin", {});
+  expect(screen.getByText(/System role: Super Admin/)).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Manager" })).toBeNull();
+});
 
 it("saves an assignment denial for a department separately from section access", async () => {
   mocks.context.mockResolvedValue({ ...context, departments: [{ id: "dept", name: "Operations", branchName: null, isCrm: false }] });

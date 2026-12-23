@@ -1,7 +1,7 @@
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { UserSectionAccess } from "@/features/permissions/UserSectionAccess";
 import { SectionAccessMatrix } from "@/features/permissions/SectionAccessMatrix";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Building2, KeyRound, Network, Pencil, Plus, Search, ShieldCheck } from "@/components/icons";
 import { hasPermission, isFormerEmployee, type MyOrgScope } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
@@ -46,11 +46,13 @@ export function TeamDirectoryPage() {
   const canManageSections = hasPermission(access, "permissions.manage");
   const canDelete = hasPermission(access, "users.delete");
   const [organizationData, setOrganizationData] = useState<OrganizationData | null>(null);
-  const load = useCallback(async () => { setLoading(true); const [employees, branches, departments, designations, franchises, scope, directors] = await Promise.all([supabase.from("user_profiles").select("*").is("removed_at", null).order("employee_name"), supabase.from("branches").select("*").eq("is_active", true).order("name"), supabase.from("departments").select("*").eq("is_active", true).order("name"), supabase.from("dropdown_masters").select("*").eq("master_type", "designation").order("sort_order"), supabase.from("franchise_groups").select("id,name,is_active").order("name"),
+  const loadEpoch = useRef(0);
+  const load = useCallback(async () => { const request = ++loadEpoch.current; const [employees, branches, departments, designations, franchises, scope, directors] = await Promise.all([supabase.from("user_profiles").select("*").is("removed_at", null).order("employee_name"), supabase.from("branches").select("*").eq("is_active", true).order("name"), supabase.from("departments").select("*").eq("is_active", true).order("name"), supabase.from("dropdown_masters").select("*").eq("master_type", "designation").order("sort_order"), supabase.from("franchise_groups").select("id,name,is_active").order("name"),
     // The scope snapshot only shapes choices; every write is re-checked on the server.
     loadMyOrgScope().catch(() => null),
     // Directors are the Admin role limited to chosen franchises and stores (0397); the list only labels them.
     loadDirectorScopes().catch(() => new Map<string, DirectorScope>())]);
+    if (request !== loadEpoch.current) return;
     const first = [employees.error, branches.error, departments.error, designations.error, franchises.error].find(Boolean); if (first) setError(first.message); else setData({ employees: employees.data ?? [], branches: branches.data ?? [], departments: departments.data ?? [], designations: designations.data ?? [], franchises: franchises.data ?? [], scope, directors }); setLoading(false); }, []);
   const loadOrganizationData = useCallback(async () => {
     try { setOrganizationData(await loadOrganization()); }
@@ -60,7 +62,7 @@ export function TeamDirectoryPage() {
   const refreshOrganization = useCallback(async () => {
     await Promise.all([load(), loadOrganizationData()]);
   }, [load, loadOrganizationData]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { loadEpoch.current++; }; }, [load]);
   useEffect(() => { if (canManageOrganization) void loadOrganizationData(); }, [canManageOrganization, loadOrganizationData]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["organization", "settings"], refresh: canManageOrganization ? refreshOrganization : load });
   const filteredDepartments = useMemo(() => data.departments.filter((department) => !branchId || department.branch_id === branchId), [branchId, data.departments]);
@@ -111,7 +113,7 @@ export function TeamDirectoryPage() {
   // manage sections open Section access directly.
   const canEditEmployee = canManage || canDelete;
   const sectionAccessFor = (employee: Employee) => profile && access && canManageSections ? <UserSectionAccess embedded key={employee.id} profileId={employee.id} selfId={access.profileId} tenantId={profile.tenant_id} onClose={() => setEditing(null)} onSaved={load} /> : undefined;
-  if (editing) return <EditUser data={userManagementData} onClose={() => setEditing(null)} onSaved={load} sectionAccess={sectionAccessFor(editing)} superAdmin={profile?.user_role === "super_admin"} user={editing} directorScope={data.directors.get(editing.id) ?? null} />;
+  if (editing) return <EditUser data={userManagementData} onClose={() => setEditing(null)} onSaved={load} sectionAccess={sectionAccessFor(editing)} superAdmin={access?.baseRole === "super_admin" && profile?.user_role === "super_admin"} user={editing} directorScope={data.directors.get(editing.id) ?? null} />;
   const phoneOf = (employee: Employee) => employee.official_mobile || employee.personal_mobile || null;
   const openEmployee = (employee: Employee) => { if (canEditEmployee) setEditing(employee); else if (canManageSections) setSectionAccessEmployee(employee); };
   const actionLabel = (employee: Employee) => canEditEmployee ? `Edit ${employee.employee_name}` : `Section access for ${employee.employee_name}`;

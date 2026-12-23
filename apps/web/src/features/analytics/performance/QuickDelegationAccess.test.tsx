@@ -2,20 +2,24 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), refresh: undefined as (() => void) | undefined }));
 vi.mock("@jewelos/data/tasks/delegation", () => ({ loadQuickDelegationAccess: mocks.load, saveQuickDelegationAccess: mocks.save }));
+vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: ({ refresh }: { refresh: () => void }) => { mocks.refresh = refresh; } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { QuickDelegationAccess } from "./QuickDelegationAccess";
 
 const person = (id: string, name: string, enabled: boolean) => ({ id, name, code: null, role: "staff", branchName: "Bandra", departmentName: "Sales", designation: null, enabled });
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); mocks.refresh = undefined; });
 
 describe("Who can use Quick delegation", () => {
   it("lists who has it, lets a person be turned on, and reloads your own access when it is you", async () => {
-    mocks.load.mockResolvedValue([person("me", "Ram Malani", false), person("p2", "Neha Jaiswal", true)]);
-    mocks.save.mockResolvedValue(undefined);
+    let rows = [person("me", "Ram Malani", false), person("p2", "Neha Jaiswal", true)];
+    mocks.load.mockImplementation(async () => rows);
+    mocks.save.mockImplementation(async (id: string, enabled: boolean) => {
+      rows = rows.map((row) => row.id === id ? { ...row, enabled } : row);
+    });
     const selfChanged = vi.fn();
     render(<QuickDelegationAccess onSelfChanged={selfChanged} selfId="me" />);
     expect(await screen.findByText(/1 person has it: Neha Jaiswal/)).toBeTruthy();
@@ -32,5 +36,16 @@ describe("Who can use Quick delegation", () => {
     fireEvent.click(within(list).getByRole("switch", { name: "Quick delegation for Neha Jaiswal" }));
     await waitFor(() => expect(mocks.save).toHaveBeenLastCalledWith("p2", false));
     expect(selfChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads an open switch after a save from the other surface", async () => {
+    mocks.load.mockResolvedValue([person("p2", "Neha Jaiswal", false)]);
+    render(<QuickDelegationAccess defaultOpen onSelfChanged={vi.fn()} selfId="me" tenantId="tenant" />);
+    const toggle = await screen.findByRole("switch", { name: "Quick delegation for Neha Jaiswal" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    mocks.load.mockResolvedValue([person("p2", "Neha Jaiswal", true)]);
+    await waitFor(() => expect(mocks.refresh).toBeDefined());
+    mocks.refresh?.();
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
   });
 });

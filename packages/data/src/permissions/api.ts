@@ -173,7 +173,9 @@ export async function saveDesignationPermissions(designationId: string, changes:
   if (error) throw error;
 }
 
-export async function saveUserAccess(profileId: string, authority: DashboardAuthority | null, changes: OverrideChanges): Promise<UserAccessBreakdown> {
+export type UserAuthorityChange = DashboardAuthority | "system_super_admin" | "unchanged" | null;
+
+export async function saveUserAccess(profileId: string, authority: UserAuthorityChange, changes: OverrideChanges): Promise<UserAccessBreakdown> {
   const { data, error } = await db().rpc("save_user_access_with_audit", {
     p_profile_id: profileId,
     p_overrides: changes,

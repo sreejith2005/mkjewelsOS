@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { matchesPersonSearch } from "@jewelos/core";
 import { loadQuickDelegationAccess, saveQuickDelegationAccess, type QuickDelegationAccessRow } from "@jewelos/data/tasks/delegation";
 import { cn } from "@/lib/utils";
+import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 
 /**
  * "Who can use Quick delegation" on the Dashboard and in Permission management ›
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
  * management and audits each change; `onSelfChanged` reloads the signed-in
  * person's access so their own Quick delegation appears or disappears at once.
  */
-export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, selfId }: Readonly<{ defaultOpen?: boolean; onSelfChanged: () => void; selfId: string }>) {
+export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, selfId, tenantId }: Readonly<{ defaultOpen?: boolean; onSelfChanged: () => void; selfId: string; tenantId?: string }>) {
   const [rows, setRows] = useState<QuickDelegationAccessRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(defaultOpen);
@@ -21,13 +22,17 @@ export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, self
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
+    if (saving !== null) return;
     const controller = new AbortController();
     setError(null);
     loadQuickDelegationAccess(controller.signal)
       .then((result) => { if (!controller.signal.aborted) setRows(result); })
       .catch(() => { if (!controller.signal.aborted) setError("The list of people could not be loaded."); });
     return () => controller.abort();
-  }, [generation]);
+  }, [generation, saving]);
+
+  const refresh = () => setGeneration((value) => value + 1);
+  useTenantRealtimeRefresh({ tenantId, topics: ["settings", "organization"], refresh });
 
   const enabled = rows?.filter((row) => row.enabled) ?? [];
   const visible = useMemo(() => {
@@ -64,7 +69,7 @@ export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, self
       {open ? (
         <div className="border-t border-task-border px-4 pb-4 pt-3 sm:px-5" id="qd-access-list">
           {error ? (
-            <p className="text-sm text-task-overdue" role="alert">{error} <button className="font-semibold text-gold-secondary" onClick={() => setGeneration((value) => value + 1)} type="button">Try again</button></p>
+            <p className="text-sm text-task-overdue" role="alert">{error} <button className="font-semibold text-gold-secondary" onClick={refresh} type="button">Try again</button></p>
           ) : rows === null ? (
             <p className="flex items-center gap-2 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading people…</p>
           ) : (

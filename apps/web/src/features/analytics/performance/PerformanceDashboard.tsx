@@ -136,7 +136,7 @@ export function PerformanceDashboard({ canQuickDelegate = false, canVoice = true
           />
         </Suspense>
       ) : null}
-      {canManageAccess && profile ? <QuickDelegationAccess onSelfChanged={() => void refreshAccess()} selfId={profile.id} /> : null}
+      {canManageAccess && profile ? <QuickDelegationAccess onSelfChanged={() => void refreshAccess()} selfId={profile.id} tenantId={profile.tenant_id} /> : null}
 
       <CollapsibleFilters id="dashboard-performance" summary={[
         `${PERFORMANCE_PERIOD_LABELS[filter.period]} · ${filter.from} → ${filter.to}`,

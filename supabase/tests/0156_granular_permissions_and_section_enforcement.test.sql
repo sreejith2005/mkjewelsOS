@@ -116,9 +116,28 @@ select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000001
 select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000005', '{"permissions.manage":"grant"}'::jsonb, 'manager')$$, '22023', 'Permission permissions.manage cannot be configured', 'protected permissions cannot be granted');
 select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000001', '{}'::jsonb, 'admin')$$, '42501', 'You cannot change your own access; ask another Super Admin', 'a Super Admin cannot lock themselves out');
 select throws_ok($$select save_role_permissions_with_audit('super_admin', '{"developer_mode.manage": false}'::jsonb)$$, '22023', 'Permission developer_mode.manage cannot be configured', 'Developer Mode management cannot be removed from Super Admins');
-select lives_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000002', '{}'::jsonb, 'admin')$$, 'another Super Admin can be given Admin authority');
+select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000002', '{}'::jsonb, 'admin')$$, '22023', 'Super Admin access must be assigned through the System role', 'an override cannot demote a Super Admin');
+select lives_ok($$select update_user_profile_with_audit('15640000-0000-4000-8000-000000000002', '{"user_role":"admin"}')$$, 'Users changes the shared System role');
 select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000002', true);
-select throws_ok($$select get_permission_admin_context()$$, '42501', 'Permission management denied', 'lowered authority removes protected permissions');
+select throws_ok($$select get_permission_admin_context()$$, '42501', 'Permission management denied', 'System role demotion removes protected permissions');
+select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000005', '{}', 'system_super_admin')$$, '42501', 'Permission management denied', 'Admin cannot promote through Settings');
+
+reset role;
+insert into user_access_profiles(user_profile_id, tenant_id, dashboard_authority, updated_by)
+values ('15640000-0000-4000-8000-000000000006', '15610000-0000-4000-8000-000000000001', 'super_admin', '15640000-0000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000006', true);
+select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000005', '{}', 'system_super_admin')$$, '42501', 'Another active Super Admin must change this System role', 'a legacy override alone cannot assign the protected System role');
+select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000001', true);
+select is(save_user_access_with_audit('15640000-0000-4000-8000-000000000006', '{}', 'unchanged')->'profile'->>'base_role', 'staff', 'a permission-only save does not promote an old override');
+select throws_ok($$select save_user_access_with_audit('15640000-0000-4000-8000-000000000006', '{"permissions.manage":"grant"}', 'system_super_admin')$$, '22023', 'Permission permissions.manage cannot be configured', 'an invalid override rolls the promotion back');
+select is(get_user_access_breakdown('15640000-0000-4000-8000-000000000006')->'profile'->>'base_role', 'staff', 'rolled back promotion preserves the original System role');
+select is(save_user_access_with_audit('15640000-0000-4000-8000-000000000006', '{}', 'system_super_admin')->'profile'->>'base_role', 'super_admin', 'Settings saves the role shown in Users');
+select is(get_user_access_breakdown('15640000-0000-4000-8000-000000000006')->>'dashboard_authority', null, 'promotion clears the legacy authority override');
+select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000006', true);
+select throws_ok($$select set_company_interface_with_audit('invalid', 0, '15660000-0000-4000-8000-000000000002')$$, '22023', 'Choose Classic or Focus', 'promoted user passes the actual-role check in Company interface');
+select set_config('request.jwt.claim.sub', '15600000-0000-4000-8000-000000000001', true);
+select lives_ok($$select update_user_profile_with_audit('15640000-0000-4000-8000-000000000006', '{"user_role":"staff"}')$$, 'Users can demote a person promoted in Settings');
 
 -- Feature availability is enforced on the server, independently of the
 -- Developer Mode strip, with the Super Admin bypass retained.

@@ -215,12 +215,13 @@ export function EditUser({
     setSaving(true);
     setError(null);
     try {
-      const { week_off, user_role, ...profileChanges } = draft;
+      const { week_off, user_role, account_status, ...profileChanges } = draft;
+      const accountChange = account_status === user.account_status ? {} : { account_status };
       if (user_role === DIRECTOR_CHOICE) {
         // Details first; the Director contract then sets the Admin role, the
         // Leadership department, the home store and what they oversee.
-        const { employee_name, employee_code, personal_mobile, official_mobile, account_status } = profileChanges;
-        const details = { employee_name, employee_code, personal_mobile, official_mobile, account_status };
+        const { employee_name, employee_code, personal_mobile, official_mobile } = profileChanges;
+        const details = { employee_name, employee_code, personal_mobile, official_mobile, ...accountChange };
         const { error: rpcError } = await supabase.rpc("update_user_profile_with_audit", {
           p_profile_id: user.id,
           p_changes: (superAdmin ? { ...details, week_off } : details) as Json,
@@ -228,13 +229,14 @@ export function EditUser({
         if (rpcError) throw rpcError;
         if (canSetUpDirectors) await saveDirector(user.id, scopeDraft, null, wasDirector ? "Changed in Users" : "Made Director in Users");
       } else {
+        const roleChange = user_role === initialRole ? {} : { user_role };
         const { error: rpcError } = await supabase.rpc(
           "update_user_profile_with_audit",
           {
             p_profile_id: user.id,
             p_changes: (superAdmin
-              ? { ...profileChanges, user_role, week_off }
-              : { ...profileChanges, user_role }) as Json,
+              ? { ...profileChanges, ...roleChange, ...accountChange, week_off }
+              : { ...profileChanges, ...roleChange, ...accountChange }) as Json,
           },
         );
         if (rpcError) throw rpcError;
@@ -1290,7 +1292,7 @@ export function UserManagementPage() {
         <EditUser
           data={data}
           user={editing}
-          superAdmin={caller.user_role === "super_admin"}
+          superAdmin={access?.baseRole === "super_admin" && caller.user_role === "super_admin"}
           onClose={() => setEditing(null)}
           onSaved={load}
         />
