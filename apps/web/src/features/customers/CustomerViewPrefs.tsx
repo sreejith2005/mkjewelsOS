@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp } from "@/components/icons";
 import {
   customerPageLayout, customerPageMove,
   type CustomerSourceSummary, type CustomerTimelineSort, type CustomerViewPrefs,

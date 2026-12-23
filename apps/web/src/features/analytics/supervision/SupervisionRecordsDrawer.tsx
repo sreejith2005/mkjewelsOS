@@ -41,8 +41,8 @@ export function SupervisionRecordsDrawer({ selection, onClose }: { selection: Su
       <section aria-label={selection.title} aria-modal="true" className="flex h-full w-full max-w-2xl flex-col bg-task-bg text-task-text shadow-xl" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }} role="dialog">
         <header className="flex items-start justify-between gap-3 border-b border-task-border p-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">{SUPERVISION_SELECTOR_LABELS[selection.selector]}</p>
-            <h2 className="mt-0.5 break-words font-semibold">{selection.title}</h2>
+            <p className="text-xs font-semibold text-task-text-muted">{SUPERVISION_SELECTOR_LABELS[selection.selector]}</p>
+            <h2 className="mt-0.5 break-words font-extrabold tracking-[-0.02em]">{selection.title}</h2>
             <p aria-live="polite" className="text-xs text-task-text-muted">{data ? `${data.total.toLocaleString("en-IN")} supervised assignment${data.total === 1 ? "" : "s"}` : "Loading…"} · {selection.filter.from} to {selection.filter.to}</p>
             {moved ? <p className="mt-1 text-xs text-warning">Work changed since the count was loaded ({selection.expected}). Refresh the dashboard to update it.</p> : null}
           </div>

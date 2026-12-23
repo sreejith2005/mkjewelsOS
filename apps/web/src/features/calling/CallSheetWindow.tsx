@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PhoneOff } from "lucide-react";
+import { PhoneOff } from "@/components/icons";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { startCallSync, syncCalls, useCallSession } from "./callSession";
 import { closeOverlay } from "./nativeCalls";

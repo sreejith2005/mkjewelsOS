@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Printer, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer, Send } from "@/components/icons";
 import { shiftMonths, type SalarySlip } from "@jewelos/core/attendance";
 import { loadPayslips, loadSalary, publishSalary } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -76,7 +76,7 @@ function Payroll({ company }: Readonly<{ company: string }>) {
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : !slips.length ? <EmptyState title="Nobody is set up for attendance yet" /> : (
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[44rem] text-sm">
-            <thead><tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+            <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
               {["Person", "Basis", "Rate", "Paid days", "Hours", "Absent", "Gross", "Net", "Published"].map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
             </tr></thead>
             <tbody>
@@ -108,7 +108,7 @@ export function SlipDialog({ slip, company, onClose }: Readonly<{ slip: SalarySl
     <Modal onClose={onClose} title={`Salary slip · ${monthLabel(slip.month)}`} tone="light" wide>
       <div className="space-y-4" ref={sheet}>
         <header className="flex flex-wrap items-end justify-between gap-2 border-b border-task-border pb-3">
-          <div><p className="text-xs uppercase tracking-wide text-task-text-muted">{company}</p><h3 className="text-lg font-semibold text-task-text">{slip.name}</h3>{slip.code ? <p className="text-xs text-task-text-muted">{slip.code}</p> : null}</div>
+          <div><p className="text-xs text-task-text-muted">{company}</p><h3 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{slip.name}</h3>{slip.code ? <p className="text-xs text-task-text-muted">{slip.code}</p> : null}</div>
           <div className="text-right text-sm text-task-text-muted"><p>{monthLabel(slip.month)}</p><p>{slip.basis ? `${BASIS[slip.basis]} pay · ${rupees(slip.rate)}` : "Pay not set"}</p></div>
         </header>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
@@ -118,7 +118,7 @@ export function SlipDialog({ slip, company, onClose }: Readonly<{ slip: SalarySl
           {COUNTS.filter(([key]) => (slip.counts[key] ?? 0) > 0).map(([key, label]) => <div className="flex justify-between gap-2" key={key}><dt className="text-task-text-muted">{label}</dt><dd className="tabular-nums">{slip.counts[key]}</dd></div>)}
         </dl>
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted"><th className="py-1.5" scope="col">Earnings</th><th className="py-1.5 text-right" scope="col">Amount</th></tr></thead>
+          <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted"><th className="py-1.5" scope="col">Earnings</th><th className="py-1.5 text-right" scope="col">Amount</th></tr></thead>
           <tbody>
             {slip.earnings.map((line) => <tr className="border-b border-task-border/60" key={line.label}><td className="py-1.5">{line.label}</td><td className="py-1.5 text-right tabular-nums">{rupees(line.amount)}</td></tr>)}
             <tr><td className="py-1.5 font-semibold">Gross</td><td className="py-1.5 text-right font-semibold tabular-nums">{rupees(slip.gross)}</td></tr>

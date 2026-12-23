@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -10,10 +10,10 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Button({ className, variant = "primary", ...props }: ButtonProps) {
   const variants = {
     // Dark ink on gold in both themes: white on gold failed contrast in the light theme.
-    primary: "bg-gold-sheen text-on-gold shadow-gold hover:brightness-[1.05] hover:shadow-lift",
-    secondary: "border border-gold/30 bg-charcoal text-champagne hover:border-gold/60 hover:bg-gold/10",
-    danger: "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20",
-    ghost: "text-soft-grey hover:bg-gold/10 hover:text-gold-secondary",
+    primary: "bg-gold-sheen font-bold text-on-gold hover:brightness-[1.05]",
+    secondary: "border border-task-border bg-charcoal text-champagne hover:bg-task-muted",
+    danger: "border border-transparent bg-tint-rose text-tint-rose-ink hover:brightness-95",
+    ghost: "text-task-text-muted hover:bg-task-text/5 hover:text-task-text",
   } as const;
   return (
     <button
@@ -21,7 +21,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
       data-ui="button"
       data-variant={variant}
       className={cn(
-        "inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:active:scale-100 [&_svg]:shrink-0",
+        "inline-flex min-h-11 select-none md:min-h-10 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:active:scale-100 [&_svg]:shrink-0",
         variants[variant],
         className,
       )}
@@ -146,7 +146,7 @@ export function Modal({
   const markup = (
     <div
       ref={backdropRef}
-      className={cn("fixed inset-0 z-50 flex items-end justify-center bg-obsidian/70 p-0 backdrop-blur-sm duration-200 animate-in fade-in sm:items-center sm:p-4", mobileFullscreen && "transition-none", overNavigationDrawer && "z-[90]")}
+      className={cn("fixed inset-0 z-50 flex items-end justify-center bg-hero/45 p-0 duration-200 animate-in fade-in sm:items-center sm:p-4", mobileFullscreen && "transition-none", overNavigationDrawer && "z-[90]")}
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
@@ -159,7 +159,7 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={trapFocus}
         className={cn(
-          "max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl duration-300 ease-out animate-in slide-in-from-bottom-8 sm:max-h-[90dvh] sm:rounded-3xl sm:duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95",
+          "max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[1.75rem] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl duration-300 ease-out animate-in slide-in-from-bottom-8 sm:max-h-[90dvh] sm:rounded-[1.75rem] sm:duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95",
           tone === "light" ? "border border-task-border bg-task-bg text-task-text" : "glass-card",
           wide ? "sm:max-w-4xl" : "sm:max-w-lg",
           // Duration utilities otherwise transition every property, including
@@ -183,7 +183,7 @@ export function Modal({
           )}
         >
           <span aria-hidden className="absolute inset-x-0 top-2 mx-auto h-1 w-10 rounded-full bg-task-text-muted/40 sm:hidden" />
-          <h2 className={cn("min-w-0 flex-1 pt-4 text-lg font-semibold sm:pt-0 sm:text-xl", tone === "light" ? "text-task-text" : "font-display text-2xl text-gold-secondary")} id={titleId}>{title}</h2>
+          <h2 className={cn("min-w-0 flex-1 pt-4 text-xl font-extrabold tracking-[-0.02em] sm:pt-0", "text-task-text")} id={titleId}>{title}</h2>
           <Button aria-label="Close dialog" className={cn("mt-4 size-11 shrink-0 p-0 sm:mt-0", tone === "light" && "text-task-text-muted hover:bg-task-muted hover:text-task-text")} onClick={onClose} variant="ghost">
             <X />
           </Button>
@@ -206,10 +206,10 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export function Notice({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "danger" | "success" | "task" }) {
   const tones = {
-    neutral: "border-gold/20 bg-gold/5 text-champagne",
-    danger: "border-danger/40 bg-danger/10 text-danger",
-    success: "border-success/40 bg-success/10 text-success",
+    neutral: "border-transparent bg-tint-slate text-tint-slate-ink",
+    danger: "border-transparent bg-tint-rose text-tint-rose-ink",
+    success: "border-transparent bg-tint-green text-tint-green-ink",
     task: "border-task-border bg-task-bg text-task-text-muted",
   } as const;
-  return <div className={cn("rounded-xl border p-3 text-sm leading-relaxed", tones[tone])}>{children}</div>;
+  return <div className={cn("rounded-2xl border p-3.5 text-sm leading-relaxed", tones[tone])}>{children}</div>;
 }

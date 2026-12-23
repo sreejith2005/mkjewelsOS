@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "@/components/icons";
 import { KIARA_CLASSIFICATION_LABELS, kiaraDateTime as formatTime, kiaraPlural as plural, kiaraShortDay as formatDay, type KiaraClassification } from "@jewelos/core";
 import { getKiaraInsights, requestKiaraInsightsRefresh, type KiaraInsightFilters, type KiaraInsightRow, type KiaraInsightsView } from "@jewelos/data/assistant/insights";
 import { Button, Notice } from "@/components/ui";
 
 const CLASS_TONES: Readonly<Record<KiaraClassification, string>> = {
-  fresher: "border-task-accent/40 bg-task-accent-soft text-task-text",
+  fresher: "border-task-accent/40 bg-tint-gold text-task-text",
   experienced: "border-task-border bg-task-muted text-task-text",
-  veteran: "border-success/40 bg-success/10 text-success",
+  veteran: "border-success/40 bg-tint-green text-tint-green-ink",
 };
 
 

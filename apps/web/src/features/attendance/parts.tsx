@@ -4,11 +4,11 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  good: "border-success/40 bg-success/10 text-success",
-  warn: "border-task-warning/40 bg-task-warning/10 text-task-warning",
-  bad: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue",
-  info: "border-gold/40 bg-gold/10 text-gold-secondary",
-  muted: "border-task-border bg-task-muted text-task-text-muted",
+  good: "border-transparent bg-tint-green text-tint-green-ink",
+  warn: "border-transparent bg-tint-amber text-tint-amber-ink",
+  bad: "border-transparent bg-tint-rose text-tint-rose-ink",
+  info: "border-transparent bg-tint-gold text-tint-gold-ink",
+  muted: "border-transparent bg-tint-slate text-tint-slate-ink",
 } as const;
 
 export function statusTone(status: AttendanceStatus): string {
@@ -62,26 +62,14 @@ export function useAttendanceLoad<T>(load: () => Promise<T>, key: string) {
   return { data, error, loading, reload };
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: Readonly<{
-  value: T; options: readonly Readonly<{ id: T; label: string; badge?: number }>[]; onChange: (value: T) => void; label: string;
-}>) {
+
+export function Stat({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES }>) {
   return (
-    <div aria-label={label} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-task-muted p-1" role="group">
-      {options.map((option) => (
-        <button aria-pressed={value === option.id} className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold", value === option.id ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={option.id} onClick={() => onChange(option.id)} type="button">
-          {option.label}
-          {option.badge ? <span className="rounded-full bg-gold px-1.5 text-[11px] font-bold text-on-gold">{option.badge}</span> : null}
-        </button>
-      ))}
+    <div className={cn("rounded-2xl border px-3 py-2.5", tone ? TONES[tone] : "border-transparent bg-task-muted text-task-text")}>
+      <p className="text-xs font-semibold opacity-80">{label}</p>
+      <p className="text-xl font-extrabold tabular-nums tracking-[-0.02em]">{value}</p>
     </div>
   );
 }
 
-export function Stat({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES }>) {
-  return (
-    <div className={cn("rounded-xl border px-3 py-2", tone ? TONES[tone] : "border-task-border bg-task-bg")}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">{label}</p>
-      <p className="text-lg font-semibold tabular-nums text-task-text">{value}</p>
-    </div>
-  );
-}
+export { Segmented } from "@/components/kit";

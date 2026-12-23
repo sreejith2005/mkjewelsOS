@@ -35,7 +35,7 @@ describe("the Calls section", () => {
     mocks.loadCallOptions.mockResolvedValue(caller);
     mocks.loadCallHome.mockResolvedValue(home);
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("Calls54 out · 1 in · 1 WhatsApp"));
+    await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("5Calls4 out, 1 in, 1 WhatsApp"));
     expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-ups");
     // To do: only what is waiting, each opening its page.
     expect(screen.getByTestId("calls-open").textContent).toBe("Clients to call7Follow-ups due2Calls to fill in1Missed calls1");

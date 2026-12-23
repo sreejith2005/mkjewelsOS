@@ -1,4 +1,4 @@
-import { MessageCircleQuestion } from "lucide-react";
+import { MessageCircleQuestion } from "@/components/icons";
 import { formatQuotaLabel, formatQuotaReset, isQuotaExhausted, type KiaraQuota } from "@jewelos/core";
 
 /**

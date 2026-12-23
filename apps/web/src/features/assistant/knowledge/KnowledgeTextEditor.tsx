@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { chunkKnowledgeText, normalizeKnowledgeText } from "@jewelos/core";
 import { saveKiaraDocumentText, type KiaraDepartmentOption, type KiaraVisibility } from "@jewelos/data/assistant/knowledge";
 import { Button, Notice } from "@/components/ui";

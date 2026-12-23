@@ -1,4 +1,4 @@
-import { CornerDownRight, Repeat } from "lucide-react";
+import { CornerDownRight, Repeat } from "@/components/icons";
 import { fmsFollowUpGroups, fmsOutgoingStageKeys, type FmsStageDefinition } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ export function FmsFollowUpGroupPanel({ stage, stages, onOpenStage, onSetParent,
   const parents = stages.filter((item) => !memberKeys.has(item.key) && !["end", "branch", "parallel_start"].includes(item.type));
   return <section aria-label="Follow-Up Group" className="mb-4 space-y-3 rounded-xl border border-gold/25 bg-gold/[0.04] p-3 text-sm" data-testid="fms-follow-up-group">
     <header className="flex items-center gap-2">
-      <span className="grid size-7 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Repeat aria-hidden className="size-4" /></span>
+      <span className="grid size-7 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Repeat aria-hidden className="size-4" /></span>
       <div className="min-w-0 flex-1"><p className="font-semibold text-white">Follow-Up Group</p><p className="text-xs text-soft-grey">This step is follow-up {tag.number} of 3</p></div>
     </header>
     <label className="block">
@@ -41,7 +41,7 @@ export function FmsFollowUpGroupPanel({ stage, stages, onOpenStage, onSetParent,
           return <li key={item.key}><button aria-current={item.key === stage.key ? "step" : undefined} className={cn("flex min-h-11 w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left", item.key === stage.key ? "border-gold bg-gold/10" : "border-gold/15 hover:border-gold/50")} onClick={() => onOpenStage(item.key)} type="button">
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.name || `Follow-Up ${item.sla.followUpGroup?.number ?? ""}`}</span>
               <span className="flex min-w-0 items-center gap-1 text-xs text-soft-grey"><CornerDownRight aria-hidden className="size-3 shrink-0" /><span className="truncate">{next.length ? next.map(nameOf).join(", ") : "Completes here"}</span></span></span>
-            {item.key === stage.key ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-secondary">Open</span> : null}
+            {item.key === stage.key ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold-secondary">Open</span> : null}
           </button></li>;
         })}
       </ol>

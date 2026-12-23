@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@/components/icons";
 import type { Kind, KindStep, Side } from "@jewelos/core/marketing";
 import { saveMarketing } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";

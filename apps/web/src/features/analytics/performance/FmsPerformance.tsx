@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useMemo, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, X } from "@/components/icons";
 import {
   formatTaskPerformanceScore,
   performanceAttentionOrder,
@@ -20,7 +20,7 @@ type Open = (selector: PerformanceRecordSelector, title: string, count: number, 
 function Count({ value, onClick, tone }: { value: number; onClick: () => void; tone?: "bad" | "good" | "warn" }) {
   const color = value === 0 ? "text-task-text-muted" : tone === "bad" ? "font-semibold text-task-overdue" : tone === "warn" ? "text-warning" : tone === "good" ? "text-success" : "";
   return value > 0 ? (
-    <button className={`min-h-8 min-w-8 rounded-md px-1.5 tabular-nums hover:bg-task-accent-soft hover:underline ${color}`} onClick={onClick} type="button">{value.toLocaleString("en-IN")}</button>
+    <button className={`min-h-8 min-w-8 rounded-md px-1.5 tabular-nums hover:bg-tint-gold hover:underline ${color}`} onClick={onClick} type="button">{value.toLocaleString("en-IN")}</button>
   ) : <span className={`px-1.5 tabular-nums ${color}`}>0</span>;
 }
 
@@ -32,7 +32,7 @@ export function FmsPerformance({ flows, filter, onOpen }: { flows: PerformanceFl
     <div className="grid gap-4">
       <div className="overflow-x-auto rounded-xl border border-task-border">
         <table className="w-full min-w-[56rem] text-left text-xs">
-          <thead className="bg-task-muted text-[0.6875rem] uppercase tracking-wider text-task-text-muted">
+          <thead className="bg-task-muted text-[0.6875rem]r text-task-text-muted">
             <tr>
               {["FMS", "Step assignments", "Done", "Pending", "In progress", "Overdue", "On time", "Delayed", TASK_PENDING_SCORE_LABEL, TASK_DELAYED_SCORE_LABEL, ""].map((label, index) => (
                 <th className={`whitespace-nowrap px-2.5 py-2 font-semibold ${index > 0 ? "text-right" : "sticky left-0 z-10 min-w-48 bg-task-muted"}`} key={label || index} scope="col">{label}</th>
@@ -44,7 +44,7 @@ export function FmsPerformance({ flows, filter, onOpen }: { flows: PerformanceFl
               const d = performanceScores(flow);
               const open = (selector: PerformanceRecordSelector, label: string, count: number) => onOpen(selector, `${flow.flow_name} · ${label}`, count, flow.flow_id);
               return (
-                <tr className={`border-t border-task-border ${selected?.flow_id === flow.flow_id ? "bg-task-accent-soft/60" : "hover:bg-task-muted/60"}`} key={flow.flow_id}>
+                <tr className={`border-t border-task-border ${selected?.flow_id === flow.flow_id ? "bg-tint-gold/60" : "hover:bg-task-muted/60"}`} key={flow.flow_id}>
                   <th className="sticky left-0 z-10 min-w-48 max-w-64 bg-task-bg px-2.5 py-2 text-left font-medium" scope="row">
                     <button className="text-left hover:text-task-accent hover:underline" onClick={() => setSelected(flow)} type="button">{flow.flow_name}</button>
                     <span className="block text-[0.625rem] font-normal text-task-text-muted">{flow.visits} stage visit{flow.visits === 1 ? "" : "s"}</span>
@@ -59,7 +59,7 @@ export function FmsPerformance({ flows, filter, onOpen }: { flows: PerformanceFl
                   <td className={`whitespace-nowrap px-2.5 text-right tabular-nums ${d.pendingScore === null ? "text-task-text-muted" : "font-semibold text-task-overdue"}`}>{formatTaskPerformanceScore(d.pendingScore)}</td>
                   <td className={`whitespace-nowrap px-2.5 text-right tabular-nums ${d.delayedScore === null ? "text-task-text-muted" : "font-semibold text-task-overdue"}`}>{formatTaskPerformanceScore(d.delayedScore)}</td>
                   <td className="px-1 text-right">
-                    <button aria-label={`Stage-wise performance for ${flow.flow_name}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-task-accent hover:bg-task-accent-soft" onClick={() => setSelected(flow)} type="button">
+                    <button aria-label={`Stage-wise performance for ${flow.flow_name}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-task-accent hover:bg-tint-gold" onClick={() => setSelected(flow)} type="button">
                       Stages <ChevronRight className="size-3.5" />
                     </button>
                   </td>
@@ -84,8 +84,8 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
     <section aria-label={`${flow.flow_name} stage performance`} className="rounded-xl border border-task-accent/40 bg-task-bg p-4 duration-200 animate-in fade-in">
       <header className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-task-text-muted">Stage-wise performance</p>
-          <h3 className="font-semibold">{flow.flow_name}</h3>
+          <p className="text-xs font-semibold text-task-text-muted">Stage-wise performance</p>
+          <h3 className="font-extrabold tracking-[-0.02em]">{flow.flow_name}</h3>
         </div>
         <button aria-label="Close stage view" className="flex size-10 items-center justify-center rounded-lg hover:bg-task-muted" onClick={onClose} type="button"><X className="size-4" /></button>
       </header>
@@ -95,7 +95,7 @@ function StagePanel({ flow, filter, onClose, onOpen }: { flow: PerformanceFlow; 
         data.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[52rem] text-left text-xs">
-              <thead className="text-[0.6875rem] uppercase tracking-wider text-task-text-muted">
+              <thead className="text-[0.6875rem]r text-task-text-muted">
                 <tr>{["Stage", "Activated", "Assignments", "Done", "Pending", "In progress", "Overdue", "Late", "Median time", "Who is responsible"].map((label, index) => <th className={`whitespace-nowrap px-2 py-2 font-semibold ${index > 0 && index < 9 ? "text-right" : ""}`} key={label}>{label}</th>)}</tr>
               </thead>
               <tbody>

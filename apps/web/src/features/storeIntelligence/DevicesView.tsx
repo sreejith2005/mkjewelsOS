@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { DEVICE_STATUS, DEVICE_STATUSES, formatRecordedTotal, relativeTime, type DeviceStatus } from "@jewelos/core";
 import { fetchDevices } from "@jewelos/data";
 import { Button, Notice } from "@/components/ui";
@@ -10,7 +11,7 @@ import { useLoad } from "./useLoad";
 
 const PAGE = 25;
 const TONE: Readonly<Record<DeviceStatus, string>> = {
-  interrupted: "border-warning/50 bg-warning/10 text-task-text", recording: "border-danger/30 bg-danger/10 text-danger", paused: "border-gold/30 bg-gold/10 text-task-text",
+  interrupted: "border-warning/50 bg-warning/10 text-task-text", recording: "border-danger/30 bg-tint-rose text-tint-rose-ink", paused: "border-gold/30 bg-gold/10 text-task-text",
   saving: "border-gold/30 bg-gold/10 text-task-text", idle: "border-task-border bg-task-muted text-task-text-muted", not_seen: "border-task-border bg-task-bg text-task-text-muted",
 };
 
@@ -25,13 +26,13 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
   const data = page.data;
   const choose = (next: DeviceStatus | null) => { setStatus(next); setOffset(0); };
   return <div className="space-y-4">
-    <header><h1 className="page-title">Devices</h1>
+    <header><PageTitle>Devices</PageTitle>
       <p className="mt-0.5 text-sm text-task-text-muted">Recorders in your branch. Refreshes every 20 seconds. No location or personal tracking.</p></header>
     {data?.counts.interrupted ? <Notice tone="danger">{data.counts.interrupted} {data.counts.interrupted === 1 ? "phone has" : "phones have"} an open recording that stopped sending audio. Ask the salesperson to open JewelOS and check the recorder.</Notice> : null}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <div aria-label="Filter by status" className="scroll-x no-scrollbar -mx-1 flex gap-2 px-1" role="group">
-        <button aria-pressed={status === null} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === null ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text")} onClick={() => choose(null)} type="button">All</button>
-        {DEVICE_STATUSES.map((key) => <button aria-pressed={status === key} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === key ? "border-task-text bg-task-text text-task-bg" : "border-task-border text-task-text")} key={key} onClick={() => choose(key)} type="button">
+        <button aria-pressed={status === null} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === null ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} onClick={() => choose(null)} type="button">All</button>
+        {DEVICE_STATUSES.map((key) => <button aria-pressed={status === key} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === key ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} key={key} onClick={() => choose(key)} type="button">
           {DEVICE_STATUS[key].label}{data ? <span className="ml-1.5 tabular-nums opacity-70">{data.counts[key]}</span> : null}</button>)}
       </div>
       <label className="relative sm:ml-auto sm:w-64"><span className="sr-only">Search by salesperson</span>

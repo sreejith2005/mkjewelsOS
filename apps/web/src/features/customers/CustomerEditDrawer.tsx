@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { History, Undo2 } from "lucide-react";
+import { History, Undo2 } from "@/components/icons";
 import {
   CUSTOMER_PHONE_KIND_LABELS, customerEditDateInput, customerEditSummary, customerTypeLabel, formatPhone,
   type CustomerEditChange, type CustomerEditField, type CustomerEditForm, type CustomerEditHistory, type CustomerEditValue, type CustomerPhoneKind,
@@ -204,7 +204,7 @@ function FieldEditor({ field, draft, onChange }: { field: CustomerEditField; dra
     <li className={cn("py-2", changed && "bg-gold/5")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <label className="text-[13px] font-medium text-task-text" htmlFor={id}>{field.label}</label>
-        {field.correction ? <span className="text-[11px] font-semibold text-gold-secondary">Corrected{field.correction.by ? ` by ${field.correction.by}` : ""}</span> : null}
+        {field.correction ? <span className="text-xs font-semibold text-gold-secondary">Corrected{field.correction.by ? ` by ${field.correction.by}` : ""}</span> : null}
       </div>
       <div className="mt-1 flex items-center gap-2">
         {field.choose ? <ValuePicker field={field} id={id} label={value} onChange={(next) => onChange(next)} />

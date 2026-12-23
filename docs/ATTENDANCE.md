@@ -9,11 +9,11 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 
 | Tab | Who | What |
 |---|---|---|
-| Today | everyone with `attendance.check_in` | Check in / Check out with the phone's location, distance to the nearest own location, today's punches |
+| Home (tab id `today`) | everyone with `attendance.check_in` | Distance to the nearest own location drawn as the allowed circle (no street map), hours today, Check in / Check out, this month's figures, today's punches |
 | My days | everyone | Month calendar (P, H, S, M, A, L, HL, W, HO), totals, "Ask for correction" on a day |
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
 | Leave | everyone | The existing leave applications (Availability, migrations 0174-0178): apply, handover, summary, HR review |
-| Team | `attendance.view_team` | Day (who is in, when, where, late), Week and Month registers, store filter, a person's month |
+| Team | `attendance.view_team` | Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it |
 | Salary | everyone sees own published slips; `attendance.payroll` sees Payroll | Month salary for everyone set up, Publish slips, printable slip |
 | Setup | `attendance.manage` | People, Locations, Holidays, Rules |
 

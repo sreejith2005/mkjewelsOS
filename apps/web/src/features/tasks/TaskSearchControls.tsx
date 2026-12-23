@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "@/components/icons";
 import { defaultTaskSearch, taskSearchActive, taskSearchDateRange, taskSearchFilterCount, taskSearchPayload, type TaskSearchFilters } from "@jewelos/core";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 
@@ -26,7 +26,7 @@ export function TaskSearchControls({ value, onChange, canViewAll, inline = false
           onChange={event => onChange({ ...value, query: event.currentTarget.value })} />
       </label>
       <Button aria-label="Filter tasks" aria-expanded={open} variant="secondary" className="min-h-11 shrink-0 px-3" onClick={() => { setDraft(value); setError(null); setOpen(true); }}>
-        <SlidersHorizontal className="size-4" />Filter{count ? <span className="rounded-full bg-task-accent-soft px-1.5 text-xs tabular-nums" aria-hidden="true">{count}</span> : null}
+        <SlidersHorizontal className="size-4" />Filter{count ? <span className="rounded-full bg-tint-gold px-1.5 text-xs tabular-nums" aria-hidden="true">{count}</span> : null}
       </Button>
       {taskSearchActive(value) ? <button type="button" aria-label="Clear search and filters" className="flex size-11 shrink-0 items-center justify-center rounded-lg text-task-text-muted hover:bg-task-muted" onClick={() => onChange(defaultTaskSearch())}><X className="size-4" /></button> : null}
     </div>

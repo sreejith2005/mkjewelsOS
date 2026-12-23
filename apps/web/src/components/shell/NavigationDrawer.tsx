@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronDown, ChevronLeft, Gem, LogOut, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Gem, LogOut, Search, SlidersHorizontal, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { groupNavigation, orderSidebarItems, sidebarItemKey, type PageId } from "@jewelos/core";
 import { initials } from "@/lib/format";
@@ -191,7 +191,7 @@ export function NavigationDrawer({
           active && "font-semibold",
         )} onClick={() => toggle(key)} title={docked && compact ? label : undefined} type="button">
           {mobile ? (
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", active ? "bg-gold/15 text-gold-secondary" : "bg-task-muted text-task-text-muted")}><Icon aria-hidden className="size-5" /></span>
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", active ? "bg-tint-gold text-tint-gold-ink" : "bg-task-muted text-task-text-muted")}><Icon aria-hidden className="size-5" /></span>
           ) : <Icon aria-hidden className={cn("size-[18px] shrink-0", active ? "text-gold-secondary" : "text-soft-grey group-hover:text-gold-secondary")} />}
           <span className={cn("min-w-0 flex-1 truncate", mobile && "text-sm font-semibold")}>{label}</span>
           <ChevronDown aria-hidden className={cn("nav-chevron size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
@@ -267,7 +267,7 @@ export function NavigationDrawer({
               <button aria-label="Find a section" aria-keyshortcuts="Control+K Meta+K" className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-task-border bg-task-muted/70 px-3 text-sm text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text" onClick={onOpenSearch} type="button">
                 <Search aria-hidden className="size-4 shrink-0" />
                 <span className="flex-1 truncate text-left">Find a section&hellip;</span>
-                <kbd className="rounded-md border border-task-border bg-task-bg px-1.5 font-sans text-[10px] font-semibold">Ctrl K</kbd>
+                <kbd className="rounded-md border border-task-border bg-task-bg px-1.5 font-sans text-xs font-semibold">Ctrl K</kbd>
               </button>
               {customizeButton}
             </div>
@@ -280,7 +280,7 @@ export function NavigationDrawer({
             </ul>
           ) : groups.map((group) => (
             <div aria-label={group.label} className="pt-2" key={group.id} role="group">
-              <p aria-hidden className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-soft-grey">{group.label}</p>
+              <p aria-hidden className="px-3 pb-1 pt-1.5 text-xs font-semibold text-soft-grey">{group.label}</p>
               <ul className="space-y-0.5">
                 {group.items.map((item) => <li key={item.navKey ?? item.id}>{renderItem(item)}</li>)}
               </ul>
@@ -298,7 +298,7 @@ export function NavigationDrawer({
             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-semibold text-gold-secondary">{initials(profileName)}</span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">{profileName}</p>
-              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-gold-secondary">{roleLabel}</p>
+              <p className="truncate text-xs font-semiboldr text-gold-secondary">{roleLabel}</p>
             </div>
           </div>
         )}

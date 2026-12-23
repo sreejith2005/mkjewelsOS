@@ -108,17 +108,17 @@ export function crmV2PurchaseShiftedPath(branchId?: string | null): string {
  */
 export type CrmStore = "v1" | "v2";
 
-export type CrmStorePaths = Readonly<Record<"dashboard" | "walkin" | "visit" | "availability" | "formSetup" | "purchaseShifted" | "notBought" | "referrals" | "gifts" | "calls" | "database" | "client", string>>;
+export type CrmStorePaths = Readonly<Record<"dashboard" | "walkin" | "visit" | "availability" | "formSetup" | "followUps" | "purchaseShifted" | "notBought" | "referrals" | "gifts" | "calls" | "database" | "client", string>>;
 
 export const CRM_STORE_PATHS: Readonly<Record<CrmStore, CrmStorePaths>> = {
   v1: {
     dashboard: CRM_HOME_PATH, walkin: `${CRM_HOME_PATH}/walkins`, visit: `${CRM_HOME_PATH}/walkins`, availability: `${CRM_HOME_PATH}/availability`, formSetup: `${CRM_HOME_PATH}/form-setup`,
-    purchaseShifted: CRM_PURCHASE_SHIFTED_PATH, notBought: CRM_NOT_BOUGHT_PATH, referrals: CRM_ADD_REFERRALS_PATH, gifts: CRM_GIFTS_PATH,
+    followUps: `${CRM_HOME_PATH}/follow-ups`, purchaseShifted: CRM_PURCHASE_SHIFTED_PATH, notBought: CRM_NOT_BOUGHT_PATH, referrals: CRM_ADD_REFERRALS_PATH, gifts: CRM_GIFTS_PATH,
     calls: CRM_CALLS_PATH, database: CUSTOMER_MASTER_PATH, client: `${CRM_HOME_PATH}/clients`,
   },
   v2: {
     dashboard: CRM_V2_DASHBOARD_PATH, walkin: CRM_V2_PATH, visit: `${CRM_V2_PATH}/walk-in`, availability: CRM_V2_AVAILABILITY_PATH, formSetup: CRM_V2_FORM_SETUP_PATH,
-    purchaseShifted: CRM_V2_PURCHASE_SHIFTED_PATH, notBought: CRM_V2_NOT_BOUGHT_PATH, referrals: CRM_V2_REFERRALS_PATH, gifts: CRM_V2_GIFTS_PATH,
+    followUps: `${CRM_V2_PATH}/follow-ups`, purchaseShifted: CRM_V2_PURCHASE_SHIFTED_PATH, notBought: CRM_V2_NOT_BOUGHT_PATH, referrals: CRM_V2_REFERRALS_PATH, gifts: CRM_V2_GIFTS_PATH,
     calls: CRM_V2_CALLS_PATH, database: CRM_V2_CLIENTS_PATH, client: CRM_V2_CLIENTS_PATH,
   },
 };
@@ -209,7 +209,7 @@ export function crmInteractionPath(interactionCode: string, clientCode: string |
 }
 
 export type CrmView =
-  | Readonly<{ view: "home" | "dashboard" | "availability" | "form_setup" | "not_bought" | "referrals" | "gifts" | "calls" }>
+  | Readonly<{ view: "home" | "dashboard" | "availability" | "form_setup" | "follow_ups" | "not_bought" | "referrals" | "gifts" | "calls" }>
   | Readonly<{ view: "purchase_shifted"; branchId: string | null }>
   | Readonly<{ view: "visit"; queueId: string }>
   | Readonly<{ view: "client"; clientCode: string }>;
@@ -258,6 +258,7 @@ function sharedView(page: string | undefined, id: string | undefined, decoded: s
     case "availability": return { view: "availability" };
     case "form-setup": return { view: "form_setup" };
     case "purchase-shifted": return { view: "purchase_shifted", branchId: id && UUID.test(decoded) ? decoded.toLowerCase() : null };
+    case "follow-ups": return { view: "follow_ups" };
     case "not-bought": return { view: "not_bought" };
     case "referrals": return { view: "referrals" };
     case "offer-gifts": return { view: "gifts" };

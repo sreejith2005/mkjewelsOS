@@ -1,7 +1,7 @@
 // Form Builder editors for the CRM question types (owner request 2026-11-03): a repeating group's
 // "How many?" question and row questions, and a CRM photo's upload settings. Client lookups by
 // phone number and pincode need no settings: every form does them (2026-11-04).
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/icons";
 import type { FormCrmBehaviour, FormFieldDefinition, FormRepeatConfig, FormRepeatSubfield } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import type { MasterOption } from "@/features/dropdowns/api";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, Search, UserCog } from "lucide-react";
+import { ChevronDown, Loader2, Search, UserCog } from "@/components/icons";
 import { toast } from "sonner";
 import { matchesPersonSearch } from "@jewelos/core";
 import { loadQuickDelegationAccess, saveQuickDelegationAccess, type QuickDelegationAccessRow } from "@jewelos/data/tasks/delegation";
@@ -52,7 +52,7 @@ export function QuickDelegationAccess({ defaultOpen = false, onSelfChanged, self
   return (
     <section aria-labelledby="qd-access-heading" className="ds-card shadow-card">
       <button aria-controls="qd-access-list" aria-expanded={open} className="flex w-full flex-wrap items-center gap-3 px-4 py-3.5 text-left sm:px-5" onClick={() => setOpen((value) => !value)} type="button">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold-secondary"><UserCog aria-hidden className="size-5" /></span>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tint-gold text-tint-gold-ink"><UserCog aria-hidden className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold" id="qd-access-heading">Who can use Quick delegation</span>
           <span className="block truncate text-sm text-task-text-muted">

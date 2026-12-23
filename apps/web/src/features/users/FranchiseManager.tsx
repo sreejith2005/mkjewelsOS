@@ -138,7 +138,7 @@ export function LocationsManager({ people, onChanged }: { people: readonly (Pers
   ] : [];
   return <section aria-label="Franchises" className="glass-card mb-4 rounded-xl p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold text-champagne">Franchises</h2><p className="text-xs text-soft-grey">{locations?.companyScope ? "Every franchise and store." : "The franchises and stores you oversee."}</p></div>
+      <div><h2 className="font-extrabold tracking-[-0.02em] text-champagne">Franchises</h2><p className="text-xs text-soft-grey">{locations?.companyScope ? "Every franchise and store." : "The franchises and stores you oversee."}</p></div>
       {locations?.canAddFranchise ? <Button onClick={() => setEditor({ kind: "franchise", franchise: null })} type="button">Add franchise</Button> : null}
     </div>
     <div className="mt-4 space-y-3">
@@ -299,7 +299,7 @@ export function FranchiseManager({ people, onChanged }: { people: readonly Perso
   ] : [];
   return <section aria-label="Franchises" className="glass-card mb-4 rounded-xl p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold text-champagne">Franchises</h2></div>
+      <div><h2 className="font-extrabold tracking-[-0.02em] text-champagne">Franchises</h2></div>
       <Button onClick={() => setEditor({ kind: "franchise", franchise: null })} type="button">Add franchise</Button>
     </div>
     <div className="mt-4 space-y-5">

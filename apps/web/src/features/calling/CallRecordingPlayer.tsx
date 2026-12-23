@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mic } from "lucide-react";
+import { Mic } from "@/components/icons";
 import type { InteractionCall } from "@jewelos/core";
 import { callRecordingPlayUrl, loadInteractionCall } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";

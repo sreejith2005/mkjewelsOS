@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { hasPermission } from "@jewelos/core";
+import { CalendarDays, ChartLine, MessagesSquare, Settings, Smartphone, Target, type IconType } from "@/components/icons";
+import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { useAuth } from "@/auth/AuthContext";
 import { CoachingView } from "@/features/storeIntelligence/CoachingView";
 import { ConversationDetail } from "@/features/storeIntelligence/ConversationDetail";
@@ -13,6 +15,7 @@ import { TodayView } from "@/features/storeIntelligence/TodayView";
 import { TabBar } from "@/features/storeIntelligence/ui";
 
 type TopTab = Exclude<SiView, "record" | "conversation">;
+const SI_ICONS: Readonly<Record<TopTab, IconType>> = { today: CalendarDays, conversations: MessagesSquare, coaching: Target, insights: ChartLine, devices: Smartphone, settings: Settings };
 
 /**
  * Store Intelligence. Salespeople see Today and Conversations; managers also see
@@ -26,9 +29,9 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
   const isReviewer = hasPermission(access, "recording.review") && ["super_admin", "admin", "manager"].includes(role);
   const canSettings = isReviewer || hasPermission(access, "recording.manage_rubric") || hasPermission(access, "developer_mode.manage");
   const canRecord = hasPermission(access, "recording.capture");
-  const tabs: { id: TopTab; label: string; href: string }[] = [
+  const tabs: { id: TopTab; label: string; short?: string; href: string }[] = [
     { id: "today", label: "Today", href: siPath.today() },
-    { id: "conversations", label: "Conversations", href: siPath.conversations() },
+    { id: "conversations", label: "Conversations", short: "Talks", href: siPath.conversations() },
     ...(isReviewer ? [
       { id: "coaching" as const, label: "Coaching", href: siPath.coaching() },
       { id: "insights" as const, label: "Insights", href: siPath.insights() },
@@ -40,6 +43,7 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
   const view: SiView = managerOnly || (route.view === "settings" && !canSettings) ? "today" : route.view;
   const current: TopTab = view === "conversation" ? "conversations" : view === "record" ? "today" : view;
 
+  const inFrame = useSectionTabs(tabs.map((tab) => ({ key: tab.id, label: tab.label, Icon: SI_ICONS[tab.id], selected: tab.id === current, onSelect: () => navigate(tab.href) })));
   // Move focus to the new screen's heading so screen readers announce it.
   const main = useRef<HTMLDivElement>(null);
   const first = useRef(true);
@@ -53,12 +57,12 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
     return () => cancelAnimationFrame(frame);
   }, [view, route.sessionId]);
 
-  return <div className="-m-4 min-h-[calc(100dvh-7.875rem)] bg-task-muted px-4 pb-10 pt-3 text-task-text sm:-m-6 sm:px-6 md:min-h-[calc(100vh-4rem)]">
-    <div className="mx-auto max-w-5xl space-y-4">
-      {view !== "record" ? <div className="-mx-1">
+  return <div className="pb-10 text-task-text">
+    <div className="space-y-4">
+      {view !== "record" ? inFrame ? null : <div className="-mx-1">
         <TabBar current={current} items={tabs} label="Store Intelligence" onSelect={(id) => navigate(tabs.find((tab) => tab.id === id)!.href)} />
       </div> : <a className="inline-flex min-h-11 items-center text-sm font-semibold text-task-text-muted hover:text-task-text" href={siPath.today()} onClick={(event) => { event.preventDefault(); navigate(siPath.today()); }}>← Store Intelligence</a>}
-      {managerOnly ? <p className="rounded-xl border border-task-border bg-task-bg p-3 text-sm text-task-text-muted" role="status">That view is for managers. Showing Today instead.</p> : null}
+      {managerOnly ? <p className="ds-card p-4 text-sm text-task-text-muted" role="status">That view is for managers. Showing Today instead.</p> : null}
       <div className="[&_h1]:outline-none" ref={main}>
         {view === "today" ? <TodayView canRecordUi={canRecord} navigate={navigate} />
           : view === "record" ? <RecordFlow navigate={navigate} />

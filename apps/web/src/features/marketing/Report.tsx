@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { itemState, percent, type Activity, type Campaign, type Item, type MarketingStart, type Result } from "@jewelos/core/marketing";
 import { Panel } from "@/features/customers/crmUi";
 import { SIDES } from "./Campaigns";
@@ -29,7 +29,7 @@ export function CampaignReport({ campaign }: { campaign: Campaign }) {
   const over = campaign.budget !== null && campaign.spent !== null && campaign.budget > 0 && campaign.spent > campaign.budget;
   return (
     <div className="space-y-6">
-      <header data-print className="hidden border-b-2 border-gold pb-3"><h2 className="text-xl font-semibold">{campaign.name}</h2><p className="text-sm text-task-text-muted">{longDay(campaign.start)} to {longDay(campaign.end)} · {campaign.branch_ids.length ? campaign.branch_ids.map(store).join(", ") : "All stores"} · {person(campaign.owner_id)}</p>{campaign.offer ? <p className="mt-1.5 whitespace-pre-line text-sm">{campaign.offer}</p> : null}</header>
+      <header data-print className="hidden border-b-2 border-gold pb-3"><h2 className="text-xl font-extrabold tracking-[-0.02em]">{campaign.name}</h2><p className="text-sm text-task-text-muted">{longDay(campaign.start)} to {longDay(campaign.end)} · {campaign.branch_ids.length ? campaign.branch_ids.map(store).join(", ") : "All stores"} · {person(campaign.owner_id)}</p>{campaign.offer ? <p className="mt-1.5 whitespace-pre-line text-sm">{campaign.offer}</p> : null}</header>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <Tile label="Work done" value={campaign.items ? `${campaign.done} of ${campaign.items}` : "—"} />
         <Tile label="Done on time" value={onTime === null ? "—" : `${onTime}%`} />

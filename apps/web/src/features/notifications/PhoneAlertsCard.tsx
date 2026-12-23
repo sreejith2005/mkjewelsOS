@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BellRing, CheckCircle2 } from "lucide-react";
+import { Bell, CheckCircle2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { sendNativeCalls } from "@/features/calling/nativeCalls";
@@ -34,7 +34,7 @@ export function PhoneAlertsCard() {
   const battery = () => { void sendNativeCalls("calls.access", { what: "battery" }).catch(() => undefined); };
   return (
     <section aria-labelledby="phone-alerts-heading" className="ds-card flex flex-wrap items-center gap-3 p-4">
-      {on ? <CheckCircle2 aria-hidden className="size-6 text-success" /> : <BellRing aria-hidden className="size-6 text-gold-secondary" />}
+      {on ? <CheckCircle2 aria-hidden className="size-6 text-success" /> : <Bell aria-hidden className="size-6 text-gold-secondary" />}
       <div className="min-w-0 flex-1">
         <h2 className="text-base font-semibold" id="phone-alerts-heading">Phone alerts</h2>
         <p className="text-sm text-task-text-muted">{on ? "On: new notifications also show on this phone, even when JewelOS is closed." : "Off on this phone."}</p>

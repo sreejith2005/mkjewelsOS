@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Gavel } from "lucide-react";
+import { Gavel } from "@/components/icons";
 import { toast } from "sonner";
 import { TASK_PENALTY_MAX_POINTS, validateTaskPenaltySettings } from "@jewelos/core";
 import { loadTaskPenaltySettings, saveTaskPenaltySettings } from "@jewelos/data/tasks/delegation";

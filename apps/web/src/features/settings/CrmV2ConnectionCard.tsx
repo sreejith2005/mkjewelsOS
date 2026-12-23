@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Archive, RefreshCw, RotateCcw } from "lucide-react";
+import { Archive, RefreshCw, RotateCcw } from "@/components/icons";
 import { toast } from "sonner";
 import {
   crmV2Store, loadCustomerCaptureProblems, retryCustomerCapture,
@@ -54,7 +54,7 @@ export function CrmV2ConnectionCard() {
         {error ? <p className="rounded-lg border border-task-overdue/40 px-3 py-2 text-task-overdue" role="alert">{error}</p> : null}
 
         <section aria-label="CRM V2 store">
-          <h3 className="mb-2 font-semibold">CRM V2 store</h3>
+          <h3 className="mb-2 font-extrabold tracking-[-0.02em]">CRM V2 store</h3>
           <Button disabled={busy} onClick={() => void run(async () => setReport(await crmV2Store("inventory")))} variant="secondary"><RefreshCw />Check the CRM V2 store</Button>
           {report ? (
             <div className="mt-3 space-y-2">
@@ -106,7 +106,7 @@ export function CrmV2ConnectionCard() {
         </section>
 
         <section aria-label="Forms not captured">
-          <h3 className="mb-2 font-semibold">Forms whose customer was not captured</h3>
+          <h3 className="mb-2 font-extrabold tracking-[-0.02em]">Forms whose customer was not captured</h3>
           {problems.length === 0 ? <p className="text-task-text-muted">None.</p> : (
             <ul className="divide-y divide-task-border rounded-lg border border-task-border">
               {problems.map((item) => (

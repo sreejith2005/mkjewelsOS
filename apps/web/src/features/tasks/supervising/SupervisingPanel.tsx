@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, ChevronDown, Search, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Search, ShieldCheck } from "@/components/icons";
 import {
   defaultSupervisedWorkFilter,
   SUPERVISED_FOLLOW_LABELS,
@@ -23,11 +23,11 @@ const FOLLOWS: readonly SupervisedFollowFilter[] = ["all", "needs", "followed", 
 const when = (value: string | null) =>
   value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value)) : "No due date";
 const BUCKET_TONE: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
-  overdue: "bg-task-overdue/10 text-task-overdue",
-  today: "bg-warning/10 text-warning",
+  overdue: "bg-tint-rose text-tint-rose-ink",
+  today: "bg-tint-amber text-tint-amber-ink",
   upcoming: "bg-task-muted text-task-text-muted",
   no_date: "bg-task-muted text-task-text-muted",
-  completed: "bg-success/10 text-success",
+  completed: "bg-tint-green text-tint-green-ink",
 };
 const BUCKET_LABEL: Readonly<Record<SupervisedWorkRow["bucket"], string>> = {
   overdue: "Overdue", today: "Due today", upcoming: "Upcoming", no_date: "No due date", completed: "Completed",
@@ -126,7 +126,7 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
       <div aria-label="Supervised work" className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group">
         {VIEWS.map((view) => <button
           aria-pressed={filter.view === view}
-          className={`min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium ${filter.view === view ? "border-task-accent bg-task-accent-soft text-task-text font-semibold" : "border-task-border bg-task-bg text-task-text"} ${view === "overdue" && counts?.overdue ? "font-semibold" : ""}`}
+          className={`min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium ${filter.view === view ? "border-task-accent bg-tint-gold text-task-text font-semibold" : "border-task-border bg-task-bg text-task-text"} ${view === "overdue" && counts?.overdue ? "font-semibold" : ""}`}
           key={view}
           onClick={() => set({ view })}
           type="button"

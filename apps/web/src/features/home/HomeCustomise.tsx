@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Loader2, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, SlidersHorizontal } from "@/components/icons";
 import { toast } from "sonner";
 import { loadHomeLayoutV2, saveHomeLayoutV2 } from "@jewelos/data/home/layout";
 import { loadQuickDelegationAccess, type QuickDelegationAccessRow } from "@jewelos/data/tasks/delegation";
@@ -7,13 +7,13 @@ import { loadQuickDelegationAccess, type QuickDelegationAccessRow } from "@jewel
 /**
  * Home sections a person may hide and reorder (migrations 0519 and 0521
  * validate the same keys). The greeting always shows first; the week calendar
- * stays beside "Needs attention now".
+ * stays beside "Do next".
  */
 export type HomeSection = "quick_delegation" | "my_tasks" | "attention" | "follow_ups" | "work" | "reports";
 export const HOME_SECTIONS: ReadonlyArray<Readonly<{ id: HomeSection; label: string; hint: string }>> = [
+  { id: "my_tasks", label: "My tasks", hint: "The day's card with the four figures and attendance" },
+  { id: "attention", label: "Do next", hint: "Late and next work, with the week" },
   { id: "quick_delegation", label: "Quick delegation", hint: "Only for people given it" },
-  { id: "my_tasks", label: "My tasks", hint: "Today's card and the four figures" },
-  { id: "attention", label: "Needs attention now", hint: "Overdue and high-priority work, with the week" },
   { id: "follow_ups", label: "Delegated and follow-ups", hint: "Work you gave others; Process Coordinator follow-ups" },
   { id: "work", label: "Your work", hint: "Tasks, FMS steps and forms by type" },
   { id: "reports", label: "Reports", hint: "Employee performance, Management insights, Supervision" },
@@ -150,14 +150,14 @@ export function HomeCustomise({ canManageOthers, layout, onChange, options, self
   const rows = current ? orderedHomeSections(current.order).filter((id) => byId.has(id)) : [];
   return (
     <div className="relative" ref={ref}>
-      <button aria-expanded={open} aria-haspopup="dialog" className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-task-border bg-task-bg/80 px-3 font-semibold text-task-text hover:border-gold/40 hover:bg-gold/5" onClick={() => setOpen((value) => !value)} type="button">
+      <button aria-expanded={open} aria-haspopup="dialog" className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-task-text hover:border-gold/40 hover:bg-gold/5" onClick={() => setOpen((value) => !value)} type="button">
         <SlidersHorizontal aria-hidden className="size-3.5" />Customise
       </button>
       {open ? (
         // Phones and tablets: a sheet near the bottom of the screen, above the phone's bottom navigation, so it
         // is never cut off wherever the button sits (a panel anchored to the button ran off the screen). From lg
         // the button is at the right of Home's header: a panel under it, lined up on the right.
-        <div aria-label="Customise Home" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-h-[min(75dvh,36rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-task-border bg-task-bg p-3 text-sm shadow-lift lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:top-full lg:mx-0 lg:mt-2 lg:max-h-[min(36rem,calc(100dvh-10rem))] lg:w-[22rem] lg:max-w-none" role="dialog">
+        <div aria-label="Customise Home" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-h-[min(75dvh,36rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-task-border bg-task-bg p-3 text-sm shadow-lift lg:absolute lg:inset-x-auto lg:bottom-full lg:left-1/2 lg:mx-0 lg:mb-2 lg:max-h-[min(36rem,calc(100dvh-10rem))] lg:-translate-x-1/2 lg:w-[22rem] lg:max-w-none" role="dialog">
           <p className="font-semibold">Show and order Home</p>
           {canManageOthers ? (
             <label className="mt-2 block">

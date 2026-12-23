@@ -1,6 +1,8 @@
+import { useClassicFrame } from "@/components/shell/sectionChrome";
+import { Avatar, Chip, Progress } from "@/components/kit";
 import { canReviewTask, crmFollowUpTaskClientPath, describeDue, fmsWorkTitle, presentFmsWorkContext } from "@jewelos/core";
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users, Camera, Check } from "@/components/icons";
 import { calculateTaskChecklistProgress, effectiveTaskDeadline, isTaskFeedItemOverdue, TASK_EVIDENCE_ACCEPT, taskEvidenceFileError, type Enums, type TaskMutationCapability } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -26,15 +28,17 @@ export type TaskCardAction =
   | { datetime: string; kind: "revise"; reason: string };
 
 const PRIORITY_CLASS: Record<Enums<"task_priority">, string> = {
-  high: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue",
+  high: "border-transparent bg-tint-rose text-tint-rose-ink",
   medium: "border-task-warning/40 bg-task-warning/10 text-task-text",
   low: "border-task-border bg-task-muted text-task-text-muted",
 };
 
 // Full width and 44px tall on a phone; compact beside the title from the small breakpoint up.
-const FACE_ACTION_CLASS = "min-h-11 w-full shrink-0 bg-task-accent text-task-text hover:bg-task-accent/90 sm:min-h-10 sm:w-auto";
+const FACE_ACTION_CLASS = "min-h-11 w-full shrink-0 bg-gold text-on-gold hover:brightness-105 sm:min-h-10 sm:w-auto";
 
-export function TaskCard({ management, capability, categoryLabel, onAction, task: taskInput, viewerId }: {
+export function TaskCard({ initiallyOpen = false, management, capability, categoryLabel, onAction, task: taskInput, viewerId }: {
+  /** Opened from the board: the details show at once. */
+  initiallyOpen?: boolean;
   management?: ReactNode;
   capability: TaskMutationCapability;
   categoryLabel: string | null;
@@ -64,7 +68,8 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
   const fmsWork = task.fmsWorkContext ? presentFmsWorkContext(task.fmsWorkContext) : null;
   const detailsId = `task-details-${taskInput.id ?? "task"}`;
   const detailsLabel = `Details for ${taskInput.title ?? "task"}`;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
+  const classic = useClassicFrame();
   // Phones (both presentations): the task is one compact row in the list; tapping it opens the
   // task on its own full-screen page with a single primary action, instead of growing in place.
   const phone = useMediaQuery("(max-width: 639px)");
@@ -206,13 +211,13 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
     {error ? <Notice tone="danger">{error}</Notice> : null}
       {blocked ? <Notice tone="task">Coverage required. This task is waiting for a manager to arrange cover, so it cannot be completed yet. Ask your manager if it is urgent.</Notice> : null}
       {hasChecklist ? <TaskChecklist disabled={busy} interactive={!completed && !readOnly && !blocked} items={task.checklists} onToggle={toggleChecklistItem} ref={checklistPanel} saving={checklistSaves > 0}
-        footer={!inSheet && !checklistPending && !completed && !readOnly && !blocked && !task.requires_form && (!requiresEvidence || task.hasAttachment) ? <Button aria-label={`Complete checklist: ${titleText}`} className="w-full bg-task-accent text-task-text hover:bg-task-accent/90 sm:w-auto sm:self-end" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />Complete task</Button> : null} /> : null}
+        footer={!inSheet && !checklistPending && !completed && !readOnly && !blocked && !task.requires_form && (!requiresEvidence || task.hasAttachment) ? <Button aria-label={`Complete checklist: ${titleText}`} className="w-full bg-gold text-on-gold hover:brightness-105 sm:w-auto sm:self-end" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />Complete task</Button> : null} /> : null}
       {!readOnly && requiresEvidence && !completed && !(inSheet && canShowDirectUpload && !checklistPending) ? <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-task-border bg-task-bg p-3 text-sm text-task-text"><FileUp className="size-4" /><span>{task.hasAttachment ? "Evidence uploaded · add another" : "Upload required evidence"}</span><input accept={TASK_EVIDENCE_ACCEPT} className="sr-only" disabled={busy} onChange={(event) => void upload(event)} type="file" /></label> : null}
       {inSheet ? null : fmsFormAction && !blocked ? <Button disabled={busy || !task.form_template_id} onClick={() => void act({ kind: "fill_fms_form" })} type="button"><CheckCircle2 />Complete FMS form</Button> : fmsStageAction && !blocked ? <Button disabled={busy} onClick={() => void act({ kind: "open_fms_stage" })} type="button"><CheckCircle2 />Open FMS workflow</Button> : formOnlyAction && !readOnly && !blocked ? <Button disabled={busy || !task.form_template_id || checklistPending} onClick={() => void act({ kind: "fill_form" })} type="button"><CheckCircle2 />Complete form</Button> : null}
       {task.task_type === "fms" ? task.fms_instance_id && task.fms_instance_stage_id ? <FmsWorkContext instanceId={task.fms_instance_id} instanceStageId={task.fms_instance_stage_id} /> : <Notice tone="task">Complete the initial form to start this workflow.</Notice> : <TaskDetails task={taskInput} />}
       {task.task_type !== "fms" && task.id ? <TaskRemarks canComment={task.isWatchedByViewer} taskId={task.id} /> : null}
       {task.task_type !== "fms" && task.id ? <TaskSupervision work={{ taskId: task.id }} /> : task.fms_instance_stage_id ? <TaskSupervision work={{ stageId: task.fms_instance_stage_id }} /> : null}
-      {!formOnlyAction && capability.canUseElevatedActions && task.task_type === "delegation" && !completed && !blocked ? <form className="grid gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); void act({ kind: "revise", datetime: new Date(revision).toISOString(), reason: revisionReason }); }}><Field label="Revised date"><input className="task-field" onChange={(event) => setRevision(event.target.value)} required type="datetime-local" value={revision} /></Field><Field label="Reason"><input className="task-field" onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} /></Field><Button className="self-end bg-task-accent text-task-text hover:bg-task-accent/90" disabled={busy} type="submit">Revise</Button></form> : null}
+      {!formOnlyAction && capability.canUseElevatedActions && task.task_type === "delegation" && !completed && !blocked ? <form className="grid gap-3 rounded-xl border border-task-border bg-task-bg p-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); void act({ kind: "revise", datetime: new Date(revision).toISOString(), reason: revisionReason }); }}><Field label="Revised date"><input className="task-field" onChange={(event) => setRevision(event.target.value)} required type="datetime-local" value={revision} /></Field><Field label="Reason"><input className="task-field" onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} /></Field><Button className="self-end bg-gold text-on-gold hover:brightness-105" disabled={busy} type="submit">Revise</Button></form> : null}
       {management}
     </>;
 
@@ -230,11 +235,28 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
       : blocked ? <p className="text-sm text-task-text-muted">Waiting for a manager to arrange cover.</p>
       : checklistPending && !readOnly ? <Button className="min-h-12 w-full" onClick={nextStep} type="button"><ListChecks />Continue checklist · {checklistProgress.completedItems} of {checklistProgress.totalItems}</Button>
       : faceAction ? <Button aria-label={faceAction.name} className="min-h-12 w-full" disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button>
-      : canShowDirectUpload ? <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-task-accent px-4 text-sm font-semibold text-on-gold"><FileUp className="size-4" />Upload evidence and complete<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${titleText}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label>
+      : canShowDirectUpload ? <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-gold px-4 text-sm font-semibold text-on-gold hover:brightness-105"><FileUp className="size-4" />Upload evidence and complete<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${titleText}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label>
       : canShowDirectComplete ? <Button aria-label={`Complete task: ${titleText}`} className="min-h-12 w-full" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><CheckCircle2 />{busy ? "Saving…" : "Complete task"}</Button>
       : null;
+    const late = overdue && !completed;
+    const giver = ownTask ? task.assignerName : task.assigneeName;
+    // Late work carries its action on the card; other work opens first, so a stray tap never completes it.
+    const quick = !late || blocked || completed ? null
+      : checklistPending && !readOnly ? <Button className="min-h-11 flex-1 rounded-[0.875rem]" onClick={openChecklist} type="button"><ListChecks />Continue checklist</Button>
+      : faceAction ? <Button aria-label={faceAction.name} className="min-h-11 flex-1 rounded-[0.875rem]" disabled={busy || faceAction.disabled} onClick={() => void act(faceAction.action)} type="button"><faceAction.Icon />{faceAction.label}</Button>
+      : canShowDirectUpload ? <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.875rem] bg-gold px-4 text-sm font-bold text-on-gold"><Camera size={20} />Add photo or file<input accept={TASK_EVIDENCE_ACCEPT} aria-label={`Upload task: ${titleText}`} className="sr-only" disabled={busy} onChange={(event) => void upload(event, "upload_and_complete")} type="file" /></label>
+      : canShowDirectComplete ? <Button aria-label={`Complete task: ${titleText}`} className="min-h-11 flex-1 rounded-[0.875rem]" disabled={busy || !canComplete} onClick={() => void act({ kind: "complete" })} type="button"><Check />{busy ? "Saving…" : "Complete"}</Button> : null;
+    const card = <article className="ds-card p-4" data-task-card="">
+      <button aria-label={`${titleText}. ${metaParts.join(", ")}. Open task`} className="block w-full rounded-xl text-left" data-task-row="" onClick={openSheet} type="button">
+        <span className="flex items-center gap-1.5"><Chip tone={completed ? "green" : late ? "rose" : blocked ? "amber" : due.tone === "today" ? "gold" : "slate"}>{completed ? "Done" : blocked ? statusLabel : late ? "Overdue" : task.status === "in_progress" ? "In progress" : due.tone === "today" ? "Today" : "To do"}</Chip>{task.task_type === "fms" ? <Chip tone="gold">FMS</Chip> : null}{task.priority === "high" ? <Chip tone="amber">High</Chip> : null}<ChevronRight className="ml-auto shrink-0 text-task-text-muted" size={16} /></span>
+        <span className={cn("mt-2 block break-words text-[17px] font-bold leading-[1.4375rem] text-task-text", completed && "text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-task-text-muted"><span className={cn("inline-flex items-center gap-1", late && "font-semibold text-tint-rose-ink")}><Clock size={16} weight={late ? "fill" : "regular"} />{due.label}</span>{giver ? <span className="inline-flex min-w-0 items-center gap-1.5"><Avatar name={giver} size={22} /><span className="truncate">{giver}</span></span> : null}</span>
+        {hasChecklist && checklistProgress.totalItems > 1 ? <span className="mt-3 flex items-center gap-3"><Progress className="flex-1" done={checklistProgress.completedItems} total={checklistProgress.totalItems} /><span className="text-[13px] font-semibold tabular-nums text-task-text">{checklistProgress.completedItems} of {checklistProgress.totalItems}</span></span> : null}
+      </button>
+      {quick || (late && clientPath) ? <div className="mt-3 flex gap-2">{quick}{late && clientPath ? <Button className="min-h-11 rounded-[0.875rem]" onClick={() => void act({ kind: "open_client", path: clientPath })} type="button" variant="secondary"><UserRound />Open client</Button> : null}</div> : null}
+    </article>;
     return <>
-      <button aria-label={`${titleText}. ${metaParts.join(", ")}. Open task`} className="flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-task-muted" data-task-row="" onClick={openSheet} type="button">
+      {classic ? card : <button aria-label={`${titleText}. ${metaParts.join(", ")}. Open task`} className="flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left active:bg-task-muted" data-task-row="" onClick={openSheet} type="button">
         <RowIcon aria-hidden className={cn("size-[18px] shrink-0", completed ? "text-success" : blocked ? "text-task-warning" : overdue ? "text-task-overdue" : "text-task-text-muted")} />
         <span className="min-w-0 flex-1">
           <span className={cn("line-clamp-2 break-words text-[15px] font-semibold leading-snug text-task-text", completed && "text-task-text-muted line-through")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
@@ -245,7 +267,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
           </span>
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted" />
-      </button>
+      </button>}
       {sheetOpen ? <Sheet back closeLabel="Back to tasks" description={<span className="flex flex-wrap gap-x-2">{[statusLabel, due.label, task.priority ? `${task.priority[0]?.toUpperCase()}${task.priority.slice(1)} priority` : null, ownTask ? null : task.assigneeName].filter(Boolean).join(" · ")}</span>} footer={primary} onClose={closeSheet} title={titleText} wrapTitle>
         <div className="flex flex-col gap-5" data-task-detail="">
           {renderDetail(true)}
@@ -254,18 +276,18 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
     </>;
   }
 
-  return <article className={cn("overflow-hidden rounded-2xl border bg-task-bg shadow-card transition-shadow duration-200 hover:shadow-lift", completed ? "border-success/40 opacity-80" : blocked ? "border-task-warning/60" : overdue ? "border-task-overdue/50" : task.isWatchedByViewer ? "border-task-accent/50" : "border-task-border")}>
+  return <article className={cn("overflow-hidden", initiallyOpen ? "" : "ds-card transition-shadow duration-200 hover:shadow-lift", completed && "opacity-85")}>
     {/* On a phone the title gets the full width and the main action sits under it as a large, thumb-sized button. */}
     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:gap-2">
       <button aria-controls={detailsId} aria-expanded={expanded} className="flex w-full min-w-0 items-start gap-3 text-left sm:w-auto sm:flex-1" onClick={() => setExpanded((value) => !value)} type="button">
         <StatusIcon className={cn("mt-0.5 size-5 shrink-0", completed ? "text-success" : blocked ? "text-task-warning" : overdue ? "text-task-overdue" : "text-task-accent")} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className={cn("text-[15px] font-semibold leading-snug text-task-text sm:text-sm", completed && "line-through text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
-            <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:text-[10px]", completed ? "border-success/40 bg-success/10 text-success" : blocked ? "border-task-warning/50 bg-task-warning/10 text-task-text" : overdue ? "border-task-overdue/40 bg-task-overdue/10 text-task-overdue" : "border-task-border bg-task-muted text-task-text-muted")}>{statusLabel}</span>
-            {capability.watcherLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-task-accent-soft px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-task-text"><Eye className="size-3" />{capability.watcherLabel}</span> : null}
-            {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-gold-secondary">FMS</span> : null}
-            {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-task-accent-soft px-2 py-0.5 text-[11px] font-semibold sm:text-[10px] text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
+            <span className={cn("text-base font-bold leading-snug text-task-text", completed && "line-through text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
+            <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold sm:text-xs", completed ? "border-transparent bg-tint-green text-tint-green-ink" : blocked ? "border-task-warning/50 bg-task-warning/10 text-task-text" : overdue ? "border-task-overdue/40 bg-tint-rose text-tint-rose-ink" : "border-task-border bg-task-muted text-task-text-muted")}>{statusLabel}</span>
+            {capability.watcherLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-tint-gold px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text"><Eye className="size-3" />{capability.watcherLabel}</span> : null}
+            {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-xs font-semibold sm:text-xs text-gold-secondary">FMS</span> : null}
+            {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-tint-gold px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
           </span>
           {!expanded && descriptionPreview ? <span className="mt-1 block truncate text-sm text-task-text">{descriptionPreview}</span> : null}
           <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-task-text-muted">
@@ -276,7 +298,7 @@ export function TaskCard({ management, capability, categoryLabel, onAction, task
             {task.category_id && categoryLabel ? <span>{categoryLabel}</span> : null}
           </span>
           {fmsWork ? <span className="mt-2 block space-y-1 text-xs text-task-text-muted"><span className="block text-gold">{task.fmsWorkContext?.workflowName} | {task.fmsWorkContext?.stageName}</span>{fmsWork.answers.slice(0, 3).map((answer, index) => <span className="block break-words" key={index}><b>{answer.label}:</b> {answer.display}</span>)}<span className="block">{fmsWork.shortDescription || fmsWork.instructions}</span></span> : task.fmsContextUnavailable ? <span className="mt-2 block text-xs text-task-text-muted">Work information is temporarily unavailable. Open the step to retry.</span> : null}
-          {hasChecklist ? <span className="mt-3 flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-task-muted"><span className="block h-full rounded-full bg-task-accent" style={{ width: `${checklistProgress.displayPercent}%` }} /></span><span className="text-xs tabular-nums text-task-text-muted">{checklistProgress.completedItems}/{checklistProgress.totalItems}</span></span> : null}
+          {hasChecklist ? <span className="mt-3 flex items-center gap-2"><Progress className="flex-1" done={checklistProgress.completedItems} height={7} total={checklistProgress.totalItems} /><span className="text-xs tabular-nums text-task-text-muted">{checklistProgress.completedItems}/{checklistProgress.totalItems}</span></span> : null}
         </span>
         <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-task-text-muted"><span className="sr-only sm:not-sr-only">{expanded ? "Hide details" : "View details"}</span><ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} /></span>
       </button>

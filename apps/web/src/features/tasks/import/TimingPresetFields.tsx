@@ -37,7 +37,7 @@ export function TimingPresetFields({
   };
 
   return <div className="rounded-xl border border-task-border bg-task-bg p-4">
-    <h2 className="font-semibold">Times needed for blank sheet cells</h2>
+    <h2 className="font-extrabold tracking-[-0.02em]">Times needed for blank sheet cells</h2>
     <p className="mt-1 text-sm text-task-text-muted">These times apply only where the uploaded row leaves its time blank.</p>
     <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {required.map((key) => {

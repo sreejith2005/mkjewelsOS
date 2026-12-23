@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GitMerge, Undo2 } from "lucide-react";
+import { GitMerge, Undo2 } from "@/components/icons";
 import {
   customerMergeRows, customerMergeTake, customerTypeLabel, formatPhone,
   type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeEntry, type CustomerMergeField, type CustomerMergeSide,
@@ -132,7 +132,7 @@ function MergeCompare({ codeA, codeB, onBack, onMerged }: { codeA: string; codeB
                       <tr className={cn(row.match === "different" && "bg-gold/5")} key={row.key}>
                         <th className="py-1.5 pr-2 text-left align-top font-medium text-task-text" scope="row">
                           {row.label}
-                          <span className="block text-[11px] font-normal text-task-text-muted">{row.match === "same" ? "Same" : row.match === "different" ? "Different" : "Only one has it"}</span>
+                          <span className="block text-xs font-normal text-task-text-muted">{row.match === "same" ? "Same" : row.match === "different" ? "Different" : "Only one has it"}</span>
                         </th>
                         {(["a", "b"] as const).map((side) => (
                           <td className="py-1.5 pr-2 align-top break-words" key={side}>
@@ -181,7 +181,7 @@ function SideSummary({ side, suggested }: { side: CustomerMergeSide; suggested: 
   return (
     <div className="min-w-0 text-sm">
       <p className="font-semibold text-task-text">{side.name ?? "No name"} <span className="text-xs font-normal tabular-nums text-task-text-muted">{side.client_code}</span></p>
-      {suggested ? <p className="text-[11px] font-semibold text-gold-secondary">Older record (suggested)</p> : null}
+      {suggested ? <p className="text-xs font-semibold text-gold-secondary">Older record (suggested)</p> : null}
       <p className="tabular-nums text-task-text">{side.phones.map((phone) => formatPhone(phone.phone)).join(", ") || "No number"}</p>
       <p className="text-xs text-task-text-muted">
         {side.segment ? customerTypeLabel(side.segment, side.probable_buyer) : "—"} · {side.interactions ?? 0} contacts · {side.purchases} purchases

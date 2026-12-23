@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Paperclip, Repeat, Video, Workflow } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { EmptyMessage, Panel, StatusDot } from "@/features/analytics/components";
 import { signedTaskEvidenceUrl } from "@/features/taskEvidence/api";
@@ -27,18 +28,18 @@ type TaskSelection = Readonly<{ ids: readonly string[]; onChange: (ids: string[]
  * one-time, recurring, FMS or CRM at a glance -- the label carries the meaning,
  * the colour only speeds up scanning.
  */
-const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: ComponentType<{ className?: string }>; badge: string; edge: string }>> = {
+const KIND_STYLE: Readonly<Record<TaskWorkKind, { Icon: IconType; badge: string; edge: string }>> = {
   one_time: { Icon: CircleDot, badge: "border border-task-border bg-task-muted text-task-text", edge: "border-l-task-text-muted/50" },
-  recurring: { Icon: Repeat, badge: "bg-gold/15 text-gold-secondary", edge: "border-l-gold" },
-  fms_step: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
-  fms_start: { Icon: Workflow, badge: "bg-task-accent-soft text-task-text", edge: "border-l-task-accent" },
+  recurring: { Icon: Repeat, badge: "bg-tint-gold text-tint-gold-ink", edge: "border-l-gold" },
+  fms_step: { Icon: Workflow, badge: "bg-tint-gold text-task-text", edge: "border-l-task-accent" },
+  fms_start: { Icon: Workflow, badge: "bg-tint-gold text-task-text", edge: "border-l-task-accent" },
   crm: { Icon: Contact, badge: "bg-champagne/40 text-task-text", edge: "border-l-champagne" },
 };
 
 function KindBadge({ kind }: { kind: TaskWorkKind }) {
   const { Icon, badge } = KIND_STYLE[kind];
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold", badge)} data-testid="work-kind">
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", badge)} data-testid="work-kind">
       <Icon className="size-3.5 shrink-0" />
       {TASK_WORK_KIND_LABELS[kind]}
     </span>
@@ -48,8 +49,8 @@ function KindBadge({ kind }: { kind: TaskWorkKind }) {
 function WorkTypeChip({ row }: { row: TaskRow }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        row.is_upload_work ? "bg-task-border/60 text-task-text-muted" : "bg-gold/15 text-gold-secondary"
+      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semiboldr ${
+        row.is_upload_work ? "bg-task-border/60 text-task-text-muted" : "bg-tint-gold text-tint-gold-ink"
       }`}
     >
       {row.is_upload_work ? "Upload" : "Checkbox"}
@@ -65,7 +66,7 @@ function AttachmentChip({ file, onOpen }: { file: TaskAttachmentSummary; onOpen:
   const Icon = file.mime_type?.startsWith("image/") ? ImageIcon : file.mime_type?.startsWith("video/") ? Video : FileText;
   return (
     <button
-      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-task-border px-2.5 py-1 text-[11px] text-task-text hover:bg-gold/10"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-task-border px-2.5 py-1 text-xs text-task-text hover:bg-gold/10"
       onClick={onOpen}
       title={`${file.original_filename ?? "Unnamed file"} · ${fileSize(file.size_bytes)} · uploaded by ${file.uploaded_by_name ?? "Unknown"} on ${dateTime(file.uploaded_at)}`}
       type="button"
@@ -102,9 +103,9 @@ function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow
   const fms = isFmsWorkKind(kind);
   const late = row.overdue && row.task_status !== "completed";
   return (
-    <article className={cn("rounded-lg border border-l-4 border-task-border p-3", KIND_STYLE[kind].edge)}>
-      {selection && canDeleteTaskControlRow(row) ? <label className="mb-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={selection.ids.includes(row.task_id)} onChange={(event) => selection.onChange(event.target.checked ? [...selection.ids, row.task_id] : selection.ids.filter((id) => id !== row.task_id))} />Select {row.task_title}</label> : null}
+    <article className={cn("rounded-xl border border-l-4 border-task-border bg-task-bg p-3.5", KIND_STYLE[kind].edge)}>
       <div className="flex flex-wrap items-center gap-2">
+        {selection && canDeleteTaskControlRow(row) ? <label className="-my-2 -ml-2 inline-grid size-11 shrink-0 cursor-pointer place-items-center"><input className="size-5 accent-gold" type="checkbox" checked={selection.ids.includes(row.task_id)} onChange={(event) => selection.onChange(event.target.checked ? [...selection.ids, row.task_id] : selection.ids.filter((id) => id !== row.task_id))} /><span className="sr-only">Select {row.task_title}</span></label> : null}
         <KindBadge kind={kind} />
         {fms ? null : <WorkTypeChip row={row} />}
         <span className={cn("ml-auto inline-flex items-center gap-1.5 text-xs", late ? "font-semibold text-task-overdue" : "text-task-text-muted")}>
@@ -199,12 +200,12 @@ export function TasksTab({
 
   return (
     <div className="space-y-4">
-      {selection && onBulkDelete && !dutiesShown ? <div aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-xl border border-task-border bg-task-muted/40 px-3 py-2" role="group">
+      {selection && onBulkDelete && !dutiesShown ? <div aria-label="Bulk actions" className="flex flex-wrap items-center gap-2" role="group">
         <span className="mr-1 text-sm font-semibold tabular-nums">{selection.ids.length} selected</span>
         <Button variant="secondary" onClick={() => selection.onChange([...new Set([...selection.ids, ...evidence.tasks.filter(canDeleteTaskControlRow).map((row) => row.task_id)])])}>Select this page</Button>
         {selection.ids.length ? <Button variant="ghost" onClick={() => selection.onChange([])}>Clear selection</Button> : null}
-        {onReassign ? <Button variant="secondary" disabled={!selection.ids.length} onClick={() => onReassign(selection.ids)}>Reassign selected</Button> : null}
-        <Button variant="danger" disabled={!selection.ids.length} onClick={() => onBulkDelete(selection.ids)}>Delete selected</Button>
+        {onReassign ? <Button className={selection.ids.length ? "" : "hidden sm:inline-flex"} variant="secondary" disabled={!selection.ids.length} onClick={() => onReassign(selection.ids)}>Reassign selected</Button> : null}
+        <Button className={selection.ids.length ? "" : "hidden sm:inline-flex"} variant="danger" disabled={!selection.ids.length} onClick={() => onBulkDelete(selection.ids)}>Delete selected</Button>
         <MatchingActionsMenu onDeleteAll={() => onBulkDelete(null)} onReassignAll={onReassign ? () => onReassign(null) : undefined} />
       </div> : null}
       <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Task view">
@@ -213,7 +214,7 @@ export function TasksTab({
             aria-pressed={!dutiesShown && view === value}
             className={
               !dutiesShown && view === value
-                ? "min-h-9 shrink-0 rounded-full bg-gold px-4 text-xs font-semibold text-on-gold"
+                ? "min-h-9 shrink-0 rounded-full bg-hero px-4 text-xs font-semibold text-hero-text dark:bg-gold dark:text-on-gold"
                 : "min-h-9 shrink-0 rounded-full bg-task-muted px-4 text-xs font-medium text-task-text hover:bg-gold/10"
             }
             key={value}
@@ -228,7 +229,7 @@ export function TasksTab({
             aria-pressed={dutiesShown}
             className={
               dutiesShown
-                ? "min-h-9 shrink-0 rounded-full bg-gold px-4 text-xs font-semibold text-on-gold"
+                ? "min-h-9 shrink-0 rounded-full bg-hero px-4 text-xs font-semibold text-hero-text dark:bg-gold dark:text-on-gold"
                 : "min-h-9 shrink-0 rounded-full bg-task-muted px-4 text-xs font-medium text-task-text hover:bg-gold/10"
             }
             onClick={anytime.onSelect}
@@ -251,7 +252,7 @@ export function TasksTab({
                 aria-pressed={kind === value}
                 className={
                   kind === value
-                    ? "min-h-9 shrink-0 rounded-full border border-task-accent bg-task-accent-soft px-3 text-xs font-semibold text-task-text"
+                    ? "min-h-9 shrink-0 rounded-full border border-task-accent bg-tint-gold px-3 text-xs font-semibold text-task-text"
                     : "min-h-9 shrink-0 rounded-full border border-task-border px-3 text-xs font-medium text-task-text hover:bg-task-muted"
                 }
                 key={value}

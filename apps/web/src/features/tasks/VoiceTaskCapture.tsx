@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Mic, RotateCcw, Square } from "lucide-react";
+import { Loader2, Mic, RotateCcw, Square } from "@/components/icons";
 import { VOICE_TASK_SPEAKING_EXAMPLE, VOICE_TASK_SPEAKING_GUIDE } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,7 @@ export function VoiceTaskCapture({ initialNotice = null, initialTranscript = nul
           aria-label={state === "recording" ? "Stop recording" : "Record a task instruction"}
           className={cn(
             "flex size-11 shrink-0 items-center justify-center rounded-full transition",
-            state === "recording" ? "bg-danger/15 text-danger" : "bg-task-accent-soft text-task-text hover:bg-task-accent/30",
+            state === "recording" ? "bg-danger/15 text-danger" : "bg-tint-gold text-task-text hover:bg-task-accent/30",
             busy ? "opacity-60" : "",
           )}
           disabled={busy}
@@ -100,7 +100,7 @@ function VoiceSpeakingGuide({ active }: { active: boolean }) {
       <ol className="grid gap-3 sm:grid-cols-2">
         {VOICE_TASK_SPEAKING_GUIDE.map((step, index) => (
           <li className="flex items-center gap-3 text-base" key={step.id}>
-            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", step.required ? "bg-task-accent text-task-text" : "bg-task-muted text-task-text-muted")}>{index + 1}</span>
+            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", step.required ? "bg-gold text-on-gold hover:brightness-105" : "bg-task-muted text-task-text-muted")}>{index + 1}</span>
             <span className="min-w-0 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold text-task-text">{step.label}</span>
               <span className={cn("text-sm", step.required ? "text-danger" : "text-task-text-muted")}>{step.required ? "Required" : "Optional"}</span>

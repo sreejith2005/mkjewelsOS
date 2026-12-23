@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Paperclip } from "@/components/icons";
 import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -332,7 +332,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     );
   };
   const renderQuestion = (field: FormFieldDefinition) => {
-    if (field.type === "section_header") return <h3 className="px-1 pt-2 text-lg font-semibold text-gold-secondary" key={field.key}>{field.label}</h3>;
+    if (field.type === "section_header") return <h3 className="px-1 pt-2 text-lg font-extrabold tracking-[-0.02em] text-gold-secondary" key={field.key}>{field.label}</h3>;
     if (field.type === "divider") return <hr className="border-gold/20" key={field.key} />;
     const value = answers[field.key]; const disabled = readOnly || field.editable === false;
     const invalid = fieldErrors[field.key];
@@ -446,13 +446,13 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       </li>)}</ol> : null}
     </nav> : null}
     {renderedSections.map(({ section, fields }) => <section aria-label={section.title} key={section.key}>
-      {showSectionTitles ? <header className="mb-3 px-1"><h3 className="text-lg font-semibold text-gold-secondary">{section.title}</h3>{section.description ? <p className="mt-0.5 text-sm text-task-text-muted">{section.description}</p> : null}</header> : null}
+      {showSectionTitles ? <header className="mb-3 px-1"><h3 className="text-lg font-extrabold tracking-[-0.02em] text-gold-secondary">{section.title}</h3>{section.description ? <p className="mt-0.5 text-sm text-task-text-muted">{section.description}</p> : null}</header> : null}
       <div className="flex flex-col gap-3">{fields.map(renderField)}</div>
     </section>)}
     {reviewRows.length ? <details className="rounded-xl border border-task-border bg-task-muted/40 p-3">
       <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-task-text">Check your answers before submitting</summary>
       <div className="mt-2 space-y-4">{reviewRows.map(({ section, rows }) => <div key={section.key}>
-        <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold uppercase tracking-wider text-task-text-muted">{section.title}</h4>{section.key !== currentStepKey ? <Button className="min-h-9 px-2 text-xs" disabled={busy || success} onClick={() => goToStep(section.key)} type="button" variant="ghost">Change</Button> : null}</div>
+        <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semiboldr text-task-text-muted">{section.title}</h4>{section.key !== currentStepKey ? <Button className="min-h-9 px-2 text-xs" disabled={busy || success} onClick={() => goToStep(section.key)} type="button" variant="ghost">Change</Button> : null}</div>
         <dl className="mt-1 divide-y divide-task-border">{rows.map(({ field, text }) => <div className="grid gap-0.5 py-2 sm:grid-cols-[minmax(8rem,1fr)_2fr] sm:gap-3" key={field.key}><dt className="text-sm text-task-text-muted">{field.label}</dt><dd className={cn("min-w-0 whitespace-pre-wrap break-words text-sm", text ? "text-task-text" : "italic text-task-text-muted")}>{text || "Not answered"}</dd></div>)}</dl>
       </div>)}</div>
     </details> : null}

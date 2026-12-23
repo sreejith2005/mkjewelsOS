@@ -20,7 +20,7 @@ export function IdentityConfirmationPanel({ unresolved, candidates, busy, onConf
   const [selections, setSelections] = useState<Record<string, string>>({});
   if (!unresolved.length) return null;
   return <div className="rounded-xl border border-warning/40 bg-task-bg p-4">
-    <h2 className="font-semibold text-task-text">Confirm unclear employee names once</h2>
+    <h2 className="font-extrabold tracking-[-0.02em] text-task-text">Confirm unclear employee names once</h2>
     <p className="mt-1 text-sm text-task-text-muted">JewelOS will remember each choice for this upload and every future upload.</p>
     <div className="mt-4 space-y-3">
       {unresolved.map((item) => {

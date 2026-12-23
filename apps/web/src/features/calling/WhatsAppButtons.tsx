@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageCircle, PhoneCall, Send } from "lucide-react";
+import { MessageCircle, PhoneCall, Send } from "@/components/icons";
 import { thankYouMessage, whatsAppLink } from "@jewelos/core";
 import { logWhatsAppMessage } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";

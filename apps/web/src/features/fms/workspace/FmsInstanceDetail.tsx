@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { fmsEmployeeStatusLabel, fmsTerminalOutcomeLabel, formatKolkataDateTime, parseFmsAssignedWorkPath, type FmsJourney } from "@jewelos/core";
 import { loadFmsInstanceJourney } from "@jewelos/data/fms/outcomes";
 import { useAuth } from "@/auth/AuthContext";
@@ -81,7 +82,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
       <div className="flex flex-wrap justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-gold-secondary">{instance.reference_number}</p>
-          <h1 className="page-title">{journey.instance.name}</h1>
+          <PageTitle>{journey.instance.name}</PageTitle>
           <p className="text-sm text-soft-grey">{flow?.name ?? journey.instance.workflowName ?? "Workflow"} · version {instance.flow_version} · started {formatKolkataDateTime(instance.started_at ?? "")}</p>
         </div>
         <div className="flex flex-wrap items-start gap-2">
@@ -93,7 +94,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
       </div>
       {openWork.length ? <p className="mt-3 text-sm text-champagne">Now: {openWork.map((stage) => `${definitionOf(stage.fms_stage_id)?.name ?? "Step"}${stage.assigned_to?.length ? ` (${stage.assigned_to.map((id) => runtime.users.find((user) => user.id === id)?.employee_name ?? "Employee").join(", ")})` : ""}`).join(" · ")}</p> : null}
     </header>
-    {openWork.length && !finished ? <section aria-label="Work to do" className="space-y-3"><h2 className="font-semibold text-white">Work to do</h2>{openWork.map(runner)}</section> : null}
+    {openWork.length && !finished ? <section aria-label="Work to do" className="space-y-3"><h2 className="font-extrabold tracking-[-0.02em] text-white">Work to do</h2>{openWork.map(runner)}</section> : null}
     <FmsJourneyTimeline journey={journey} />
     {doneWork.length ? <details className="rounded-2xl border border-gold/20 p-4"><summary className="min-h-11 cursor-pointer font-semibold text-white">Step details and saved answers ({doneWork.length})</summary><div className="mt-3 space-y-3">{doneWork.map(runner)}</div></details> : null}
   </section>;

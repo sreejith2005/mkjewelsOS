@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BarChart3, Eye, GitBranch, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, Trash2, UserCog, Zap } from "lucide-react";
+import { ArrowLeft, BarChart3, Eye, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, Trash2, UserCog, Zap } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
@@ -47,7 +48,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: "archived", label: "Archived" },
 ];
 const STATE_STYLES: Record<FlowState, string> = {
-  live: "border-gold/40 bg-gold/15 text-gold-secondary",
+  live: "border-gold/40 bg-tint-gold text-tint-gold-ink",
   paused: "border-soft-grey/40 bg-charcoal text-soft-grey",
   draft: "border-champagne/30 bg-champagne/10 text-champagne",
   archived: "border-soft-grey/30 bg-charcoal text-soft-grey",
@@ -276,9 +277,8 @@ export function FMSBuilderPage() {
     <section className="w-full space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="rounded-xl bg-gold-sheen p-2.5 text-on-gold shadow-gold"><GitBranch className="size-5" /></span>
           <div className="min-w-0">
-            <h1 className="page-title">FMS</h1>
+            <PageTitle>FMS</PageTitle>
           </div>
         </div>
         {canManage ? <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -303,13 +303,13 @@ export function FMSBuilderPage() {
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <label className="relative block lg:w-[26rem]">
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-soft-grey" />
-          <input aria-label="Search workflows" className="field min-h-11 pl-10" enterKeyHint="search" onChange={(event) => setQuery(event.target.value)} placeholder="Search workflows..." type="search" value={query} />
+          <input aria-label="Search workflows" className="field min-h-11 rounded-full pl-10" enterKeyHint="search" onChange={(event) => setQuery(event.target.value)} placeholder="Search workflows..." type="search" value={query} />
         </label>
         <div aria-label="Workflow status" className="scroll-x no-scrollbar -mx-1 flex gap-1.5 px-1" role="group">
           {FILTERS.map((item) => (
             <button
               aria-pressed={filter === item.id}
-              className={filter === item.id ? "min-h-11 shrink-0 rounded-full border border-gold bg-gold px-4 text-sm font-semibold text-on-gold" : "min-h-11 shrink-0 rounded-full border border-task-border bg-task-bg px-4 text-sm font-semibold text-champagne hover:border-gold/50 hover:bg-gold/10"}
+              className={filter === item.id ? "min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted"}
               key={item.id}
               onClick={() => setFilter(item.id)}
               type="button"
@@ -326,7 +326,7 @@ export function FMSBuilderPage() {
       {!data ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>
         : filter === "mine" && !countsAvailable ? outcomesPending ? <p role="status" className="p-4 text-soft-grey">Loading assigned workflow counts...</p> : <Notice>Workflow counts are unavailable. <button className="underline" onClick={() => void refresh()} type="button">Retry</button></Notice>
         : visible.length === 0 ? <Notice>No workflows match this view.{canManage ? " Create one with New workflow." : ""}</Notice>
-        : <div className="min-h-[calc(100dvh-17rem)] ds-card p-4">
+        : <div>
           <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {visible.map((family) => {
             const flow = family.primary;
@@ -360,11 +360,11 @@ export function FMSBuilderPage() {
             ];
             return (
               <li key={family.key}>
-                <article aria-label={flow.name} className="flex h-full min-w-0 flex-col gap-4 rounded-xl border border-task-border p-4 transition-colors hover:border-gold/50">
+                <article aria-label={flow.name} className="ds-card flex h-full min-w-0 flex-col gap-4 p-5">
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      <h2 className="min-w-0 break-words text-[15px] font-semibold leading-snug text-white" title={flow.name}>{flow.name}</h2>
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${STATE_STYLES[state]}`}>{state}</span>
+                      <h2 className="min-w-0 break-words text-[1.0625rem] font-extrabold tracking-[-0.02em] leading-snug text-task-text" title={flow.name}>{flow.name}</h2>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${STATE_STYLES[state]}`}>{state}</span>
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-soft-grey">
                       {flow.start_mode === "automatic" ? <span className="inline-flex items-center gap-1 text-gold-secondary"><Zap className="size-3" />Starts automatically</span> : flow.start_mode === "data_upload" ? <span className="text-gold-secondary">Starts with data upload</span> : flow.start_mode === "manual" ? <span className="text-gold-secondary">Manual start</span> : null}
@@ -373,10 +373,10 @@ export function FMSBuilderPage() {
                     </div>
                     <FlowDescription text={flow.description} />
                   </div>
-                  <div className="hidden"><span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${STATE_STYLES[state]}`}>{state}</span></div>
-                  <dl aria-busy={outcomesPending} aria-label={`${flow.name} counts`} className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <div className="hidden"><span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATE_STYLES[state]}`}>{state}</span></div>
+                  <dl aria-busy={outcomesPending} aria-label={`${flow.name} counts`} className="grid grid-cols-4 gap-2 rounded-2xl bg-task-muted px-2 py-2.5 text-center">
                     {([["Running", counts.running, "text-gold-secondary"], [FMS_TERMINAL_OUTCOME_LABELS.won, counts.won, "text-success"], [FMS_TERMINAL_OUTCOME_LABELS.lost, counts.lost, "text-danger"], ["Other endings", counts.other, "text-champagne"]] as const).map(([label, value, tone]) =>
-                      <div className={`flex gap-1 ${tone}`} key={label}><dt className="text-soft-grey">{label}</dt><dd className="font-semibold tabular-nums">{countsAvailable ? value : outcomesPending ? "…" : "—"}</dd></div>)}
+                      <div className="flex min-w-0 flex-col-reverse justify-end" key={label}><dt className="text-xs leading-4 text-task-text-muted">{label}</dt><dd className={`text-lg font-extrabold leading-6 tabular-nums ${tone}`}>{countsAvailable ? value : outcomesPending ? "…" : "—"}</dd></div>)}
                   </dl>
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-task-border pt-3">
                     {/* Managers: Tasks opens the stage board, Runs the run list. Staff: Tasks keeps the run list as before. */}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, RefreshCw, Search } from "@/components/icons";
 import {
   defaultFmsWorkspaceFilters, describeDue, fmsAssignedWorkPath, fmsBoardColumns, fmsTaskBoardPath, fmsWorkspaceFilter, formatKolkataDateTime,
   type TaskDateScope, type FmsBoardStage, type FmsWorkspaceDue, type FmsWorkspaceFilters, type FmsWorkspacePriority, type FmsWorkspaceRecord, type FmsWorkspaceSort, type FmsWorkspaceStatus,
@@ -122,7 +122,7 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
         {canSeeTeam ? <Button onClick={() => onNavigate(`/fms?runs=${familyId}`)} variant="ghost">Runs and outcomes</Button> : null}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="min-w-0 break-words text-xl font-semibold">{board?.name ?? "FMS workflow"}</h2>
+        <h2 className="min-w-0 break-words text-xl font-extrabold tracking-[-0.02em]">{board?.name ?? "FMS workflow"}</h2>
         {counts ? <dl aria-label="Workflow counts" className="flex flex-wrap gap-2 text-sm">
           <Count label="Active" value={counts.active} />
           <Count label="Due today" tone="today" value={counts.dueToday} />
@@ -156,16 +156,16 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
       {filters.status === "active" ? <div className="no-scrollbar scroll-x -mx-1 flex gap-2 px-1" role="group" aria-label="Due">
         {DUE_TABS.map((tab) => { const value = !counts ? undefined : tab.value === "all" ? counts.active : tab.value === "overdue" ? counts.overdue : tab.value === "today" ? counts.dueToday : counts.upcoming;
           const selected = (filters.due ?? "all") === tab.value;
-          return <button aria-pressed={selected} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", selected ? "border-task-accent bg-task-accent-soft font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted", tab.value === "overdue" && value ? "text-danger" : "")} key={tab.value} onClick={() => change({ due: tab.value })} type="button">{tab.label}{value !== undefined ? ` (${value})` : ""}</button>; })}
+          return <button aria-pressed={selected} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm", selected ? "border-task-accent bg-tint-gold font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted", tab.value === "overdue" && value ? "text-danger" : "")} key={tab.value} onClick={() => change({ due: tab.value })} type="button">{tab.label}{value !== undefined ? ` (${value})` : ""}</button>; })}
       </div> : null}
     </div>
 
     <FmsReadState {...result} />
-    {board && !columns.length ? <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h3 className="font-semibold">No tasks in this workflow</h3><p className="mt-1 text-sm text-task-text-muted">Nothing here matches these filters.</p></div> : null}
+    {board && !columns.length ? <div className="rounded-2xl border border-task-border px-5 py-12 text-center"><h3 className="font-extrabold tracking-[-0.02em]">No tasks in this workflow</h3><p className="mt-1 text-sm text-task-text-muted">Nothing here matches these filters.</p></div> : null}
 
     {board && allColumns.length ? <div className="flex items-center gap-2">
       {columns.length ? <nav aria-label="Stages" className="no-scrollbar scroll-x -mx-1 flex min-w-0 flex-1 gap-2 px-1">
-        {columns.map((column) => <button aria-pressed={column.id === activeStage} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm", column.id === activeStage ? "border-task-accent bg-task-accent-soft font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} key={column.id} onClick={() => jump(column.id)} type="button">
+        {columns.map((column) => <button aria-pressed={column.id === activeStage} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm", column.id === activeStage ? "border-task-accent bg-tint-gold font-semibold" : "border-task-border text-task-text-muted hover:bg-task-muted")} key={column.id} onClick={() => jump(column.id)} type="button">
           <span className="max-w-40 truncate">{column.starting ? "Forms to start" : column.name}</span><span className="tabular-nums">{column.count}</span>{column.overdue ? <span className="size-2 rounded-full bg-danger" aria-label={`${column.overdue} overdue`} /> : null}
         </button>)}
       </nav> : <span className="flex-1" />}
@@ -184,7 +184,7 @@ export function FmsTaskBoard({ familyId, tenantId, canSeeTeam, initialStatus = "
 }
 
 function Count({ label, value, tone }: { label: string; value: number; tone?: "today" | "overdue" }) {
-  return <div className={cn("rounded-full border px-3 py-1", tone === "overdue" && value ? "border-danger/40 bg-danger/10 text-danger" : tone === "today" && value ? "border-task-accent/40 bg-task-accent-soft" : "border-task-border")}>
+  return <div className={cn("rounded-full border px-3 py-1", tone === "overdue" && value ? "border-danger/40 bg-tint-rose text-tint-rose-ink" : tone === "today" && value ? "border-task-accent/40 bg-tint-gold" : "border-task-border")}>
     <dt className="inline">{label}: </dt><dd className="inline font-semibold tabular-nums">{value}</dd>
   </div>;
 }
@@ -206,11 +206,11 @@ function BoardColumn({ active, column, familyId, effective, showVersion, wide, o
   };
   return <section aria-label={`${column.name}: ${column.count} tasks`} className={cn("flex flex-col rounded-2xl border bg-task-muted/40", active ? "border-task-accent" : "border-task-border", wide ? "w-64 shrink-0" : "w-full")} data-column={column.id}>
     <header className="sticky top-0 z-10 rounded-t-2xl border-b border-task-border bg-task-bg px-3 py-2.5">
-      <h3 className="break-words text-sm font-semibold uppercase tracking-wide">{column.starting ? "Forms to start" : column.name}{showVersion ? <span className="ml-1.5 text-xs font-normal normal-case text-task-text-muted">v{column.version}</span> : null}</h3>
+      <h3 className="break-words text-sm font-semibold">{column.starting ? "Forms to start" : column.name}{showVersion ? <span className="ml-1.5 text-xs font-normal normal-case text-task-text-muted">v{column.version}</span> : null}</h3>
       <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
         <span className="rounded-full bg-task-muted px-2 py-0.5 tabular-nums">{column.count} {effective.status === "active" ? "pending" : effective.status === "waiting" ? "waiting" : "done"}</span>
         {column.overdue ? <span className="rounded-full bg-danger/10 px-2 py-0.5 font-semibold tabular-nums text-danger">{column.overdue} overdue</span> : null}
-        {column.dueToday ? <span className="rounded-full bg-task-accent-soft px-2 py-0.5 tabular-nums">{column.dueToday} today</span> : null}
+        {column.dueToday ? <span className="rounded-full bg-tint-gold px-2 py-0.5 tabular-nums">{column.dueToday} today</span> : null}
       </p>
     </header>
     <div className="space-y-2 p-2">
@@ -235,8 +235,8 @@ function BoardCard({ record, showAssignee, onOpen }: { record: FmsWorkspaceRecor
     onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); onOpen(record); } }}>
     <div className="flex items-start justify-between gap-2">
       <h4 className="min-w-0 break-words font-semibold leading-snug">{record.name}</h4>
-      {record.priority === "high" ? <span className="shrink-0 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">{PRIORITY_LABEL.high}</span>
-        : record.priority ? <span className="shrink-0 rounded-full border border-task-border px-2 py-0.5 text-[11px] text-task-text-muted">{PRIORITY_LABEL[record.priority]}</span> : null}
+      {record.priority === "high" ? <span className="shrink-0 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning">{PRIORITY_LABEL.high}</span>
+        : record.priority ? <span className="shrink-0 rounded-full border border-task-border px-2 py-0.5 text-xs text-task-text-muted">{PRIORITY_LABEL[record.priority]}</span> : null}
     </div>
     {record.reference ? <p className="mt-0.5 text-xs text-task-text-muted">REF: {record.reference}</p> : null}
     <p className={cn("mt-2 flex items-center gap-1.5 text-sm", overdue ? "font-semibold text-danger" : today ? "font-semibold" : "text-task-text-muted")}>

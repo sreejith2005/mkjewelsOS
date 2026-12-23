@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Mic, MicOff, Pause, Play, Square, Wifi, WifiOff } from "lucide-react";
+import { CheckCircle2, Mic, MicOff, Pause, Play, Square, Wifi, WifiOff } from "@/components/icons";
 import { hasPermission, reconcileTranscript, type TranscriptSegment } from "@jewelos/core";
 import { fetchToday, recordingSnapshot } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
@@ -63,7 +64,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
     <Panel>
       <div aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center" role="status">
         <CheckCircle2 aria-hidden className="size-12 text-success" />
-        <h1 className="page-title">Saved</h1>
+        <PageTitle>Saved</PageTitle>
         <p className="max-w-sm text-sm text-task-text-muted">{rec.state === "ready" ? "Your conversation is ready to open." : "Your conversation is safely saved. We are turning it into text and preparing the summary. This page updates on its own."}</p>
         <p className="font-mono text-lg tabular-nums text-task-text">{clock(rec.elapsedMs)}</p>
       </div>
@@ -123,7 +124,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
   // ----- Ready to start.
   const blocked = !rec.supported || !canRecord || !online || mic === "denied";
   return <div className="mx-auto max-w-lg space-y-4">
-    <div><h1 className="page-title">New conversation</h1></div>
+    <div><PageTitle>New conversation</PageTitle></div>
     {rec.error ? <Notice tone="danger">{rec.error}</Notice> : null}
     {!rec.supported ? <Notice tone="neutral">This device or browser cannot safely record here. Open JewelOS in Chrome over HTTPS, or use the updated Android app. No microphone was started.</Notice> : null}
     {rec.inAppWithoutNative ? <Notice tone="neutral">This app version can record only while this page stays open. Update JewelOS to keep recording with the screen off.</Notice> : null}
@@ -133,7 +134,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
     <Panel>
       <ol className="space-y-5">
         <li>
-          <p className="text-xs font-semibold uppercase tracking-wider text-task-text-muted">Salesperson</p>
+          <p className="text-xs font-semiboldr text-task-text-muted">Salesperson</p>
           <p className="mt-1 text-base font-semibold text-task-text">{profile?.employee_name ?? "You"}</p>
           <p className="text-xs text-task-text-muted">Recorded under your sign-in. This cannot be changed.</p>
         </li>

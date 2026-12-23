@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, CalendarClock, History, Settings2, ShieldCheck, UserCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, History, Settings2, ShieldCheck, UserCheck } from "@/components/icons";
 import {
   SUPERVISION_GAP_LABELS,
   SUPERVISION_RESPONSIBILITY_LABELS,
@@ -76,7 +76,7 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
     <section aria-label="Process Coordinators" className="glass-card mb-4 rounded-xl p-4" id="process-coordinators">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-semibold text-champagne"><ShieldCheck className="size-4" /> Process Coordinators</h2>
+          <h2 className="flex items-center gap-2 font-extrabold tracking-[-0.02em] text-champagne"><ShieldCheck className="size-4" /> Process Coordinators</h2>
         </div>
         <Button onClick={() => (onClose ? onClose() : setOpen((value) => !value))} type="button" variant="secondary">{open ? "Close" : "Manage"}</Button>
       </div>
@@ -148,7 +148,7 @@ function Matrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinato
                 <p className="truncate font-medium text-white">{c.name}</p>
                 <p className="text-xs text-soft-grey">{[c.branch_name, c.department_name].filter(Boolean).join(" · ")}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${c.available_now ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{c.available_now ? "Available" : "Away"}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${c.available_now ? "bg-tint-green text-tint-green-ink" : "bg-warning/15 text-warning"}`}>{c.available_now ? "Available" : "Away"}</span>
             </div>
             <p className="mt-2 text-xs text-soft-grey">{c.employees} employees · {c.open_work} open · <span className={c.overdue_work ? "text-danger" : ""}>{c.overdue_work} overdue</span>{c.covering_work ? ` · ${c.covering_work} covering` : ""}</p>
             {data.canManage ? <Button className="mt-2 h-9 min-h-9 px-3 text-xs" onClick={() => onEdit(c)} type="button" variant="secondary">Departments</Button> : null}
@@ -175,7 +175,7 @@ function Matrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinato
                     </td>
                   );
                 })}
-                <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs ${row.coverage === "covered" ? "bg-success/15 text-success" : row.coverage === "backup_only" ? "bg-warning/15 text-warning" : "bg-danger/15 text-danger"}`}>{row.coverage === "covered" ? "Covered" : row.coverage === "backup_only" ? "Backup only" : "Not covered"}</span></td>
+                <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs ${row.coverage === "covered" ? "bg-tint-green text-tint-green-ink" : row.coverage === "backup_only" ? "bg-warning/15 text-warning" : "bg-danger/15 text-danger"}`}>{row.coverage === "covered" ? "Covered" : row.coverage === "backup_only" ? "Backup only" : "Not covered"}</span></td>
               </tr>
             ))}
           </tbody>
@@ -363,7 +363,7 @@ function Coverage({ data, onChanged }: { data: PcManagement; onChanged: () => vo
                 <p className="text-xs text-soft-grey">{dateTime(k.starts_at)} → {dateTime(k.ends_at)}{k.reason ? ` · ${k.reason}` : ""}</p>
               </div>
               <div className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-xs ${k.state === "active" ? "bg-success/15 text-success" : k.state === "upcoming" ? "bg-gold/15 text-champagne" : "bg-charcoal text-soft-grey"}`}>{k.state === "active" ? "Active" : k.state === "upcoming" ? "Upcoming" : "Ended"}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs ${k.state === "active" ? "bg-tint-green text-tint-green-ink" : k.state === "upcoming" ? "bg-gold/15 text-champagne" : "bg-charcoal text-soft-grey"}`}>{k.state === "active" ? "Active" : k.state === "upcoming" ? "Upcoming" : "Ended"}</span>
                 {data.canManage && k.state !== "ended" ? <Button className="h-9 min-h-9 px-3 text-xs" onClick={() => void end(k.id)} type="button" variant="danger">End now</Button> : null}
               </div>
             </li>

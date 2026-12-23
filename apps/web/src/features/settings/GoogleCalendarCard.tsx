@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarDays, CheckCircle2, Link2, Loader2, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Link2, Loader2, RefreshCw, ShieldCheck, Unlink } from "@/components/icons";
 import { toast } from "sonner";
 import {
   createGoogleCalendarLink,
@@ -105,7 +105,7 @@ export function GoogleCalendarCard({ canManageOthers }: Readonly<{ canManageOthe
           <p className="flex items-center gap-2 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading…</p>
         ) : !status.connected ? (
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold/10 text-gold-secondary"><CalendarDays className="size-5" /></span>
+            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-tint-gold text-tint-gold-ink"><CalendarDays className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Not connected</p>
               <p className="text-xs text-task-text-muted">Securely connect your Google account. You can disconnect it anytime.</p>

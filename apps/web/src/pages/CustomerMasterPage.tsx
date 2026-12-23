@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "@/components/icons";
+import { Avatar } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -248,14 +249,14 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
       />
 
       {/* One row on a computer (kept in view while scrolling); three tidy rows on a phone. */}
-      <div className="z-20 -mx-4 mb-3 grid grid-cols-3 gap-2 border-b border-task-border bg-task-bg px-4 pb-3 sm:-mx-6 sm:flex sm:flex-wrap sm:items-center sm:px-6 md:sticky md:top-16 md:pt-3">
-        <label className="relative col-span-3 block min-w-0 sm:min-w-[9rem] sm:max-w-sm sm:flex-1">
+      <div className="ds-card z-20 mb-3 grid grid-cols-3 gap-2 p-3 sm:flex sm:flex-wrap sm:items-center sm:px-4 md:sticky md:top-20">
+        <label className="relative col-span-3 block min-w-0 sm:min-w-[15rem] sm:max-w-sm sm:flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search customers" className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)}
             placeholder={v2 ? "Find a customer: name, phone or MKV" : "Find a customer: name, phone, MKC, MKF or MKREF"} type="search" value={searchText} />
         </label>
         {v2 ? null : (
-          <div className="col-span-3 min-w-0 sm:min-w-[9rem] sm:max-w-md sm:flex-1">
+          <div className="col-span-3 min-w-0 sm:min-w-[15rem] sm:max-w-md sm:flex-1">
             <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
           </div>
         )}
@@ -273,22 +274,22 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
             { value: "all", label: "All franchises" }, ...franchises.map((item) => ({ value: item.id, label: item.name })),
           ]} value={activeFranchise ?? "all"} />
         ) : (
-          <select aria-label="Franchise" className="min-h-10 min-w-0 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text" onChange={(event) => change({ franchise: event.target.value, city: "", community: "", firstSource: "" })} value={activeFranchise ?? "all"}>
+          <select aria-label="Franchise" className="min-h-10 min-w-0 rounded-full border border-task-border bg-task-bg px-3 text-sm font-semibold text-task-text" onChange={(event) => change({ franchise: event.target.value, city: "", community: "", firstSource: "" })} value={activeFranchise ?? "all"}>
             <option value="all">All franchises</option>
             {franchises.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         ) : null}
         <span className="hidden flex-1 lg:block" />
-        <button aria-expanded={filtersOpen} aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-semibold",
+        <button aria-expanded={filtersOpen} aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold",
           franchises.length > 1 ? "" : "col-span-1",
-          panelFilters ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} onClick={() => setFiltersOpen(true)} type="button">
+          panelFilters ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} onClick={() => setFiltersOpen(true)} type="button">
           <SlidersHorizontal aria-hidden className="h-4 w-4 shrink-0" />Filters
           {panelFilters ? <span className="rounded-full bg-gold px-1.5 text-xs text-on-gold">{panelFilters}</span> : null}
         </button>
         <label className={cn("flex min-w-0 items-center gap-2 text-[13px] text-task-text-muted", franchises.length > 1 ? "" : "col-span-2")}>
           <span className="hidden sm:inline">Sort</span>
           {/* The option values are exactly the CustomerListSort keys rendered below. */}
-          <select aria-label="Sort by" className="min-h-10 w-full min-w-0 rounded-lg border border-task-border bg-task-bg px-2 text-[13px] font-medium text-task-text sm:w-auto" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
+          <select aria-label="Sort by" className="min-h-10 w-full min-w-0 rounded-full border border-task-border bg-task-bg px-3 text-sm font-semibold text-task-text sm:w-auto" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
             {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
           </select>
         </label>
@@ -305,15 +306,15 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           {loading && result ? <span className="ml-2 font-normal text-task-text-muted">Updating…</span> : null}
         </p>
         {chips.map((chip) => (
-          <button aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-gold/50 bg-gold/10 pl-2 pr-1.5 text-xs font-medium text-task-text hover:border-gold" key={chip.label} onClick={() => change(chip.clear)} type="button">
+          <button aria-label={`Remove filter ${chip.label}`} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-tint-gold pl-3 pr-2 text-xs font-semibold text-tint-gold-ink hover:brightness-95" key={chip.label} onClick={() => change(chip.clear)} type="button">
             {chip.label}<X aria-hidden className="h-3.5 w-3.5" />
           </button>
         ))}
         {activeFilters > 0 ? <Button className="min-h-8 px-2 text-xs" onClick={clear} variant="ghost">Clear all</Button> : null}
         <span className="flex-1" />
         {/* 0544: data problems stay out unless asked for here (a search never brings them in); for this visit only. */}
-        <label className={cn("inline-flex min-h-8 items-center gap-2 rounded-md border px-2 text-xs font-medium",
-          filters.includeDataProblems ? "border-danger/50 bg-danger/10 text-task-text" : "border-task-border text-task-text")}>
+        <label className={cn("inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
+          filters.includeDataProblems ? "border-transparent bg-tint-rose text-tint-rose-ink" : "border-task-border text-task-text")}>
           <input checked={filters.includeDataProblems ?? false} className="h-4 w-4" onChange={(event) => change({ includeDataProblems: event.target.checked })} type="checkbox" />
           Include data problems
           {filters.includeDataProblems && result?.data_problem_total ? <span className="tabular-nums text-danger">({result.data_problem_total.toLocaleString("en-IN")} shown)</span> : null}
@@ -322,8 +323,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
 
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => void load()} retrying={loading} /></div> : null}
 
-      <ul aria-busy={loading} className={cn("border-y border-task-border bg-task-bg transition-opacity motion-reduce:transition-none", loading && result && "opacity-70")}>
-        <li aria-hidden className={cn("hidden border-b border-task-border bg-task-muted px-3 py-2 text-xs font-semibold text-task-text-muted", GRID)}>
+      <ul aria-busy={loading} className={cn("ds-card overflow-hidden transition-opacity motion-reduce:transition-none", loading && result && "opacity-70")}>
+        <li aria-hidden className={cn("hidden border-b border-task-border px-4 py-3 text-[13px] font-semibold text-task-text-muted", GRID)}>
           <span>Customer</span><span>Type</span><span className="hidden xl:block">Stage</span><span>Location</span><span className="hidden xl:block">First source</span>
           <span>Last contact</span><span>Next follow-up</span><span className="hidden text-right xl:block">Contacts</span>
         </li>
@@ -332,14 +333,14 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           const place = row.place ?? row.city;
           const where = [stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean);
           return (
-            <li className="border-b border-task-border last:border-b-0" key={row.client_id}>
-              <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 text-left hover:bg-gold/5 focus-visible:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold lg:min-h-12 lg:py-2", GRID)} onClick={() => onOpenClient(row.client_code)} type="button">
-                <span className="min-w-0">
+            <li className="border-b border-task-border/70 last:border-b-0" key={row.client_id}>
+              <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-task-muted focus-visible:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold lg:min-h-12 lg:py-2", GRID)} onClick={() => onOpenClient(row.client_code)} type="button">
+                <span className="flex min-w-0 items-center gap-3"><Avatar name={row.primary_name} size={42} /><span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-sm font-semibold text-task-text">{row.primary_name ?? "No name"}</span>
+                    <span className="truncate text-[15px] font-bold text-task-text">{row.primary_name ?? "No name"}</span>
                     <VerificationBadge className="h-5" status={row.verify_status} />
                     {customerDataProblemText(row.data_problems, row.data_review) ? (
-                      <span className="inline-flex h-5 shrink-0 items-center rounded bg-danger/10 px-1.5 text-[11px] font-semibold text-danger">Data problem: {customerDataProblemText(row.data_problems, row.data_review)}</span>
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-tint-rose px-2 text-xs font-semibold text-tint-rose-ink">Data problem: {customerDataProblemText(row.data_problems, row.data_review)}</span>
                     ) : null}
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">
@@ -347,7 +348,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                     {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
                   </span>
                   <CustomerSearchWhyLine why={why[row.client_code]} />
-                </span>
+                </span></span>
                 {/* Phone layout: the contact sits top right, the type and place under the name. */}
                 <span className="lg:hidden"><ContactCell compact row={row} /></span>
                 <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:col-span-1">

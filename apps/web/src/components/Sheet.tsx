@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**

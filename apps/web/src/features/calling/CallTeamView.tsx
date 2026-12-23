@@ -34,7 +34,7 @@ export function CallTeamView({ options }: { options: CallOptions }) {
         <section>
           <ListHeading count={team.rows.length}>People</ListHeading>
           {!team.rows.length ? <EmptyState title="No calls in these dates" /> : (
-            <div className="overflow-x-auto border-y border-task-border">
+            <div className="ds-card overflow-x-auto px-4 py-2">
               <table className="w-full min-w-[60rem] text-sm" data-testid="calls-team-table">
                 <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
                   <th className="sticky left-0 bg-task-bg py-2 pr-2 font-medium">Person</th>
@@ -47,7 +47,7 @@ export function CallTeamView({ options }: { options: CallOptions }) {
                       <td className="sticky left-0 max-w-[10rem] truncate bg-task-bg py-1.5 pr-2 font-semibold text-task-text">{row.name}</td>
                       {COLUMNS.map(([key]) => (
                         <td className="px-1 py-1.5 text-right tabular-nums" key={key}>
-                          {row[key]}{key === "connected" || key === "not_connected" ? <span className="block text-[11px] text-task-text-muted">{percentOf(row[key], row.calls) ?? 0}%</span> : null}
+                          {row[key]}{key === "connected" || key === "not_connected" ? <span className="block text-xs text-task-text-muted">{percentOf(row[key], row.calls) ?? 0}%</span> : null}
                         </td>
                       ))}
                       <td className="px-1 py-1.5 text-right tabular-nums">{talkTimeLabel(row.talk_seconds)}</td>

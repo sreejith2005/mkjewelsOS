@@ -1,13 +1,14 @@
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "@/components/icons";
 import { toast } from "sonner";
 import {
   hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { Avatar } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -77,19 +78,19 @@ export function QueuePanel({ info, navigate, refresh, visitPath, heading, subhea
   const counts = read.data?.counts;
   return (
     <section aria-label={heading ?? "Walk-ins"}>
-      <div className="mb-4 grid gap-4 md:border-b md:border-task-border md:pb-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
         {heading ? (
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-task-text">{heading}</h2>
+            <h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{heading}</h2>
             {subheading ? <p className="mt-0.5 hidden text-sm text-task-text-muted md:block">{subheading}</p> : null}
           </div>
         ) : null}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:col-span-2 xl:row-start-2 xl:max-w-2xl">
           <div aria-label="Whose entries" className="col-span-2 grid grid-cols-2 gap-2 sm:gap-3" role="group">
-            <CountCard Icon={UserRound} label="Mine" onClick={() => setScope("mine")} pressed={scope === "mine"} tone="bg-success/10" value={cards.data?.mine} />
-            <CountCard Icon={Users} label="All I Can See" onClick={() => setScope("all")} pressed={scope === "all"} tone="bg-gold/10" value={cards.data?.all} />
+            <CountCard Icon={UserRound} label="Mine" onClick={() => setScope("mine")} pressed={scope === "mine"} tone="bg-tint-green text-tint-green-ink" value={cards.data?.mine} />
+            <CountCard Icon={Users} label="All I Can See" onClick={() => setScope("all")} pressed={scope === "all"} tone="bg-tint-gold text-tint-gold-ink" value={cards.data?.all} />
           </div>
-          <CountCard Icon={Hourglass} label="Waiting" onClick={() => setStatus("pending")} pressed={status === "pending"} tone="bg-task-accent/10" value={scope === "mine" ? cards.data?.waitingMine : cards.data?.waitingAll} />
+          <CountCard Icon={Hourglass} label="Waiting" onClick={() => setStatus("pending")} pressed={status === "pending"} tone="bg-tint-amber text-tint-amber-ink" value={scope === "mine" ? cards.data?.waitingMine : cards.data?.waitingAll} />
         </div>
         <div className="grid gap-2 sm:grid-cols-3 sm:gap-3 xl:col-start-2 xl:row-start-1">
           <FilterField label="Status">
@@ -118,18 +119,18 @@ export function QueuePanel({ info, navigate, refresh, visitPath, heading, subhea
           <ul className="divide-y divide-task-border">
             {read.data.rows.map((entry) => (
               <li className="flex flex-col gap-2.5 py-3 text-sm sm:flex-row sm:items-center sm:gap-3" key={entry.id}>
-                <span className="min-w-0 sm:flex-1">
+                <span className="flex min-w-0 items-center gap-3 sm:flex-1"><Avatar name={entry.client_name} size={44} /><span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="break-words font-semibold text-task-text">{entry.client_name}</span>
+                    <span className="break-words text-[15px] font-bold text-task-text">{entry.client_name}</span>
                     {entry.client_code ? <VerificationBadge status={verified[entry.client_code]} /> : null}
                     <Pill tone={STATUS_TONE[entry.status]}>{entry.status === "pending" ? (entry.has_draft ? "Draft saved" : "Waiting") : entry.status === "completed" ? "Completed" : "Cancelled"}</Pill>
                     {entry.is_existing_client ? null : <Pill tone="gold">New</Pill>}
                   </span>
                   <span className="mt-0.5 block text-xs text-task-text-muted sm:truncate">
                     {[formatPhone(entry.phone), entry.client_code, entry.branch, entry.business_day < info.today ? `Waiting since ${entry.business_day}` : formatTime(entry.registered_at), entry.assigned_name ?? "Unassigned"].filter(Boolean).join(" · ")}
-                  </span>
+                  </span></span>
                 </span>
-                <span className="flex gap-2 pr-16 sm:pr-0 [&>*]:min-h-11 [&>*]:flex-1 sm:[&>*]:min-h-9 sm:[&>*]:flex-none">
+                <span className="flex gap-2 sm:pr-0 [&>*]:min-h-11 [&>*]:flex-1 sm:[&>*]:min-h-9 sm:[&>*]:flex-none">
                   {entry.status === "pending" && entry.can_work === false ? (
                     // A colleague's visit (migration 0560): take it over, then continue the same form and answers.
                     <Button className="min-h-9" disabled={taking === entry.id} onClick={() => void takeOver(entry)} variant="primary">{taking === entry.id ? "Taking over…" : "Take over"}</Button>
@@ -158,13 +159,13 @@ export function QueuePanel({ info, navigate, refresh, visitPath, heading, subhea
 function CountCard({ Icon, label, value, tone, pressed, onClick }: { Icon: LucideIcon; label: string; value: number | undefined; tone: string; pressed: boolean; onClick: () => void }) {
   return (
     <button aria-pressed={pressed} className={cn(
-      "flex min-h-16 min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none sm:px-4",
-      tone, pressed ? "border-gold/70" : "border-transparent",
+      "flex min-h-16 min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-shadow sm:px-4",
+      tone, pressed && "ring-2 ring-inset ring-gold",
     )} onClick={onClick} type="button">
-      <Icon aria-hidden className="hidden h-5 w-5 shrink-0 text-gold-secondary sm:block" />
-      <span className="min-w-0">
-        <span className="block truncate text-xs font-medium text-task-text">{label}</span>
-        <span className="block text-xl font-semibold tabular-nums leading-tight text-task-text">{value === undefined ? "–" : value.toLocaleString("en-IN")}</span>
+      <Icon aria-hidden className="hidden shrink-0 sm:block" size={26} weight="duotone" />
+      <span className="flex min-w-0 flex-col-reverse">
+        <span className="block truncate text-[13px] font-semibold">{label}</span>
+        <span className="block text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em] tabular-nums">{value === undefined ? "–" : value.toLocaleString("en-IN")}</span>
       </span>
     </button>
   );

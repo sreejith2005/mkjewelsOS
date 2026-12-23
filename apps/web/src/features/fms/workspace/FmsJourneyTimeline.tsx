@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleDot, Flag, MinusCircle, OctagonX } from "lucide-react";
+import { CheckCircle2, CircleDot, Flag, MinusCircle, OctagonX } from "@/components/icons";
 import { fmsJourneyLines, fmsTerminalOutcomeLabel, formatKolkataDateTime, type FmsJourney } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 import { FMS_OUTCOME_STYLE } from "../outcomeStyle";
@@ -16,7 +16,7 @@ export function FmsJourneyTimeline({ journey }: { journey: FmsJourney }) {
   const lines = fmsJourneyLines(journey);
   const outcome = journey.outcome;
   return <section aria-label="Journey" className="space-y-3 rounded-2xl border border-gold/20 p-4">
-    <h2 className="font-semibold text-white">Journey</h2>
+    <h2 className="font-extrabold tracking-[-0.02em] text-white">Journey</h2>
     <p className="text-xs text-soft-grey">{[journey.instance.startedAt ? `Started ${formatKolkataDateTime(journey.instance.startedAt)}` : null, journey.instance.startedBy ? `by ${journey.instance.startedBy}` : null].filter(Boolean).join(" ")}</p>
     <ol className="space-y-3">{lines.map((line) => {
       const { Icon, className } = TONE[line.tone];

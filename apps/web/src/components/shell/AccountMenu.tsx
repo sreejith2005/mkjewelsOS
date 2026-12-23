@@ -1,9 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { LogOut, Settings } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { Theme } from "@/components/ThemeToggle";
+import { LogOut, Moon, Settings, Sun } from "@/components/icons";
 import { initials, roleTitle } from "@/lib/format";
 import type { UserProfile } from "@/types";
 
-export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navigate, onLogout }: {
+export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navigate, onLogout, developerMode, theme, onThemeChange }: {
+  developerMode?: ReactNode;
+  theme?: Theme;
+  onThemeChange?: (theme: Theme) => void;
   profile: UserProfile;
   /** Shown instead of the stored role (a Director is stored as Admin). */
   roleLabel?: string | undefined;
@@ -65,6 +69,8 @@ export function AccountMenu({ profile, branchName, roleLabel, settingsPath, navi
         <p className="mt-1 break-words text-xs text-task-text-muted">{profile.email}</p>
       </div>
       {settingsPath ? <button className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-task-muted" onClick={() => { setOpen(false); navigate(settingsPath); trigger.current?.focus(); }} type="button"><Settings aria-hidden className="size-4"/>Settings</button> : null}
+      {theme && onThemeChange ? <button className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-task-muted" onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} type="button">{theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}{theme === "dark" ? "Light mode" : "Dark mode"}</button> : null}
+      {developerMode ? <div className="px-4 py-2">{developerMode}</div> : null}
       <button className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left text-sm text-task-overdue hover:bg-task-muted disabled:opacity-50" disabled={signingOut} onClick={() => void signOut()} type="button"><LogOut aria-hidden className="size-4"/>{signingOut ? "Signing out…" : "Sign out"}</button>
       {error ? <p className="px-4 pb-3 text-sm text-task-overdue" role="alert">{error}</p> : null}
     </section> : null}

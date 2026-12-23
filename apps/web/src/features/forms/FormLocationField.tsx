@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FocusEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import type { FormLocationKind } from "@jewelos/core";
 import { listFormLocations } from "@jewelos/data/forms/api";
 

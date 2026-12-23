@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MessageSquare, SendHorizontal } from "lucide-react";
+import { MessageSquare, SendHorizontal } from "@/components/icons";
 import { addTaskComment, loadTaskComments, TASK_COMMENT_MAX_LENGTH, type TaskComment } from "@jewelos/data/tasks/comments";
 import { Button, Notice } from "@/components/ui";
 import { formatIndiaDateTime } from "./TaskDetails";
@@ -59,7 +59,7 @@ export function TaskRemarks({ canComment, taskId }: Readonly<{ canComment: boole
     </ul> : null}
     <form className="flex items-end gap-2" onSubmit={(event) => void submit(event)}>
       <textarea aria-label="Add your comment" className="task-field min-h-10 flex-1 rounded-2xl" disabled={sending} maxLength={TASK_COMMENT_MAX_LENGTH} onChange={(event) => setDraft(event.target.value)} placeholder="Add your comment..." rows={1} value={draft} />
-      <Button aria-label="Send remark" className="shrink-0 bg-task-accent text-task-text hover:bg-task-accent/90" disabled={sending || !draft.trim()} type="submit"><SendHorizontal /></Button>
+      <Button aria-label="Send remark" className="shrink-0 bg-gold text-on-gold hover:brightness-105" disabled={sending || !draft.trim()} type="submit"><SendHorizontal /></Button>
     </form>
   </section>;
 }

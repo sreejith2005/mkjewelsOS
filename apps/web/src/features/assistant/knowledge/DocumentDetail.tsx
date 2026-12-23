@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileUp, Loader2, Pencil, Trash2 } from "lucide-react";
+import { FileUp, Loader2, Pencil, Trash2 } from "@/components/icons";
 import {
   deleteKiaraDocument,
   getKiaraDocument,

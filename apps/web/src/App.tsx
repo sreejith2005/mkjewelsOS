@@ -5,25 +5,22 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardList,
+  Bell, BellRinging, ChartLine, CheckSquareOffset, ClockUser, DiamondsFour, IdCard, PlaneTakeoff, Repeat, Store, UsersThree, Waveform, Workflow,
   Eye,
   EyeOff,
   FileSpreadsheet,
   FolderCheck,
-  GitBranch,
   Home,
   LayoutDashboard,
   ListChecks,
   ListFilter,
   Loader2,
   Megaphone,
-  Fingerprint,
   Settings,
   Sparkles,
   UserPlus,
   Users,
   Wrench,
-  Ban,
-  Database,
   Gauge,
   Gift,
   ShoppingBag,
@@ -33,7 +30,7 @@ import {
   IndianRupee,
   TerminalSquare,
   PhoneCall,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls,
   builtinAccessContext,
@@ -43,7 +40,7 @@ import {
   hasPermission,
   isImplementedPage,
   resolvePageAccess,
-  type PageId,
+  type PageId, type PermissionKey,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
@@ -55,9 +52,11 @@ import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
 import { PhoneActionsDock } from "./components/shell/PhoneActionsDock";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
+import { pageTone } from "@/components/shell/ClassicChrome";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
 import { customerFormServices } from "@/features/customers/formLookup";
+import type { ReportSources } from "@/features/reports/reportTabs";
 import { FormCrmServicesContext } from "@/features/forms/crmServicesContext";
 import { lazyPage, prefetchPagesWhenIdle, shouldSkipPrefetch } from "@/lib/lazyPage";
 import { useKiaraEscalationBadge } from "@/features/assistant/useKiaraEscalationBadge";
@@ -98,6 +97,7 @@ const NotificationsPage = lazyPage("notifications", () => import("@/pages/Notifi
 // original CRM (@jewelos/crm-ui) and its separate project were retired on 2026-11-20 (owner).
 const CrmWorkspacePage = lazyPage("crm-workspace", () => import("@/pages/CrmWorkspacePage").then((module) => ({ default: module.CrmWorkspacePage })));
 const TasksPage = lazyPage("tasks", () => import("@/pages/TasksPage").then((module) => ({ default: module.TasksPage })));
+const TasksCalendarPage = lazyPage("tasks-calendar", () => import("@/pages/TasksCalendarPage").then((module) => ({ default: module.TasksCalendarPage })));
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
 const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
@@ -153,26 +153,26 @@ function preloadOnIntent(id: PageId): (() => void) | undefined {
 }
 
 const PAGE_ICONS: Record<PageId, typeof Home> = {
-  sales_recording: ClipboardList,
+  sales_recording: Waveform,
   marketing: Megaphone,
-  attendance: Fingerprint,
+  attendance: ClockUser,
   calls: PhoneCall,
   home: Home,
   dashboard: LayoutDashboard,
-  crm: Users,
-  checklist_tasks: CheckSquare,
+  crm: UsersThree,
+  checklist_tasks: CheckSquareOffset,
   recurring_todo: CalendarCheck,
   task_templates: ListChecks,
   task_evidence: FolderCheck,
   delegation_tasks: ClipboardList,
-  fms_tasks: GitBranch,
-  fms_builder: GitBranch,
+  fms_tasks: Workflow,
+  fms_builder: Workflow,
   forms_library: ClipboardList,
   meeting_ai: ClipboardList,
-  notifications: ClipboardList,
-  users: Users,
-  availability: CalendarCheck,
-  reports: FileSpreadsheet,
+  notifications: Bell,
+  users: IdCard,
+  availability: PlaneTakeoff,
+  reports: BarChart3,
   dropdown_master: ListFilter,
   settings: Settings,
   ask_kiara: Sparkles,
@@ -180,7 +180,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 
 /** The icons of a CRM's pages in the menu, as on the CRM's own screens. */
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
-  walkin: Users, dashboard: Gauge, purchase_shifted: ShoppingBag, not_bought: Ban, referrals: UserPlus, clients: Database, gifts: Gift,
+  walkin: Store, dashboard: ChartLine, follow_ups: BellRinging, purchase_shifted: Repeat, not_bought: ShoppingBag, referrals: UserPlus, clients: Users, gifts: Gift,
 };
 const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
   overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
@@ -231,7 +231,7 @@ function LoginPage() {
 
   return (
     <AuthLayout onThemeChange={setTheme} theme={theme}>
-        <h1 className="text-center font-display text-3xl font-semibold text-white">Welcome back</h1>
+        <h1 className="text-center text-3xl font-extrabold tracking-[-0.02em] text-white">Welcome back</h1>
         <p className="mb-6 mt-1 text-center text-sm text-soft-grey">Sign in to JewelOS</p>
         {statusMessage ? <div className="mb-5"><Notice tone="danger">{statusMessage}</Notice></div> : null}
         {error ? <div className="mb-5"><Notice tone="danger">{error}</Notice></div> : null}
@@ -296,7 +296,7 @@ function ResetPasswordPage() {
   };
 
   return <AuthLayout onThemeChange={setTheme} theme={theme}>
-      <h1 className="mb-1 text-center font-display text-3xl font-semibold text-white">Set your password</h1>
+      <h1 className="mb-1 text-center text-3xl font-extrabold tracking-[-0.02em] text-white">Set your password</h1>
       <p className="mb-6 text-center text-sm text-soft-grey">Choose a new password for your JewelOS account.</p>
       {error ? <div className="mb-5"><Notice tone="danger">{error}</Notice></div> : null}
       {success ? <div className="space-y-5"><Notice tone="success">Password updated. You can now sign in.</Notice><Button className="w-full" onClick={() => void logout()}>Return to sign in</Button></div> : <form className="space-y-4" onSubmit={submit}>
@@ -313,7 +313,7 @@ function IncompleteAccount({ unavailable = false }: { unavailable?: boolean }) {
     <main className="flex min-h-[100dvh] items-center justify-center bg-obsidian px-5">
       <section className="glass-card max-w-lg rounded-3xl p-8 text-center duration-500 animate-in fade-in slide-in-from-bottom-4">
         <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-gold-sheen text-on-gold shadow-gold"><Building2 className="size-7" /></span>
-        <h1 className="font-display text-3xl font-semibold text-gold-secondary">{unavailable ? "Could not connect to JewelOS" : "Account setup incomplete"}</h1>
+        <h1 className="text-3xl font-extrabold tracking-[-0.02em] text-gold-secondary">{unavailable ? "Could not connect to JewelOS" : "Account setup incomplete"}</h1>
         <p className="mt-3 text-sm text-champagne">{statusMessage}</p>
         <Button className="mt-6" onClick={unavailable ? () => void retrySession() : () => void logout()} variant="secondary">
           {unavailable ? "Retry" : "Sign out"}
@@ -330,6 +330,7 @@ function AppShell() {
   const ui = useInterface();
   const { theme, setTheme } = useTheme();
   const { navigate, path, search } = usePathname();
+  const [kiaraSignal, setKiaraSignal] = useState(0);
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
   const closeQuickTask = useCallback(() => setQuickTaskOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -401,6 +402,15 @@ function AppShell() {
     .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, path]);
   // Query Studio is a page of Reports (owner 2026-12-19), shown with query_studio.run; the server checks it on every run.
   const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run");
+  // Which figures Reports may show: the same section and permission checks as those sections; every read is checked again.
+  const reportSources = useMemo<ReportSources>(() => {
+    const open = (id: PageId) => effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, id) === "allowed";
+    const may = (key: PermissionKey) => effectiveAccess !== null && hasPermission(effectiveAccess, key);
+    return {
+      tasks: !open("dashboard") ? null : may("dashboard.view_team_performance") ? "team" : "me", attendance: open("attendance") && may("attendance.view_team"),
+      calls: !open("calls") ? null : may("crm.review_calls") ? "team" : "me", crmV1: open("crm"), crmV2: open("crm") && crmV2InMenu, queryStudio: canQueryStudio,
+    };
+  }, [canQueryStudio, crmV2InMenu, effectiveAccess, sectionControls]);
   const reportsPages = useMemo(() => canQueryStudio ? [
     { key: "reports", label: "Reports", path: "/reports", Icon: FileSpreadsheet, selected: path === "/reports" },
     { key: "query_studio", label: "Query Studio", path: QUERY_STUDIO_PATH, Icon: TerminalSquare, selected: path === QUERY_STUDIO_PATH },
@@ -414,7 +424,7 @@ function AppShell() {
     if (!crmV2InMenu) return [v1];
     return [
       v1,
-      { ...entry, navKey: "crm_v2", Icon: UserPlus, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
+      { ...entry, navKey: "crm_v2", Icon: DiamondsFour, label: "CRM V2", path: CRM_V2_PATH, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: crmPages("v2") },
     ];
   }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, marketingPages, reportsPages, path]);
   const launcherItems = useMemo(() => {
@@ -474,13 +484,17 @@ function AppShell() {
   // The Kiara chat button stays off Kiara's own page and Store Intelligence (its record button sits there).
   // ... nor on Calls, where the dial pad button takes its place.
   const kiaraShown = kiaraFloating && currentPage !== "ask_kiara" && currentPage !== "sales_recording" && currentPage !== "calls";
+  const homeApps = (["crm", "calls", "attendance", "reports", "task_templates", "forms_library", "fms_builder", "marketing"] as const).flatMap((id) => {
+    const item = nav.find((entry) => entry.id === id);
+    return item ? [{ key: item.id, label: item.id === "crm" ? "CRM" : item.label, path: item.path, Icon: item.Icon, tone: pageTone(item.id) }] : [];
+  });
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => navigate("/settings")} />
     : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => navigate("/settings")} onOpenPermissions={() => navigate("/settings/permissions")} onSave={persistSectionControls} saving={savingSectionControls} />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
-    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
+    : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage canQuickDelegate={canQuickDelegate} canVoice={canVoiceDelegate} onNavigate={navigate} />
-    : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
-    : currentPage === "reports" ? <ReportsPage />
+    : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} sources={reportSources} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
+    : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "attendance" ? <AttendancePage company="MK Jewels" navigate={navigate} search={search} />
@@ -488,7 +502,7 @@ function AppShell() {
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
-      : currentPage === "checklist_tasks" ? path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
+      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
       : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
       : currentPage === "availability" ? <AvailabilityPage />
           : currentPage === "forms_library" ? <FormsPage />
@@ -499,7 +513,10 @@ function AppShell() {
             : <DashboardPage />;
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
-  const pageHasFloatingAction = currentPage === "checklist_tasks";
+  const classic = ui.applied !== "focus";
+  // Only Home and Tasks keep the button: elsewhere it covers list actions, and "New task" is in All apps.
+  const voiceFloats = !classic || ["home", "dashboard", "checklist_tasks"].includes(currentPage);
+  const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
   if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} /></Suspense>;
   return (
@@ -509,6 +526,8 @@ function AppShell() {
       branch={branch}
       currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
       developerModeControl={isSuperAdmin ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} sections off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
+      kiaraBadge={kiaraBadge}
+      onOpenKiara={kiaraShown ? () => setKiaraSignal((value) => value + 1) : undefined}
       launcherItems={launcherItems}
       logoDarkUrl={wordmarkUrl}
       logoLightUrl={wordmarkUrl}
@@ -527,9 +546,9 @@ function AppShell() {
       <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
-    {kiaraShown ? <KiaraWidget badge={kiaraBadge} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
-    {canUseGlobalVoice ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0)) as 0 | 1 | 2} profile={profile} /> : null}
-    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown ? 1 : 0) + (canUseGlobalVoice ? 1 : 0)} />
+    {kiaraShown ? <KiaraWidget badge={kiaraBadge} inBar={classic} openSignal={kiaraSignal} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}
+    {canUseGlobalVoice && voiceFloats ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0)) as 0 | 1 | 2} phoneOnly={classic} profile={profile} /> : null}
+    <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0) + (canUseGlobalVoice && voiceFloats ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}

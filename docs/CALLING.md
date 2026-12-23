@@ -504,6 +504,13 @@ that entry opened, a calling-list client goes back to its list, and its AI readi
 
 **Size budget.** The owner raised the web total from 1,400 to 1,420 KiB for this change.
 
+## Premium design (owner, 2026-12-22)
+
+Replaces the layout above in both interfaces; what each action does is unchanged. Home (and To call on a computer) opens
+with the next client to call and Call, WhatsApp, Skip. From 1180 px in Classic, To call is a desk of three columns: the list, the
+client with the after-call sheet inside the page, and My day with earlier contacts. Elsewhere the after-call sheet is the
+usual drawer. My day and Calls by hour are counted from the calls already read for the page.
+
 ## Validation done for this change (2026-12-19)
 
 - Postgres 16 with a local stand-in for Supabase's auth/storage/vault/cron schemas: every migration through 0588

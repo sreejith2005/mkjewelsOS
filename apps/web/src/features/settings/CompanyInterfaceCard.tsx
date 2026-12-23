@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, LayoutTemplate, RotateCcw } from "lucide-react";
+import { Eye, EyeOff, LayoutTemplate, RotateCcw } from "@/components/icons";
 import { COMPANY_INTERFACE_LABELS, companyInterfaceConfirmation, type CompanyInterface } from "@jewelos/core";
 import { CompanyInterfaceConflictError } from "@jewelos/data/settings/companyInterfacePublish";
 import { Button, Modal, Notice } from "@/components/ui";

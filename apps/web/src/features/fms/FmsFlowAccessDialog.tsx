@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import { FMS_FLOW_ACCESS_LABELS, FMS_FLOW_ACCESS_LEVELS, type FmsFlowAccessLevel } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
 import { grantFmsFlowAccess, loadFmsFlowAccess, revokeFmsFlowAccess, type FmsFlowAccessGrant } from "./flowAccessApi";
