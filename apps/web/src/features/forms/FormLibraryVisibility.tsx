@@ -45,7 +45,7 @@ export function FormPlacementControl({ templateId, inFms, onSaved, onError }: {
       onError(error instanceof Error ? error.message : "Unable to move the form");
     } finally { setSaving(false); }
   };
-  return <div className="flex flex-wrap items-center gap-2 rounded-xl border border-task-border bg-task-bg p-3 text-sm">
+  return <div className="flex flex-wrap items-center gap-2 ds-card p-3 text-sm">
     <p className="min-w-0 flex-1 text-task-text-muted">Listed under <span className="font-semibold text-task-text">{inFms ? "FMS workflow forms" : "Forms Library"}</span>. Only changes where the form is listed.</p>
     <button className="min-h-10 rounded-lg border border-gold/50 px-3 text-sm font-semibold text-gold-secondary transition hover:bg-gold/10 disabled:opacity-60" disabled={saving} onClick={() => void move()} type="button">{saving ? "Moving…" : inFms ? "Move to Forms Library" : "Move to FMS workflow forms"}</button>
   </div>;

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const storageKey = (id: string) => `jewelos.filters.${id}.open`;
@@ -33,7 +33,7 @@ export function CollapsibleFilters({ children, defaultOpen = false, id, summary 
         <button
           aria-controls={`filters-${id}`}
           aria-expanded={open}
-          className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors", open ? "border-gold/50 bg-gold/10 text-gold-secondary" : "border-task-border bg-task-bg text-task-text hover:border-gold/40 hover:bg-gold/5")}
+          className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors", open ? "border-gold/50 bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/40 hover:bg-gold/5")}
           onClick={toggle}
           type="button"
         >

@@ -1,5 +1,6 @@
+import { Avatar } from "@/components/kit";
 import { useState } from "react";
-import { BriefcaseBusiness, Check, FilePenLine, X } from "lucide-react";
+import { BriefcaseBusiness, Check, FilePenLine, X } from "@/components/icons";
 import type { AttendanceHome, AttendanceRequest } from "@jewelos/core/attendance";
 import { cancelAttendanceRequest, decideAttendanceRequest, loadAttendanceRequests } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -13,8 +14,8 @@ import { OnDutyDialog } from "./OnDuty";
 import { clock, dayLabel, Segmented, useAttendanceLoad } from "./parts";
 
 const STATUS_STYLE: Readonly<Record<AttendanceRequest["status"], string>> = {
-  pending: "border-gold/40 bg-gold/10 text-gold-secondary", approved: "border-success/40 bg-success/10 text-success",
-  rejected: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue", cancelled: "border-task-border bg-task-muted text-task-text-muted",
+  pending: "border-gold/40 bg-tint-gold text-tint-gold-ink", approved: "border-success/40 bg-tint-green text-tint-green-ink",
+  rejected: "border-task-overdue/40 bg-tint-rose text-tint-rose-ink", cancelled: "border-task-border bg-task-muted text-task-text-muted",
 };
 
 export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; onChanged: () => void }>) {
@@ -37,12 +38,12 @@ export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; o
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={3} /> : !state.data.length ? (
         <EmptyState title={view === "review" ? "Nothing to review" : "No requests"}>{view === "mine" ? "Forgot to check in or out? Ask for a correction." : null}</EmptyState>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-task-border/70">
           {state.data.map((request) => (
-            <li className="rounded-xl border border-task-border p-3" key={request.id}>
+            <li className="flex gap-3 py-3.5" key={request.id}>{view === "review" ? <Avatar name={request.name} size={42} /> : null}<div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                {view === "review" ? <span className="font-semibold text-task-text">{request.name}</span> : null}
-                <span className="rounded-full bg-task-muted px-2 py-0.5 text-[11px] font-semibold text-task-text-muted">{request.kind === "on_duty" ? "Tour / On duty" : "Correction"}</span>
+                {view === "review" ? <span className="text-base font-bold text-task-text">{request.name}</span> : null}
+                <span className="rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold text-task-text-muted">{request.kind === "on_duty" ? "Tour / On duty" : "Correction"}</span>
                 <span className="text-sm font-medium text-task-text">{dayLabel(request.day)}{request.kind === "on_duty" && request.to_day && request.to_day !== request.day ? ` – ${dayLabel(request.to_day)}` : ""}</span>
                 <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold capitalize", STATUS_STYLE[request.status])}>{request.status === "pending" ? "Waiting" : request.status}</span>
                 {view === "review" && request.branch ? <span className="text-xs text-task-text-muted">{request.branch}</span> : null}
@@ -65,7 +66,7 @@ export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; o
                   ) : <Button className="min-h-9" onClick={() => { cancelAttendanceRequest(request.id).then(() => { toast.success("Cancelled"); done(); }).catch((cause: unknown) => toast.error(errorMessage(cause))); }} variant="ghost">Cancel</Button>}
                 </div>
               ) : null}
-            </li>
+            </div></li>
           ))}
         </ul>
       )}
@@ -76,7 +77,7 @@ export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; o
   );
 }
 
-function DecideDialog({ request, approve, onClose, onDone }: Readonly<{ request: AttendanceRequest; approve: boolean; onClose: () => void; onDone: () => void }>) {
+export function DecideDialog({ request, approve, onClose, onDone }: Readonly<{ request: AttendanceRequest; approve: boolean; onClose: () => void; onDone: () => void }>) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

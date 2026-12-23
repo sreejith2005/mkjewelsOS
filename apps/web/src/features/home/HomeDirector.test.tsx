@@ -56,7 +56,7 @@ describe("Home reporting and follow-ups", () => {
     expect(screen.queryByText("Unread notifications")).toBeNull();
     const figures = screen.getByRole("group", { name: "Your figures for today" });
     expect(within(figures).getAllByRole("button").map((button) => button.textContent ?? "")).toEqual([
-      expect.stringContaining("Total tasks"), expect.stringContaining("Pending"), expect.stringContaining("Done"), expect.stringContaining("Overdue"),
+      expect.stringContaining("Overdue"), expect.stringContaining("Pending"), expect.stringContaining("Done"), expect.stringContaining("Total tasks"),
     ]);
     expect(screen.queryByText("Your overdue")).toBeNull();
     expect(await screen.findByRole("heading", { name: /Delegated by you/ })).toBeTruthy();
@@ -70,11 +70,10 @@ describe("Home reporting and follow-ups", () => {
       : { total: 20, pending: 3, done: 15, overdue: 2 }));
     const navigate = vi.fn();
     render(<HomeView onNavigate={navigate} />);
-    expect(await screen.findByText("4 of 6 tasks for today are done.")).toBeTruthy();
-    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "2 tasks left today" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "4 of 6 done" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Today" }).getAttribute("aria-pressed")).toBe("true");
     const today = screen.getByRole("group", { name: "Your figures for today" });
-    // The cards count up to their value; wait for the final numbers.
     await waitFor(() => expect(within(today).getByRole("button", { name: /Total tasks/ }).textContent).toMatch(/^6/), { timeout: 2000 });
     await waitFor(() => expect(within(today).getByRole("button", { name: /Done/ }).textContent).toMatch(/^4/), { timeout: 2000 });
     expect(within(today).getByRole("button", { name: /Pending/ }).textContent).toMatch(/^1/);
@@ -82,8 +81,8 @@ describe("Home reporting and follow-ups", () => {
     fireEvent.click(within(today).getByRole("button", { name: /Done/ }));
     expect(navigate).toHaveBeenCalledWith("/tasks?view=mine&scope=today&status=completed");
     fireEvent.click(screen.getByRole("button", { name: "Overall" }));
-    expect(await screen.findByText("15 of 20 tasks are done.")).toBeTruthy();
-    expect(screen.getByText("Your Completion")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "5 tasks left" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "15 of 20 done" })).toBeTruthy();
     const overall = screen.getByRole("group", { name: "Your figures overall" });
     await waitFor(() => expect(within(overall).getByRole("button", { name: /Total tasks/ }).textContent).toMatch(/^20/), { timeout: 2000 });
     fireEvent.click(within(overall).getByRole("button", { name: /Overdue/ }));
@@ -177,7 +176,7 @@ describe("Customise Home", () => {
     fireEvent.click(within(screen.getByRole("dialog", { name: "Customise Home" })).getByRole("checkbox", { name: /Delegated and follow-ups/ }));
     expect(screen.queryByRole("list", { name: "Still open" })).toBeNull();
     expect(mocks.saveLayout).toHaveBeenCalledWith(null, { hidden: ["follow_ups"], order: [] });
-    expect(screen.getByRole("heading", { name: /Needs attention now/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Do next/ })).toBeTruthy();
   });
 
   it("moves a section up and saves the new order", async () => {
@@ -188,11 +187,11 @@ describe("Customise Home", () => {
     const dialog = screen.getByRole("dialog", { name: "Customise Home" });
     expect((within(dialog).getByRole("button", { name: "Move My tasks up" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(dialog).getByRole("button", { name: "Move Your work up" }));
-    await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith(null, { hidden: [], order: ["quick_delegation", "my_tasks", "attention", "work", "follow_ups", "reports"] }));
+    await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith(null, { hidden: [], order: ["my_tasks", "attention", "quick_delegation", "work", "follow_ups", "reports"] }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Move Your work up" }));
-    await waitFor(() => expect(mocks.saveLayout).toHaveBeenLastCalledWith(null, { hidden: [], order: ["quick_delegation", "my_tasks", "work", "attention", "follow_ups", "reports"] }));
+    await waitFor(() => expect(mocks.saveLayout).toHaveBeenLastCalledWith(null, { hidden: [], order: ["my_tasks", "work", "quick_delegation", "attention", "follow_ups", "reports"] }));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent ?? "");
-    expect(headings.findIndex((text) => text.includes("Your work"))).toBeLessThan(headings.findIndex((text) => text.includes("Needs attention now")));
+    expect(headings.findIndex((text) => text.includes("Your work"))).toBeLessThan(headings.findIndex((text) => text.includes("Do next")));
   });
 
   it("shows delegated work and follow-ups as two tabs of one card", async () => {
@@ -214,7 +213,7 @@ describe("Customise Home", () => {
     mocks.supervised.mockResolvedValue(supervised(false));
     render(<HomeView onNavigate={vi.fn()} />);
     await waitFor(() => expect(screen.queryByRole("heading", { name: /Your work/ })).toBeNull());
-    expect(screen.queryByRole("heading", { name: /Needs attention now/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Do next/ })).toBeNull();
     expect(screen.getByRole("group", { name: "This week: choose a day" })).toBeTruthy();
   });
 });

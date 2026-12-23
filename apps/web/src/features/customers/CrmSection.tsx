@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, Gem, PhoneOff, ShieldAlert, Sparkles, Store, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, Gem, PhoneOff, ShieldAlert, Sparkles, Store, UserPlus, Users, type LucideIcon } from "@/components/icons";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerList } from "./api";
@@ -42,23 +42,23 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
   if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
   if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview });
   return (
-    <nav aria-label="Client database pages" className="-mx-4 -mt-4 mb-5 border-b border-task-border bg-task-muted/50 px-4 py-1.5 sm:-mx-6 sm:-mt-6 sm:px-6">
+    <nav aria-label="Client database pages" className="-mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
       {/* One row that scrolls sideways on a phone. */}
-      <ul className="scroll-x no-scrollbar flex gap-x-1 md:flex-wrap">
+      <ul className="scroll-x no-scrollbar flex gap-2 md:flex-wrap">
         {items.map(({ id, label, href, badge }) => {
           const active = id === current;
           return (
             <li className="shrink-0" key={id} ref={active ? showActive : undefined}>
               <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : undefined} className={cn(
-                "flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-                active ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:border-task-border hover:text-task-text",
+                "flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold md:min-h-10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
+                active ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted",
               )} href={href} onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 event.preventDefault();
                 navigate(href);
               }}>
                 {label}
-                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-[10px] font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
+                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-xs font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
               </a>
             </li>
           );
@@ -88,13 +88,13 @@ function StatTile({ label, value, caption, Icon, tone, onOpen }: {
   label: string; value: ReactNode; caption?: string | undefined; Icon: LucideIcon; tone?: "danger" | undefined; onOpen: () => void;
 }) {
   return (
-    <button className="group flex min-w-0 flex-col gap-3 p-4 text-left transition-colors hover:bg-task-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none sm:p-5" onClick={onOpen} type="button">
+    <button className="ds-card group flex min-w-0 flex-col gap-3 p-4 text-left transition-shadow hover:shadow-lift sm:p-5" onClick={onOpen} type="button">
       <span className="flex items-center justify-between gap-2">
-        <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-danger/10 text-danger" : "bg-gold/15 text-gold-secondary")}><Icon aria-hidden className="h-5 w-5" /></span>
+        <span className={cn("grid size-10 place-items-center rounded-xl", tone === "danger" ? "bg-tint-rose text-tint-rose-ink" : "bg-tint-gold text-tint-gold-ink")}><Icon aria-hidden className="h-5 w-5" /></span>
         <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
       </span>
       <span className="min-w-0">
-        <span className={cn("block truncate text-2xl font-semibold tabular-nums leading-tight sm:text-3xl", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span>
+        <span className={cn("block truncate text-2xl font-extrabold tabular-nums leading-tight tracking-[-0.02em] sm:text-3xl", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span>
         <span className="mt-0.5 block truncate text-sm font-medium text-task-text">{label}</span>
         {caption ? <span className="block truncate text-xs text-task-text-muted">{caption}</span> : null}
       </span>
@@ -125,7 +125,7 @@ function ActionRow({ label, value, Icon, onOpen, tone }: { label: string; value?
   return (
     <li>
       <button className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone === "danger" ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone === "danger" ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-task-text">{label}</span>
         {value !== undefined ? <span className={cn("shrink-0 text-sm font-semibold tabular-nums", tone === "danger" ? "text-danger" : "text-task-text")}>{value}</span> : null}
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-task-text-muted" />
@@ -177,7 +177,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
         options ? <>{count(people)} people{health?.lastRead ? ` · sheets read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
       } title="CRM overview" />
 
-      <div className="mb-6 grid grid-cols-2 divide-task-border border-y border-task-border max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*:nth-child(odd)]:border-r lg:grid-cols-4 lg:divide-x">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />
         <StatTile Icon={Gem} caption={options ? (possible ? `${count(possible)} of them probable buyers` : `${clientShare.toLocaleString("en-IN")}% have bought`) : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
         <StatTile Icon={UserPlus} caption="Not bought yet" label="Leads" onOpen={() => onOpenList({ segment: "lead" })} value={options ? count(leads) : pending} />
@@ -186,7 +186,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
       </div>
       {error ? <div className="mb-4"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel title="Clients and leads">
           {options ? (
             <div className="py-2">
@@ -197,12 +197,12 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
               <ul className="mt-4 grid grid-cols-2 gap-3">
                 <li><button className="w-full rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ segment: "buyer" })} type="button">
                   <span className="flex items-center gap-2 text-sm text-task-text-muted"><span aria-hidden className="size-2.5 rounded-full bg-gold" />Clients</span>
-                  <span className="mt-1 block text-xl font-semibold tabular-nums text-task-text">{clientShare.toLocaleString("en-IN")}%</span>
+                  <span className="mt-1 block text-xl font-extrabold tabular-nums text-task-text">{clientShare.toLocaleString("en-IN")}%</span>
                   <span className="block text-xs tabular-nums text-task-text-muted">{count(clients)}</span>
                 </button></li>
                 <li><button className="w-full rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ segment: "lead" })} type="button">
                   <span className="flex items-center gap-2 text-sm text-task-text-muted"><span aria-hidden className="size-2.5 rounded-full bg-task-text-muted/30" />Leads</span>
-                  <span className="mt-1 block text-xl font-semibold tabular-nums text-task-text">{(Math.round((100 - clientShare) * 10) / 10).toLocaleString("en-IN")}%</span>
+                  <span className="mt-1 block text-xl font-extrabold tabular-nums text-task-text">{(Math.round((100 - clientShare) * 10) / 10).toLocaleString("en-IN")}%</span>
                   <span className="block text-xs tabular-nums text-task-text-muted">{count(leads)}</span>
                 </button></li>
               </ul>
@@ -237,7 +237,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
         <Panel title="Sheets">
           {health ? (
             <div className="flex items-start gap-3 py-2">
-              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", health.attention ? "bg-danger/10 text-danger" : "bg-success/10 text-success")}>
+              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", health.attention ? "bg-tint-rose text-tint-rose-ink" : "bg-tint-green text-tint-green-ink")}>
                 {health.attention ? <AlertTriangle aria-hidden className="h-5 w-5" /> : <CheckCircle2 aria-hidden className="h-5 w-5" />}
               </span>
               <div className="min-w-0 flex-1">
@@ -255,7 +255,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
               {franchises.map((item) => (
                 <li key={item.id}>
                   <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-task-muted/60" onClick={() => onOpenList({ franchise: item.id })} type="button">
-                    <span className="grid size-9 place-items-center rounded-lg bg-gold/15 text-gold-secondary"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
+                    <span className="grid size-9 place-items-center rounded-lg bg-tint-gold text-tint-gold-ink"><Store aria-hidden className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-task-text">{item.name}</span>
                     <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted" />
                   </button>

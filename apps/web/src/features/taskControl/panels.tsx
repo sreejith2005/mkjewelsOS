@@ -5,7 +5,7 @@ import { delayedScore, pendingScore, type ProgressCounts } from "./filters";
 export function StatTile({ label, value, hint, tone = "neutral" }: { label: string; value: string; hint: string; tone?: "neutral" | "good" | "warn" | "bad" }) {
   const valueTone = tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-task-overdue" : "text-task-text";
   return (
-    <div className="rounded-xl border border-task-border bg-task-bg p-4">
+    <div className="ds-card p-4">
       <p className="text-xs text-task-text-muted">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tabular-nums ${valueTone}`}>{value}</p>
       <p className="mt-1 text-[0.6875rem] text-task-text-muted">{hint}</p>
@@ -39,7 +39,7 @@ export function ProgressTable<T extends ProgressCounts>({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-xs">
-        <thead className="text-[10px] uppercase tracking-wider text-task-text-muted">
+        <thead className="text-xsr text-task-text-muted">
           <tr>
             {[...columns, "Assigned", "Completed", "Remaining", "Overdue", TASK_PENDING_SCORE_LABEL, TASK_DELAYED_SCORE_LABEL].map((column) => (
               <th className="whitespace-nowrap px-2 py-2 font-semibold" key={column}>{column}</th>

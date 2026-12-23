@@ -120,7 +120,7 @@ function FormAnswerDue({ stage, stages, data, rule, stageIndex, updateSla, timin
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="block"><span className="label">Date-only answers are due at</span>
         <input aria-label="Default due time" className="field" onChange={(event) => set({ defaultTime: event.target.value || undefined })} type="time" value={rule.defaultTime ?? ""} />
-        <span className="mt-1 block text-[11px] text-soft-grey">{rule.defaultTime ? "Used when the form has no time answer." : "Empty: the end of that day (India time)."}</span></label>
+        <span className="mt-1 block text-xs text-soft-grey">{rule.defaultTime ? "Used when the form has no time answer." : "Empty: the end of that day (India time)."}</span></label>
       <label className="block"><span className="label">If the date is missing</span>
         <select aria-label="If the due date is missing" className="field" onChange={(event) => set({ onMissing: event.target.value as FmsFormDueMissing })} value={rule.onMissing}>
           {FMS_FORM_DUE_MISSING.map((value) => <option key={value} value={value}>{FMS_FORM_DUE_MISSING_LABELS[value]}</option>)}

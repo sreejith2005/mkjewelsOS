@@ -2,7 +2,7 @@ import { FmsTriggerSource } from "./FmsTriggerSource";
 import { FmsCrmHandover } from "./FmsCrmHandover";
 import { fmsOutcomeReplacesStage } from "@jewelos/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Circle, FileText, History, Paperclip } from "lucide-react";
+import { CheckCircle2, Circle, FileText, History, Paperclip } from "@/components/icons";
 import { deriveFmsTransitionCapability, describeDue, fmsPlannedRuleFormSectionKey, fmsStageFormDefinition, fmsStageCompletionChecklist, fmsEmployeeStatusLabel, hasFmsFormAssignmentSource, type FmsStageDefinition, type FormAnswers, type FmsWorkResult, type FmsTransitionRequest } from "@jewelos/core";
 import { FmsWorkOutcome } from "./FmsWorkOutcome";
 import { useFmsHandoffConfirmation } from "./useFmsHandoffConfirmation";
@@ -187,7 +187,7 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     {instance.status === "on_hold" ? <Notice>The workflow is on hold for manager review. Your saved form and assigned work are preserved.</Notice> : null}
     {result ? <FmsWorkOutcome result={result} viewerId={profile.id} /> : null}
     {compact ? definition.method ? <p className="text-sm text-task-text-muted">{definition.method}</p> : null : <header className="space-y-1">
-      <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="min-w-0 break-words text-lg font-semibold text-task-text">{definition.name}{stage.visit_number && stage.visit_number > 1 ? ` (visit ${stage.visit_number})` : ""}</h3><span className="rounded-full bg-gold/10 px-3 py-1 text-xs font-semibold text-gold-secondary">{fmsEmployeeStatusLabel(stage.status)}</span></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="min-w-0 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{definition.name}{stage.visit_number && stage.visit_number > 1 ? ` (visit ${stage.visit_number})` : ""}</h3><span className="rounded-full bg-gold/10 px-3 py-1 text-xs font-semibold text-gold-secondary">{fmsEmployeeStatusLabel(stage.status)}</span></div>
       {definition.method ? <p className="text-sm text-task-text-muted">{definition.method}</p> : null}
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-task-text-muted"><span>Assigned to {assignedNames}</span><span className={due.tone === "overdue" || (stage.delay_minutes ?? 0) > 0 ? "font-semibold text-danger" : undefined}>{due.label}{(stage.delay_minutes ?? 0) > 0 && due.tone !== "overdue" ? " · Overdue" : ""}</span></p>
     </header>}
@@ -240,7 +240,7 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
       }} {...(inlineForm && openEarlier ? { extraAction: <Button aria-label="See earlier answers" className="min-h-12 shrink-0 px-3" onClick={openEarlier} title="Earlier answers" type="button" variant="secondary"><History aria-hidden="true" className="size-5" /><span className="hidden sm:inline">Earlier answers</span></Button> } : {})} />;
       return inlineForm
         ? <section aria-label={`Your form: ${title}`} className="scroll-mt-24 space-y-3 rounded-2xl border border-gold/30 bg-task-muted/40 p-3 sm:p-5" ref={inlineFormRef}>
-            <header className="flex flex-wrap items-start justify-between gap-2 px-1"><h2 className="min-w-0 flex-1 break-words text-lg font-semibold text-task-text">{title}</h2>{openEarlier ? <Button className="min-h-11" onClick={openEarlier} type="button" variant="ghost"><History aria-hidden="true" className="size-4" />Earlier answers</Button> : null}</header>
+            <header className="flex flex-wrap items-start justify-between gap-2 px-1"><h2 className="min-w-0 flex-1 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{openEarlier ? <Button className="min-h-11" onClick={openEarlier} type="button" variant="ghost"><History aria-hidden="true" className="size-4" />Earlier answers</Button> : null}</header>
             {renderer}
           </section>
         : <Modal onClose={() => setShowForm(false)} title={title} mobileFullscreen wide>{renderer}</Modal>;

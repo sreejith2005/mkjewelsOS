@@ -25,6 +25,20 @@ formulas are in Git history before this date.
   written as `="+91 9876543210"` so Excel and Google Sheets keep them as text; any other
   value that starts with `= + - @` is prefixed with `'` (formula-injection guard).
 
+## Overview and section pages (2026-12-22, Classic)
+
+`features/reports/ReportFigures.tsx` puts figures the other sections already read on one page; it adds no report and no
+RPC, and each figure loads only for people who may open its section.
+
+| Figure | Counted as | Read from |
+|---|---|---|
+| Tasks on time | completed on time ÷ completed, for the period | the employee performance report |
+| Checked in | checked in ÷ expected | the attendance register, for people with **Team** |
+| Calls connected | connected ÷ calls | the calling report (7 or 30 days only) |
+| Walk-ins bought | bought ÷ walk-ins, one CRM at a time | the CRM dashboard of the chosen CRM |
+
+The other tabs show one section's figures and then that section's reports from the catalogue, unchanged.
+
 ## Query Studio
 
 Reports > Query Studio lists clients of the CRM V1 client database by plain language, a builder or a

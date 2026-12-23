@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BadgeCheck, ChevronRight, CircleHelp, FileCheck2, PhoneOff, ShieldBan, Users } from "lucide-react";
+import { BadgeCheck, ChevronRight, CircleHelp, FileCheck2, PhoneOff, ShieldBan, Users } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -185,7 +185,7 @@ function Tile({ label, value, caption, Icon, tone, onOpen }: {
 }) {
   const body = <>
     <span className="flex items-center justify-between gap-2">
-      <span className={cn("grid size-9 place-items-center rounded-xl", tone === "success" ? "bg-success/10 text-success" : tone === "danger" ? "bg-danger/10 text-danger" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
+      <span className={cn("grid size-9 place-items-center rounded-xl", tone === "success" ? "bg-tint-green text-tint-green-ink" : tone === "danger" ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted text-task-text")}><Icon aria-hidden className="h-[18px] w-[18px]" /></span>
       {onOpen ? <ChevronRight aria-hidden className="h-4 w-4 text-task-text-muted" /> : null}
     </span>
     <span className="min-w-0">
@@ -457,7 +457,7 @@ function TrustDrawer({ items, onClose, onSaved }: { items: readonly TrustedSourc
         </label>
         {needsPreview ? (
           <div>
-            <h3 className="mb-1 text-[13px] font-semibold text-task-text">What it would do to the rows already read</h3>
+            <h3 className="mb-1 text-[13px] font-extrabold tracking-[-0.02em] text-task-text">What it would do to the rows already read</h3>
             {ready && items.length > 1 ? (
               <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-success/40 bg-success/5 p-3 text-sm sm:grid-cols-4">
                 <PreviewFact label="Rows, all tabs" value={total("rows")} />

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -81,9 +82,9 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
       <header className="mb-4">
         <div className="flex flex-wrap items-start justify-between gap-3 py-2">
           <div className="min-w-0">
-            <h1 className="page-title">
+            <PageTitle>
               {channelLabel(item.channel)} with {data.client.name ?? "Unnamed customer"}
-            </h1>
+            </PageTitle>
             <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-task-text-muted">
               <span className="font-semibold text-task-text">{item.interaction_code}</span>
               <span>{formatDateTime(item.occurred_at)}</span>

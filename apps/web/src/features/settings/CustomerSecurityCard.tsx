@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Lock, PauseCircle, PlayCircle, Save } from "lucide-react";
+import { Lock, PauseCircle, PlayCircle, Save } from "@/components/icons";
 import { toast } from "sonner";
 import {
   loadCustomerSecurityLog, loadCustomerSecurityOverview, pauseCustomerAccess, restoreCustomerAccess, saveCustomerSecurityLimits,
@@ -108,7 +108,7 @@ export function CustomerSecurityCard() {
         ) : null}
 
         <section aria-label="Limits per person">
-          <h3 className="mb-2 font-semibold">Limits per person</h3>
+          <h3 className="mb-2 font-extrabold tracking-[-0.02em]">Limits per person</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {([["searches", "Customer searches a minute"], ["pages", "Customer pages an hour"]] as const).map(([key, label]) => (
               <label key={key}>
@@ -126,7 +126,7 @@ export function CustomerSecurityCard() {
 
         {overview?.paused.length ? (
           <section aria-label="Customer access paused">
-            <h3 className="mb-2 font-semibold">Customer access paused</h3>
+            <h3 className="mb-2 font-extrabold tracking-[-0.02em]">Customer access paused</h3>
             <ul className="divide-y divide-task-border rounded-lg border border-task-border">
               {overview.paused.map((item) => (
                 <li className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" key={item.user_profile_id}>
@@ -141,7 +141,7 @@ export function CustomerSecurityCard() {
         ) : null}
 
         <section aria-label="Security log">
-          <h3 className="mb-2 font-semibold">Security log</h3>
+          <h3 className="mb-2 font-extrabold tracking-[-0.02em]">Security log</h3>
           <div className="scroll-x no-scrollbar mb-2 flex gap-1.5">
             {FILTERS.map(([value, label]) => (
               <button aria-pressed={kind === value} className={cn("min-h-9 shrink-0 rounded-full border px-3 text-xs font-medium", kind === value ? "border-gold bg-gold/10 text-task-text" : "border-task-border text-task-text-muted hover:border-gold/50")}

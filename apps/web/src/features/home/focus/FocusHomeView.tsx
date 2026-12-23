@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, UserPlus, CheckCircle2, ChevronRight, CircleCheckBig, Clock3, GitBranch, ListChecks, ListTodo, PieChart, TriangleAlert, UsersRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bell, UserPlus, CheckCircle2, ChevronRight, CircleCheckBig, Clock3, GitBranch, ListChecks, ListTodo, PieChart, TriangleAlert, UsersRound, Users, type LucideIcon } from "@/components/icons";
 import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
 import { FMS_TASKS_BOARD_BASE, taskListPath } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";

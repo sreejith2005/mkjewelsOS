@@ -1,4 +1,4 @@
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Search } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
   PC_HOME_CATEGORIES,
@@ -17,7 +17,7 @@ import { PcWorkRow } from "./PcWorkRow";
 const PAGE = 50;
 const pill = (active: boolean) => cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
   active ? "border-gold bg-gold/15 font-semibold text-task-text" : "border-task-border bg-task-bg text-task-text-muted hover:text-task-text");
-const count = (n: number, overdue: number) => <span className={cn("rounded-full px-1.5 text-xs tabular-nums", overdue ? "bg-task-overdue/10 text-task-overdue" : "bg-task-muted")}>{n}</span>;
+const count = (n: number, overdue: number) => <span className={cn("rounded-full px-1.5 text-xs tabular-nums", overdue ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{n}</span>;
 
 /**
  * A Process Coordinator's "All" list for one work type (migration 0599), opened from the Home cards:
@@ -113,8 +113,8 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
         <input className="task-field min-h-10 w-full pl-9 text-sm" onChange={(event) => setText(event.target.value)} placeholder="Search tasks or people" type="search" value={text} />
       </label>
 
-      {notice ? <p className="rounded-xl bg-success/10 px-3 py-2 text-sm text-success" role="status">{notice}</p> : null}
-      {error ? <p className="rounded-xl bg-task-overdue/10 px-3 py-2 text-sm text-task-overdue" role="alert">{error}</p> : null}
+      {notice ? <p className="rounded-xl bg-tint-green px-3 py-2 text-sm text-tint-green-ink" role="status">{notice}</p> : null}
+      {error ? <p className="rounded-xl bg-tint-rose px-3 py-2 text-sm text-tint-rose-ink" role="alert">{error}</p> : null}
 
       {!data ? <div aria-label="Loading" className="skeleton h-72 rounded-2xl" role="status" /> : !data.isCoordinator ? (
         <p className="rounded-xl border border-dashed border-task-border px-4 py-8 text-center text-sm text-task-text-muted">This list is for Process Coordinators.</p>

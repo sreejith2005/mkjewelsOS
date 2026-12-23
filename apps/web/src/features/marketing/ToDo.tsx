@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { marketingCampaignPath, workGroup, workTitle, type Work, type WorkGroup } from "@jewelos/core/marketing";
 import { readWork } from "@jewelos/data/marketing/api";
 import { CrmPageHeader, EmptyState, Panel, Pill, Segmented } from "@/features/customers/crmUi";

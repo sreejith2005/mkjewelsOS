@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Image as ImageIcon, Video } from "lucide-react";
+import { FileText, Image as ImageIcon, Video } from "@/components/icons";
 import { fetchTaskAttachments, signedTaskEvidenceUrl } from "@/features/taskEvidence/api";
 
 type Attachment = Awaited<ReturnType<typeof fetchTaskAttachments>>[number];
@@ -33,7 +33,7 @@ export function TaskAttachmentList({ taskId }: { taskId: string }) {
   if (!rows || rows.length === 0) return null;
 
   return <div>
-    <p className="text-[11px] font-semibold tracking-wide text-task-text-muted">Uploaded evidence</p>
+    <p className="text-xs font-semibold tracking-wide text-task-text-muted">Uploaded evidence</p>
     <ul className="mt-1 flex flex-col gap-1">
       {rows.map((row) => <li key={row.id}>
         <button

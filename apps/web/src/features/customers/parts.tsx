@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, History } from "lucide-react";
+import { ChevronDown, History } from "@/components/icons";
 import { customerTag, customerTags, type CustomerTag, type CustomerTagTone } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils";
  */
 
 const TONE: Record<CustomerTagTone, string> = {
-  client: "border-success bg-success text-on-gold",
-  lead: "border-warning/45 bg-warning/15 text-task-text",
-  danger: "border-danger bg-danger text-on-gold",
-  warning: "border-warning/45 bg-warning/10 text-task-text",
-  gold: "border-gold/50 bg-gold/15 text-task-text",
+  client: "border-transparent bg-tint-green text-tint-green-ink",
+  lead: "border-transparent bg-tint-slate text-tint-slate-ink",
+  danger: "border-transparent bg-tint-rose text-tint-rose-ink",
+  warning: "border-transparent bg-tint-amber text-tint-amber-ink",
+  gold: "border-transparent bg-tint-gold text-tint-gold-ink",
   neutral: "border-task-border bg-task-muted text-task-text",
   // Ticket size, from the deepest gold down to plain.
   tier_top: "border-gold bg-gold-sheen text-on-gold shadow-gold",
@@ -25,7 +25,7 @@ const TONE: Record<CustomerTagTone, string> = {
 
 export function Tag({ tag, className }: { tag: CustomerTag; className?: string }) {
   return (
-    <span className={cn("inline-flex h-5 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold", TONE[tag.tone], className)} title={tag.label}>
+    <span className={cn("inline-flex h-5 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-xs font-semibold", TONE[tag.tone], className)} title={tag.label}>
       <span className="truncate">{tag.label}</span>
     </span>
   );
@@ -70,14 +70,14 @@ export function InfoCard({ title, count, children, collapsible = false, defaultO
   const bodyId = useId();
   const heading = <>{title}{count !== undefined ? <span className="ml-2 rounded bg-task-muted px-1.5 text-xs font-semibold tabular-nums text-task-text-muted">{count}</span> : null}</>;
   return (
-    <section className={cn("min-w-0", className)}>
-      <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border">
+    <section className={cn("ds-card min-w-0 px-4 py-3 sm:px-5", className)}>
+      <header className="flex min-h-11 items-center gap-2">
         {collapsible ? (
-          <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-10 flex-1 items-center justify-between gap-2 text-left text-sm font-semibold text-task-text" onClick={() => setOpen((value) => !value)} type="button">
+          <button aria-controls={bodyId} aria-expanded={open} className="flex min-h-10 flex-1 items-center justify-between gap-2 text-left text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text" onClick={() => setOpen((value) => !value)} type="button">
             <span>{heading}</span>
             <ChevronDown aria-hidden className={cn("h-4 w-4 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </button>
-        ) : <h2 className="flex-1 text-sm font-semibold text-task-text">{heading}</h2>}
+        ) : <h2 className="flex-1 text-[1.0625rem] font-extrabold tracking-[-0.02em] text-task-text">{heading}</h2>}
         {action}
       </header>
       {open ? <div className="px-3 py-0.5" id={bodyId}>{children}</div> : null}

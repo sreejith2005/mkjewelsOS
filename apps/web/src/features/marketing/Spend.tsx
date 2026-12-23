@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileSpreadsheet, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "@/components/icons";
 import type { CampaignRow, Spend } from "@jewelos/core/marketing";
 import { readCampaign, readCampaigns, readSpend, removeMarketing, saveMarketing } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";

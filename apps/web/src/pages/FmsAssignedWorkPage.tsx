@@ -1,7 +1,8 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { fmsOutcomeReplacesStage } from "@jewelos/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { parseFmsAssignedWorkPath, type FmsAssignedWorkTarget, type FmsWorkResult } from "@jewelos/core";
 import { fmsTasksReturnPath, returnFromFmsWork } from "@/features/tasks/fms/boardReturn";
 import { useAuth } from "@/auth/AuthContext";
@@ -47,7 +48,7 @@ function Frame({ children, onNavigate, subtitle, title }: { children: React.Reac
   return <section className="mx-auto flex w-full max-w-3xl flex-col gap-3">
     <BackToWork onNavigate={onNavigate} />
     <header className="px-1">
-      <h1 className="page-title">{title}</h1>
+      <PageTitle>{title}</PageTitle>
       {subtitle ? <p className="mt-1 break-words text-sm text-task-text-muted">{subtitle}</p> : null}
     </header>
     {children}

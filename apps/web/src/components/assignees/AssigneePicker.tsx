@@ -1,6 +1,6 @@
 import { roleTitle } from "@/lib/format";
 import { useMemo, useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 
 export type AssigneePerson = Readonly<{ branch_id: string | null; department_id: string | null; employee_code: string | null; employee_name: string | null; id: string; user_role: string | null }>;
 export type AssigneePickerProps = Readonly<{

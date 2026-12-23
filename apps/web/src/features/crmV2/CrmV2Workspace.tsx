@@ -15,6 +15,7 @@ const CustomerMasterList = lazyPage("crm-v2-customer-master", () => import("@/pa
 const CrmV2Dashboard = lazyPage("crm-v2-dashboard", () => import("./CrmV2Dashboard").then((module) => ({ default: module.CrmV2Dashboard })));
 const CrmWalkinVisit = lazyPage("crm-v2-walkin-visit", () => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
 const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
+const CrmFollowUpsView = lazyPage("crm-follow-ups", () => import("./CrmFollowUpsView").then((module) => ({ default: module.CrmFollowUpsView })));
 const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
 const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
 const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
@@ -41,7 +42,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
   const onNew = () => setAdding("dial");
   const shiftedPath = (branchId: string | null) => (branchId ? `${paths.purchaseShifted}/${encodeURIComponent(branchId)}` : paths.purchaseShifted);
   const page = (): ReactNode => {
-    if (route.section === "database") return <div className="pt-4 sm:pt-6"><CustomerMasterPage navigate={navigate} path={path} /></div>;
+    if (route.section === "database") return <CustomerMasterPage navigate={navigate} path={path} />;
     switch (route.view) {
       // A customer of the other CRM is nobody here.
       case "client": return crmStoreOfClient(route.clientCode) !== store ? <EmptyState title="Customer not found">No {store === "v1" ? "CRM V1" : "CRM V2"} customer has the ID {route.clientCode}.</EmptyState> : <Client360 clientCode={route.clientCode} key={route.clientCode} navigate={navigate} />;
@@ -49,6 +50,7 @@ export function CrmV2Workspace({ route, path, search, navigate, store }: { route
       case "clients": return <CustomerMasterList onOpenClient={(code) => navigate(crmCustomerPath(code))} store="v2" />;
       case "visit": return <CrmWalkinVisit backPath={paths.walkin} key={route.queueId} navigate={navigate} queueId={route.queueId} />;
       case "purchase_shifted": return <CrmPurchaseShiftedView branchId={route.branchId} navigate={navigate} storePath={shiftedPath} />;
+      case "follow_ups": return <CrmFollowUpsView navigate={navigate} store={store} />;
       case "not_bought": return <CrmNotBoughtView navigate={navigate} statusLabel={visitResultLabel} />;
       case "referrals": return <CrmReferralsView navigate={navigate} />;
       case "gifts": return <CrmGiftsView navigate={navigate} />;

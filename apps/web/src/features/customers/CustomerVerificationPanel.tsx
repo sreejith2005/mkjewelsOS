@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, CircleAlert, CircleHelp, PhoneOff } from "lucide-react";
+import { BadgeCheck, CircleAlert, CircleHelp, PhoneOff } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";

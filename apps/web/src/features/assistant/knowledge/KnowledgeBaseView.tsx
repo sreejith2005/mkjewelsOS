@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FilePlus2, FileUp, Loader2, RotateCcw, Search, Tags } from "lucide-react";
+import { FilePlus2, FileUp, Loader2, RotateCcw, Search, Tags } from "@/components/icons";
 import { knowledgeTitleFromFilename } from "@jewelos/core";
 import {
   bulkUpdateKiaraDocumentsAccess,
@@ -214,7 +214,7 @@ export function KnowledgeBaseView() {
     {error ? <Notice tone="danger">{error}</Notice> : null}
     {loading ? <p className="flex items-center gap-2 text-sm text-task-text-muted"><Loader2 aria-hidden className="size-4 animate-spin" />Loading documents…</p> : null}
     {!loading && documents.length === 0 ? <p className="text-sm text-task-text-muted">No documents{search || status ? " match" : " yet"}.</p> : null}
-    {selected.size ? <div className="flex flex-wrap items-center gap-2 rounded-xl border border-task-accent/40 bg-task-accent-soft px-3 py-2 text-sm text-task-text">
+    {selected.size ? <div className="flex flex-wrap items-center gap-2 rounded-xl border border-task-accent/40 bg-tint-gold px-3 py-2 text-sm text-task-text">
       <span className="font-semibold">{selected.size} selected</span>
       <Button className="min-h-8" onClick={() => setBulkEditing(true)} type="button"><Tags aria-hidden className="size-4" />Set visibility or departments</Button>
       <Button className="min-h-8" onClick={() => setSelected(new Set())} type="button" variant="ghost">Clear selection</Button>

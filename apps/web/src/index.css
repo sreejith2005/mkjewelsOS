@@ -3,7 +3,11 @@
 @tailwind utilities;
 
 @layer base {
-  :root { color-scheme: light; --color-obsidian: 248 250 252; --color-gold: 212 175 55; --color-gold-secondary: 184 134 11; --color-charcoal: 255 255 255; --color-champagne: 30 41 59; --color-soft-grey: 100 116 139; --color-danger: 244 63 94; --color-success: 34 197 94; --color-warning: 245 158 11; --color-white: 30 41 59; --color-task-bg: 255 255 255; --color-task-muted: 248 250 252; --color-task-border: 226 232 240; --color-task-text: 30 41 59; --color-task-text-muted: 100 116 139; --color-task-accent: 245 158 11; --color-task-accent-soft: 255 251 235; --color-task-overdue: 244 63 94; --color-task-warning: 245 158 11; --color-on-gold: 23 19 15; --color-shadow: 15 23 42; }
+  :root { color-scheme: light; --color-obsidian: 248 250 252; --color-gold: 212 175 55; --color-gold-secondary: 184 134 11; --color-charcoal: 255 255 255; --color-champagne: 30 41 59; --color-soft-grey: 91 106 128; --color-danger: 244 63 94; --color-success: 34 197 94; --color-warning: 245 158 11; --color-white: 30 41 59; --color-task-bg: 255 255 255; --color-task-muted: 248 250 252; --color-task-border: 226 232 240; --color-task-text: 30 41 59; --color-task-text-muted: 91 106 128; --color-task-accent: 245 158 11; --color-task-accent-soft: 255 251 235; --color-task-overdue: 244 63 94; --color-task-warning: 245 158 11; --color-on-gold: 23 19 15; --color-shadow: 15 23 42;
+    /* Premium design (docs/design/premium): soft fills with their own readable ink, and the dark card. */
+    --tint-gold: 251 243 217; --tint-gold-ink: 122 90 6; --tint-green: 227 247 234; --tint-green-ink: 22 101 52; --tint-rose: 255 232 236; --tint-rose-ink: 190 18 60;
+    --tint-amber: 255 241 214; --tint-amber-ink: 154 69 8; --tint-slate: 237 241 246; --tint-slate-ink: 51 65 85; --chart-gold-soft: 243 230 188; --chart-green-soft: 201 240 216;
+    --hero: 23 22 21; --hero-text: 240 237 232; --hero-muted: 207 200 188; --hero-gold: 212 175 55; --hero-green: 34 197 94; --hero-on-green: 5 46 20; --hero-danger: 251 113 133; }
   /* Dark theme, "warm graphite" (owner request 2026-10-14, after the near-black version was found
      too dark): modelled on WhatsApp / Instagram / iOS dark modes, which avoid pure black for
      working surfaces. A graphite page, cards one clear step lighter (elevation reads as a lighter
@@ -16,7 +20,9 @@
     --color-danger: 239 131 125; --color-success: 129 199 150; --color-warning: 232 188 104;
     --color-task-bg: 41 39 37; --color-task-muted: 30 29 28; --color-task-border: 62 59 55; --color-task-text: 236 233 228; --color-task-text-muted: 168 162 153;
     --color-task-accent: 214 182 115; --color-task-accent-soft: 70 59 38; --color-task-overdue: 239 128 122; --color-task-warning: 232 188 104;
-    --color-shadow: 0 0 0; }
+    --color-shadow: 0 0 0;
+    --tint-gold: 58 49 32; --tint-gold-ink: 230 204 152; --tint-green: 31 58 42; --tint-green-ink: 159 221 179; --tint-rose: 69 37 44; --tint-rose-ink: 255 179 191;
+    --tint-amber: 66 48 26; --tint-amber-ink: 242 194 124; --tint-slate: 53 51 47; --tint-slate-ink: 214 209 200; --chart-gold-soft: 94 80 50; --chart-green-soft: 44 84 60; }
 
   /* Focus presentation (company interface, see docs/DESIGN_SYSTEM.md "Focus"). The same token
      names carry Focus values, so every screen that uses the tokens follows. Scoped to the
@@ -61,8 +67,6 @@
     overflow-x: clip;
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
-    /* Inter's straight-sided digits and single-storey "a" read better at small sizes. */
-    font-feature-settings: "cv11", "ss01";
     text-rendering: optimizeLegibility;
   }
 
@@ -153,6 +157,12 @@
 }
 
 @layer utilities {
+  /* Text in a status colour uses its readable ink (4.5:1); the bright colour stays for marks and fills. */
+  html:not([data-interface="focus"]) .text-success { color: rgb(var(--tint-green-ink)); }
+  html:not([data-interface="focus"]) :is(.text-danger, .text-task-overdue) { color: rgb(var(--tint-rose-ink)); }
+  html:not([data-interface="focus"]) :is(.text-warning, .text-task-warning) { color: rgb(var(--tint-amber-ink)); }
+  html:not([data-interface="focus"]) :is(.text-gold, .text-gold-secondary, .text-task-accent) { color: rgb(var(--tint-gold-ink)); }
+
   html[data-table-density="compact"] table td,
   html[data-table-density="compact"] table th {
     @apply py-1.5;
@@ -205,7 +215,7 @@
   }
 
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-task-text-muted;
+    @apply mb-1.5 block text-[13px] font-semibold text-task-text-muted;
   }
 
   /* A form question: sentence case and body size, so long questions stay readable on a phone. */
@@ -279,29 +289,38 @@
     @apply min-h-11 w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-base text-task-text transition-[border-color,box-shadow] duration-150 placeholder:text-task-text-muted/80 hover:border-task-accent/45 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-task-accent focus-visible:ring-offset-task-bg md:text-sm;
   }
 
-  /* The MK Jewels gold: a soft metallic sweep built only from the theme's gold tokens. */
+  /* The MK Jewels gold: one flat, solid gold (premium design). */
   .bg-gold-sheen {
-    background-image: linear-gradient(135deg, rgb(var(--color-gold-secondary) / 0.35) 0%, rgb(var(--color-gold)) 38%, rgb(var(--color-gold)) 62%, rgb(var(--color-gold-secondary) / 0.45) 100%);
     background-color: rgb(var(--color-gold));
   }
 
-  /* The design system's card: the reference's softer radius, a hairline and a light lift. */
+  /* The card: white, no line, a soft lift. The dark theme keeps a hairline because a shadow does not show there. */
   .ds-card {
-    @apply rounded-[1.375rem] border border-task-border bg-task-bg shadow-card;
+    @apply rounded-[1.375rem] border border-transparent bg-task-bg shadow-card;
   }
 
   /* One page title style for every section (enterprise UI, 2026-12-08). */
   .page-title {
-    @apply break-words text-[1.5rem] font-semibold leading-tight tracking-tight text-task-text sm:text-[1.875rem];
+    @apply break-words text-[1.375rem] font-extrabold leading-[1.75rem] tracking-[-0.02em] text-task-text;
   }
 
-  /* The page's ambient light: two soft glows in the brand golds behind the floating
-     sidebar and cards (enterprise shell, 2026-12-08). Tokens only; no new colour. */
-  .app-backdrop {
-    background-image:
-      radial-gradient(56rem 36rem at 88% -12%, rgb(var(--color-gold) / 0.11), transparent 62%),
-      radial-gradient(44rem 30rem at -8% 108%, rgb(var(--color-gold-secondary) / 0.08), transparent 60%);
+  /* Classic draws a plain page (premium design); Focus paints its own light below. */
+  .app-backdrop { background-image: none; }
+
+  html[data-theme="dark"] .ds-card { @apply border-task-border; }
+
+  /* The dark card at the top of a section, lit from one corner: gold on Home, green on Calls. */
+  .hero-card, .hero-card-green {
+    background-color: rgb(var(--hero));
+    color: rgb(var(--hero-text));
   }
+  .hero-card { background-image: radial-gradient(120% 110% at 100% 0%, rgb(var(--hero-gold) / 0.42) 0%, rgb(var(--hero-gold) / 0.1) 38%, transparent 62%); }
+  /* A heading only read out takes no room in a stack. */
+  .page-title-hidden + * { margin-top: 0 !important; }
+  /* The client's own card: a soft rose glow behind their picture. */
+  .client-glow { background-image: radial-gradient(90% 60% at 50% 0%, rgb(var(--tint-rose) / 0.9) 0%, transparent 72%); }
+  .hero-card-green { background-image: radial-gradient(110% 110% at 0% 0%, rgb(var(--hero-green) / 0.34) 0%, transparent 58%); }
+  html[data-theme="dark"] .hero-card, html[data-theme="dark"] .hero-card-green { box-shadow: inset 0 0 0 1px rgb(var(--color-task-border)); }
 
   /* A hairline that fades in and out, used under headers and between hero and content. */
   .gold-rule {

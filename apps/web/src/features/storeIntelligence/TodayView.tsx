@@ -1,4 +1,5 @@
-import { ArrowRight, Lightbulb, Mic } from "lucide-react";
+import { PageTitle } from "@/components/shell/sectionChrome";
+import { ArrowRight, Lightbulb, Mic } from "@/components/icons";
 import { conversationFiltersToQuery, conversationStatus, formatDuration, formatRecordedTotal, istDateKey, istTime, type ConversationCard, type NextAction } from "@jewelos/core";
 import { fetchToday } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
@@ -62,7 +63,7 @@ export function TodayView({ navigate, canRecordUi }: { navigate: (path: string) 
   return <div className="space-y-5">
     <header>
       <p className="text-sm text-task-text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}</p>
-      <h1 className="page-title">Today</h1>
+      <PageTitle>Today</PageTitle>
     </header>
 
     {live ? <Panel className="border-danger/30">
@@ -123,7 +124,7 @@ function QueueTile({ label, count, href, navigate, attention = false }: { label:
     <span className="text-xs font-medium text-task-text-muted">{label}</span>
     <span className={cn("mt-1 block text-2xl font-semibold tabular-nums text-task-text", attention && count > 0 && "text-danger")}>{count}</span>
   </>;
-  const className = cn("block min-h-[4.75rem] rounded-xl border border-task-border bg-task-bg p-3 shadow-card", attention && count > 0 && "border-warning/50");
+  const className = cn("block min-h-[4.75rem] ds-card p-3 shadow-card", attention && count > 0 && "border-warning/50");
   if (!href || !navigate || !count) return <div className={className}>{body}</div>;
   return <a className={cn(className, "transition-colors hover:border-gold/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold")} href={href}
     onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; event.preventDefault(); navigate(href); }}>{body}<span className="sr-only">, open list</span></a>;

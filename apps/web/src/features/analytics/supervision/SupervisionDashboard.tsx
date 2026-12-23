@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { PhoneOff, RefreshCw } from "lucide-react";
+import { PhoneOff, RefreshCw } from "@/components/icons";
 import {
   performancePeriodRange,
   performanceToday,
@@ -102,7 +102,7 @@ export function SupervisionDashboard() {
           <Lifecycle data={data} onOpen={open} />
           {slots.data ? <FollowUpSlotsPanel report={slots.data} /> : null}
           {data.callEvidence === "unavailable" ? (
-            <div className="flex items-start gap-2 rounded-xl border border-task-border bg-task-bg p-3 text-xs text-task-text-muted">
+            <div className="flex items-start gap-2 ds-card p-3 text-xs text-task-text-muted">
               <PhoneOff className="mt-0.5 size-4 shrink-0" />
               <p><strong className="text-task-text">Called but stage not completed: Attempt Status Unknown.</strong> No call log is linked to FMS steps yet, so pending work cannot be split into "called, not completed" and "actual pending". All pending work is shown as pending.</p>
             </div>
@@ -221,7 +221,7 @@ function Table({ title, info, head, children, empty }: { title: string; info?: s
       {empty ? <EmptyMessage>No supervised work in this view.</EmptyMessage> : (
         <div className="overflow-x-auto rounded-xl border border-task-border" role="region" aria-label={title} tabIndex={0}>
           <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-task-accent-soft text-left text-xs font-bold"><tr>{head.map((h, i) => <th className={`px-2 py-2.5 ${i ? "text-right" : ""}`} key={h} scope="col">{h}</th>)}</tr></thead>
+            <thead className="bg-tint-gold text-left text-xs font-bold"><tr>{head.map((h, i) => <th className={`px-2 py-2.5 ${i ? "text-right" : ""}`} key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>{children}</tbody>
           </table>
         </div>

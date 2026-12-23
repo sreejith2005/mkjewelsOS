@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Undo2, Users } from "lucide-react";
+import { Undo2, Users } from "@/components/icons";
 import {
   CUSTOMER_EVIDENCE_MISSING, CUSTOMER_FAMILY_RELATION_LABELS, CUSTOMER_RELATIONSHIP_EDIT_LABELS, customerEvidenceText, customerFamilyIdNote, formatPhone,
   type CustomerFamilyLinks, type CustomerMergeCandidate, type CustomerRelationEvidence, type CustomerRelationships,

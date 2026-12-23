@@ -1,5 +1,7 @@
+import { useSectionTabs } from "@/components/shell/sectionChrome";
+import { allowedReportTabs, reportSectionTabs, type ReportSources } from "@/features/reports/reportTabs";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Columns3, Download, MessageSquareText, Play, Save, SlidersHorizontal, Star, TerminalSquare, Trash2, Wand2 } from "lucide-react";
+import { BookOpen, Columns3, Download, MessageSquareText, Play, Save, SlidersHorizontal, Star, TerminalSquare, Trash2, Wand2 } from "@/components/icons";
 import {
   applyQueryValueCodes, crmCustomerPath, customerCellText, describeQuerySpec, emptyQuerySpec, hasPermission, interpretQueryText, parseQuerySql,
   querySpecTableState, querySpecToSql, queryValueTerms, validateQuerySpec, QueryError, QUERY_MAX_LIMIT, QUERY_TEMPLATES,
@@ -32,8 +34,10 @@ type Ran = Readonly<{ spec: QuerySpec; page: number; result: ResultPage; ms: num
  * Query Studio (Reports > Query Studio, migration 0586). Three ways to write one typed query; the server runs
  * it through public.query_studio_run as the signed-in person, so CRM access, masking and limits still apply.
  */
-export function QueryStudioPage({ onNavigate }: Readonly<{ onNavigate: (path: string) => void }>) {
+export function QueryStudioPage({ onNavigate, sources }: Readonly<{ onNavigate: (path: string) => void; sources?: ReportSources }>) {
   const auth = useOptionalAuth();
+  const tabs = sources && auth?.profile ? allowedReportTabs(auth.profile.user_role, auth.access, sources) : [];
+  useSectionTabs(reportSectionTabs(tabs, "query_studio", true, (tab) => onNavigate(`/reports?tab=${tab}`), onNavigate));
   const canSave = Boolean(auth?.access && hasPermission(auth.access, "query_studio.save"));
   const canExport = Boolean(auth?.access && hasPermission(auth.access, "customers.export"));
   const [fields, setFields] = useState<CustomerTableField[] | null>(null);
@@ -156,11 +160,9 @@ export function QueryStudioPage({ onNavigate }: Readonly<{ onNavigate: (path: st
   if (fieldError) return <div className="p-4"><ErrorPanel message={fieldError} /></div>;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+    <div className="w-full">
       <PageHeader
         actions={<Button onClick={() => setDialog("fields")} variant="secondary"><BookOpen className="h-4 w-4" />Field guide</Button>}
-        eyebrow="Insights · Reports"
-        icon={TerminalSquare}
         title="Query Studio"
       />
       <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -176,7 +178,7 @@ export function QueryStudioPage({ onNavigate }: Readonly<{ onNavigate: (path: st
             <ul className="space-y-1.5">
               {QUERY_TEMPLATES.map((template) => (
                 <li key={template.id}>
-                  <button className="w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left transition-colors hover:border-gold/50" disabled={!fields} onClick={() => loadSql(template.sql, null)} type="button">
+                  <button className="w-full rounded-2xl bg-task-muted px-3.5 py-2.5 text-left hover:bg-tint-slate" disabled={!fields} onClick={() => loadSql(template.sql, null)} type="button">
                     <span className="block text-sm font-semibold text-task-text">{template.title}</span>
                     <span className="block text-xs text-task-text-muted">{template.description}</span>
                   </button>
@@ -225,10 +227,10 @@ export function QueryStudioPage({ onNavigate }: Readonly<{ onNavigate: (path: st
                 </form>
                 {!reading ? (
                   <div className="flex flex-wrap gap-1.5">
-                    {ASK_EXAMPLES.map((example) => <button className="min-h-8 rounded-full border border-task-border px-3 text-xs text-task-text-muted hover:border-gold/50 hover:text-task-text" key={example} onClick={() => { setPrompt(example); interpret(example); }} type="button">{example}</button>)}
+                    {ASK_EXAMPLES.map((example) => <button className="min-h-9 rounded-full bg-task-muted px-3.5 text-[13px] font-medium text-task-text hover:bg-tint-slate" key={example} onClick={() => { setPrompt(example); interpret(example); }} type="button">{example}</button>)}
                   </div>
                 ) : (
-                  <div className="space-y-2 rounded-xl border border-task-border bg-task-muted/40 p-3 text-sm">
+                  <div className="space-y-2 rounded-2xl bg-task-muted p-4 text-sm">
                     {reading.understood.length ? (
                       <div><p className="font-semibold text-task-text">I understood</p><ul className="mt-1 list-inside list-disc text-task-text-muted">{reading.understood.map((line) => <li key={line}>{line}</li>)}</ul></div>
                     ) : null}
@@ -342,7 +344,7 @@ function ResultsTable({ byKey, columns, rows, onOpen }: Readonly<{
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
       <table className="w-full min-w-[36rem] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-task-border text-left text-xs uppercase tracking-wide text-task-text-muted">
+          <tr className="border-b border-task-border text-left text-xs text-task-text-muted">
             {columns.map((key) => <th className="whitespace-nowrap px-4 py-2 font-semibold sm:px-5" key={key} scope="col">{byKey.get(key)?.label ?? key}</th>)}
           </tr>
         </thead>
@@ -370,7 +372,7 @@ function FieldGuide({ fields, onClose }: Readonly<{ fields: readonly CustomerTab
       <input aria-label="Find a field" className="field mb-3" onChange={(event) => setQuery(event.target.value)} placeholder="Find a field" value={query} />
       {cards.map((card) => (
         <section className="mb-3" key={card}>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{card}</h3>
+          <h3 className="mb-1 text-xs font-semibold text-task-text-muted">{card}</h3>
           <dl className="divide-y divide-task-border/60 rounded-xl border border-task-border">
             {shown.filter((field) => field.card === card).map((field) => (
               <div className="flex items-center gap-3 px-3 py-1.5 text-sm" key={field.key}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, RotateCcw, Search } from "lucide-react";
+import { Check, ChevronDown, RotateCcw, Search } from "@/components/icons";
 import {
   SECTION_PERMISSIONS, isFormerEmployee, sectionMatrixCell, sectionShortLabel, sectionToggleChoice,
   type PermissionEffect, type PermissionKey,
@@ -158,7 +158,7 @@ export function SectionAccessMatrix({ selfId, tenantId, branches, departments, o
           <thead className="text-task-text-muted"><tr>
             <th className="sticky left-0 top-0 z-30 border-b border-task-border bg-task-muted px-3 py-2 align-bottom font-semibold" scope="col">Employee <span className="font-normal tabular-nums">({rows.length})</span></th>
             {sections.map((item) => <th className="sticky top-0 z-20 border-b border-l border-task-border bg-task-muted px-1 py-2 text-center align-bottom font-semibold" key={item.key} scope="col">
-              <span className="mb-1 block break-words text-[11px] leading-tight text-task-text">{sectionShortLabel(item)}</span>
+              <span className="mb-1 block break-words text-xs leading-tight text-task-text">{sectionShortLabel(item)}</span>
               <ColumnMenu disabled={saving} label={sectionShortLabel(item)} onPick={(action) => applyColumn(item.key, action)} />
             </th>)}
           </tr></thead>
@@ -167,7 +167,7 @@ export function SectionAccessMatrix({ selfId, tenantId, branches, departments, o
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-task-text">{user.employeeName}</span>
-                  <span className="block truncate text-[11px] text-task-text-muted">{locked(user) ? <span className="text-gold-secondary">{lockNote(user)}</span> : placeOf(user)}</span>
+                  <span className="block truncate text-xs text-task-text-muted">{locked(user) ? <span className="text-gold-secondary">{lockNote(user)}</span> : placeOf(user)}</span>
                 </div>
                 {!locked(user) && hasPersonal(user) ? <button aria-label={`Reset ${user.employeeName} to default`} className="shrink-0 rounded-md p-1.5 text-task-text-muted hover:bg-gold/10 hover:text-gold-secondary disabled:opacity-50" disabled={saving} onClick={() => resetPerson(user)} title="Reset every section to the default" type="button"><RotateCcw className="size-3.5" /></button> : null}
               </div>
@@ -199,7 +199,7 @@ export function SectionAccessMatrix({ selfId, tenantId, branches, departments, o
 /** One section for one person: a checkbox-style switch with a dot for a personal setting. */
 function SectionSwitch({ cell, disabled, label, onToggle }: Readonly<{ cell: CellState; disabled: boolean; label: string; onToggle: () => void }>) {
   const state = `${cell.effective ? "On" : "Off"}${cell.locked ? "" : cell.personal ? " · personal setting" : " · default"}`;
-  return <button aria-checked={cell.effective} aria-label={label} className={`relative inline-flex size-8 items-center justify-center rounded-lg border transition ${cell.effective ? "border-success/40 bg-success/15 text-success" : "border-task-border bg-task-bg text-transparent hover:border-gold/60"} ${cell.pending ? "ring-2 ring-gold ring-offset-1 ring-offset-task-bg" : ""} disabled:cursor-not-allowed disabled:opacity-50`}
+  return <button aria-checked={cell.effective} aria-label={label} className={`relative inline-flex size-8 items-center justify-center rounded-lg border transition ${cell.effective ? "border-success/40 bg-tint-green text-tint-green-ink" : "border-task-border bg-task-bg text-transparent hover:border-gold/60"} ${cell.pending ? "ring-2 ring-gold ring-offset-1 ring-offset-task-bg" : ""} disabled:cursor-not-allowed disabled:opacity-50`}
     disabled={disabled || cell.locked} onClick={onToggle} role="switch" title={state} type="button">
     <Check aria-hidden className="size-4" strokeWidth={3} />
     {cell.personal && !cell.locked ? <span aria-hidden className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-task-bg bg-gold" /> : null}
@@ -209,7 +209,7 @@ function SectionSwitch({ cell, disabled, label, onToggle }: Readonly<{ cell: Cel
 /** Column action for every employee shown by the current filters. */
 function ColumnMenu({ disabled, label, onPick }: Readonly<{ disabled: boolean; label: string; onPick: (action: BulkAction) => void }>) {
   return <label className="relative mx-auto block w-full max-w-[5.5rem]">
-    <select aria-label={`Set ${label} for all shown employees`} className="w-full cursor-pointer appearance-none rounded-md border border-task-border bg-task-bg py-0.5 pl-1.5 pr-5 text-[11px] font-normal text-task-text-muted hover:border-gold/60 disabled:opacity-50" disabled={disabled}
+    <select aria-label={`Set ${label} for all shown employees`} className="w-full cursor-pointer appearance-none rounded-md border border-task-border bg-task-bg py-0.5 pl-1.5 pr-5 text-xs font-normal text-task-text-muted hover:border-gold/60 disabled:opacity-50" disabled={disabled}
       onChange={(event) => { const value = event.target.value; if (value === "on" || value === "off" || value === "reset") onPick(value); event.target.value = ""; }} value="">
       <option value="">All…</option>{BULK_ACTIONS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select>

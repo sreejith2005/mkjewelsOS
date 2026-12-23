@@ -1,18 +1,19 @@
-import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { CornerDownLeft, Search } from "lucide-react";
+import type { IconType } from "@/components/icons/createIcon";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { CornerDownLeft, Search } from "@/components/icons";
 import { groupNavigation, matchesNavigationQuery, type PageId } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 import { navItemSelected, type ShellNavItem } from "./ApplicationShell";
 
 export type SwitcherAction = Readonly<{
   id: string;
-  Icon: ComponentType<{ className?: string }>;
+  Icon: IconType;
   label: string;
   description: string;
   run: () => void;
 }>;
 
-type Entry = Readonly<{ key: string; group: string; label: string; description: string | undefined; Icon: ComponentType<{ className?: string }>; run: () => void; current: boolean }>;
+type Entry = Readonly<{ key: string; group: string; label: string; description: string | undefined; Icon: IconType; run: () => void; current: boolean }>;
 
 /**
  * Ctrl K / Cmd K: go to any section this person may open, or run a shell
@@ -87,7 +88,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
             role="combobox"
             value={query}
           />
-          <kbd className="rounded-md border border-task-border px-1.5 text-[10px] font-semibold text-task-text-muted">Esc</kbd>
+          <kbd className="rounded-md border border-task-border px-1.5 text-xs font-semibold text-task-text-muted">Esc</kbd>
         </div>
         <ul className="max-h-[min(60vh,28rem)] overflow-y-auto p-2" id={listId} role="listbox">
           {entries.map((entry, index) => {
@@ -95,7 +96,7 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
             const Icon = entry.Icon;
             return (
               <li key={entry.key} role="presentation">
-                {firstOfGroup ? <p aria-hidden className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-task-text-muted">{entry.group}</p> : null}
+                {firstOfGroup ? <p aria-hidden className="px-3 pb-1 pt-3 text-xs font-semibold text-task-text-muted">{entry.group}</p> : null}
                 <div
                   aria-selected={index === active}
                   className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2", index === active ? "bg-gold/10 text-task-text" : "text-task-text")}

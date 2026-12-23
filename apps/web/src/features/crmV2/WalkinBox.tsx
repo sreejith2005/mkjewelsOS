@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ClipboardList, Search, UserPlus, UserRound } from "lucide-react";
+import { ClipboardList, Search, UserPlus, UserRound } from "@/components/icons";
 import { crmCustomerPath, daysAgoLabel } from "@jewelos/core";
 import { lookupCrmV2Walkin, type CrmV2Lookup, type CrmV2LookupPerson } from "@jewelos/data/customers/crmV2";
 import { Button, Notice } from "@/components/ui";

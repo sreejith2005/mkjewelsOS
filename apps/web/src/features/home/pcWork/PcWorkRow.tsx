@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, CheckCircle2 } from "lucide-react";
+import { Bell, CalendarClock, CheckCircle2 } from "@/components/icons";
 import { useState } from "react";
 import {
   FOLLOW_UP_QUICK_NOTES,
@@ -19,13 +19,13 @@ import { dueLabel } from "../HomeWorkCards";
 
 const SLOT_STATE_LABEL: Readonly<Record<FollowUpSlotState, string>> = { done: "done", now: "due now", missed: "missed", later: "later today", none: "not needed" };
 const SLOT_CLASS: Readonly<Record<FollowUpSlotState, string>> = {
-  done: "border-success/40 bg-success/15 text-success",
-  now: "border-gold bg-gold/10 text-gold-secondary",
-  missed: "border-task-overdue/40 bg-task-overdue/10 text-task-overdue",
+  done: "border-success/40 bg-tint-green text-tint-green-ink",
+  now: "border-gold bg-tint-gold text-tint-gold-ink",
+  missed: "border-task-overdue/40 bg-tint-rose text-tint-rose-ink",
   later: "border-task-border text-task-text-muted",
   none: "border-dashed border-task-border text-task-text-muted/50",
 };
-const chip = "rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const chip = "rounded-full px-2 py-0.5 text-xs font-semibold";
 
 /** "2026-12-24T15:00" for a datetime-local input, in the company timezone. */
 function localInput(date: Date, timezone: string): string {
@@ -92,9 +92,9 @@ export function PcWorkRow({ onNavigate, onSaved, row, timezone, today }: Readonl
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {delay ? <span className={cn(chip, "bg-task-overdue/10 text-task-overdue")}>{delay}</span> : null}
-            {done ? <span className={cn(chip, row.result === "late" ? "bg-task-warning/10 text-task-warning" : "bg-success/10 text-success")}>{row.result === "late" ? "Delayed" : row.result === "on_time" ? "On time" : "Done"}</span> : null}
+            {done ? <span className={cn(chip, row.result === "late" ? "bg-tint-amber text-tint-amber-ink" : "bg-tint-green text-tint-green-ink")}>{row.result === "late" ? "Delayed" : row.result === "on_time" ? "On time" : "Done"}</span> : null}
             {row.priority === "high" && !done ? <span className={cn(chip, "bg-task-warning/10 text-task-warning")}>High priority</span> : null}
-            {row.revisions ? <span className={cn(chip, "bg-gold/10 text-gold-secondary")}>Revised {row.revisions}×</span> : null}
+            {row.revisions ? <span className={cn(chip, "bg-tint-gold text-tint-gold-ink")}>Revised {row.revisions}×</span> : null}
           </div>
           {states ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -102,7 +102,7 @@ export function PcWorkRow({ onNavigate, onSaved, row, timezone, today }: Readonl
                 {FOLLOW_UP_SLOTS.map((slot) => {
                   const entry = entries.find((e) => e.slot === slot);
                   const label = `${FOLLOW_UP_SLOT_LABELS[slot]}: ${SLOT_STATE_LABEL[states[slot]]}${entry ? ` at ${pcTime(entry.at, timezone)}` : ""}`;
-                  return <span aria-label={label} className={cn("inline-flex size-7 items-center justify-center rounded-full border text-[11px] font-bold", SLOT_CLASS[states[slot]])} key={slot} role="img" title={label}>{FOLLOW_UP_SLOT_NUMBER[slot]}</span>;
+                  return <span aria-label={label} className={cn("inline-flex size-7 items-center justify-center rounded-full border text-xs font-bold", SLOT_CLASS[states[slot]])} key={slot} role="img" title={label}>{FOLLOW_UP_SLOT_NUMBER[slot]}</span>;
                 })}
               </span>
               <button aria-expanded={open === "follow_up"} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-gold/40 px-3 text-xs font-semibold text-gold-secondary transition-colors hover:bg-gold/10 disabled:opacity-50" disabled={busy} onClick={() => { setOpen(open === "follow_up" ? null : "follow_up"); setError(null); }} type="button">

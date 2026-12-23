@@ -23,7 +23,7 @@ export function AuthLayout({ children, theme, onThemeChange }: { children: React
         </div>
         {children}
       </section>
-      <p className="relative mt-6 text-[11px] font-medium uppercase tracking-[0.24em] text-soft-grey">JewelOS · Retail operations</p>
+      <p className="relative mt-6 text-xs font-medium text-soft-grey">JewelOS · Retail operations</p>
     </main>
   );
 }

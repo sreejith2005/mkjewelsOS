@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, CalendarOff, ChevronDown, ClipboardList, ExternalLink, MessageCircle, Package, Phone, ShoppingBag, Store, type LucideIcon } from "lucide-react";
+import { ArrowUp, CalendarOff, ChevronDown, ClipboardList, ExternalLink, MessageCircle, Package, Phone, ShoppingBag, Store, type LucideIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -116,7 +116,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle, d
   return (
     <li className={cn("relative pl-8", tier === 3 ? "py-0.5" : "py-1")} id={`entry-${entry.interaction_code}`}>
       <span aria-hidden className={cn("absolute left-0 top-2.5 flex items-center justify-center rounded-full border",
-        tier === 1 ? "h-6 w-6 border-gold bg-gold/15 text-gold-secondary" : tier === 2 ? "left-0.5 h-5 w-5 border-task-border bg-task-bg text-task-text" : "left-1 h-4 w-4 border-task-border bg-task-muted text-task-text-muted")}>
+        tier === 1 ? "h-6 w-6 border-gold bg-tint-gold text-tint-gold-ink" : tier === 2 ? "left-0.5 h-5 w-5 border-task-border bg-task-bg text-task-text" : "left-1 h-4 w-4 border-task-border bg-task-muted text-task-text-muted")}>
         <Icon className={tier === 3 ? "h-2.5 w-2.5" : "h-3 w-3"} />
       </span>
       <div className={cn("min-w-0 rounded-lg", tier === 1 ? "border border-gold/40 bg-gold/5 px-3 py-2" : tier === 2 ? "border border-task-border bg-task-bg px-3 py-2" : "px-1 py-1")}>
@@ -345,7 +345,7 @@ export function CustomerTimeline({ state, onOpen }: { state: CustomerTimelineSta
         return (
           <section aria-label={group.title} className="mb-3" key={group.key}>
             <h3 className="mb-1">
-              <button aria-expanded={!isFolded} className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-task-text-muted hover:text-task-text" onClick={() => toggleMonth(group.key)} type="button">
+              <button aria-expanded={!isFolded} className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={() => toggleMonth(group.key)} type="button">
                 <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", isFolded && "-rotate-90")} />
                 {group.title}
                 <span className="font-normal normal-case tracking-normal">{group.undated && data ? data.undated : group.entries.length}</span>
@@ -417,7 +417,7 @@ export function JourneySummary({ journey }: { journey: CustomerJourney }) {
   ];
   return (
     <section aria-label="Journey" className="mb-3">
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">Journey</h3>
+      <h3 className="mb-1 text-xs font-semibold text-task-text-muted">Journey</h3>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {facts.map((fact) => (
           <div className="rounded-lg border border-task-border bg-task-bg px-3 py-2" key={fact.label}>

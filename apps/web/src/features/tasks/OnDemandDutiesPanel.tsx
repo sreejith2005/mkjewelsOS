@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, Hand, Play } from "lucide-react";
+import { ArrowRight, ChevronDown, Hand, Play } from "@/components/icons";
 import { toast } from "sonner";
 import { onDemandDutyProgress, type OnDemandDuty } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
@@ -71,7 +71,7 @@ export function OnDemandDutiesPanel({ reloadKey, onOpenTask, onLoaded }: Readonl
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-task-accent-soft text-task-accent"><Hand className="size-5" /></span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-tint-gold text-task-accent"><Hand className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-base font-semibold text-task-text">Anytime duties <span className="tabular-nums text-task-text-muted">({duties.length})</span></span>
@@ -98,7 +98,7 @@ export function OnDemandDutiesPanel({ reloadKey, onOpenTask, onLoaded }: Readonl
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-semibold text-task-text">{duty.title}</p>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-task-text-muted">
-                <span className="rounded-full bg-task-accent-soft px-2 py-0.5 font-medium text-task-text">{duty.triggerLabel}</span>
+                <span className="rounded-full bg-tint-gold px-2 py-0.5 font-medium text-task-text">{duty.triggerLabel}</span>
                 <span>{onDemandDutyProgress(duty)}</span>
                 {duty.requiresUpload || duty.taskType === "delegation" ? <span>Upload needed</span> : null}
               </div>

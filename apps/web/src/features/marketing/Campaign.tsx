@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, FileSpreadsheet, Pencil, Plus, Printer } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FileSpreadsheet, Pencil, Plus, Printer } from "@/components/icons";
 import { CAMPAIGN_STATE, activityState, itemState, totalOutputs, type Activity, type Campaign, type Item, type Side, type Step } from "@jewelos/core/marketing";
 import { readCampaign, removeMarketing, saveMarketing, tickStep } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";
@@ -56,7 +56,7 @@ function Plan({ campaign }: { campaign: Campaign }) {
     <div className="space-y-7">
       {SIDES.map(([side, title]) => { const list = campaign.activities.filter((activity) => activity.side === side); const items = list.flatMap((activity) => activity.items); return (
         <section aria-label={title} key={side}>
-          <header className="mb-2.5 flex min-h-11 flex-wrap items-center gap-x-3 border-b-2 border-task-border"><h2 className="text-lg font-semibold">{title}</h2>{items.length ? <span className="text-[13px] text-task-text-muted">{items.filter((item) => item.is_done).length} of {items.length} done</span> : null}{campaign.can_plan ? <span className="ml-auto"><Mini label={`Add activity to ${title}`} onClick={() => setAdding(side)}><Plus className="size-4" />Add activity</Mini></span> : null}</header>
+          <header className="mb-2.5 flex min-h-11 flex-wrap items-center gap-x-3"><h2 className="text-lg font-extrabold tracking-[-0.02em]">{title}</h2>{items.length ? <span className="text-[13px] text-task-text-muted">{items.filter((item) => item.is_done).length} of {items.length} done</span> : null}{campaign.can_plan ? <span className="ml-auto"><Mini label={`Add activity to ${title}`} onClick={() => setAdding(side)}><Plus className="size-4" />Add activity</Mini></span> : null}</header>
           {list.length ? <div className="space-y-2.5">{list.map((activity) => <ActivityCard activity={activity} campaign={campaign} defaultOpen={activity.id === campaign.found || activity.items.some((item) => item.id === campaign.found)} key={activity.id} onOpen={(item) => setOpenItem(item.id)} />)}</div> : <p className="py-2 text-sm text-task-text-muted">Nothing here yet.</p>}
         </section>); })}
       {spot ? <ItemDrawer activity={spot.activity} campaign={campaign} item={spot.item} key={spot.item.id} onClose={() => setOpenItem(null)} /> : null}
@@ -75,7 +75,7 @@ function ActivityCard({ activity, campaign, defaultOpen, onOpen }: { activity: A
   const totals = totalOutputs(activity.items);
   const own = activity.items.length === 1 && activity.items[0]!.id === activity.id;
   return (
-    <article className="rounded-xl border border-task-border bg-task-bg">
+    <article className="ds-card">
       <button aria-expanded={open} className="flex w-full items-center gap-3 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => setOpen(!open)} type="button">
         <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
         <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{activity.name}</span><span className="block text-[13px] text-task-text-muted">{activity.agency_id ? agency(activity.agency_id) : "No agency"} · {person(activity.owner_id)}</span>{totals.length ? <span className="block text-[13px]">{promised(totals)}</span> : null}</span>
@@ -157,7 +157,7 @@ function Tasks({ campaign }: { campaign: Campaign }) {
       {done ? <Mini onClick={() => setShowDone(!showDone)}>{showDone ? "Hide finished tasks" : `Show ${done} finished`}</Mini> : null}
       {campaign.activities.map((activity) => { const steps = activity.steps.filter((step) => showDone || !step.done); return (
         <section key={activity.id}>
-          <header className="flex min-h-11 items-center gap-2 border-b-2 border-task-border"><h2 className="min-w-0 flex-1 truncate font-semibold">{activity.name}</h2>{activity.can_edit ? <Mini label={`Add task to ${activity.name}`} onClick={() => setForm({ activity, step: null })}><Plus className="size-4" />Add task</Mini> : null}</header>
+          <header className="flex min-h-11 items-center gap-2"><h2 className="min-w-0 flex-1 truncate font-extrabold tracking-[-0.02em]">{activity.name}</h2>{activity.can_edit ? <Mini label={`Add task to ${activity.name}`} onClick={() => setForm({ activity, step: null })}><Plus className="size-4" />Add task</Mini> : null}</header>
           {steps.length ? <ul>{steps.map((step) => <li className="border-b border-task-border" key={step.id}><StepRow onOpen={activity.can_edit ? () => setForm({ activity, step }) : undefined} step={step} /></li>)}</ul> : <p className="py-2 text-sm text-task-text-muted">{activity.steps.length ? "All done." : "No tasks."}</p>}
         </section>); })}
       {campaign.activities.length ? null : <EmptyState title="Add an activity first" />}

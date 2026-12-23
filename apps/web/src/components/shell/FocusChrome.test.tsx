@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Home } from "lucide-react";
+import { Home } from "@/components/icons";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ShellNavItem } from "./ApplicationShell";
 import { FocusBottomNav, focusBottomDestinations } from "./FocusChrome";

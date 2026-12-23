@@ -7,7 +7,7 @@ import { TaskAdminEditFields } from "./TaskAdminEditFields";
 type ManagedTask = Parameters<typeof taskAdminInitialEdit>[0] & Readonly<{ id: string | null; task_template_id: string | null }>;
 
 function InlineDialog({ title, children }: Readonly<{ title: string; children: ReactNode; onClose: () => void }>) {
-  return <section className="mt-4"><h2 className="mb-3 font-semibold">{title}</h2>{children}</section>;
+  return <section className="mt-4"><h2 className="mb-3 font-extrabold tracking-[-0.02em]">{title}</h2>{children}</section>;
 }
 
 /** canDelete: the viewer holds tasks.delete (Super Admin by default, migration 0397). The server re-checks. */

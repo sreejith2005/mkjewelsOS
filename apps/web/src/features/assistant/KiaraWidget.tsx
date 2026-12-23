@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Sparkles, X } from "@/components/icons";
 import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
 import { FLOATING_BUTTON_CLASSES, FLOATING_HIDDEN_CLASSES, FLOATING_LEVEL_CLASSES, useFloatingAutoHide } from "@/features/tasks/GlobalVoiceTaskButton";
@@ -14,13 +14,20 @@ const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").
  * above the button. `badge` counts questions waiting for this person's answer
  * (the full Kiara page lists them).
  */
-export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<{ badge?: number; onNavigate: (path: string) => void; /** Above a page's own bottom-right button (Tasks' Create Task). */ raised?: boolean }>) {
+export function KiaraWidget({ badge = 0, inBar = false, onNavigate, openSignal = 0, raised = false }: Readonly<{ badge?: number; /** The top bar holds the button (Classic); the chat still opens in the corner. */ inBar?: boolean; /** Changes each time the top bar's button is pressed. */ openSignal?: number; onNavigate: (path: string) => void; /** Above a page's own bottom-right button (Tasks' Create Task). */ raised?: boolean }>) {
   const [open, setOpen] = useState(false);
   const scrolledAway = useFloatingAutoHide();
   const [loaded, setLoaded] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const close = () => { setOpen(false); window.requestAnimationFrame(() => button.current?.focus()); };
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!openSignal) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setLoaded(true);
+    setOpen((value) => !value);
+  }, [openSignal]);
+  const close = () => { setOpen(false); window.requestAnimationFrame(() => (button.current ?? opener.current)?.focus()); };
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +52,7 @@ export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<
             // tailwind-merge drops an earlier md:bottom-* when it follows (the 2026-12-09 "nothing opens" bug).
             "max-md:inset-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]",
             "md:right-8 md:w-[25rem] md:rounded-3xl md:border lg:w-[27rem]",
-            raised ? "md:bottom-48 md:h-[min(40rem,calc(100dvh-14rem))]" : "md:bottom-28 md:h-[min(42rem,calc(100dvh-9rem))]",
+            inBar ? "md:bottom-4 md:h-[min(44rem,calc(100dvh-6rem))]" : raised ? "md:bottom-48 md:h-[min(40rem,calc(100dvh-14rem))]" : "md:bottom-28 md:h-[min(42rem,calc(100dvh-9rem))]",
             open ? "duration-200 animate-in fade-in slide-in-from-bottom-2" : "hidden",
           )}
           hidden={!open}
@@ -57,7 +64,7 @@ export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<
           </Suspense>
         </div>
       ) : null}
-      <button
+      {inBar ? null : <button
         aria-expanded={open}
         aria-label={open ? "Close Kiara" : badge ? `Ask Kiara, ${badge} questions waiting for you` : "Ask Kiara"}
         className={cn(
@@ -76,7 +83,7 @@ export function KiaraWidget({ badge = 0, onNavigate, raised = false }: Readonly<
       >
         {open ? <X aria-hidden className="size-6" /> : <Sparkles aria-hidden className="size-6" />}
         {badge && !open ? <span aria-hidden className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-task-overdue px-1 text-xs font-bold text-white">{badge > 99 ? "99+" : badge}</span> : null}
-      </button>
+      </button>}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Database, ExternalLink, Plus } from "lucide-react";
+import { Database, ExternalLink, Plus } from "@/components/icons";
 import type { FormFieldDefinition, FormOption } from "@jewelos/core";
 import { dropdownMasterKey } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";

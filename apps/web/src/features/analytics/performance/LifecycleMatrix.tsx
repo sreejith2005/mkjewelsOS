@@ -34,7 +34,7 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
   const s = data.summary;
   const d = performanceScores(s);
   const open = (key: PerformanceRecordSelector, title = PERFORMANCE_SELECTOR_LABELS[key]) => onOpen(key, title, selectorCount(s, key));
-  const rowHeader = "sticky left-0 z-10 bg-task-accent-soft px-3 py-4 text-center text-xs font-bold tracking-wide";
+  const rowHeader = "sticky left-0 z-10 bg-tint-gold px-3 py-4 text-center text-xs font-bold tracking-wide";
   // One lifecycle panel: the two donuts that repeated its counts were removed (owner, 2026-12-09: no duplicate reports).
   return <div className="min-w-0">
     <Panel className="min-w-0" info="Task and FMS assignments due in this period. Click a value for its records." title="Task work lifecycle">
@@ -42,7 +42,7 @@ export function LifecycleMatrix({ data, onOpen }: { data: PerformancePayload; on
       <div aria-label="Scroll task work lifecycle" className="overflow-x-auto rounded-xl border border-task-border" role="region" tabIndex={0}>
         <table aria-label="Task work lifecycle" className="w-full min-w-[32rem] table-fixed text-sm">
           <Columns />
-          <thead className="bg-task-accent-soft text-xs font-bold tracking-wide text-task-text"><tr><th aria-label="Work measure" className="sticky left-0 z-10 bg-task-accent-soft" scope="col" />{["TOTAL", "COMPLETED", "PENDING %"].map(label => <th className="px-2 py-4 text-center" key={label} scope="col">{label}</th>)}</tr></thead>
+          <thead className="bg-tint-gold text-xs font-bold tracking-wide text-task-text"><tr><th aria-label="Work measure" className="sticky left-0 z-10 bg-tint-gold" scope="col" />{["TOTAL", "COMPLETED", "PENDING %"].map(label => <th className="px-2 py-4 text-center" key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>
             <tr className="border-t border-task-border">
               <th className={rowHeader} scope="row">TASK COUNT</th>

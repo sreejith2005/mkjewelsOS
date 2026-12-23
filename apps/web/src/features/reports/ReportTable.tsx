@@ -2,7 +2,7 @@ import {useState} from "react";
 import {humanizeReportValue,type ReportColumn} from "@jewelos/core";
 import {Modal} from "@/components/ui";
 import {StatusDot} from "@/features/analytics/components";
-import {ChevronRight} from "lucide-react";
+import {ChevronRight} from "@/components/icons";
 import type {ReportAnswer,ReportCell,ReportRow,ReportServerColumn} from "./api";
 
 const IST_DATE_TIME=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
@@ -61,7 +61,7 @@ export function ReportTable({columns,rows}:{columns:readonly ReportColumn[];rows
   const viewAnswers=(row:ReportRow)=>{const list=answers(row);if(list)setOpen({title:String(row.form_name??"Form answers"),answers:list});};
   return <>
     <div className="hidden overflow-x-auto rounded-[1.375rem] border border-task-border bg-task-bg/90 shadow-card sm:block"><table className="w-full min-w-[48rem] border-separate border-spacing-0 text-left text-sm">
-      <thead className="text-xs uppercase tracking-wide text-task-text-muted"><tr>{columns.map((column)=><th className="whitespace-nowrap border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold first:pl-4 sm:first:pl-6" key={column.key} scope="col">{column.label}</th>)}</tr></thead>
+      <thead className="text-xs text-task-text-muted"><tr>{columns.map((column)=><th className="whitespace-nowrap border-b border-task-border bg-task-muted px-3 py-2.5 font-semibold first:pl-4 sm:first:pl-6" key={column.key} scope="col">{column.label}</th>)}</tr></thead>
       <tbody>{rows.map((row,index)=><tr className="hover:bg-gold/5 even:bg-task-muted/30" key={rowKey(row,index)}>{columns.map((column)=><td className="max-w-80 truncate border-b border-task-border px-3 py-2 first:pl-4 sm:first:pl-6" key={column.key}>
         {column.key==="answers"&&answers(row)?.length?<button className="max-w-72 truncate text-left underline-offset-2 hover:underline" onClick={()=>viewAnswers(row)} type="button"><Cell column={column} value={row[column.key]}/></button>:<Cell column={column} value={row[column.key]}/>}
       </td>)}</tr>)}</tbody>

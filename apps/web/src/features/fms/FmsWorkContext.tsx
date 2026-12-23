@@ -1,6 +1,6 @@
 import { ImportedFields } from "./FmsImportedFields";
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, ChevronDown, ClipboardList, FileText, History, Paperclip } from "lucide-react";
+import { CalendarClock, ChevronDown, ClipboardList, FileText, History, Paperclip } from "@/components/icons";
 import { describeDue, fmsEmployeeStatusLabel, formatKolkataDateTime, presentFmsWorkContext, type FmsWorkContext as WorkContext, type FmsPreviousForm, type FmsPreviousFormsPage } from "@jewelos/core";
 import { loadFmsWorkContext, loadFmsPreviousForms, signedFmsContextFileUrl } from "@jewelos/data/fms/work";
 import { Button, Notice } from "@/components/ui";
@@ -60,10 +60,10 @@ export function FmsWorkContext({ instanceId, instanceStageId, onReady, onRecordN
       {showExpected ? <p className="text-sm text-task-text-muted">Expected result: {work.expectedResult}</p> : null}
     </div> : null}
 
-    {context.importedFields?.length ? <section className="space-y-3 rounded-2xl border border-task-border p-4"><h2 className="text-lg font-semibold text-task-text">Imported Data</h2><ImportedFields fields={context.importedFields} /></section> : null}
+    {context.importedFields?.length ? <section className="space-y-3 rounded-2xl border border-task-border p-4"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">Imported Data</h2><ImportedFields fields={context.importedFields} /></section> : null}
     {previous.forms.length ? <details className="group" open={expandAll || !collapsed}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-1 group-[:not([open])]:border group-[:not([open])]:border-task-border group-[:not([open])]:bg-task-bg group-[:not([open])]:px-4">
-        <span className="min-w-0"><h2 className="text-lg font-semibold text-task-text">Previous form answers</h2><span className="block text-xs text-task-text-muted group-open:hidden">{previous.forms.length === 1 ? "1 earlier form" : `${previous.forms.length} earlier forms`} · tap to read</span></span>
+        <span className="min-w-0"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">Previous form answers</h2><span className="block text-xs text-task-text-muted group-open:hidden">{previous.forms.length === 1 ? "1 earlier form" : `${previous.forms.length} earlier forms`} · tap to read</span></span>
         <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-task-text-muted transition-transform group-open:rotate-180" />
       </summary>
       {previous.forms.length ? <ol className="mt-2 space-y-3">{previous.forms.map((form, formIndex) => <li key={form.id}><PreviousFormCard context={context} form={form} open={expandAll || formIndex < 2} openingFile={openingFile} onOpenFile={openFile} /></li>)}</ol> : null}
@@ -99,7 +99,7 @@ function PreviousFormCard({ context, form, open, openingFile, onOpenFile }: { co
   };
   return <details className="group/form overflow-hidden ds-card" open={open}>
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 bg-task-muted/60 px-4 py-3">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-gold/10 text-gold-secondary"><FileText className="size-4" /></span>
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-tint-gold text-tint-gold-ink"><FileText className="size-4" /></span>
       <span className="min-w-0 flex-1">
         <span className="block break-words font-semibold text-task-text">{form.isInitial ? formName || "Starting form" : form.stageName}</span>
         <span className="block text-xs text-task-text-muted">{[form.submittedBy ? `Filled by ${form.submittedBy}` : null, submitted || null].filter(Boolean).join(" · ")}</span>

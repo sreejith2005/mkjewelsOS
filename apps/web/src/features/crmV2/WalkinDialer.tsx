@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Delete, LoaderCircle, UserPlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Delete, LoaderCircle, UserPlus } from "@/components/icons";
 import { daysAgoLabel, isMaskedPhone } from "@jewelos/core";
 import { DIAL_LENGTH, DIAL_SURE_DIGITS, dialComplete, dialDigits, dialPhoneParts, dialSpaced, dialValidMobile, type DialResult } from "@jewelos/core/walkinDial";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -186,7 +186,7 @@ function ChosenClient({ person, onBack, focusRef }: { person: DialResult; onBack
           <Pill icon={<CheckCircle2 />} tone="success">Existing client</Pill>
           <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill>
         </p>
-        <h3 className="mt-2 break-words text-lg font-semibold text-task-text">{person.name ?? "No name"}</h3>
+        <h3 className="mt-2 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{person.name ?? "No name"}</h3>
         <p className="text-sm tabular-nums text-task-text">{person.phone ? formatPhone(person.phone) : "No mobile number"}{isMaskedPhone(person.phone) ? <span className="text-task-text-muted"> (hidden number)</span> : null}</p>
         <p className="text-sm text-task-text-muted">{facts([person.client_code, person.place, person.franchise, last ? `Last contact ${last.toLowerCase()}` : null])}</p>
       </section>

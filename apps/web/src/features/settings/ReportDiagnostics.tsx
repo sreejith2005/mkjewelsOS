@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {jewelosReportFilters,reportFor} from "@jewelos/core";
-import {RefreshCw} from "lucide-react";
+import {RefreshCw} from "@/components/icons";
 import {Button,Notice} from "@/components/ui";
 import {Panel} from "@/features/analytics/components";
 import {fetchReport,type ReportPayload} from "@/features/reports/api";

@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, ClipboardList, ListChecks, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, ListChecks, Workflow, type LucideIcon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
   PC_HOME_CATEGORIES,
@@ -62,11 +62,11 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
 
   return (
     <div className="space-y-3">
-      <div aria-label="Show work" className="grid grid-cols-4 border-b border-task-border sm:flex sm:gap-1" role="tablist">
+      <div aria-label="Show work" className="grid grid-cols-4 rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border sm:inline-flex sm:gap-1" role="tablist">
         {PC_HOME_TABS.map((id) => (
-          <button aria-selected={tab === id} className={cn("-mb-px inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 text-sm transition-colors sm:shrink-0 sm:px-3", tab === id ? "border-gold font-semibold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => setTab(id)} role="tab" type="button">
+          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-sm transition-colors sm:shrink-0 sm:px-3", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => setTab(id)} role="tab" type="button">
             {PC_HOME_TAB_LABELS[id]}
-            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", id === "overdue" && data.tabs.overdue ? "bg-task-overdue/10 text-task-overdue" : "bg-task-muted")}>{data.tabs[id]}</span>
+            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", id === "overdue" && data.tabs.overdue ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{data.tabs[id]}</span>
           </button>
         ))}
       </div>
@@ -80,13 +80,13 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
         ))}
       </dl>
 
-      {notice ? <p className={cn("rounded-xl px-3 py-2 text-sm", notice.tone === "ok" ? "bg-success/10 text-success" : "bg-task-overdue/10 text-task-overdue")} role="status">{notice.text}</p> : null}
+      {notice ? <p className={cn("rounded-xl px-3 py-2 text-sm", notice.tone === "ok" ? "bg-tint-green text-tint-green-ink" : "bg-tint-rose text-tint-rose-ink")} role="status">{notice.text}</p> : null}
 
       <nav aria-label="Work type" className={cn("grid grid-cols-3 gap-1 p-1 lg:hidden", card)}>
         {PC_HOME_CATEGORIES.map((id) => (
           <button aria-current={category === id ? "true" : undefined} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors", category === id ? "bg-gold/15 text-task-text ring-1 ring-gold/40" : "text-task-text-muted")} key={id} onClick={() => setCategory(id)} type="button">
             <span className="truncate">{PC_CARDS[id].short}</span>
-            <span className="shrink-0 rounded-full bg-task-muted px-1.5 text-[11px] leading-5 tabular-nums">{data.categories[id].total}</span>
+            <span className="shrink-0 rounded-full bg-task-muted px-1.5 text-xs leading-5 tabular-nums">{data.categories[id].total}</span>
           </button>
         ))}
       </nav>
@@ -110,9 +110,9 @@ function WorkCard({ cardClass, category, data, hidden, onNavigate, onSaved, tab 
   return (
     <article aria-labelledby={headingId} className={cn("flex h-[30rem] min-w-0 flex-col overflow-hidden", cardClass, hidden && "hidden lg:flex")}>
       <header className="flex shrink-0 items-center gap-3 border-b border-task-border px-4 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold-secondary ring-1 ring-gold/20"><Icon aria-hidden className="size-5" /></span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-tint-gold text-tint-gold-ink ring-1 ring-gold/20"><Icon aria-hidden className="size-5" /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold" id={headingId}>{meta.title}</h3>
+          <h3 className="truncate text-base font-extrabold tracking-[-0.02em]" id={headingId}>{meta.title}</h3>
           {count.overdue ? <p className="text-xs font-semibold text-task-overdue">{count.overdue} overdue</p> : null}
         </div>
         <span className="shrink-0 rounded-full bg-task-muted px-2.5 py-1 text-sm font-semibold tabular-nums">{count.total}</span>
@@ -123,7 +123,7 @@ function WorkCard({ cardClass, category, data, hidden, onNavigate, onSaved, tab 
         </ul>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-9 text-center">
-          <span className="flex size-11 items-center justify-center rounded-full bg-success/10 text-success"><CheckCircle2 aria-hidden className="size-6" /></span>
+          <span className="flex size-11 items-center justify-center rounded-full bg-tint-green text-tint-green-ink"><CheckCircle2 aria-hidden className="size-6" /></span>
           <p className="mt-3 text-sm font-semibold">Nothing here</p>
         </div>
       )}

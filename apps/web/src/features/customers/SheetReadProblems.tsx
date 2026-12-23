@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "@/components/icons";
 import { describeSheetSyncError, SHEET_STALE_AFTER_MS, type CustomerListFilterOptions } from "@jewelos/core";
 import { formatDateTime } from "@/features/customers/format";
 import { Disclosure, Drawer } from "./crmUi";

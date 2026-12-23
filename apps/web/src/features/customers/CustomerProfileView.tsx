@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, GitMerge, MessageCircle, Orbit, Pencil, Phone, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, GitMerge, MessageCircle, Orbit, Pencil, Phone, SlidersHorizontal } from "@/components/icons";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
@@ -146,7 +147,7 @@ function FollowUpsPanel({ items, today, onOpenInteraction }: { items: readonly C
             const body = <ul>{list.map((item) => <FollowUpRow group={group} item={item} key={item.code} onOpenInteraction={onOpenInteraction} />)}</ul>;
             return active ? (
               <section aria-label={CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} className="border-t border-task-border pt-1" key={group}>
-                <h3 className={cn("pt-1 text-xs font-semibold uppercase tracking-wide", group === "overdue" ? "text-danger" : "text-task-text-muted")}>{CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} ({list.length})</h3>
+                <h3 className={cn("pt-1 text-xs font-semibold", group === "overdue" ? "text-danger" : "text-task-text-muted")}>{CUSTOMER_FOLLOW_UP_GROUP_LABELS[group]} ({list.length})</h3>
                 {body}
               </section>
             ) : (
@@ -289,7 +290,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   const detailsPanel = (
     <section aria-label="Customer details" className="min-w-0">
       <header className="flex min-h-11 items-center justify-between gap-2 border-b-2 border-task-border">
-        <h2 className="text-base font-semibold text-task-text">Details</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Details</h2>
         <button aria-pressed={showEmptyFields} className="min-h-9 rounded-md px-2 text-xs font-semibold text-task-text-muted hover:text-task-text" onClick={() => setShowEmptyFields((value) => !value)} type="button">
           {showEmptyFields ? "Hide empty fields" : "Show empty fields"}
         </button>
@@ -385,7 +386,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       <header className="mb-2">
         <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="page-title">{name}</h1>
+            <PageTitle>{name}</PageTitle>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <VerificationBadge status={data.verification?.status} />
               <Tags keys={(data.tags ?? []).filter((key) => !key.startsWith("store:"))} segment={clientText(data, "segment")} />
@@ -400,30 +401,30 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
             </p>
           </div>
           {primaryPhone || canEdit || canMerge || onOpen360 ? (
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end">
+            <div className="grid grid-cols-6 gap-2 max-sm:w-full sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end">
+              {canContact ? <>
+              <a className="col-span-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gold px-4 text-sm font-semibold text-on-gold sm:min-h-10" href={`tel:+${digits}`}>
+                <Phone aria-hidden className="h-4 w-4" />Call
+              </a>
+              <a className="col-span-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-task-border bg-task-bg px-4 text-sm font-semibold text-task-text hover:border-gold/60 sm:min-h-10" href={`https://wa.me/${digits}`} rel="noreferrer" target="_blank">
+                <MessageCircle aria-hidden className="h-4 w-4" />WhatsApp
+              </a>
+              </> : null}
               {onOpen360 ? (
-                <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={onOpen360} variant="secondary">
+                <Button className="col-span-2 min-h-11 whitespace-nowrap max-sm:px-2 max-sm:text-[13px] sm:min-h-10" onClick={onOpen360} variant="secondary">
                   <Orbit aria-hidden className="h-4 w-4" />Client 360
                 </Button>
               ) : null}
               {canEdit ? (
-                <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={() => setEditing(true)} variant="secondary">
+                <Button className="col-span-2 min-h-11 whitespace-nowrap max-sm:px-2 max-sm:text-[13px] sm:min-h-10" onClick={() => setEditing(true)} variant="secondary">
                   <Pencil aria-hidden className="h-4 w-4" />Edit profile
                 </Button>
               ) : null}
               {canMerge && !data.archived ? (
-                <Button className="col-span-2 min-h-11 sm:col-span-1 sm:min-h-10" onClick={() => setMerging(true)} variant="secondary">
+                <Button className="col-span-2 min-h-11 whitespace-nowrap max-sm:px-2 max-sm:text-[13px] sm:min-h-10" onClick={() => setMerging(true)} variant="secondary">
                   <GitMerge aria-hidden className="h-4 w-4" />Merge
                 </Button>
               ) : null}
-{canContact ? <>
-              <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold sm:min-h-10" href={`tel:+${digits}`}>
-                <Phone aria-hidden className="h-4 w-4" />Call
-              </a>
-              <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-task-border bg-task-bg px-4 text-sm font-semibold text-task-text hover:border-gold/60 sm:min-h-10" href={`https://wa.me/${digits}`} rel="noreferrer" target="_blank">
-                <MessageCircle aria-hidden className="h-4 w-4" />WhatsApp
-              </a>
-              </> : null}
             </div>
           ) : null}
         </div>
@@ -448,9 +449,9 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
       </header>
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
 
-      <div aria-label="Customer sections" className="mb-4 grid auto-cols-fr grid-flow-col border-b border-task-border" role="tablist">
+      <div aria-label="Customer sections" className="mb-4 grid auto-cols-fr grid-flow-col rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border" role="tablist">
         {tabs.map((item) => (
-          <button aria-controls={`customer-${item.key}`} aria-selected={shownTab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center -mb-px border-b-2 px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", shownTab === item.key ? "border-gold text-task-text" : "border-transparent text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
+          <button aria-controls={`customer-${item.key}`} aria-selected={shownTab === item.key} className={cn("flex min-h-11 min-w-0 items-center justify-center rounded-full px-2 text-center text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold", shownTab === item.key ? "bg-task-bg text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} id={`customer-tab-${item.key}`} key={item.key} onClick={() => setTab(item.key)} role="tab" type="button">
             {item.label}
           </button>
         ))}

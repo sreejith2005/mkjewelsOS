@@ -87,7 +87,7 @@ function GiftForm({ info, navigate, onSaved }: { info: CrmWorkspaceInfo; navigat
   };
 
   return (
-    <form className="space-y-3" noValidate onSubmit={(event) => void submit(event)}>
+    <form className="ds-card p-4 sm:p-5 space-y-3" noValidate onSubmit={(event) => void submit(event)}>
       <label className="block"><span className="label">Client mobile</span>
         <input autoComplete="off" className="field" inputMode="tel" maxLength={20} onChange={(event) => setPhone(event.target.value)} type="tel" value={phone} />
       </label>

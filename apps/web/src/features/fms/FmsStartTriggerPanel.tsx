@@ -1,6 +1,6 @@
 import { FmsUploadSchemaEditor } from "./FmsUploadSchemaEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, FlaskConical, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FlaskConical, Plus, Trash2 } from "@/components/icons";
 import {
   validateFmsUploadSchema, type FmsUploadSchema,
   FMS_TRIGGER_OPERATOR_LABELS, fmsTriggerFieldTypeForQuestion, fmsTriggerOperatorsFor, fmsTriggerSource,

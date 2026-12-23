@@ -1,6 +1,6 @@
 import { InfoNote } from "@/components/InfoNote";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, Lightbulb } from "lucide-react";
+import { ArrowDown, Lightbulb } from "@/components/icons";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { CRM_PERFORMANCE_FIGURES, crmFindings, crmLowConversionCategories, crmRate, crmRateText, type CrmFilterList, type CrmServerFilters } from "@jewelos/core/crmAnalytics";
 import { crmCustomerPath } from "@jewelos/core";
@@ -58,7 +58,7 @@ function Tiles({ label, items }: { label: string; items: readonly Tile[] }) {
           <>
             <span className="block text-xs font-medium text-task-text-muted">{item.label}</span>
             <span className="mt-0.5 block text-2xl font-semibold tabular-nums leading-tight text-task-text">{typeof item.value === "number" ? nf(item.value) : item.value}</span>
-            {item.hint ? <span className="mt-0.5 block text-[11px] leading-snug text-task-text-muted">{item.hint}</span> : null}
+            {item.hint ? <span className="mt-0.5 block text-xs leading-snug text-task-text-muted">{item.hint}</span> : null}
           </>
         );
         return (
@@ -201,7 +201,7 @@ function Performance({ data, open, pick }: TabProps) {
               <button className="flex min-h-11 w-full items-center justify-between gap-3 text-left" onClick={() => choose(row)} type="button"><span className="min-w-0 break-words font-semibold text-task-text">{row.label}</span><span className="shrink-0 text-sm tabular-nums text-task-text-muted"><span className="font-semibold text-task-text">{crmRateText(row.buyers, row.clients)}</span> bought</span></button>
               <ul className="mt-1 grid grid-cols-3 gap-1">
                 {columns.filter((column) => column.key !== "rate").map((column) => {
-                  const body = <><span className="block text-lg font-semibold tabular-nums leading-tight text-task-text">{nf(column.value(row) ?? 0)}</span><span className="block text-[11px] leading-tight text-task-text-muted">{column.label}</span></>;
+                  const body = <><span className="block text-lg font-semibold tabular-nums leading-tight text-task-text">{nf(column.value(row) ?? 0)}</span><span className="block text-xs leading-tight text-task-text-muted">{column.label}</span></>;
                   return <li key={column.key}>{column.onOpen && column.value(row) ? <button className="min-h-12 w-full rounded-lg px-1 py-1 text-left hover:bg-task-muted" onClick={() => column.onOpen!(row)} type="button">{body}</button> : <div className="flex min-h-12 flex-col justify-center px-1 py-1">{body}</div>}</li>;
                 })}
               </ul>
@@ -229,7 +229,7 @@ function Clients({ data, open }: TabProps) {
         </Card>
       ) : null}
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-task-text">Walk-ins</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Walk-ins</h2>
         <Tiles items={[
           tile("walkins", "Total walk-ins", "every visit"), tile("clients", "Unique walk-ins", "people, each counted once"),
           { label: "Repeat walk-ins", value: t("walkins") - t("clients"), hint: `${nf(t("came_again"))} people came more than once`, onOpen: () => open("came_again", "Came more than once") },
@@ -361,7 +361,7 @@ function Referrals({ data, open, navigate }: TabProps) {
   return (
     <>
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-task-text">Referrals</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Referrals</h2>
         <Tiles items={[
           { label: "Clients who gave referrals", value: r.givers }, { label: "Referrals received", value: r.received, hint: "from Add Referrals and walk-in forms, each person once" },
           { label: "Referred people who came", value: r.came, hint: `${crmRateText(r.came, r.received)} of referrals` }, { label: "Referred people who bought", value: r.bought, hint: `${crmRateText(r.bought, r.received)} referral conversion` },
@@ -372,7 +372,7 @@ function Referrals({ data, open, navigate }: TabProps) {
         </Card>
       </section>
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-task-text">Families</h2>
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-task-text">Families</h2>
         <Tiles items={[
           { label: "Clients with a family", value: f.clients, hint: `in ${nf(f.families)} families` }, { label: "Family members on record", value: f.members, hint: "besides each main client", onOpen: () => open("family_members", "Family members") },
           { label: "New family members", value: f.members_new, hint: "added in this period", onOpen: () => open("family_members_new", "New family members") },

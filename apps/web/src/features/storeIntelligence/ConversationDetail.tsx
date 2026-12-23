@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, ChevronUp, Link2, Lightbulb, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Link2, Lightbulb, UserRound } from "@/components/icons";
 import {
   compareSalesAnalyses, conversationStatus, evidenceSeekTargets, formatAudioOffset, formatDuration, hasAnalysisOutput, hasPermission, istTime,
   OUTCOME_LABEL, QUALITY_REASON, SALES_SIGNAL_KEYS,
@@ -97,7 +98,7 @@ export function ConversationDetail({ sessionId, tab, navigate }: { sessionId: st
     <Panel>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h1 className="page-title">{c.is_own ? "Your conversation" : `${c.employee_name ?? "Salesperson"}'s conversation`}</h1>
+          <PageTitle>{c.is_own ? "Your conversation" : `${c.employee_name ?? "Salesperson"}'s conversation`}</PageTitle>
           <p className="text-sm text-task-text-muted">{new Date(c.created_at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}, {istTime(c.created_at)} · {c.duration_ms ? formatDuration(c.duration_ms) : "no audio"}{c.branch_name ? ` · ${c.branch_name}` : ""}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <StatusPill status={status} />
@@ -279,7 +280,7 @@ function CoachingTab({ analyses, analysis, card, snapshot, segments, onSeek, rev
   return <div className="space-y-4">
     <Panel>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-semibold uppercase tracking-wider text-task-text-muted">MK Sales Score</p>
+        <div><p className="text-xs font-semiboldr text-task-text-muted">MK Sales Score</p>
           <p className="text-3xl font-semibold tabular-nums text-task-text">{analysis.raw_total === null ? "No score" : <>{analysis.raw_total.toFixed(1)}<span className="text-base text-task-text-muted"> / 100</span></>}</p>
           {editTotal != null ? <p className="text-sm text-task-text">Manager score: {editTotal.toFixed(1)}</p> : null}</div>
         {analyses.length > 1 ? <select aria-label="Analysis version" className="field w-auto" onChange={(event) => onAnalysis(event.target.value)} value={analysis.id}>
@@ -408,10 +409,10 @@ function CustomerDrawer({ analysis, segments, onClose, onSeek }: {
     <div className="space-y-5 text-sm">
       {/* Linking a conversation to an old CRM customer was removed with the CRM project (2026-11-20). */}
       {o ? <>
-        <section className="space-y-1.5"><h3 className="font-semibold text-task-text">Looking for</h3>
+        <section className="space-y-1.5"><h3 className="font-extrabold tracking-[-0.02em] text-task-text">Looking for</h3>
           {o.product_interests.length || o.customer_requirements.requirements.length ? <ul className="space-y-1.5 text-task-text">{[...o.product_interests, ...o.customer_requirements.requirements].map((c, i) => <li key={i}>{c.text}<Evidence onSeek={onSeek} refs={c.evidence} segments={segments} /></li>)}</ul> : <p className="text-task-text-muted">Not stated.</p>}</section>
-        <section className="space-y-1.5"><h3 className="font-semibold text-task-text">Occasion</h3>{o.customer_requirements.occasion ? <p className="text-task-text">{o.customer_requirements.occasion.text}</p> : <p className="text-task-text-muted">Not stated.</p>}</section>
-        <section className="space-y-1.5"><h3 className="font-semibold text-task-text">Budget</h3>{o.customer_requirements.budget ? <p className="text-task-text">{o.customer_requirements.budget.text} <span className="text-task-text-muted">(as the customer said it)</span></p> : <p className="text-task-text-muted">Not stated. We never guess a budget.</p>}</section>
+        <section className="space-y-1.5"><h3 className="font-extrabold tracking-[-0.02em] text-task-text">Occasion</h3>{o.customer_requirements.occasion ? <p className="text-task-text">{o.customer_requirements.occasion.text}</p> : <p className="text-task-text-muted">Not stated.</p>}</section>
+        <section className="space-y-1.5"><h3 className="font-extrabold tracking-[-0.02em] text-task-text">Budget</h3>{o.customer_requirements.budget ? <p className="text-task-text">{o.customer_requirements.budget.text} <span className="text-task-text-muted">(as the customer said it)</span></p> : <p className="text-task-text-muted">Not stated. We never guess a budget.</p>}</section>
         <p className="text-xs text-task-text-muted">These come from what was said. They are never written to the CRM profile.</p>
       </> : <p className="text-task-text-muted">Details appear after the conversation is reviewed.</p>}
     </div>

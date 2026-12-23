@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, Pencil, Sparkles, X } from "lucide-react";
+import { Check, Pencil, Sparkles, X } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -145,7 +145,7 @@ export function CustomerStdAiPanel({ field, can, onChanged, editor }: {
 
   return (
     <section aria-label={`Clean up ${field.label} with AI`} className="mb-3 border-l-4 border-gold bg-gold/5 px-4 py-3">
-      <h3 className="flex items-center gap-2 text-[15px] font-semibold text-task-text"><Sparkles aria-hidden className="h-4 w-4 text-gold" />{field.label}: what the AI did</h3>
+      <h3 className="flex items-center gap-2 text-[15px] font-extrabold tracking-[-0.02em] text-task-text"><Sparkles aria-hidden className="h-4 w-4 text-gold" />{field.label}: what the AI did</h3>
       <p className="text-sm text-task-text-muted">
         {progress
           ? `${n(progress.auto_applied)} decisions applied by the AI · ${n(progress.waiting)} spellings left for it · ${n(data?.total ?? progress.review)} waiting for you${progress.failed ? ` · ${n(progress.failed)} could not be read` : ""}.`

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Menu } from "lucide-react";
+import { ArrowDown, ArrowUp, Menu } from "@/components/icons";
 import { Button, Modal } from "@/components/ui";
 import { orderSidebarItems, sidebarItemKey } from "@jewelos/core";
 import type { ShellNavItem } from "./ApplicationShell";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Search } from "@/components/icons";
 import { planFormSectionImport, type FormSectionImportPlan, type FormTemplateDefinition } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,7 @@ export function FmsImportSectionDialog({ data, mode, onClose, onCopy, onLink }: 
         <div className="grid gap-3 md:grid-cols-[14rem_minmax(0,1fr)]">
           <div className="space-y-1" role="radiogroup" aria-label="Section">{choices.map((section) => <button aria-checked={sectionKey === section.key} className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm", sectionKey === section.key ? "border-gold bg-gold/10 text-white" : "border-gold/15 text-champagne")} key={section.key} onClick={() => setSectionKey(section.key)} role="radio" type="button"><span className="truncate">{section.title}</span><span className="shrink-0 text-xs text-soft-grey">{section.questionCount}</span></button>)}</div>
           <div className="min-w-0 space-y-2 rounded-lg border border-gold/15 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-soft-grey">Questions included</p>
+            <p className="text-xs font-semibold text-soft-grey">Questions included</p>
             <ol className="max-h-56 list-decimal space-y-1 overflow-y-auto pl-5 text-sm text-champagne">{questions.filter((field) => field.type !== "section_header" && field.type !== "divider").map((field) => <li key={field.key}>{field.label}{field.required ? <span className="text-danger"> *</span> : null}</li>)}</ol>
             {!questions.length ? <p className="text-sm text-soft-grey">This section has no questions.</p> : null}
             {plan?.externalLocationDependencies.length ? <Notice tone="danger">

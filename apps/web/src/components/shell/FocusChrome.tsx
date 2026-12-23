@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bell, CheckCircle2, LayoutGrid, Menu, Sun } from "lucide-react";
+import { Bell, CheckCircle2, LayoutGrid, Menu, Sun } from "@/components/icons";
 import { TASK_IN_LOOP_PATH } from "@jewelos/core";
 import { cn } from "@/lib/utils";
 import type { ShellNavItem } from "./ApplicationShell";

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ClipboardList, Clock3, Hourglass, TimerOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock3, Hourglass, TimerOff } from "@/components/icons";
 import {
   formatTaskPerformanceScore,
   performanceAttentionOrder,

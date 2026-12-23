@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2, RotateCcw, SendHorizontal, Sparkles, Square, X } from "lucide-react";
+import { ArrowRight, Loader2, RotateCcw, SendHorizontal, Sparkles, Square, X } from "@/components/icons";
 import type { FmsAiEvidenceBasis, FmsAiResponse, FmsFlowDefinition } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,7 @@ export function FmsAiPanel(props: FmsAiPanelProps) {
   return <aside aria-labelledby="fms-ai-title" aria-modal="false" className={props.embedded ? "absolute inset-y-0 right-0 z-40 flex w-[min(34rem,calc(100%-3.5rem))] flex-col border-l border-gold/30 bg-obsidian shadow-2xl" : "fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex max-h-[78dvh] flex-col rounded-t-2xl border border-gold/30 bg-obsidian shadow-2xl md:bottom-0 md:left-auto md:top-16 md:max-h-none md:w-[min(34rem,45vw)] md:rounded-none md:border-y-0 md:border-r-0"} role="dialog">
     <header className="flex items-center gap-2 border-b border-gold/15 px-4 py-3">
       <Sparkles aria-hidden className="size-5 text-gold-secondary" />
-      <h3 className="mr-auto text-base font-semibold text-white" id="fms-ai-title">AI assistant</h3>
+      <h3 className="mr-auto text-base font-extrabold tracking-[-0.02em] text-white" id="fms-ai-title">AI assistant</h3>
       {conversation.turns.length ? <Button aria-label="New conversation" className="shrink-0 px-2" disabled={conversation.busy} onClick={conversation.reset} title="New conversation" variant="ghost"><RotateCcw className="size-4" /></Button> : null}
       <Button aria-label="Close AI assistant" className="shrink-0 px-2" onClick={props.onClose} variant="ghost"><X className="size-5" /></Button>
     </header>
@@ -86,7 +86,7 @@ export function FmsAiPanel(props: FmsAiPanelProps) {
         {conversation.busy ? <Button aria-label="Cancel" onClick={conversation.cancel} type="button" variant="secondary"><Square className="size-4" /></Button>
           : <Button aria-label="Send" disabled={!input.trim()} type="submit"><SendHorizontal className="size-4" /></Button>}
       </form>
-      <p className="mt-1 text-[11px] text-soft-grey">{settings.userDailyLimit ? `${Math.max(settings.userDailyLimit - settings.usedToday, 0)} of ${settings.userDailyLimit} AI requests left today (shown at open). ` : ""}AI answers can be wrong; the app's checks and the server decide.</p>
+      <p className="mt-1 text-xs text-soft-grey">{settings.userDailyLimit ? `${Math.max(settings.userDailyLimit - settings.usedToday, 0)} of ${settings.userDailyLimit} AI requests left today (shown at open). ` : ""}AI answers can be wrong; the app's checks and the server decide.</p>
     </footer>
   </aside>;
 }
@@ -100,7 +100,7 @@ function AssistantTurn({ turn, definition, data, canEdit, canManageForms, onGoTo
   return <div className="space-y-2 rounded-xl border border-gold/15 p-3 text-sm">
     <p className="whitespace-pre-wrap text-white">{response.message}</p>
     {response.questions.length ? <ul className="space-y-2">{response.questions.map((question) => <li key={question.id}><p className="text-champagne">{question.question}</p><div className="mt-1 flex flex-wrap gap-1">{question.choices.map((choice) => <button className="rounded-full border border-gold/25 px-2 py-1 text-xs text-champagne hover:bg-gold/10" key={choice} onClick={() => onAnswer(`${question.question} ${choice}`)} type="button">{choice}</button>)}</div></li>)}</ul> : null}
-    {response.evidence.length ? <ul className="space-y-1">{response.evidence.map((item, index) => <li className="text-xs text-soft-grey" key={index}><span className={cn("mr-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase", item.basis === "indeterminate" ? "bg-charcoal text-soft-grey" : "bg-gold/15 text-gold-secondary")}>{BASIS_LABEL[item.basis]}</span>{item.stageKey && names.has(item.stageKey) ? <button className="mr-1 underline" onClick={() => onGoToStage(item.stageKey!)} type="button">{names.get(item.stageKey)}</button> : null}{item.text}</li>)}</ul> : null}
+    {response.evidence.length ? <ul className="space-y-1">{response.evidence.map((item, index) => <li className="text-xs text-soft-grey" key={index}><span className={cn("mr-1 rounded px-1.5 py-0.5 text-xs font-semibold", item.basis === "indeterminate" ? "bg-charcoal text-soft-grey" : "bg-tint-gold text-tint-gold-ink")}>{BASIS_LABEL[item.basis]}</span>{item.stageKey && names.has(item.stageKey) ? <button className="mr-1 underline" onClick={() => onGoToStage(item.stageKey!)} type="button">{names.get(item.stageKey)}</button> : null}{item.text}</li>)}</ul> : null}
     {response.assumptions.length ? <details><summary className="cursor-pointer text-xs text-champagne">Assumptions ({response.assumptions.length})</summary><ul className="mt-1 list-disc pl-4 text-xs text-soft-grey">{response.assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul></details> : null}
     {response.unresolvedItems.length ? <Notice>Still to decide: {response.unresolvedItems.join(" · ")}</Notice> : null}
     {response.suggestedFixes.map((fix, index) => <div className="space-y-2 rounded-lg border border-gold/20 p-2" key={index}>

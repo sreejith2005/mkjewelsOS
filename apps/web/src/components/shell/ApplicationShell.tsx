@@ -1,6 +1,7 @@
-import { Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
-import { navigationGroupLabel, type LauncherMenuItem, type PageId } from "@jewelos/core";
+import type { IconType } from "@/components/icons/createIcon";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Moon, Plus, Search, Sun } from "@/components/icons";
+import { type LauncherMenuItem, type PageId } from "@jewelos/core";
 import { Button } from "@/components/ui";
 import { AccountMenu } from "./AccountMenu";
 import { useRoleLabel } from "./useRoleLabel";
@@ -8,7 +9,8 @@ import type { Branch, UserProfile } from "@/types";
 import { cn } from "@/lib/utils";
 import { useKeyboardOpen } from "@/lib/useKeyboardOpen";
 import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
-import { MobileBottomNav } from "./MobileBottomNav";
+import { ClassicTopBar, mainDestinations, pageTone, PhoneTabBar, SectionRail } from "./ClassicChrome";
+import { SectionChromeProvider, useSectionChromeState, type SectionTab } from "./sectionChrome";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
 import type { SwitcherAction } from "./SectionSwitcher";
@@ -30,11 +32,24 @@ function readSidebarHidden(): boolean {
   try { return window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1"; } catch { return false; }
 }
 
+const AllApps = lazyPage("all-apps", () => import("./AllApps").then((module) => ({ default: module.AllApps })));
+
+function dayGreeting(): string {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
 const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
 
+/** Shorter names and the order of a CRM's pages in the phone's bottom bar. */
+const PHONE_TAB: Readonly<Record<string, Pick<SectionTab, "short" | "phoneOrder">>> = {
+  walkin: { phoneOrder: 0 }, dashboard: { phoneOrder: 1 }, follow_ups: { phoneOrder: 2 }, not_bought: { phoneOrder: 4 }, clients: { short: "Clients", phoneOrder: 3 },
+  purchase_shifted: { phoneOrder: 5 }, referrals: { short: "Referrals", phoneOrder: 6 }, gifts: { short: "Gifts", phoneOrder: 7 },
+};
+
 export type ShellNavItem = Readonly<{
-  Icon: ComponentType<{ className?: string }>;
+  Icon: IconType;
   id: PageId;
   label: string;
   path: string;
@@ -52,7 +67,7 @@ export type ShellNavItem = Readonly<{
 }>;
 
 /** A page inside a menu entry. */
-export type ShellNavChild = Readonly<{ key: string; label: string; path: string; Icon: ComponentType<{ className?: string }>; selected: boolean }>;
+export type ShellNavChild = Readonly<{ key: string; label: string; path: string; Icon: IconType; selected: boolean }>;
 
 /** Whether a menu entry is the one being shown. */
 export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolean {
@@ -68,7 +83,9 @@ export function ApplicationShell({
   developerModeControl,
   developerSectionControls,
   drawerOpen,
+  kiaraBadge,
   launcherItems,
+  onOpenKiara,
   logoDarkUrl,
   logoLightUrl,
   nav,
@@ -91,6 +108,10 @@ export function ApplicationShell({
   developerModeControl?: ReactNode;
   developerSectionControls?: ReactNode;
   drawerOpen: boolean;
+  /** Questions waiting for this person's answer. */
+  kiaraBadge?: number | undefined;
+  /** Opens the Kiara chat; left out where Kiara is not offered. */
+  onOpenKiara?: (() => void) | undefined;
   launcherItems: readonly LauncherMenuItem[];
   logoDarkUrl: string;
   logoLightUrl: string;
@@ -113,13 +134,15 @@ export function ApplicationShell({
   const [switcherOpen, setSwitcherOpen] = useState(false);
   // Focus on a computer: the menu stays docked at the left unless the person hides it (remembered on this device).
   const wide = useMediaQuery("(min-width: 1024px)");
+  const computer = useMediaQuery("(min-width: 768px)");
+  const [alerts, setAlerts] = useState(0);
   const [sidebarHidden, setSidebarHidden] = useState(readSidebarHidden);
   const changeSidebarHidden = useCallback((hidden: boolean) => {
     setSidebarHidden(hidden);
     try { window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* optional convenience */ }
   }, []);
   const docked = focus && wide && !sidebarHidden;
-  const sidebarOrder = useSidebarOrder(profile.id, profile.tenant_id, docked || drawerOpen, ui.canManage);
+  const sidebarOrder = useSidebarOrder(profile.id, profile.tenant_id, docked || drawerOpen || (!focus && computer), ui.canManage);
   const appearance = useFocusAppearance();
   const compact = docked && appearance.sidebar === "dock";
   // "[" folds the docked menu into icons and back, as in the reference (never while typing).
@@ -146,13 +169,18 @@ export function ApplicationShell({
   };
   const branchName = branch?.name ?? "Branch unavailable";
   const current = nav.find((item) => navItemSelected(item, currentPage));
-  const group = navigationGroupLabel(currentPage);
   const settingsPath = nav.find((item) => item.id === "settings")?.path;
   // Focus names the page in the top bar; Home is the day's work.
   const focusTitle = currentPage === "home" ? "Today" : current?.label ?? "JewelOS";
+  // Classic: a section's own pages (its menu group, or the tabs the page hands over) fill the bars.
+  const classicTitle = current?.label ?? (currentPage === "ask_kiara" ? "Ask Kiara" : "JewelOS");
+  const { setTabs, tabs: pageTabs } = useSectionChromeState();
+  const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({ key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.path), ...PHONE_TAB[child.key] })) ?? [];
+  const currentTab = sectionTabs.find((tab) => tab.selected)?.label;
+  const chrome = useMemo(() => ({ title: classicTitle, current: currentTab, setTabs }), [classicTitle, currentTab, setTabs]);
   const alertsInBottomBar = nav.some((item) => item.id === "notifications");
 
-  useEffect(() => prefetchPagesWhenIdle([NavigationDrawer.preload]), []);
+  useEffect(() => prefetchPagesWhenIdle([focus ? NavigationDrawer.preload : AllApps.preload]), [focus]);
 
   // Ctrl K / Cmd K opens the section switcher anywhere in the app.
   useEffect(() => {
@@ -180,8 +208,9 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
+      {focus ? null : <SectionRail badges={badges} currentPage={currentPage} drawerOpen={drawerOpen} logoUrl={logoDarkUrl} nav={nav} navigate={navigateFromDrawer} onOpenMenu={() => onDrawerOpenChange(true)} order={sidebarOrder.order} />}
       {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
-      <div className={docked ? (compact ? "lg:pl-[6rem]" : "lg:pl-[17.5rem]") : undefined} data-focus-docked={docked ? "" : undefined}>
+      <div className={docked ? (compact ? "lg:pl-[6rem]" : "lg:pl-[17.5rem]") : focus ? undefined : "md:pl-[5.75rem]"} data-focus-docked={docked ? "" : undefined}>
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
           actions={<>
@@ -199,55 +228,34 @@ export function ApplicationShell({
           onHome={() => navigate("/")}
           onOpenDrawer={() => { if (focus && wide) changeSidebarHidden(false); else onDrawerOpenChange(true); }}
           title={focusTitle}
-        /></FocusBoundary> : <>{/* Desktop: a floating bar whose bottom edge is 4rem from the top, the offset pages' own sticky bars use (top-16). */}
-        <header className={cn(
-          "sticky top-0 z-30 flex items-center bg-task-bg/90 md:top-3 px-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-xl supports-[backdrop-filter]:bg-task-bg/75",
-          "md:mx-3 md:mt-3 md:rounded-2xl md:border md:border-task-border md:bg-charcoal/85 md:px-3 md:shadow-card md:supports-[backdrop-filter]:bg-charcoal/70",
-          developerModeActive ? "min-h-[calc(3.5rem_+_env(safe-area-inset-top))] flex-wrap pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))] md:min-h-[3.25rem] md:py-2" : "h-[calc(3.5rem_+_env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-[3.25rem] md:pt-0",
-        )}>
-          <div className="flex w-full min-w-0 items-center gap-2">
-            <Button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className="-ml-1 size-11 shrink-0 p-0 md:ml-0" onClick={() => onDrawerOpenChange(true)} variant="ghost">
-              <Menu aria-hidden />
-            </Button>
-            {/* Phones: the wordmark. It gives way first, so the controls on the right never overlap it. */}
-            <button aria-label="MK Jewels, go to Home" className="mr-1 flex min-h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg px-1 transition-opacity hover:opacity-85 md:hidden" onClick={() => navigate("/")} type="button">
-              <img alt="MK Jewels" className="h-4 w-auto min-w-0 max-w-full object-contain object-left drop-shadow-[0_1px_0_rgb(var(--color-gold-secondary)/0.35)] sm:h-[18px]" src={theme === "dark" ? logoDarkUrl : logoLightUrl} />
-            </button>
-            {/* Computers: where you are. Pages keep their own headings; this is the trail, not a second title. */}
-            <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 md:block">
-              <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                <li className="shrink-0"><button className="rounded-md px-1 text-task-text-muted transition-colors hover:text-gold-secondary" onClick={() => navigate("/")} type="button">MK Jewels</button></li>
-                {group && group !== "Main" ? <><li aria-hidden className="text-task-text-muted/60"><ChevronRight className="size-3.5" /></li><li className="shrink-0 text-task-text-muted">{group}</li></> : null}
-                {current && current.id !== "home" ? <><li aria-hidden className="text-task-text-muted/60"><ChevronRight className="size-3.5" /></li><li aria-current="page" className="min-w-0 truncate font-semibold text-task-text">{current.label}</li></> : null}
-              </ol>
-            </nav>
-            <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-              <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className="hidden min-h-9 items-center gap-2 rounded-full border border-task-border bg-task-muted/60 px-3 text-xs font-medium text-task-text-muted transition-colors hover:border-gold/40 hover:text-task-text md:inline-flex" onClick={() => setSwitcherOpen(true)} type="button">
-                <Search aria-hidden className="size-3.5" /><span className="hidden lg:inline">Search</span><kbd className="hidden rounded border border-task-border bg-task-bg px-1 font-sans text-[10px] font-semibold lg:inline">Ctrl K</kbd>
-              </button>
-              {onQuickCreateTask ? <button className="hidden min-h-9 items-center gap-1.5 rounded-full bg-gold-sheen px-3.5 text-xs font-semibold text-on-gold shadow-gold transition hover:brightness-105 md:inline-flex" onClick={onQuickCreateTask} type="button"><Plus aria-hidden className="size-3.5" />New task</button> : null}
-              <span className="hidden items-center gap-2 rounded-full border border-task-border bg-task-muted/60 px-3 py-1.5 text-xs font-medium text-champagne xl:inline-flex"><span aria-hidden className="size-1.5 rounded-full bg-success" />{branchName}</span>
-              {developerModeControl}
-              <ThemeToggle onChange={onThemeChange} theme={theme} />
-              <NotificationBell onNavigate={navigate} profileId={profile.id} />
-              <AccountMenu branchName={branchName} navigate={navigate} onLogout={onLogout} profile={profile} roleLabel={roleLabel} settingsPath={nav.find((item) => item.id === "settings")?.path} />
-            </div>
-          </div>
-          {developerModeActive && developerSectionControls ? <div className="mt-2 w-full border-t border-gold/20 pt-2">{developerSectionControls}</div> : null}
-          {/* Phones: the gold hairline under the header, the one brand accent it carries on every screen. */}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-task-border md:hidden" />
-          <span aria-hidden className="gold-rule pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-70 md:inset-x-6 md:opacity-50" />
-        </header></>}
+        /></FocusBoundary> : <ClassicTopBar
+          account={<AccountMenu branchName={branchName} developerMode={developerModeControl} navigate={navigate} onLogout={onLogout} onThemeChange={onThemeChange} profile={profile} roleLabel={roleLabel} settingsPath={settingsPath} theme={theme} />}
+          bell={<span className={sectionTabs.length || !alertsInBottomBar ? undefined : "hidden md:block"}><NotificationBell onNavigate={navigate} onUnread={setAlerts} profileId={profile.id} /></span>}
+          current={current}
+          currentPage={currentPage}
+          developerRow={developerModeActive && developerSectionControls ? developerSectionControls : undefined}
+          drawerOpen={drawerOpen}
+          greeting={dayGreeting()}
+          kiaraBadge={kiaraBadge}
+          onNewTask={onQuickCreateTask}
+          onOpenKiara={onOpenKiara}
+          onOpenMenu={() => onDrawerOpenChange(true)}
+          onSearch={() => setSwitcherOpen(true)}
+          profileName={profile.employee_name}
+          tabs={sectionTabs}
+          title={classicTitle}
+        />}
 
         <main className="pb-mobile-nav min-h-[calc(100dvh_-_3.5rem_-_env(safe-area-inset-top))] md:min-h-[calc(100vh_-_4rem)]">
-          <div className={cn(fullBleed ? "w-full p-4 sm:p-6 [&>section]:max-w-none [&>section]:mx-0" : "mx-auto max-w-7xl p-4 sm:p-6 [&:has(>[data-wide-page])]:max-w-none")}>{children}</div>
+          <div className={focus ? cn(fullBleed ? "w-full p-4 sm:p-6 [&>section]:max-w-none [&>section]:mx-0" : "mx-auto max-w-7xl p-4 sm:p-6 [&:has(>[data-wide-page])]:max-w-none") : "mx-auto w-full max-w-[100rem] px-4 pb-6 pt-1 [&>section]:mx-0 [&>section]:max-w-none md:px-4 md:py-5 lg:px-6"}>{focus ? children : <SectionChromeProvider value={chrome}>{children}</SectionChromeProvider>}</div>
         </main>
       </div>
 
       {focus
         ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
-        : <MobileBottomNav menuOpen={drawerOpen} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} />}
-      {drawerOpen ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+        : <PhoneTabBar label={classicTitle} tabs={sectionTabs.length > 1 ? sectionTabs : mainDestinations({ alerts, currentPage, menuOpen: drawerOpen, nav, navigate, onOpenMenu: () => onDrawerOpenChange(true) })} tone={sectionTabs.length > 1 ? pageTone(currentPage) : "gold"} />}
+      {drawerOpen && !focus ? <Suspense fallback={null}><AllApps badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} extra={developerModeControl} items={nav} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onNewTask={onQuickCreateTask} onThemeChange={onThemeChange} profileName={profile.employee_name} roleLabel={roleLabel} sidebarOrder={sidebarOrder} theme={theme} /></Suspense> : null}
+      {drawerOpen && focus ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
           <SectionSwitcher

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Loader2 } from "lucide-react";
+import { BookOpen, Loader2 } from "@/components/icons";
 import type { KiaraCitationData } from "@jewelos/core";
 import { getKiaraKnowledgeExcerpt, type KiaraExcerpt } from "@jewelos/data/assistant/api";
 import { Modal } from "@/components/ui";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Home } from "lucide-react";
+import { Home } from "@/components/icons";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SECTION_CONTROLS, builtinAccessContext, getAccessibleMenu, getLauncherMenuForRole } from "@jewelos/core";

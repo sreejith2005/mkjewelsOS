@@ -1,5 +1,6 @@
+import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search } from "@/components/icons";
 import {
   defaultFmsRecordFilters, defaultFmsReportFilters, describeDue, fmsAssignedWorkPath, fmsEmployeeStatusLabel, fmsPeriodRange, fmsTerminalOutcomeLabel, formatKolkataDateTime,
   type FmsFlowRecord, type FmsFlowReport, type FmsRecordFilters, type FmsRecordStatus, type FmsReportPeriod,
@@ -35,9 +36,9 @@ export function fmsRecordNextAction(record: FmsFlowRecord): { label: string; pat
 function recordStatus(record: FmsFlowRecord): { label: string; className: string } {
   if (record.status === "completed") return { label: record.outcome && record.outcome !== "unspecified" ? `${fmsTerminalOutcomeLabel(record.outcome)}${record.endStageName ? ` · ${record.endStageName}` : ""}` : "Completed", className: FMS_OUTCOME_STYLE[record.outcome ?? "unspecified"] };
   if (record.status === "cancelled") return { label: "Cancelled", className: "border-soft-grey/40 bg-charcoal text-soft-grey" };
-  if (record.status === "on_hold") return { label: "On hold", className: "border-warning/40 bg-warning/10 text-warning" };
-  if (record.overdue) return { label: "Overdue", className: "border-danger/40 bg-danger/10 text-danger" };
-  return { label: record.current.length ? "In progress" : fmsEmployeeStatusLabel(record.status), className: "border-gold/40 bg-gold/10 text-gold-secondary" };
+  if (record.status === "on_hold") return { label: "On hold", className: "border-warning/40 bg-tint-amber text-tint-amber-ink" };
+  if (record.overdue) return { label: "Overdue", className: "border-danger/40 bg-tint-rose text-tint-rose-ink" };
+  return { label: record.current.length ? "In progress" : fmsEmployeeStatusLabel(record.status), className: "border-gold/40 bg-tint-gold text-tint-gold-ink" };
 }
 
 /**
@@ -84,7 +85,7 @@ export function FMSTasksPage({ familyId, workflowName, initialInstanceId, people
   const stageOptions = report?.stages ?? [];
   return <section className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0"><p className="text-xs uppercase tracking-wider text-champagne">Workflow</p><h1 className="page-title">{workflowName ?? "Workflow"}</h1></div>
+      <div className="min-w-0"><p className="text-xsr text-champagne">Workflow</p><PageTitle>{workflowName ?? "Workflow"}</PageTitle></div>
       <label className="w-full sm:w-48"><span className="sr-only">Reporting period</span><select aria-label="Reporting period" className="field" onChange={(event) => { setPeriod(event.target.value as FmsReportPeriod); setOffset(0); }} value={period}>{PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
     </header>
     {period === "custom" ? <div className="grid grid-cols-2 gap-2 sm:max-w-md"><Field label="From"><input className="field" onChange={(event) => setCustom((value) => ({ ...value, from: event.target.value }))} type="date" value={custom.from} /></Field><Field label="To"><input className="field" onChange={(event) => setCustom((value) => ({ ...value, to: event.target.value }))} type="date" value={custom.to} /></Field></div> : null}

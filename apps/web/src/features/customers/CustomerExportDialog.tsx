@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Search, X } from "@/components/icons";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -306,7 +306,7 @@ export function CustomerExportDialog({ state, fields, total, tick, onClose }: {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="grid gap-2">
-      <h3 className="font-display text-base font-semibold text-task-text">{title}</h3>
+      <h3 className="text-base font-extrabold tracking-[-0.02em] text-task-text">{title}</h3>
       {children}
     </section>
   );

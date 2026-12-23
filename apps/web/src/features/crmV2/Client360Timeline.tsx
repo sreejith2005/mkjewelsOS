@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown } from "@/components/icons";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
 import { timelineEntryFacts, type ClientPersonaEvent } from "@jewelos/core/clientPersona";
 import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmClientPersona, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
@@ -198,7 +198,7 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
             <div className="mt-2 space-y-4">
               {groups.map((group) => (
                 <section aria-label={group.title} key={group.key}>
-                  <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 md:top-16 bg-task-bg/95 py-1 text-xs font-semibold uppercase tracking-wide text-task-text-muted">{group.title}</h3>
+                  <h3 className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 md:top-16 bg-task-bg/95 py-1 text-xs font-semibold text-task-text-muted">{group.title}</h3>
                   <ol className="relative mt-1 space-y-1 border-l border-task-border/70 pl-2">
                     {group.items.map(({ entry, event }) => event ? <PersonaEventRow event={event} key={event.id} /> : (
                       <TimelineEntry details={<>{entry.source === "app_call" ? <CallRecordingPlayer clientCode={clientCode} interactionId={entry.interaction_id} /> : null}<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} /></>}

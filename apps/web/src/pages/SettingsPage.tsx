@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useInterface } from "@/theme/InterfaceContext";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -45,9 +45,9 @@ export function SettingsPage({ path, onNavigate }: Readonly<{ path: string; onNa
       if (!items.length) return null;
       return <div key={group}>
         <p className="mb-1 px-3 text-xs font-semibold text-task-text-muted">{group}</p>
-        <ul className={cn(phone && "overflow-hidden rounded-2xl border border-task-border bg-task-bg divide-y divide-task-border")}>
+        <ul className={cn(phone && "ds-card divide-y divide-task-border/70 overflow-hidden")}>
           {items.map((section) => <li key={section.id}>
-            <button aria-current={section.id === active ? "page" : undefined} className={cn("flex min-h-11 w-full items-center gap-2 px-3 text-left text-[15px] transition-colors", phone ? "min-h-12" : "rounded-lg", section.id === active ? "bg-task-text/[0.06] font-semibold text-task-text" : "text-task-text-muted hover:bg-task-text/[0.04] hover:text-task-text")} onClick={() => open(section)} type="button">
+            <button aria-current={section.id === active ? "page" : undefined} className={cn("flex min-h-11 w-full items-center gap-2 px-3 text-left text-[15px] transition-colors", phone ? "min-h-[3.25rem] px-4" : "rounded-xl", section.id === active ? "bg-tint-gold font-bold text-tint-gold-ink" : phone ? "font-semibold text-task-text hover:bg-task-muted" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} onClick={() => open(section)} type="button">
               <span className="min-w-0 flex-1 truncate">{section.label}</span>
               {phone ? <ChevronRight aria-hidden className="size-4 shrink-0" /> : null}
             </button>
@@ -57,18 +57,18 @@ export function SettingsPage({ path, onNavigate }: Readonly<{ path: string; onNa
     })}
   </nav>;
 
-  const content = active ? <section aria-labelledby="settings-section-title" className="min-w-0 flex-1">
+  const content = active ? <section aria-labelledby="settings-section-title" className="min-w-0 max-w-5xl flex-1">
     {phone ? <button className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-task-text-muted" onClick={() => onNavigate("/settings")} type="button"><ChevronRight aria-hidden className="size-4 rotate-180" />Settings</button> : null}
-    <h2 className="mb-4 text-2xl font-semibold tracking-tight text-task-text" id="settings-section-title">{activeSection?.label}</h2>
+    <h2 className="mb-4 text-2xl font-extrabold tracking-[-0.02em]  text-task-text" id="settings-section-title">{activeSection?.label}</h2>
     {active === "diagnostics" ? <ReportDiagnostics />
       : active === "daily-checklists" ? <DailyChecklistManager />
       : <SettingsView section={active} />}
   </section> : null;
 
-  return <div className="mx-auto w-full max-w-6xl" data-settings-page="">
-    <h1 className={cn("page-title mb-5 text-3xl font-semibold text-task-text", phone && active && "sr-only")}>Settings</h1>
+  return <div className="w-full" data-settings-page="">
+    <h1 className="sr-only">Settings</h1>
     {resolved === "denied" ? <div className="mb-4"><Notice tone="task">That settings page is not available to you. Choose one of yours below.</Notice></div> : null}
     {phone ? (active ? content : list)
-      : <div className="flex items-start gap-8"><aside className="sticky top-[calc(var(--app-header-height,4rem)+1rem)] w-56 shrink-0">{list}</aside>{content}</div>}
+      : <div className="flex items-start gap-6"><aside className="ds-card sticky top-[calc(var(--app-header-height,4rem)+1rem)] max-h-[calc(100dvh-6.5rem)] w-64 shrink-0 overflow-y-auto overscroll-contain p-3">{list}</aside>{content}</div>}
   </div>;
 }

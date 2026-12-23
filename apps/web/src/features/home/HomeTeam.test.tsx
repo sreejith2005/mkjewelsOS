@@ -37,10 +37,8 @@ describe("Home for leaders", () => {
     mocks.progress.mockResolvedValue(progress);
     const navigate = vi.fn();
     render(<HomeView onNavigate={navigate} />);
-    expect(await screen.findByText("Team completion today")).toBeTruthy();
-    expect(screen.getByText("Team tasks")).toBeTruthy();
-    // The ring counts up over 650 ms; wait for it rather than racing the animation.
-    expect(await screen.findByText("50%", undefined, { timeout: 2000 })).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Team figures for today" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /team tasks? left today/ })).toBeTruthy();
     expect(mocks.progress).toHaveBeenCalledWith({});
     const people = screen.getByRole("list", { name: "People with pending work" });
     expect(people.textContent).toContain("Asha Rao");
@@ -57,12 +55,12 @@ describe("Home for leaders", () => {
     mocks.progress.mockResolvedValue(progress);
     render(<HomeView onNavigate={vi.fn()} />);
     const myTeam = await screen.findByRole("button", { name: "My team" });
-    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Your figures for today" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Me" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(myTeam);
-    expect(screen.getByText("Team completion today")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Team figures for today" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Me" }));
-    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Your figures for today" })).toBeTruthy();
   });
 
   it("keeps the personal Home for other roles and when team data is unavailable", async () => {
@@ -76,6 +74,6 @@ describe("Home for leaders", () => {
     render(<HomeView onNavigate={vi.fn()} />);
     await Promise.resolve();
     expect(screen.queryByText("Team today")).toBeNull();
-    expect(screen.getByText("Today’s Completion")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Your figures for today" })).toBeTruthy();
   });
 });

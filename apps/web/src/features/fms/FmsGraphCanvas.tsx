@@ -1,5 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { CheckSquare, CircleHelp, ClipboardPaste, Copy, CopyPlus, FileText, Flag, GitBranch, Hand, Info, Layers, LayoutGrid, Maximize, Merge, Minus, MousePointer2, Pencil, Plus, Repeat, Scissors, ShieldCheck, Trash2, Waypoints, X, Zap } from "lucide-react";
+import { CheckSquare, CircleHelp, ClipboardPaste, Copy, CopyPlus, FileText, Flag, GitBranch, Hand, Info, Layers, LayoutGrid, Maximize, Merge, Minus, MousePointer2, Pencil, Plus, Repeat, Scissors, ShieldCheck, Trash2, Waypoints, X, Zap } from "@/components/icons";
 import { FMS_MIN_ZOOM as MIN_ZOOM, FMS_MAX_ZOOM as MAX_ZOOM, fmsFollowUpGroups, fmsWheelZoomFactor, routeFmsGraphEdges, fmsOutgoingStageKeys, hasFmsStageRouting, zoomFmsViewport, type FmsFlowDefinition, type FmsFormFieldRef, type FmsStageDefinition, type FmsViewport } from "@jewelos/core";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
@@ -20,14 +20,14 @@ const LONG_PRESS_MS = 450;
 const TIP_KEY = "jewelos.fms.canvasTip.v1";
 
 const appearance: Record<FmsStageDefinition["type"], { Icon: typeof CheckSquare; label: string; className: string }> = {
-  task: { Icon: CheckSquare, label: "Step", className: "border-gold/40 bg-gold/10 text-gold-secondary" },
-  form: { Icon: FileText, label: "Form", className: "border-success/40 bg-success/10 text-success" },
-  approval: { Icon: ShieldCheck, label: "Approval", className: "border-gold/50 bg-gold/15 text-gold-secondary" },
-  branch: { Icon: GitBranch, label: "Decision", className: "border-danger/40 bg-danger/10 text-danger" },
+  task: { Icon: CheckSquare, label: "Step", className: "border-gold/40 bg-tint-gold text-tint-gold-ink" },
+  form: { Icon: FileText, label: "Form", className: "border-success/40 bg-tint-green text-tint-green-ink" },
+  approval: { Icon: ShieldCheck, label: "Approval", className: "border-gold/50 bg-tint-gold text-tint-gold-ink" },
+  branch: { Icon: GitBranch, label: "Decision", className: "border-danger/40 bg-tint-rose text-tint-rose-ink" },
   parallel_start: { Icon: Layers, label: "Split", className: "border-gold/40 bg-charcoal text-champagne" },
   parallel_join: { Icon: Merge, label: "Join", className: "border-gold/40 bg-charcoal text-champagne" },
   notification: { Icon: Zap, label: "Notify", className: "border-gold/40 bg-gold/5 text-gold-secondary" },
-  end: { Icon: Flag, label: "End", className: "border-success/40 bg-success/10 text-success" },
+  end: { Icon: Flag, label: "End", className: "border-success/40 bg-tint-green text-tint-green-ink" },
 };
 
 /** Short outcome words for the End Node badge; the full outcome is on the summary line. */
@@ -703,11 +703,11 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
 });
 
 function ToolButton({ icon: Icon, label, onClick, danger = false, pressed }: { icon: typeof Copy; label: string; onClick: () => void; danger?: boolean; pressed?: boolean | undefined }) {
-  return <button aria-label={label} aria-pressed={pressed} className={cn("grid size-8 place-items-center rounded-md transition max-md:size-10", danger ? "text-soft-grey hover:bg-danger/10 hover:text-danger" : "text-soft-grey hover:bg-gold/10 hover:text-gold-secondary", pressed && "bg-gold/15 text-gold-secondary")} onClick={onClick} title={label} type="button"><Icon className="size-4" /></button>;
+  return <button aria-label={label} aria-pressed={pressed} className={cn("grid size-8 place-items-center rounded-md transition max-md:size-10", danger ? "text-soft-grey hover:bg-danger/10 hover:text-danger" : "text-soft-grey hover:bg-gold/10 hover:text-gold-secondary", pressed && "bg-tint-gold text-tint-gold-ink")} onClick={onClick} title={label} type="button"><Icon className="size-4" /></button>;
 }
 
 function MenuItem({ icon: Icon, label, shortcut, onClick, danger = false }: { icon: typeof Copy; label: string; shortcut?: string; onClick: () => void; danger?: boolean }) {
-  return <button className={cn("flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left", danger ? "text-danger hover:bg-danger/10" : "text-champagne hover:bg-gold/10")} onClick={onClick} role="menuitem" type="button"><Icon className="size-4 shrink-0" /><span className="flex-1">{label}</span>{shortcut ? <kbd className="text-[10px] text-soft-grey">{shortcut}</kbd> : null}</button>;
+  return <button className={cn("flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left", danger ? "text-danger hover:bg-danger/10" : "text-champagne hover:bg-gold/10")} onClick={onClick} role="menuitem" type="button"><Icon className="size-4 shrink-0" /><span className="flex-1">{label}</span>{shortcut ? <kbd className="text-xs text-soft-grey">{shortcut}</kbd> : null}</button>;
 }
 
 /**
@@ -744,15 +744,15 @@ const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, hi
     data-node-key={stage.key}
     style={{ height: NODE_HEIGHT, left: x, top: y, width: NODE_WIDTH }}
   >
-    {isFirst ? <span className="pointer-events-none absolute -top-7 left-0 rounded-md border border-gold/30 bg-charcoal px-2 py-1 text-[10px] font-semibold text-gold-secondary">Starts here</span> : null}
-    {stage.type === "end" ? <span className="pointer-events-none absolute -bottom-7 left-0 inline-flex items-center gap-1 rounded-md border border-success/40 bg-charcoal px-2 py-1 text-[10px] font-semibold text-success"><Flag className="size-3" />End Node · closes automatically</span>
-      : manualLast ? <span className="pointer-events-none absolute -bottom-7 left-0 rounded-md border border-warning/40 bg-charcoal px-2 py-1 text-[10px] font-semibold text-warning" title="Open the step and tick End the workflow here to close runs automatically">Last step · needs Mark as done</span>
-      : isLeaf ? <span className="pointer-events-none absolute -bottom-7 left-0 rounded-md border border-success/30 bg-charcoal px-2 py-1 text-[10px] font-semibold text-success">Completes here</span> : null}
+    {isFirst ? <span className="pointer-events-none absolute -top-7 left-0 rounded-md border border-gold/30 bg-charcoal px-2 py-1 text-xs font-semibold text-gold-secondary">Starts here</span> : null}
+    {stage.type === "end" ? <span className="pointer-events-none absolute -bottom-7 left-0 inline-flex items-center gap-1 rounded-md border border-success/40 bg-charcoal px-2 py-1 text-xs font-semibold text-success"><Flag className="size-3" />End Node · closes automatically</span>
+      : manualLast ? <span className="pointer-events-none absolute -bottom-7 left-0 rounded-md border border-warning/40 bg-charcoal px-2 py-1 text-xs font-semibold text-warning" title="Open the step and tick End the workflow here to close runs automatically">Last step · needs Mark as done</span>
+      : isLeaf ? <span className="pointer-events-none absolute -bottom-7 left-0 rounded-md border border-success/30 bg-charcoal px-2 py-1 text-xs font-semibold text-success">Completes here</span> : null}
     <div className="mb-1.5 flex h-6 items-center justify-between gap-1">
-      {endStyle ? <span className={cn("inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", endStyle)}><item.Icon className="size-3 shrink-0" />End · {END_BADGE[stage.sla.terminal?.outcome ?? "other"] ?? "Other"}</span>
-        : followUp ? <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-gold/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-secondary" data-testid="fms-follow-up-chip" title={followUp.title}><Repeat className="size-3 shrink-0" />{followUp.chip}</span>
-        : badge ? <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", item.className)}><item.Icon className="size-3" />{badge}</span> : <item.Icon aria-hidden className="size-4 text-gold-secondary" />}
-      {endStyle && endCount !== undefined ? <span className="rounded-full border border-gold/30 bg-charcoal px-2 py-0.5 text-[10px] font-semibold tabular-nums text-white" title="Finished workflows that reached this ending">{endCount}</span> : null}
+      {endStyle ? <span className={cn("inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold", endStyle)}><item.Icon className="size-3 shrink-0" />End · {END_BADGE[stage.sla.terminal?.outcome ?? "other"] ?? "Other"}</span>
+        : followUp ? <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-gold/30 px-2 py-0.5 text-xs font-semibold text-gold-secondary" data-testid="fms-follow-up-chip" title={followUp.title}><Repeat className="size-3 shrink-0" />{followUp.chip}</span>
+        : badge ? <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold", item.className)}><item.Icon className="size-3" />{badge}</span> : <item.Icon aria-hidden className="size-4 text-gold-secondary" />}
+      {endStyle && endCount !== undefined ? <span className="rounded-full border border-gold/30 bg-charcoal px-2 py-0.5 text-xs font-semibold tabular-nums text-white" title="Finished workflows that reached this ending">{endCount}</span> : null}
       <span className="flex gap-0.5" data-canvas-control>
         <button aria-label={`Duplicate ${stage.name}`} className="rounded p-1 text-soft-grey hover:bg-gold/10 hover:text-gold-secondary" onClick={() => actions.current.onDuplicate(stage.key)} title="Duplicate" type="button"><Copy className="size-3.5" /></button>
         <button aria-label={`Delete ${stage.name}`} className="rounded p-1 text-soft-grey hover:bg-danger/10 hover:text-danger" onClick={() => actions.current.onDelete(stage.key)} title="Delete" type="button"><Trash2 className="size-3.5" /></button>

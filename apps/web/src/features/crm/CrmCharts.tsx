@@ -66,7 +66,7 @@ export function ShareRing({ percent, label, size = 132 }: { percent: number; lab
       <span className="absolute inset-0 grid place-items-center text-center">
         <span>
           <span className="block text-3xl font-semibold tabular-nums leading-none text-task-text">{percent}%</span>
-          <span className="mt-1 block text-[11px] text-task-text-muted">{label}</span>
+          <span className="mt-1 block text-xs text-task-text-muted">{label}</span>
         </span>
       </span>
     </div>
@@ -110,7 +110,7 @@ export function TrendColumns({ points, onPick, height = 168 }: { points: readonl
   return (
     <div className="relative">
       <div className="flex gap-2">
-        <div aria-hidden className="relative w-7 shrink-0 text-right text-[10px] tabular-nums text-task-text-muted" style={{ height }}>
+        <div aria-hidden className="relative w-7 shrink-0 text-right text-xs tabular-nums text-task-text-muted" style={{ height }}>
           {ticks.map((tick) => <span className="absolute right-0 -translate-y-1/2" key={tick} style={{ bottom: `${(tick / top) * 100}%`, transform: "translateY(50%)" }}>{tick}</span>)}
         </div>
         <div className="relative min-w-0 flex-1">
@@ -137,7 +137,7 @@ export function TrendColumns({ points, onPick, height = 168 }: { points: readonl
               );
             })}
           </ul>
-          <div aria-hidden className="mt-1 flex gap-0.5 text-[10px] text-task-text-muted">
+          <div aria-hidden className="mt-1 flex gap-0.5 text-xs text-task-text-muted">
             {points.map((point, index) => <span className="flex min-w-0 flex-1 justify-center whitespace-nowrap" key={point.key}>{index % labelEvery === 0 ? point.short : ""}</span>)}
           </div>
           {shown ? (
@@ -147,7 +147,7 @@ export function TrendColumns({ points, onPick, height = 168 }: { points: readonl
               <p className="flex justify-between gap-3 text-task-text-muted">Walk-ins <span className="font-semibold tabular-nums text-task-text">{shown.walkins}</span></p>
               <p className="flex items-center justify-between gap-3 text-task-text-muted"><span className="flex items-center gap-1.5"><Swatch style={outcomeStyle("bought")} />Bought</span><span className="font-semibold tabular-nums text-task-text">{shown.bought}</span></p>
               <p className="flex items-center justify-between gap-3 text-task-text-muted"><span className="flex items-center gap-1.5"><Swatch style={outcomeStyle("not_bought")} />Not bought</span><span className="font-semibold tabular-nums text-task-text">{shown.not_bought}</span></p>
-              <p className="mt-1 text-[11px] text-task-text-muted">Press to show only this {shown.key.length > 7 ? "day" : "month"}</p>
+              <p className="mt-1 text-xs text-task-text-muted">Press to show only this {shown.key.length > 7 ? "day" : "month"}</p>
             </div>
           ) : null}
         </div>

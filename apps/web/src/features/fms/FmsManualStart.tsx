@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play } from "lucide-react";
+import { Play } from "@/components/icons";
 import { fmsAssignedWorkPath } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
 import type { FmsFlowRow } from "./api";

@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, Loader2, Mic, MoreHorizontal, Pause, Play, Plus, Settings2, Square, UserMinus, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Loader2, Mic, MoreHorizontal, Pause, Play, Plus, Settings2, Square, UserMinus, UserPlus, X } from "@/components/icons";
 import { toast } from "sonner";
 import {
   HOME_DELEGATION_COUNT_RANGES,
@@ -197,7 +197,7 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
     <section aria-labelledby="home-delegation-heading" className="ds-card">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-task-border px-4 py-3.5">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold" id="home-delegation-heading">Quick delegation</h2>
+          <h2 className="text-lg font-extrabold tracking-[-0.02em]" id="home-delegation-heading">Quick delegation</h2>
           <p className="mt-0.5 text-sm text-task-text-muted">{canVoice ? "Say a task or type it for one of your people. You check it before it is assigned." : "Assign a task to one of your people. You check it before it is assigned."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +227,7 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
         <div className="flex items-center gap-2 p-4 text-sm text-task-text-muted" role="status"><Loader2 aria-hidden className="size-4 animate-spin" />Loading your people…</div>
       ) : pins.length === 0 ? (
         <div className="flex flex-col items-center px-6 py-8 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-gold/10 text-gold-secondary"><UserPlus aria-hidden className="size-6" /></span>
+          <span className="flex size-12 items-center justify-center rounded-full bg-tint-gold text-tint-gold-ink"><UserPlus aria-hidden className="size-6" /></span>
           <p className="mt-3 text-sm font-semibold">Pin the people you delegate to most</p>
           <p className="mt-1 max-w-sm text-sm text-task-text-muted">Up to 20 people, each with their own mic. Only you see your list.</p>
           <button className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-gold-sheen px-4 text-sm font-semibold text-on-gold shadow-gold" onClick={() => setManaging(true)} type="button"><Plus aria-hidden className="size-4" />Add employee</button>
@@ -235,7 +235,7 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
       ) : (
         <>
           {progressFailed ? <p className="border-b border-task-border px-4 py-2 text-xs text-task-text-muted">Task counts are unavailable right now. You can still assign by voice.</p> : null}
-          <div aria-hidden className="hidden items-center gap-3 border-b border-task-border bg-task-muted/60 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-task-text-muted xl:flex">
+          <div aria-hidden className="hidden items-center gap-3 border-b border-task-border bg-task-muted/60 px-4 py-2 text-xs font-semibold text-task-text-muted xl:flex">
             <span className="min-w-0 flex-1">Person</span>
             <span className="grid w-[30rem] shrink-0 grid-cols-7 text-center"><span>Tasks</span><span>Pending</span><span>Done</span><span>Overdue</span><span>Done %</span><span>Delay %</span><span>Not done %</span></span>
             <span className="w-[8.875rem] shrink-0 text-right">Assign</span>
@@ -440,7 +440,7 @@ function RecorderButton({ children, label, onClick, primary = false }: Readonly<
 function Stat({ hint, label, span, tone, value }: Readonly<{ hint?: string; label: string; span: 3 | 4; tone?: "success" | "danger" | undefined; value: number | string | undefined }>) {
   return (
     <div className={cn("min-w-0 lg:col-span-1", span === 3 ? "col-span-3" : "col-span-4")} title={hint}>
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-task-text-muted xl:sr-only">{label}</dt>
+      <dt className="text-xs font-medium text-task-text-muted xl:sr-only">{label}</dt>
       <dd className={cn("text-sm font-semibold tabular-nums", value === undefined ? "text-task-text-muted" : tone === "danger" ? "text-task-overdue" : tone === "success" ? "text-success" : "")}>{value === undefined ? "—" : typeof value === "number" ? value.toLocaleString("en-IN") : value}</dd>
     </div>
   );

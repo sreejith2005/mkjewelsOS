@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mic } from "lucide-react";
+import { Mic } from "@/components/icons";
 import {
   callInterestLabel, callOutcomeLabel, callPartyName, crmCustomerPath, insightInterestLabel,
   type CallFilters, type CallInsightRow, type CallInsights, type CallInsightsSetup,
@@ -44,7 +44,7 @@ export function CallInsightsView({ navigate }: { navigate: (to: string) => void 
   return (
     <div className="space-y-4">
       {setup.error && !state ? <ErrorPanel message={setup.error} onRetry={setup.reload} /> : !state ? <SkeletonRows label="Loading" rows={2} /> : (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-task-border p-3" data-testid="insights-setup">
+        <div className="flex flex-wrap items-center gap-2 ds-card p-4" data-testid="insights-setup">
           <span className="min-w-0 flex-1 text-sm text-task-text">
             <span className="font-semibold">Recording reading {state.enabled ? "is on" : "is off"}</span>
             <span className="block text-xs text-task-text-muted">
@@ -87,7 +87,7 @@ function InsightRow({ row, navigate }: { row: CallInsightRow; navigate: (to: str
   const interest = ai.interest ?? "unknown";
   const clientCode = call.client?.code ?? null;
   return (
-    <li className={cn("py-3", (row.differs || row.unsaved) && "-mx-2 rounded-lg bg-gold/5 px-2")} data-testid="insight-row">
+    <li className={cn("py-3", (row.differs || row.unsaved) && "-mx-2 rounded-lg bg-task-bg px-2")} data-testid="insight-row">
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           {/* Recordings are kept only of clients' calls (migration 0592); the name stays plain otherwise. */}
@@ -101,7 +101,7 @@ function InsightRow({ row, navigate }: { row: CallInsightRow; navigate: (to: str
         </div>
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-lg border border-task-border p-2">
+        <div className="rounded-2xl bg-task-muted p-3">
           <p className="text-xs font-semibold text-task-text-muted">From the recording</p>
           <div className="mt-1 flex flex-wrap gap-1">
             <Pill tone={INTEREST_TONE[interest]}>{insightInterestLabel(interest)}</Pill>
@@ -111,7 +111,7 @@ function InsightRow({ row, navigate }: { row: CallInsightRow; navigate: (to: str
           {ai.summary ? <p className="mt-1 text-sm text-task-text">{ai.summary}</p> : null}
           {ai.evidence.length ? <ul className="mt-1 space-y-0.5 text-xs text-task-text-muted">{ai.evidence.map((line, index) => <li key={index}>“{line}”</li>)}</ul> : null}
         </div>
-        <div className="rounded-lg border border-task-border p-2">
+        <div className="rounded-2xl bg-task-muted p-3">
           <p className="text-xs font-semibold text-task-text-muted">Caller's sheet</p>
           {row.unsaved ? <p className="mt-1 text-sm text-task-text-muted">Not filled in yet.</p> : (
             <>
