@@ -258,6 +258,35 @@ must, in the same change:
    and gets allowed and denied cases in `docs/superpowers/evals/ask-kiara/cases.json`.
 3. Never let a Kiara tool write. Kiara only answers questions.
 
+### Keeping Permission management current
+
+Every new section, subsection, or substantial feature change must include a
+permissions review in the same change. Review who can find the feature, open
+it, see its data, and perform each action. Decide the defaults for affected
+roles, including Staff and Super Admin, and apply the existing organization
+scope and authorization map below.
+
+1. Reuse an existing permission when it already governs the same capability.
+   When access needs an independent switch, add a section or action permission
+   to `packages/core/src/permissions/catalog.ts` and a forward migration for
+   the database catalog. Keep the keys, kinds, section links, and role defaults
+   in parity with `catalog.migration.test.ts`. Enforce the permission on the
+   server and use the same permission in every UI entry point.
+2. Make the permission easy to find under the relevant group in Settings >
+   **Open permission management**, with a clear label and description. Verify
+   that the applicable Roles, Departments, Designations, and Users controls
+   can grant, deny, or restore inherited access, and that saving changes
+   effective access. Duplicate controls for the same setting must use the same
+   persisted value and audited write contract.
+3. Preserve existing override precedence and protected capabilities. A
+   deliberately protected or person-only permission must be visible with its
+   restriction reflected in the controls and explained in the PR or handoff.
+4. Verify allowed and denied cases for representative affected accounts,
+   including direct route and API access where applicable. In the PR or
+   handoff, list the permissions added or reused, which roles get access by
+   default, where access can be edited, and what was tested. If the review
+   found no access change, record which existing permission covers the work.
+
 ## Working safely
 
 1. Inspect `git status --short --branch` first. Other sessions may be editing
