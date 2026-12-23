@@ -73,6 +73,8 @@ export type DelegatedWorkRow = Readonly<{
   overdue: boolean;
   late: boolean;
   assignees: string | null;
+  /** 0599: completed, waiting for your review. */
+  review_pending?: boolean;
 }>;
 export type DelegatedWork = Readonly<{
   open: number;
@@ -80,6 +82,8 @@ export type DelegatedWork = Readonly<{
   completed_recent: number;
   completed_late: number;
   completed_days: number;
+  /** 0599: completed work waiting for your review. */
+  review_pending?: number;
   rows: readonly DelegatedWorkRow[];
 }>;
 

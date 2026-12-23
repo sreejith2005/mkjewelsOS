@@ -45,7 +45,7 @@ export function HomeDelegatedSection({ inTabs = false, onNavigate, timezone, wor
         <div className="min-w-0">
           <h2 className={inTabs ? "sr-only" : "flex items-center gap-2 text-lg font-semibold"} id="home-delegated-heading"><Send aria-hidden className="size-4 text-gold-secondary" />Delegated by you</h2>
           <p className="mt-0.5 text-sm text-task-text-muted">
-            {work.open} open{work.overdue ? <> · <span className="font-semibold text-task-overdue">{work.overdue} overdue</span></> : null} · {work.completed_recent} done in the last {work.completed_days} days{work.completed_late ? ` (${work.completed_late} late)` : ""}
+            {work.open} open{work.overdue ? <> · <span className="font-semibold text-task-overdue">{work.overdue} overdue</span></> : null}{work.review_pending ? <> · <span className="font-semibold text-gold-secondary">{work.review_pending} waiting for your review</span></> : null} · {work.completed_recent} done in the last {work.completed_days} days{work.completed_late ? ` (${work.completed_late} late)` : ""}
           </p>
         </div>
         <button className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-gold-secondary transition-colors hover:bg-gold/10" onClick={() => onNavigate("/tasks")} type="button">
@@ -78,6 +78,7 @@ function DelegatedList({ empty, label, onNavigate, rows, timezone }: Readonly<{ 
                     {row.assignees ?? "Unassigned"} · {row.completed_at ? `Done ${when(row.completed_at, timezone)}${row.late ? " · late" : ""}` : `Due ${when(row.due, timezone)}`}
                   </span>
                 </span>
+                {row.review_pending ? <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold-secondary">Review</span> : null}
                 {row.overdue ? <span className="shrink-0 rounded-full bg-task-overdue/10 px-2 py-0.5 text-xs font-semibold text-task-overdue">Overdue</span> : null}
                 <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" />
               </a>

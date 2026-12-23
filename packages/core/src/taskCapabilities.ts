@@ -33,12 +33,16 @@ export function deriveTaskMutationCapability({
   };
 }
 
-/** Review authority is separate from permission to perform the assigned work. */
+/**
+ * Review authority is separate from permission to perform the assigned work. A completed delegated task
+ * is reviewed by the person who delegated it (migration 0599, owner 2026-12-22); In Loop people,
+ * Process Coordinators included, only watch and follow up. The doer never reviews their own work.
+ */
 export function canReviewTask(task: Readonly<{
   task_type: string | null; status: string | null; verification_status: string | null;
-  isWatchedByViewer: boolean; verifier_user_profile_id: string | null;
+  created_by: string | null; assignees?: ReadonlyArray<Readonly<{ id: string }>> | undefined;
 }>, viewerId: string | undefined): boolean {
-  return Boolean(viewerId) && (task.task_type === "delegation" || task.task_type === "checklist")
-    && task.status === "completed" && (task.verification_status === "pending" || task.verification_status === "rejected")
-    && (task.isWatchedByViewer || task.verifier_user_profile_id === viewerId);
+  return Boolean(viewerId) && task.task_type === "delegation"
+    && task.status === "completed" && task.verification_status === "pending"
+    && task.created_by === viewerId && !(task.assignees ?? []).some((assignee) => assignee.id === viewerId);
 }

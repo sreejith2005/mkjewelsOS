@@ -8,6 +8,8 @@ import {
 import type { TaskBundle } from "./api";
 import { TaskAttachmentList } from "./TaskAttachmentList";
 
+const REVIEW_LABEL: Readonly<Record<string, string>> = { pending: "Waiting for review", verified: "Approved", rejected: "Returned for rework" };
+
 // The labels live in @jewelos/core so every surface reads the same words.
 export { formatIndiaDateTime };
 
@@ -28,7 +30,10 @@ export function TaskDetails({ task }: { task: TaskBundle }) {
     task.schedule_kind ? { label: "Repeats", value: paused ? `${taskFrequencyLabel(task.schedule_kind)} · paused` : taskFrequencyLabel(task.schedule_kind) } : null,
     revised ? { label: "Deadline moved", value: originalDue ? `${revised} (was ${originalDue})` : revised } : null,
     task.requires_upload ? { label: "Evidence", value: taskEvidenceLabel(task, task.hasAttachment) } : null,
-    (task.verification_required || (task.verification_status && task.verification_status !== "not_required")) ? { label: "Verification", value: task.verifierName ? `${taskVerificationLabel(task)} · ${task.verifierName}` : taskVerificationLabel(task) } : null,
+    // A delegated task is reviewed by the person who delegated it (0599); In Loop people do not review.
+    task.task_type === "delegation" && task.verification_status && task.verification_status !== "not_required"
+      ? { label: "Review", value: `${REVIEW_LABEL[task.verification_status] ?? taskVerificationLabel(task)}${task.assignerName ? ` · ${task.assignerName}` : ""}` }
+      : task.task_type !== "delegation" && task.verification_status && task.verification_status !== "not_required" ? { label: "Verification", value: task.verifierName ? `${taskVerificationLabel(task)} · ${task.verifierName}` : taskVerificationLabel(task) } : null,
     task.core_task_label ? { label: "Core task", value: task.core_task_label } : null,
   ];
   const shown = details.flatMap((detail) => detail ? [detail] : []);

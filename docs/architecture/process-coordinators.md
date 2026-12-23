@@ -121,6 +121,27 @@ flag, escalate. The rule is `pc_follow_up_slots_due` / `pc_follow_up_slot_of` /
 test cases. `get_pc_follow_up_slots_v1(p_context)` counts slots due, done, missed and still open
 per coordinator for the Supervision filter (same rows and attribution as the dashboard).
 
+## Follow-up notes, revised dates, the "All" lists, and review (0599, owner 2026-12-22)
+
+- **Review is the delegator's.** Since 0439 the first In Loop person reviewed completed work, so a PC put
+  In Loop to follow up was asked to approve it. Now a completed delegated task waits for review by its
+  creator (`created_by`) unless they are a doer (`task_review_status_for`, trigger
+  `task_instances_zz_review_by_delegator`, `verify_recurring_task_with_audit`). In Loop people, PCs
+  included, never review; checklist tasks need no review; the work counts as completed when the doer
+  completes it. In Loop lists show completed work as completed. Recorded history (work inserted finished,
+  edits that do not touch status, review, type or author) is left as it was.
+- **Follow-ups need a note.** `follow_up` requires a remark; its time is the save time. Today's
+  follow-ups (slot, time, action, note) come with each row.
+- **Revise.** `pc_revise_task_v1(task, new due, reason)`: a supervising PC (or `supervision.manage`)
+  moves an open delegated task's `revised_datetime` (the watcher guard lets only that change through
+  under `jewelos.pc_revising_task`), records a `revise` activity with `revised_from` / `revised_to`
+  per doer, notifies the creator and the doers, and audits it. A revision counts as a follow-up.
+- **Lists.** `pc_work_rows_v1` (internal) is the one row source for Home (`get_pc_home_work_v1`) and
+  the "All" list (`get_pc_work_list_v1`, Tasks access, route `/tasks/coordinator?type=...`): tabs,
+  FMS workflows (by flow family) and steps (by stage key), people with counts, search, pages of 50.
+- **Report.** `get_pc_follow_up_slots_v1` adds follow-ups taken (one per save), tasks followed up and
+  revisions per coordinator for the period.
+
 ## Backfill
 
 0497 queues every open task and actionable FMS step (`reason='backfill_0497'`). Until

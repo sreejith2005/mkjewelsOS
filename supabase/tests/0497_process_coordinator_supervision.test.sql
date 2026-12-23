@@ -112,8 +112,8 @@ select is(pg_temp.sup((select id from ids where kind='cross')), 'Sales Staff>Coo
   'receiving doer''s department decides, and overlapping PCs both supervise');
 select is((select count(*) from task_watchers where task_instance_id=(select id from ids where kind='cross')), 0::bigint,
   'supervision does not create In Loop watcher rows');
-select is((select verification_status::text from task_instances where id=(select id from ids where kind='cross')), 'not_required',
-  'supervision does not turn on completion review');
+select is((select verification_status::text from task_instances where id=(select id from ids where kind='cross')), 'pending',
+  'delegated work waits for its delegator''s review (0599), whoever supervises it');
 
 insert into ids values ('shared', pg_temp.task_for(array['49540000-0000-4000-8000-000000000006'::uuid], 'Shared'));
 -- A second doer from another department added outside the composer (import, bulk or direct API).

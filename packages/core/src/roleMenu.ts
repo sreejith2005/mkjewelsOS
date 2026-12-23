@@ -229,5 +229,7 @@ export function getPageForPath(path: string): PageId | undefined {
   if (path === CALL_SHEET_PATH) return "calls";
   // Assigned FMS work is protected by Tasks access, independently of builder access.
   if (path === "/tasks/fms") return "checklist_tasks";
+  // A Process Coordinator's "All" list for one work type (0599); the server checks who is a coordinator.
+  if (path === "/tasks/coordinator") return "checklist_tasks";
   return ALL_MENU_ITEMS.find((item) => item.path === path)?.id;
 }

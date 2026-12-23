@@ -101,6 +101,8 @@ const TasksCalendarPage = lazyPage("tasks-calendar", () => import("@/pages/Tasks
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
 const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
+// A Process Coordinator's "All" list for one work type (0599).
+const PcWorkPage = lazyPage("pc-work", () => import("@/features/home/pcWork/PcWorkPage").then((module) => ({ default: module.PcWorkPage })));
 const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/AssigningLeftPage").then((module) => ({ default: module.AssigningLeftPage })));
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
@@ -502,7 +504,7 @@ function AppShell() {
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
-      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : <TasksPage path={path} />
+      : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : path === "/tasks/coordinator" ? <PcWorkPage onNavigate={navigate} search={search} /> : <TasksPage path={path} />
       : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
       : currentPage === "availability" ? <AvailabilityPage />
           : currentPage === "forms_library" ? <FormsPage />
