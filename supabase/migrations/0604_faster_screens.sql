@@ -1,4 +1,4 @@
--- 0603: faster screens, step 1 of the speed work (owner request 2026-12-23).
+-- 0604: faster screens, step 1 of the speed work (owner request 2026-12-23).
 --
 -- Production statistics (pg_stat_statements, 14-23 Dec) named the slowest calls staff wait for. This
 -- migration changes how four of them work, never what they return:
@@ -17,7 +17,7 @@
 --
 -- And the scheduled job history (cron.job_run_details, 214,000 rows, 339 MB, never trimmed) keeps 3 days.
 -- Each new version was compared row for row with the one it replaces on generated data of production size
--- (126,000 customers, 173,000 contacts, 98,000 review items; 3,000 supervised tasks); supabase/tests/0603 covers the rest.
+-- (126,000 customers, 173,000 contacts, 98,000 review items; 3,000 supervised tasks); supabase/tests/0604 covers the rest.
 
 -- 0. A small store for results that take long to count -----------------------------------------------------------
 create table customer.result_cache (
@@ -28,7 +28,7 @@ create table customer.result_cache (
   computed_at timestamptz not null default now(),
   primary key (tenant_id, name, cache_key)
 );
-comment on table customer.result_cache is 'Counts that take seconds and change slowly (0603). Read and written only inside server functions that check access first.';
+comment on table customer.result_cache is 'Counts that take seconds and change slowly (0604). Read and written only inside server functions that check access first.';
 alter table customer.result_cache enable row level security;
 revoke all on customer.result_cache from public, anon, authenticated, service_role;
 
@@ -70,7 +70,7 @@ AS $function$
      where c.tenant_id = p_tenant and c.book = (select book from x) and c.merged_into_client_id is null and c.archived_at is null
        and (p_view is null or c.franchise_group_id = any (p_view))
        and (p_to is null or coalesce(c.first_seen_at, c.created_at) < ((p_to + 1)::timestamp at time zone 'Asia/Kolkata'))),
-  -- The few distinct written values as one lookup (0603): joined three times as tables, their row estimates
+  -- The few distinct written values as one lookup (0604): joined three times as tables, their row estimates
   -- multiplied and pushed every client through sorts and merge joins.
   names as materialized (select coalesce(jsonb_object_agg(v, customer.dim_label(v)), '{}'::jsonb) as m
                            from (select state as v from c union select city from c union select community from c) u where v is not null),
@@ -108,7 +108,7 @@ begin
   perform customer.crm_assert_view();
   v_view := customer.crm_filter_view(jsonb_build_object('franchise', p_franchise));
   perform set_config('customer.visit_filters', '', true);
-  -- 0603: the choices change slowly and take seconds to count, so one count serves for 15 minutes, per CRM
+  -- 0604: the choices change slowly and take seconds to count, so one count serves for 15 minutes, per CRM
   -- (its store) and per set of franchises in view. What the person may see is still checked above and below.
   v_key := md5(jsonb_build_object('book', customer.current_book(), 'view', v_view)::text);
   v_out := customer.cached_result(v_tenant, 'crm_analytics_options', v_key, interval '15 minutes');
@@ -157,7 +157,7 @@ begin
   v_view := customer.franchises_in_view(p_franchise);
   v_sensitive := public.has_permission('customers.view_sensitive');
   -- One read of the customers, only the columns counted (0476), and one grouping pass for every list of
-  -- counts (0603): the lists used to read the copy again, once each.
+  -- counts (0604): the lists used to read the copy again, once each.
   return (with customer_list_base as materialized (
     select city, community, coalesce(first_origin, first_source) as first_source, segment, data_problems as problems, data_review as review, verify_status as verify,
            (segment is distinct from 'buyer' and coalesce(cardinality(buyer_marks), 0) > 0) as possible,
@@ -230,7 +230,7 @@ AS $function$
     select v.id from fms_instance_stages v,clock c where p_actor=any(v.assigned_to)
       and (v.status::text in ('pending','in_progress','in_review','overdue','blocked') or v.actual_datetime>=c.day_start)
   ), keys as materialized (select wid from sup union select wid from own),
-  -- 0603: what each item's supervision and follow-ups add, worked out once per item. Looked up row by row in
+  -- 0604: what each item's supervision and follow-ups add, worked out once per item. Looked up row by row in
   -- the lists above (which have no index), they made a coordinator's Home slower with every item supervised.
   sup_by as materialized (
     select s.wid,min(s.assigned_at) since,array_agg(distinct s.doer_id) doer_ids,

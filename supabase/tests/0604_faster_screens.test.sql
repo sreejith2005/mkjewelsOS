@@ -1,4 +1,4 @@
--- 0603: faster screens. Same answers as before, kept results checked for access (synthetic only).
+-- 0604: faster screens. Same answers as before, kept results checked for access (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,7 +8,7 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0603 test', 'speed-0603') returning id into t;
+  insert into tenants(name, slug) values ('0604 test', 'speed-0604') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK603') returning id into m;
   insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Store 603', 'S0603', m) returning id into b;
@@ -16,9 +16,9 @@ begin
   insert into fx values ('tenant', t), ('mumbai', m);
   for p in select * from (values ('crm1', 'crm'), ('plain', 'crm'), ('no_crm', 'staff')) as x(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0603@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0604@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0603 ' || p.name, 'E0603-' || p.name, p.name || '-0603@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, d, '0604 ' || p.name, 'E0603-' || p.name, p.name || '-0604@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth), (p.name || '_profile', v_id);
   end loop;
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
