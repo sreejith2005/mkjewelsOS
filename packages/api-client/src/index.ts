@@ -7,4 +7,4 @@ export {
   type JewelosClientConfig,
   type JewelosSessionStorage,
 } from "./client";
-export { supabase } from "./supabase";
+export { supabase, supabasePublicConfig } from "./supabase";

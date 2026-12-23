@@ -141,6 +141,9 @@ object CallPopup {
 
   fun show(context: Context) {
     if (!CallStore.popupEnabled(context) || !canDraw(context)) return
+    // App 4 (owner 2026-12-22): the after-call form floats over whatever is on the screen, like Runo's; JewelOS itself
+    // comes forward only when the floating window cannot be shown.
+    if (CallOverlay.show(context)) return
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     try { context.startActivity(intent) } catch (error: Exception) { /* Android refused: the sheet waits in JewelOS */ }

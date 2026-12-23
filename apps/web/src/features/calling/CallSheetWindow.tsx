@@ -1,0 +1,42 @@
+import { useEffect, useRef, useState } from "react";
+import { PhoneOff } from "@/components/icons";
+import { AfterCallSheet } from "./AfterCallSheet";
+import { startCallSync, syncCalls, useCallSession } from "./callSession";
+import { closeOverlay } from "./nativeCalls";
+
+/**
+ * The page inside the after-call card that floats over other apps (app 4, migration 0600). It hands the phone's
+ * ended calls to the server and shows the form of the call that just ended, exactly as in the app; when the form is
+ * saved or skipped, or there is nothing to fill in, the card closes itself.
+ */
+export function CallSheetWindow({ allowed, canV2 }: Readonly<{ allowed: boolean; canV2: boolean }>) {
+  const session = useCallSession();
+  const [checked, setChecked] = useState(false);
+  const hadSheet = useRef(false);
+  useEffect(() => (allowed ? startCallSync({ canV2 }) : undefined), [allowed, canV2]);
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    // The phone may still be writing the call: look twice before deciding there is nothing to fill in.
+    void syncCalls().then(() => new Promise((resolve) => window.setTimeout(resolve, 2_500))).then(() => syncCalls()).finally(() => { if (active) setChecked(true); });
+    return () => { active = false; };
+  }, [allowed]);
+  useEffect(() => {
+    if (session.sheet) { hadSheet.current = true; return; }
+    if (hadSheet.current) { const timer = window.setTimeout(closeOverlay, 400); return () => window.clearTimeout(timer); }
+    if (checked) { const timer = window.setTimeout(closeOverlay, 2_000); return () => window.clearTimeout(timer); }
+    return undefined;
+  }, [session.sheet, checked]);
+
+  return (
+    <main className="min-h-[100dvh] bg-task-bg text-task-text">
+      {session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : (
+        <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 px-6 text-center" role="status">
+          {!allowed ? <><PhoneOff aria-hidden className="size-8 text-task-text-muted" /><p className="text-sm">Calls are not switched on for your account.</p></>
+            : checked ? <p className="text-sm text-task-text-muted">Nothing to fill in for this call.</p>
+            : <><span aria-hidden className="size-8 animate-spin rounded-full border-2 border-gold border-t-transparent" /><p className="text-sm text-task-text-muted">Saving the call…</p></>}
+        </div>
+      )}
+    </main>
+  );
+}

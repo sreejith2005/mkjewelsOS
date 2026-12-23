@@ -11095,6 +11095,10 @@ export type Database = {
       }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
+      pull_push_notifications_v1: {
+        Args: { p_device_id: string; p_secret: string }
+        Returns: Json
+      }
       query_studio_delete_with_audit: {
         Args: { p_id: string }
         Returns: undefined
@@ -11199,6 +11203,10 @@ export type Database = {
       }
       get_franchise_admin_context: { Args: never; Returns: Json }
       get_section_access_matrix: { Args: never; Returns: Json }
+      register_push_device_v1: {
+        Args: { p_installation_id: string; p_platform?: string }
+        Returns: Json
+      }
       retry_fms_upload: { Args: { p_batch_id: string }; Returns: undefined }
       retry_notification_event_v1: {
         Args: { p_event_id: string }
@@ -14294,6 +14302,10 @@ export type Database = {
       task_uses_director_assignee_picker: {
         Args: { p_actor: Database["public"]["Tables"]["user_profiles"]["Row"] }
         Returns: boolean
+      }
+      unregister_push_device_v1: {
+        Args: { p_installation_id: string }
+        Returns: number
       }
       update_fms_checklist_item_with_audit: {
         Args: { p_completed: boolean; p_item_id: string }

@@ -17,7 +17,7 @@ export function callSetupSteps(status: NativeCallsStatus) {
     { key: "calls", label: "Call history", done: status.incoming && status.permissions.phone_state && status.permissions.call_log },
     { key: "recordings", label: "Call recordings", done: status.permissions.recordings },
     { key: "whatsapp", label: "WhatsApp calls", done: !!status.whatsapp && !!status.access?.notifications },
-    { key: "popup", label: "Open after a call", done: !!status.popup && !!status.access?.overlay },
+    { key: "popup", label: "Call form over any screen", done: !!status.popup && !!status.access?.overlay },
     // The Phone app's own auto recording: Android cannot read that switch, so the person is taken there once, and again
     // when answered calls keep coming without a recording. Google's Phone app keeps its recordings: nothing to do.
     { key: "recorder", label: "Phone app recording", done: !!status.google_dialer || status.recorder === "ok" || (!!status.recorder_confirmed && status.recorder !== "missing") },
