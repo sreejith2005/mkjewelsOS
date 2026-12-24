@@ -12,6 +12,7 @@ import {
   callFilterPayload, callSheetPayload, type CallDashboard, type CallerId, type CallFilters, type CallListAddResult, type CallLists,
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
+  parseOfficePhoneMissing, parsePhoneHistoryStatus, type PhoneHistoryStatus,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -70,6 +71,20 @@ export async function loadInteractionCall(interactionId: string, clientCode: str
   const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_call_of_interaction", clientCode), { p_interaction_id: interactionId }));
   if (error) throw error;
   return as<InteractionCall | null>(data);
+}
+
+/** The person's own phone-history state (0616): taken only with the permission and an office phone in Users. */
+export async function loadPhoneHistoryStatus(): Promise<PhoneHistoryStatus> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_phone_history_status"));
+  if (error) throw error;
+  return parsePhoneHistoryStatus(data);
+}
+
+/** Who has no office phone in Users (people who manage permissions only). */
+export async function loadOfficePhoneMissing(): Promise<ReadonlyMap<string, "none" | "same_as_personal">> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_office_phone_missing"));
+  if (error) throw error;
+  return parseOfficePhoneMissing(data);
 }
 
 export async function lookUpCaller(phone: string, store: CrmStore): Promise<CallerId | null> {

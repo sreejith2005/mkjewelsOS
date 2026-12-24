@@ -416,6 +416,26 @@ else who can make calls:
 Change who is read in Settings > Open permission management > **Who has access** > Take calls from the phone's history
 (**Only these**: tick departments, designations or people). The check runs on the server on every report.
 
+**Office phones only (owner 2026-12-24, migration 0616).** Office numbers are on separate office phones, recorded in
+Users as each person's **Official mobile**. Personal call logs are never used: a person chosen above is read only if
+Users has an office phone for them (`customer.office_phone_status`: a valid Official mobile that is not also their
+Personal mobile). Without one nothing is connected and nothing is an error:
+
+- The Android app shows **No office phone number** ("You don't have an office phone number in Users, so the calls on
+  this phone are not logged.", or that the office number is their personal number) once per app start, instead of
+  **Allow call logging**, and drops what the phone holds as for people not chosen. Calls placed with the Call button
+  are still saved. The page asks `calls_phone_history_status()` first and syncs nothing until it answers, so a failed
+  read never drops a CRM person's calls (it is tried again every 30 seconds).
+- With an office phone, **Allow call logging** names it by its last four digits ("your office phone (••••••1690)").
+- The server drops such calls with reason `no_office_number`, and earlier calls taken from that person's phone are not
+  shown (0615's rule, widened). Adding the office number in Users shows them again and starts reading.
+- **Who has access** for Take calls from the phone's history marks each person without one ("No office phone number:
+  not read", or "Office number is the personal number: not read") and counts them (`calls_office_phone_missing()`,
+  people who manage permissions only; no numbers are sent).
+
+The office number is the one in Users; the app cannot see which phone it runs on, so install the JewelOS app with call
+logging on the office phone.
+
 **No switches (owner 2026-12-21).** Calls > Home has no Phone setup. In the Android app **Allow call logging**
 opens by itself whenever something is missing (once per app start if closed) and asks for each permission in turn;
 `calls.settings` only switches logging on, so once allowed it cannot be switched off from JewelOS. An app older
