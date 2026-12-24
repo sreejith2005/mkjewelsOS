@@ -3,7 +3,7 @@
 A campaign is followed from the idea to the report on one page. It has online and offline activities, each activity has an
 agency or our own people, and under it stands everything that was promised, by when, with the proof that it was done and
 what came out of it. Added 2026-12-17 (migrations 0573-0576), made simple the same day (0578), and guided since
-2026-12-24 (0610). It is a section of JewelOS: same sign-in, people, stores, permissions, notifications, audit log and
+2026-12-24 (0611). It is a section of JewelOS: same sign-in, people, stores, permissions, notifications, audit log and
 storage.
 
 ## 1. How people use it
@@ -46,7 +46,7 @@ Each entry is one of three things (`steps.level`):
 - **task**: work somebody does. One tick.
 - **tip**: guidance. Shown under the activity, never counted, never asked for.
 
-The first ready lists asked for 60 things, the ones since 0610 for 31. What each earlier entry was:
+The first ready lists asked for 60 things, the ones since 0611 for 31. What each earlier entry was:
 
 | Activity | Asked for now | No longer asked for, and where the fact is |
 |---|---|---|
@@ -83,7 +83,7 @@ record. Unpaid spend is shown and does not stop it. A closed campaign can be ope
 |---|---|
 | Tables, access, file storage | `0573_marketing_foundation.sql` (private schema `marketing`) |
 | Kinds, steps, results, the `marketing_simple_*` functions, reminders | `0578_marketing_simple.sql` |
-| Levels and parts of steps, ready lists, one save, close, shorter list, goals | `0610_marketing_guided.sql` |
+| Levels and parts of steps, ready lists, one save, close, shorter list, goals | `0611_marketing_guided.sql` |
 | Menu list, types, and the rules every page shares (`guide.ts`: parts, next action, states, closing review, preview) | `packages/core/src/marketing/` |
 | Calls to the database | `packages/data/src/marketing/api.ts` |
 | Screens | `apps/web/src/features/marketing/` (`Work.tsx`: one line and its form, for the campaign, My work and the calendar) |
@@ -128,7 +128,7 @@ These are only the defaults; Permission Management changes them. On top of the p
   change the promise or the date.
 - A task is ticked, and a fact confirmed, by the person it belongs to or the person in charge of its activity. Only the person in
   charge of the activity marks one as not needed.
-- Closing, opening again, goals and the shorter checklist belong to whoever plans the campaign. 0610 adds no permission.
+- Closing, opening again, goals and the shorter checklist belong to whoever plans the campaign. 0611 adds no permission.
 - A director sees the campaigns of their franchise or store and those for no particular store. Work that names no store
   follows the stores of its campaign (corrected in 0578; before that it was also visible to the other franchise's
   directors).
@@ -156,14 +156,14 @@ Given work and reported problems notify at once. With **Remind everyone once a d
 after 9:00 with how much is late, due today and due tomorrow, and the person in charge of a campaign hears what is late
 in it. The job is `marketing-reminders` (`select public.schedule_marketing_jobs();`, run once by the owner).
 
-## 6. Release (0610)
+## 6. Release (0611)
 
 Run by, or in front of, the owner, with `PRODUCTION_SWITCH_PLAYBOOK.md`.
 
-1. Take a backup. Review the linked dry run: 0610 is new. Apply it. The web app of before keeps working with it, except that
+1. Take a backup. Review the linked dry run: 0611 is new. Apply it. The web app of before keeps working with it, except that
    creating the first checklist tasks gives the shorter lists.
 2. Merge, so that Vercel deploys the web app, and deploy the `ask-kiara` Edge Function (help text, menu list). The new web app
-   needs 0610: until it is applied, Marketing says so. No Android release.
+   needs 0611: until it is applied, Marketing says so. No Android release.
 3. Manage > Settings: look through the ready tasks once. In each running campaign, decide on **See the shorter one**.
 
 **Undo.** Web only: roll back the Vercel deployment; the earlier screens work with the same data and show tips as tasks. Hide

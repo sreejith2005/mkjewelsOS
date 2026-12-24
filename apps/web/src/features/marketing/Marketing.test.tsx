@@ -25,7 +25,7 @@ describe("Marketing section", () => {
   it("says what to do when the database update is not applied yet", async () => {
     api.readMarketingStart!.mockRejectedValue(new Error("Could not find the function public.marketing_simple_start without parameters in the schema cache"));
     show("/marketing");
-    expect(await screen.findByText(/Marketing needs the latest database update \(0610\)/)).toBeTruthy();
+    expect(await screen.findByText(/Marketing needs the latest database update \(0611\)/)).toBeTruthy();
   });
 
   it("has no menu of its own: the pages are in the main menu", async () => {

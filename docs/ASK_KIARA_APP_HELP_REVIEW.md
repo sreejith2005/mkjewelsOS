@@ -222,7 +222,7 @@ who build workflows, the designs.
 - [ ] Administrators: **Settings â Report diagnostics** has Notification delivery health (the CRM synchronization exceptions export was removed 2026-11-20).
 - Kiara: no new read tool. The new reports are not offered to Kiara's `run_report` (pinned to the earlier work reports) until they have allowed and denied eval cases.
 
-## Marketing (menu: Marketing; path /marketing; one guided campaign since 2026-12-24, migration 0610)
+## Marketing (menu: Marketing; path /marketing; one guided campaign since 2026-12-24, migration 0611)
 **What it is:** Marketing guides each campaign from the idea to the report: its online and offline activities, the agency behind every activity, what was promised, what came, the proof, and what it brought. In the main menu it has Campaigns, My work and Calendar; people who follow all marketing, plan it or see amounts also have Manage, with Agencies, Results, Spend and Settings. People see the work that is theirs or their store's. Agencies have no login: the person in charge enters their work. There are no approvals in Marketing. Overview, and the Plan, Tasks and Report tabs of a campaign, became one campaign page on 24 December 2026; old links still open.
 
 **How to:**

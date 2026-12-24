@@ -600,7 +600,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   switching tabs afterwards drops `?view=fms`. A save that still needs approval
   or other doers stays on the page.
 
-## Marketing (migrations 0573-0576, 0578, 0610)
+## Marketing (migrations 0573-0576, 0578, 0611)
 - A person without **Marketing** sees no menu item, and `/marketing` and its functions refuse them.
 - The menu has **Campaigns**, **My work** and **Calendar**, and **Manage** only for people who see all marketing, plan it,
   see amounts or have its settings. Earlier addresses (`/marketing`, `/marketing/spend`, `/marketing/activities/<id>`)

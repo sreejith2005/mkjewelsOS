@@ -1,5 +1,5 @@
 /**
- * Marketing (migrations 0573-0610). Every read and write is one of the database's marketing functions, called as the
+ * Marketing (migrations 0573-0611). Every read and write is one of the database's marketing functions, called as the
  * signed-in person; the database checks access and versions, and records the change.
  */
 import { getSupabase as db } from "@jewelos/api-client/client";

@@ -24,7 +24,7 @@ select pg_temp.keep('view', marketing_simple_campaign(pg_temp.g('c'))::text);
 select is((select v::jsonb ->> 'state' from kept where k = 'view'), 'upcoming', 'It is upcoming until its first day');
 select is((select (v::jsonb ->> 'waiting')::int from kept where k = 'view'), 2, 'Two activities wait for the agency''s plan');
 select is((select (v::jsonb ->> 'items')::int from kept where k = 'view'), 2, 'Store decor has one line for each store');
-select is((select count(*)::int from kept, jsonb_array_elements(v::jsonb -> 'activities') a, jsonb_array_elements(a -> 'steps') t where k = 'view' and t ->> 'level' <> 'tip'), 7, 'Each activity has its short checklist (0610)');
+select is((select count(*)::int from kept, jsonb_array_elements(v::jsonb -> 'activities') a, jsonb_array_elements(a -> 'steps') t where k = 'view' and t ->> 'level' <> 'tip'), 7, 'Each activity has its short checklist (0611)');
 select is((select count(*)::int from kept, jsonb_array_elements(v::jsonb -> 'activities') a, jsonb_array_elements(a -> 'steps') t where k = 'view' and (t ->> 'due_on')::date < pg_temp.d(0)), 0, 'No step is late on the day the campaign is entered');
 select is((select string_agg(distinct pg_temp.look(format('select employee_name from user_profiles where id = %L', i ->> 'owner_id')), ',') from kept, jsonb_array_elements(v::jsonb -> 'activities') a, jsonb_array_elements(a -> 'items') i where k = 'view'), 'Planner', 'Store lines belong to the person in charge when the store has no manager');
 select pg_temp.find('infl', format('select id from marketing.activities where campaign_id = %L and parent_id is null and name like ''Influencer%%''', pg_temp.g('c')));

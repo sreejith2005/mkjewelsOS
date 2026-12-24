@@ -1,4 +1,4 @@
--- Marketing as one guided campaign (0610): the owner's festival scenario, the earlier long checklist, and who may do what.
+-- Marketing as one guided campaign (0611): the owner's festival scenario, the earlier long checklist, and who may do what.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
