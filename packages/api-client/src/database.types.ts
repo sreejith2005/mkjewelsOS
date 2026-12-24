@@ -11220,7 +11220,7 @@ export type Database = {
         Returns: Json
       }
       get_report_filter_options: {
-        Args: { p_flow_family_id?: string }
+        Args: { p_flow_family_id?: string | null; p_include_inactive?: boolean }
         Returns: Json
       }
       get_report_export_download_url: {
@@ -11240,7 +11240,10 @@ export type Database = {
       get_task_evidence_workspace: { Args: { p_filter?: Json }; Returns: Json }
       get_task_performance_dashboard_v1: { Args: { p_context?: Json }; Returns: Json }
       get_task_performance_fms_stages_v1: { Args: { p_context: Json }; Returns: Json }
-      get_task_performance_options_v1: { Args: never; Returns: Json }
+      get_task_performance_options_v1: {
+        Args: { p_include_inactive?: boolean }
+        Returns: Json
+      }
       get_task_performance_records_v1: {
         Args: {
           p_bucket: string

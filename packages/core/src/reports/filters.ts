@@ -19,6 +19,7 @@ export function parseReportFilters(input: URLSearchParams | Readonly<Record<stri
     if (key === "page" || key === "page_size") continue;
     const value = get(key)?.trim();
     if (!value) continue;
+    if (key === "include_inactive" && value !== "true") continue;
     if ((key === "from" || key === "to") && !DATE.test(value)) throw new Error(`Invalid ${key} date`);
     if (UUID_KEYS.has(key) && !UUID.test(value)) throw new Error(`Invalid ${key}`);
     if (key === "status" && !/^[a-z_]{1,40}$/.test(value)) throw new Error("Invalid report status");

@@ -64,8 +64,8 @@ export async function fetchTaskPerformanceStages(filter: PerformanceFilter, sign
   return parsePerformanceStages(data);
 }
 
-export async function fetchTaskPerformanceOptions(signal?: AbortSignal): Promise<PerformanceOptions> {
-  const request = getSupabase().rpc("get_task_performance_options_v1");
+export async function fetchTaskPerformanceOptions(signal?: AbortSignal, includeInactive = false): Promise<PerformanceOptions> {
+  const request = getSupabase().rpc("get_task_performance_options_v1", { p_include_inactive: includeInactive });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return parsePerformanceOptions(data);

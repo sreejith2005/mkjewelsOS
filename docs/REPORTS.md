@@ -276,3 +276,7 @@ Reports › Supervision (`get_supervision_dashboard_v1`, `get_supervision_record
   CRM customer data stays company-wide (owner decision 2026-11-06).
 - Form answers come from the saved submission snapshot; hidden-by-condition answers export
   blank; attachments export file names only (never a storage path or signed URL).
+
+### Active and inactive employees
+
+The EM report, Employee Task Performance and Employee Availability start with active employees. **Include inactive employees** adds inactive and former employees within the same access scope. The filter applies to totals, drill-downs, and the Employee Task Performance CSV. The shared Super Admin login and archived duplicate profiles are omitted from employee reporting. Historical task, FMS and form records keep their existing attribution.

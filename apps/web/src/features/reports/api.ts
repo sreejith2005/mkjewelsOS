@@ -19,8 +19,8 @@ export async function signedExportUrl(id:string):Promise<string>{const {data,err
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const optionList=(value:unknown):ReportOption[]=>Array.isArray(value)?value.flatMap((raw)=>{const item=record(raw);return typeof item.id==="string"&&typeof item.name==="string"?[{id:item.id,name:item.name}]:[];}):[];
 /** Forms, workflows, their stages and employees the reader may filter by (names only, in scope). */
-export async function fetchReportFilterOptions(flowFamilyId?:string):Promise<ReportFilterOptions>{
-  const args:{p_flow_family_id?:string}=flowFamilyId?{p_flow_family_id:flowFamilyId}:{};
+export async function fetchReportFilterOptions(flowFamilyId?:string,includeInactive=false):Promise<ReportFilterOptions>{
+  const args={p_flow_family_id:flowFamilyId??null,p_include_inactive:includeInactive};
   const {data,error}=await supabase.rpc("get_report_filter_options",args);
   if(error)throw error;
   const payload=record(data);

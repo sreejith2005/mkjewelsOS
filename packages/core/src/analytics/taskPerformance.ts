@@ -71,6 +71,7 @@ export type PerformanceFilter = {
   branch_id?: string | undefined;
   department_id?: string | undefined;
   designation_id?: string | undefined;
+  include_inactive?: true | undefined;
   user_profile_id?: string | undefined;
   flow_id?: string | undefined;
   kind: PerformanceKind;
@@ -488,6 +489,8 @@ export function parsePerformanceFilter(input: unknown, today: string = performan
     delete result.department_id;
     delete result.designation_id;
     delete result.user_profile_id;
+  } else if (o.include_inactive === true || o.include_inactive === "true") {
+    result.include_inactive = true;
   }
   const kind = PERFORMANCE_KINDS.find((k) => k === o.kind);
   if (kind) result.kind = kind;
@@ -503,11 +506,12 @@ export function performanceContext(filter: PerformanceFilter): Record<string, st
     const value = filter[key];
     if (value) context[key] = value;
   }
+  if (filter.scope === "team" && filter.include_inactive) context.include_inactive = "true";
   if (filter.kind !== "all") context.kind = filter.kind;
   return context;
 }
 
-const SEARCH_KEYS = ["scope", "period", "from", "to", "branch_id", "department_id", "designation_id", "user_profile_id", "flow_id", "kind", "granularity"] as const;
+const SEARCH_KEYS = ["scope", "period", "from", "to", "branch_id", "department_id", "designation_id", "user_profile_id", "flow_id", "kind", "granularity", "include_inactive"] as const;
 
 export function encodePerformanceSearch(filter: PerformanceFilter): string {
   const params = new URLSearchParams();

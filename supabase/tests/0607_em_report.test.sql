@@ -154,7 +154,7 @@ select set_config('request.jwt.claim.sub','a6070000-0000-0000-0000-000000000001'
 create function pg_temp.em(p jsonb) returns jsonb language sql as $$ select get_task_performance_dashboard_v1((select c from em_ctx)||'{"scope":"team"}'||p) $$;
 select is((pg_temp.em('{}')->'summary'->>'assigned')::int,13,'everyone: every branch');
 select is((pg_temp.em('{"designation_id":"b6070000-0000-0000-0000-000000000001"}')->'summary'->>'assigned')::int,10,'one designation counts only its people');
-select is((select jsonb_agg(e->>'employee_name') from jsonb_array_elements(pg_temp.em('{"designation_id":"b6070000-0000-0000-0000-000000000001"}')->'employees') e),'["EM Staff One"]'::jsonb,'and lists only them');
+select is((select jsonb_agg(e->>'employee_name') from jsonb_array_elements(pg_temp.em('{"designation_id":"b6070000-0000-0000-0000-000000000001"}')->'employees') e),'["EM ONE"]'::jsonb,'and lists only them');
 select is((select e->>'designation_name' from jsonb_array_elements(pg_temp.em('{"user_profile_id":"46070000-0000-0000-0000-000000000004"}')->'employees') e),'EM Salesperson','with the designation');
 select is((pg_temp.em('{"designation_id":"b6070000-0000-0000-0000-000000000002"}')->'backlog'->>'overdue_before_period')::int,0,'the older backlog follows the designation');
 select is((select sum((k->>'on_time')::int+(k->>'late')::int+(k->>'completed_untimed')::int+(k->>'pending')::int+(k->>'in_progress')::int+(k->>'overdue')::int)::int

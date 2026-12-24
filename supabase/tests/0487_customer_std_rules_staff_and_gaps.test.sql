@@ -37,18 +37,18 @@ end $$;
 
 -- Staff names.
 select is(pg_temp.outcome('salesperson', 'ZZQMITU'), 'resolved', 'a Sales first name is known');
-select is(pg_temp.label('salesperson', 'ZZQMITU'), 'Zzqmitu Sharma', '... as the person in Users');
-select is(pg_temp.label('salesperson', 'zzqkarishma patel'), 'Zzqkarishma Patel', 'a CRM full name is known');
-select is(pg_temp.label('do_not_contact_noted_by', 'Zzqkarishma'), 'Zzqkarishma Patel', '... also for "Do not contact, noted by"');
-select isnt(pg_temp.label('salesperson', 'Zzqanya'), 'Zzqanya Rao', 'someone outside Sales and CRM is not added (0502: the name as written becomes its own value)');
-select isnt(pg_temp.label('salesperson', 'Zzqpriya'), 'Zzqpriya Shah', 'a first name two people share is not guessed');
+select is(pg_temp.label('salesperson', 'ZZQMITU'), 'ZZQMITU SHARMA', '... as the person in Users');
+select is(pg_temp.label('salesperson', 'zzqkarishma patel'), 'ZZQKARISHMA PATEL', 'a CRM full name is known');
+select is(pg_temp.label('do_not_contact_noted_by', 'Zzqkarishma'), 'ZZQKARISHMA PATEL', '... also for "Do not contact, noted by"');
+select isnt(pg_temp.label('salesperson', 'Zzqanya'), 'ZZQANYA RAO', 'someone outside Sales and CRM is not added (0502: the name as written becomes its own value)');
+select isnt(pg_temp.label('salesperson', 'Zzqpriya'), 'ZZQPRIYA SHAH', 'a first name two people share is not guessed');
 select is(pg_temp.label('salesperson', 'Zzqtehreen Khan'), 'Zzqtehreen', 'an existing value of the same first name gains the full name');
 
 -- Users stays in sync.
-update user_profiles set department_id = (select id from fx where label = 'sales') where employee_name = 'Zzqanya Rao';
-select is(pg_temp.label('salesperson', 'Zzqanya'), 'Zzqanya Rao', 'moving someone to Sales makes their name known');
-update user_profiles set employee_name = 'Zzqmitu Sharma Jain' where employee_name = 'Zzqmitu Sharma';
-select is(pg_temp.label('salesperson', 'Zzqmitu Sharma Jain'), 'Zzqmitu Sharma', 'a renamed user: the new name is a spelling of the same person');
+update user_profiles set department_id = (select id from fx where label = 'sales') where employee_name = 'ZZQANYA RAO';
+select is(pg_temp.label('salesperson', 'Zzqanya'), 'ZZQANYA RAO', 'moving someone to Sales makes their name known');
+update user_profiles set employee_name = 'Zzqmitu Sharma Jain' where employee_name = 'ZZQMITU SHARMA';
+select is(pg_temp.label('salesperson', 'Zzqmitu Jain'), 'ZZQMITU SHARMA', 'a renamed user: the new name is a spelling of the same person');
 
 -- Rule engine version 2.
 select ok(customer.std_engine_version() >= 2, 'engine version 2 or later: every spelling is looked at again');

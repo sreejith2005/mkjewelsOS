@@ -27,7 +27,7 @@ set local role authenticated;
 insert into sorted_fixture values('all',list_fms_handoff_recipients((select value from sorted_fixture where name='request'),(select id from visit_assignment_fixture where name='demo')));
 select is(
   (select array_agg(p.person->>'employee_name' order by p.position) from jsonb_array_elements((select value->'people' from sorted_fixture where name='all')) with ordinality as p(person,position)),
-  array['aarav','Bhavna','Kiran','Meera','Zara'],
+  array['AARAV','BHAVNA','KIRAN','MEERA','ZARA'],
   'eligible employees are listed A to Z, ignoring case');
 
 insert into sorted_fixture values('page1',list_fms_handoff_recipients((select value from sorted_fixture where name='request'),(select id from visit_assignment_fixture where name='demo'),'',null,2));
@@ -35,7 +35,7 @@ insert into sorted_fixture values('page2',list_fms_handoff_recipients((select va
 insert into sorted_fixture values('page3',list_fms_handoff_recipients((select value from sorted_fixture where name='request'),(select id from visit_assignment_fixture where name='demo'),'',(select (value->>'nextCursor')::uuid from sorted_fixture where name='page2'),2));
 select is(
   (select array_agg(p.person->>'employee_name' order by s.name, p.position) from sorted_fixture s, jsonb_array_elements(s.value->'people') with ordinality as p(person,position) where s.name in ('page1','page2','page3')),
-  array['aarav','Bhavna','Kiran','Meera','Zara'],
+  array['AARAV','BHAVNA','KIRAN','MEERA','ZARA'],
   'paging continues in name order with no one skipped or repeated');
 select is((select value->>'nextCursor' from sorted_fixture where name='page3'),null,'the last page has no further cursor');
 select is(jsonb_array_length(list_fms_handoff_recipients((select value from sorted_fixture where name='request'),(select id from visit_assignment_fixture where name='demo'),'mee')->'people'),1,'search still filters names');

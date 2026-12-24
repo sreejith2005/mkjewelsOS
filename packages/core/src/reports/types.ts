@@ -4,7 +4,7 @@ import type { UserRole } from "../roleMenu.ts";
 export type ReportFilterKey =
   | "from" | "to" | "branch_id" | "department_id" | "status" | "user_profile_id" | "page" | "page_size"
   | "form_family_id" | "flow_family_id" | "stage_key" | "work_kind" | "search"
-  | "crm_branch_id" | "crm_employee_id" | "crm_name" | "source" | "customer_type" | "purchase_class" | "client_id";
+  | "crm_branch_id" | "crm_employee_id" | "crm_name" | "source" | "customer_type" | "purchase_class" | "client_id" | "include_inactive";
 
 /** How a cell is shown and exported. Phones stay text; instants are shown in Asia/Kolkata. */
 export type ReportColumnFormat = "text" | "phone" | "instant" | "date" | "boolean" | "number" | "percent" | "minutes" | "hours" | "status";
@@ -42,6 +42,7 @@ export type ReportDefinition = Readonly<{
 }>;
 
 export type ReportFilters = Readonly<{
+  include_inactive?: "true" | undefined;
   from?: string;
   to?: string;
   branch_id?: string;

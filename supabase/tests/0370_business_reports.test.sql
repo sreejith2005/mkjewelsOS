@@ -188,10 +188,10 @@ select is((pg_temp.report('work_register','{"work_kind":"fms"}')->>'total')::int
       and (w.planned_datetime at time zone 'Asia/Kolkata')::date between (now() at time zone 'Asia/Kolkata')::date-30 and (now() at time zone 'Asia/Kolkata')::date),
   'FMS steps are due work exactly when their (half-day) deadline falls in the period');
 select is((select r->>'assigned'||'/'||(r->>'completed')||'/'||(r->>'overdue')||'/'||(r->>'on_time_completed')||'/'||(r->>'delayed_completed')||'/'||(r->>'completion_rate')
-  from jsonb_array_elements(pg_temp.report('employee_task_performance','{"work_kind":"task"}')->'rows') r where r->>'employee_name'='BR staff'),
+  from jsonb_array_elements(pg_temp.report('employee_task_performance','{"work_kind":"task"}')->'rows') r where r->>'employee_name'='BR STAFF'),
   '4/2/2/1/1/50.0','employee task counts follow the documented formulas');
 -- Reconcile against the source tables directly.
-select is((select (r->>'assigned')::int from jsonb_array_elements(pg_temp.report('employee_task_performance','{"work_kind":"task"}')->'rows') r where r->>'employee_name'='BR staff'),
+select is((select (r->>'assigned')::int from jsonb_array_elements(pg_temp.report('employee_task_performance','{"work_kind":"task"}')->'rows') r where r->>'employee_name'='BR STAFF'),
   (select count(*)::int from task_instances ti join task_assignees ta on ta.task_instance_id=ti.id and ta.is_active join br_fixture f on f.name='staff' and f.id=ta.user_profile_id
     where ti.deleted_at is null and ti.status<>'rejected' and coalesce(ti.revised_datetime,ti.planned_datetime)>=((now() at time zone 'Asia/Kolkata')::date-30)::timestamp at time zone 'Asia/Kolkata'),
   'assigned reconciles with the source task records');

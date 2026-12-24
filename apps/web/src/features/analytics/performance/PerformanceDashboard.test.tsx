@@ -115,6 +115,24 @@ describe("employee performance", () => {
     expect(screen.getAllByText("No data").length).toBeGreaterThan(0);
   });
 
+  it("loads the inactive roster only when requested and drops it when switched off", async () => {
+    auth.permissions = new Set(["dashboard.view_team_performance"]);
+    api.fetchTaskPerformance.mockResolvedValue(payload("team"));
+    api.fetchTaskPerformanceOptions.mockResolvedValue(options);
+    render(<PerformanceDashboard mode="em" />);
+    const include = await screen.findByRole("checkbox", { name: "Include inactive employees" });
+    expect((include as HTMLInputElement).checked).toBe(false);
+    expect(api.fetchTaskPerformanceOptions).toHaveBeenLastCalledWith(expect.anything(), false);
+
+    fireEvent.click(include);
+    await waitFor(() => expect(api.fetchTaskPerformanceOptions).toHaveBeenLastCalledWith(expect.anything(), true));
+    expect(api.fetchTaskPerformance).toHaveBeenLastCalledWith(expect.objectContaining({ include_inactive: true }), expect.anything());
+
+    fireEvent.click(include);
+    await waitFor(() => expect(api.fetchTaskPerformanceOptions).toHaveBeenLastCalledWith(expect.anything(), false));
+    expect(api.fetchTaskPerformance.mock.lastCall?.[0].include_inactive).toBeUndefined();
+  });
+
   it("reports a failed load instead of drawing zeros", async () => {
     api.fetchTaskPerformance.mockRejectedValue({ code: "42501", message: "Team performance is not authorized" });
     api.fetchTaskPerformanceOptions.mockResolvedValue(options);

@@ -72,8 +72,9 @@ export function PerformanceDashboard({ mode }: Readonly<{ mode: PerformanceMode 
   const key = JSON.stringify(filter);
   const load = useCallback((signal: AbortSignal) => fetchTaskPerformance(filter, signal), [filter]);
   const main = usePerformanceRequest(key, load);
-  const loadOptions = useCallback((signal: AbortSignal) => fetchTaskPerformanceOptions(signal), []);
-  const options = usePerformanceRequest("options", loadOptions);
+  const includeInactive = filter.include_inactive === true;
+  const loadOptions = useCallback((signal: AbortSignal) => fetchTaskPerformanceOptions(signal, includeInactive), [includeInactive]);
+  const options = usePerformanceRequest(`options:${includeInactive}`, loadOptions);
   // Points per delayed task; the defaults (1 and 1) stand in if the read fails.
   const penaltyRequest = usePerformanceRequest("penalty", loadTaskPenaltySettings);
   const penalty = penaltyRequest.data ?? DEFAULT_TASK_PENALTY_SETTINGS;

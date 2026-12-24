@@ -61,7 +61,13 @@ export function ReportsView({keepAddress=false,only}:{keepAddress?:boolean;only?
   const canExport=!!definition?.exportEligible&&hasPermission(access,"reports.export");
 
   useEffect(()=>{if(elevated)void fetchReportingOptions().then(setPlaces).catch(()=>undefined);},[elevated]);
-  useEffect(()=>{if(!definition)return;void fetchReportFilterOptions(filters.flow_family_id).then(setChoices).catch(()=>undefined);},[definition,filters.flow_family_id]);
+  useEffect(()=>{
+    if(!definition)return;
+    let current=true;
+    void fetchReportFilterOptions(filters.flow_family_id,filters.include_inactive==="true")
+      .then((options)=>{if(current)setChoices(options);}).catch(()=>undefined);
+    return ()=>{current=false;};
+  },[definition,filters.flow_family_id,filters.include_inactive]);
 
   const load=useCallback(async(showLoading=true)=>{
     if(!definition)return;
@@ -92,6 +98,14 @@ export function ReportsView({keepAddress=false,only}:{keepAddress?:boolean;only?
   const changeReport=(next:ReportDefinition|undefined)=>{if(!next||next.key===definition?.key)return;setDefinition(next);setData(null);setSearchText("");
     setFilters((current)=>startingFilters(next,{...(current.from&&current.to?{from:current.from,to:current.to}:{}),...(next.family&&next.family===definition?.family?Object.fromEntries(Object.entries(current).filter(([key,value])=>next.filters.includes(key as ReportFilterKey)&&value!==undefined).map(([key,value])=>[key,String(value)])):{}),page_size:String(current.page_size)}));};
   const changeFilters=(patch:FilterPatch)=>setFilters((current)=>{const next={...current,page:1,...patch} as Record<string,unknown>;for(const key of Object.keys(next))if(next[key]===""||next[key]===undefined)delete next[key];return next as ReportFilters;});
+  const changeInactive = (include: boolean) => {
+    generation.current += 1;
+    setData(null);
+    setLoading(true);
+    setChoices((current) => ({ ...current, employees: [] }));
+    changeFilters({ include_inactive: include ? "true" : undefined, user_profile_id: undefined });
+  };
+
   const doExport=async()=>{if(!definition)return;setExporting(true);setMessage(null);setError(null);try{
     await requestExport(definition.key,jewelosReportFilters(filters));setMessage("Your CSV is being prepared. It appears under “Your exports” below, usually within a minute.");
     await loadHistory();}catch(caught){setError(caught instanceof Error?caught.message:"Export request failed");}finally{setExporting(false);}};
@@ -158,6 +172,7 @@ export function ReportsView({keepAddress=false,only}:{keepAddress?:boolean;only?
         {has("work_kind")?<Labelled label="Task type"><select className={field} onChange={(event)=>changeFilters({work_kind:event.target.value==="all"?undefined:event.target.value})} value={filters.work_kind??"all"}>{WORK_KINDS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Labelled>:null}
         {canSelectBranch&&has("branch_id")?<Labelled label="Branch"><select className={field} onChange={(event)=>changeFilters({branch_id:event.target.value,department_id:undefined})} value={filters.branch_id??""}><option value="">All branches</option>{places.branches.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Labelled>:null}
         {elevated&&has("department_id")?<Labelled label="Department"><select className={field} onChange={(event)=>changeFilters({department_id:event.target.value})} value={filters.department_id??""}><option value="">All departments</option>{scopedDepartments.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Labelled>:null}
+        {has("include_inactive")?<label className="flex min-h-11 items-center gap-2 text-sm"><input checked={filters.include_inactive==="true"} onChange={(event)=>changeInactive(event.target.checked)} type="checkbox"/>Include inactive employees</label>:null}
         {elevated&&has("user_profile_id")?<Labelled label="Employee"><select className={field} onChange={(event)=>changeFilters({user_profile_id:event.target.value})} value={filters.user_profile_id??""}><option value="">All employees</option>{employeeChoices.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Labelled>:null}
         {has("customer_type")?<Labelled label="Lead or client"><select className={field} onChange={(event)=>changeFilters({customer_type:event.target.value})} value={filters.customer_type??""}><option value="">Leads and clients</option><option value="lead">Leads</option><option value="client">Clients</option></select></Labelled>:null}
         {has("purchase_class")?<Labelled label="Purchase status"><select className={field} onChange={(event)=>changeFilters({purchase_class:event.target.value})} value={filters.purchase_class??""}><option value="">Any</option>{PURCHASE_CLASSES.map((item)=><option key={item} value={item}>{item}</option>)}</select></Labelled>:null}

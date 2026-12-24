@@ -202,6 +202,36 @@ select is((select jsonb_build_object('assigned',r->'assigned','completed',r->'co
   from jsonb_array_elements(get_report_data('employee_task_performance',(select c from perf_ctx)||'{"preset":"custom","user_profile_id":"43820000-0000-0000-0000-000000000003"}')->'rows') r),
   '{"assigned":10,"completed":5,"on_time_completed":2,"overdue":2}'::jsonb,'Employee Task Performance report equals the Dashboard for S1');
 
+-- An inactive login can retain an active working status and historical work.
+reset role;
+update user_profiles set account_status='inactive', is_login_enabled=false
+where id='43820000-0000-0000-0000-000000000004';
+set local role authenticated;
+select is((get_task_performance_dashboard_v1((select c from perf_ctx)||'{"scope":"team"}')->'summary'->>'assigned')::int,
+  10,'EM excludes inactive account work from totals by default');
+select is((get_task_performance_dashboard_v1((select c from perf_ctx)||'{"scope":"team","include_inactive":true}')->'summary'->>'assigned')::int,
+  13,'EM opt-in restores inactive account work');
+select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","user_profile_id":"43820000-0000-0000-0000-000000000004"}','assigned')->>'total')::int,
+  0,'direct filter does not bypass the active roster default');
+select is((get_task_performance_records_v1((select c from perf_ctx)||'{"scope":"team","include_inactive":true,"user_profile_id":"43820000-0000-0000-0000-000000000004"}','assigned')->>'total')::int,
+  3,'inactive account drilldown matches the opted-in cohort');
+select ok(not (get_task_performance_options_v1()->'employees' @> '[{"id":"43820000-0000-0000-0000-000000000004"}]'),
+  'inactive account is omitted from the picker by default');
+select ok(get_task_performance_options_v1(true)->'employees' @> '[{"id":"43820000-0000-0000-0000-000000000004"}]',
+  'inactive account is selectable with the opt-in');
+select is((get_report_data('employee_task_performance',(select c from perf_ctx)||'{"preset":"custom","user_profile_id":"43820000-0000-0000-0000-000000000004"}')->>'total')::int,
+  0,'employee report excludes inactive accounts by default');
+select is((get_report_data('employee_task_performance',(select c from perf_ctx)||'{"preset":"custom","include_inactive":"true","user_profile_id":"43820000-0000-0000-0000-000000000004"}')->'rows'->0->>'assigned')::int,
+  3,'report opt-in uses the same work');
+select ok(not (get_report_filter_options()->'employees' @> '[{"id":"43820000-0000-0000-0000-000000000004"}]'),
+  'catalogue filter defaults to active employees');
+reset role;
+update user_profiles set account_status='active', is_login_enabled=true
+where id='43820000-0000-0000-0000-000000000004';
+select is((select employee_name from user_profiles where id='43820000-0000-0000-0000-000000000003'),
+  'PERF ONE','insert standardizes a three-word employee name');
+set local role authenticated;
+
 -- ------------------------------------------------------------------ manager: explicit grant only
 select set_config('request.jwt.claim.sub','a3820000-0000-0000-0000-000000000002',true);
 select throws_ok($$select get_task_performance_dashboard_v1((select c from perf_ctx)||'{"scope":"team"}')$$,'42501',null,'manager role alone does not grant company-wide performance');

@@ -125,7 +125,7 @@ export {
   validateOwnPasswordChange,
 } from "./userCredentials";
 export { eligibleBuddies, type BuddyCandidate, type BuddyScope } from "./buddyEligibility";
-export { isFormerEmployee, type EmploymentState } from "./formerEmployees";
+export { isActiveEmployee, isFormerEmployee, isSharedAdminAccount, type EmploymentState } from "./formerEmployees";
 export * from "./forms";
 export * from "./fms";
 export * from "./notifications";

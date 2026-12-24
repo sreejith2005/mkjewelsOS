@@ -43,10 +43,10 @@ select ok(not exists (select 1 from get_quick_delegation_access() where enabled)
 select lives_ok($$ select save_quick_delegation_access(pg_temp.fid('Owner'), true) $$, 'A Super Admin can turn it on for themselves');
 select ok(has_permission('tasks.quick_delegation'), 'and it takes effect for them');
 select lives_ok($$ select save_quick_delegation_access(pg_temp.fid('Staff'), true) $$, 'Turn it on for someone else');
-select is((select array_agg(employee_name order by employee_name) from get_quick_delegation_access() where enabled), array['Owner', 'Staff'], 'Both now show as on, listed first');
+select is((select array_agg(employee_name order by employee_name) from get_quick_delegation_access() where enabled), array['OWNER', 'STAFF'], 'Both now show as on, listed first');
 select lives_ok($$ select save_quick_delegation_access(pg_temp.fid('Staff'), true) $$, 'Saving the same value again is accepted');
 select lives_ok($$ select save_quick_delegation_access(pg_temp.fid('Staff'), false) $$, 'Turn it off');
-select ok(not exists (select 1 from get_quick_delegation_access() where employee_name = 'Staff' and enabled), 'and it is gone');
+select ok(not exists (select 1 from get_quick_delegation_access() where employee_name = 'STAFF' and enabled), 'and it is gone');
 select throws_ok($$ select save_quick_delegation_access(pg_temp.fid('Former'), true) $$, '22023', 'Quick delegation can only be given to an active person', 'Inactive people cannot get it');
 select throws_ok($$ select save_quick_delegation_access(pg_temp.fid('Outsider'), true) $$, '42501', 'Profile not found or not accessible', 'Another company is out of reach');
 select throws_ok($$ select save_quick_delegation_access(null, true) $$, '22023', 'A person and on or off are required', 'A person is required');

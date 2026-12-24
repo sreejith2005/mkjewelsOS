@@ -8,7 +8,7 @@ vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
 vi.mock("@/pages/UserManagementPage", () => ({ AddUserForm: () => null, EditUser: () => null }));
 vi.mock("@jewelos/data/users/api", () => ({ updateUserProfile: mocks.update }));
 vi.mock("@jewelos/api-client", () => ({ supabase: { from: (table: string) => {
-  const person = (id: string, name: string, account_status: string, working_status = "active") => ({ id, employee_name: name, employee_code: id, email: `${id}@example.invalid`, department_id: "dept", branch_id: "branch", account_status, working_status, user_role: "staff" });
+  const person = (id: string, name: string, account_status: string, working_status = "active") => ({ id, employee_name: name, employee_code: id, email: `${id}@example.invalid`, department_id: "dept", branch_id: "branch", account_status, working_status, is_login_enabled: account_status === "active", user_role: "staff" });
   const records: Record<string, unknown[]> = {
     user_profiles: [person("asha", "Asha", "active"), person("ravi", "Ravi", "inactive"), person("old", "Old", "suspended"), person("actor", "Actor", "active")],
     departments: [{ id: "dept", branch_id: "branch", name: "Sales" }], branches: [{ id: "branch", name: "Branch" }], dropdown_masters: [],
@@ -23,6 +23,8 @@ it("switches an account between Active and Inactive through the audited profile 
   mocks.update.mockResolvedValue(undefined);
   render(<TeamDirectoryPage />); await act(async () => {});
   expect(status("Asha").getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByText("Ravi")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include inactive employees" }));
   expect(status("Ravi").getAttribute("aria-checked")).toBe("false");
   // An older Suspended account cannot sign in, so it reads as Inactive.
   expect(status("Old").getAttribute("aria-checked")).toBe("false");
@@ -39,6 +41,7 @@ it("never offers the switch on your own account or to people who cannot manage u
   cleanup(); mocks.manage = false;
   render(<TeamDirectoryPage />); await act(async () => {});
   expect(screen.queryAllByRole("switch")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include inactive employees" }));
   expect(screen.getAllByText("Inactive").length).toBe(2);
 });
 

@@ -109,6 +109,14 @@ export function PerformanceFilters({ filter, options, onChange }: { filter: Perf
               <option value="">All designations</option>
               {(options?.designations ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                checked={filter.include_inactive === true}
+                onChange={(event) => apply({ include_inactive: event.target.checked ? true : undefined, user_profile_id: undefined })}
+                type="checkbox"
+              />
+              Include inactive employees
+            </label>
             <select aria-label="Employee" className={field} onChange={(e) => apply({ user_profile_id: e.target.value })} value={filter.user_profile_id ?? ""}>
               <option value="">All employees</option>
               {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
