@@ -547,7 +547,7 @@ begin
     (task_type='fms' and status in ('pending','in_progress','in_review','overdue')) or
     (task_type<>'fms' and (deadline>=day_start and deadline<day_start+interval '1 day'
       or (status not in ('completed','rejected','blocked') and (deadline<day_start or (deadline>=day_start+interval '1 day' and task_template_id is null))))))
-   
+
    and (kind_filter='all' or kind=kind_filter) and (priority_filter='all' or priority::text=priority_filter)
    and (day_from is null or deadline>=day_from::timestamp at time zone 'Asia/Kolkata')
    and (day_to is null or deadline<(day_to+1)::timestamp at time zone 'Asia/Kolkata')
