@@ -213,11 +213,16 @@ export function canUseWorkingStatus(access: AccessContext, controls: SectionCont
   return ownPageAccess(access, controls, "availability") === "allowed";
 }
 
-/** Pages that are no destination of their own: their screens live in another section (Availability in Attendance, 0609). */
-const NOT_IN_MENU: ReadonlySet<PageId> = new Set<PageId>(["availability"]);
+/**
+ * A section people open from the menu and Developer Mode switches on its own: built, and not inside another section
+ * (SECTION_PARENT). The menu and Developer Mode both ask here, so a merged section leaves both at once.
+ */
+export function isSectionDestination(page: PageId): boolean {
+  return isImplementedPage(page) && !SECTION_PARENT[page];
+}
 
 export function getAccessibleMenu(access: AccessContext, controls: SectionControls): readonly MenuItem[] {
-  return ALL_MENU_ITEMS.filter((item) => !NOT_IN_MENU.has(item.id) && resolvePageAccess(access, controls, item.id) === "allowed");
+  return ALL_MENU_ITEMS.filter((item) => isSectionDestination(item.id) && resolvePageAccess(access, controls, item.id) === "allowed");
 }
 
 export function isPermissionEffect(value: unknown): value is PermissionEffect {
