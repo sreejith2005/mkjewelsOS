@@ -9,11 +9,11 @@ import { closeOverlay } from "./nativeCalls";
  * ended calls to the server and shows the form of the call that just ended, exactly as in the app; when the form is
  * saved or skipped, or there is nothing to fill in, the card closes itself.
  */
-export function CallSheetWindow({ allowed, canV2 }: Readonly<{ allowed: boolean; canV2: boolean }>) {
+export function CallSheetWindow({ allowed, canV2, phoneHistory }: Readonly<{ allowed: boolean; canV2: boolean; phoneHistory: boolean }>) {
   const session = useCallSession();
   const [checked, setChecked] = useState(false);
   const hadSheet = useRef(false);
-  useEffect(() => (allowed ? startCallSync({ canV2 }) : undefined), [allowed, canV2]);
+  useEffect(() => (allowed ? startCallSync({ canV2, phoneHistory }) : undefined), [allowed, canV2, phoneHistory]);
   useEffect(() => {
     if (!allowed) return;
     let active = true;

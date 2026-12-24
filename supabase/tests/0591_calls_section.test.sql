@@ -24,8 +24,9 @@ begin
     insert into fx values (p.name, v_auth), ('profile_' || p.name, v_id);
   end loop;
   -- A telecaller with the Calls section and "Make calls" but no CRM; a person with CRM but not the Calls section.
+  -- Since 0615 the phone's history (WhatsApp calls seen on the phone too) is taken only for people chosen for it.
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
-  select (select id from fx where label = 'profile_tele'), t, k, 'grant' from unnest(array['calls.view', 'crm.make_calls']) k;
+  select (select id from fx where label = 'profile_tele'), t, k, 'grant' from unnest(array['calls.view', 'crm.make_calls', 'calls.phone_history']) k;
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
   select (select id from fx where label = 'profile_crmonly'), t, k, 'grant' from unnest(array['crm.view', 'crm.make_calls']) k;
   -- The Super Admin lets the manager upload lists and give calls to anyone.

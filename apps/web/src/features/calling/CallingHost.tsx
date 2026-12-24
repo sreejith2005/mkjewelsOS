@@ -11,16 +11,17 @@ import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startC
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
  * when a call ends, counts down before a calling list dials the next client, and names a client who is calling.
+ * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615).
  */
-export function CallingHost({ canV2, navigate }: { canV2: boolean; navigate: (to: string) => void }) {
+export function CallingHost({ canV2, navigate, phoneHistory }: { canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean }) {
   const session = useCallSession();
-  useEffect(() => startCallSync({ canV2 }), [canV2]);
+  useEffect(() => startCallSync({ canV2, phoneHistory }), [canV2, phoneHistory]);
   return (
     <>
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : <CallSetupPrompt />}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : phoneHistory ? <CallSetupPrompt /> : null}
     </>
   );
 }

@@ -128,6 +128,11 @@ let running: Promise<void> | null = null;
 let again = false;
 let timer: number | null = null;
 let canV2 = false;
+/**
+ * Whether this person's phone history is taken (calls.phone_history, migration 0615: the CRM and Sales departments by
+ * default). Without it only calls placed from JewelOS go up; what the phone found by itself is dropped on the phone.
+ */
+let phoneHistory = false;
 /** Calls already reported while the phone still looks for their recording (migration 0595): not sent again until it ends. */
 const reportedWaiting = new Set<string>();
 /** Clients' numbers the phone was told about, so JewelOS opens when a call with them ends. */
@@ -170,8 +175,11 @@ async function upload(entry: NativeCallEntry, result: CallReportResult, store: C
 
 async function syncOnce(): Promise<void> {
   const pending = await sendNativeCalls<{ entries: NativeCallEntry[]; waiting: number; soon?: boolean }>("calls.pending");
-  const entries = (pending.entries ?? []).filter((entry) => !(entry.recording_wait && reportedWaiting.has(entry.entry_id)));
+  const all = (pending.entries ?? []).filter((entry) => !(entry.recording_wait && reportedWaiting.has(entry.entry_id)));
   const done: string[] = [];
+  // Not chosen for it (0615): calls the phone found by itself never leave the phone; only calls placed from JewelOS go up.
+  const entries = phoneHistory ? all : all.filter((entry) => placedFromJewelOS(entry));
+  for (const entry of all) if (!entries.includes(entry)) done.push(entry.entry_id);
   const outcomes: Array<{ entry: NativeCallEntry; result: CallReportResult; store: CrmStore }> = [];
   // WhatsApp calls the app saw (app 2) belong to the Calls section, on CRM V1 (migration 0591).
   const whatsapp = entries.filter((entry) => entry.channel === "whatsapp");
@@ -216,6 +224,11 @@ async function syncOnce(): Promise<void> {
   if (done.length) await sendNativeCalls("calls.ack", { entryIds: done });
   if (outcomes.length) set({ round: state.round + 1 });
   if (pending.waiting > 0 || uploads.size > 0) later(pending.soon ? 1_500 : 15_000);
+}
+
+/** A call the person placed with JewelOS's own Call button (not one the phone's history or WhatsApp showed). */
+function placedFromJewelOS(entry: NativeCallEntry): boolean {
+  return entry.channel !== "whatsapp" && entry.direction === "outbound" && !!entry.call_id;
 }
 
 /** The call the person just made opens its sheet when the phone hands it over (also after the page was reloaded). */
@@ -263,6 +276,7 @@ async function finishUpload(entryId: string, ok: boolean) {
 }
 
 async function identify(number: string) {
+  if (!phoneHistory) return;
   set({ ringing: { number, caller: null, store: null } });
   for (const store of canV2 ? (["v1", "v2"] as const) : (["v1"] as const)) {
     try {
@@ -278,8 +292,9 @@ async function identify(number: string) {
 }
 
 /** Starts listening to the phone. Returns the stop. */
-export function startCallSync(options: Readonly<{ canV2: boolean }>): () => void {
+export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean }>): () => void {
   canV2 = options.canV2;
+  phoneHistory = options.phoneHistory;
   if (!nativeCallsAvailable()) return () => {};
   const stop = onNativeCalls((event) => {
     if (event.kind === "calls.changed") {
@@ -313,8 +328,9 @@ export async function refreshCalls(me: string): Promise<void> {
   } catch (caught) { set({ syncError: caught instanceof Error ? caught.message : "Calls could not be read. Try again." }); }
 }
 
-/** For tests: forget everything this page remembered. */
-export function resetCallSessionForTests() {
+/** For tests: forget everything this page remembered. `phoneHistory` stands in for startCallSync's. */
+export function resetCallSessionForTests(options: Readonly<{ phoneHistory?: boolean }> = {}) {
+  phoneHistory = options.phoneHistory ?? false;
   state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false };
   uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false;
   if (timer !== null) window.clearTimeout(timer);

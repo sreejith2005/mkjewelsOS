@@ -15,7 +15,7 @@ describe("floating after-call card", () => {
   it("shows the call's form", () => {
     api.syncCalls.mockResolvedValue(undefined);
     api.session.sheet = { callId: "c1" };
-    render(<CallSheetWindow allowed canV2={false} />);
+    render(<CallSheetWindow allowed canV2={false} phoneHistory />);
     expect(screen.getByText("After-call form")).toBeTruthy();
     expect(api.startCallSync).toHaveBeenCalled();
   });
@@ -23,7 +23,7 @@ describe("floating after-call card", () => {
   it("closes itself when there is nothing to fill in", async () => {
     vi.useFakeTimers();
     api.syncCalls.mockResolvedValue(undefined);
-    render(<CallSheetWindow allowed canV2={false} />);
+    render(<CallSheetWindow allowed canV2={false} phoneHistory />);
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
     expect(screen.getByText("Nothing to fill in for this call.")).toBeTruthy();
@@ -31,7 +31,7 @@ describe("floating after-call card", () => {
   });
 
   it("does not start calls for an account without them", () => {
-    render(<CallSheetWindow allowed={false} canV2={false} />);
+    render(<CallSheetWindow allowed={false} canV2={false} phoneHistory={false} />);
     expect(screen.getByText("Calls are not switched on for your account.")).toBeTruthy();
     expect(api.startCallSync).not.toHaveBeenCalled();
   });
