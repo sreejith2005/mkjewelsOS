@@ -1,4 +1,4 @@
--- 0610: Attendance is one section for everyone, and Developer Mode shows it once (owner 2026-12-24).
+-- 0611: Attendance is one section for everyone, and Developer Mode shows it once (owner 2026-12-24).
 --
 -- After 0609 Availability's screens were inside Attendance, but its section kept its own Developer Mode switch and
 -- some people were still kept out of Attendance. The owner's decisions: "attendance will be for all", and Developer

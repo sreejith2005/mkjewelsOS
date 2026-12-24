@@ -234,6 +234,6 @@ export const SECTION_PARENT: Readonly<Partial<Record<PageId, PageId>>> = Object.
   fms_tasks: "fms_builder",
   task_evidence: "task_templates",
   delegation_tasks: "checklist_tasks",
-  // Availability's board and leave are Attendance > Team > Working status and Attendance > Leave (0609, 0610).
+  // Availability's board and leave are Attendance > Team > Working status and Attendance > Leave (0609, 0611).
   availability: "attendance",
 });

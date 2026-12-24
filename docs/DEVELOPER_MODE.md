@@ -43,7 +43,7 @@ The menu and Developer Mode take their sections from one place (`isSectionDestin
 3. Give its screens Developer Mode parts under the parent, and point its old address there.
 4. Review who could open it but not the parent, and keep or grant their access in the same change.
 
-Availability is the example: inside Attendance since 0609, switched with Attendance since 0610.
+Availability is the example: inside Attendance since 0609, switched with Attendance since 0611.
 
 ## Adding a section, tab, page or Settings page
 
