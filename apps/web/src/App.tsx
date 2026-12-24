@@ -21,13 +21,11 @@ import {
   UserPlus,
   Users,
   Wrench,
-  Gauge,
   Gift,
   ShoppingBag,
   BarChart3,
   Briefcase,
   CalendarDays,
-  IndianRupee,
   TerminalSquare,
   PhoneCall,
 } from "@/components/icons";
@@ -42,7 +40,7 @@ import {
   resolvePageAccess,
   type PageId, type PermissionKey,
   LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination, LEGACY_AVAILABILITY_PATH, attendanceStatusPath, attendanceMode, canUseWorkingStatus,
-  MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
+  isManagePage, marketingMenu, marketingRoute, type MarketingMenuEntry,
   QUERY_STUDIO_PATH,
   CALL_SHEET_PATH,
   DEVELOPER_MODE_PATH,
@@ -187,9 +185,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
   walkin: Store, dashboard: ChartLine, follow_ups: BellRinging, purchase_shifted: Repeat, not_bought: ShoppingBag, referrals: UserPlus, clients: Users, gifts: Gift,
 };
-const MARKETING_PAGE_ICONS: Record<MarketingPageId, typeof Home> = {
-  overview: Gauge, campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, agencies: Briefcase, results: BarChart3, spend: IndianRupee, settings: Settings,
-};
+const MARKETING_PAGE_ICONS: Partial<Record<MarketingMenuEntry["key"], typeof Home>> = { campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, manage: Briefcase };
 
 // Workspace, analytics and data-management pages use the whole content area and
 // set their own readable limits inside (tables, side panels, centred chat column).
@@ -441,9 +437,11 @@ function AppShell() {
       selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
     })), [effectiveAccess, featureOpen, path]);
   // Marketing is a group of its pages too (owner 2026-12-17), so the section needs no menu of its own.
-  const marketingPages = useMemo(() => MARKETING_MENU_PAGES
-    .filter((page) => (!page.anyOf || (effectiveAccess !== null && page.anyOf.some((key) => hasPermission(effectiveAccess, key)))) && featureOpen(`marketing.${page.id}`))
-    .map((page) => ({ key: page.id, label: page.label, path: page.path, Icon: MARKETING_PAGE_ICONS[page.id], selected: marketingRoute(path)?.page === page.id })), [effectiveAccess, featureOpen, path]);
+  const marketingPages = useMemo(() => {
+    const page = marketingRoute(path)?.page;
+    return marketingMenu((key) => effectiveAccess !== null && hasPermission(effectiveAccess, key), (id) => featureOpen(`marketing.${id}`))
+      .map((entry) => ({ ...entry, Icon: MARKETING_PAGE_ICONS[entry.key] ?? Megaphone, selected: !!page && (isManagePage(page) ? entry.key === "manage" : entry.key === page) }));
+  }, [effectiveAccess, featureOpen, path]);
   // Query Studio is a page of Reports (owner 2026-12-19), shown with query_studio.run; the server checks it on every run.
   const canQueryStudio = effectiveAccess !== null && hasPermission(effectiveAccess, "query_studio.run") && featureOpen("reports.query_studio");
   // Which figures Reports may show: the same section and permission checks as those sections; every read is checked again.

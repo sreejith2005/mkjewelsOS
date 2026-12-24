@@ -160,6 +160,11 @@ export function AgencyPick({ value, onChange }: { value: string | null; onChange
     </>
   );
 }
+/** Only choosing, for a filter: nothing is added here. */
+export function AgencyFilter({ value, onChange }: { value: string | null; onChange: (value: string | null) => void }) {
+  const { start } = useMarket();
+  return <Pick empty="All agencies" label="Agency" onChange={onChange} options={start.agencies} value={value} />;
+}
 export function StorePick({ value, onChange }: { value: readonly string[]; onChange: (value: readonly string[]) => void }) {
   const { start } = useMarket();
   const stores = start.branches.filter((branch) => branch.active || value.includes(branch.id));
