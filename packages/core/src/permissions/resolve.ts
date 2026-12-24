@@ -186,13 +186,38 @@ export type PageAccessDecision = "allowed" | "disabled" | "denied";
  * enabled section is available only to users holding its permission.
  */
 export function resolvePageAccess(access: AccessContext, controls: SectionControls, page: PageId): PageAccessDecision {
+  const own = ownPageAccess(access, controls, page);
+  // Availability's board and leave live inside Attendance (0609): people who may open Availability but not
+  // Attendance still reach them there, and only them (attendanceMode).
+  if (page === "attendance" && own === "denied" && ownPageAccess(access, controls, "availability") === "allowed") return "allowed";
+  return own;
+}
+
+function ownPageAccess(access: AccessContext, controls: SectionControls, page: PageId): PageAccessDecision {
   if (!isImplementedPage(page) || !canViewPage(access, page)) return "denied";
   if (!isSectionEnabled(controls, page) && !hasPermission(access, "developer_mode.manage")) return "disabled";
   return "allowed";
 }
 
+/**
+ * How a person sees Attendance (owner 2026-12-23, 0609): "full" with the Attendance section, "status" when they may
+ * open only the former Availability (Working status and Leave, nothing of the register, faces or salary), or null.
+ */
+export function attendanceMode(access: AccessContext, controls: SectionControls): "full" | "status" | null {
+  if (ownPageAccess(access, controls, "attendance") === "allowed") return "full";
+  return ownPageAccess(access, controls, "availability") === "allowed" ? "status" : null;
+}
+
+/** Whether Availability's board (Attendance > Team > Working status) is open to this person: its section and permission. */
+export function canUseWorkingStatus(access: AccessContext, controls: SectionControls): boolean {
+  return ownPageAccess(access, controls, "availability") === "allowed";
+}
+
+/** Pages that are no destination of their own: their screens live in another section (Availability in Attendance, 0609). */
+const NOT_IN_MENU: ReadonlySet<PageId> = new Set<PageId>(["availability"]);
+
 export function getAccessibleMenu(access: AccessContext, controls: SectionControls): readonly MenuItem[] {
-  return ALL_MENU_ITEMS.filter((item) => resolvePageAccess(access, controls, item.id) === "allowed");
+  return ALL_MENU_ITEMS.filter((item) => !NOT_IN_MENU.has(item.id) && resolvePageAccess(access, controls, item.id) === "allowed");
 }
 
 export function isPermissionEffect(value: unknown): value is PermissionEffect {

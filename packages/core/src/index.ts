@@ -24,7 +24,7 @@ export {
   getPageForPath,
   isImplementedPage,
 } from "./roleMenu";
-export { CALL_SHEET_PATH, DEVELOPER_MODE_PATH, LEGACY_RECURRING_TODO_PATH, QUERY_STUDIO_PATH, TASK_IN_LOOP_PATH } from "./roleMenu";
+export { attendanceStatusPath, CALL_SHEET_PATH, DEVELOPER_MODE_PATH, LEGACY_AVAILABILITY_PATH, LEGACY_RECURRING_TODO_PATH, QUERY_STUDIO_PATH, TASK_IN_LOOP_PATH } from "./roleMenu";
 export type { LauncherMenuItem, MenuItem, PageId, UserRole } from "./roleMenu";
 export {
   isUserAvailableForRecurringTask,

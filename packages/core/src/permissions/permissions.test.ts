@@ -10,6 +10,8 @@ import {
   hasDashboardAccess,
   hasPermission,
   parsePermissionOverrides,
+  attendanceMode,
+  canUseWorkingStatus,
   resolvePageAccess,
   resolvePermissions,
   validateAccessContext,
@@ -86,10 +88,25 @@ describe("permission catalog", () => {
   it("keeps the implemented menu identical for every role with no overrides", () => {
     for (const role of USER_ROLES) {
       const menu = getAccessibleMenu(builtinAccessContext({ id: "p", user_role: role }), DEFAULT_SECTION_CONTROLS).map((item) => item.id);
-      const expected = getImplementedMenuForRole(role).map((item) => item.id);
+      // Availability is inside Attendance since 0609, so it is no menu entry of its own.
+      const expected = getImplementedMenuForRole(role).map((item) => item.id).filter((id) => id !== "availability");
       // Super Admins see every section; nobody else gains or loses one.
       expect(menu, role).toEqual(expected);
     }
+  });
+
+  it("keeps Availability's people in Attendance: Working status and Leave only, never the register (0609)", () => {
+    const base = builtinAccessContext({ id: "p", user_role: "staff" });
+    const onlyAvailability = { ...base, permissions: { ...base.permissions, "attendance.view": false, "availability.view": true } };
+    expect(resolvePageAccess(onlyAvailability, DEFAULT_SECTION_CONTROLS, "attendance")).toBe("allowed");
+    expect(attendanceMode(onlyAvailability, DEFAULT_SECTION_CONTROLS)).toBe("status");
+    const neither = { ...base, permissions: { ...base.permissions, "attendance.view": false, "availability.view": false } };
+    expect(resolvePageAccess(neither, DEFAULT_SECTION_CONTROLS, "attendance")).toBe("denied");
+    expect(attendanceMode(neither, DEFAULT_SECTION_CONTROLS)).toBeNull();
+    const availabilityOff = { ...DEFAULT_SECTION_CONTROLS, section_availability: { ...DEFAULT_SECTION_CONTROLS.section_availability, availability: false } };
+    expect(attendanceMode(onlyAvailability, availabilityOff)).toBeNull();
+    expect(canUseWorkingStatus(base, availabilityOff)).toBe(false);
+    expect(attendanceMode(base, DEFAULT_SECTION_CONTROLS)).toBe("full");
   });
 
   it("defines a section permission for every navigable page that roles can reach", () => {

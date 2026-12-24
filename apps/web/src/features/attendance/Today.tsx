@@ -92,7 +92,8 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   };
 
   const today = home.today;
-  const minutes = today?.in ? Math.max(0, Math.round(((today.out ? new Date(today.out) : now).getTime() - new Date(today.in).getTime()) / 60000)) : 0;
+  // First check-in to last check-out (0589); while checked in again after a check-out, it runs to now.
+  const minutes = today?.in ? Math.max(0, Math.round(((today.out && !checkedIn ? new Date(today.out) : now).getTime() - new Date(today.in).getTime()) / 60000)) : 0;
   const pending = home.pending_mine + (home.can.review ? home.pending_review : 0);
   const links: readonly Readonly<{ label: string; Icon: IconType; onClick: () => void; badge?: number }>[] = [
     { label: "Regularize", Icon: FilePenLine, onClick: () => setDialog("correction") },

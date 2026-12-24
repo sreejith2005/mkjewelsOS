@@ -206,6 +206,16 @@ export const TASK_IN_LOOP_PATH = "/tasks/in-loop";
  */
 export const LEGACY_RECURRING_TODO_PATH = "/recurring-todo";
 
+/**
+ * Availability's board is Attendance > Team > Working status since 0609 (owner 2026-12-23). Old links, bookmarks and
+ * insights still carry /availability (with ?employee_id=); App replaces them with this address, and Attendance then
+ * decides what the person may see.
+ */
+export const LEGACY_AVAILABILITY_PATH = "/availability";
+export function attendanceStatusPath(employeeId?: string | null): string {
+  return `/attendance?tab=team&view=status${employeeId ? `&employee_id=${encodeURIComponent(employeeId)}` : ""}`;
+}
+
 /** Query Studio sits inside Reports (owner 2026-12-19); query_studio.run decides who may open it (migration 0586). */
 export const QUERY_STUDIO_PATH = "/reports/query-studio";
 /** The page inside the Android app's floating after-call card (app 4, 0600): only the call's form. */

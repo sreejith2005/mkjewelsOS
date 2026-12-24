@@ -10,7 +10,56 @@ export type AttendancePlace = "office" | "other_branch" | "outside" | "field" | 
 export type AttendanceDay = Readonly<{
   day: string; status: AttendanceStatus; off: "week_off" | "holiday" | null; in: string | null; out: string | null;
   minutes: number | null; late: boolean; place: AttendancePlace | null; regularized: boolean;
+  /** In now: the day's latest check-in has no check-out after it (0609). Older servers leave it out. */
+  open?: boolean;
 }>;
+
+/** Whether the person is in now, also after an earlier check-out and a later check-in. */
+export const isInNow = (day: Pick<AttendanceDay, "in" | "out" | "open">): boolean => day.open ?? (Boolean(day.in) && !day.out);
+
+/** One person's check-in facts for a day, for the Working status board (attendance_presence, 0609). */
+export type AttendancePresence = Readonly<{ id: string; tracked: boolean; status: AttendanceStatus; in: string | null; out: string | null; open: boolean }>;
+
+/** The statuses recorded in user_availability, which task coverage reads. */
+export type AvailabilityStatus = "present" | "absent" | "half_day" | "remote";
+export type WorkingStatusKey = AvailabilityStatus | "leave" | "in_now" | "checked_out" | "not_checked_in" | "no_check_in" | "on_duty" | "off";
+export type WorkingStatus = Readonly<{
+  key: WorkingStatusKey; label: string; tone: "good" | "warn" | "bad" | "muted";
+  /** Counts as away: absent, on leave or not checked in. */
+  away: boolean;
+  /** A check-in on a day recorded as away (approved leave, or a manager's entry made after it). */
+  checkedInAnyway: boolean;
+}>;
+
+const working = (key: WorkingStatusKey, label: string, tone: WorkingStatus["tone"], away = false, checkedInAnyway = false): WorkingStatus => ({ key, label, tone, away, checkedInAnyway });
+
+/**
+ * What the Working status board shows for a person on a day (owner 2026-12-23). A recorded status comes first, since
+ * task coverage reads it; a check-in records Present itself (0609), except on approved leave. With nothing recorded,
+ * the check-in facts decide for people who check in, so nobody who has to check in shows as Present without having
+ * done it. Present stays the default only for people who do not check in.
+ */
+export function workingStatusOf(entry: Readonly<{ status: AvailabilityStatus; reason?: string | null }> | undefined, presence: AttendancePresence | undefined): WorkingStatus {
+  const checkedIn = Boolean(presence?.in);
+  if (entry) {
+    if (entry.status === "present") return presence?.open ? working("in_now", "In now", "good") : working("present", "Present", "good");
+    if (entry.status === "half_day") return working("half_day", "Half day", "warn");
+    if (entry.status === "remote") return working("remote", "Remote", "warn");
+    return entry.reason?.startsWith("Approved leave ") ? working("leave", "On leave", "bad", true, checkedIn) : working("absent", "Absent", "bad", true, checkedIn);
+  }
+  if (!presence?.tracked) return working("present", "Present", "good");
+  if (presence.open) return working("in_now", "In now", "good");
+  if (checkedIn) return working("checked_out", "Checked out", "good");
+  switch (presence.status) {
+    case "week_off": return working("off", "Week off", "muted");
+    case "holiday": return working("off", "Holiday", "muted");
+    case "on_duty": return working("on_duty", "On duty", "good");
+    case "leave": case "half_leave": return working("leave", "On leave", "bad", true);
+    case "not_yet": return working("not_checked_in", "Not checked in yet", "warn", true);
+    case "absent": return working("no_check_in", "No check-in", "bad", true);
+    default: return working("present", "Present", "good");
+  }
+}
 
 export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: number; longitude: number; radius_m: number }>;
 

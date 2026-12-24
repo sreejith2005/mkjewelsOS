@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock3, Hourglass, MapPin, PlaneTakeoff, Search, type IconType } from "@/components/icons";
 import { Avatar, Card, Chip, Gauge, Progress, StatCard, TONE, type Tone } from "@/components/kit";
 import { useIsMobile } from "@/lib/useMediaQuery";
-import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
+import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, isInNow, monthRange, shiftDays, shiftMonths, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
 import { loadAttendanceFaceState, loadAttendanceRegister, loadAttendanceRequests } from "@jewelos/data/attendance/api";
 import { Button } from "@/components/ui";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
@@ -40,7 +40,8 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   const live = range.from <= today && today <= range.to;
   const now = live ? inStore.map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day)) : [];
   const expected = now.filter((day) => !["week_off", "holiday", "not_joined", "before_start", "no_record"].includes(day.status) || Boolean(day.in)).length;
-  const isIn = (day: AttendanceDay) => Boolean(day.in) && !day.out;
+  // In now also after an earlier check-out and a later check-in (0609).
+  const isIn = (day: AttendanceDay) => isInNow(day);
   const card = (icon: IconType, tone: Tone, title: string, value: number, sub: string, stroke: string) => <StatCard aside={<Gauge className={stroke} value={expected ? value / expected : 0} width={84} />} icon={icon} label={title} sub={sub} tone={tone} value={value} />;
 
   return (
@@ -119,7 +120,7 @@ function DayList({ people, onOpen }: Readonly<{ people: readonly Person[]; onOpe
     return <li key={person.id}><button className="-mx-2 flex min-h-[3.75rem] w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-task-muted" onClick={() => onOpen(person)} type="button">
       <Avatar name={person.name} size={40} />
       <span className="min-w-0 flex-1"><span className="block break-words text-[15px] font-bold text-task-text">{person.name}</span><span className="block truncate text-[13px] text-task-text-muted">{where}</span></span>
-      <span className="hidden w-44 shrink-0 text-sm tabular-nums text-task-text sm:block">{day?.in ? `${clock(day.in)} – ${clock(day.out) || "now"}` : ""}</span>
+      <span className="hidden w-44 shrink-0 text-sm tabular-nums text-task-text sm:block">{day?.in ? `${clock(day.in)} – ${day.open || !day.out ? "now" : clock(day.out)}` : ""}</span>
       <span className="hidden w-16 shrink-0 text-right text-sm tabular-nums text-task-text-muted sm:block">{formatWorked(day?.minutes)}</span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">{day ? <StatusPill late={day.late} status={day.status} /> : null}{day?.in ? <span className="text-xs tabular-nums text-task-text-muted sm:hidden">{clock(day.in)}{day.out ? ` – ${clock(day.out)}` : ""}</span> : null}</span>
     </button></li>;

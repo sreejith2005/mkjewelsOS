@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceDay, AttendanceHome, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
+import type { AttendanceDay, AttendanceHome, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -65,6 +65,8 @@ export const loadAttendanceDays = (user: string | null, from: string, to: string
   call<Readonly<{ user: Readonly<{ id: string; name: string }>; days: readonly AttendanceDay[] }>>("attendance_days", { p_user: user, p_from: from, p_to: to });
 export const loadAttendanceRegister = (from: string, to: string, branch: string | null) =>
   call<AttendanceRegister>("attendance_register", { p_from: from, p_to: to, ...(branch ? { p_branch: branch } : {}) });
+/** Check-in facts for the Working status board (0609): only people the caller may see, times only. */
+export const loadAttendancePresence = (day: string) => call<readonly AttendancePresence[]>("attendance_presence", { p_day: day });
 
 export const saveAttendanceRequest = (day: string, checkIn: string | null, checkOut: string | null, reason: string) =>
   call<string>("attendance_request_save", { p_date: day, p_check_in: checkIn, p_check_out: checkOut, p_reason: reason });

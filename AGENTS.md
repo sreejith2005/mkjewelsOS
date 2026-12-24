@@ -239,8 +239,8 @@ under the Git tag `mobile-native-archive` and are not a reference.
 
 Authenticated, role-aware web routes: Home, Dashboard, Tasks (with Task Control
 and the FMS stage board), FMS (builder, runs, End Nodes, AI assistant), Forms
-Library, Notifications, CRM (the Customers page), Calls, Marketing, Attendance, Users,
-Availability (leave), Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
+Library, Notifications, CRM (the Customers page), Calls, Marketing, Attendance (with Availability's
+Working status board and Leave inside it since 0609; `/availability` redirects there), Users, Reports, Dropdown Master, Settings, and Ask Kiara. Recurring /
 To-Do was retired as a page in migration 0340; recurring work now lives in Tasks
 and Task Control. Meeting AI is a menu identifier only.
 
