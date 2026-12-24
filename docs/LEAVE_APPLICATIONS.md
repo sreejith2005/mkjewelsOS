@@ -1,6 +1,6 @@
 # Leave applications
 
-The Availability section contains the Leave management workspace: Apply leave, Handover, My leave summary, and an HR review view. Both web and Android use the same Supabase request, audit, and private image contracts.
+The Leave tab of Attendance (the Availability section until migration 0609; its permissions and switch are unchanged) contains the Leave management workspace: Apply leave, Handover, My leave summary, and an HR review view. Both web and Android use the same Supabase request, audit, and private image contracts.
 
 ## Setup
 

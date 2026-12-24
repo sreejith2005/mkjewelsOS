@@ -1,26 +1,31 @@
-import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardList, Search, Users } from "@/components/icons";
+import { Search, Users } from "@/components/icons";
 import type { Enums } from "@jewelos/core";
 import { hasPermission } from "@jewelos/core";
+import { workingStatusOf, type AttendancePresence, type WorkingStatus as Shown } from "@jewelos/core/attendance";
+import { loadAttendancePresence } from "@jewelos/data/attendance/api";
 import { supabase } from "@jewelos/api-client";
 import { useAuth } from "@/auth/AuthContext";
-import { Button, Modal, Notice } from "@/components/ui";
+import { Button, Notice } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { normalizeAvailabilityRange } from "@/features/availability/dateRange";
 import { Avatar } from "@/components/kit";
 import { roleTitle } from "@/lib/format";
 import { loadAvailabilityForDate, loadAvailabilityUsers, recordAvailabilityRange, type AvailabilityEntry, type TaskUser } from "@/features/tasks/api";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
-import { LeaveApplications } from "@/features/availability/LeaveApplications";
+import { clock } from "./parts";
 
 function today(): string { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); }
-const statusLabels: Record<Enums<"availability_status">, string> = { present: "Present", absent: "Absent", half_day: "Half day", remote: "Remote" };
 
 /** "Tuesday, 22 December 2026". */
 const availabilityDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-export function AvailabilityPage() {
+/**
+ * Working status: Availability's board, inside Attendance > Team since 0609 (owner 2026-12-23). The recorded status
+ * (user_availability, which task coverage reads) with the day's check-ins beside it: a check-in records Present by
+ * itself, and people who have to check in never show as Present before they do (workingStatusOf).
+ */
+export function WorkingStatus() {
   const employeeId=new URLSearchParams(window.location.search).get("employee_id");
   const { access, profile } = useAuth();
   const [references, setReferences] = useState<{ key: string; users: TaskUser[]; departments: Map<string, string> }>();
@@ -40,8 +45,9 @@ export function AvailabilityPage() {
   const [reason, setReason] = useState("");
   const [coverageSummary, setCoverageSummary] = useState<{ primary_buddy: number; secondary_buddy: number; reporting_manager: number; coverage_required: number; manager_review: number } | null>(null);
   const canLogOthers = hasPermission(access, "availability.manage_others");
-  /** Leave management opens in its own workspace, so the board is the first thing on the page. */
-  const [leaveOpen, setLeaveOpen] = useState(false);
+  // The day's check-ins (0609). Optional: without them the board still shows the recorded statuses.
+  const [presence, setPresence] = useState<{ key: string; rows: readonly AttendancePresence[] }>();
+  const presenceRequest = useRef(0);
   const desktop = useMediaQuery("(min-width: 1024px)");
   const date = startDate;
 
@@ -85,33 +91,47 @@ export function AvailabilityPage() {
     }
   }, [date, dateKey, profile?.id]);
 
+  const loadPresence = useCallback(async () => {
+    const request = ++presenceRequest.current;
+    if (!profile?.id || date > today()) { setPresence({ key: dateKey, rows: [] }); return; }
+    try {
+      const rows = await loadAttendancePresence(date);
+      if (request === presenceRequest.current) setPresence({ key: dateKey, rows });
+    } catch {
+      if (request === presenceRequest.current) setPresence({ key: dateKey, rows: [] });
+    }
+  }, [date, dateKey, profile?.id]);
+
   useEffect(() => { void loadReferences(); return () => { ++referenceRequest.current; }; }, [loadReferences]);
+  useEffect(() => { void loadPresence(); return () => { ++presenceRequest.current; }; }, [loadPresence]);
   useEffect(() => { void loadEntries(); return () => { ++entryRequest.current; }; }, [loadEntries]);
-  const load = useCallback(async () => { await Promise.all([loadReferences(), loadEntries()]); }, [loadEntries, loadReferences]);
+  const load = useCallback(async () => { await Promise.all([loadReferences(), loadEntries(), loadPresence()]); }, [loadEntries, loadPresence, loadReferences]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["organization", "tasks"], refresh: load });
   const entryByUser = useMemo(() => new Map(entries.map((entry) => [entry.user_profile_id, entry])), [entries]);
+  const presenceByUser = useMemo(() => new Map((presence?.key === dateKey ? presence.rows : []).map((row) => [row.id, row])), [dateKey, presence]);
+  const shownOf = useCallback((id: string): Shown => workingStatusOf(entryByUser.get(id), presenceByUser.get(id)), [entryByUser, presenceByUser]);
   const visibleUsers = useMemo(() => users.filter((user) => {
-    const status = entryByUser.get(user.id)?.status ?? "present";
+    const shown = shownOf(user.id);
     const matchesSearch = !search.trim() || `${user.employee_name} ${user.employee_code}`.toLowerCase().includes(search.trim().toLowerCase());
-    return (!employeeId || user.id===employeeId) && matchesSearch && (!departmentId || user.department_id === departmentId) && (!onlyExceptions || status !== "present") && (!onlyAbsent || status === "absent");
-  }), [departmentId, employeeId, entries, entryByUser, onlyAbsent, onlyExceptions, search, users]);
-  const absentCount = users.filter((user) => (entryByUser.get(user.id)?.status ?? "present") === "absent").length;
+    return (!employeeId || user.id===employeeId) && matchesSearch && (!departmentId || user.department_id === departmentId) && (!onlyExceptions || !["present", "in_now", "checked_out"].includes(shown.key)) && (!onlyAbsent || shown.away);
+  }), [departmentId, employeeId, onlyAbsent, onlyExceptions, search, shownOf, users]);
+  const absentCount = users.filter((user) => shownOf(user.id).away).length;
   const presentCount = users.length - absentCount;
   const departmentOverview = useMemo(() => {
     const rows = new Map<string, { id: string; name: string; total: number; present: number; absent: number; halfDay: number; remote: number }>();
     for (const user of users) {
       const id = user.department_id || "unassigned";
       const current = rows.get(id) ?? { id, name: departmentNames.get(id) ?? "Unassigned department", total: 0, present: 0, absent: 0, halfDay: 0, remote: 0 };
-      const status = entryByUser.get(user.id)?.status ?? "present";
+      const shown = shownOf(user.id);
       current.total += 1;
-      if (status === "absent") current.absent += 1;
-      else if (status === "half_day") current.halfDay += 1;
-      else if (status === "remote") current.remote += 1;
+      if (shown.away) current.absent += 1;
+      else if (shown.key === "half_day") current.halfDay += 1;
+      else if (shown.key === "remote") current.remote += 1;
       else current.present += 1;
       rows.set(id, current);
     }
     return [...rows.values()].sort((left, right) => left.name.localeCompare(right.name));
-  }, [departmentNames, entryByUser, users]);
+  }, [departmentNames, shownOf, users]);
 
   const setAvailability = async (user: TaskUser, status: Enums<"availability_status">) => {
     setSavingId(user.id); setError(null);
@@ -130,39 +150,41 @@ export function AvailabilityPage() {
     } finally { setSavingId(null); }
   };
 
-  const statusTone = (status: Enums<"availability_status">) => status === "absent" ? "bg-tint-rose text-tint-rose-ink" : status === "present" ? "bg-tint-green text-tint-green-ink" : "bg-tint-gold text-tint-gold-ink";
+  const statusTone = (shown: Shown) => shown.tone === "bad" ? "bg-tint-rose text-tint-rose-ink" : shown.tone === "good" ? "bg-tint-green text-tint-green-ink" : shown.tone === "warn" ? "bg-tint-gold text-tint-gold-ink" : "bg-tint-slate text-task-text-muted";
+  /** "In 10:02 · out 18:10", and a check-in on a day recorded as away. */
+  const timesOf = (id: string) => {
+    const row = presenceByUser.get(id);
+    if (!row?.in) return null;
+    const text = `In ${clock(row.in)}${row.out && !row.open ? ` · out ${clock(row.out)}` : ""}`;
+    return shownOf(id).checkedInAnyway ? `Checked in anyway · ${text}` : text;
+  };
   const coverageOf = (user: TaskUser) => [user.buddy_id, user.secondary_buddy_id, user.reports_to_user_id].map((id) => users.find((candidate) => candidate.id === id)?.employee_name).filter(Boolean);
   const statusControls = (user: TaskUser, status: Enums<"availability_status">, saving: boolean) => <div className="flex items-center justify-end gap-2"><select aria-label={`Availability for ${user.employee_name}`} className="field min-h-10 w-auto min-w-28 md:text-xs" disabled={saving} onChange={(event) => void setAvailability(user, event.target.value as Enums<"availability_status">)} value={status}><option value="present">Present</option><option value="half_day">Half day</option><option value="remote">Remote</option><option value="absent">Absent</option></select><Button className="min-h-10 px-3" disabled={saving || status === "absent"} onClick={() => void setAvailability(user, "absent")} variant={status === "absent" ? "secondary" : "danger"}>{saving ? "Saving..." : "Mark absent"}</Button></div>;
 
   return <section className="w-full">
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3"><div className="min-w-0"><PageTitle>Availability</PageTitle><p className="text-base font-bold text-task-text">{availabilityDay(date)}</p></div></div>
-      <Button className="min-h-11 w-full sm:w-auto" onClick={() => setLeaveOpen(true)} type="button"><ClipboardList className="size-4" />Leave management</Button>
-    </header>
-    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><span className="inline-flex min-h-9 items-center rounded-full bg-tint-green px-3.5 font-semibold text-tint-green-ink tabular-nums">{countsReady ? presentCount : "—"} present</span><button aria-pressed={onlyAbsent} className="inline-flex min-h-9 items-center rounded-full bg-tint-rose px-3.5 font-semibold text-tint-rose-ink tabular-nums" onClick={() => { setOnlyAbsent((value) => !value); setOnlyExceptions(false); }} type="button">{onlyAbsent ? "Showing absent" : `${countsReady ? absentCount : "—"} absent`}</button></div>
-    {leaveOpen ? <Modal mobileFullscreen onClose={() => setLeaveOpen(false)} title="Leave management" wide><LeaveApplications /></Modal> : null}
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><p className="mr-auto text-base font-bold text-task-text">{availabilityDay(date)}</p><span className="inline-flex min-h-9 items-center rounded-full bg-tint-green px-3.5 font-semibold text-tint-green-ink tabular-nums">{countsReady ? presentCount : "—"} present</span><button aria-pressed={onlyAbsent} className="inline-flex min-h-9 items-center rounded-full bg-tint-rose px-3.5 font-semibold text-tint-rose-ink tabular-nums" onClick={() => { setOnlyAbsent((value) => !value); setOnlyExceptions(false); }} type="button">{onlyAbsent ? "Showing away" : `${countsReady ? absentCount : "—"} away`}</button></div>
     {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
     {loadError ? <div className="mb-3"><Notice tone="danger"><span>{loadError}</span> <button className="underline" onClick={() => void load()} type="button">Retry</button></Notice></div> : null}
     {coverageSummary ? <div className="mb-3"><Notice tone={coverageSummary.coverage_required ? "danger" : coverageSummary.manager_review ? "neutral" : "success"}>Coverage result: {coverageSummary.primary_buddy} primary, {coverageSummary.secondary_buddy} secondary, {coverageSummary.reporting_manager} manager, {coverageSummary.manager_review} review, {coverageSummary.coverage_required} unassigned.</Notice></div> : null}
     <div className="ds-card mb-3 grid grid-cols-2 gap-2 p-4 xl:grid-cols-[minmax(14rem,1fr)_minmax(12rem,18rem)_10rem_10rem_minmax(12rem,1fr)_auto] xl:items-end"><label className="relative col-span-2 xl:col-span-1"><span className="sr-only">Search team</span><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-soft-grey" /><input aria-label="Search team" className="field pl-9" enterKeyHint="search" onChange={(event) => setSearch(event.target.value)} placeholder="Find a team member" type="search" value={search} /></label><label className="col-span-2 text-xs text-soft-grey sm:col-span-1 xl:self-end"><span className="sr-only xl:not-sr-only">Department</span><select aria-label="Department" className="field xl:mt-1" onChange={(event) => setDepartmentId(event.target.value)} value={departmentId}><option value="">All departments ({users.length})</option>{departmentOverview.map((department) => <option key={department.id} value={department.id}>{department.name} ({department.total}{department.absent ? `, ${department.absent} absent` : ""})</option>)}</select></label><label className="text-xs text-soft-grey">Start date<input aria-label="Availability start date" className="field mt-1" type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); if (endDate && endDate < event.target.value) setEndDate(""); }} /></label><label className="text-xs text-soft-grey">End date<input aria-label="Availability end date" className="field mt-1" min={startDate} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label><label className="col-span-2 text-xs text-soft-grey sm:col-span-1">Reason<input aria-label="Availability reason" className="field mt-1" maxLength={500} placeholder="Optional note" value={reason} onChange={(event) => setReason(event.target.value)} /></label><Button aria-pressed={onlyExceptions} className="col-span-2 sm:col-span-1" onClick={() => { setOnlyExceptions((value) => !value); setOnlyAbsent(false); }} variant={onlyExceptions ? "primary" : "secondary"}>{onlyExceptions ? "Showing exceptions" : "Show exceptions"}</Button></div>
     <p className="mb-3 flex items-center gap-2 text-xs text-soft-grey"><Users aria-hidden className="size-4 shrink-0 text-gold-secondary" />{canLogOthers ? "Mark only the people who are away. Each change is saved immediately." : "Your current working status for today."}</p>
-    {loadError ? null : !entriesReady || !referencesReady ? <p className="p-10 text-center text-soft-grey" role="status">Loading availability...</p> : visibleUsers.length === 0 ? <p className="ds-card p-10 text-center text-soft-grey">No team members match the selected view.</p> : desktop ? <div className="ds-card overflow-x-auto">
+    {loadError ? null : !entriesReady || !referencesReady ? <p className="p-10 text-center text-soft-grey" role="status">Loading working status...</p> : visibleUsers.length === 0 ? <p className="ds-card p-10 text-center text-soft-grey">No team members match the selected view.</p> : desktop ? <div className="ds-card overflow-x-auto">
       <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-sm">
         <thead className="text-xs text-task-text-muted"><tr>{["Employee", "Department", "Coverage", "Status"].map((heading) => <th className="border-b border-task-border px-3 py-3 first:pl-5 font-semibold" key={heading} scope="col">{heading}</th>)}{canLogOthers ? <th className="border-b border-task-border px-3 py-3 first:pl-5 text-right font-semibold" scope="col">Set availability</th> : null}</tr></thead>
         <tbody>{visibleUsers.map((user) => {
-          const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const saving = savingId === user.id; const coverageNames = coverageOf(user);
-          return <tr className={status === "absent" ? "bg-tint-rose/40" : "hover:bg-task-muted"} key={user.id}>
+          const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const shown = shownOf(user.id); const times = timesOf(user.id); const saving = savingId === user.id; const coverageNames = coverageOf(user);
+          return <tr className={shown.away ? "bg-tint-rose/40" : "hover:bg-task-muted"} key={user.id}>
             <td className="border-b border-task-border py-2.5 pl-5 pr-3"><div className="flex min-w-0 items-center gap-3"><Avatar name={user.employee_name} size={38} /><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {roleTitle(user.user_role)}</p></div></div></td>
             <td className="border-b border-task-border px-3 py-2 text-task-text">{departmentNames.get(user.department_id) ?? "Unassigned department"}</td>
             <td className="max-w-[18rem] border-b border-task-border px-3 py-2 text-xs">{coverageNames.length ? <span className="line-clamp-2 text-task-text-muted" title={coverageNames.join(" → ")}>{coverageNames.join(" → ")}</span> : <span className="text-warning">No coverage chain configured</span>}</td>
-            <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(status)}`}>{statusLabels[status]}</span>{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>
+            <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(shown)}`}>{shown.label}</span>{times ? <p className="mt-0.5 text-xs tabular-nums text-task-text-muted">{times}</p> : null}{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>
             {canLogOthers ? <td className="border-b border-task-border px-3 py-2">{statusControls(user, status, saving)}</td> : null}
           </tr>;
         })}</tbody>
       </table>
     </div> : <ul className="-mx-4 divide-y divide-task-border border-y border-task-border sm:-mx-6">{visibleUsers.map((user) => {
-      const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const saving = savingId === user.id; const coverageNames = coverageOf(user);
-      return <li className={`space-y-2 px-3 py-3 ${status === "absent" ? "bg-tint-rose/40" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><Avatar name={user.employee_name} size={44} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {departmentNames.get(user.department_id) ?? "Unassigned department"}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(status)}`}>{statusLabels[status]}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
+      const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const shown = shownOf(user.id); const times = timesOf(user.id); const saving = savingId === user.id; const coverageNames = coverageOf(user);
+      return <li className={`space-y-2 px-3 py-3 ${shown.away ? "bg-tint-rose/40" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><Avatar name={user.employee_name} size={44} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{times ?? `${user.employee_code} · ${departmentNames.get(user.department_id) ?? "Unassigned department"}`}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(shown)}`}>{shown.label}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
     })}</ul>}
   </section>;
 }

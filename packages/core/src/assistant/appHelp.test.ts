@@ -26,8 +26,8 @@ describe("app help", () => {
       const entry = APP_HELP[page]!;
       expect(entry.section).toBe(page);
       expect(entry.recipes.length).toBeGreaterThan(0);
-      // Assigned FMS work is authorized as Tasks (roleMenu.getPageForPath).
-      expect(getPageForPath(entry.path)).toBe(page === "fms_tasks" ? "checklist_tasks" : page);
+      // Assigned FMS work is authorized as Tasks (roleMenu.getPageForPath); Availability's board is in Attendance (0609).
+      expect(getPageForPath(entry.path)).toBe(page === "fms_tasks" ? "checklist_tasks" : page === "availability" ? "attendance" : page);
     }
   });
 

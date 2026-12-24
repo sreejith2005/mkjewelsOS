@@ -41,7 +41,7 @@ import {
   isImplementedPage,
   resolvePageAccess,
   type PageId, type PermissionKey,
-  LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination,
+  LEGACY_RECURRING_TODO_PATH, legacyRecurringTodoDestination, LEGACY_AVAILABILITY_PATH, attendanceStatusPath, attendanceMode, canUseWorkingStatus,
   MARKETING_MENU_PAGES, marketingRoute, type MarketingPageId,
   QUERY_STUDIO_PATH,
   CALL_SHEET_PATH,
@@ -77,7 +77,6 @@ import { Toaster, toast } from "sonner";
 import { replaceUrl, stepBackOr } from "@/lib/backStack";
 import { FeatureProvider, PartUnavailable } from "@/lib/features";
 
-const AvailabilityPage = lazyPage("availability", () => import("@/pages/AvailabilityPage").then((module) => ({ default: module.AvailabilityPage })));
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
 const CallsSection = lazyPage("calls", () => import("@/features/calling/CallsSection").then((module) => ({ default: module.CallsSection })));
 const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
@@ -130,7 +129,7 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   fms_builder: [FMSBuilderPage.preload],
   notifications: [NotificationsPage.preload],
   users: [TeamDirectoryPage.preload],
-  availability: [AvailabilityPage.preload],
+  availability: [AttendancePage.preload],
   reports: [ReportsPage.preload],
   dropdown_master: [DropdownMasterPage.preload],
   settings: [SettingsPage.preload],
@@ -388,6 +387,13 @@ function AppShell() {
     replaceUrl(target);
     navigate(target);
   }, [navigate, path, profile]);
+  // Availability's board is Attendance > Team > Working status since 0609; old links (and ?employee_id=) land there.
+  useEffect(() => {
+    if (path !== LEGACY_AVAILABILITY_PATH || !profile) return;
+    const target = attendanceStatusPath(new URLSearchParams(window.location.search).get("employee_id"));
+    replaceUrl(target);
+    navigate(target);
+  }, [navigate, path, profile]);
   // Management insights, Supervision and everyone's performance moved from the Dashboard to Reports (2026-12-23).
   // Notifications, bookmarks and saved views still carry the old address.
   useEffect(() => {
@@ -407,6 +413,10 @@ function AppShell() {
   // Developer Mode keep every part open, as they keep every section.
   const managesControls = effectiveAccess !== null && hasPermission(effectiveAccess, "developer_mode.manage");
   const featureOpen = useCallback((id: string) => managesControls || isFeatureEnabled(sectionControls, id), [managesControls, sectionControls]);
+  // Attendance holds Availability's board and leave since 0609; people with only Availability see just those.
+  const attendanceView = effectiveAccess ? attendanceMode(effectiveAccess, sectionControls) : null;
+  const workingStatusOpen = effectiveAccess !== null && canUseWorkingStatus(effectiveAccess, sectionControls)
+    && hasPermission(effectiveAccess, "availability.manage_others") && featureOpen("attendance.team.status");
   // A screen aid: the badge RPC itself answers 0 without assistant.answer_escalations.
   const kiaraBadge = useKiaraEscalationBadge(profile?.tenant_id, effectiveAccess !== null
     && hasPermission(effectiveAccess, "assistant.answer_escalations")
@@ -549,14 +559,14 @@ function AppShell() {
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
-    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" navigate={navigate} search={search} />
+    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" mode={attendanceView ?? "full"} navigate={navigate} search={search} workingStatus={workingStatusOpen} />
     : currentPage === "calls" ? <CallsSection navigate={navigate} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
       : currentPage === "checklist_tasks" ? path === "/tasks" && new URLSearchParams(search).get("view") === "calendar" ? <TasksCalendarPage onNavigate={navigate} search={search} /> : path === "/tasks/import" ? <TaskBulkImportPage onBack={() => navigate("/tasks")} /> : path === "/tasks/assigning-left" ? <AssigningLeftPage /> : path === "/tasks/fms" ? <FmsAssignedWorkPage key={search} onNavigate={navigate} /> : path === "/tasks/coordinator" ? <PcWorkPage onNavigate={navigate} search={search} /> : <TasksPage path={path} />
       : currentPage === "task_templates" ? <TaskTemplatesPage onNavigate={navigate} />
-      : currentPage === "availability" ? <AvailabilityPage />
+      : currentPage === "availability" ? <PageLoading />
           : currentPage === "forms_library" ? <FormsPage />
               : currentPage === "fms_builder" ? <FMSBuilderPage />
                 : currentPage === "notifications" ? <NotificationsPage onNavigate={navigate} />

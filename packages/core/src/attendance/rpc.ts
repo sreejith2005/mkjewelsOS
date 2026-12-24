@@ -25,6 +25,7 @@ export type AttendanceFunctions = {
   attendance_people_enrol: { Args: { p_branch: string }; Returns: number };
   attendance_person_save: { Args: { p: Json; p_user: string }; Returns: undefined };
   attendance_punch: { Args: { p_accuracy: number | null; p_face?: Json; p_kind: string; p_latitude: number; p_longitude: number; p_note?: string }; Returns: Json };
+  attendance_presence: { Args: { p_day?: string }; Returns: Json };
   attendance_register: { Args: { p_branch?: string; p_from: string; p_to: string }; Returns: Json };
   attendance_request_cancel: { Args: { p_id: string }; Returns: undefined };
   attendance_request_decide: { Args: { p_approve: boolean; p_id: string; p_note?: string }; Returns: undefined };

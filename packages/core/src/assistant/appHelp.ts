@@ -263,14 +263,14 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
   },
   availability: {
     section: "availability",
-    title: "Availability",
-    path: "/availability",
-    summary: "Availability records whether people are present, absent, on half day, or remote, and holds leave applications.",
+    title: "Working status and leave (in Attendance)",
+    path: "/attendance?tab=team&view=status",
+    summary: "Since 24 December 2026 Availability is inside Attendance: the board of who is present, absent, on half day or remote is Attendance > Team > \"Working status\", and leave is the \"Leave\" tab of Attendance. Old Availability links open there. A check-in records Present by itself, also over an absence a manager marked, but never over approved leave.",
     recipes: [
-      "Apply for leave: open Availability, press the \"Leave management\" button at the top right, choose \"Apply leave\", enter the dates and reason, then press \"Submit leave\".",
-      "See my leave requests and their status: open Availability, press \"Leave management\" and choose \"Leave summary\".",
-      "Mark availability for a day: the Availability board lists the team in a table (a list on a phone). Set the Start date (and End date for a range), then choose Present, Absent, Half day, or Remote in the person's row, or press \"Mark absent\". Each change is saved at once. Choose a department in the \"Department\" list beside the search to focus on it.",
-      "Approve or reject leave (people who review leave): open Availability, press \"Leave management\" and choose \"Review requests\".",
+      "See who is in: Attendance, \"Team\", \"Working status\". Each person shows \"In now\", \"Checked out\", \"Not checked in yet\", \"No check-in\", \"Present\", \"Absent\", \"On leave\", \"Half day\", \"Remote\", \"On duty\", \"Week off\" or \"Holiday\", with the time of the check-in and their coverage chain (buddy, second buddy, manager). People who have to check in never show as Present before they do. \"Show exceptions\" lists only the people away or not checked in; the \"away\" figure lists the people absent, on leave or not checked in.",
+      "Mark availability for a day (people who record availability for others): in Working status set the Start date (and End date for a range), an optional Reason, then choose Present, Absent, Half day or Remote in the person's row, or press \"Mark absent\". Each change is saved at once and the coverage result (primary, secondary, manager, review, unassigned) shows above the list. Choose a department to focus on it. A later check-in by that person records Present again; approved leave is never changed by a check-in.",
+      "Apply for leave, see your requests, review requests: Attendance, the \"Leave\" tab: \"Apply leave\", \"Leave summary\" and \"Review requests\" (people who review leave).",
+      "People who may open working status and leave but not Attendance see only \"Working status\" and \"Leave\" when they open Attendance: no register, faces or salary.",
     ],
   },
   calls: {
@@ -302,7 +302,7 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
     path: "/attendance",
     summary: "Attendance is where people check in and out each day, see their month, regularize a day, apply for tour / on duty and leave, and see their salary slips. HR, approvers and managers see the team's daily, weekly and monthly attendance, approve requests, set locations, stores, approvers, week offs, holidays and pay, and publish salary slips. Times come from the server, not the phone.",
     recipes: [
-      "Attendance in Classic: Home, My days, Requests, Leave, Team, Salary and Setup, as your role allows. Home shows a street map with the allowed circle and where you are, your hours today and Check in or Check out; the figures below are this month's Present, Late, To fix and Leave. \"Fix\" with a date opens a correction for that day. Team has Day, Week and Month, with \"To approve\", \"Face check\" and \"Stores now\" beside the list.",
+      "Attendance in Classic: Home, My days, Requests, Leave, Team, Salary and Setup, as your role allows. Home shows a street map with the allowed circle and where you are, your hours today and Check in or Check out; the figures below are this month's Present, Late, To fix and Leave. \"Fix\" with a date opens a correction for that day. Team has \"Register\" (Day, Week and Month, with \"To approve\", \"Face check\" and \"Stores now\" beside the list) and \"Working status\" (the former Availability board, for people who record availability); \"In now\" also counts people back in after an earlier check-out.",
       "Check in or out: Attendance, press \"Check in\" (or \"Check out\"). The screen shows the time, a map, your name, \"Reason\" and \"Remarks\" (needed only away from your location) and, when the face check is on, the camera; press \"Take selfie and check in\". The first time, press \"I agree, open the camera\": the same picture registers your face, every later selfie is compared with it, and your reviewer approves it; Attendance Home shows it under \"Your face\". The first time can take half a minute to get ready. If your face is refused, face the light and try again, or ask for a correction under My days.",
       "Face check, for HR: Attendance, Setup, Rules, \"Face check\": Off, \"Selfie, and flag\" (accepted, shown to the reviewer) or \"Selfie must match\" (refused). Approve new faces and look at selfies that did not match under Team, \"Face check\"; open a person there for their photos, \"Register again\" or \"Excuse\" (checks in without a selfie). Selfies are deleted after 30 days.",
       "Check in or out: open Attendance, \"Home\", allow location when the phone asks, then press \"Check in\" (later \"Check out\"). The card shows In, Out and \"Hours logged\" and how far you are from your location. Inside a location of your stores you are marked at the location; away from it you can check in only if HR allowed visits (write where you are and why) or set you to check in anywhere (for example an office boy). A visit to another store shows as \"Other store\".",

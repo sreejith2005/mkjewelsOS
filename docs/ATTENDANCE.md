@@ -12,10 +12,54 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Home (tab id `today`) | everyone with `attendance.check_in` | Street map with the allowed circle and the person's dot, hours today, Check in / Check out, this month's figures, today's punches |
 | My days | everyone | Month calendar (P, H, S, M, A, L, HL, W, HO), totals, "Ask for correction" on a day |
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
-| Leave | everyone | The existing leave applications (Availability, migrations 0174-0178): apply, handover, summary, HR review |
-| Team | `attendance.view_team` | Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it |
+| Leave | everyone | The existing leave applications (migrations 0174-0178): apply, handover, summary, HR review. Was in Availability until 0609 |
+| Team | `attendance.view_team` or approver (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
 | Salary | everyone sees own published slips; `attendance.payroll` sees Payroll | Month salary for everyone set up, Publish slips, printable slip |
 | Setup | `attendance.manage` | People, Locations, Holidays, Rules |
+
+## Working status: Availability inside Attendance (migration 0609, owner 2026-12-23)
+
+Availability is no longer its own page. Its board is Attendance > Team > **Working status** and its leave is the
+**Leave** tab. `/availability` and `/availability?employee_id=…` are replaced with
+`/attendance?tab=team&view=status&employee_id=…` (`attendanceStatusPath`), and Attendance decides what the person may
+see there. Nothing was dropped or renamed: `user_availability` is still what task, FMS and CRM coverage read, punches are
+still the evidence of check-in, and every `availability.*` permission and the Availability section switch keep working
+(they are now listed under "Attendance" in Permission management).
+
+- Who sees what: the Attendance section (`attendance.view`) gives the full Attendance; Working status needs the
+  Availability section on, `availability.manage_others` and the Developer Mode part `attendance.team.status`. People who
+  may open Availability (`availability.view`) but not Attendance see only Working status (their own row) and Leave:
+  no register, faces or salary (`attendanceMode`).
+- The board shows the recorded status with the day's check-ins beside it (`attendance_presence`, times and day statuses
+  only, for the people the caller may manage or see in the register). People who must check in never show as Present
+  before they do: Not checked in yet before the cut-off, No check-in after it. Precedence (`workingStatusOf`, tested in
+  `packages/core/src/attendance/attendance.test.ts`):
+
+  | Recorded (user_availability) | Check-in facts | Shown |
+  |---|---|---|
+  | none | does not check in | Present |
+  | none | in now / checked in and out | In now / Checked out |
+  | none | week off, holiday, on duty, approved leave | Week off, Holiday, On duty, On leave |
+  | none | must check in, before / after the cut-off | Not checked in yet / No check-in |
+  | Present | in now / otherwise | In now / Present |
+  | Half day, Remote | any | Half day, Remote |
+  | Absent | any | Absent ("Checked in anyway" when there is a check-in) |
+  | Absent, reason "Approved leave …" | any | On leave ("Checked in anyway" when there is a check-in) |
+
+- **A check-in sets the day's status** (owner decision: the check-in wins). On every successful check-in,
+  `attendance.mark_present` records Present in `user_availability` in the same transaction: when nothing was recorded,
+  over an automatic absence, and also over a manager's Absent, Half day or Remote. Approved leave is never changed. The
+  previous row stays in `audit_logs`, and work given away for an absence comes back (unchanged
+  `attendance.record_availability`, completed work is not touched). A refused punch records nothing. Checking out never
+  changes the status. A later manual entry by someone with `availability.manage_others` still applies until the next
+  check-in.
+- Check-ins and the no-show job take the same lock per person and day (`attendance.lock_day`), so a check-in and an
+  automatic absence cannot both happen, and repeating either writes nothing new.
+- **In now** is true when the day's latest punch is a check-in within the 20-hour window (`day_rows.is_in`, "open" in
+  the register, My days and Home). Today shows Working while the person is in, also after an earlier check-out; Team's
+  "In now" counts them.
+- **Worked time is unchanged**: first check-in to last check-out, as before (owner decision 2026-12-23). Time between a
+  check-out and a later check-in is still inside that span; no salary, status or slip changes.
 
 ## Permissions (Permission Management, category "Attendance")
 
@@ -108,8 +152,9 @@ and has not, skipping week offs, holidays, approved leave and any day that alrea
 system copy of the availability contract (`attendance.record_availability`, derived in the migration from
 `record_availability_with_audit` and `reconcile_all_assignment_coverage_with_audit`), so tasks, CRM follow-ups and FMS
 steps for the day move to the buddy (or need coverage) exactly as when HR marks someone absent; the row has
-`source = 'attendance'`. A later check-in (or an approved correction) records present and gives the work back. Manual
-availability is never overwritten.
+`source = 'attendance'`. A later check-in records Present and gives the work back (since 0609 also over a manual
+entry, never over approved leave); an approved correction clears only an automatic absence. The job never overwrites
+anything already recorded.
 
 ## Salary (`attendance.slip`)
 

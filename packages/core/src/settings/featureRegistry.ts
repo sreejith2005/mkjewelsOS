@@ -81,6 +81,8 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("attendance.requests", "attendance", "Requests"),
   node("attendance.leave", "attendance", "Leave"),
   node("attendance.team", "attendance", "Team"),
+  // Availability's board, inside Team since 0609; its section switch (availability) still closes it too.
+  node("attendance.team.status", "attendance.team", "Working status"),
   node("attendance.salary", "attendance", "Salary", true),
   node("attendance.setup", "attendance", "Setup", true),
   node("calls.home", "calls", "Home"),
