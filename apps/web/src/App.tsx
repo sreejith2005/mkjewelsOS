@@ -496,6 +496,8 @@ function AppShell() {
   const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
   // JewelOS Calling: calls made from the phone are saved from any page, for people in the Calls section (migration 0591).
   const callingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
+  // The phone's own call history is taken only for people chosen for it (migration 0615; the server checks too).
+  const phoneHistory = callingAllowed && hasPermission(effectiveAccess, "calls.phone_history");
   const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
@@ -577,7 +579,7 @@ function AppShell() {
   const voiceFloats = !classic || ["home", "dashboard", "checklist_tasks"].includes(currentPage);
   const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
-  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} /></Suspense>;
+  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} phoneHistory={phoneHistory} /></Suspense>;
   return (
     <FeatureProvider open={featureOpen}>
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
@@ -612,7 +614,7 @@ function AppShell() {
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     <DailyChecklistGate profileId={profile.id} />
     <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
-    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} /></Suspense> : null}
+    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>
   );

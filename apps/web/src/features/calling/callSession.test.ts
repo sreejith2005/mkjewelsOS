@@ -31,7 +31,7 @@ const CALL = { id: "11111111-1111-4111-8111-111111111111", client: { code: "MKC-
 const started = { call: CALL, dial: "+919820058701" };
 
 beforeEach(() => {
-  sent = []; phone = () => ({}); resetCallSessionForTests(); mocks.startCall.mockResolvedValue(started);
+  sent = []; phone = () => ({}); resetCallSessionForTests({ phoneHistory: true }); mocks.startCall.mockResolvedValue(started);
   mocks.whatsAppNumber.mockResolvedValue({ dial: "+919820058701" }); mocks.logWhatsAppMessage.mockResolvedValue({ dial: "+919820058701" });
 });
 afterEach(() => {
@@ -103,7 +103,7 @@ describe("handing the phone's calls to the server", () => {
       : { entry_id: entry.entry_id, action: "dropped", reason: `not_a_client_${store}` })));
     mocks.callRecordingUploadUrl.mockResolvedValue("https://x.supabase.co/storage/v1/object/upload/sign/call-recordings/t/main/x.m4a?token=abc");
     mocks.finishCallRecording.mockResolvedValue("uploaded");
-    const stop = startCallSync({ canV2: true });
+    const stop = startCallSync({ canV2: true, phoneHistory: true });
     await syncCalls();
 
     expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "o-1", call_id: CALL.id, answered: true, duration_seconds: 65 })], "v1");
@@ -125,7 +125,7 @@ describe("handing the phone's calls to the server", () => {
   it("leaves CRM V2's calls on the phone for someone without CRM V2", async () => {
     inApp();
     phone = (message) => message.kind === "calls.pending" ? { entries: [{ ...outbound, entry_id: "o-2", store: "v2", recording: undefined }], waiting: 0 } : {};
-    startCallSync({ canV2: false });
+    startCallSync({ canV2: false, phoneHistory: true });
     await syncCalls();
     expect(mocks.reportCalls).not.toHaveBeenCalled();
     expect(sent.some((message) => message.kind === "calls.ack")).toBe(false);
@@ -135,7 +135,7 @@ describe("handing the phone's calls to the server", () => {
     inApp();
     phone = (message) => message.kind === "calls.pending" ? { entries: [{ ...outbound, recording: undefined }], waiting: 0 } : {};
     mocks.reportCalls.mockRejectedValue(new Error("Network error"));
-    startCallSync({ canV2: false });
+    startCallSync({ canV2: false, phoneHistory: true });
     await syncCalls();
     expect(callSessionState().syncError).toBe("Network error");
     expect(sent.some((message) => message.kind === "calls.ack")).toBe(false);
@@ -146,10 +146,49 @@ describe("handing the phone's calls to the server", () => {
     phone = (message) => (message.kind === "calls.pending" ? { entries: [], waiting: 0 } : {});
     mocks.lookUpCaller.mockImplementation((_number: string, store: string) => Promise.resolve(store === "v1"
       ? { client: { code: "MKC-103", name: "Zzq Kiran", city: "Mumbai", segment: "buyer", last_contacted_at: null, last_purchase_at: null }, last_contact: null, open_follow_up: null } : null));
-    startCallSync({ canV2: true });
+    startCallSync({ canV2: true, phoneHistory: true });
     emit({ kind: "calls.ringing", number: "+919820058703" });
     await settle(); await settle();
     expect(callSessionState().ringing).toMatchObject({ number: "+919820058703", store: "v1", caller: { client: { code: "MKC-103" } } });
+  });
+});
+
+describe("whose phone history is taken (migration 0615)", () => {
+  const base = { store: null, started_ms: Date.now() - 90_000, ended_ms: Date.now() - 5_000, uploaded: false, answered: true, duration_seconds: 30 };
+  const history = { ...base, entry_id: "l-9", call_id: null, direction: "inbound", phone: "+919811100009", channel: "phone" };
+  const whatsapp = { ...base, entry_id: "w-9", call_id: null, direction: "inbound", phone: "+919811100008", channel: "whatsapp" };
+  const placed = { ...base, entry_id: "o-9", call_id: CALL.id, store: "v1", direction: "outbound", phone: "+919820058701", channel: "phone" };
+
+  it("someone not chosen sends only calls placed from JewelOS; the rest is dropped on the phone, never sent", async () => {
+    inApp(3);
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [history, whatsapp, placed], waiting: 0 } : {});
+    mocks.reportCalls.mockResolvedValue([{ entry_id: "o-9", action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: true }]);
+    startCallSync({ canV2: false, phoneHistory: false });
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "o-9", call_id: CALL.id })], "v1");
+    const reported = mocks.reportCalls.mock.calls.flatMap(([entries]) => (entries as Array<{ entry_id: string }>).map((entry) => entry.entry_id));
+    expect(new Set(reported)).toEqual(new Set(["o-9"]));
+    expect(mocks.reportWhatsAppCalls).not.toHaveBeenCalled();
+    const acked = sent.filter((message) => message.kind === "calls.ack").flatMap((message) => message.entryIds as string[]);
+    expect(new Set(acked)).toEqual(new Set(["l-9", "o-9", "w-9"]));
+  });
+
+  it("someone not chosen is not told who is ringing (the number is not sent)", async () => {
+    inApp(3);
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [], waiting: 0 } : {});
+    startCallSync({ canV2: true, phoneHistory: false });
+    emit({ kind: "calls.ringing", number: "+919820058703" });
+    await settle(); await settle();
+    expect(mocks.lookUpCaller).not.toHaveBeenCalled();
+  });
+
+  it("the default is not to take the phone's history", async () => {
+    resetCallSessionForTests();
+    inApp(3);
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [history], waiting: 0 } : {});
+    await syncCalls();
+    expect(mocks.reportCalls).not.toHaveBeenCalled();
+    expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["l-9"] });
   });
 });
 

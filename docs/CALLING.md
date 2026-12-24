@@ -34,6 +34,7 @@ sheet waits; **Call log > Log a call** records any other call. JewelOS has no di
 | `crm.review_calls` (Review calls) | Super Admin, Admin, Manager | Everyone's calls on the dashboard and call log; play anyone's recording |
 | `crm.upload_calls` (Upload calling lists) | Super Admin (0590) | **Upload CSV** on Lists, into a new or an open list; give it to a department such as MIS or to single people |
 | `crm.call_insights` (See call insights) | Super Admin (0590) | The **Insights** tab: switch recording reading on or off, see transcripts and readings |
+| `calls.phone_history` (Take calls from the phone's history) | Super Admin, CRM department; the CRM and Sales departments by 0615 | The Android app takes every call on the person's phone (see "Whose phone is read") |
 
 Since 0591 they sit under **Calls** in Permission Management, with `calls.view` (Open Calls) and `crm.export_calls`
 (Download call reports, Super Admin, Admin, Manager). CRM V1 calls need the Calls section (`calls.view`, its Developer
@@ -392,6 +393,28 @@ from JewelOS (then the history completes the JewelOS call and the app's own repo
 **Review calls**, for staff of the franchises they see (`customer.call_visible`), and its recording is uploaded and
 playable like a client's. It still has no Timeline, sheet or follow-up, and AI never reads it (only clients' calls
 are queued for **Insights**).
+
+**Whose phone is read (owner 2026-12-24, migration 0615).** Only people with **Take calls from the phone's history**
+(`calls.phone_history`) have their phone's calls taken: by default the CRM department (role `crm`), every CRM and Sales
+department (0615 grants it to each active department that `crm_department_choice` names `crm` or `sales`, managers in
+them included; audited as `calls_phone_history_departments`), and Super Admin (who has every permission). For anyone
+else who can make calls:
+
+- The web app does not open **Allow call logging**, does not look up a ringing number, and drops on the phone every
+  call it found by itself (the phone's history, a ringing call, a WhatsApp call) without sending it (`calls.ack`). A
+  call placed with JewelOS's Call button still goes up with its talk time and recording.
+- The server answers `dropped` (`phone_history_off`) for every such call in `crm_*_call_report` and
+  `crm_*_call_report_whatsapp`, so an older page or app cannot store one either.
+- Calls taken from a phone are marked `calls.from_phone` (filled in for older calls: a device entry without a
+  `crm_call_started` / `crm_call_logged` audit). `customer.call_scope` (Home, Call log, Team, Insights, the reports) and
+  `crm_*_call_get` leave out such calls of a person who does not have the permission now. Nothing is deleted, and a
+  client's Timeline keeps its entries; giving the permission back shows the calls again. Home's "Missed calls" and
+  "Calls to fill in" counts still count a client's missed call taken before.
+- A phone that already allowed call logging keeps reading its own history (the app has no switch to stop it; only a
+  new APK could add one), but nothing read leaves the phone.
+
+Change who is read in Settings > Open permission management > **Who has access** > Take calls from the phone's history
+(**Only these**: tick departments, designations or people). The check runs on the server on every report.
 
 **No switches (owner 2026-12-21).** Calls > Home has no Phone setup. In the Android app **Allow call logging**
 opens by itself whenever something is missing (once per app start if closed) and asks for each permission in turn;
