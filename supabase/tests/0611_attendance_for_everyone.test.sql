@@ -1,3 +1,4 @@
+-- Attendance for everyone (owner 2026-12-24): its migration runs inside 0611_marketing_guided.sql, part 1.
 begin;
 select plan(6);
 set search_path = public, extensions;
