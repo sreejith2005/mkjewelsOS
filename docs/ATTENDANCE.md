@@ -26,7 +26,7 @@ see there. Nothing was dropped or renamed: `user_availability` is still what tas
 still the evidence of check-in, and every `availability.*` permission and the Availability section switch keep working
 (they are now listed under "Attendance" in Permission management).
 
-- Since 0610 Attendance is for everyone (owner 2026-12-24): `attendance.view` is on for every role, the denials that
+- Since 0611 Attendance is for everyone (owner 2026-12-24): `attendance.view` is on for every role, the denials that
   kept people out were removed (kept in `audit_logs`, action `attendance_opened_for_everyone`), Attendance was switched
   on where it was off, and Availability has no Developer Mode switch of its own any more: Attendance's switch and its
   parts (Working status, Leave) decide, in the app and in `module_enabled`.
