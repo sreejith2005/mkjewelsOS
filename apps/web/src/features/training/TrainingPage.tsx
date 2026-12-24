@@ -13,7 +13,7 @@ import { videoCaptions, videoLength, videoPicture, videoSource, type VideoShape 
 const videoPath = (id: string) => `/training?video=${id}`;
 
 /**
- * Training Videos (migration 0616, docs/TRAINING_VIDEOS.md): the lessons of the sections this person can open. "Play
+ * Training Videos (migration 0617, docs/TRAINING_VIDEOS.md): the lessons of the sections this person can open. "Play
  * all" runs them one after another, which is the full video of the person's role.
  */
 export function TrainingPage({ access, controls, navigate, onShowTour, search }: Readonly<{ access: AccessContext; controls: SectionControls; navigate: (path: string) => void; onShowTour: () => void; search: string }>) {

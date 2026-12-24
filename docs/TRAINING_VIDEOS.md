@@ -32,7 +32,7 @@ management or a section switched off in Developer Mode changes the lessons too. 
 
 The permission is `training.view` (**Open Training Videos**, category Help), on for every role, changeable like any
 section. The section has one Developer Mode switch, which also closes the journey. It has no table and no function
-(migration 0616 adds only the permission, the switch and the place in a saved menu order).
+(migration 0617 adds only the permission, the switch and the place in a saved menu order).
 
 ## Where things are kept
 

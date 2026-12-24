@@ -1,4 +1,4 @@
--- 0616: Training Videos: who may open it, its Developer Mode switch and its place in the saved menu order (synthetic only).
+-- 0617: Training Videos: who may open it, its Developer Mode switch and its place in the saved menu order (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(14);
@@ -8,15 +8,15 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0616 test', 'training-0616') returning id into t;
-  insert into branches(tenant_id, name, code) values (t, 'Store', 'TR616') returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'TRD616') returning id into d;
+  insert into tenants(name, slug) values ('0617 test', 'training-0617') returning id into t;
+  insert into branches(tenant_id, name, code) values (t, 'Store', 'TR617') returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'TRD617') returning id into d;
   insert into fx values ('tenant', t);
   for p in select * from (values ('owner', 'super_admin'), ('staff', 'staff'), ('cleaner', 'housekeeping'), ('blocked', 'staff')) as x(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0616@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0617@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0616 ' || p.name, 'E0616-' || p.name, p.name || '-0616@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
+    values (t, v_auth, b, d, '0617 ' || p.name, 'E0617-' || p.name, p.name || '-0617@test.local', p.role::user_role, 'active', 'active', true) returning id into v_id;
     insert into fx values (p.name, v_auth), ('profile_' || p.name, v_id);
   end loop;
   insert into user_permission_overrides(user_profile_id, tenant_id, permission_key, effect) select id, t, 'training.view', 'deny' from fx where label = 'profile_blocked';

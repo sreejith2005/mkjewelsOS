@@ -188,7 +188,7 @@ export const PERMISSION_CATALOG = [
   { key: "attendance.review", kind: "action", category: "Attendance", label: "Approve attendance corrections", description: "Approve or reject regularization requests of people in the person's stores. Nobody decides their own.", defaultRoles: ["super_admin", "admin", "hr"], pageId: null },
   { key: "attendance.manage", kind: "action", category: "Attendance", label: "Set up attendance", description: "Check-in locations, who checks in where (several places, anywhere, visits), shifts, holidays, moved week offs and automatic absence.", defaultRoles: ["super_admin", "admin", "hr"], pageId: null },
   { key: "attendance.payroll", kind: "action", category: "Attendance", label: "Run salary", description: "Set each person's pay (monthly, daily or hourly), see salary for a month and publish salary slips. Shows pay.", defaultRoles: ["super_admin", "hr"], pageId: null },
-  // Migration 0616: Training Videos. The videos show sample data only, and each person is offered those of their own sections.
+  // Migration 0617: Training Videos. The videos show sample data only, and each person is offered those of their own sections.
   modulePermission("training.view", "training", "Help", "Open Training Videos", "Short how-to videos for the sections the person can open, and the welcome journey on a new device."),
 ] as const satisfies readonly PermissionDefinition[];
 
