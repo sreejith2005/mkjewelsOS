@@ -4,6 +4,7 @@ import type { FmsAssignedWorkTarget } from "./assignedWork";
 import { fmsStagesInFlowOrder } from "./engine";
 import { fmsDueUrgency, type FmsDueUrgency } from "./formDue";
 import type { FmsStageDefinition } from "./types";
+export * from "./taskBoardPath";
 export type FmsWorkspaceStatus = "active" | "pending" | "overdue" | "waiting" | "completed";
 /** `mine`: work assigned to me. `all`: also open work I may open as a manager (server rule). */
 export type FmsWorkspaceScope = "mine" | "all";
@@ -126,17 +127,4 @@ export function decodeFmsBoard(value: unknown): FmsBoard {
   const cards = stages.flatMap(stage => stage.records.map(record => record.id));
   if (new Set(cards).size !== cards.length) throw invalid();
   return { name: v.name === null || v.name === undefined ? null : str(v.name), counts, stages };
-}
-/** Tasks -> FMS (Level 1) and one workflow's board (Level 2). Both entry points use these links. */
-export const FMS_TASKS_BOARD_BASE = "/tasks?view=fms";
-export function fmsTaskBoardPath(familyId?: string): string {
-  if (!familyId) return FMS_TASKS_BOARD_BASE;
-  if (!uuidPattern.test(familyId)) throw new Error("Invalid FMS workflow");
-  return `${FMS_TASKS_BOARD_BASE}&workflow=${familyId}`;
-}
-/** The workflow a Tasks -> FMS URL opens, or "" for the workflow list. */
-export function fmsTaskBoardFamily(search: string): string {
-  const params = new URLSearchParams(search);
-  const id = params.get("view") === "fms" ? params.get("workflow") ?? "" : "";
-  return uuidPattern.test(id) ? id.toLowerCase() : "";
 }

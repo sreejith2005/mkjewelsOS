@@ -17,6 +17,8 @@ export async function fetchPcHomeWork(view: PcHomeTab, limit = 30, signal?: Abor
 export async function fetchPcWorkList(filter: PcWorkFilter, page: Readonly<{ offset: number; limit: number }>, signal?: AbortSignal): Promise<PcWorkList> {
   const request = getSupabase().rpc("get_pc_work_list_v1", { p_filter: pcWorkPayload(filter), p_offset: page.offset, p_limit: page.limit });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  // A database without the follow-up sections (before 0613) refuses the filter: show the whole list as before.
+  if (error?.code === "22023" && filter.follow) return fetchPcWorkList({ ...filter, follow: undefined }, page, signal);
   if (error) throw error;
   return parsePcWorkList(data);
 }

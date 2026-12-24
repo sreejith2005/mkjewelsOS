@@ -16,10 +16,11 @@ import {
   type PerformanceTrendPoint,
 } from "@jewelos/core";
 import { loadTaskPenaltySettings } from "@jewelos/data/tasks/delegation";
-import { fetchPerformanceWalkins, fetchTaskPerformance, fetchTaskPerformanceOptions } from "@jewelos/data/analytics/index";
+import { fetchPerformanceFollowUps, fetchPerformanceWalkins, fetchTaskPerformance, fetchTaskPerformanceOptions } from "@jewelos/data/analytics/index";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { Panel } from "../components";
+import { FollowUpTable } from "../FollowUps";
 import { usePerformanceRequest } from "./usePerformanceRequest";
 import { PerformanceFilters } from "./PerformanceFilters";
 import { Legend, StackedBars, TrendColumns, type StackedRow } from "./charts";
@@ -87,9 +88,13 @@ export function PerformanceDashboard({ mode }: Readonly<{ mode: PerformanceMode 
   const loadWalkins = useCallback(async (signal: AbortSignal) => allWork ? fetchPerformanceWalkins(filter, signal) : null, [allWork, filter]);
   const walkins = usePerformanceRequest(`walkins:${key}`, loadWalkins);
   const walkinsByPerson = useMemo(() => walkins.data ? new Map(walkins.data.people.map((row) => [row.user_profile_id, row.total])) : null, [walkins.data]);
+  // Follow-ups on each task (0613) load beside the report; a failure only leaves them out.
+  const loadFollowUps = useCallback((signal: AbortSignal) => fetchPerformanceFollowUps(filter, signal), [filter]);
+  const followUps = usePerformanceRequest(`follow-ups:${key}`, loadFollowUps);
+  const refreshAll = useCallback(() => { void followUps.refresh(); return main.refresh(); }, [followUps.refresh, main.refresh]);
   // Realtime only nudges a quiet background refresh, at most every few seconds; the last good
   // numbers stay on screen while it runs.
-  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: main.refresh, debounceMs: 5000 });
+  useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: refreshAll, debounceMs: 5000 });
 
   const open = useCallback<Open>((selector, title, expected, narrow, stageKey) => {
     setSelection({ filter: { ...filter, ...narrow }, selector, title, expected, stageKey });
@@ -116,7 +121,7 @@ export function PerformanceDashboard({ mode }: Readonly<{ mode: PerformanceMode 
           ) : <h2 className="text-lg font-extrabold tracking-[-0.02em]" id={team ? undefined : "home-reports-heading"}>{team ? "All employees" : "My performance"}</h2>}
           <StatusLine refreshing={main.refreshing} stale={main.stale} updatedAt={main.updatedAt} />
         </div>
-        <button className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-task-bg px-4 text-sm font-semibold ring-1 ring-inset ring-task-border disabled:opacity-60 md:min-h-10" disabled={main.loading || main.refreshing} onClick={() => void main.refresh()} type="button">
+        <button className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-task-bg px-4 text-sm font-semibold ring-1 ring-inset ring-task-border disabled:opacity-60 md:min-h-10" disabled={main.loading || main.refreshing} onClick={() => void refreshAll()} type="button">
           <RefreshCw className={`size-4 ${main.refreshing || main.loading ? "animate-spin" : ""}`} /> Refresh
         </button>
       </header>
@@ -149,7 +154,8 @@ export function PerformanceDashboard({ mode }: Readonly<{ mode: PerformanceMode 
       {main.loading && !data ? <Skeleton /> : null}
       {data ? (
         <div className={`space-y-4 transition-opacity ${main.refreshing ? "opacity-90" : ""}`}>
-          {personal ? <EmSheet before={before.data} data={data} filter={filter} onOpen={open} penalty={penalty} walkins={walkins.data} /> : (
+          {personal ? <EmSheet before={before.data} data={data} filter={filter} followUps={followUps.data?.summary ?? null} onOpen={open} penalty={penalty} walkins={walkins.data} /> : (
+            <>
             <TeamDelaySummary employees={data.employees} penalty={penalty}>
               <EmployeeTable
                 employees={data.employees}
@@ -159,6 +165,17 @@ export function PerformanceDashboard({ mode }: Readonly<{ mode: PerformanceMode 
                 walkins={walkinsByPerson}
               />
             </TeamDelaySummary>
+            {followUps.data ? (
+              <FollowUpTable
+                info="How many times Process Coordinators followed up each task due in this period. Delayed = completed late, or overdue now."
+                onOpen={(row, selector, label, count) => open(selector, `${row.name}: ${label}`, count, { user_profile_id: row.id })}
+                onPick={(row) => { change({ ...filter, user_profile_id: row.id }); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                rows={followUps.data.employees}
+                title="Follow-ups on each employee's tasks"
+                who="Employee"
+              />
+            ) : null}
+            </>
           )}
           {personal ? <button aria-expanded={more} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-task-bg px-4 text-sm font-semibold ring-1 ring-inset ring-task-border" onClick={() => setMore((value) => !value)} type="button">{more ? "Hide details" : "More details"}<ChevronDown aria-hidden className={`size-4 transition-transform ${more ? "rotate-180" : ""}`} /></button> : null}
           {!personal || more ? (

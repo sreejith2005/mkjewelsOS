@@ -690,3 +690,11 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Setup > People: tick two stores under "Works at these stores"; the person can check in at both.
 - [ ] Setup > Approvers: add the Bandra store manager for Bandra / every department; a Bandra staff request appears under their Requests > To review and they can approve it; an approver for another store does not see it.
 - [ ] Home: greeting card, In / Out / Hours logged, quick links, Upcoming holidays; Tour / On duty request approved shows OD in My attendance and Team.
+
+## Follow-up sections and follow-ups per task (migration 0613)
+
+- [ ] Coordinator: open All Daily Checklist. It opens on the follow-up of this time of day; the sections and the person dropdown show counts.
+- [ ] Save a follow-up on an open task: it leaves the section and appears in the next one. Complete a task: it moves to Nothing to follow up.
+- [ ] Overdue, Pending, search, person and Show more keep the section; Back returns to the section before.
+- [ ] Reports > EM report and Supervision: the four follow-up counts add up to Total tasks; each number opens the same number of tasks with their follow-ups.
+- [ ] Staff without the EM report permission cannot open other people's counts; a coordinator sees only their own supervised work.

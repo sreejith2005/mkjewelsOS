@@ -1,4 +1,5 @@
 import { getSupabase } from "@jewelos/api-client/client";
+import { parseFollowUpReport, type FollowUpReport } from "@jewelos/core/analytics/followUps";
 import {
   parseFollowUpSlotReport,
   parseSupervisionOptions,
@@ -53,4 +54,12 @@ export async function fetchFollowUpSlots(filter: SupervisionFilter, signal?: Abo
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return parseFollowUpSlotReport(data);
+}
+
+/** Follow-ups on each supervised task, by coordinator and by employee, for the same filter (0613). */
+export async function fetchSupervisionFollowUps(filter: SupervisionFilter, signal?: AbortSignal): Promise<FollowUpReport> {
+  const request = getSupabase().rpc("get_supervision_follow_ups_v1", { p_context: supervisionContext(filter) });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseFollowUpReport(data);
 }

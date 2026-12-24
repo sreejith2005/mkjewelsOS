@@ -12,6 +12,7 @@ import {
 import { fetchTaskPerformanceRecords } from "@jewelos/data/analytics/index";
 import { usePerformanceRequest } from "./usePerformanceRequest";
 import { swatchStyle } from "./charts";
+import { FollowUpLog } from "../FollowUps";
 import { useBackLayer } from "@/lib/backStack";
 
 const PAGE = 25;
@@ -113,6 +114,7 @@ export function RecordsDrawer({ selection, onClose }: { selection: RecordsSelect
                   {row.delay_minutes !== null ? <div><dt className="text-task-text-muted">Late by</dt><dd className="font-semibold text-warning">{formatMinutes(row.delay_minutes)}</dd></div> : null}
                   {row.excluded_reason ? <div className="col-span-2"><dt className="text-task-text-muted">Not counted</dt><dd>{EXCLUDED_LABELS[row.excluded_reason] ?? row.excluded_reason}</dd></div> : null}
                 </dl>
+                <FollowUpLog due={row.due} log={row.follow_up_log} />
                 {path ? <a className="mt-2 inline-flex min-h-10 items-center text-sm font-medium text-task-accent" href={path}>Open {row.instance_id ? "FMS step" : "task"} &rarr;</a> : null}
               </article>
             );

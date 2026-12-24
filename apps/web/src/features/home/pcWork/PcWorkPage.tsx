@@ -1,6 +1,8 @@
 import { ArrowLeft, Search } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
+  PC_FOLLOW_SECTION_LABELS,
+  PC_FOLLOW_SECTIONS,
   PC_HOME_CATEGORIES,
   PC_HOME_TAB_LABELS,
   PC_HOME_TABS,
@@ -22,11 +24,12 @@ const count = (n: number, overdue: number) => <span className={cn("rounded-full 
 
 /**
  * A Process Coordinator's "All" list for one work type (migration 0599), opened from the Home cards:
- * Today, Overdue, Pending and Overall; FMS work by workflow and then by step; everything by person.
+ * Today, Overdue, Pending and Overall; then Follow-up 1, 2 and 3 (0613): a task waits in the section of its next follow-up,
+ * by the time of day and what was already made today. FMS work by workflow and then by step; everything by person.
  * Each row has the same follow-ups and actions as on Home.
  */
 export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path: string) => void; search: string }>) {
-  const { category, view } = parsePcWorkSearch(search);
+  const { category, view, follow } = parsePcWorkSearch(search);
   const [flow, setFlow] = useState<string | undefined>();
   const [stage, setStage] = useState<string | undefined>();
   const [doer, setDoer] = useState<string | undefined>();
@@ -41,7 +44,7 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
 
   useEffect(() => { setFlow(undefined); setStage(undefined); setDoer(undefined); }, [category]);
   useEffect(() => { const timer = window.setTimeout(() => setQuery(text), 300); return () => window.clearTimeout(timer); }, [text]);
-  const filter = { category, view, flow_id: flow, stage_key: stage, doer_id: doer, query };
+  const filter = { category, view, flow_id: flow, stage_key: stage, doer_id: doer, query, follow: follow ?? "auto" as const };
   const key = JSON.stringify(filter);
   useEffect(() => {
     const controller = new AbortController();
@@ -55,12 +58,14 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
 
   const more = async () => {
     setLoadingMore(true);
-    try { const list = await fetchPcWorkList(filter, { offset: rows.length, limit: PAGE }); setRows((old) => [...old, ...list.rows]); }
+    try { const list = await fetchPcWorkList({ ...filter, follow: data?.follow ?? undefined }, { offset: rows.length, limit: PAGE }); setRows((old) => [...old, ...list.rows]); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load more"); }
     finally { setLoadingMore(false); }
   };
   const go = (path: string) => onNavigate(path);
   const meta = PC_CARDS[category];
+  const shown = data?.follow ?? null;
+  const sections = data?.sections;
 
   return (
     <section aria-labelledby="pc-work-heading" className="space-y-4 text-task-text">
@@ -69,14 +74,14 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
         <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight" id="pc-work-heading">{meta.title}</h1>
         <nav aria-label="Work type" className="grid w-full grid-cols-3 rounded-full border border-task-border bg-task-bg p-0.5 sm:inline-flex sm:w-auto">
           {PC_HOME_CATEGORIES.map((id) => (
-            <button aria-current={id === category ? "true" : undefined} className={cn("min-h-9 rounded-full px-3 text-sm font-semibold", id === category ? "bg-gold-sheen text-on-gold" : "text-task-text-muted")} key={id} onClick={() => go(pcWorkPath(id, view))} type="button">{PC_CARDS[id].short}</button>
+            <button aria-current={id === category ? "true" : undefined} className={cn("min-h-9 rounded-full px-3 text-sm font-semibold", id === category ? "bg-gold-sheen text-on-gold" : "text-task-text-muted")} key={id} onClick={() => go(pcWorkPath(id, view, follow))} type="button">{PC_CARDS[id].short}</button>
           ))}
         </nav>
       </header>
 
       <div aria-label="Show work" className="grid grid-cols-4 border-b border-task-border sm:flex sm:gap-1" role="tablist">
         {PC_HOME_TABS.map((id) => (
-          <button aria-selected={view === id} className={cn("-mb-px inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 text-sm sm:px-3", view === id ? "border-gold font-semibold" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => go(pcWorkPath(category, id))} role="tab" type="button">
+          <button aria-selected={view === id} className={cn("-mb-px inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 text-sm sm:px-3", view === id ? "border-gold font-semibold" : "border-transparent text-task-text-muted hover:text-task-text")} key={id} onClick={() => go(pcWorkPath(category, id, follow))} role="tab" type="button">
             {PC_HOME_TAB_LABELS[id]}{data ? count(data.tabs[id], id === "overdue" ? data.tabs.overdue : 0) : null}
           </button>
         ))}
@@ -97,22 +102,31 @@ export function PcWorkPage({ onNavigate, search }: Readonly<{ onNavigate: (path:
         </div>
       ) : null}
 
-      {data?.people.length ? (
-        <div aria-label="Person" className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group">
-          <button aria-pressed={!doer} className={pill(!doer)} onClick={() => setDoer(undefined)} type="button">Everyone</button>
-          {data.people.map((p) => (
-            <button aria-pressed={doer === p.id} className={pill(doer === p.id)} key={p.id} onClick={() => setDoer(doer === p.id ? undefined : p.id)} title={`${p.total} tasks, ${p.overdue} overdue, ${p.followed_today} followed up today`} type="button">
-              {p.name}{count(p.total, p.overdue)}
+      {sections ? (
+        <div aria-label="Follow-up" className="grid grid-cols-3 gap-2 lg:flex lg:flex-wrap" role="group">
+          {PC_FOLLOW_SECTIONS.filter((id) => id === "1" || id === "2" || id === "3" || sections[id] || id === shown).map((id) => (
+            <button aria-pressed={shown === id} className={cn("flex min-h-14 min-w-0 flex-col justify-center rounded-2xl border px-3 py-2 text-left transition-colors lg:min-w-[11rem]", id.length > 1 && "col-span-3 min-h-12", shown === id ? "border-gold bg-gold/15" : "border-task-border bg-task-bg hover:border-gold/40")} key={id} onClick={() => go(pcWorkPath(category, view, id))} type="button">
+              <span className="flex w-full flex-wrap items-center justify-between gap-x-2 text-sm font-semibold"><span>{PC_FOLLOW_SECTION_LABELS[id].label}</span><span className="tabular-nums">{sections[id]}</span></span>
+              <span className="text-xs text-task-text-muted">{PC_FOLLOW_SECTION_LABELS[id].hint}</span>
             </button>
           ))}
         </div>
       ) : null}
 
-      <label className="relative block max-w-md">
-        <span className="sr-only">Search</span>
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
-        <input className="task-field min-h-10 w-full pl-9 text-sm" onChange={(event) => setText(event.target.value)} placeholder="Search tasks or people" type="search" value={text} />
-      </label>
+      <div className="grid gap-2 sm:grid-cols-2 lg:max-w-3xl">
+        <label className="block">
+          <span className="sr-only">Person</span>
+          <select className="task-field min-h-11 w-full text-sm" onChange={(event) => setDoer(event.target.value || undefined)} value={doer ?? ""}>
+            <option value="">Everyone</option>
+            {[...(data?.people ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.total}{p.overdue ? `, ${p.overdue} overdue` : ""})</option>)}
+          </select>
+        </label>
+        <label className="relative block">
+          <span className="sr-only">Search</span>
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
+          <input className="task-field min-h-11 w-full pl-9 text-sm" onChange={(event) => setText(event.target.value)} placeholder="Search tasks or people" type="search" value={text} />
+        </label>
+      </div>
 
       {notice ? <p className="rounded-xl bg-tint-green px-3 py-2 text-sm text-tint-green-ink" role="status">{notice}</p> : null}
       {error ? <p className="rounded-xl bg-tint-rose px-3 py-2 text-sm text-tint-rose-ink" role="alert">{error}</p> : null}

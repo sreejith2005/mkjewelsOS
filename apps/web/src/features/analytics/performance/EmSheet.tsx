@@ -15,9 +15,11 @@ import {
   type PerformanceWalkins,
   type TaskPenaltySettings,
 } from "@jewelos/core";
+import { followedUpText, type FollowUpCounts } from "@jewelos/core/analytics/followUps";
 import { fetchTaskPerformanceRecords } from "@jewelos/data/analytics/index";
 import { KpiCard } from "@/components/ds";
 import { Panel } from "../components";
+import { FollowUpFigures } from "../FollowUps";
 import { usePerformanceRequest } from "./usePerformanceRequest";
 import { swatchStyle } from "./charts";
 import { performanceRecordPath } from "./RecordsDrawer";
@@ -35,9 +37,11 @@ const COLUMNS: ReadonlyArray<readonly [PerformanceRecordSelector, string, string
  * sees of their own on Home (owner 2026-12-23). The counts are the performance report's; the two scores and the
  * penalty points are Task Control's own functions, so every screen shows the same numbers.
  */
-export function EmSheet({ before, data, filter, onOpen, penalty, walkins }: Readonly<{
+export function EmSheet({ before, data, filter, followUps, onOpen, penalty, walkins }: Readonly<{
   /** The period before, when it has loaded. */
-  before: PerformancePayload | null; data: PerformancePayload; filter: PerformanceFilter; onOpen: Open; penalty: TaskPenaltySettings; walkins: PerformanceWalkins | null;
+  before: PerformancePayload | null; data: PerformancePayload; filter: PerformanceFilter; onOpen: Open; penalty: TaskPenaltySettings;
+  /** Follow-ups on these tasks (0613), when they have loaded. */
+  followUps: FollowUpCounts | null; walkins: PerformanceWalkins | null;
 }>) {
   const d = performanceScores(data.summary);
   const was = before && before.summary.assigned > 0 ? before.summary : null;
@@ -87,6 +91,8 @@ export function EmSheet({ before, data, filter, onOpen, penalty, walkins }: Read
           ) : null}
         </Panel>
       ) : null}
+
+      {followUps?.total ? <FollowUpFigures counts={followUps} onOpen={(selector, title, count) => onOpen(selector, title, count)} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <RecordPreview empty="Nothing left to do in this period." filter={filter} onOpen={onOpen} selector="remaining" title="Not done yet" />
@@ -141,7 +147,7 @@ function RecordPreview({ filter, selector, title, empty, onOpen }: { filter: Per
                   <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={swatchStyle(row.bucket)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{row.title}</span>
-                    <span className="block text-xs text-task-text-muted">Due {fmt(row.due)}{row.done_at ? ` · done ${fmt(row.done_at)}` : ""}</span>
+                    <span className="block text-xs text-task-text-muted">Due {fmt(row.due)}{row.done_at ? ` · done ${fmt(row.done_at)}` : ""}{row.follow_up_log ? ` · ${followedUpText(row.follow_up_log.length)}` : ""}</span>
                   </span>
                   <span className={`shrink-0 text-xs ${row.bucket === "overdue" ? "font-semibold text-task-overdue" : row.bucket === "late" ? "text-warning" : "text-task-text-muted"}`}>{row.bucket.replaceAll("_", " ")}</span>
                 </>

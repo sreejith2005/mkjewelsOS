@@ -11201,6 +11201,8 @@ export type Database = {
         }[]
       }
       get_pc_follow_up_slots_v1: { Args: { p_context?: Json }; Returns: Json }
+      get_supervision_follow_ups_v1: { Args: { p_context?: Json }; Returns: Json }
+      get_performance_follow_ups_v1: { Args: { p_context?: Json }; Returns: Json }
       get_pc_work_list_v1: {
         Args: { p_filter?: Json; p_limit?: number; p_offset?: number }
         Returns: Json

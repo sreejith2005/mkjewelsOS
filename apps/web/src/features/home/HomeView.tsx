@@ -67,6 +67,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   useEffect(()=>{if(!focusReports||!data)return;const timer=window.setTimeout(()=>document.getElementById("home-reports")?.scrollIntoView({behavior:"smooth",block:"start"}),300);return()=>window.clearTimeout(timer);},[focusReports,data]);
   useEffect(()=>profile?.id ? subscribeToInbox(profile.id,()=>{setInboxSignal((value)=>value+1);void retry();}) : undefined,[profile?.id,retry]);
   useTenantRealtimeRefresh({tenantId:profile?.tenant_id,topics:["tasks","fms","crm","organization","settings"],refresh:()=>{refreshTeam();setRefreshSignal((value)=>value+1);return retry();}});
+  const featureOpen=useFeatureOpen();
   if(loading)return <section className="min-h-[calc(100dvh-7.875rem)]"><LoadingPanels count={6}/></section>;
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
   if(!data)return null;
@@ -88,7 +89,6 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   // Each figure opens the matching list: the person's own in Tasks, the team's in Task Control.
   const openFigure=(status?:"pending"|"overdue"|"completed")=>onNavigate(teamHero?"/task-templates?tab=overview":taskListPath({view:"mine",scope:status==="overdue"?"overdue":workRange,...(status?{status}:{})}));
   const dateLine=today.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:tz});
-  const featureOpen=useFeatureOpen();
   const show=(id:HomeSection)=>!layout.hidden.includes(id)&&(id!=="follow_ups"||featureOpen("home.follow_ups"));
   const attentionPanel=<section aria-labelledby="home-attention-heading" className="ds-card px-4 pb-2 pt-4 sm:px-5">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold leading-6 tracking-[-0.02em]" id="home-attention-heading">Do next</h2><LinkButton aria-label="View all tasks" onClick={()=>onNavigate("/tasks")}>All tasks<ChevronRight size={14}/></LinkButton></div>

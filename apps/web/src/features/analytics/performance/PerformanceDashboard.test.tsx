@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   fetchTaskPerformanceRecords: vi.fn(),
   fetchTaskPerformanceStages: vi.fn(),
   fetchPerformanceWalkins: vi.fn(),
+  fetchPerformanceFollowUps: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ permissions: new Set<string>() }));
 vi.mock("@jewelos/data/analytics/index", () => api);
@@ -36,7 +37,7 @@ const payload = (scope: "me" | "team") => ({
 const options = { canTeam: true, me: { id: "x", name: "Me" }, branches: [], departments: [], employees: [], flows: [] };
 
 const walkins = { total: 3, bought: 2, not_bought: 1, people: [{ user_profile_id: "43820000-0000-0000-0000-000000000003", total: 3, bought: 2, not_bought: 1 }] };
-beforeEach(() => { api.fetchPerformanceWalkins.mockResolvedValue(walkins); Object.assign(window, { scrollTo: () => undefined }); });
+beforeEach(() => { api.fetchPerformanceFollowUps.mockReset(); api.fetchPerformanceWalkins.mockResolvedValue(walkins); Object.assign(window, { scrollTo: () => undefined }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); auth.permissions = new Set(); window.history.replaceState({}, "", "/dashboard"); });
 
 describe("employee performance", () => {
@@ -131,6 +132,18 @@ describe("employee performance", () => {
     fireEvent.click(include);
     await waitFor(() => expect(api.fetchTaskPerformanceOptions).toHaveBeenLastCalledWith(expect.anything(), false));
     expect(api.fetchTaskPerformance.mock.lastCall?.[0].include_inactive).toBeUndefined();
+  });
+
+  it("shows leadership how often each employee's tasks were followed up", async () => {
+    auth.permissions = new Set(["dashboard.view_team_performance"]);
+    api.fetchTaskPerformance.mockResolvedValue(payload("team"));
+    api.fetchTaskPerformanceOptions.mockResolvedValue(options);
+    api.fetchTaskPerformanceRecords.mockResolvedValue({ total: 5, offset: 0, limit: 25, rows: [] });
+    const counts = { total: 10, three: 5, two: 2, one: 1, none: 2, follow_ups: 20, delayed: 3, delayed_followed_up: 2, delayed_not_followed_up: 1 };
+    api.fetchPerformanceFollowUps.mockResolvedValue({ summary: counts, employees: [{ id: "u9", name: "Asha", ...counts }], coordinators: [] });
+    render(<PerformanceDashboard mode="em" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Asha: 3 or more times, 5" }));
+    await waitFor(() => expect(api.fetchTaskPerformanceRecords).toHaveBeenCalledWith(expect.objectContaining({ selector: "follow_ups_3", filter: expect.objectContaining({ user_profile_id: "u9", scope: "team" }) }), expect.anything()));
   });
 
   it("reports a failed load instead of drawing zeros", async () => {

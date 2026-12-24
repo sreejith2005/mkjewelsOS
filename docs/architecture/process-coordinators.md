@@ -142,6 +142,22 @@ per coordinator for the Supervision filter (same rows and attribution as the das
 - **Report.** `get_pc_follow_up_slots_v1` adds follow-ups taken (one per save), tasks followed up and
   revisions per coordinator for the period.
 
+## Follow-up sections and follow-ups per task (0613, owner 2026-12-24)
+
+- **Sections.** The "All" list is split by `pc_follow_up_section`: open supervised work due today or overdue
+  waits for the later of the follow-up of this time of day (before 13:00: 1, before 17:00: 2, then 3) and
+  the one after the last follow-up made today; `done` after Follow-up 3; `mine` for the coordinator's own work;
+  `other` for completed work and work due later or undated. So an untouched task moves on with the clock,
+  and a followed-up task that is still open moves on at once. What counts for a slot is unchanged (a
+  second follow-up before 13:00 is still Follow-up 1). Every task is in exactly one section.
+- `get_pc_work_list_v1` takes `follow` (a section, or `auto`: this time of day's, else the first with work)
+  and returns `follow` and `sections`; without it, every row as before. People's numbers are the section's.
+  `get_pc_home_work_v1` adds `follow` counts to each category.
+- **Reports.** `get_supervision_follow_ups_v1` (by coordinator, their own follow-ups, and by employee) and
+  `get_performance_follow_ups_v1` (EM report, by employee) count each assignment by its follow-ups
+  (`work_follow_ups_v1`: one per save, the slot actions, never automatic reminders or plans). Their records carry
+  `follow_up_log`. Each uses its report's own context function, so no permission changed.
+
 ## Backfill
 
 0497 queues every open task and actionable FMS step (`reason='backfill_0497'`). Until

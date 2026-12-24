@@ -14,6 +14,7 @@ import { fetchSupervisionRecords } from "@jewelos/data/analytics/index";
 import { usePerformanceRequest } from "../performance/usePerformanceRequest";
 import { performanceRecordPath } from "../performance/RecordsDrawer";
 import { swatchStyle } from "../performance/charts";
+import { FollowUpLog } from "../FollowUps";
 import { useBackLayer } from "@/lib/backStack";
 
 const PAGE = 25;
@@ -75,10 +76,11 @@ export function SupervisionRecordsDrawer({ selection, onClose }: { selection: Su
                   <div><dt className="text-task-text-muted">Completed</dt><dd className="tabular-nums">{when(row.done_at)}</dd></div>
                   {row.overdue_minutes !== null ? <div><dt className="text-task-text-muted">Overdue by</dt><dd className="font-semibold text-task-overdue">{formatMinutes(row.overdue_minutes)}</dd></div> : null}
                   {row.delay_minutes !== null ? <div><dt className="text-task-text-muted">Late by</dt><dd className="font-semibold text-warning">{formatMinutes(row.delay_minutes)}</dd></div> : null}
-                  <div><dt className="text-task-text-muted">Follow-ups</dt><dd>{row.follow_ups}{row.last_action ? ` · last: ${SUPERVISION_ACTION_LABELS[row.last_action] ?? row.last_action}` : ""}</dd></div>
-                  {row.last_follow_up_at ? <div><dt className="text-task-text-muted">Last follow-up</dt><dd className="tabular-nums">{when(row.last_follow_up_at)}</dd></div> : null}
+                  {row.follow_up_log ? null : <div><dt className="text-task-text-muted">Follow-ups</dt><dd>{row.follow_ups}{row.last_action ? ` · last: ${SUPERVISION_ACTION_LABELS[row.last_action] ?? row.last_action}` : ""}</dd></div>}
+                  {row.last_follow_up_at && !row.follow_up_log ? <div><dt className="text-task-text-muted">Last follow-up</dt><dd className="tabular-nums">{when(row.last_follow_up_at)}</dd></div> : null}
                   {row.escalated ? <div><dt className="text-task-text-muted">Escalation</dt><dd className="font-semibold text-task-overdue">Open</dd></div> : null}
                 </dl>
+                <FollowUpLog due={row.due} log={row.follow_up_log} />
                 {path ? <a className="mt-2 inline-flex min-h-10 items-center text-sm font-medium text-task-accent" href={path}>Open {row.instance_id ? "FMS step" : "task"} to follow up &rarr;</a> : null}
               </article>
             );
