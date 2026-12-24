@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { FileSpreadsheet, Printer } from "@/components/icons";
-import { CAMPAIGN_STATE, marketingCampaignPath, percent, periodRange, type CampaignRow, type KindResult, type PeriodId } from "@jewelos/core/marketing";
+import { campaignState, marketingCampaignPath, percent, periodRange, type CampaignRow, type KindResult, type PeriodId } from "@jewelos/core/marketing";
 import { readResults } from "@jewelos/data/marketing/api";
 import { Button } from "@/components/ui";
 import { CrmPageHeader, EmptyState, Panel } from "@/features/customers/crmUi";
@@ -29,7 +29,7 @@ export function Results() {
       <Loaded state={state}>{({ campaigns, kinds }) => campaigns.length ? (
         <div className="space-y-6" ref={page}>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">{money ? null : <Tile label="Campaigns" value={campaigns.length} />}<Tile label="Store visitors" value={num(sum(campaigns, (row) => row.visitors))} /><Tile label="Customers who bought" value={num(sum(campaigns, (row) => row.customers))} />{money ? <><Tile label="Sales" value={rupees(sum(campaigns, (row) => row.sales))} /><Tile label="Spent" value={rupees(sum(campaigns, (row) => row.spent))} /></> : <Tile label="Enquiries" value={num(sum(campaigns, (row) => row.enquiries))} />}</div>
-          <Panel title="By campaign"><Rows columns={[{ title: "Campaign", show: (row: CampaignRow) => <>{row.name}<span className="block text-xs font-normal text-task-text-muted">{CAMPAIGN_STATE[row.state].text}</span></> }, ...common<CampaignRow>()]} onOpen={(row) => go(marketingCampaignPath(row.id))} rows={campaigns} /></Panel>
+          <Panel title="By campaign"><Rows columns={[{ title: "Campaign", show: (row: CampaignRow) => <>{row.name}<span className="block text-xs font-normal text-task-text-muted">{campaignState(row).text}</span></> }, ...common<CampaignRow>()]} onOpen={(row) => go(marketingCampaignPath(row.id))} rows={campaigns} /></Panel>
           {kinds.length ? <Panel title="By kind of activity"><Rows columns={[{ title: "Activity", show: (row: KindResult & { id?: string }) => <>{row.name}<span className="block text-xs font-normal text-task-text-muted">{row.side === "online" ? "Online" : "Offline"}</span></> }, ...common<KindResult>()]} rows={kinds} /></Panel> : null}
         </div>) : <EmptyState title="No campaigns in this period" />}</Loaded>
     </>

@@ -600,17 +600,28 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
   switching tabs afterwards drops `?view=fms`. A save that still needs approval
   or other doers stays on the page.
 
-## Marketing (migrations 0573-0576, 0578)
+## Marketing (migrations 0573-0576, 0578, 0610)
 - A person without **Marketing** sees no menu item, and `/marketing` and its functions refuse them.
-- The pages are under **Marketing** in the main menu, on a computer and a phone; **Spend** and **Settings** only with
-  their permission. Links of earlier alerts still open the right campaign.
-- A store manager sees only the lines of their store, can add a photo and mark them done, and cannot change the promise
-  or the date; nobody without amounts sees a rupee figure, on screen, in print or in Excel.
-- New campaign: chosen activities arrive with their tasks; none is late on the first day. Copying a campaign moves the
-  dates and starts with nothing done.
-- A line with less received than promised is done only with a reason, and shows **Done, less than promised**. Done
-  needs a photo, link or note. After a refusal the numbers typed are still there.
-- Report, print and Excel agree with the Plan tab. On a phone nothing scrolls sideways.
+- The menu has **Campaigns**, **My work** and **Calendar**, and **Manage** only for people who see all marketing, plan it,
+  see amounts or have its settings. Earlier addresses (`/marketing`, `/marketing/spend`, `/marketing/activities/<id>`)
+  and links in earlier alerts still open the right page.
+- **New campaign** shows what it creates; the campaign opens at the first missing plan. **Next action** opens the exact
+  form, and after a save names the next thing. A person who cannot act sees who it waits for.
+- 20 of 30 banners with a photo: **Save progress**, one press. The campaign, My work and the Calendar all show 20 of 30,
+  **In progress**. The last ten: **Confirm delivery**, one press, and it is done everywhere.
+- 2 of 3 reels and 5 of 2 stories is not complete. **Close with less** needs a reason and counts against the agency.
+- A failed upload or a refused save records nothing, and what was typed stays.
+- **Permission received** is never confirmed by a photo. Until then the banners say **Waiting for**; the ads go on.
+- A last day that passed gives **Ended, not closed**. **Close the campaign** refuses while a delivery, a plan or a
+  confirmation is open, and without results or the reason for none. A closed campaign opens again with everything kept.
+- An empty result shows **Not recorded**, a 0 shows 0.
+- A campaign from before keeps its long checklist until **Use the shorter one** is pressed; what was done stays done.
+- A store manager sees only the lines of their store, confirms them with a photo, and cannot change the promise, the date
+  or the checklist; nobody without amounts sees a rupee figure, on screen, in the calendar, in print or in Excel.
+- Calendar: filters and month stay after a save and with Back; a month with more than 600 lines shows them all; on a
+  phone it is a list of days and nothing scrolls sideways.
+- A copied campaign has the plan with nothing done, no results, no spend and no proof.
+- The daily reminder is one message to each person.
 - FMS upload and task import/template still read and write Excel files (the build leaves out unused parts of ExcelJS).
 
 ## Company interface: Classic and Focus (2026-12-18)

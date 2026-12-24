@@ -1,12 +1,12 @@
 /**
- * Marketing (migrations 0573-0578). Every read and write is one of the database's marketing functions, called as the
+ * Marketing (migrations 0573-0610). Every read and write is one of the database's marketing functions, called as the
  * signed-in person; the database checks access and versions, and records the change.
  */
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import type { MarketingFunctions } from "@jewelos/core/marketing/rpc";
-import type { Agency, Campaign, CampaignRow, KindResult, MarketingHome, MarketingStart, Spend, Work } from "@jewelos/core/marketing";
+import type { Agency, Campaign, CampaignRow, KindResult, MarketingHome, MarketingStart, ShorterLine, Spend, Work } from "@jewelos/core/marketing";
 import { newRequestKey, uploadBody, type UploadSource } from "../runtime";
 import { writeError } from "../writeErrors";
 
@@ -28,9 +28,23 @@ const NONE = {} as Record<PropertyKey, never>;
 
 export const readMarketingStart = () => read<MarketingStart, "marketing_simple_start">("marketing_simple_start", NONE);
 export const readMarketingHome = () => read<MarketingHome, "marketing_simple_home">("marketing_simple_home", NONE);
-export const readCampaigns = () => read<readonly CampaignRow[], "marketing_simple_campaigns">("marketing_simple_campaigns", { p_show: "all" });
+/** "open" is everything not closed; "closed" also has the cancelled ones. A range gives the campaigns that touch it. At most the newest 300. */
+export const readCampaigns = (show: "all" | "open" | "closed" = "all", range?: Readonly<{ from: string; to: string }>) => read<readonly CampaignRow[], "marketing_simple_campaigns">("marketing_simple_campaigns", { p_show: show, p_from: range?.from ?? null, p_to: range?.to ?? null });
+export const CAMPAIGN_LIMIT = 300;
 export const readCampaign = (id: string) => read<Campaign, "marketing_simple_campaign">("marketing_simple_campaign", { p_id: id });
-export const readWork = (options: Readonly<{ from?: string; to?: string; mine?: boolean; done?: boolean }>) => read<Readonly<{ total: number; rows: readonly Work[] }>, "marketing_simple_work">("marketing_simple_work", { p_from: options.from ?? null, p_to: options.to ?? null, p_mine: options.mine ?? false, p_done: options.done ?? false });
+type WorkPage = Readonly<{ total: number; rows: readonly Work[] }>;
+/** All the work asked for. The database gives it in parts of 600; nothing is left out without saying so. */
+export async function readWork(options: Readonly<{ from?: string; to?: string; mine?: boolean; done?: boolean }>): Promise<WorkPage> {
+  const rows = new Map<string, Work>();
+  let total = 0;
+  for (let part = 0; part < 20; part += 1) {
+    const page = await read<WorkPage, "marketing_simple_work">("marketing_simple_work", { p_from: options.from ?? null, p_to: options.to ?? null, p_mine: options.mine ?? false, p_done: options.done ?? false, p_offset: part * 600 });
+    total = page.total;
+    for (const row of page.rows) rows.set(row.id, row);
+    if (!page.rows.length || (part + 1) * 600 >= total) break;
+  }
+  return { total, rows: [...rows.values()] };
+}
 export const readAgencies = () => read<readonly Agency[], "marketing_simple_agencies">("marketing_simple_agencies", NONE);
 export const readResults = (from: string | null, to: string | null) => read<Readonly<{ campaigns: readonly CampaignRow[]; kinds: readonly KindResult[] }>, "marketing_simple_results">("marketing_simple_results", { p_from: from, p_to: to });
 export const readSpend = (campaign: string | null) => read<readonly Spend[], "marketing_simple_spend">("marketing_simple_spend", { p_campaign: campaign });
@@ -39,6 +53,11 @@ export type MarketingRecord = "campaign" | "activity" | "item" | "step" | "resul
 /** Adds a record, or changes one from the version it was opened at. Returns its id. */
 export const saveMarketing = (what: MarketingRecord, row: Readonly<{ id: string; version: number }> | null, data: Readonly<Record<string, unknown>>) => write<string, "marketing_simple_save">("marketing_simple_save", { p_what: what, p_id: row?.id ?? null, p_version: row?.version ?? null, p_data: data as Json });
 export const moveItem = (item: Readonly<{ id: string; version: number }>, action: "save" | "done" | "problem" | "solved" | "cancel" | "reopen", data: Readonly<Record<string, unknown>> = {}) => write<number, "marketing_simple_progress">("marketing_simple_progress", { p_id: item.id, p_version: item.version, p_action: action, p_data: data as Json });
+/** A checklist entry: done, not needed (with the reason) or open again. */
+export const moveStep = (step: Readonly<{ id: string; version: number }>, action: "done" | "skip" | "open", note: string | null = null) => write<undefined, "marketing_simple_step">("marketing_simple_step", { p_id: step.id, p_version: step.version, p_action: action, p_note: note });
+export const closeCampaign = (campaign: Readonly<{ id: string; version: number }>, close: boolean, note: string | null = null, noResults: string | null = null) => write<undefined, "marketing_simple_close">("marketing_simple_close", { p_id: campaign.id, p_version: campaign.version, p_close: close, p_note: note, p_no_results: noResults });
+/** What the shorter checklist would change; with `apply` it is done. */
+export const shortenChecklist = (campaign: Readonly<{ id: string; version: number }>, apply: boolean) => write<readonly ShorterLine[], "marketing_simple_shorten">("marketing_simple_shorten", { p_id: campaign.id, p_version: campaign.version, p_apply: apply });
 export const tickStep = (id: string, done: boolean) => write<undefined, "marketing_simple_tick">("marketing_simple_tick", { p_id: id, p_done: done });
 export const removeMarketing = (what: "campaign" | "activity" | "item" | "step" | "result" | "spend", id: string) => write<undefined, "marketing_simple_remove">("marketing_simple_remove", { p_what: what, p_id: id });
 export const setUpMarketing = () => write<undefined, "marketing_simple_setup">("marketing_simple_setup", NONE);
@@ -52,19 +71,41 @@ export const MARKETING_FILE_TYPES: Readonly<Record<string, string>> = {
 };
 const BUCKET = "marketing-evidence";
 
-export const addProofLink = (itemId: string, url: string) => write<string, "marketing_simple_proof">("marketing_simple_proof", { p_item: itemId, p_data: { url } });
-/** Uploads a file to its item's private folder, then registers it. A file that cannot be registered is removed again. */
-export async function addProofFile(tenantId: string, itemId: string, file: UploadSource): Promise<string> {
-  const extension = /\.([a-z0-9]+)$/.exec(file.name.toLowerCase())?.[1] ?? "";
-  const type = MARKETING_FILE_TYPES[extension];
-  if (!type || file.size < 1 || file.size > MARKETING_FILE_LIMIT) throw new Error("Choose a photo, video, PDF, Excel, Word, PowerPoint or CSV file up to 50 MB");
-  const path = `${tenantId}/activity/${itemId}/${newRequestKey()}.${extension}`;
-  const { error } = await db().storage.from(BUCKET).upload(path, uploadBody(file), { contentType: type, upsert: false });
-  if (error) throw new Error(/row-level security/i.test(error.message) ? "You cannot add files here" : error.message);
+/** Says what is wrong with a file before anything is sent; null when it can be added. */
+export function proofFileProblem(file: Readonly<{ name: string; size: number }>): string | null {
+  const type = MARKETING_FILE_TYPES[extensionOf(file.name)];
+  return !type || file.size < 1 || file.size > MARKETING_FILE_LIMIT ? "Choose a photo, video, PDF, Excel, Word, PowerPoint or CSV file up to 50 MB" : null;
+}
+const extensionOf = (name: string) => /\.([a-z0-9]+)$/.exec(name.toLowerCase())?.[1] ?? "";
+/** Puts a file in its item's private folder. It counts as proof only once a save has registered it. */
+async function uploadProof(tenantId: string, itemId: string, file: UploadSource): Promise<string> {
+  const problem = proofFileProblem(file);
+  if (problem) throw new Error(problem);
+  const path = `${tenantId}/activity/${itemId}/${newRequestKey()}.${extensionOf(file.name)}`;
+  const { error } = await db().storage.from(BUCKET).upload(path, uploadBody(file), { contentType: MARKETING_FILE_TYPES[extensionOf(file.name)]!, upsert: false });
+  if (error) throw new Error(/row-level security/i.test(error.message) ? "You cannot add files here" : `${file.name}: ${error.message}`);
+  return path;
+}
+export type Update = Readonly<{
+  outputs: readonly Readonly<{ id: string; done: number }>[]; note: string; on: string; links: readonly string[]; files: readonly UploadSource[];
+  /** `finish` confirms the delivery; `short` says that it is closed with less than was promised, and the note says why. */
+  finish: boolean; short: boolean; result: Readonly<Record<string, number>> | null;
+}>;
+/**
+ * One update in one save: what came, the proof, the result and, when asked, that it is finished. The files go up first;
+ * if one fails, or the save is refused, nothing is recorded and the files are taken away again (the database keeps every
+ * file that a save did register, also when its answer was lost on the way).
+ */
+export async function recordWork(tenantId: string, item: Readonly<{ id: string; version: number }>, update: Update, onProgress?: (done: number, total: number) => void): Promise<number> {
+  const uploaded: { path: string; file_name: string }[] = [];
   try {
-    return await write<string, "marketing_simple_proof">("marketing_simple_proof", { p_item: itemId, p_data: { path, file_name: file.name.slice(0, 200) } });
+    for (const [index, file] of update.files.entries()) {
+      onProgress?.(index + 1, update.files.length);
+      uploaded.push({ path: await uploadProof(tenantId, item.id, file), file_name: file.name.slice(0, 200) });
+    }
+    return await write<number, "marketing_simple_record">("marketing_simple_record", { p_id: item.id, p_version: item.version, p_data: { outputs: update.outputs.map((output) => ({ ...output })), note: update.note.trim() || null, on: update.on, finish: update.finish, short: update.short, links: [...update.links], files: uploaded, ...(update.result ? { result: { ...update.result } } : {}) } });
   } catch (cause) {
-    try { await db().storage.from(BUCKET).remove([path]); } catch { /* the registration error is the one to show */ }
+    if (uploaded.length) try { await db().storage.from(BUCKET).remove(uploaded.map((file) => file.path)); } catch { /* the first error is the one to show */ }
     throw cause;
   }
 }

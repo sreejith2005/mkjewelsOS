@@ -1,43 +1,44 @@
 import { useState } from "react";
-import { ChevronRight } from "@/components/icons";
-import { marketingCampaignPath, workGroup, workTitle, type Work, type WorkGroup } from "@jewelos/core/marketing";
+import { campaignOptions, myWorkGroup, addDays, type MyGroup, type Work } from "@jewelos/core/marketing";
 import { readWork } from "@jewelos/data/marketing/api";
-import { CrmPageHeader, EmptyState, Panel, Pill, Segmented } from "@/features/customers/crmUi";
-import { Tick } from "./Campaign";
-import { Loaded, Mini, Pick, day, num, useLoad, useMarket } from "./kit";
+import { CrmPageHeader, EmptyState, Panel, Segmented } from "@/features/customers/crmUi";
+import { Loaded, Mini, Pick, useLoad, useMarket } from "./kit";
+import { WorkEditor, WorkList } from "./Work";
 
-const GROUPS: readonly (readonly [WorkGroup, string])[] = [["late", "Late"], ["today", "Today"], ["week", "Next 7 days"], ["later", "Later"]];
+const GROUPS: readonly (readonly [MyGroup, string])[] = [["late", "Late"], ["today", "Today"], ["week", "Next 7 days"], ["stuck", "Blocked or waiting"], ["later", "Later, or without a date"], ["done", "Done in the last 30 days"]];
+const FOLDED: readonly MyGroup[] = ["stuck", "later", "done"];
 
-/** Everything that has to be done, by day: promised work, plans that are missing, and tasks. */
+/** What can be done now, by day; what waits, comes later or is done is one press away. */
 export function ToDo() {
   const { start, search, go } = useMarket();
-  const show = search.get("show");
-  // Everyone is everything this person may see: for a store manager that is the work at the store.
-  const [mine, setMine] = useState(false);
+  const show = search.get("show") === "problems" ? "stuck" : search.get("show") as MyGroup | null;
+  // For a store manager "everyone" is the work at the store, which is theirs to follow.
+  const [mine, setMine] = useState(search.get("who") !== "all" && start.sees_all);
   const [campaign, setCampaign] = useState<string | null>(null);
+  const [open, setOpen] = useState<Work | null>(null);
+  const [unfolded, setUnfolded] = useState<readonly MyGroup[]>(show ? [show] : []);
+  const [done, setDone] = useState(false);
   const state = useLoad(() => readWork({ mine }), [mine]);
+  const finished = useLoad(() => done ? readWork({ mine, done: true, from: addDays(start.today, -30), to: start.today }) : Promise.resolve(null), [done, mine]);
   return (
     <>
-      <CrmPageHeader title="To Do" />
+      <CrmPageHeader title="My work" />
       <Loaded state={state}>{({ rows: all, total }) => {
-        const campaigns = [...new Map(all.map((work) => [work.campaign_id, work.campaign])).entries()].map(([id, name]) => ({ id, name, active: true }));
-        const rows = all.filter((work) => (!campaign || work.campaign_id === campaign) && (show !== "problems" || work.has_problem));
-        const groups = GROUPS.map(([id, title]) => [id, title, rows.filter((work) => workGroup(work, start.today) === id)] as const).filter(([id, , list]) => list.length && (!show || show === "problems" || show === id));
+        const campaigns = campaignOptions(all);
+        const rows = [...all, ...(finished.data?.rows ?? []).filter((work) => work.is_done)].filter((work) => !campaign || work.campaign_id === campaign);
+        const groups = GROUPS.map(([id, title]) => [id, title, rows.filter((work) => myWorkGroup(work, start.today) === id)] as const).filter(([id, , list]) => list.length && (!show || show === id || id === "done"));
+        const nothingNow = !groups.some(([id]) => !FOLDED.includes(id)) && !show;
         return <>
-          <div className="mb-4 flex flex-wrap items-end gap-3"><Segmented label="Whose work" onChange={(value) => setMine(value === "mine")} options={[{ value: "all", label: "All work" }, { value: "mine", label: "My work" }]} value={mine ? "mine" : "all"} />{campaigns.length > 1 ? <div className="w-full sm:w-72"><Pick empty="All campaigns" label="Campaign" onChange={setCampaign} options={campaigns} value={campaign} /></div> : null}{show ? <Mini onClick={() => go("/marketing/todo")}>Show everything</Mini> : null}</div>
-          {groups.length ? <div className="space-y-6">{groups.map(([id, title, list]) => <Panel count={list.length} key={id} title={<span className={id === "late" ? "text-danger" : undefined}>{title}</span>}><ul>{list.map((work) => <li className="border-b border-task-border last:border-b-0" key={work.id}><WorkRow work={work} /></li>)}</ul></Panel>)}</div> : <EmptyState title={show === "late" ? "Nothing is late" : show === "problems" ? "No problems" : "Nothing to do here"} />}
-          {total > all.length ? <p className="mt-3 text-[13px] text-task-text-muted">The first {num(all.length)} of {num(total)} are shown.</p> : null}
+          <div className="mb-4 flex flex-wrap items-end gap-3"><Segmented label="Whose work" onChange={(value) => setMine(value === "mine")} options={[{ value: "mine", label: "My work" }, { value: "all", label: start.sees_all ? "Everyone" : "Mine and my store" }]} value={mine ? "mine" : "all"} />{campaigns.length > 1 ? <div className="w-full sm:w-72"><Pick empty="All campaigns" label="Campaign" onChange={setCampaign} options={campaigns} value={campaign} /></div> : null}{show ? <Mini onClick={() => go("/marketing/todo")}>Show everything</Mini> : null}</div>
+          {nothingNow ? <EmptyState title="Nothing to do in the next 7 days" /> : null}
+          {show && !groups.some(([id]) => id === show) ? <EmptyState title={show === "late" ? "Nothing is late" : show === "stuck" ? "Nothing is blocked" : "Nothing here"} /> : null}
+          <div className="space-y-5">{groups.map(([id, title, list]) => { const folded = FOLDED.includes(id) && !unfolded.includes(id); return (
+            <Panel action={FOLDED.includes(id) ? <Mini label={`${folded ? "Show" : "Hide"}: ${title}`} onClick={() => setUnfolded((old) => folded ? [...old, id] : old.filter((item) => item !== id))}>{folded ? "Show" : "Hide"}</Mini> : null} count={list.length} key={id} title={<span className={id === "late" ? "text-danger" : undefined}>{title}</span>}>{folded ? null : <WorkList onOpen={setOpen} rows={list} />}</Panel>); })}</div>
+          {done ? null : <div className="mt-4"><Mini onClick={() => { setDone(true); setUnfolded((old) => [...old, "done"]); }}>Show what is done</Mini></div>}
+          {total > all.length ? <p className="mt-3 text-[13px] text-task-text-muted">The first {all.length} of {total} are shown.</p> : null}
         </>;
       }}</Loaded>
+      {open ? <WorkEditor key={open.id} onClose={() => setOpen(null)} work={open} /> : null}
     </>
   );
-}
-
-function WorkRow({ work }: { work: Work }) {
-  const { go, agency, person, start } = useMarket();
-  const who = [work.what === "step" ? "" : work.agency_id ? agency(work.agency_id) : "", work.owner_id === start.me ? "You" : person(work.owner_id)].filter(Boolean).join(" · ");
-  const text = <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{workTitle(work)}</span><span className="block text-[13px] text-task-text-muted">{[work.campaign, work.what === "step" ? work.activity : "", who, work.promised ? `${num(work.delivered)} of ${num(work.promised)} received` : ""].filter(Boolean).join(" · ")}</span>{work.has_problem ? <span className="block text-[13px] text-danger">{work.problem}</span> : null}</span>;
-  const side = <span className="flex shrink-0 flex-col items-end gap-1 text-[13px] text-task-text-muted">{work.has_problem ? <Pill tone="danger">Problem</Pill> : null}<span className={work.is_late ? "font-semibold text-danger" : undefined}>{day(work.due_on)}</span></span>;
-  if (work.what === "step") return <div className="flex min-h-14 items-center gap-1.5 py-2"><Tick disabled={!work.can_do} done={work.is_done} id={work.id} title={work.title} />{text}{side}</div>;
-  return <button className="flex min-h-14 w-full items-center gap-3 py-2 pl-3 text-left hover:bg-task-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => go(marketingCampaignPath(work.id))} type="button">{text}{side}<ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted" /></button>;
 }
