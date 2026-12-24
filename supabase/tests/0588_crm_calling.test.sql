@@ -31,6 +31,9 @@ begin
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect)
   values ((select id from fx where label = 'profile_caller2'), t, 'customers.view_full_phone', 'deny');
 end $$;
+-- Since 0616 a phone's calls are taken only from an office phone: every test user has an Official mobile in Users.
+update user_profiles set official_mobile = '97' || lpad((abs(hashtext(id::text)) % 100000000)::text, 8, '0')
+ where tenant_id = (select id from fx where label = 'tenant');
 create function pg_temp.fid(p_label text) returns uuid language sql as $$ select id from fx where label = p_label $$;
 create function pg_temp.sign_in(p_who text) returns void language sql as $$
   select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.fid(p_who), 'role', 'authenticated')::text, true),

@@ -6,22 +6,28 @@ import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
+import { NoOfficePhoneNotice, usePhoneHistory } from "./phoneHistory";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
  * when a call ends, counts down before a calling list dials the next client, and names a client who is calling.
- * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615).
+ * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615)
+ * and who have an office phone in Users (0616); a person chosen without one is told so instead.
  */
 export function CallingHost({ canV2, navigate, phoneHistory }: { canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean }) {
   const session = useCallSession();
-  useEffect(() => startCallSync({ canV2, phoneHistory }), [canV2, phoneHistory]);
+  const history = usePhoneHistory(phoneHistory);
+  const known = history !== null;
+  const reading = history?.status === "on";
+  useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [known, canV2, reading]);
+  const noOffice = history?.status === "no_office_number" || history?.status === "same_as_personal" ? history.status : null;
   return (
     <>
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : phoneHistory ? <CallSetupPrompt /> : null}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : reading ? <CallSetupPrompt officeNumber={history.officeNumber} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
     </>
   );
 }

@@ -25,7 +25,7 @@ export function callSetupSteps(status: NativeCallsStatus) {
 }
 
 /** In CallingHost, in the Android app only. */
-export function CallSetupPrompt() {
+export function CallSetupPrompt({ officeNumber = null }: Readonly<{ officeNumber?: string | null }>) {
   const version = nativeCallsVersion();
   const [status, setStatus] = useState<NativeCallsStatus | null>(null);
   const [open, setOpen] = useState<boolean | null>(null);
@@ -69,7 +69,7 @@ export function CallSetupPrompt() {
   return (
     <Drawer onClose={() => setOpen(false)} title="Allow call logging">
       <div className="space-y-4 text-sm" data-testid="calls-setup">
-        <p>JewelOS logs every call on this phone, with its recordings. Your managers can see them. Once allowed, it stays on.</p>
+        <p>{officeNumber ? `JewelOS logs the calls on your office phone (${officeNumber}), with their recordings.` : "JewelOS logs every call on this phone, with its recordings."} Your managers can see them. Once allowed, it stays on.</p>
         <p className="font-semibold">{steps.filter((step) => step.done).length} of {steps.length} allowed{next ? `. Next: ${next.label}` : ""}</p>
         {error ? <p className="text-danger" role="alert">{error}</p> : null}
         <Button className="min-h-11 w-full" disabled={busy} onClick={() => void (ready ? setOpen(false) : go())} type="button">

@@ -3,6 +3,7 @@ import { PhoneOff } from "@/components/icons";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { startCallSync, syncCalls, useCallSession } from "./callSession";
 import { closeOverlay } from "./nativeCalls";
+import { usePhoneHistory } from "./phoneHistory";
 
 /**
  * The page inside the after-call card that floats over other apps (app 4, migration 0600). It hands the phone's
@@ -13,14 +14,17 @@ export function CallSheetWindow({ allowed, canV2, phoneHistory }: Readonly<{ all
   const session = useCallSession();
   const [checked, setChecked] = useState(false);
   const hadSheet = useRef(false);
-  useEffect(() => (allowed ? startCallSync({ canV2, phoneHistory }) : undefined), [allowed, canV2, phoneHistory]);
+  const history = usePhoneHistory(allowed && phoneHistory);
+  const known = history !== null;
+  const reading = history?.status === "on";
+  useEffect(() => (allowed && known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [allowed, known, canV2, reading]);
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || !known) return;
     let active = true;
     // The phone may still be writing the call: look twice before deciding there is nothing to fill in.
     void syncCalls().then(() => new Promise((resolve) => window.setTimeout(resolve, 2_500))).then(() => syncCalls()).finally(() => { if (active) setChecked(true); });
     return () => { active = false; };
-  }, [allowed]);
+  }, [allowed, known]);
   useEffect(() => {
     if (session.sheet) { hadSheet.current = true; return; }
     if (hadSheet.current) { const timer = window.setTimeout(closeOverlay, 400); return () => window.clearTimeout(timer); }
