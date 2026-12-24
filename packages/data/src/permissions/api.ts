@@ -1,9 +1,13 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import {
   DASHBOARD_AUTHORITIES,
+  ORG_SCOPE_AUTHORITIES,
   USER_ROLES,
   isPermissionKey,
+  type AudienceRules,
   type DashboardAuthority,
+  type OrgScopeAuthority,
+  type PermissionAudience,
   type PermissionEffect,
   type PermissionKey,
   type PermissionOverrides,
@@ -260,4 +264,72 @@ export async function saveSectionAccessBulk(changes: Readonly<Record<string, Ove
     saved += typeof count === "number" ? count : 0;
   }
   return saved;
+}
+
+// Who has access (migration 0614) ------------------------------------------------------------------------------------
+
+const isScopeAuthority = (value: unknown): value is OrgScopeAuthority => typeof value === "string" && (ORG_SCOPE_AUTHORITIES as readonly string[]).includes(value);
+
+export function parsePermissionAudience(input: unknown): PermissionAudience {
+  const value = asRecord(input);
+  const key = asString(value.key);
+  if (!key || !isPermissionKey(key)) throw new Error("Unknown permission");
+  const group = (item: unknown) => {
+    const row = asRecord(item);
+    return { id: asString(row.id) ?? "", name: asString(row.name) ?? "", effect: isEffect(row.effect) ? row.effect : null, members: typeof row.members === "number" ? row.members : 0, isCrm: row.is_crm === true };
+  };
+  return {
+    key, revision: asString(value.revision) ?? "",
+    sectionEnabled: typeof value.section_enabled === "boolean" ? value.section_enabled : null,
+    scopeEnforced: value.scope_enforced === true,
+    roles: asArray(value.roles).flatMap((item) => {
+      const row = asRecord(item);
+      return isRole(row.role) ? [{ role: row.role, configured: typeof row.configured === "boolean" ? row.configured : null }] : [];
+    }),
+    departments: asArray(value.departments).map(group).filter((item) => item.id),
+    designations: asArray(value.designations).map(group).filter((item) => item.id),
+    people: asArray(value.people).flatMap((item) => {
+      const row = asRecord(item);
+      const id = asString(row.id);
+      if (!id || !isRole(row.role)) return [];
+      return [{
+        id, name: asString(row.name) ?? "", code: asString(row.code), role: row.role, authority: isAuthority(row.authority) ? row.authority : null,
+        branchId: asString(row.branch_id), departmentId: asString(row.department_id), designationId: asString(row.designation_id),
+        effect: isEffect(row.effect) ? row.effect : null, scopeAuthorities: asArray(row.scope_authorities).filter(isScopeAuthority), allowed: row.allowed === true,
+      }];
+    }),
+  };
+}
+
+export type PermissionAccessOverview = Readonly<{ people: number; allowed: Readonly<Partial<Record<PermissionKey, number>>> }>;
+
+/** How many people have each permission now. */
+export async function fetchPermissionAccessOverview(): Promise<PermissionAccessOverview> {
+  const { data, error } = await db().rpc("permission_access_overview");
+  if (error) throw error;
+  const value = asRecord(data);
+  return {
+    people: typeof value.people === "number" ? value.people : 0,
+    allowed: Object.fromEntries(asArray(value.permissions).flatMap((item) => {
+      const row = asRecord(item);
+      const key = asString(row.key);
+      return key && isPermissionKey(key) && typeof row.allowed === "number" ? [[key, row.allowed]] : [];
+    })),
+  };
+}
+
+/** One permission's rules and every person's result. */
+export async function fetchPermissionAudience(key: PermissionKey): Promise<PermissionAudience> {
+  const { data, error } = await db().rpc("permission_audience", { p_key: key });
+  if (error) throw error;
+  return parsePermissionAudience(data);
+}
+
+/** Saves the changed rules of one permission in one audited transaction; refused with PT409 if they changed since read. */
+export async function savePermissionAudience(key: PermissionKey, revision: string, changes: AudienceRules): Promise<PermissionAudience> {
+  const { data, error } = await db().rpc("save_permission_audience_with_audit", {
+    p_key: key, p_roles: changes.roles, p_departments: changes.departments, p_designations: changes.designations, p_people: changes.people, p_expected_revision: revision,
+  });
+  if (error) throw error;
+  return parsePermissionAudience(data);
 }

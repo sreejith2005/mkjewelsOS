@@ -9798,6 +9798,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      permission_access_overview: { Args: never; Returns: Json }
+      permission_audience: { Args: { p_key: string }; Returns: Json }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       pull_push_notifications_v1: {
@@ -10019,6 +10021,17 @@ export type Database = {
         Returns: undefined
       }
       save_notification_policy_v1: { Args: { p_policy: Json }; Returns: Json }
+      save_permission_audience_with_audit: {
+        Args: {
+          p_departments: Json
+          p_designations: Json
+          p_expected_revision: string
+          p_key: string
+          p_people: Json
+          p_roles: Json
+        }
+        Returns: Json
+      }
       set_fms_flow_start_with_audit: {
         Args: {
           p_flow_id: string

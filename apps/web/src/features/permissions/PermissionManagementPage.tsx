@@ -1,5 +1,6 @@
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { DepartmentPermissionsTab } from "./DepartmentPermissionsTab";
+import { AccessAudienceTab } from "./AccessAudienceTab";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Lock, RotateCcw, Save, Search } from "@/components/icons";
 import {
@@ -11,6 +12,7 @@ import {
   getPermissionDefinition,
   hasPermission,
   isConfigurablePermission,
+  isPermissionKey,
   type AccessSubject,
   type DashboardAuthority,
   type PermissionDefinition,
@@ -44,7 +46,15 @@ const GROUPS = PERMISSION_CATEGORIES
   .map((category) => ({ category, items: CATALOG.filter((item) => item.category === category) }))
   .filter((group) => group.items.length > 0);
 
-type Tab = "roles" | "departments" | "designations" | "users" | "quick_delegation";
+type Tab = "access" | "roles" | "departments" | "designations" | "users" | "quick_delegation";
+
+/** `/settings/permissions?tab=access&key=<permission>` opens one permission's Who has access (Developer Mode links there). */
+function initialView(): { tab: Tab; key: PermissionKey | null } {
+  const params = new URLSearchParams(window.location.search);
+  const key = params.get("key");
+  const tab = params.get("tab");
+  return { tab: tab === "roles" || tab === "departments" || tab === "designations" || tab === "users" ? tab : "access", key: key && isPermissionKey(key) ? key : null };
+}
 type Feedback = { tone: "success" | "danger"; text: string } | null;
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause && typeof cause.message === "string" ? cause.message : "The request failed.");
@@ -265,7 +275,8 @@ function UserPermissionsTab({ context, onSaved, selfId, canAssignSuperAdmin }: {
 
 export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
   const { access, profile, refreshAccess } = useAuth();
-  const [tab, setTab] = useState<Tab>("roles");
+  const [initial] = useState(initialView);
+  const [tab, setTab] = useState<Tab>(initial.tab);
   const [context, setContext] = useState<PermissionAdminContext | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -284,13 +295,15 @@ export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
   return <PageSurface>
     <PageHeading title="Permission management" actions={<Button onClick={onBack} variant="secondary"><ArrowLeft />Settings</Button>} />
     <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Permission scope">
+      <Pill active={tab === "access"} onClick={() => setTab("access")}>Who has access</Pill>
       <Pill active={tab === "roles"} onClick={() => setTab("roles")}>Roles</Pill>
       <Pill active={tab === "departments"} onClick={() => setTab("departments")}>Departments</Pill>
       <Pill active={tab === "designations"} onClick={() => setTab("designations")}>Designations</Pill>
       <Pill active={tab === "users"} onClick={() => setTab("users")}>Users</Pill>
       <Pill active={tab === "quick_delegation"} onClick={() => setTab("quick_delegation")}>Quick delegation</Pill>
     </div>
-    {tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} tenantId={profile.tenant_id} /> : null)
+    {tab === "access" ? <AccessAudienceTab initialKey={initial.key} onSaved={afterSave} selfId={access?.profileId} />
+      : tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} tenantId={profile.tenant_id} /> : null)
       : loading ? <LoadingPanels count={3} /> : error && !context ? <ErrorPanel message={error} onRetry={() => void load()} /> : context ? (
       tab === "roles" ? <RolePermissionsTab context={context} onSaved={afterSave} />
         : tab === "departments" ? <DepartmentPermissionsTab context={context} onSaved={afterSave} />

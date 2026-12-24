@@ -152,6 +152,7 @@ export * from "./recurringTodo";
 export * from "./onDemandDuties";
 export * from "./dropdownMaster.ts";
 export * from "./taskControlView.ts";
+export * from "./taskControlDescriptions";
 export { createRefreshCoordinator } from "./realtime/refreshCoordinator";
 export * from "./assistant/index.ts";
 

@@ -11104,6 +11104,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      permission_access_overview: { Args: never; Returns: Json }
+      permission_audience: { Args: { p_key: string }; Returns: Json }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       pull_push_notifications_v1: {
@@ -11222,6 +11224,17 @@ export type Database = {
       get_notification_sender_v1: { Args: never; Returns: Json }
       get_web_push_key_v1: { Args: never; Returns: string }
       notification_sender_setup_actor_v1: { Args: never; Returns: Json }
+      save_permission_audience_with_audit: {
+        Args: {
+          p_departments: Json
+          p_designations: Json
+          p_expected_revision: string
+          p_key: string
+          p_people: Json
+          p_roles: Json
+        }
+        Returns: Json
+      }
       unregister_web_push_v1: { Args: { p_endpoint: string }; Returns: number }
       register_push_device_v1: {
         Args: { p_installation_id: string; p_platform?: string }
