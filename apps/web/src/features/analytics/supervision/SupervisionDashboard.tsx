@@ -27,10 +27,11 @@ import {
   type SupervisionPayload,
   type SupervisionSelector,
 } from "@jewelos/core/analytics/supervision";
-import { fetchFollowUpSlots, fetchSupervision, fetchSupervisionOptions } from "@jewelos/data/analytics/index";
+import { fetchFollowUpSlots, fetchSupervision, fetchSupervisionFollowUps, fetchSupervisionOptions } from "@jewelos/data/analytics/index";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { EmptyMessage, Panel } from "../components";
+import { FollowUpTable } from "../FollowUps";
 import { Donut } from "../performance/charts";
 import { EmRates } from "../performance/EmRates";
 import { usePerformanceRequest } from "../performance/usePerformanceRequest";
@@ -75,7 +76,10 @@ export function SupervisionDashboard() {
   // Follow-up slots (0598) load beside the figures; a failure only hides that panel.
   const loadSlots = useCallback((signal: AbortSignal) => fetchFollowUpSlots(filter, signal), [filter]);
   const slots = usePerformanceRequest(`${key}:slots`, loadSlots);
-  const refreshAll = useCallback(() => { void slots.refresh(); return main.refresh(); }, [main.refresh, slots.refresh]);
+  // Follow-ups on each task (0613), the same way.
+  const loadFollowUps = useCallback((signal: AbortSignal) => fetchSupervisionFollowUps(filter, signal), [filter]);
+  const followUps = usePerformanceRequest(`${key}:follow-ups`, loadFollowUps);
+  const refreshAll = useCallback(() => { void slots.refresh(); void followUps.refresh(); return main.refresh(); }, [followUps.refresh, main.refresh, slots.refresh]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: REALTIME_TOPICS, refresh: refreshAll, debounceMs: 5000 });
 
   const data = main.data;
@@ -109,7 +113,27 @@ export function SupervisionDashboard() {
             </div>
           ) : null}
           {data.canAll ? <CoordinatorTable data={data} onNarrow={narrow} onOpen={open} slots={slots.data} /> : null}
+          {followUps.data ? (
+            <FollowUpTable
+              info="Each coordinator's own follow-ups on the tasks they supervise. Delayed = completed late, or overdue now. Press a number for the tasks, with the time of every follow-up."
+              onOpen={(row, selector, label, count) => open(selector, `${row.name}: ${label}`, { coordinator_id: row.id }, count)}
+              onPick={data.canAll ? (row) => narrow({ coordinator_id: row.id }) : undefined}
+              rows={followUps.data.coordinators}
+              title="Follow-ups taken on each task"
+              who="Process Coordinator"
+            />
+          ) : null}
           <EmployeeTable data={data} onNarrow={narrow} onOpen={open} />
+          {followUps.data ? (
+            <FollowUpTable
+              info="How many times each employee's supervised tasks were followed up. Delayed = completed late, or overdue now."
+              onOpen={(row, selector, label, count) => open(selector, `${row.name}: ${label}`, { user_profile_id: row.id }, count)}
+              onPick={(row) => narrow({ user_profile_id: row.id })}
+              rows={followUps.data.employees}
+              title="Follow-ups on each employee's tasks"
+              who="Employee"
+            />
+          ) : null}
           <div className="grid gap-4 xl:grid-cols-2">
             <DepartmentTable data={data} onNarrow={narrow} onOpen={open} />
             <FlowTable data={data} onOpen={open} />

@@ -40,6 +40,21 @@ export const FOLLOW_UP_SLOT_HOURS: Readonly<Record<FollowUpSlot, Readonly<{ open
   evening: { opens: 17 * 60, closes: 21 * 60 },
 };
 
+/**
+ * Where a task stands among today's follow-ups (0613, `pc_follow_up_section`, worked out by the server): waiting for
+ * Follow-up 1, 2 or 3; all made and still open; the coordinator's own work; or nothing to follow up (completed, due later).
+ */
+export const PC_FOLLOW_SECTIONS = ["1", "2", "3", "done", "mine", "other"] as const;
+export type PcFollowSection = (typeof PC_FOLLOW_SECTIONS)[number];
+export const PC_FOLLOW_SECTION_LABELS: Readonly<Record<PcFollowSection, Readonly<{ label: string; hint: string }>>> = {
+  "1": { label: "Follow-up 1", hint: "Until 1 pm" },
+  "2": { label: "Follow-up 2", hint: "1 pm to 5 pm" },
+  "3": { label: "Follow-up 3", hint: "From 5 pm" },
+  done: { label: "Follow-ups done", hint: "Still open" },
+  mine: { label: "Your own tasks", hint: "Assigned to you" },
+  other: { label: "Nothing to follow up", hint: "Completed or due later" },
+};
+
 export type PcHomeBucket = "overdue" | "today" | "upcoming" | "no_date" | "done";
 export type PcHomeResult = "on_time" | "late" | "untimed";
 
@@ -89,7 +104,8 @@ export type PcHomeWork = {
   tabs: Record<PcHomeTab, number>;
   summary: { total: number; done: number; on_time: number; late: number; untimed: number; pending: number; overdue: number; mine: number; supervised: number };
   slots: { due: number; done: number };
-  categories: Record<PcHomeCategory, { total: number; overdue: number }>;
+  /** `follow`: how many wait for Follow-up 1, 2 and 3 (0613). */
+  categories: Record<PcHomeCategory, { total: number; overdue: number; follow?: Record<"1" | "2" | "3", number> }>;
   rows: PcHomeRow[];
 };
 
@@ -139,7 +155,7 @@ export function parsePcHomeWork(v: unknown): PcHomeWork {
   const ok = isRecord(tabs) && PC_HOME_TABS.every((k) => isNum(tabs[k]))
     && isRecord(summary) && SUMMARY_KEYS.every((k) => isNum(summary[k]))
     && isRecord(slots) && isNum(slots.due) && isNum(slots.done)
-    && isRecord(categories) && PC_HOME_CATEGORIES.every((k) => { const c = categories[k]; return isRecord(c) && isNum(c.total) && isNum(c.overdue); })
+    && isRecord(categories) && PC_HOME_CATEGORIES.every((k) => { const c = categories[k]; return isRecord(c) && isNum(c.total) && isNum(c.overdue) && (c.follow === undefined || (isRecord(c.follow) && [c.follow["1"], c.follow["2"], c.follow["3"]].every(isNum))); })
     && Array.isArray(v.rows) && v.rows.every(isRow);
   if (!ok) throw new Error("Invalid coordinator work");
   // Every field the screen reads was checked above.
@@ -223,19 +239,22 @@ export function pcHomeRowPath(row: Pick<PcHomeRow, "task_id" | "instance_id" | "
 
 /** Where a Home card's "All" goes: every piece of work of that type (migration 0599). */
 export const PC_WORK_PATH = "/tasks/coordinator";
-export function pcWorkPath(category: PcHomeCategory, view: PcHomeTab = "today"): string {
-  return `${PC_WORK_PATH}?type=${category}${view === "today" ? "" : `&view=${view}`}`;
+export function pcWorkPath(category: PcHomeCategory, view: PcHomeTab = "today", follow: PcFollowSection | null = null): string {
+  return `${PC_WORK_PATH}?type=${category}${view === "today" ? "" : `&view=${view}`}${follow ? `&follow=${follow}` : ""}`;
 }
-export function parsePcWorkSearch(search: string): { category: PcHomeCategory; view: PcHomeTab } {
+export function parsePcWorkSearch(search: string): { category: PcHomeCategory; view: PcHomeTab; follow: PcFollowSection | null } {
   const params = new URLSearchParams(search);
-  const type = params.get("type"); const view = params.get("view");
+  const type = params.get("type"); const view = params.get("view"); const follow = params.get("follow");
   return {
     category: (PC_HOME_CATEGORIES as readonly string[]).includes(type ?? "") ? type as PcHomeCategory : "checklist",
     view: (PC_HOME_TABS as readonly string[]).includes(view ?? "") ? view as PcHomeTab : "today",
+    follow: isSection(follow) ? follow : null,
   };
 }
 
-export type PcWorkFilter = { category: PcHomeCategory; view: PcHomeTab; flow_id?: string | undefined; stage_key?: string | undefined; doer_id?: string | undefined; query?: string | undefined };
+export type PcWorkFilter = { category: PcHomeCategory; view: PcHomeTab; flow_id?: string | undefined; stage_key?: string | undefined; doer_id?: string | undefined; query?: string | undefined;
+  /** "auto": the follow-up of this time of day, or the first with work. Left out: every row. */
+  follow?: PcFollowSection | "auto" | undefined };
 export type PcWorkGroup = { total: number; overdue: number };
 export type PcWorkList = {
   isCoordinator: boolean;
@@ -247,6 +266,9 @@ export type PcWorkList = {
   flows: Array<PcWorkGroup & { id: string; name: string }>;
   stages: Array<PcWorkGroup & { key: string; name: string }>;
   people: Array<PcWorkGroup & { id: string; name: string; followed_today: number }>;
+  /** The section shown and how many are in each (0613); absent from an older database. */
+  follow?: PcFollowSection | null;
+  sections?: Record<PcFollowSection, number>;
   total: number;
   rows: PcHomeRow[];
 };
@@ -254,13 +276,15 @@ export type PcWorkList = {
 /** The filter as the server takes it: strings only, empty values left out. */
 export function pcWorkPayload(filter: PcWorkFilter): Record<string, string> {
   const out: Record<string, string> = { category: filter.category, view: filter.view };
-  for (const key of ["flow_id", "stage_key", "doer_id", "query"] as const) {
+  for (const key of ["flow_id", "stage_key", "doer_id", "query", "follow"] as const) {
     const value = filter[key]?.trim();
     if (value) out[key] = value;
   }
   return out;
 }
 
+const isSection = (v: unknown): v is PcFollowSection => typeof v === "string" && (PC_FOLLOW_SECTIONS as readonly string[]).includes(v);
+const isSections = (v: unknown) => isRecord(v) && PC_FOLLOW_SECTIONS.every((key) => isNum(v[key]));
 const isGroup = (g: unknown): g is PcWorkGroup => isRecord(g) && isNum(g.total) && isNum(g.overdue);
 
 export function parsePcWorkList(v: unknown): PcWorkList {
@@ -272,6 +296,7 @@ export function parsePcWorkList(v: unknown): PcWorkList {
   if (!v.isCoordinator) return { isCoordinator: false, ...base, tabs: { today: 0, overdue: 0, pending: 0, overall: 0 }, flows: [], stages: [], people: [], total: 0, rows: [] };
   const tabs = v.tabs;
   const ok = isRecord(tabs) && PC_HOME_TABS.every((k) => isNum(tabs[k])) && isNum(v.total)
+    && (v.sections === undefined || (isSections(v.sections) && (v.follow === null || isSection(v.follow))))
     && Array.isArray(v.flows) && v.flows.every((f) => isGroup(f) && typeof (f as Record<string, unknown>).id === "string" && typeof (f as Record<string, unknown>).name === "string")
     && Array.isArray(v.stages) && v.stages.every((g) => isGroup(g) && typeof (g as Record<string, unknown>).key === "string" && typeof (g as Record<string, unknown>).name === "string")
     && Array.isArray(v.people) && v.people.every((p) => isGroup(p) && typeof (p as Record<string, unknown>).id === "string" && typeof (p as Record<string, unknown>).name === "string"

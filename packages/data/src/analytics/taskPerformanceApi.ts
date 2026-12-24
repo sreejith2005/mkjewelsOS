@@ -1,4 +1,5 @@
 import { getSupabase } from "@jewelos/api-client/client";
+import { parseFollowUpReport, type FollowUpReport } from "@jewelos/core/analytics/followUps";
 import {
   parsePerformanceOptions,
   parsePerformancePayload,
@@ -34,6 +35,14 @@ export async function fetchPerformanceWalkins(filter: PerformanceFilter, signal?
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return parsePerformanceWalkins(data);
+}
+
+/** Follow-ups on each task of the period, by employee (0613). */
+export async function fetchPerformanceFollowUps(filter: PerformanceFilter, signal?: AbortSignal): Promise<FollowUpReport> {
+  const request = getSupabase().rpc("get_performance_follow_ups_v1", { p_context: performanceContext(filter) });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return parseFollowUpReport(data);
 }
 
 export type PerformanceRecordQuery = {

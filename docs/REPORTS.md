@@ -254,6 +254,13 @@ Reports › Supervision (`get_supervision_dashboard_v1`, `get_supervision_record
 - **Follow-ups taken** (0599) = follow-ups saved by the coordinator in the period (one per save, whatever
   the number of doers); **Tasks followed up** = distinct tasks / FMS steps among them; **Revisions** =
   due dates moved through Revise. Shown per coordinator and in total.
+- **Follow-ups on each task** (0613, `get_supervision_follow_ups_v1`; EM report: `get_performance_follow_ups_v1`): every
+  assignment of the period is in one of **3 or more times**, **2 times**, **1 time**, **No follow-up**, so the four add up
+  to Total tasks. **Delayed** = completed late or overdue; **Delayed, followed up** + **Delayed, no follow-up** = Delayed.
+  A coordinator's row counts only their own follow-ups; an employee's row counts anyone's (or the chosen
+  coordinator's). A follow-up is one save of Follow up, reminder, progress request, remark, flag, escalation or
+  revision, over the task's whole life, not only the period; automatic reminders and planned follow-ups do not count.
+  The records list each one as before or after the deadline (the revised one, when revised).
 - **PC Home figures** (0598, `get_pc_home_work_v1`): Today's Total (due today or still open from
   before, plus completed today), On time, Delayed, Pending (due later today), Overdue and
   Follow-ups done / due today, for the coordinator's own and supervised work together.

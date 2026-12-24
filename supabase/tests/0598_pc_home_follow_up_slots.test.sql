@@ -125,7 +125,7 @@ select is(pg_temp.row_of(get_pc_home_work_v1('overall'), 'PCH Sales late')->>'ca
 select is((pg_temp.row_of(get_pc_home_work_v1('overall'), 'PCH Coordinator own')->>'mine')::boolean, true, 'the coordinator''s own work is marked as theirs');
 select is((pg_temp.row_of(get_pc_home_work_v1('overall'), 'PCH Coordinator own')->>'supervised')::boolean, false, 'their own work is not supervised work');
 select is(pg_temp.row_of(get_pc_home_work_v1('overall'), 'PCH Sales late')->>'doer_names', 'PCH Sales Staff', 'supervised rows name the doer');
-select is(get_pc_home_work_v1('overall')->'categories'->'delegation', '{"total":3,"overdue":1}'::jsonb, 'each group is counted for the tab');
+select is((get_pc_home_work_v1('overall')->'categories'->'delegation') - 'follow', '{"total":3,"overdue":1}'::jsonb, 'each group is counted for the tab');
 
 -- Following up: "Followed up" marks the current slot, sends nothing.
 select is(pc_record_activity_v1((select id from ids where kind = 'late'), null, null, 'follow_up', 'Called, finishing today'), 1, 'the coordinator records a follow-up');

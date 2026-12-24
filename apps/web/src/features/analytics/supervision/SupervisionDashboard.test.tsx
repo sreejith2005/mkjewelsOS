@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   fetchSupervisionOptions: vi.fn(),
   fetchSupervisionRecords: vi.fn(),
   fetchFollowUpSlots: vi.fn(),
+  fetchSupervisionFollowUps: vi.fn(),
 }));
 vi.mock("@jewelos/data/analytics/index", () => api);
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ profile: { tenant_id: null }, access: { permissions: new Set() } }) }));
@@ -35,9 +36,31 @@ const options = (canAll: boolean, isCoordinator = true) => ({ canAll, isCoordina
 
 const slotReport = { summary: { due: 10, done: 6, missed: 3, open: 1 }, coordinators: [{ coordinator_id: "c1", coordinator_name: "Priya", due: 10, done: 6, missed: 3, open: 1 }] };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); window.history.replaceState({}, "", "/dashboard"); });
+afterEach(() => { cleanup(); api.fetchSupervisionFollowUps.mockReset(); vi.clearAllMocks(); window.history.replaceState({}, "", "/dashboard"); });
 
 describe("supervision dashboard", () => {
+  it("shows how often each task was followed up and opens the tasks with every follow-up", async () => {
+    api.fetchSupervision.mockResolvedValue(payload(true));
+    api.fetchSupervisionOptions.mockResolvedValue(options(true));
+    const counts = { total: 10, three: 5, two: 2, one: 1, none: 2, follow_ups: 20, delayed: 3, delayed_followed_up: 2, delayed_not_followed_up: 1 };
+    api.fetchSupervisionFollowUps.mockResolvedValue({ summary: counts, employees: [{ id: "e1", name: "Asha", ...counts }], coordinators: [{ id: "c1", name: "Priya", ...counts }] });
+    api.fetchSupervisionRecords.mockResolvedValue({ total: 1, offset: 0, limit: 25, rows: [{
+      work_id: "t1", person_id: "e1", employee_name: "Asha", department_name: "CRM", work_kind: "one_time", title: "Send stock list", task_id: "t1", instance_id: null, stage_id: null,
+      reference_number: null, flow_name: null, stage_name: null, status: "completed", bucket: "late", excluded_reason: null, due: "2026-12-24T18:00:00+05:30", done_at: "2026-12-25T11:00:00+05:30",
+      overdue_minutes: null, delay_minutes: 1020, coordinators: ["Priya"], temporary: false, follow_ups: 2, last_follow_up_at: null, last_action: "follow_up", escalated: false,
+      follow_up_log: [{ at: "2026-12-24T15:00:00+05:30", action: "follow_up", by: "Priya", remark: "Called", revised_to: null }, { at: "2026-12-25T10:00:00+05:30", action: "reminder", by: "Priya", remark: null, revised_to: null }],
+    }] });
+    render(<SupervisionDashboard />);
+    const table = await screen.findByRole("region", { name: "Follow-ups taken on each task" });
+    expect(within(table).getByRole("button", { name: "Priya: 3 or more times, 5" })).toBeTruthy();
+    fireEvent.click(within(table).getByRole("button", { name: "Priya: Delayed, followed up, 2" }));
+    await waitFor(() => expect(api.fetchSupervisionRecords).toHaveBeenCalledWith(expect.objectContaining({ selector: "delayed_followed_up", filter: expect.objectContaining({ coordinator_id: "c1" }) }), expect.anything()));
+    const log = await screen.findByRole("list", { name: "Follow-ups" });
+    expect(log.textContent).toMatch(/before the deadline, Priya: Called/);
+    expect(log.textContent).toMatch(/after the deadline, Priya: Reminder sent/);
+    expect(screen.getByText("Followed up 2 times")).toBeTruthy();
+  });
+
   it("is reachable by link", () => {
     expect(movedDashboardPath("?view=supervision&coverage=temporary")).toBe("/reports?view=supervision&coverage=temporary");
   });

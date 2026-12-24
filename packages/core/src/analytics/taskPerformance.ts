@@ -1,3 +1,4 @@
+import type { FollowUpLogEntry } from "./followUps.ts";
 import { taskDelayedScore, taskPendingScore } from "../taskControlView.ts";
 
 /**
@@ -46,6 +47,7 @@ export type PerformanceBucket = (typeof PERFORMANCE_BUCKETS)[number];
 /** Record lists the drilldown can open; each matches one count on screen. */
 export const PERFORMANCE_RECORD_SELECTORS = [
   "assigned", "completed", "on_time", "late", "completed_untimed", "remaining", "pending", "in_progress", "overdue", "excluded", "backlog",
+  "follow_ups_3", "follow_ups_2", "follow_ups_1", "follow_ups_0", "delayed_followed_up", "delayed_not_followed_up",
 ] as const;
 export type PerformanceRecordSelector = (typeof PERFORMANCE_RECORD_SELECTORS)[number];
 
@@ -61,6 +63,12 @@ export const PERFORMANCE_SELECTOR_LABELS: Readonly<Record<PerformanceRecordSelec
   overdue: "Overdue",
   excluded: "Not counted (rejected, skipped, stopped, cancelled)",
   backlog: "Overdue from before this period",
+  follow_ups_3: "Followed up 3 or more times",
+  follow_ups_2: "Followed up 2 times",
+  follow_ups_1: "Followed up 1 time",
+  follow_ups_0: "No follow-up",
+  delayed_followed_up: "Completed late or overdue, followed up",
+  delayed_not_followed_up: "Completed late or overdue, no follow-up",
 };
 
 export type PerformanceFilter = {
@@ -161,6 +169,8 @@ export type PerformanceRecord = {
   done_at: string | null;
   overdue_minutes: number | null;
   delay_minutes: number | null;
+  /** Every follow-up on it (0613), oldest first. */
+  follow_up_log?: FollowUpLogEntry[];
 };
 export type PerformanceRecordPage = { total: number; offset: number; limit: number; rows: PerformanceRecord[] };
 

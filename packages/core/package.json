@@ -18,6 +18,10 @@
       "types": "./src/analytics/supervision.ts",
       "import": "./src/analytics/supervision.ts"
     },
+    "./analytics/followUps": {
+      "types": "./src/analytics/followUps.ts",
+      "import": "./src/analytics/followUps.ts"
+    },
     "./processCoordinators": {
       "types": "./src/processCoordinators.ts",
       "import": "./src/processCoordinators.ts"

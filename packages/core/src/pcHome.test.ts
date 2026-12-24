@@ -99,8 +99,11 @@ describe("the All list", () => {
   it("builds and reads its address", () => {
     expect(pcWorkPath("fms")).toBe("/tasks/coordinator?type=fms");
     expect(pcWorkPath("delegation", "overdue")).toBe("/tasks/coordinator?type=delegation&view=overdue");
-    expect(parsePcWorkSearch("?type=fms&view=pending")).toEqual({ category: "fms", view: "pending" });
-    expect(parsePcWorkSearch("?type=nope")).toEqual({ category: "checklist", view: "today" });
+    expect(pcWorkPath("checklist", "today", "2")).toBe("/tasks/coordinator?type=checklist&follow=2");
+    expect(parsePcWorkSearch("?type=checklist&follow=2")).toEqual({ category: "checklist", view: "today", follow: "2" });
+    expect(parsePcWorkSearch("?type=checklist&follow=9").follow).toBeNull();
+    expect(parsePcWorkSearch("?type=fms&view=pending")).toEqual({ category: "fms", view: "pending", follow: null });
+    expect(parsePcWorkSearch("?type=nope")).toEqual({ category: "checklist", view: "today", follow: null });
   });
   it("sends only filled filters", () => {
     expect(pcWorkPayload({ category: "fms", view: "today", flow_id: "f1", stage_key: "", query: "  " })).toEqual({ category: "fms", view: "today", flow_id: "f1" });
@@ -112,6 +115,9 @@ describe("the All list", () => {
       total: 0, rows: [] };
     expect(parsePcWorkList(list).flows[0]?.name).toBe("Repair");
     expect(() => parsePcWorkList({ ...list, people: [{ id: "u1" }] })).toThrow();
+    const sections = { "1": 3, "2": 0, "3": 0, done: 0, mine: 1, other: 0 };
+    expect(parsePcWorkList({ ...list, follow: "1", sections }).sections?.mine).toBe(1);
+    expect(() => parsePcWorkList({ ...list, follow: "4", sections })).toThrow();
     expect(parsePcWorkList({ isCoordinator: false, category: "fms", view: "today", timezone: "Asia/Kolkata", today: "2026-01-05" }).rows).toEqual([]);
   });
 });

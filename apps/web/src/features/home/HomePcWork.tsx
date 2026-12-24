@@ -120,6 +120,14 @@ function WorkCard({ cardClass, category, data, hidden, onNavigate, onSaved, tab 
         </div>
         <span className="shrink-0 rounded-full bg-task-muted px-2.5 py-1 text-sm font-semibold tabular-nums">{count.total}</span>
       </header>
+      {count.follow ? (
+        <nav aria-label={`${meta.title}: follow-ups`} className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-task-border px-3 py-2">
+          {(["1", "2", "3"] as const).map((id) => {
+            const path = pcWorkPath(category, tab, id);
+            return <a className="flex min-h-9 min-w-0 items-center justify-between gap-1 rounded-lg border border-task-border px-2 text-xs font-semibold hover:border-gold/40 hover:bg-gold/5" href={path} key={id} onClick={(event) => { event.preventDefault(); onNavigate(path); }}><span className="truncate">Follow-up {id}</span><span className="tabular-nums">{count.follow?.[id]}</span></a>;
+          })}
+        </nav>
+      ) : null}
       {rows.length ? (
         <ul aria-label={meta.title} className="min-h-0 flex-1 divide-y divide-task-border overflow-y-auto">
           {rows.map((row) => <PcWorkRow key={row.work_id} onNavigate={onNavigate} onSaved={onSaved} row={row} timezone={data.timezone} today={data.today} />)}
