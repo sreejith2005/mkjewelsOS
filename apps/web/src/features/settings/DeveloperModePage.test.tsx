@@ -52,4 +52,12 @@ describe("Developer Mode page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Attendance" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Salary in Attendance on or off" })).toBeTruthy();
   });
+
+  it("lists the same sections as the app: Availability is inside Attendance, not a section of its own", () => {
+    render(<DeveloperModePage controls={DEFAULT_SECTION_CONTROLS} onBack={() => undefined} onOpenPermissions={() => undefined} onSave={() => undefined} saving={false} />);
+    expect(screen.queryByRole("button", { name: /^Availability/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Attendance/ }));
+    expect(screen.getByRole("switch", { name: "Working status in Team on or off" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Leave in Attendance on or off" })).toBeTruthy();
+  });
 });

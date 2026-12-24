@@ -32,6 +32,19 @@ The database keeps the same list in `feature_registry()` and the functions each 
 call log and To call (Calls home), Attendance's register (Reports), Purchase Shifted (Home) and the branch settings save
 (Users) stay open, and only their screens close.
 
+## Merging a section into another
+
+The menu and Developer Mode take their sections from one place (`isSectionDestination` in
+`packages/core/src/permissions/resolve.ts`), so a section merged into another leaves both at once:
+
+1. Add it to `SECTION_PARENT` (`packages/core/src/permissions/catalog.ts`) with the section it now lives in.
+2. Add the same pair to `module_enabled()` in the next migration (`sectionParents.migration.test.ts` compares them),
+   so the database closes it with its parent, and set its own stored switch back on, since nobody can see it any more.
+3. Give its screens Developer Mode parts under the parent, and point its old address there.
+4. Review who could open it but not the parent, and keep or grant their access in the same change.
+
+Availability is the example: inside Attendance since 0609, switched with Attendance since 0610.
+
 ## Adding a section, tab, page or Settings page
 
 1. Add the part to `featureRegistry.ts` under its section or parent, with the label shown on screen.

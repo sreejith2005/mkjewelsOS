@@ -1,15 +1,14 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Search, ShieldCheck, Wrench } from "@/components/icons";
 import {
-  ALL_MENU_ITEMS, FEATURE_REGISTRY, featureAncestors, featureChildren, featureNode, getLauncherMenuForRole, isFeatureSwitchedOn,
-  isImplementedPage, NAVIGATION_GROUPS, PERMISSION_CATALOG, type FeatureNode, type PageId, type SectionControls,
+  ALL_MENU_ITEMS, FEATURE_REGISTRY, featureAncestors, featureChildren, featureNode, getLauncherMenuForRole, isFeatureSwitchedOn, isSectionDestination,
+  NAVIGATION_GROUPS, PERMISSION_CATALOG, type FeatureNode, type PageId, type SectionControls,
 } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { PageHeader } from "@/components/ds";
 import { cn } from "@/lib/utils";
 
 /** Sections that are switched with another one (Tasks, FMS, Task Control) or only exist as menu identifiers. */
-const HIDDEN: ReadonlySet<PageId> = new Set(["meeting_ai", "delegation_tasks", "recurring_todo", "fms_tasks", "task_evidence"]);
 const ROLE_NAMES: Readonly<Record<string, string>> = { super_admin: "Super Admin", admin: "Admin", manager: "Manager", hr: "HR", crm: "CRM department", staff: "Staff", doer: "Doer", housekeeping: "Housekeeping" };
 
 function Toggle({ on, label, onChange, disabled, large }: Readonly<{ on: boolean; label: string; onChange: () => void; disabled?: boolean; large?: boolean }>) {
@@ -43,7 +42,8 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
     const listed = new Set(order.map((item) => item.page));
     const extra = ALL_MENU_ITEMS.filter((item) => !listed.has(item.id)).map((item) => ({ page: item.id, group: "Other" }));
     return [...order, ...extra]
-      .filter((item) => isImplementedPage(item.page) && !HIDDEN.has(item.page))
+      // The same sections as the menu: a section merged into another (SECTION_PARENT) is switched with it.
+      .filter((item) => isSectionDestination(item.page))
       .map((item) => ({ ...item, label: ALL_MENU_ITEMS.find((menu) => menu.id === item.page)?.label ?? item.page, description: described.get(item.page) ?? null }));
   }, []);
   const [selected, setSelected] = useState<PageId>(sections[0]?.page ?? "home");

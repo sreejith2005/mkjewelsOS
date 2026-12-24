@@ -224,11 +224,16 @@ export const PAGE_VIEW_PERMISSION: Readonly<Partial<Record<PageId, PermissionKey
 );
 
 /**
- * Legacy page ids that live inside another section. Their availability follows
- * the parent section so Developer Mode cannot be bypassed through an old link.
+ * Page ids that live inside another section: legacy ids, and sections merged into another one. They are no menu entry
+ * and no Developer Mode section of their own (isSectionDestination); their availability follows the parent section, so
+ * Developer Mode cannot be bypassed through an old link. The database keeps the same pairs in module_enabled()
+ * (sectionParents.migration.test.ts). To merge a section into another, add it here and in the next migration's
+ * module_enabled(), and give its screens Developer Mode parts under the parent.
  */
 export const SECTION_PARENT: Readonly<Partial<Record<PageId, PageId>>> = Object.freeze({
   fms_tasks: "fms_builder",
   task_evidence: "task_templates",
   delegation_tasks: "checklist_tasks",
+  // Availability's board and leave are Attendance > Team > Working status and Attendance > Leave (0609, 0610).
+  availability: "attendance",
 });

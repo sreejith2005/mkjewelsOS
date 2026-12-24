@@ -267,7 +267,8 @@ must, in the same change:
 Every new section, tab, page or Settings page gets a Developer Mode switch in the same change
 (`docs/DEVELOPER_MODE.md`): an entry in `packages/core/src/settings/featureRegistry.ts`, the same row in the next
 migration's `feature_registry()`, `assert_feature_enabled` in functions only that part reads, and the screen asking
-`useFeature` from `@/lib/features`. The switches never grant permissions; Account, Password, My preferences,
+`useFeature` from `@/lib/features`. A section merged into another goes into `SECTION_PARENT` and the next
+migration's `module_enabled()`, so the menu and Developer Mode show it only inside its new section. The switches never grant permissions; Account, Password, My preferences,
 Permission management and Developer Mode stay switchable by nobody.
 
 ### Keeping Permission management current
