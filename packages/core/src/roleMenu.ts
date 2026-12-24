@@ -40,6 +40,7 @@ export const PAGE_IDS = [
   "marketing",
   "attendance",
   "calls",
+  "training",
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];
@@ -74,6 +75,7 @@ export const ALL_MENU_ITEMS: readonly MenuItem[] = [
   { id: "attendance", label: "Attendance", path: "/attendance" },
   // Calling is a section of its own, on the CRM V1 client database (owner 2026-12-21, migration 0591).
   { id: "calls", label: "Calls", path: "/calls" },
+  { id: "training", label: "Training Videos", path: "/training" },
 ] as const;
 
 export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
@@ -96,6 +98,7 @@ export const IMPLEMENTED_PAGE_IDS: readonly PageId[] = [
   "marketing",
   "attendance",
   "calls",
+  "training",
 ] as const;
 
 const IMPLEMENTED_PAGES = new Set<PageId>(IMPLEMENTED_PAGE_IDS);
@@ -118,6 +121,7 @@ const APP_DESCRIPTIONS: Partial<Readonly<Record<PageId, string>>> = {
   marketing: "Campaigns, what each agency promised and did, and what came out of it.",
   attendance: "Check in and out, your days, corrections, leave and salary slips.",
   calls: "Call your clients, log every call and follow-up, and see calling numbers.",
+  training: "Short videos that show how to use each section you can open.",
 };
 
 const COMMON_WORK_PAGES: readonly PageId[] = [
@@ -133,6 +137,7 @@ const COMMON_WORK_PAGES: readonly PageId[] = [
   "reports",
   "settings",
   "ask_kiara",
+  "training",
 ];
 
 export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
@@ -151,10 +156,11 @@ export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
     "settings",
     "task_templates",
     "ask_kiara",
+    "training",
   ],
   crm: [...COMMON_WORK_PAGES, "crm", "calls", "reports"],
   staff: COMMON_WORK_PAGES,
-  doer: ["attendance", "home", "dashboard", "checklist_tasks", "fms_builder", "notifications", "availability", "reports", "settings", "ask_kiara"],
+  doer: ["attendance", "home", "dashboard", "checklist_tasks", "fms_builder", "notifications", "availability", "reports", "settings", "ask_kiara", "training"],
   housekeeping: [
     "attendance",
     "home",
@@ -165,6 +171,7 @@ export const ROLE_PAGES: Readonly<Record<UserRole, readonly PageId[]>> = {
     "reports",
     "settings",
     "ask_kiara",
+    "training",
   ],
 };
 

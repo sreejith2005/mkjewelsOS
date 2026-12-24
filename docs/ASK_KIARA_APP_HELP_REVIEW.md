@@ -554,3 +554,5 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Phone alerts are on for everyone** (2026-12-23): no switch on Home or in Notifications. When JewelOS starts it asks **Allow notifications** (**Allow**, or **Open settings** in the Android app) and **Keep reminders coming** for the background; replaces the **Turn on phone alerts** lines above.
 
 - [ ] **Include inactive employees** is off by default in Users, the **EM report** and the **Employee Task Performance** list. Turn it on to see inactive and former employees within your existing access. The shared Super Admin login is managed in Permission Management and omitted from employee headcount. Employee names show their first and last names in capitals.
+
+- [ ] **Training Videos** (2026-12-24, migration 0616): new section **Training Videos**, last in the menu under Help: a video for each section the person can open, **Phone** / **Computer**, **Play all**, **Search videos**, **Show the tour**. On a new device a short journey opens by itself (**Next**, **Back**, **Skip**, **Watch video**, **Change password**, **Start**). Kiara: no new read tool, the videos hold no company data.
