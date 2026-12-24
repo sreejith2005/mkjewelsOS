@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callFilterPayload, callOutcomeLabel, callSheetPayload, connectRate, isConnectedOutcome, parseCallListEntries,
+  callFilterPayload, callOutcomeLabel, parseOfficePhoneMissing, parsePhoneHistoryStatus, callSheetPayload, connectRate, isConnectedOutcome, parseCallListEntries,
   suggestedFollowUp, suggestedOutcome, talkTimeLabel,
 } from "./calling";
 import { CRM_MENU_PAGES, CRM_STORE_PATHS, crmMenuPageOfPath, parseCrmWorkspacePath } from "../customerMaster";
@@ -129,5 +129,18 @@ describe("calls with numbers that are not clients (migration 0592)", () => {
     expect(callPartyName({ client: null, contact: { staff: "Zzq Sanket" }, phone: "919820058799" })).toBe("JewelOS: Zzq Sanket");
     expect(callPartyName({ client: null, contact: { staff: null }, phone: "919820058799" })).toBe("+919820058799");
     expect(callPartyName({ client: null, contact: null, phone: "••••••8799" })).toBe("••••••8799");
+  });
+});
+
+describe("the phone's history only from an office phone (0616)", () => {
+  it("reads the person's state and treats anything else as off", () => {
+    expect(parsePhoneHistoryStatus({ status: "on", office_number: "••••••1690" })).toEqual({ status: "on", officeNumber: "••••••1690" });
+    expect(parsePhoneHistoryStatus({ status: "no_office_number", office_number: "x" })).toEqual({ status: "no_office_number", officeNumber: null });
+    expect(parsePhoneHistoryStatus({ status: "surprise" })).toEqual({ status: "off", officeNumber: null });
+    expect(parsePhoneHistoryStatus(null)).toEqual({ status: "off", officeNumber: null });
+  });
+  it("lists who has no office phone", () => {
+    const missing = parseOfficePhoneMissing([{ id: "a", status: "none" }, { id: "b", status: "same_as_personal" }, { status: "none" }]);
+    expect([...missing]).toEqual([["a", "none"], ["b", "same_as_personal"]]);
   });
 });

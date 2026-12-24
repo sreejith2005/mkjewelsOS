@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
 const api = vi.hoisted(() => ({ closeOverlay: vi.fn(), syncCalls: vi.fn(), startCallSync: vi.fn(() => () => {}), session: { sheet: null as null | { callId: string } } }));
-vi.mock("./nativeCalls", () => ({ closeOverlay: api.closeOverlay }));
+vi.mock("./nativeCalls", () => ({ closeOverlay: api.closeOverlay, nativeCallsAvailable: () => false }));
 vi.mock("./callSession", () => ({ syncCalls: api.syncCalls, startCallSync: api.startCallSync, useCallSession: () => api.session }));
 vi.mock("./AfterCallSheet", () => ({ AfterCallSheet: () => <div>After-call form</div> }));
 

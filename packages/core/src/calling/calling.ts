@@ -511,3 +511,27 @@ export function callPartyName(call: Pick<CallRecord, "client" | "contact" | "pho
   if (call.contact?.staff) return `JewelOS: ${call.contact.staff}`;
   return call.phone.startsWith("+") || !/^\d+$/.test(call.phone) ? call.phone : `+${call.phone}`;
 }
+
+/**
+ * Whether the person's phone history is taken (migrations 0615, 0616): "on" only with "Take calls from the phone's
+ * history" and an office phone number in Users (Official mobile, not also their Personal mobile).
+ */
+export type PhoneHistoryState = "on" | "off" | "no_office_number" | "same_as_personal";
+export type PhoneHistoryStatus = Readonly<{ status: PhoneHistoryState; officeNumber: string | null }>;
+
+/** Reads calls_phone_history_status; anything unexpected is "off", so nothing is taken from the phone. */
+export function parsePhoneHistoryStatus(value: unknown): PhoneHistoryStatus {
+  const row = value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
+  const status = row.status === "on" || row.status === "no_office_number" || row.status === "same_as_personal" ? row.status : "off";
+  return { status, officeNumber: status === "on" && typeof row.office_number === "string" ? row.office_number : null };
+}
+
+/** People with no office phone in Users (calls_office_phone_missing), for Who has access. */
+export function parseOfficePhoneMissing(value: unknown): ReadonlyMap<string, "none" | "same_as_personal"> {
+  const map = new Map<string, "none" | "same_as_personal">();
+  for (const item of Array.isArray(value) ? value : []) {
+    const row = item !== null && typeof item === "object" ? item as Record<string, unknown> : {};
+    if (typeof row.id === "string") map.set(row.id, row.status === "same_as_personal" ? "same_as_personal" : "none");
+  }
+  return map;
+}

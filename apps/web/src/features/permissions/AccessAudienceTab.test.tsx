@@ -6,6 +6,8 @@ import type { PermissionAudience } from "@jewelos/core";
 const api = vi.hoisted(() => ({ overview: vi.fn(), audience: vi.fn(), save: vi.fn() }));
 vi.mock("./api", () => ({ fetchPermissionAccessOverview: api.overview, fetchPermissionAudience: api.audience, savePermissionAudience: api.save }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
+const calls = vi.hoisted(() => ({ missing: vi.fn() }));
+vi.mock("@jewelos/data/customers/calling", () => ({ loadOfficePhoneMissing: calls.missing }));
 import { AccessAudienceTab } from "./AccessAudienceTab";
 
 const person = (id: string, over: Partial<PermissionAudience["people"][number]> = {}) => ({
@@ -73,4 +75,23 @@ it("shows Super Admin-only permissions without an editor", async () => {
   await act(async () => {});
   expect(screen.getByText("Super Admin only", { selector: "span" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Who gets it" })).toBeNull();
+});
+
+it("marks who has no office phone for Take calls from the phone's history (0616), and only there", async () => {
+  calls.missing.mockResolvedValue(new Map([["Riya", "none"], ["Omi", "same_as_personal"]]));
+  api.overview.mockResolvedValue({ people: 4, allowed: { "calls.phone_history": 2 } });
+  api.audience.mockResolvedValue({ ...audience, key: "calls.phone_history" });
+  render(<AccessAudienceTab initialKey={"calls.phone_history"} onSaved={vi.fn().mockResolvedValue(undefined)} selfId="me" />);
+  await act(async () => {});
+  expect(calls.missing).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("1 with it have no office phone number")).toBeTruthy();
+  const people = screen.getByRole("heading", { name: "People" }).closest("section")!;
+  expect(within(people).getByText("No office phone number: not read")).toBeTruthy();
+  fireEvent.click(within(people).getByRole("button", { name: /Without access/ }));
+  expect(within(people).getByText("Office number is the personal number: not read")).toBeTruthy();
+});
+
+it("does not ask about office phones for other permissions", async () => {
+  await open();
+  expect(calls.missing).not.toHaveBeenCalled();
 });
