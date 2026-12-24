@@ -15,13 +15,13 @@ describe("Employee Directory account administration", () => {
     expect(editorSource).toContain("Delete user");
   });
 
-  it("hides former employees by default through the shared core rule", async () => {
+  it("hides inactive employees by default through the shared core rule", async () => {
     const source = await import("./TeamDirectoryPage?raw").then(
       (module) => module.default,
     );
 
-    expect(source).toContain("useState(false); const [showFormer");
-    expect(source).toContain("(showFormer || !isFormerEmployee(employee))");
-    expect(source).toContain("Show former employees");
+    expect(source).toContain("[includeInactive, setIncludeInactive] = useState(false)");
+    expect(source).toContain("(includeInactive || isActiveEmployee(employee))");
+    expect(source).toContain("Include inactive employees");
   });
 });
