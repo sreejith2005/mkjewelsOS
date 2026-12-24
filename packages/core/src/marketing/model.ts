@@ -1,4 +1,4 @@
-/** What the marketing_simple_* functions (migrations 0578 and 0610) return, and the small rules the screens share. */
+/** What the marketing_simple_* functions (migrations 0578 and 0611) return, and the small rules the screens share. */
 export type Side = "online" | "offline";
 export type Output = Readonly<{ id: string; name: string; qty: number; done: number }>;
 export type Proof = Readonly<{ id: string; kind: "file" | "link"; title: string; url: string | null; mime: string | null; mine: boolean }>;

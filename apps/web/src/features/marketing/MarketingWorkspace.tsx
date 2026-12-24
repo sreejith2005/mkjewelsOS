@@ -46,7 +46,7 @@ export function MarketingWorkspace({ path, search, navigate }: { path: string; s
     return { agency: finder(start?.agencies, "No agency"), person: finder(start?.people, "Nobody yet"), store: finder(start?.branches, "All stores") };
   }, [start]);
   const market = useMemo(() => start && profile ? { start, tenantId: profile.tenant_id, search: new URLSearchParams(search), go: navigate, stamp, refresh, ...names } : null, [names, navigate, profile, refresh, search, stamp, start]);
-  if (error && !start) return <ErrorPanel message={/could not find the function/i.test(error) ? "Marketing needs the latest database update (0610). Ask the person who runs JewelOS updates to apply it." : error} onRetry={() => void load()} />;
+  if (error && !start) return <ErrorPanel message={/could not find the function/i.test(error) ? "Marketing needs the latest database update (0611). Ask the person who runs JewelOS updates to apply it." : error} onRetry={() => void load()} />;
   if (!market || !start) return <SkeletonRows label="Loading Marketing" rows={6} />;
   const route = marketingRoute(path) ?? { page: "campaigns", id: null };
   const manage = marketingPagesFor((key) => !!access && hasPermission(access, key), (id) => featureOpen(`marketing.${id}`)).filter((page) => page.manage);

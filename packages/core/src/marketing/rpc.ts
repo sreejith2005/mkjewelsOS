@@ -1,6 +1,6 @@
 import type { Json } from "../database.types";
 
-/** The Marketing functions the app calls (migrations 0578 and 0610), kept apart from the generated types like the customer ones. */
+/** The Marketing functions the app calls (migrations 0578 and 0611), kept apart from the generated types like the customer ones. */
 export type MarketingFunctions = {
   marketing_evidence_path: { Args: { p_id: string }; Returns: string };
   marketing_evidence_remove: { Args: { p_id: string }; Returns: undefined };
