@@ -34,7 +34,9 @@ const matches = (label: string, query: string) => label.toLowerCase().includes(q
  * when it comes back. Each save is audited by save_section_controls_with_audit. The switches never change permissions.
  */
 export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPermissions }: Readonly<{
-  controls: SectionControls; saving: boolean; onSave: (next: SectionControls) => Promise<void> | void; onBack: () => void; onOpenPermissions: () => void;
+  controls: SectionControls; saving: boolean; onSave: (next: SectionControls) => Promise<void> | void; onBack: () => void;
+  /** Goes to an address in Permission management (App's navigate). */
+  onOpenPermissions: (path: string) => void;
 }>) {
   const sections = useMemo(() => {
     const described = new Map(getLauncherMenuForRole("super_admin").map((item) => [item.id, item.description]));
@@ -123,7 +125,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
             <div className="ds-card p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <h3 className="flex-1 text-base font-extrabold tracking-[-0.02em] text-task-text">Features and who can use them</h3>
-                <Button onClick={onOpenPermissions} variant="secondary"><ShieldCheck className="size-4" />Change in Permission management</Button>
+                <Button onClick={() => onOpenPermissions("/settings/permissions")} variant="secondary"><ShieldCheck className="size-4" />Change in Permission management</Button>
               </div>
               <ul className="divide-y divide-task-border rounded-xl border border-task-border">
                 {permissions.map((permission) => (
@@ -131,6 +133,7 @@ export function DeveloperModePage({ controls, saving, onSave, onBack, onOpenPerm
                     <p className="text-sm font-medium text-task-text">{permission.label}{permission.kind === "module" ? <span className="ml-2 rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold text-task-text-muted">Opens the section</span> : null}</p>
                     <p className="text-xs text-task-text-muted">{permission.description}</p>
                     <p className="mt-1 text-xs text-task-text-muted">By default: {permission.defaultRoles.length ? permission.defaultRoles.map((role) => ROLE_NAMES[role] ?? role).join(", ") : "nobody (given person by person)"}</p>
+                    <button className="mt-1 text-xs font-semibold text-gold-secondary hover:underline" onClick={() => onOpenPermissions(`/settings/permissions?key=${permission.key}`)} type="button">Who has access</button>
                   </li>
                 ))}
               </ul>

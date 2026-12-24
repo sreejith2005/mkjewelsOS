@@ -34,6 +34,7 @@ maintained documents:
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
 | `docs/DEVELOPER_MODE.md` | Developer Mode: section and part switches, server checks, adding a new part |
+| `docs/PERMISSION_MANAGEMENT.md` | How access is decided, Who has access, "Everyone, except" / "Only" and their save contract |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report, phone setup, deploy and owner checklist |
