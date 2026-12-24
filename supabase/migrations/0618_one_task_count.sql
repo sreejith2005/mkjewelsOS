@@ -755,22 +755,20 @@ begin
     from performance_work_rows_v2(v_actor.tenant_id,v_start,v_end,v_branch,v_department,v_user,null,'all',false,false,v_cohort,null,nullif(v_search,'')) r
     where r.bucket<>'excluded' group by r.work_id,r.task_id,r.instance_id,r.work_kind
   ), ordinary as (
-    select t.id,c.assignments,null::text reason from canon c join task_instances t on t.id=c.task_id
-    union all
-    -- Work an administrator still has to see that no figure of this period counts: rejected, nobody active is
-    -- doing it, or it was planned in the period and its deadline is outside it.
-    select t.id,0,case when t.status='rejected' then 'rejected'
+    -- One pass over the tasks; membership is a hashed lookup, so the time does not depend on the planner's
+    -- estimate of how much work there is. Besides the counted work an administrator still has to see what no
+    -- figure of this period counts: rejected, nobody active is doing it, or planned in the period and due outside it.
+    select t.*,case when t.id in (select c.work_id from canon c) then null when t.status='rejected' then 'rejected'
         when not exists(select 1 from task_assignees a join user_profiles u on u.id=a.user_profile_id
           where a.task_instance_id=t.id and a.is_active and (a.role_at_task='doer' or a.role_at_task is null) and employee_in_roster(u,false)) then 'no_active_doer'
-        else 'outside_period' end
+        else 'outside_period' end reason
     from public.task_instances t
-    where t.tenant_id=v_actor.tenant_id and t.deleted_at is null
-      and not (t.task_type='fms' and exists(select 1 from fms_instance_stages m where m.id=any(array[t.id,t.source_ref_id])))
+    where t.tenant_id=v_actor.tenant_id and t.deleted_at is null and (t.id in (select c.work_id from canon c)
+      or not (t.task_type='fms' and exists(select 1 from fms_instance_stages m where m.id=any(array[t.id,t.source_ref_id])))
       and (coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)>=coalesce(v_start,'-infinity'::timestamptz)
           and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)<v_end
         or t.planned_datetime>=coalesce(v_start,'-infinity'::timestamptz) and t.planned_datetime<v_end
         or v_cohort='today' and public.task_work_in_scope('today',coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime),t.status::text,t.actual_datetime))
-      and not exists(select 1 from canon c where c.work_id=t.id)
       -- Someone else's branch keeps its own work: a doer decides the branch, the task's own branch only without one.
       and (v_branch is null or case when exists(select 1 from task_assignees a join user_profiles u on u.id=a.user_profile_id where a.task_instance_id=t.id and a.is_active and employee_in_roster(u,false))
         then exists(select 1 from task_assignees a join user_profiles u on u.id=a.user_profile_id where a.task_instance_id=t.id and a.is_active and employee_in_roster(u,false) and u.branch_id=v_branch)
@@ -778,19 +776,18 @@ begin
       and (v_department is null or t.department_id=v_department)
       and (v_user is null or exists(select 1 from task_assignees a
             where a.task_instance_id=t.id and a.is_active and a.user_profile_id=v_user))
-      and (v_search='' or strpos(lower(concat_ws(' ',t.title,t.description)),v_search)>0)
+      and (v_search='' or strpos(lower(concat_ws(' ',t.title,t.description)),v_search)>0))
   ), visits as (
-    select v.id,c.assignments,null::text reason from canon c join fms_instance_stages v on v.id=c.work_id where c.instance_id is not null
-    union all
     -- Open FMS work never disappears because of the period; it is listed, and says it is outside it.
-    select v.id,0,case when v.status='rejected' then 'rejected'
+    select v.*,case when v.id in (select c.work_id from canon c) then null when v.status='rejected' then 'rejected'
         when not exists(select 1 from user_profiles u where u.id=any(v.assigned_to) and employee_in_roster(u,false)) then 'no_active_doer'
-        else 'outside_period' end
+        else 'outside_period' end reason
     from public.fms_instance_stages v
     join public.fms_instances fi on fi.id=v.fms_instance_id
     join public.fms_stages st on st.id=v.fms_stage_id
     join public.fms_flows f on f.id=fi.fms_flow_id
-    where fi.tenant_id=v_actor.tenant_id and cardinality(v.assigned_to)>0 and st.step_type in ('task','approval','form')
+    where fi.tenant_id=v_actor.tenant_id and (v.id in (select c.work_id from canon c)
+      or cardinality(v.assigned_to)>0 and st.step_type in ('task','approval','form')
       and coalesce(v.outcome,'') not in ('condition_skipped','workflow_closed')
       and (fi.status<>'cancelled' and v.status in ('pending','in_progress','in_review','overdue')
         or v.status in ('rejected','blocked') and fi.status<>'cancelled' and v.planned_datetime>=coalesce(v_start,'-infinity'::timestamptz) and v.planned_datetime<v_end
@@ -799,8 +796,7 @@ begin
       and exists(select 1 from user_profiles u where u.id=any(v.assigned_to) and (v_branch is null or u.branch_id=v_branch) and (v_department is null or u.department_id=v_department))
       and org_fms_instance_in_filter((select org_my_branch_filter()),fi.id,fi.branch_id,fi.started_by)
       and (v_user is null or v_user=any(v.assigned_to))
-      and (v_search='' or strpos(lower(concat_ws(' ',st.name,f.name,fi.reference_number,fi.title)),v_search)>0)
-      and not exists(select 1 from canon c where c.work_id=v.id)
+      and (v_search='' or strpos(lower(concat_ws(' ',st.name,f.name,fi.reference_number,fi.title)),v_search)>0))
   ), scope as materialized (
     select t.id as task_id,t.title,t.status,t.task_type,coalesce(t.requires_upload,false) as requires_upload,
       t.planned_datetime,t.actual_datetime,coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime) as due_datetime,b.name as branch_name,d.name as department_name,
@@ -817,8 +813,8 @@ begin
            when t.task_template_id is not null then 'recurring'
            else 'one_time' end as work_kind,
       case t.source when 'crm_walkin' then 'CRM walk-in' when 'crm' then 'CRM client' end as work_context,
-      o.assignments,o.reason
-    from ordinary o join public.task_instances t on t.id=o.id
+      t.reason
+    from ordinary t
     left join branches b on b.id=t.branch_id
     left join departments d on d.id=t.department_id
     union all
@@ -832,8 +828,8 @@ begin
       coalesce(fis.status='overdue' or (fis.status not in ('completed','rejected') and fis.planned_datetime<now()),false),
       'fms_step',
       f.name||' · '||fi.reference_number,
-      v.assignments,v.reason
-    from visits v join public.fms_instance_stages fis on fis.id=v.id
+      fis.reason
+    from visits fis
     join public.fms_instances fi on fi.id=fis.fms_instance_id
     join public.fms_stages st on st.id=fis.fms_stage_id
     join public.fms_flows f on f.id=fi.fms_flow_id
@@ -847,7 +843,7 @@ begin
       false,false,false,
       'fms_start',
       'Start form · '||ft.name,
-      0,'start_form'
+      'start_form'
     from public.fms_starter_assignments sa
     join public.fms_flows f on f.id=sa.fms_flow_id
     join public.form_templates ft on ft.id=sa.form_template_id
@@ -903,7 +899,7 @@ begin
     ) as value from scope
   ), membership as (
     -- How the rows of this list add up to the figures elsewhere.
-    select jsonb_build_object('unique_tasks',count(*) filter(where reason is null),'assignments',coalesce(sum(assignments),0),
+    select jsonb_build_object('unique_tasks',count(*) filter(where reason is null),'assignments',(select coalesce(sum(c.assignments),0) from canon c where c.work_id in (select x.task_id from selected x)),
       'start_forms',count(*) filter(where reason='start_form'),'outside_period',count(*) filter(where reason='outside_period'),
       'rejected',count(*) filter(where reason='rejected'),'no_active_doer',count(*) filter(where reason='no_active_doer')) as value from selected
   ), task_page as (
