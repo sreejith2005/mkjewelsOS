@@ -16,7 +16,7 @@ import { useBackLayer } from "@/lib/backStack";
 const PAGE_TONE: Partial<Record<PageId, Tone>> = {
   home: "gold", dashboard: "gold", reports: "gold", checklist_tasks: "slate", task_templates: "slate", fms_builder: "slate", forms_library: "amber",
   crm: "rose", calls: "green", marketing: "amber", sales_recording: "rose", attendance: "amber", availability: "green", users: "slate",
-  notifications: "gold", ask_kiara: "dark", dropdown_master: "slate", settings: "slate",
+  notifications: "gold", ask_kiara: "dark", dropdown_master: "slate", settings: "slate", training: "gold",
 };
 export const pageTone = (id: PageId): Tone => PAGE_TONE[id] ?? "slate";
 

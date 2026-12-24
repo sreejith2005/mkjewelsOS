@@ -28,6 +28,7 @@ import {
   CalendarDays,
   TerminalSquare,
   PhoneCall,
+  PlayCircle,
 } from "@/components/icons";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls, FEATURE_REGISTRY, isFeatureEnabled, isFeatureSwitchedOn, type SectionControls,
@@ -74,6 +75,7 @@ import wordmarkUrl from "@/assets/mk-jewels-wordmark.png";
 import { Toaster, toast } from "sonner";
 import { replaceUrl, stepBackOr } from "@/lib/backStack";
 import { FeatureProvider, PartUnavailable } from "@/lib/features";
+import { tourSeen, welcomeSeen } from "@/features/training/journeySeen";
 
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
 const CallsSection = lazyPage("calls", () => import("@/features/calling/CallsSection").then((module) => ({ default: module.CallsSection })));
@@ -89,6 +91,10 @@ const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus
 registerFocusPreload(FocusHomePage.preload);
 // Phone alerts are on for everyone; asks only what the phone itself must be asked (0600, 0603).
 const PhoneAlertsPrompt = lazyPage("phone-alerts", () => import("@/features/notifications/PhoneAlertsPrompt").then((module) => ({ default: module.PhoneAlertsPrompt })));
+const TrainingPage = lazyPage("training", () => import("@/features/training/TrainingPage").then((module) => ({ default: module.TrainingPage })));
+// The journey of a new installation (owner 2026-12-24): before the first sign-in, then the person's own sections.
+const WelcomeJourney = lazyPage("welcome-journey", () => import("@/features/training/WelcomeJourney").then((module) => ({ default: module.WelcomeJourney })));
+const FeatureTour = lazyPage("feature-tour", () => import("@/features/training/FeatureTour").then((module) => ({ default: module.FeatureTour })));
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const DropdownMasterPage = lazyPage("dropdown-master", () => import("@/pages/DropdownMasterPage").then((module) => ({ default: module.DropdownMasterPage })));
 const FormsPage = lazyPage("forms", () => import("@/pages/FormsPage").then((module) => ({ default: module.FormsPage })));
@@ -136,6 +142,7 @@ const PAGE_PRELOADS: Partial<Record<PageId, readonly (() => Promise<void>)[]>> =
   marketing: [MarketingPage.preload],
   attendance: [AttendancePage.preload],
   calls: [CallsSection.preload],
+  training: [TrainingPage.preload],
 };
 
 // Downloaded while idle: only the phone bar's destinations, the likeliest next
@@ -159,6 +166,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
   marketing: Megaphone,
   attendance: ClockUser,
   calls: PhoneCall,
+  training: PlayCircle,
   home: Home,
   dashboard: LayoutDashboard,
   crm: UsersThree,
@@ -205,6 +213,7 @@ const FULL_WIDTH_PAGES = new Set<PageId>([
   "dropdown_master",
   "ask_kiara",
   "marketing",
+  "training",
 ]);
 
 function LoginPage() {
@@ -498,6 +507,13 @@ function AppShell() {
   const callingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
   // The phone's own call history is taken only for people chosen for it (migration 0615; the server checks too).
   const phoneHistory = callingAllowed && hasPermission(effectiveAccess, "calls.phone_history");
+  // The tour opens by itself once per person on a new installation, and again from Training Videos.
+  const [tourReplay, setTourReplay] = useState(false);
+  const [tourDone, setTourDone] = useState(false);
+  const closeTour = useCallback(() => { setTourReplay(false); setTourDone(true); }, []);
+  const trainingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "training") === "allowed";
+  const tourWaiting = !!profile && !tourDone && !tourSeen(profile.id) && (!controlsReady || trainingAllowed);
+  const tourOpen = trainingAllowed && controlsReady && (tourReplay || tourWaiting);
   const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
@@ -560,6 +576,7 @@ function AppShell() {
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
     : currentPage === "attendance" ? <AttendancePage company="MK Jewels" mode={attendanceView ?? "full"} navigate={navigate} search={search} workingStatus={workingStatusOpen} />
     : currentPage === "calls" ? <CallsSection navigate={navigate} search={search} />
+    : currentPage === "training" ? <TrainingPage access={effectiveAccess} controls={sectionControls} navigate={navigate} onShowTour={() => setTourReplay(true)} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
     : currentPage === "users" ? <TeamDirectoryPage />
     : currentPage === "dropdown_master" ? <DropdownMasterPage />
@@ -612,8 +629,12 @@ function AppShell() {
     {canUseGlobalVoice && voiceFloats ? <GlobalVoiceTaskButton level={((pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0)) as 0 | 1 | 2} phoneOnly={classic} profile={profile} /> : null}
     <PhoneActionsDock count={(pageHasFloatingAction ? 1 : 0) + (kiaraShown && !classic ? 1 : 0) + (canUseGlobalVoice && voiceFloats ? 1 : 0)} />
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
-    <DailyChecklistGate profileId={profile.id} />
-    <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
+    {/* One thing at a time: the daily checklist and the alerts question wait for the tour. */}
+    {tourOpen ? <Suspense fallback={null}><FeatureTour access={effectiveAccess} controls={sectionControls} name={profile.employee_name} navigate={navigate} onDone={closeTour} /></Suspense> : null}
+    {tourOpen || tourWaiting ? null : <>
+      <DailyChecklistGate profileId={profile.id} />
+      <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
+    </>}
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>
@@ -623,6 +644,7 @@ function AppShell() {
 function AuthenticatedApp() {
   const { status } = useAuth();
   const { bootstrapping } = useInterface();
+  const [welcomed, setWelcomed] = useState(welcomeSeen);
   // The company interface is read with the session; the brief wait (bounded in
   // InterfaceProvider) avoids drawing Classic and then replacing it with Focus.
   if (status === "loading" || (status === "authenticated" && bootstrapping)) {
@@ -630,7 +652,7 @@ function AuthenticatedApp() {
   }
   if (status === "incomplete") return <IncompleteAccount />;
   if (status === "unavailable") return <IncompleteAccount unavailable />;
-  if (status !== "authenticated") return <LoginPage />;
+  if (status !== "authenticated") return <><LoginPage />{welcomed ? null : <Suspense fallback={null}><WelcomeJourney onDone={() => setWelcomed(true)} /></Suspense>}</>;
   return <AppShell />;
 }
 

@@ -6,7 +6,7 @@ import type { PageId } from "./roleMenu";
  * person sees still comes from getAccessibleMenu (permissions and section
  * availability), and a group with nothing in it is not shown.
  */
-export type NavigationGroupId = "main" | "work" | "customers" | "team" | "insights" | "admin";
+export type NavigationGroupId = "main" | "work" | "customers" | "team" | "insights" | "admin" | "help";
 
 export const NAVIGATION_GROUPS: readonly Readonly<{ id: NavigationGroupId; label: string; pages: readonly PageId[] }>[] = [
   { id: "main", label: "Main", pages: ["home", "dashboard", "ask_kiara"] },
@@ -15,6 +15,8 @@ export const NAVIGATION_GROUPS: readonly Readonly<{ id: NavigationGroupId; label
   { id: "team", label: "Team", pages: ["attendance", "users", "availability"] },
   { id: "insights", label: "Insights", pages: ["reports"] },
   { id: "admin", label: "Administration", pages: ["dropdown_master", "settings"] },
+  // Last in the menu (owner 2026-12-24).
+  { id: "help", label: "Help", pages: ["training"] },
 ];
 
 /** Pages reached from the shell's own controls (the bell), never listed in the sidebar. */

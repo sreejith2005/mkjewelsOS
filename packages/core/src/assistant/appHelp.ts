@@ -449,6 +449,20 @@ export const APP_HELP: Readonly<Partial<Record<PageId, AppHelpEntry>>> = {
       "Ask about a team or branch: Kiara answers from the same Dashboard, Task Control, Reports, and leave screens the user can open; if a screen is not open to the user, Kiara says so.",
     ],
   },
+  training: {
+    section: "training",
+    title: "Training Videos",
+    path: "/training",
+    summary: "Training Videos (since 24 December 2026, the last entry in the menu, under Help) has a short narrated video for each section the user can open, for a phone and for a computer. A person sees only the videos of their own sections. The first time JewelOS opens on a device it also shows a short welcome journey.",
+    recipes: [
+      "Watch a video: open the menu (\"All apps\" on a phone), choose \"Training Videos\" and press a lesson in the list. The steps it shows are written under the video.",
+      "Watch everything for your role: press \"Play all\". The videos play one after another, only for the sections you can open.",
+      "Find help for a problem: type a word in \"Search videos\", for example leave, walk-in or password.",
+      "Switch between the phone and the computer version: press \"Phone\" or \"Computer\" above the video.",
+      "See the welcome journey again: press \"Show the tour\" in Training Videos. In the journey, \"Next\" and \"Back\" move between the steps, \"Watch video\" opens that section's video, and \"Skip\" closes it. It opens by itself once for each person on a new phone or browser.",
+      "If a video is missing: it belongs to a section the user cannot open. Access is changed by the Super Admin in Settings > \"Open permission management\".",
+    ],
+  },
 };
 
 export type AppHelpResult = Readonly<{

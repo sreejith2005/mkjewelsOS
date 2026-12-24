@@ -73,6 +73,10 @@
     "./crmForms": {
       "types": "./src/crmForms.ts",
       "import": "./src/crmForms.ts"
+    },
+    "./training": {
+      "types": "./src/training/index.ts",
+      "import": "./src/training/index.ts"
     }
   },
   "scripts": {
