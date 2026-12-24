@@ -1,4 +1,4 @@
-import type { FmsFlowDefinition, FmsFormDueRule, FmsFormDueSource, FmsFormFieldRef, FmsStageDefinition } from "./types";
+import type { FmsFlowDefinition, FmsFormDueRule, FmsFormDueSource, FmsFormFieldRef, FmsStageDefinition } from "./types.ts";
 
 /**
  * Due dates taken from a form answer (planned_time_rule.formDue). The server

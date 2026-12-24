@@ -1,4 +1,4 @@
-import type { PermissionKey } from "../permissions/catalog";
+import type { PermissionKey } from "../permissions/catalog.ts";
 
 /** Marketing's pages, as the main menu lists them under Marketing (owner brief 2026-12-17). */
 export type MarketingPageId = "overview" | "campaigns" | "todo" | "calendar" | "agencies" | "results" | "spend" | "settings";

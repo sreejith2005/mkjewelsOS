@@ -1,5 +1,5 @@
-import type { PermissionKey } from "../permissions/catalog";
-import { parseCrmWorkspacePath, type CrmStorePaths, type CrmWorkspaceRoute } from "./paths";
+import type { PermissionKey } from "../permissions/catalog.ts";
+import { parseCrmWorkspacePath, type CrmStorePaths, type CrmWorkspaceRoute } from "./paths.ts";
 
 /** A CRM's pages, as the main menu lists them (owner brief 2026-12-17). */
 export type CrmMenuPage = "walkin" | "dashboard" | "follow_ups" | "purchase_shifted" | "not_bought" | "referrals" | "clients" | "gifts";
