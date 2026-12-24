@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fmsAssignedWorkPath,
   formatMinutes,
+  performancePeriodText,
   PERFORMANCE_SELECTOR_LABELS,
   TASK_WORK_KIND_LABELS,
   type PerformanceFilter,
@@ -76,7 +77,7 @@ export function RecordsDrawer({ selection, onClose }: { selection: RecordsSelect
             <p className="text-xs font-semibold text-task-text-muted">{PERFORMANCE_SELECTOR_LABELS[selection.selector]}</p>
             <h2 className="mt-0.5 break-words font-extrabold tracking-[-0.02em]">{selection.title}</h2>
             <p className="text-xs text-task-text-muted" aria-live="polite">
-              {data ? `${data.total.toLocaleString("en-IN")} assignment${data.total === 1 ? "" : "s"}` : "Loading…"} · {selection.filter.from} to {selection.filter.to}
+              {data ? `${data.total.toLocaleString("en-IN")} assignment${data.total === 1 ? "" : "s"}` : "Loading…"} · {performancePeriodText(selection.filter)}
             </p>
             {moved ? <p className="mt-1 text-xs text-warning">Work changed since the count was loaded ({selection.expected}). Refresh the dashboard to update it.</p> : null}
           </div>

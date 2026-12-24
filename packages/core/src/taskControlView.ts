@@ -95,7 +95,7 @@ export function legacyRecurringTodoDestination(role: string | null | undefined):
 }
 
 /** The search box appears only where the server-side search actually applies. */
-export const taskControlShowsSearch = (tab: string): boolean => tab === "tasks" || tab === "review" || tab === "templates";
+export const taskControlShowsSearch = (tab: string): boolean => tab === "overview" || tab === "people" || tab === "tasks" || tab === "review" || tab === "templates";
 
 /** The seven chips over the evidence list, in the web page's order and wording. */
 export const TASK_VIEW_LABELS: ReadonlyArray<readonly [string, string]> = [
@@ -147,15 +147,16 @@ export function taskWorkKind(row: Readonly<{ work_kind?: string | null; task_typ
 
 export const isFmsWorkKind = (kind: TaskWorkKind): boolean => kind === "fms_step" || kind === "fms_start";
 
-/** FMS work Task Control can still cancel: finished FMS history is never removed. */
+/** FMS work that is still open. */
 export const OPEN_FMS_WORK_STATUSES: ReadonlySet<string> = new Set(["pending", "in_progress", "in_review", "overdue"]);
 
 /**
- * Whether a Task Control row can be deleted (singly or in bulk): every Tasks-section
- * row, and FMS work only while it is still open.
+ * Whether a Task Control row can be offered for deletion (singly or in bulk): every
+ * Tasks-section row, every FMS step, finished ones included (0619), and a start form while
+ * it still waits. The server decides again, and keeps finished FMS work for the Super Admin.
  */
 export function canDeleteTaskControlRow(row: Readonly<{ work_kind?: string | null; task_type: string; task_status: string }>): boolean {
-  return !isFmsWorkKind(taskWorkKind(row)) || OPEN_FMS_WORK_STATUSES.has(row.task_status);
+  return taskWorkKind(row) !== "fms_start" || OPEN_FMS_WORK_STATUSES.has(row.task_status);
 }
 
 /** Byte counts as the evidence panels print them. */

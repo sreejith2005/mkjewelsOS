@@ -106,6 +106,13 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
       upload-and-complete, Review tab, required form). No completion remark anywhere; the details panel
       shows only description, Repeats, Deadline moved, Evidence/Verification when required, Core task. Remarks
       appear for an In Loop viewer, and for others only once a remark exists. Check at phone width.
+- [ ] One-step checklist (migration 0618): the step is on the card with **Tick to complete**; one tick completes the task
+      without a dialog, on the board, the list and a phone. With a required file, form or remark the tick is kept and the
+      card says what is left. Two or more steps still open the checklist. Tasks opens on **Today**.
+- [ ] Task counts (migration 0618, `docs/TASK_COUNTS.md`): for one person, Home **Overall**, the report's **Overall** and Task
+      Control **All time** (Overview, People, Tasks) show the same number, and every figure opens a list of that length.
+- [ ] Deleting FMS work (migration 0619): **Only this stage** keeps the other stages and puts an open run on hold; **The entire
+      run** removes only that run. Cancel changes nothing. A manager sees no delete button; an Admin cannot delete finished work.
 - [ ] Recurring / To-Do consolidation (migration 0340): the menu has no Recurring / To-Do; /recurring-todo opens
       Task Control → Review (SA/ADM), Task Control → Tasks (MGR/HR) or Tasks (others). After migration 0341,
       all active task authors see Schedule (One-time default · Recurring · As needed), with assignment scope,

@@ -12384,6 +12384,16 @@ export type Database = {
         Args: { p_actor_id: string; p_task_id: string }
         Returns: undefined
       }
+      complete_single_checklist_task_with_audit: {
+        Args: { p_checklist_id: string; p_task_id: string }
+        Returns: Json
+      }
+      delete_fms_runtime_work_with_audit: {
+        Args: { p_confirmation: string; p_reason: string; p_request_key: string; p_scope: string; p_target_id: string; p_token: string }
+        Returns: Json
+      }
+      preview_fms_runtime_deletion: { Args: { p_visit_id: string }; Returns: Json }
+      preview_fms_runtime_deletions: { Args: { p_scope: string; p_visit_ids: string[] }; Returns: Json }
       complete_uploaded_task_with_audit: {
         Args: { p_file_url: string; p_task_id: string }
         Returns: undefined

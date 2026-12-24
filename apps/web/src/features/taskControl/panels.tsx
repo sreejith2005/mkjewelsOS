@@ -2,15 +2,16 @@ import type { ReactNode } from "react";
 import { formatTaskPerformanceScore, TASK_DELAYED_SCORE_LABEL, TASK_PENDING_SCORE_LABEL } from "@jewelos/core";
 import { delayedScore, pendingScore, type ProgressCounts } from "./filters";
 
-export function StatTile({ label, value, hint, tone = "neutral" }: { label: string; value: string; hint: string; tone?: "neutral" | "good" | "warn" | "bad" }) {
+export function StatTile({ label, value, hint, onOpen, tone = "neutral" }: { label: string; value: string; hint: string; /** Opens the work behind the figure. */ onOpen?: (() => void) | undefined; tone?: "neutral" | "good" | "warn" | "bad" }) {
   const valueTone = tone === "good" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-task-overdue" : "text-task-text";
-  return (
-    <div className="ds-card p-4">
-      <p className="text-xs text-task-text-muted">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${valueTone}`}>{value}</p>
-      <p className="mt-1 text-[0.6875rem] text-task-text-muted">{hint}</p>
-    </div>
-  );
+  const body = <>
+    <span className="block text-xs text-task-text-muted">{label}</span>
+    <span className={`mt-1 block text-2xl font-semibold tabular-nums ${valueTone}`}>{value}</span>
+    <span className="mt-1 block text-[0.6875rem] text-task-text-muted">{hint}</span>
+  </>;
+  return onOpen
+    ? <button aria-label={`${label}: ${value}. Show the work`} className="ds-card p-4 text-left transition-shadow hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-task-accent" onClick={onOpen} type="button">{body}</button>
+    : <div className="ds-card p-4">{body}</div>;
 }
 
 /** A task performance score, always in the danger colour; "No data" stays muted. */

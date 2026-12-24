@@ -10,6 +10,7 @@ import {
   performanceAttentionOrder,
   performanceContext,
   performancePeriodRange,
+  performancePeriodText,
   previousPerformanceFilter,
   emKindRows,
   performanceReconciles,
@@ -174,16 +175,25 @@ describe("EM report rates", () => {
 });
 
 describe("personReportFilter", () => {
-  it("covers 366 days for Overall, including work due later", () => {
+  it("asks for all time for Overall, not for a window of days", () => {
     const filter = personReportFilter("p1", false, "overall", "2026-12-09");
-    expect(filter).toMatchObject({ scope: "team", period: "custom", from: "2026-02-12", to: "2027-02-12", user_profile_id: "p1", kind: "all" });
-    expect((Date.parse(filter.to) - Date.parse(filter.from)) / 86_400_000).toBe(365);
+    expect(filter).toMatchObject({ scope: "team", range: "all_time", user_profile_id: "p1", kind: "all" });
+    expect(performanceContext(filter)).toEqual({ scope: "team", range: "all_time", user_profile_id: "p1" });
+    expect(performancePeriodText(filter)).toBe("All time");
+  });
+  it("starts from the filter of the screen that opened it", () => {
+    const cohort = { label: "Last 30 days", from: "2026-11-25", to: "2026-12-24", branch_id: "b1", department_id: "d1", search: " ring " };
+    expect(performanceContext(personReportFilter("p1", false, cohort))).toEqual({ scope: "team", from: "2026-11-25", to: "2026-12-24", branch_id: "b1", department_id: "d1", user_profile_id: "p1", search: "ring" });
+    // One's own report takes no branch, department or person: the server would refuse them.
+    expect(performanceContext(personReportFilter("p1", true, cohort))).toEqual({ scope: "me", from: "2026-11-25", to: "2026-12-24", search: "ring" });
+    expect(performancePeriodText(personReportFilter("p1", false, cohort))).toBe("25 Nov 2026 to 24 Dec 2026");
   });
   it("uses the whole week and month, and the caller's own scope for themselves", () => {
     expect(personReportFilter("p1", false, "week", "2026-12-09")).toMatchObject({ from: "2026-12-07", to: "2026-12-13" });
     expect(personReportFilter("p1", false, "month", "2026-12-09")).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
     const own = personReportFilter("me", true, "today", "2026-12-09");
-    expect(own).toMatchObject({ scope: "me", from: "2026-12-09", to: "2026-12-09" });
+    expect(own).toMatchObject({ scope: "me", range: "today" });
+    expect(performanceContext(own)).toEqual({ scope: "me", range: "today" });
     expect(own.user_profile_id).toBeUndefined();
   });
 });

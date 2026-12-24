@@ -38,15 +38,19 @@ export type TaskCardState = Readonly<{
   showDirectComplete: boolean;
   /** Offer upload-and-complete instead, because evidence is still owed. */
   showDirectUpload: boolean;
-  /**
-   * Evidence is owed before completion. A checklist never owes evidence, even
-   * when an older import copied the sheet's upload flag onto it.
-   */
+  /** The task asks for a file, on either task type. */
   requiresEvidence: boolean;
+  /** A required checklist item is still open, so completion waits for it (migration 0342). */
+  checklistPending: boolean;
+  /** What is still owed besides the checklist, in the order the card asks for it. */
+  outstandingGates: readonly TaskCompletionGate[];
   /** Elevated viewers may re-date a delegation task. */
   showReviseForm: boolean;
   checklistProgress: TaskChecklistProgress;
 }>;
+
+/** Something the server asks for before it completes a task. */
+export type TaskCompletionGate = "upload" | "form";
 
 /**
  * Decides what a task card offers, for every client.
@@ -56,13 +60,12 @@ export type TaskCardState = Readonly<{
  * rewrite reconstructed these rules by hand from the web component and got them
  * wrong; extracting them is what stops that recurring.
  *
- * Two rules here are deliberate and have been mistaken for bugs before:
+ * Two rules here are deliberate:
  *
- *  - **An outstanding checklist never withholds the completion action.**
- *    Imported occurrences each carry one required item repeating the task
- *    headline, and gating completion behind it left every such task
- *    uncompletable. Completing closes the remaining items server-side
- *    (migration 0142), so the checklist records the work rather than gating it.
+ *  - **Every required checklist item is ticked before completion.** Migration
+ *    0342 enforces it on the server. (Migration 0142 used to close the open
+ *    items on completion; that ended with 0342.) A task with exactly one item is
+ *    finished by ticking it: see `singleChecklistItem`.
  *  - **An FMS task is read-only in the feed**, regardless of capability.
  *
  * The server re-checks all of it. What this returns decides what is *shown*,
@@ -82,13 +85,14 @@ export function deriveTaskCardState(input: {
   const blocked = task.status === "blocked";
   const readOnly = !capability.canMutate || task.task_type === "fms";
   const formOnlyAction = Boolean(task.requires_form) && !completed;
-  // Checklists are a click-to-complete task type. Older imports copied the
-  // sheet's evidence flag onto checklist records (repaired by migration 0148),
-  // so the rule is normalised here rather than trusted from the row.
   const requiresEvidence = Boolean(task.requires_upload);
-
-  const canComplete =
-    (!requiresEvidence || hasAttachment) && (!task.requires_form || hasFormSubmission);
+  const checklistProgress = calculateTaskChecklistProgress(checklists);
+  const checklistPending = task.task_type !== "fms" && !completed && checklistProgress.totalItems > 0 && !checklistProgress.canCompleteRequiredItems;
+  const outstandingGates: TaskCompletionGate[] = completed ? [] : [
+    ...(requiresEvidence && !hasAttachment ? ["upload" as const] : []),
+    ...(task.requires_form && !hasFormSubmission ? ["form" as const] : []),
+  ];
+  const canComplete = !checklistPending && outstandingGates.length === 0;
 
   const showDirectComplete = !formOnlyAction && !readOnly && !completed && !blocked;
 
@@ -103,14 +107,45 @@ export function deriveTaskCardState(input: {
     showDirectComplete,
     showDirectUpload: showDirectComplete && requiresEvidence && !hasAttachment,
     requiresEvidence,
+    checklistPending,
+    outstandingGates,
     showReviseForm:
       !formOnlyAction &&
       capability.canUseElevatedActions &&
       task.task_type === "delegation" &&
       !completed &&
       !blocked,
-    checklistProgress: calculateTaskChecklistProgress(checklists),
+    checklistProgress,
   };
+}
+
+/**
+ * The one checklist item a card shows as a checkbox of its own, or `null` when the
+ * task has none or several. `tappable` is true only for an active doer of open,
+ * ordinary work: ticking it finishes the task, so nobody who only watches,
+ * supervises or administers it is offered that by default. The server
+ * (complete_single_checklist_task_with_audit) checks the same things again.
+ */
+export function singleChecklistItem<T extends TaskChecklistProgressItem>(input: Readonly<{
+  task: Readonly<{ task_type: string | null; status: string | null }>;
+  checklists: readonly T[];
+  assigneeIds: readonly string[];
+  capability: TaskMutationCapability;
+  viewerId: string | undefined;
+}>): Readonly<{ item: T; tappable: boolean }> | null {
+  const item = input.checklists[0];
+  if (input.task.task_type === "fms" || !item || input.checklists.length !== 1) return null;
+  const open = input.task.status !== "completed" && input.task.status !== "blocked";
+  return { item, tappable: open && input.capability.canMutate && Boolean(input.viewerId) && input.assigneeIds.includes(input.viewerId ?? "") };
+}
+
+/** The answer of the one-tap completion, checked before the card believes it. */
+export type SingleItemCompletion = Readonly<{ outcome: "completed" | "already_completed" | "checked"; gates: readonly TaskCompletionGate[]; review: boolean }>;
+export function parseSingleItemCompletion(value: unknown): SingleItemCompletion {
+  const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const { outcome, gates } = row;
+  if ((outcome !== "completed" && outcome !== "already_completed" && outcome !== "checked") || !Array.isArray(gates)) throw new Error("The task's answer could not be read. Refresh to see its state.");
+  return { outcome, gates: gates.filter((gate): gate is TaskCompletionGate => gate === "upload" || gate === "form"), review: row.review === true };
 }
 
 /**

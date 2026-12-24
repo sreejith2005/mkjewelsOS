@@ -4,7 +4,7 @@ export type TaskView = (typeof TASK_VIEWS)[number];
 export type EvidenceFilters = Readonly<{
   from: string | null;
   to: string | null;
-  range?: "all_time" | null;
+  range?: "all_time" | "today" | null;
   branch_id?: string;
   department_id?: string;
   user_profile_id?: string;
@@ -27,6 +27,10 @@ export type EvidenceStats = Readonly<{
   evidence_files: number;
   evidence_bytes: number;
 }>;
+
+export type NotCountedReason = "start_form" | "outside_period" | "rejected" | "no_active_doer";
+/** How the rows of the list add up to the figures elsewhere (0618). */
+export type EvidenceMembership = Readonly<{ unique_tasks: number; assignments: number; start_forms: number; outside_period: number; rejected: number; no_active_doer: number }>;
 
 export type TaskAttachmentSummary = Readonly<{
   attachment_id: string;
@@ -61,6 +65,9 @@ export type TaskRow = Readonly<{
   actual_datetime: string | null;
   work_kind?: string | null;
   work_context?: string | null;
+  /** False for a row no figure counts (0618); `not_counted_reason` says why. */
+  counted?: boolean;
+  not_counted_reason?: NotCountedReason | null;
   attachments: readonly TaskAttachmentSummary[];
 }>;
 
@@ -83,6 +90,7 @@ export type EvidenceWorkspace = Readonly<{
   tasks_total: number;
   /** Per-kind totals of the whole scope (0285); `stats` stays Tasks-section only. */
   kind_counts?: Readonly<Record<"all" | "one_time" | "recurring" | "crm" | "fms", number>>;
+  membership?: EvidenceMembership;
   missing: readonly OutstandingRow[];
   missing_total: number;
 }>;

@@ -3,7 +3,10 @@ import type { TaskFeedStatusFilter } from "./taskFeed";
 
 export const TASK_PAGE_SIZE = 50;
 export type TaskWorkspaceView = "mine" | "delegated" | "inLoop" | "fms" | "all";
-export type TaskPageCounts = Record<TaskFeedStatusFilter | "open", number>;
+/** `started` is the part of `pending` someone has begun (0618); absent from an older server. */
+export type TaskPageCounts = Record<TaskFeedStatusFilter | "open", number> & { started?: number };
+/** The board splits pending into work not begun and work begun. */
+export type TaskPageStatus = TaskFeedStatusFilter | "todo" | "started";
 export type TaskPageScope = Readonly<{ ids: string[]; total: number; counts: TaskPageCounts }>;
 export type TaskAdminChecklistEdit = Readonly<{ id?: string; itemText: string; required: boolean; completed?: boolean }>;
 export type TaskAdminEdit = Readonly<{
@@ -61,6 +64,7 @@ export function decodeTaskPage(value: unknown): TaskPageScope {
     || value.counts.open !== value.counts.pending + value.counts.overdue) throw new Error("Invalid task page response");
   return { ids: value.ids, total: value.total, counts: {
     pending: value.counts.pending, overdue: value.counts.overdue, completed: value.counts.completed, open: value.counts.open,
+    ...(count(value.counts.started) && value.counts.started <= value.counts.pending ? { started: value.counts.started } : {}),
   } };
 }
 

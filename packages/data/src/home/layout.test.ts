@@ -38,19 +38,15 @@ it("reads the person's own work, tasks and FMS together, from get_home_my_work",
   expect(mocks.rpc).toHaveBeenCalledWith("get_home_my_work", { p_range: "today" });
 });
 
-it("before 0523 is applied, adds My Tasks and My FMS work from the Tasks page counts", async () => {
-  mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "get_home_my_work" ? missing : name === "task_workspace_page"
-    ? { data: { ids: [], total: 5, counts: { pending: 2, overdue: 1, completed: 4, open: 3 } }, error: null }
-    : { data: { total: 2, counts: { active: 2, pending: 1, overdue: 1, waiting: 1, completed: 3, dueToday: 0 } }, error: null }));
-  expect(await loadHomeMyWork("overall")).toEqual({ total: 13, pending: 4, done: 7, overdue: 2 });
-  expect(await loadHomeMyWork("overall")).toEqual({ total: 13, pending: 4, done: 7, overdue: 2 });
-  expect(mocks.rpc.mock.calls.filter(([name]) => name === "get_home_my_work")).toHaveLength(1);
-  expect(mocks.rpc).toHaveBeenCalledWith("get_fms_task_workspace", expect.objectContaining({ p_filter: { dateScope: "overall", status: "active", scope: "mine" } }));
+it("reads the person's own figures from the one contract", async () => {
+  mocks.rpc.mockResolvedValue({ data: { range: "overall", total: 100, pending: 1, done: 99, overdue: 0, fms: 33 }, error: null });
+  expect(await loadHomeMyWork("overall")).toEqual({ total: 100, pending: 1, done: 99, overdue: 0 });
+  expect(mocks.rpc).toHaveBeenCalledWith("get_home_my_work", { p_range: "overall" });
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });
 
-it("still counts tasks when FMS cannot be read", async () => {
-  mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "get_home_my_work" ? missing : name === "task_workspace_page"
-    ? { data: { ids: [], total: 1, counts: { pending: 0, overdue: 0, completed: 1, open: 0 } }, error: null }
-    : { data: null, error: { code: "42501", message: "FMS is not available" } }));
-  expect(await loadHomeMyWork("today")).toEqual({ total: 1, pending: 0, done: 1, overdue: 0 });
+it.each([["a missing function", missing], ["a refusal", { data: null, error: { code: "42501", message: "Home is switched off" } }], ["an empty answer", { data: null, error: null }], ["figures that do not add up", { data: { total: 5, pending: 1, done: 1, overdue: 1 }, error: null }]])("reports %s as an error, never as zeros or as another list's count", async (_name, answer) => {
+  mocks.rpc.mockResolvedValue(answer);
+  await expect(loadHomeMyWork("today")).rejects.toBeTruthy();
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });

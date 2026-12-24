@@ -37,7 +37,7 @@ describe("task control filters", () => {
 
   it("projects the same scope into both server contracts", () => {
     const filters = { ...base, branch_id: "b1", user_profile_id: "u1", search: "  audit  " };
-    expect(progressContext(filters)).toEqual({ from: "2026-03-01", to: "2026-03-18", branch_id: "b1", user_profile_id: "u1" });
+    expect(progressContext(filters)).toEqual({ from: "2026-03-01", to: "2026-03-18", branch_id: "b1", user_profile_id: "u1", search: "audit" });
     expect(evidenceFilter(filters, "awaiting_evidence", 2, 25)).toEqual({
       from: "2026-03-01", to: "2026-03-18", branch_id: "b1", user_profile_id: "u1",
       view: "awaiting_evidence", page: 2, page_size: 25, search: "audit",

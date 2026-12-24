@@ -4,9 +4,9 @@ import { Button, Field, Modal, Notice } from "@/components/ui";
 import type { TaskRow } from "@/features/taskEvidence/types";
 
 /**
- * FMS work is removed through its own audited contracts: a step cancels the whole
- * FMS run (its completed steps and history stay), a start form cancels only that
- * person's pending start form.
+ * Two audited contracts that keep history: a step cancels its whole FMS run (completed
+ * steps stay, and still count), a start form is taken off that one person's work.
+ * Deleting a stage or a run is FmsWorkDeleteDialog.
  */
 export function FmsWorkCancelDialog({ row, kind, onClose, onDone }: Readonly<{
   row: TaskRow; kind: "fms_step" | "fms_start"; onClose: () => void; onDone: () => Promise<void>;
@@ -23,7 +23,7 @@ export function FmsWorkCancelDialog({ row, kind, onClose, onDone }: Readonly<{
     finally { setBusy(false); }
   };
   return (
-    <Modal title={start ? "Delete FMS start form" : "Delete FMS task"} onClose={() => { if (!busy) onClose(); }}>
+    <Modal title={start ? "Delete FMS start form" : "Cancel FMS run"} onClose={() => { if (!busy) onClose(); }}>
       <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <p className="text-sm">
@@ -37,8 +37,8 @@ export function FmsWorkCancelDialog({ row, kind, onClose, onDone }: Readonly<{
         </Notice>
         <Field label="Reason (required)"><textarea required maxLength={1000} className="task-field" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
         <div className="flex gap-2">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="danger" disabled={busy || !reason.trim()}>{busy ? "Deleting…" : "Confirm deletion"}</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>{start ? "Cancel" : "Go back"}</Button>
+          <Button type="submit" variant="danger" disabled={busy || !reason.trim()}>{start ? busy ? "Deleting…" : "Confirm deletion" : busy ? "Cancelling…" : "Cancel the run"}</Button>
         </div>
       </form>
     </Modal>

@@ -27,6 +27,7 @@ import { TaskControlFilterBar } from "@/features/taskControl/FilterBar";
 import { TasksTab } from "@/features/taskControl/TasksTab";
 import { TaskManagement } from "@/features/taskControl/TaskManagement";
 import { FmsWorkCancelDialog } from "@/features/taskControl/FmsWorkCancelDialog";
+import { FmsWorkDeleteDialog } from "@/features/taskControl/FmsWorkDeleteDialog";
 import { BulkDeleteDialog, type BulkDeleteRequest } from "@/features/taskControl/BulkDeleteDialog";
 import { ImportedTaskCleanupDialog } from "@/features/taskControl/ImportedTaskCleanupDialog";
 import { CompanyTaskResetDialog } from "@/features/taskControl/CompanyTaskResetDialog";
@@ -37,12 +38,13 @@ import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/Rea
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
 import type { EmployeeProgressRow } from "@/features/analytics/types";
+import type { RecordsSelection } from "@/features/analytics/performance/RecordsDrawer";
 import { lazyPage } from "@/lib/lazyPage";
 import { TemplatesTab } from "@/features/taskControl/TemplatesTab";
 import { PersonTasksBar, type FrequencyFilter } from "@/features/taskControl/PersonTasksBar";
 import { ReviewTab } from "@/features/taskControl/ReviewTab";
 import {
-  RANGE_LABELS, defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, tenantToday,
+  RANGE_LABELS, defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, recordsFilter, reportCohort, reportPeriodFilters, tenantToday,
   type TaskControlFilters, type TaskControlTab,
 } from "@/features/taskControl/filters";
 import type { TaskRow, TaskView } from "@/features/taskEvidence/types";
@@ -52,6 +54,8 @@ import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
+
+const RecordsDrawer = lazyPage("task-control-records", () => import("@/features/analytics/performance/RecordsDrawer").then((module) => ({ default: module.RecordsDrawer })));
 
 const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, tasks: ListChecks, review: CheckCheck, templates: FileText };
 const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
@@ -96,11 +100,9 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   const [tab, setTab] = useState<TaskControlTab>(() => initialTab(tabs));
   useOpenTab(tab, tabs, setTab);
   const [filters, setFilters] = useState<TaskControlFilters>(() => initialFiltersFromSearch(window.location.search));
-  const [allTimeTasks, setAllTimeTasks] = useState(false);
-  const activePreset = tab === "tasks" && allTimeTasks ? "all_time" : filters.preset;
   const [search, setSearch] = useState(filters.search);
   useEffect(() => { const timer = setTimeout(() => setSearch(filters.search), 250); return () => clearTimeout(timer); }, [filters.search]);
-  const requestFilters = useMemo(() => ({ ...filters, preset: activePreset, search }), [activePreset, filters.from, filters.to, filters.branch_id, filters.department_id, filters.user_profile_id, search]);
+  const requestFilters = useMemo(() => ({ ...filters, search }), [filters.preset, filters.from, filters.to, filters.branch_id, filters.department_id, filters.user_profile_id, search]);
   const snapshotGeneration = useRef(0);
   const templatesGeneration = useRef(0);
   const [view, setView] = useState<TaskView>("all");
@@ -143,7 +145,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     departments: new Map(options.departments.map((item) => [item.id, item.name])),
   }), [options]);
   const [reviewReload, setReviewReload] = useState(0);
-  useEffect(() => { setSelectedTaskIds([]); }, [filters, activePreset, view, kind, profile?.id, canAdministerTasks]);
+  useEffect(() => { setSelectedTaskIds([]); }, [filters, view, kind, profile?.id, canAdministerTasks]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -196,17 +198,16 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   // Each tab switch is one step: Back shows the previous tab (lib/backStack).
   const selectTab = useBackTab("task-control", tab, changeTab, tabs);
   const changeFilters = (next: TaskControlFilters) => {
-    if (tab === "tasks") setAllTimeTasks(next.preset === "all_time");
-    setFilters((previous) => next.preset === "all_time" ? { ...next, preset: previous.preset } : next);
+    setFilters(next);
     setPage(1);
   };
   const [reportPerson, setReportPerson] = useState<EmployeeProgressRow | null>(null);
+  // The work behind a figure, read with the filter that produced the figure.
+  const [records, setRecords] = useState<RecordsSelection | null>(null);
+  const canSeeRecords = access ? hasPermission(access, "dashboard.view_team_performance") : false;
+  // The server pins a manager to their own branch; the records and reports say so as well.
+  const pinnedBranch = canSelectTaskControlBranch(role) ? null : profile?.branch_id ?? null;
   const goTo = onNavigate ?? ((path: string) => window.location.assign(path));
-  const focusUser = (userProfileId: string, next: TaskControlTab) => {
-    changeFilters({ ...filters, user_profile_id: userProfileId });
-    selectTab(next);
-  };
-
   // The templates directory already searched server-side; scope is applied here
   // because the directory row carries the same ids the shared filter selects.
   const visibleTemplates = useMemo(
@@ -401,20 +402,20 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
 
       <div className="space-y-4">
         <CollapsibleFilters id="task-control" summary={[
-          activePreset === "all_time" ? RANGE_LABELS.all_time : `${RANGE_LABELS[activePreset]} · ${chipDay(filters.from)} to ${chipDay(filters.to)}`,
+          filters.preset === "all_time" || filters.preset === "today" ? RANGE_LABELS[filters.preset] : `${RANGE_LABELS[filters.preset]} · ${chipDay(filters.from)} to ${chipDay(filters.to)}`,
           filters.branch_id ? options.branches.find((item) => item.id === filters.branch_id)?.name ?? "One branch" : "All branches",
           filters.department_id ? options.departments.find((item) => item.id === filters.department_id)?.name ?? "One department" : null,
           filters.user_profile_id ? users.find((item) => item.id === filters.user_profile_id)?.employee_name ?? "One person" : null,
           filters.search.trim() ? `“${filters.search.trim()}”` : null,
         ].filter(Boolean).join(" · ")}>
           <TaskControlFilterBar
-            allowAllTime={tab === "tasks"}
             canSelectBranch={canSelectTaskControlBranch(role)}
-            filters={{ ...filters, preset: activePreset }}
+            filters={filters}
             onChange={changeFilters}
             onReset={() => changeFilters(defaultFilters())}
             options={options}
             showSearch={taskControlShowsSearch(tab)}
+            statisticsSince={snapshot && "progress" in snapshot ? snapshot.progress.statistics_since : null}
             users={users}
           />
         </CollapsibleFilters>
@@ -450,6 +451,8 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             snapshot.tab === "overview" ? (
               <OverviewTab
                 evidence={snapshot.evidence}
+                onOpenEvidence={() => { setView("awaiting_evidence"); setKind("all"); setPage(1); selectTab("tasks"); }}
+                onOpenRecords={canSeeRecords ? (selector, title, expected) => setRecords({ filter: recordsFilter(requestFilters, pinnedBranch), selector, title, expected }) : undefined}
                 onOpenTab={selectTab}
                 onSelectUser={setReportPerson}
                 progress={snapshot.progress}
@@ -498,12 +501,14 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
       </div>
 
       {reportPerson && profile ? <Suspense fallback={null}><PersonReportSheet
-        actions={<Button onClick={() => { const id = reportPerson.user_profile_id; setReportPerson(null); focusUser(id, "tasks"); }} variant="secondary">Show their tasks in Task Control</Button>}
+        actions={(period) => <Button onClick={() => { const id = reportPerson.user_profile_id; setReportPerson(null); changeFilters({ ...filters, ...reportPeriodFilters(period, filters), user_profile_id: id }); setKind("all"); setView("all"); selectTab("tasks"); }} variant="secondary">Show their tasks in Task Control</Button>}
+        cohort={reportCohort(requestFilters, pinnedBranch)}
         onClose={() => setReportPerson(null)}
         onNavigate={goTo}
         person={{ id: reportPerson.user_profile_id, name: reportPerson.employee_name, subtitle: [reportPerson.department_name, reportPerson.branch_name].filter(Boolean).join(" · ") || null }}
         selfId={profile.id}
       /></Suspense> : null}
+      {records ? <Suspense fallback={null}><RecordsDrawer onClose={() => setRecords(null)} selection={records} /></Suspense> : null}
       {importedCleanupOpen && canResetCompanyTasks ? <ImportedTaskCleanupDialog options={options} users={users}
         onClose={() => setImportedCleanupOpen(false)} onDeleted={async () => {
           setSelectedTaskIds([]);
@@ -550,7 +555,9 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         const kind = taskWorkKind(deletingRow);
         const done = async () => { setDeletingRow(null); if (page === 1) await refresh(); else { setPage(1); await loadTemplates(); } };
         return kind === "fms_step" || kind === "fms_start"
-          ? <FmsWorkCancelDialog kind={kind} row={deletingRow} onClose={() => setDeletingRow(null)} onDone={done} />
+          ? kind === "fms_step"
+            ? <FmsWorkDeleteDialog row={deletingRow} onClose={() => setDeletingRow(null)} onDone={done} />
+            : <FmsWorkCancelDialog kind="fms_start" row={deletingRow} onClose={() => setDeletingRow(null)} onDone={done} />
           : <Modal title="Delete task" onClose={() => setDeletingRow(null)}><TaskManagement canDelete={canDeleteTasks} initialMode="delete" taskId={deletingRow.task_id} onChanged={done} /></Modal>;
       })() : null}
 

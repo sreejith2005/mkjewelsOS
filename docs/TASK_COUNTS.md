@@ -1,0 +1,76 @@
+# Task counts
+
+One rule decides every task figure for a person, a team or a branch (migration 0618). It lives in
+`performance_work_rows_v2`; do not write a second count.
+
+## What is counted
+
+- **Assignment:** one person who does the work (an active doer) on one task or one FMS step. This is the number in
+  Assigned, Completed, Remaining and Overdue. A task given to two people is two assignments.
+- **Unique task:** the task itself, once. Shown separately, for example "65 tasks counted, 65 assignments".
+- An FMS step counts when it is work: a task, form or approval. An old `fms` task row that copies a step is that step.
+- Not counted: deleted, rejected, skipped or stopped work, steps of a cancelled run that were not finished, watchers
+  and supervisors, people no longer active, and FMS steps finished before the last **Reset task statistics**. Start forms
+  not yet submitted appear in lists marked as not counted.
+- Assigned = Completed + Remaining. Overdue is the part of Remaining past its deadline.
+
+## Which dates
+
+The deadline is the revised date, else the due date, else the planned date. Days are India time.
+
+| Period | Includes |
+|---|---|
+| Today | due today, still open from an earlier day (not when blocked), or finished today |
+| A date range | deadline in the range, both days included, whether finished or not |
+| All time / Overall | everything, no dates, undated FMS steps too |
+
+`p_context` / `p_filter` take `range` (`today` or `all_time`) or `from` and `to`.
+
+## Which screen reads what
+
+| Screen | Function |
+|---|---|
+| Home figures | `get_home_my_work` |
+| Quick delegation | `get_home_delegation_counts` (work the leader gave, so it is a different question) |
+| Task Control Overview, People, branch and department | `get_employee_task_progress` |
+| Task Control Tasks | `get_task_evidence_workspace`; each row says if it is counted and why not |
+| Person report, Dashboard, EM report | `get_task_performance_dashboard_v1`, lists from `get_task_performance_records_v1` |
+| Tasks pages | `task_workspace_page` and `fms_workspace_rows`: one row per task, one page each for tasks and FMS |
+
+The Tasks pages list work rather than score it, so My tasks and FMS together make up a person's Home figure.
+
+## Why the screens differed before 0618
+
+| Screen | What it did | Effect |
+|---|---|---|
+| Task Control Overview tiles | tasks once each, by planned date, no FMS | lower than People for the same person |
+| Task Control People and branch | assignments with FMS, by deadline | higher; search did not apply |
+| Person report Overall | 300 days back to 65 days ahead, ignoring the Task Control filter | neither of the two above |
+| Home Overall | no dates, but undated FMS steps left out | higher again |
+| Old FMS copies | the task row and its step both counted | one piece of work counted twice |
+| Home while loading or after an error | counted a short preview list | a wrong number instead of none |
+
+## Checking one person
+
+`scripts/check-task-counts.sql` is read only and works before and after 0618. Fill in the person's id and dates, and run it
+in the Supabase SQL editor. It shows the new and old figure for each screen and lists what is left out, with the reason.
+
+## Completing a one-step checklist
+
+`complete_single_checklist_task_with_audit` ticks the step and completes the task in one transaction, for a doer only. It
+goes through `update_task_with_audit`, so the checklist gate (0342), files, forms, remarks and review all still apply; if
+something is missing the tick is kept and the answer names what is left. A second tap changes nothing.
+
+## Deleting FMS work from Task Control
+
+Migration 0619. `preview_fms_runtime_deletion(s)` shows the effect; `delete_fms_runtime_work_with_audit` does it and needs the
+preview's token, so work that changed in between is refused.
+
+- **Only this stage:** the other stages stay. If the stage was open the run goes on hold, never on to the next step by
+  itself. Resume or cancel it from the run's page.
+- **The entire run:** every stage, with its notifications and open tasks. Other runs, linked runs and the workflow stay.
+- Forms, files and CRM history are kept. `fms_runtime_deletions` and the audit log keep who, when, why and a copy of the run's
+  main facts. A deleted run cannot start again from a late form.
+- Access: `tasks.view_all` and `tasks.delete`, within the person's branches. Finished work: Super Admin only.
+- Refused, with the reason on screen: automatic steps, a step others wait for, a stage running beside another, an answer a
+  later step needs, a recorded conversation.

@@ -1,12 +1,12 @@
 import type { EvidenceWorkspace } from "../taskEvidence/types";
 import type { JewelosClient } from "@jewelos/api-client/client";
-import { canDeleteTaskControlRow, OPEN_FMS_WORK_STATUSES, taskControlScheduleMatchesBulkScope } from "@jewelos/core";
+import { canDeleteTaskControlRow, taskControlScheduleMatchesBulkScope } from "@jewelos/core";
 import { parseTaskTemplateDirectory } from "../taskTemplates/model";
 
 /**
  * One deletable selection. Tasks-section rows have no kind; `template` is a recurring
- * schedule; `fms_step` cancels its FMS run (`fms_instance_id`) and `fms_start` cancels
- * one pending start form.
+ * schedule; `fms_step` is one visit of a run (`fms_instance_id`), deleted by itself or with
+ * its run as the person chose; `fms_start` takes one pending start form off its person.
  */
 export type TaskDeleteKind = "template" | "fms_step" | "fms_start";
 export type TaskDeleteTarget = Readonly<{ id: string; task_template_id: string | null; kind?: TaskDeleteKind; fms_instance_id?: string }>;
@@ -43,12 +43,12 @@ export async function readTaskDeleteTargets(client: JewelosClient, ids: readonly
   return [...rows.map((row) => row.task_template_id && !liveIds.has(row.task_template_id) ? { ...row, task_template_id: null } : row), ...fms];
 }
 
-/** Selected FMS rows: open runtime steps (with their run) and pending start forms. RLS applies. */
+/** Selected FMS rows: runtime steps of any status (with their run) and pending start forms. RLS applies. */
 async function readFmsDeleteTargets(client: JewelosClient, ids: readonly string[]): Promise<TaskDeleteTarget[]> {
   if (ids.length === 0) return [];
-  const stages = await client.from("fms_instance_stages").select("id,fms_instance_id,status").in("id", [...ids]);
+  const stages = await client.from("fms_instance_stages").select("id,fms_instance_id").in("id", [...ids]);
   if (stages.error) throw new Error(stages.error.message);
-  const steps: TaskDeleteTarget[] = (stages.data ?? []).filter((row) => OPEN_FMS_WORK_STATUSES.has(row.status))
+  const steps: TaskDeleteTarget[] = (stages.data ?? [])
     .map((row) => ({ id: row.id, task_template_id: null, kind: "fms_step", fms_instance_id: row.fms_instance_id }));
   const rest = ids.filter((id) => !(stages.data ?? []).some((row) => row.id === id));
   if (rest.length === 0) return steps;
@@ -105,11 +105,15 @@ export async function executeTaskBulkDelete(
   remove: (id: string, entireSeries: boolean, reason: string) => Promise<void>,
   onProgress: (processed: number, total: number) => void,
   removeTemplate?: (id: string) => Promise<unknown>,
-  cancelFms?: (target: TaskDeleteTarget, reason: string) => Promise<void>,
+  /** Deletes the chosen scope of an FMS step, or takes a start form away. */
+  removeFms?: (target: TaskDeleteTarget, reason: string) => Promise<void>,
+  /** How FMS steps were chosen to be deleted; only `run` treats several steps of a run as one. */
+  fmsScope: "stage" | "run" = "run",
 ): Promise<TaskBulkDeleteResult> {
   const groups = new Map<string, TaskDeleteTarget[]>();
   for (const target of selectTaskBulkDeleteTargets(targets, entireSeries)) {
-    // Several selected steps of one FMS run cancel that run once.
+    // Whole runs: several chosen steps of a run delete it once. Stage by stage: they stay separate
+    // deletions, done one after another so two of them never wait for each other.
     const key = target.kind === "fms_step" && target.fms_instance_id ? `fms:${target.fms_instance_id}`
       : entireSeries && target.task_template_id ? `series:${target.task_template_id}` : `task:${target.id}`;
     const group = groups.get(key) ?? [];
@@ -124,20 +128,29 @@ export async function executeTaskBulkDelete(
       const group = queue[cursor++];
       const target = group?.[0];
       if (!group || !target) continue;
-      try {
+      const fail = (rows: readonly TaskDeleteTarget[], caught: unknown) => {
+        stopped = true;
+        const message = caught instanceof Error ? caught.message : "Task deletion failed";
+        result.failed.push(...rows.map((row) => ({ id: row.id, message, ...(row.kind ? { kind: row.kind } : {}) })));
+      };
+      if (target.kind === "fms_step" && fmsScope === "stage") {
+        for (const [index, step] of group.entries()) {
+          try {
+            if (!removeFms) throw new Error("FMS deletion is unavailable.");
+            await removeFms(step, reason);
+            result.succeeded.push(step.id);
+          } catch (caught) { fail(group.slice(index), caught); break; }
+        }
+      } else try {
         if (target.kind === "template") {
           if (!removeTemplate) throw new Error("Schedule deletion is unavailable.");
           await removeTemplate(target.id);
         } else if (isFmsDeleteTarget(target)) {
-          if (!cancelFms) throw new Error("FMS cancellation is unavailable.");
-          await cancelFms(target, reason);
+          if (!removeFms) throw new Error("FMS deletion is unavailable.");
+          await removeFms(target, reason);
         } else await remove(target.id, entireSeries && target.task_template_id !== null, reason);
         result.succeeded.push(...group.map((row) => row.id));
-      } catch (caught) {
-        stopped = true;
-        const message = caught instanceof Error ? caught.message : "Task deletion failed";
-        result.failed.push(...group.map((row) => ({ id: row.id, message, ...(row.kind ? { kind: row.kind } : {}) })));
-      }
+      } catch (caught) { fail(group, caught); }
       processed += group.length;
       onProgress(processed, targets.length);
     }

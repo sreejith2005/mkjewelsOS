@@ -4,7 +4,7 @@ import { ChevronDown, CircleDot, Contact, FileText, Image as ImageIcon, Papercli
 import { Button } from "@/components/ui";
 import { EmptyMessage, Panel, StatusDot } from "@/features/analytics/components";
 import { signedTaskEvidenceUrl } from "@/features/taskEvidence/api";
-import type { EvidenceWorkspace, TaskAttachmentSummary, TaskRow, TaskView } from "@/features/taskEvidence/types";
+import type { EvidenceMembership, EvidenceWorkspace, NotCountedReason, TaskAttachmentSummary, TaskRow, TaskView } from "@/features/taskEvidence/types";
 import {
   canDeleteTaskControlRow, evidenceFileSize, isFmsWorkKind, taskRowTone, taskWorkKind,
   TASK_VIEW_LABELS as CORE_TASK_VIEW_LABELS, TASK_WORK_KIND_FILTERS, TASK_WORK_KIND_LABELS,
@@ -98,6 +98,20 @@ function EvidenceCell({ row, onOpen }: { row: TaskRow; onOpen: (file: TaskAttach
   return <span className="text-xs text-task-text-muted">No file required</span>;
 }
 
+/** Why a listed row is in no figure (0618). */
+const NOT_COUNTED_LABELS: Readonly<Record<NotCountedReason, string>> = {
+  start_form: "Not counted: start form",
+  outside_period: "Not counted: due outside this period",
+  rejected: "Not counted: rejected",
+  no_active_doer: "Not counted: nobody active is doing it",
+};
+
+function membershipText({ assignments, no_active_doer, outside_period, rejected, start_forms, unique_tasks }: EvidenceMembership): string {
+  const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString("en-IN")} ${value === 1 ? one : many}`;
+  const rest = [start_forms ? count(start_forms, "start form") : null, outside_period ? `${outside_period.toLocaleString("en-IN")} due outside this period` : null, rejected ? `${rejected.toLocaleString("en-IN")} rejected` : null, no_active_doer ? `${no_active_doer.toLocaleString("en-IN")} with nobody active` : null].filter(Boolean);
+  return `${count(unique_tasks, "task")} counted, ${count(assignments, "assignment")}${rest.length ? ` · not counted: ${rest.join(", ")}` : ""}`;
+}
+
 function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow; onOpen: (file: TaskAttachmentSummary) => void; onManage?: ((id: string) => void) | undefined; onDelete?: ((row: TaskRow) => void) | undefined; selection?: TaskSelection | undefined }) {
   const kind = taskWorkKind(row);
   const fms = isFmsWorkKind(kind);
@@ -108,6 +122,7 @@ function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow
         {selection && canDeleteTaskControlRow(row) ? <label className="-my-2 -ml-2 inline-grid size-11 shrink-0 cursor-pointer place-items-center"><input className="size-5 accent-gold" type="checkbox" checked={selection.ids.includes(row.task_id)} onChange={(event) => selection.onChange(event.target.checked ? [...selection.ids, row.task_id] : selection.ids.filter((id) => id !== row.task_id))} /><span className="sr-only">Select {row.task_title}</span></label> : null}
         <KindBadge kind={kind} />
         {fms ? null : <WorkTypeChip row={row} />}
+        {row.not_counted_reason ? <span className="inline-flex whitespace-nowrap rounded-full border border-task-border px-2 py-0.5 text-xs text-task-text-muted">{NOT_COUNTED_LABELS[row.not_counted_reason]}</span> : null}
         <span className={cn("ml-auto inline-flex items-center gap-1.5 text-xs", late ? "font-semibold text-task-overdue" : "text-task-text-muted")}>
           <StatusDot tone={statusTone(row)} />
           {late ? "Overdue" : titleCase(row.task_status)}
@@ -125,7 +140,7 @@ function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow
       </p>
       <div className="mt-2 border-t border-task-border pt-2">
         {fms
-          ? <span className="text-xs text-task-text-muted">Forms and files for FMS work stay on the FMS step.</span>
+          ? <span className="block text-xs text-task-text-muted">Forms and files for FMS work stay on the FMS step.</span>
           : <EvidenceCell onOpen={onOpen} row={row} />}
         {!fms && (onManage || onDelete) ? (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -272,7 +287,7 @@ export function TasksTab({
       ) : null}
 
       <Panel
-        description={`${evidence.tasks_total.toLocaleString("en-IN")} task${evidence.tasks_total === 1 ? "" : "s"} in this view, of ${(evidence.kind_counts?.all ?? evidence.stats.tasks_total).toLocaleString("en-IN")} in scope. ${evidence.stats.evidence_files.toLocaleString("en-IN")} file${evidence.stats.evidence_files === 1 ? "" : "s"} uploaded, ${fileSize(evidence.stats.evidence_bytes)} total.`}
+        description={`${evidence.membership ? membershipText(evidence.membership) : `${evidence.tasks_total.toLocaleString("en-IN")} task${evidence.tasks_total === 1 ? "" : "s"} in this view, of ${(evidence.kind_counts?.all ?? evidence.stats.tasks_total).toLocaleString("en-IN")} in scope`}. ${evidence.stats.evidence_files.toLocaleString("en-IN")} file${evidence.stats.evidence_files === 1 ? "" : "s"} uploaded, ${fileSize(evidence.stats.evidence_bytes)} total.`}
         title="Assigned tasks"
       >
         {evidence.tasks.length === 0 ? (

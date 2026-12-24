@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveTaskCardState, taskEvidenceContentType, taskEvidenceFileError, taskFormLinkedModule, type TaskCardInput } from "./taskCardState";
+import { deriveTaskCardState, parseSingleItemCompletion, singleChecklistItem, taskEvidenceContentType, taskEvidenceFileError, taskFormLinkedModule, type TaskCardInput } from "./taskCardState";
 import type { TaskMutationCapability } from "./taskCapabilities";
 
 const NOW = new Date("2026-09-09T10:00:00.000Z");
@@ -48,21 +48,30 @@ describe("deriveTaskCardState", () => {
     expect(state.showDirectUpload).toBe(false);
   });
 
-  describe("an outstanding checklist never withholds completion", () => {
-    // Imported occurrences each carry one required item repeating the task
-    // headline. Gating the action behind it left every such task uncompletable;
-    // the server closes the remainder (migration 0142).
-    it("still allows completion with required items outstanding", () => {
+  describe("an outstanding checklist gates completion", () => {
+    // Migration 0342: the server refuses to complete a task with an open required item.
+    it("waits for the required items, and says so", () => {
       const state = derive({
         checklists: [
           { is_completed: false, is_required: true },
           { is_completed: false, is_required: true },
         ],
       });
-      expect(state.canComplete).toBe(true);
-      expect(state.showDirectComplete).toBe(true);
+      expect(state.checklistPending).toBe(true);
+      expect(state.canComplete).toBe(false);
       expect(state.checklistProgress.completedItems).toBe(0);
       expect(state.checklistProgress.totalItems).toBe(2);
+    });
+
+    it("an optional item never holds the task back", () => {
+      const state = derive({ checklists: [{ is_completed: true, is_required: true }, { is_completed: false, is_required: false }] });
+      expect(state.checklistPending).toBe(false);
+      expect(state.canComplete).toBe(true);
+    });
+
+    it("names what is owed besides the checklist", () => {
+      expect(derive({ task: task({ requires_upload: true, requires_form: true }) }).outstandingGates).toEqual(["upload", "form"]);
+      expect(derive({ task: task({ requires_upload: true }), hasAttachment: true }).outstandingGates).toEqual([]);
     });
   });
 
@@ -169,6 +178,44 @@ describe("deriveTaskCardState", () => {
       expect(state.showDirectComplete).toBe(false);
       expect(state.showReviseForm).toBe(false);
     });
+  });
+});
+
+describe("singleChecklistItem", () => {
+  const item = { id: "i1", is_completed: false, is_required: true };
+  const read = (overrides: Partial<Parameters<typeof singleChecklistItem<typeof item>>[0]> = {}) =>
+    singleChecklistItem({ task: { task_type: "delegation", status: "pending" }, checklists: [item], assigneeIds: ["user-1"], capability: capability(), viewerId: "user-1", ...overrides });
+
+  it("offers the tick to an active doer of open work", () => {
+    expect(read()).toEqual({ item, tappable: true });
+  });
+
+  it("shows it, without the tick, to anyone else", () => {
+    expect(read({ viewerId: "admin-1", capability: capability({ access: "elevated", canUseElevatedActions: true }) })?.tappable).toBe(false);
+    expect(read({ capability: capability({ access: "watcher", canMutate: false }) })?.tappable).toBe(false);
+    expect(read({ viewerId: undefined })?.tappable).toBe(false);
+  });
+
+  it("closes on finished and blocked work", () => {
+    expect(read({ task: { task_type: "delegation", status: "completed" } })?.tappable).toBe(false);
+    expect(read({ task: { task_type: "delegation", status: "blocked" } })?.tappable).toBe(false);
+  });
+
+  it("is not for FMS work, an empty checklist or a longer one", () => {
+    expect(read({ task: { task_type: "fms", status: "pending" } })).toBeNull();
+    expect(read({ checklists: [] })).toBeNull();
+    expect(read({ checklists: [item, { ...item, id: "i2" }] })).toBeNull();
+  });
+});
+
+describe("parseSingleItemCompletion", () => {
+  it("reads the three outcomes", () => {
+    expect(parseSingleItemCompletion({ outcome: "completed", gates: [], review: true })).toEqual({ outcome: "completed", gates: [], review: true });
+    expect(parseSingleItemCompletion({ outcome: "checked", gates: ["upload", "other"] })).toEqual({ outcome: "checked", gates: ["upload"], review: false });
+  });
+  it("never reads an unknown answer as done", () => {
+    expect(() => parseSingleItemCompletion(null)).toThrow();
+    expect(() => parseSingleItemCompletion({ outcome: "ok", gates: [] })).toThrow();
   });
 });
 

@@ -102,7 +102,8 @@ const task = {
 describe("TaskCard direct completion", () => {
   it("opens the checklist instead of completing while a required item is unticked", async () => {
     const onAction = vi.fn().mockResolvedValue(undefined);
-    const checklists = [{ deleted_at: null, completed_at: null, completed_by: null, id: "item-1", is_completed: false, is_required: true, item_text: "Photograph the tray", sort_order: 1, task_instance_id: "task-1" }];
+    const first = { deleted_at: null, completed_at: null, completed_by: null, id: "item-1", is_completed: false, is_required: true, item_text: "Photograph the tray", sort_order: 1, task_instance_id: "task-1" };
+    const checklists = [first, { ...first, id: "item-2", item_text: "Lock the safe", sort_order: 2 }];
     render(<TaskCard viewerId="doer-1" capability={capability} categoryLabel="Uncategorized" onAction={onAction} task={{ ...task, checklists, task_type: "checklist", title: "Checklist task" }} />);
     expect(screen.queryByRole("button", { name: "Complete task: Checklist task" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open checklist: Checklist task" }));
@@ -384,7 +385,7 @@ describe("TaskCard checklist on a phone", () => {
       order.push(action.kind);
       return action.kind === "checklist" ? new Promise<void>((resolve) => { release = resolve; }) : Promise.resolve();
     });
-    const one = [item("only", "Lock the safe", 1)];
+    const one = [{ ...item("first", "Count the trays", 1), is_completed: true }, item("only", "Lock the safe", 2)];
     render(<TaskCard viewerId="doer-1" capability={capability} categoryLabel="Uncategorized" onAction={onAction} task={{ ...task, checklists: one, task_type: "checklist", title: "Closing" }} />);
     fireEvent.click(screen.getByRole("button", { name: /View details/i }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Lock the safe/ }));

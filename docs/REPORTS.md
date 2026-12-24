@@ -152,6 +152,7 @@ Delay = completed time − due. FMS steps without a deadline are not due work.
 - One row = one active doer (`task_assignees.role_at_task = 'doer'`, `is_active`) on one task
   occurrence, or one assignee in `fms_instance_stages.assigned_to` on one FMS **person step**
   visit (`form`, `task`, `approval`). End, branch, notification and parallel nodes are never work.
+- Since migration 0618 the row source is `performance_work_rows_v2` (v1 reads it): an old `fms` task row that mirrors a visit counts once, and `range` `today` / `all_time` are described in `docs/TASK_COUNTS.md`.
 - Cohort: deadline in the period, in India time. Tasks: `coalesce(revised, due, planned)`
   (= `task_effective_due_datetime`). FMS: the visit's `planned_datetime`.
 - A Super Admin can use **Reset task statistics** in Task Control to exclude FMS steps completed before the reset from task counts and the related step reports. Open steps still count, and the original runs and visits remain available in FMS.
