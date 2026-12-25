@@ -1,8 +1,9 @@
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useClassicFrame } from "@/components/shell/sectionChrome";
-import { Avatar, Chip, Progress } from "@/components/kit";
+import { Chip, Progress } from "@/components/kit";
 import { canReviewTask, crmFollowUpTaskClientPath, deriveTaskCardState, describeDue, fmsWorkTitle, presentFmsWorkContext, type SingleItemCompletion } from "@jewelos/core";
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Users, Camera, Check } from "@/components/icons";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Circle, CircleDot, Clock, Eye, FileText, FileUp, ListChecks, PauseCircle, UserRound, Camera, Check } from "@/components/icons";
 import { effectiveTaskDeadline, TASK_EVIDENCE_ACCEPT, taskEvidenceFileError, type Enums, type TaskMutationCapability } from "@jewelos/core";
 import { Button, Field, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -255,7 +256,7 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
         <span className={cn("mt-2 block break-words text-[17px] font-bold leading-[1.4375rem] text-task-text", completed && "text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
       </button>
       {face}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-task-text-muted"><span className={cn("inline-flex items-center gap-1", late && "font-semibold text-tint-rose-ink")}><Clock size={16} weight={late ? "fill" : "regular"} />{due.label}</span>{giver ? <span className="inline-flex min-w-0 items-center gap-1.5"><Avatar name={giver} size={22} /><span className="truncate">{giver}</span></span> : null}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-task-text-muted"><span className={cn("inline-flex items-center gap-1", late && "font-semibold text-tint-rose-ink")}><Clock size={16} weight={late ? "fill" : "regular"} />{due.label}</span>{giver ? <span className="inline-flex min-w-0 items-center gap-1.5"><PersonAvatar id={ownTask ? task.created_by : task.assignees[0]?.id} name={giver} size={22} /><span className="truncate">{giver}</span></span> : null}</div>
       {hasChecklist && checklistProgress.totalItems > 1 ? <div className="mt-3 flex items-center gap-3"><Progress className="flex-1" done={checklistProgress.completedItems} total={checklistProgress.totalItems} /><span className="text-[13px] font-semibold tabular-nums text-task-text">{checklistProgress.completedItems} of {checklistProgress.totalItems}</span></div> : null}
       {sheetOpen ? null : itemRow}
       {actionRow}
@@ -307,8 +308,8 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
           {cardText ? <TaskDescription className="mt-1" text={cardText} title={titleText} /> : null}
           {fmsWork?.answers.length ? <div className="mt-1.5 space-y-1 text-xs text-task-text-muted">{fmsWork.answers.slice(0, 3).map((answer, index) => <p className="break-words" key={index}><b>{answer.label}:</b> {answer.display}</p>)}</div> : task.fmsContextUnavailable ? <p className="mt-2 text-xs text-task-text-muted">Work information is temporarily unavailable. Open the step to retry.</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-task-text-muted">
-            {ownTask ? null : <span className="inline-flex min-w-0 items-center gap-1"><Users className="size-3" /><span className="truncate">{task.assigneeName}</span></span>}
-            {task.task_type !== "fms" && task.created_by ? <span className="min-w-0 break-words">Assigned by {task.assignerName ?? "Unavailable"}</span> : null}
+            {ownTask ? null : <span className="inline-flex min-w-0 items-center gap-1"><PersonAvatar id={task.assignees[0]?.id} name={task.assigneeName} size={22} /><span className="truncate">{task.assigneeName}</span></span>}
+            {task.task_type !== "fms" && task.created_by ? <span className="inline-flex min-w-0 items-center gap-1 break-words">{task.assignerName ? <PersonAvatar id={task.created_by} name={task.assignerName} size={22} /> : null}Assigned by {task.assignerName ?? "Unavailable"}</span> : null}
             <span className={cn(due.tone === "overdue" ? "font-semibold text-task-overdue" : due.tone === "today" ? "font-medium text-task-text" : undefined)} title={dueAt ? new Date(dueAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : undefined}>{due.label}</span>
             {task.priority ? <span className={cn("rounded-full border px-2 py-0.5 capitalize", PRIORITY_CLASS[task.priority])}>{task.priority}</span> : null}
             {task.category_id && categoryLabel ? <span>{categoryLabel}</span> : null}

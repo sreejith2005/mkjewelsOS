@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ArrowDown, ArrowUp, Search } from "@/components/icons";
 import {
   DEFAULT_TASK_PENALTY_SETTINGS,
@@ -132,8 +133,8 @@ export function EmployeeTable({
               return (
               <tr className={`border-t border-task-border ${delayed ? "bg-task-overdue/5 hover:bg-task-overdue/10" : "hover:bg-task-muted/60"}`} data-delayed={delayed || undefined} key={row.user_profile_id}>
                 <th className={`sticky left-0 z-10 max-w-[13rem] bg-task-bg px-2.5 py-2 text-left font-medium ${delayed ? "border-l-[3px] border-l-task-overdue shadow-[inset_0_0_0_100rem_rgb(var(--color-task-overdue)/0.05)]" : ""}`} scope="row">
-                  <button className={`block max-w-full truncate text-left hover:text-task-accent hover:underline ${delayed ? "font-semibold text-task-overdue" : ""}`} onClick={() => onOpenEmployee(row)} title={`Open ${row.employee_name}'s performance${delayed ? " (has delayed work)" : ""}`} type="button">
-                    {row.employee_name}
+                  <button className={`flex max-w-full items-center gap-2 text-left hover:text-task-accent hover:underline ${delayed ? "font-semibold text-task-overdue" : ""}`} onClick={() => onOpenEmployee(row)} title={`Open ${row.employee_name}'s performance${delayed ? " (has delayed work)" : ""}`} type="button">
+                    <PersonAvatar id={row.user_profile_id} name={row.employee_name} size={26} /><span className="truncate">{row.employee_name}</span>
                   </button>
                   {delayed ? <span className="sr-only"> (has delayed work)</span> : null}
                   {!row.active ? <span className="text-[0.625rem] font-normal text-task-text-muted">No longer active</span> : null}

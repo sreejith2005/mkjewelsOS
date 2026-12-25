@@ -392,8 +392,8 @@ Android releases follow `docs/MOBILE_RELEASE_GUIDE.md` and are cut only with
 signed update with `scripts/release-mobile.ps1`, push its release commit to
 `origin/main`, and verify the public `latest.json` and APK asset, without asking
 again for routine approval. Stop and report if a gate fails. Web, shared-package,
-and documentation changes need no APK. `-Mandatory` still needs explicit owner
-approval. Permanent download link:
+and documentation changes need no APK. Every release is mandatory for every phone
+(owner 2026-12-25). Permanent download link:
 `https://github.com/sreejith2005/mkjewelsOS/releases/latest/download/JewelOS.apk`.
 
 ## Regression-safe development

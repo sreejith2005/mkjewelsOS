@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { AlertTriangle, CalendarClock, History, Settings2, ShieldCheck, UserCheck } from "@/components/icons";
 import {
   SUPERVISION_GAP_LABELS,
@@ -148,7 +149,7 @@ function Matrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinato
           <article className="rounded-lg border border-gold/15 p-3" key={c.id}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-medium text-white">{c.name}</p>
+                <p className="flex min-w-0 items-center gap-2 font-medium text-white"><PersonAvatar id={c.id} name={c.name} size={32} /><span className="truncate">{c.name}</span></p>
                 <p className="text-xs text-soft-grey">{[c.branch_name, c.department_name].filter(Boolean).join(" · ")}</p>
               </div>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${c.available_now ? "bg-tint-green text-tint-green-ink" : "bg-warning/15 text-warning"}`}>{c.available_now ? "Available" : "Away"}</span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { alertDetail, ATTENDANCE_ALERT, changedFields, changeTitle, shiftDays, type AttendanceAlert, type AttendanceChange } from "@jewelos/core/attendance";
 import { checkAttendanceAlert, loadAttendanceAlerts, loadAttendanceHistory, loadAttendancePunches } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Card, Chip } from "@/components/kit";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -45,6 +46,7 @@ function AlertRow({ alert, onCheck }: Readonly<{ alert: AttendanceAlert; onCheck
   const detail = alertDetail(alert);
   return <li className="py-3.5 first:pt-0 last:pb-0">
     <div className="flex items-start gap-3">
+      <PersonAvatar id={alert.user_id} name={alert.name} size={38} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-bold text-task-text">{ATTENDANCE_ALERT[alert.kind]}</span><Chip tone={alert.severity === "critical" ? "rose" : "amber"}>{alert.accepted ? "Accepted" : "Refused"}</Chip></p>
         <p className="break-words text-sm text-task-text">{alert.name}{alert.branch ? <span className="text-task-text-muted">, {alert.branch}</span> : null}</p>

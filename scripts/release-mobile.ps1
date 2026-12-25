@@ -22,14 +22,14 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-mobile.ps1 -Notes "Faster task list; fixed FMS form submit"
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-mobile.ps1 -Notes "Required for the new task rules" -Mandatory
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-mobile.ps1 -Notes "New report screen" -Bump minor
 #>
 [CmdletBinding()]
 param(
   # What changed, in words an employee understands. Shown in the update prompt.
   [Parameter(Mandatory = $true)][string]$Notes,
   [ValidateSet('patch', 'minor', 'major')][string]$Bump = 'patch',
-  # Older installs cannot postpone this update.
+  # Every release is mandatory since 2026-12-25 (owner). Kept so older commands still run.
   [switch]$Mandatory,
   # Also build 32-bit ARM, for older or Android Go phones that reject the APK.
   [switch]$AllAbis,
@@ -193,13 +193,14 @@ switch ($Bump) {
 }
 $newCode = $current.Code + 1
 $tag = "mobile-v$newName"
-$requiredCode = if ($Mandatory) { $newCode } elseif ($published -and $published.PSObject.Properties['requiredVersionCode']) { [int]$published.requiredVersionCode } else { 0 }
+# Apps before 1.0.27 may postpone anything below this; newer apps never postpone.
+$requiredCode = $newCode
 
 if ((Invoke-Captured 'git' @('tag', '--list', $tag)).Text.Trim()) { Stop-Release "tag $tag already exists locally." }
 $existing = Invoke-Captured 'gh' @('release', 'view', $tag, '--repo', $Repo)
 if ($existing.ExitCode -eq 0) { Stop-Release "GitHub release $tag already exists." }
 
-Write-Host "Releasing JewelOS $newName (versionCode $newCode)$(if ($Mandatory) { ' - MANDATORY' })"
+Write-Host "Releasing JewelOS $newName (versionCode $newCode) - mandatory for every phone"
 if ($published) { Write-Host "Currently published: $($published.versionName) (versionCode $($published.versionCode))" }
 
 # --- 3. Checks ----------------------------------------------------------------
@@ -285,7 +286,7 @@ Invoke-Checked 'git push tag' { git push origin "refs/tags/$tag" }
 
 # --- 7. Publish ---------------------------------------------------------------
 Write-Step 'Publishing the GitHub release'
-$releaseNotes = "$Notes`n`nversionCode $newCode$(if ($Mandatory) { ' - mandatory update' })`n`nInstall: https://github.com/$Repo/releases/latest/download/$AssetName"
+$releaseNotes = "$Notes`n`nversionCode $newCode - mandatory update`n`nInstall: https://github.com/$Repo/releases/latest/download/$AssetName"
 Invoke-Checked 'gh release create' {
   gh release create $tag $releasedApk $manifestPath --repo $Repo --title "JewelOS $newName" --notes $releaseNotes --latest --verify-tag
 }

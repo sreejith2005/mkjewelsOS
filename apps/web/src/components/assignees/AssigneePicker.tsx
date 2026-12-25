@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { roleTitle } from "@/lib/format";
 import { useMemo, useState, type ReactNode } from "react";
 import { Search } from "@/components/icons";
@@ -45,7 +46,7 @@ export function AssigneePicker({ branchNames, departmentNames, disabledIds = [],
         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-sm text-task-text has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-task-accent">
           <input aria-label={person.employee_name ?? "Unnamed user"} checked={selectedIds.includes(person.id)} className="size-4 shrink-0 accent-task-accent" disabled={disabled.has(person.id)} name={multiple ? undefined : label} onChange={(event) => choose(person.id, event.target.checked)} type={multiple ? "checkbox" : "radio"} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{person.employee_name || "Unnamed user"}</span>
+            <span className="flex min-w-0 items-center gap-2"><PersonAvatar id={person.id} name={person.employee_name} size={26} /><span className="truncate">{person.employee_name || "Unnamed user"}</span></span>
             <span className="block truncate text-xs text-task-text-muted">{assigneeOrganizationLabel(person, branchNames, departmentNames) || "Organization details unavailable"}</span>
           </span>
         </label>

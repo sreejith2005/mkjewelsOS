@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Search, Users } from "@/components/icons";
 import type { Enums } from "@jewelos/core";
 import { hasPermission } from "@jewelos/core";
@@ -9,7 +10,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { normalizeAvailabilityRange } from "@/features/availability/dateRange";
-import { Avatar } from "@/components/kit";
 import { roleTitle } from "@/lib/format";
 import { loadAvailabilityForDate, loadAvailabilityUsers, recordAvailabilityRange, type AvailabilityEntry, type TaskUser } from "@/features/tasks/api";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
@@ -174,7 +174,7 @@ export function WorkingStatus() {
         <tbody>{visibleUsers.map((user) => {
           const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const shown = shownOf(user.id); const times = timesOf(user.id); const saving = savingId === user.id; const coverageNames = coverageOf(user);
           return <tr className={shown.away ? "bg-tint-rose/40" : "hover:bg-task-muted"} key={user.id}>
-            <td className="border-b border-task-border py-2.5 pl-5 pr-3"><div className="flex min-w-0 items-center gap-3"><Avatar name={user.employee_name} size={38} /><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {roleTitle(user.user_role)}</p></div></div></td>
+            <td className="border-b border-task-border py-2.5 pl-5 pr-3"><div className="flex min-w-0 items-center gap-3"><PersonAvatar id={user.id} name={user.employee_name} size={38} /><div className="min-w-0"><p className="truncate font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{user.employee_code} · {roleTitle(user.user_role)}</p></div></div></td>
             <td className="border-b border-task-border px-3 py-2 text-task-text">{departmentNames.get(user.department_id) ?? "Unassigned department"}</td>
             <td className="max-w-[18rem] border-b border-task-border px-3 py-2 text-xs">{coverageNames.length ? <span className="line-clamp-2 text-task-text-muted" title={coverageNames.join(" → ")}>{coverageNames.join(" → ")}</span> : <span className="text-warning">No coverage chain configured</span>}</td>
             <td className="border-b border-task-border px-3 py-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(shown)}`}>{shown.label}</span>{times ? <p className="mt-0.5 text-xs tabular-nums text-task-text-muted">{times}</p> : null}{entry?.reason ? <p className="mt-0.5 max-w-[16rem] truncate text-xs text-task-text-muted" title={entry.reason}>{entry.reason}</p> : null}</td>
@@ -184,7 +184,7 @@ export function WorkingStatus() {
       </table>
     </div> : <ul className="-mx-4 divide-y divide-task-border border-y border-task-border sm:-mx-6">{visibleUsers.map((user) => {
       const entry = entryByUser.get(user.id); const status = entry?.status ?? "present"; const shown = shownOf(user.id); const times = timesOf(user.id); const saving = savingId === user.id; const coverageNames = coverageOf(user);
-      return <li className={`space-y-2 px-3 py-3 ${shown.away ? "bg-tint-rose/40" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><Avatar name={user.employee_name} size={44} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{times ?? `${user.employee_code} · ${departmentNames.get(user.department_id) ?? "Unassigned department"}`}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(shown)}`}>{shown.label}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
+      return <li className={`space-y-2 px-3 py-3 ${shown.away ? "bg-tint-rose/40" : ""}`} key={user.id}><div className="flex min-w-0 items-center gap-3"><PersonAvatar id={user.id} name={user.employee_name} size={44} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-task-text">{user.employee_name}</p><p className="truncate text-xs text-task-text-muted">{times ?? `${user.employee_code} · ${departmentNames.get(user.department_id) ?? "Unassigned department"}`}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone(shown)}`}>{shown.label}</span></div>{coverageNames.length ? <p className="truncate text-xs text-task-text-muted">Coverage: {coverageNames.join(" → ")}</p> : <p className="text-xs text-warning">No coverage chain configured</p>}{canLogOthers ? statusControls(user, status, saving) : null}</li>;
     })}</ul>}
   </section>;
 }
