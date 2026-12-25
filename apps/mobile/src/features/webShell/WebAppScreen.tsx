@@ -160,6 +160,7 @@ function WebApp({ origin }: { origin: string }) {
       case "alerts.status":
       case "alerts.register":
       case "alerts.unregister":
+      case "location.check":
         if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) return;
         void sendCallsCommand(message, origin).then(emitCalls).catch((error: unknown) => {
           const code = error instanceof Error && ["permission_denied", "unsupported_device", "calls_unavailable", "no_dialer", "upload_failed", "no_whatsapp"].includes(error.message) ? error.message : "command_rejected";

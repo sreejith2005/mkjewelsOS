@@ -63,7 +63,8 @@ export type NativeCallsStatus = Readonly<{
 
 /**
  * What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591),
- * 3 every call from the phone's history (0594), 4 the floating after-call card and phone alerts (0600).
+ * 3 every call from the phone's history (0594), 4 the floating after-call card and phone alerts (0600), 5 whether the
+ * position is a fake one (0620).
  */
 export function nativeCallsVersion(): number {
   return channel()?.version ?? 0;
@@ -119,7 +120,7 @@ function attach() {
 
 /** Sends one command and waits for the app's answer (20 seconds; a dial waits for the person in the dialler). */
 export type NativeCallsKind = "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings"
-  | "calls.access" | "calls.mark" | "calls.whatsapp" | "alerts.status" | "alerts.register" | "alerts.unregister";
+  | "calls.access" | "calls.mark" | "calls.whatsapp" | "alerts.status" | "alerts.register" | "alerts.unregister" | "location.check";
 
 export function sendNativeCalls<T>(kind: NativeCallsKind, body: Readonly<Record<string, unknown>> = {}): Promise<T> {
   const bridge = channel();

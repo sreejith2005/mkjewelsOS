@@ -208,7 +208,7 @@ export function ApplicationShell({
     // not create a scroll container, so the sticky header keeps working.
     <div className="relative isolate min-h-screen overflow-x-clip bg-obsidian">
       <div aria-hidden className="app-backdrop pointer-events-none fixed inset-0 -z-10" />
-      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {docked ? <Suspense fallback={<div aria-hidden className="fixed inset-y-3 left-3 z-40 w-64 rounded-[1.75rem]" data-focus-sidebar="" />}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} compact={compact} currentPage={currentPage} descriptions={descriptions} docked items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={() => changeSidebarHidden(true)} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={() => setSwitcherOpen(true)} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       <div className={docked ? (compact ? "lg:pl-[6rem]" : "lg:pl-[17.5rem]") : undefined} data-focus-docked={docked ? "" : undefined}>
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
@@ -240,7 +240,7 @@ export function ApplicationShell({
           onOpenKiara={onOpenKiara}
           onOpenMenu={() => onDrawerOpenChange(true)}
           onSearch={() => setSwitcherOpen(true)}
-          profileName={profile.employee_name}
+          profileId={profile.id} profileName={profile.employee_name}
           tabs={sectionTabs}
           themeToggle={<ThemeToggle onChange={onThemeChange} theme={theme} variant="switch" />}
           title={classicTitle}
@@ -254,8 +254,8 @@ export function ApplicationShell({
       {focus
         ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
         : <PhoneTabBar label={classicTitle} tabs={sectionTabs.length > 1 ? sectionTabs : mainDestinations({ alerts, currentPage, menuOpen: drawerOpen, nav, navigate, onOpenMenu: () => onDrawerOpenChange(true) })} tone={sectionTabs.length > 1 ? pageTone(currentPage) : "gold"} />}
-      {drawerOpen && !focus ? <Suspense fallback={null}><AllApps badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} extra={developerModeControl} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onNewTask={onQuickCreateTask} onThemeChange={onThemeChange} profileName={profile.employee_name} roleLabel={roleLabel} sidebarOrder={sidebarOrder} theme={theme} /></Suspense> : null}
-      {drawerOpen && focus ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
+      {drawerOpen && !focus ? <Suspense fallback={null}><AllApps badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} extra={developerModeControl} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onNewTask={onQuickCreateTask} onThemeChange={onThemeChange} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} sidebarOrder={sidebarOrder} theme={theme} /></Suspense> : null}
+      {drawerOpen && focus ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (
         <Suspense fallback={null}>
           <SectionSwitcher

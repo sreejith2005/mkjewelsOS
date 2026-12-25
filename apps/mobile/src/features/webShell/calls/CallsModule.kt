@@ -70,7 +70,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 /**
  * The calls commands, shared by the app's page (CallsModule) and the floating after-call window (CallOverlay), which
  * has no activity: commands that open another app need one and are refused there. Since app 4 also phone alerts
- * (migration 0600): alerts.status, alerts.register, alerts.unregister.
+ * (migration 0600): alerts.status, alerts.register, alerts.unregister. Since app 5 (migration 0620) location.check.
  */
 class CallsCommands(private val context: Context, private val currentActivity: () -> Activity?) {
   fun run(command: JSONObject): JSONObject {
@@ -97,6 +97,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         AlertsService.start(context)
         Alerts.status(context)
       }
+      "location.check" -> LocationCheck.run(context)
       "alerts.unregister" -> { Alerts.clear(context); AlertsService.stop(context); Alerts.status(context) }
       else -> throw IllegalArgumentException("command_rejected")
     }

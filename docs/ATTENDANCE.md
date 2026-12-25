@@ -1,7 +1,7 @@
 # Attendance
 
 Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team). Migrations
-`0587_attendance.sql`, `0589`, `0601` (face check), tests `supabase/tests/0587_attendance.test.sql`, `0601_attendance_face_check.test.sql`, shared shapes in
+`0587_attendance.sql`, `0589`, `0601` (face check), `0620` (safeguards), tests `supabase/tests/0587_attendance.test.sql`, `0601_attendance_face_check.test.sql`, shared shapes in
 `packages/core/src/attendance`, data calls in `packages/data/src/attendance/api.ts`, screens in
 `apps/web/src/features/attendance`.
 
@@ -16,6 +16,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Team | `attendance.view_team` or approver (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
 | Salary | everyone sees own published slips; `attendance.payroll` sees Payroll | Month salary for everyone set up, Publish slips, printable slip |
 | Setup | `attendance.manage` | People, Locations, Holidays, Rules |
+| Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
 ## Working status: Availability inside Attendance (migration 0609, owner 2026-12-23)
 
@@ -74,6 +75,7 @@ still the evidence of check-in, and every `availability.*` permission and the Av
 | `attendance.view_team` | Super Admin, Admin, Manager, HR | Team registers in the person's store scope (`org_my_branch_filter`) |
 | `attendance.review` | Super Admin, Admin, HR | Decide corrections; nobody decides their own |
 | `attendance.manage` | Super Admin, Admin, HR | Locations, people rules, holidays, moved week offs, rules |
+| `attendance.audit` | Super Admin only, until given | Alerts, everyone's check-in places, change history (0620) |
 | `attendance.payroll` | Super Admin, HR | Pay basis and rate, salary for a month, publish slips |
 
 The section has a Developer Mode switch like every other section (`assert_module_enabled('attendance')`).
@@ -117,14 +119,19 @@ Setup > Rules > **Face check**: Off (as released), **Selfie, and flag**, **Selfi
   try is an answer, not an error, so it is kept for the reviewer; ten an hour at most.
 - **Registering**: once, by the person, after agreeing (`agreed_at`); then approved under Team > Face check. Until then
   check-ins are accepted as "Face not approved yet". A reviewer can ask for a new registration or excuse a person.
-- **Speed**: the engine's slow first run happens while the camera opens, before the button turns on (`loadFaceEngine`);
-  the place found when the screen opened is used if it is under two minutes old; every wait ends with a message.
+- **Speed** (2026-12-25): the engine runs on WebAssembly (`tfjs-backend-wasm*.wasm`, Apache 2.0, version 4.22.0, the one inside
+  face-api 1.7.15), not on the phone's graphics. WebGL prepared itself again at every opening of the app: 14.7 s on the test
+  computer against 0.15 s, up to a minute or for ever on phones ("Getting ready…"). Both give the same numbers. Plain
+  JavaScript stands in where neither works. The files load while the person looks at Attendance Home and stay in a store of their own
+  (`caches` "jewelos-face-1.7.15"), because phones empty the ordinary cache. The button works as soon as the camera shows a
+  picture; the first download on a device shows its percentage after the picture is taken. Do not go back to WebGL.
 - **Which photo is compared**: always the registered one (up to three pictures taken together, the closest counts), never
-  the last selfie. With the face check on, nobody checks in without a registered face. Home shows it under "Your face".
-- **Who sees photos**: the person, and whoever reviews them (`attendance.review` in store scope, or an approver), one
+  the last selfie. With the face check on, nobody checks in without a registered face. Nobody sees their own registered photo in the app (0620).
+- **Who sees photos**: whoever reviews the person (`attendance.review` in store scope, or an approver), one
   photo at a time through `attendance_face_photo`. Never their own approval.
 - **Deleting**: `attendance.clear_old_faces()` nightly (pg_cron `attendance-clear-faces`): selfies after 30 days,
   registered faces 30 days after the account is closed.
+- **Where it is reviewed**: Team shows **New faces to approve** only while one is waiting; selfies that did not match are alerts under Audit.
 - **Limits**: the numbers are made on the phone, so a technical person could forge them, and a good photo of a colleague
   may pass; the kept selfie is what shows it. There is no blink or head-turn test.
 
@@ -200,3 +207,41 @@ Switch on automatic absence only after a few days of clean check-ins. Publish an
   **On duty** (OD), paid like present, skipped by automatic absence, and give back work moved by an automatic absence.
 - **Holidays** are listed for everyone on Home.
 - Dialogs and drawers render in a portal (`Modal`, `Drawer`), so a card with a blur or transform can no longer clip them.
+
+## Safeguards (migration 0620, owner 2026-12-25)
+
+**What goes with every check-in and check-out** (`phoneFacts.ts`, `attendance_punch(..., p_device)`): the phone's clock, a random id
+of that browser or app, whether it is a phone, and from Android app 5 whether the position is a fake one.
+
+| Alert | When | Check-in |
+|---|---|---|
+| Phone time was changed (critical) | the phone's clock is more than 3 minutes from the server's | refused |
+| Fake location app (critical) | Android marks the position as made up; the app asks at every check-in | refused |
+| Face did not match (critical) | as in Face check | refused, or accepted with "Selfie, and flag" |
+| Two places too far apart (critical) | more than 5 km from the last check-in or check-out, faster than 150 km/h (900 km/h beyond 200 km) | accepted |
+| Same phone as someone else (warning) | another person used that phone the same day; computers are shared and do not count | accepted |
+| Exactly the same spot every day (warning) | the same coordinates to 10 cm with the same precision on four days | accepted |
+| Tried from another place (warning) | outside the allowed circle | refused |
+
+A refusal is an answer (`refused`, `reason`, `message`), never an error, so the try stays on record. The same thing again within an hour
+adds to the open alert. Alerts are marked as checked with a note, never by the person they are about, and stay under All.
+
+**What cannot be known.** A browser (every iPhone, and Android without the app) does not say that a position is fake; there the other
+signs, the pin and the selfie remain. An app older than app 5 says nothing either. Someone who writes their own requests can lie about
+the phone. The recorded time is always the server's, whatever the phone says.
+
+**Places.** `attendance_punches` gives the coordinates, precision, distance and place of each check-in and check-out: a person's day (own,
+or for people who see the team), or with `attendance.audit` everyone's day. The coordinates open Google Maps only when pressed.
+
+**Change history.** `attendance_history` lists every audit row of Attendance and of leave and working status: who, when, for whom, before and
+after. An approved correction shows the times it replaced. A person's own check-in is not a change. Pay is left out without
+`attendance.payroll`. `audit_logs` itself hides these rows from anyone without `attendance.audit`, also from Admins.
+
+**Check in first** (Setup > Rules, on by default). Until a person with **Must check in** has checked in, only Attendance (with Leave) and
+Training Videos open. The app hides the rest and `module_accessible` / `assert_module_enabled` refuse it. Never on a week off, holiday,
+approved leave or tour, for a day before the person's start, or for someone with nowhere to check in. A correction HR approves for today
+also opens the app. Someone on a night shift stays in for 14 hours from their check-in. Settings and notifications stay readable for the app's own frame.
+`attendance.check_in_first` decides; `openBeforeCheckIn` in the web app holds the same list.
+
+**Profile photo.** Account menu, All apps on a phone, or Settings > Account & identity: **Add photo**. A 192 px square JPEG without the picture's
+hidden data, in `public.profile_photos`, seen by everyone in the company in place of the initials. It has nothing to do with the face check.

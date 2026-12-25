@@ -2,9 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttendanceHome } from "@jewelos/core/attendance";
-const api = vi.hoisted(() => ({ loadAttendanceDays: vi.fn(), attendancePunch: vi.fn(), loadAttendanceFaceState: vi.fn(), registerAttendanceFace: vi.fn(), loadAttendanceFaceReview: vi.fn(), loadAttendanceFacePhoto: vi.fn(), decideAttendanceFace: vi.fn(), markAttendanceFaceCheckSeen: vi.fn(), loadAttendanceRegister: vi.fn(), loadAttendanceRequests: vi.fn(), decideAttendanceRequest: vi.fn(), saveAttendanceRequest: vi.fn(), cancelAttendanceRequest: vi.fn() }));
-vi.mock("@jewelos/data/attendance/api", () => api);
-const engine = vi.hoisted(() => ({ loadFaceEngine: vi.fn(), readFace: vi.fn() }));
+const api = vi.hoisted(() => ({ loadAttendancePunches: vi.fn(), loadAttendanceDays: vi.fn(), attendancePunch: vi.fn(), loadAttendanceFaceState: vi.fn(), registerAttendanceFace: vi.fn(), loadAttendanceFaceReview: vi.fn(), loadAttendanceFacePhoto: vi.fn(), decideAttendanceFace: vi.fn(), markAttendanceFaceCheckSeen: vi.fn(), loadAttendanceRegister: vi.fn(), loadAttendanceRequests: vi.fn(), decideAttendanceRequest: vi.fn(), saveAttendanceRequest: vi.fn(), cancelAttendanceRequest: vi.fn() }));
+vi.mock("@jewelos/data/attendance/api", () => ({ ...api, ATTENDANCE_PUNCHED: "jewelos-attendance-punched" }));
+vi.mock("@jewelos/data/profile/photos", () => ({ loadProfilePhotos: vi.fn().mockResolvedValue({}), saveProfilePhoto: vi.fn() }));
+const engine = vi.hoisted(() => ({ loadFaceEngine: vi.fn(), readFace: vi.fn(), takeFrame: vi.fn() }));
 vi.mock("./faceEngine", async (original) => ({ ...await original<typeof import("./faceEngine")>(), ...engine }));
 import { within as inTime } from "./faceEngine";
 import { fittingZoom, metresPerPixel } from "./StreetMap";
@@ -20,6 +21,7 @@ const home = (over: Partial<AttendanceHome> = {}): AttendanceHome => ({
   locations: [place], today: null, punches: [], holidays: [], pending_mine: 0, pending_review: 0, ...over,
 });
 const at = (latitude: number, longitude: number) => vi.stubGlobal("navigator", { ...window.navigator, geolocation: { getCurrentPosition: (done: (position: unknown) => void) => done({ coords: { latitude, longitude, accuracy: 10 } }) } });
+const PHONE = expect.objectContaining({ clock: expect.any(String) as string, phone: false });
 const NO_FACE = { mode: "off", mine: "none", reviewer: false, to_review: 0 };
 const confirmIn = async () => fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^(Check in|Take selfie and check in)$/ }));
 beforeEach(() => { api.loadAttendanceFaceState.mockResolvedValue(NO_FACE); api.loadAttendanceFacePhoto.mockResolvedValue(null); api.loadAttendanceDays.mockResolvedValue({ user: { id: "me", name: "Riya" }, days: [] }); });
@@ -32,7 +34,7 @@ it("checks in with the phone's place when the person is inside the radius", asyn
   expect(await screen.findByText("You are at Bandra Store")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Check in" }));
   await confirmIn();
-  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, undefined));
+  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, undefined, PHONE));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
@@ -49,7 +51,7 @@ it("keeps Check in off outside the radius unless visits are allowed, and then as
   fireEvent.change(sheet.getByLabelText("Remarks"), { target: { value: "Andheri" } });
   api.attendancePunch.mockResolvedValue({ kind: "in", at: new Date().toISOString(), place: "outside", distance_m: null, late: false, location: null });
   await confirmIn();
-  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.2, 72.9, 10, "Client visit: Andheri", undefined));
+  await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.2, 72.9, 10, "Client visit: Andheri", undefined, PHONE));
 });
 
 describe("face check", () => {
@@ -62,7 +64,7 @@ describe("face check", () => {
     vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(640);
     return stop;
   };
-  beforeEach(() => { engine.loadFaceEngine.mockResolvedValue({}); engine.readFace.mockResolvedValue(shot); });
+  beforeEach(() => { engine.loadFaceEngine.mockResolvedValue({}); engine.readFace.mockResolvedValue(shot); engine.takeFrame.mockReturnValue({}); });
   afterEach(() => vi.restoreAllMocks());
 
   it("asks for agreement, registers the face once and checks in with the same picture", async () => {
@@ -76,7 +78,7 @@ describe("face check", () => {
     fireEvent.click(agree);
     await waitFor(() => expect((screen.getByRole("button", { name: "Take selfie and check in" }) as HTMLButtonElement).disabled).toBe(false));
     await confirmIn();
-    await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, shot), { timeout: 3000 });
+    await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.0597, 72.8296, 10, undefined, shot, PHONE), { timeout: 3000 });
     expect(api.registerAttendanceFace).toHaveBeenCalledWith([shot, shot, shot]);
     await waitFor(() => expect(stop).toHaveBeenCalled());
   });

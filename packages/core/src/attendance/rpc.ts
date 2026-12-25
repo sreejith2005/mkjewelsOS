@@ -2,6 +2,12 @@ import type { Json } from "../database.types";
 
 /** The Attendance functions of migration 0587, kept apart from the generated types like the Marketing ones. */
 export type AttendanceFunctions = {
+  attendance_alert_check: { Args: { p_id: string; p_note?: string }; Returns: undefined };
+  attendance_alerts: { Args: { p_limit?: number; p_open?: boolean }; Returns: Json };
+  attendance_gate: { Args: Record<PropertyKey, never>; Returns: Json };
+  attendance_history: { Args: { p_actor?: string; p_from: string; p_offset?: number; p_to: string; p_user?: string }; Returns: Json };
+  attendance_lock_save: { Args: { p_on: boolean }; Returns: undefined };
+  attendance_punches: { Args: { p_from: string; p_to: string; p_user?: string }; Returns: Json };
   attendance_approver_remove: { Args: { p_id: string }; Returns: undefined };
   attendance_approver_save: { Args: { p_approver: string; p_branch?: string; p_department?: string }; Returns: string };
   attendance_on_duty_save: { Args: { p_from: string; p_place: string; p_reason: string; p_to: string }; Returns: string };
@@ -24,7 +30,7 @@ export type AttendanceFunctions = {
   attendance_people: { Args: { p_branch?: string }; Returns: Json };
   attendance_people_enrol: { Args: { p_branch: string }; Returns: number };
   attendance_person_save: { Args: { p: Json; p_user: string }; Returns: undefined };
-  attendance_punch: { Args: { p_accuracy: number | null; p_face?: Json; p_kind: string; p_latitude: number; p_longitude: number; p_note?: string }; Returns: Json };
+  attendance_punch: { Args: { p_accuracy: number | null; p_device?: Json; p_face?: Json; p_kind: string; p_latitude: number; p_longitude: number; p_note?: string }; Returns: Json };
   attendance_presence: { Args: { p_day?: string }; Returns: Json };
   attendance_register: { Args: { p_branch?: string; p_from: string; p_to: string }; Returns: Json };
   attendance_request_cancel: { Args: { p_id: string }; Returns: undefined };

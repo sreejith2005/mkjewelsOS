@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, FilePenLine } from "@/components/icons";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay } from "@jewelos/core/attendance";
-import { loadAttendanceDays, saveAttendanceRequest } from "@jewelos/data/attendance/api";
+import { loadAttendanceDays, loadAttendancePunches, saveAttendanceRequest } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
@@ -10,6 +10,7 @@ import { errorMessage } from "@/lib/format";
 import { TONE } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { dayTone } from "./day";
+import { PunchPlace } from "./PunchPlace";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -60,6 +61,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
             </div>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">{([["Present", counts.present, "green"], ["Late", counts.late, "amber"], ["Half, short or no check-out", counts.half, "amber"], ["Leave", counts.leave, "rose"], ["Absent", counts.absent, "rose"], ["Off", counts.off, "slate"]] as const).map(([label, value, tone]) => <span className="inline-flex items-center gap-1.5 text-[13px] text-task-text-muted" key={label}><span aria-hidden className={cn("size-3 rounded", TONE[tone], "bg-current")} /><b className="tabular-nums text-task-text">{value}</b>{label}</span>)}</div>
             {chosen ? <ChosenDay day={chosen} onAsk={mine && chosen.day >= shiftDays(today, -31) && chosen.status !== "week_off" && chosen.status !== "holiday" ? () => setAsking(chosen.day) : undefined} /> : null}
+            {chosen?.in && state.data ? <DayPlaces day={chosen.day} key={chosen.day} user={state.data.user.id} /> : null}
           </div>
           <div className="min-w-0 divide-y divide-task-border/70">
             {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
@@ -83,6 +85,14 @@ function ChosenDay({ day, onAsk }: Readonly<{ day: AttendanceDay; onAsk?: (() =>
     {day.in ? <><div aria-hidden className="relative mt-3 h-3 rounded-full bg-tint-slate"><span className="absolute inset-y-0 min-w-3 rounded-full bg-hero-green" style={{ left: `${((from - low) / (high - low)) * 100}%`, right: `${((high - to) / (high - low)) * 100}%` }} /></div><p className="mt-2 flex justify-between gap-2 text-[13px] font-semibold tabular-nums text-task-text"><span>In {clock(day.in)}</span>{day.minutes ? <span className="font-normal text-task-text-muted">{formatWorked(day.minutes)}</span> : null}<span>{day.out ? `Out ${clock(day.out)}` : day.status === "working" ? "In now" : "No check-out"}</span></p></> : null}
     {onAsk ? <Button className="mt-3 w-full" onClick={onAsk} variant="secondary"><FilePenLine size={18} />Ask for correction</Button> : null}
   </div>;
+}
+
+/** Where each check-in and check-out of the day was made. */
+function DayPlaces({ day, user }: Readonly<{ day: string; user: string }>) {
+  const state = useAttendanceLoad(() => loadAttendancePunches(day, day, user), `${user}:${day}`);
+  // Before migration 0620 there is nothing to list; the day itself still shows.
+  if (state.error || (state.data && !state.data.length)) return null;
+  return <div className="mt-4"><h3 className="mb-2 text-[15px] font-bold text-task-text">Check-in places</h3>{state.data ? <ul className="divide-y divide-task-border/70">{[...state.data].reverse().map((punch, index) => <PunchPlace key={punch.id} open={index === 0} punch={punch} />)}</ul> : <SkeletonRows rows={2} />}</div>;
 }
 
 function DayRow({ day, onAsk }: Readonly<{ day: AttendanceDay; onAsk?: (() => void) | undefined }>) {

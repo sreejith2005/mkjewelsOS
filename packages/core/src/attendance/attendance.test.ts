@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
+import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
 
 describe("attendance helpers", () => {
   it("measures distance like the server", () => {
@@ -61,5 +61,19 @@ describe("Working status precedence (0609)", () => {
     expect(isInNow({ in: "a", out: "b", open: true })).toBe(true);
     expect(isInNow({ in: "a", out: "b" })).toBe(false);
     expect(isInNow({ in: "a", out: null })).toBe(true);
+  });
+});
+
+describe("audit (0620)", () => {
+  it("says an alert in words", () => {
+    expect(alertDetail({ kind: "clock_changed", details: { off_seconds: 600 } })).toBe("Phone was 10 minutes ahead");
+    expect(alertDetail({ kind: "clock_changed", details: { off_seconds: -259200 } })).toBe("Phone was 3 days behind");
+    expect(alertDetail({ kind: "too_far_apart", details: { metres: 122400, minutes: 6 } })).toBe("122 km in 6 min");
+    expect(alertDetail({ kind: "away", details: { message: "You are 7234 m from Bandra store. Check in there." } })).toBe("You are 7234 m from Bandra store");
+  });
+  it("keeps the day of a change and drops what did not change", () => {
+    expect(changedFields({ old: { work_date: "2026-12-24", note: "x", radius_m: 100, reviewed_by: "a" }, new: { work_date: "2026-12-24", note: "x", radius_m: 150, reviewed_by: "b" } }))
+      .toEqual([{ field: "work_date", before: null, after: "2026-12-24" }, { field: "radius_m", before: 100, after: 150 }]);
+    expect(changeTitle("attendance_something_new")).toBe("Something new");
   });
 });

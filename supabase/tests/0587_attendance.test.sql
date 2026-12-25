@@ -51,7 +51,7 @@ create function pg_temp.back(p_who text) returns void language sql as $$
   update attendance.punches set at = at - interval '5 minutes' where user_profile_id = pg_temp.fid('profile_' || p_who) $$;
 
 -- Grants.
-select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text,jsonb)', 'EXECUTE'), 'signed-out callers cannot check in');
+select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text,jsonb,jsonb)', 'EXECUTE'), 'signed-out callers cannot check in');
 select ok(not has_schema_privilege('authenticated', 'attendance', 'USAGE'), 'the attendance tables are not reachable from the app');
 select ok(not has_function_privilege('authenticated', 'attendance.mark_no_shows(timestamptz)', 'EXECUTE'), 'the absence job is not callable from the app');
 select ok(default_section_availability() ? 'attendance', 'Attendance is a Developer Mode section');
@@ -84,7 +84,7 @@ reset role;
 
 select pg_temp.sign_in('staff2');
 set local role authenticated;
-select throws_ok($$ select public.attendance_punch('in', 19.1197, 72.8468, 20) $$, '42501', null, 'far from own store: refused');
+select is(public.attendance_punch('in', 19.1197, 72.8468, 20) ->> 'reason', 'away', 'far from own store: refused, and the try is kept (0620)');
 select throws_ok(format($$ select public.attendance_days(%L, current_date - 3, current_date) $$, pg_temp.fid('profile_staff')), '42501', null, 'staff cannot read a colleague');
 select lives_ok($$ select public.attendance_request_save(current_date - 1, '10:00', '19:00', 'Phone battery was dead') $$, 'asks to correct yesterday');
 reset role;

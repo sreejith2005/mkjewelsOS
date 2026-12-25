@@ -14047,6 +14047,8 @@ export type Database = {
         Args: { p_expected_order: string[]; p_order: string[] }
         Returns: string[]
       }
+      profile_photos: { Args: { p_users: string[] }; Returns: Json }
+      save_profile_photo: { Args: { p_photo: string | null }; Returns: undefined }
       save_sidebar_order: { Args: { p_order: string[] }; Returns: string[] }
       save_user_preferences_with_audit: {
         Args: { p_preferences: Json }

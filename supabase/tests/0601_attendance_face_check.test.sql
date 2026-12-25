@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(42);
+select plan(43);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -58,7 +58,7 @@ create function pg_temp.photo() returns text language sql as $$ select translate
 create function pg_temp.selfie(p_moved integer default 0) returns jsonb language sql as $$ select jsonb_build_object('descriptor', pg_temp.face(p_moved), 'photo', pg_temp.photo()) $$;
 
 -- Grants.
-select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text,jsonb)', 'EXECUTE'), 'signed-out callers cannot check in');
+select ok(not has_function_privilege('anon', 'public.attendance_punch(text,numeric,numeric,numeric,text,jsonb,jsonb)', 'EXECUTE'), 'signed-out callers cannot check in');
 select ok(not has_function_privilege('authenticated', 'attendance.record_punch(text,numeric,numeric,numeric,text)', 'EXECUTE'), 'the check-in without the face is not callable from the app');
 select ok(not has_function_privilege('anon', 'public.attendance_face_photo(uuid,uuid)', 'EXECUTE'), 'signed-out callers cannot read a photo');
 select ok(not has_table_privilege('authenticated', 'attendance.faces', 'SELECT') and not has_table_privilege('authenticated', 'attendance.face_checks', 'SELECT'), 'the tables are not readable from the app');
@@ -95,7 +95,7 @@ select is((select count(*)::integer from attendance.face_checks where result = '
 select pg_temp.sign_in('staff'); set local role authenticated;
 select is(public.attendance_punch('out', 19.0600, 72.8297, 20, null, pg_temp.selfie(9)) ->> 'face', 'waiting', 'their own face: accepted, waiting for approval');
 select throws_ok(format($$ select public.attendance_face_decide(%L, 'approve') $$, pg_temp.fid('profile_staff')), '42501', null, 'nobody approves their own face');
-select is(length(public.attendance_face_photo(pg_temp.fid('profile_staff'))) > 1000, true, 'a person may see their own photo');
+select throws_ok(format($$ select public.attendance_face_photo(%L) $$, pg_temp.fid('profile_staff')), '42501', null, 'the registered photo is for reviewers only (0620)');
 reset role;
 
 -- Who may look and decide.
@@ -109,9 +109,10 @@ select throws_ok(format($$ select public.attendance_face_photo(%L) $$, pg_temp.f
 select throws_ok(format($$ select public.attendance_face_decide(%L, 'approve') $$, pg_temp.fid('profile_staff')), '42501', null, 'nor decide');
 reset role;
 select pg_temp.sign_in('hr'); set local role authenticated;
-select is((public.attendance_face_state() ->> 'to_review')::integer, 2, 'HR sees one new face and one refused try');
+select is((public.attendance_face_state() ->> 'to_review')::integer, 1, 'HR sees one new face; the refused try is an alert (0620)');
+select ok(length(public.attendance_face_photo(pg_temp.fid('profile_staff'))) > 1000, 'and may see its photo');
 select lives_ok(format($$ select public.attendance_face_decide(%L, 'approve') $$, pg_temp.fid('profile_staff')), 'HR approves the face');
-select lives_ok(format($$ select public.attendance_face_check_seen(%L) $$, public.attendance_face_review() -> 'checks' -> 0 ->> 'id'), 'and marks the refused try as seen');
+select lives_ok(format($$ select public.attendance_face_check_seen(%L) $$, public.attendance_face_review(pg_temp.fid('profile_staff')) -> 'checks' -> 1 ->> 'id'), 'and marks the refused try as seen');
 select is((public.attendance_face_state() ->> 'to_review')::integer, 0, 'nothing is left to review');
 reset role; select pg_temp.back('staff');
 select pg_temp.sign_in('staff'); set local role authenticated;

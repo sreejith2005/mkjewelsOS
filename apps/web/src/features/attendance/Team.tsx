@@ -6,10 +6,11 @@ import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, isInNow, monthRange,
 import { loadAttendanceFaceState, loadAttendanceRegister, loadAttendanceRequests } from "@jewelos/data/attendance/api";
 import { Button } from "@/components/ui";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { cn } from "@/lib/utils";
 import { DAY_LEGEND, DayMark } from "./day";
 import { MyDays } from "./MyDays";
-import { FacesToReview, PersonFace } from "./Faces";
+import { FacesToApprove, PersonFace } from "./Faces";
 import { DecideDialog } from "./Requests";
 import { clock, dayLabel, indiaToday, monthLabel, Segmented, Stat, StatusPill, statusTone, useAttendanceLoad } from "./parts";
 
@@ -85,7 +86,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
         </Card>
         <aside className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
           {home.can.review ? <ToApprove onChanged={() => { onChanged(); void state.reload(); }} pending={home.pending_review} /> : null}
-          {faces ? <FacesToReview onChanged={() => void face.reload()} /> : null}
+          {faces && face.data?.to_review ? <FacesToApprove onChanged={() => void face.reload()} /> : null}
           {live && !store && stores.length > 1 ? <Card title="Stores now"><ul className="space-y-3">{stores.map((name) => {
             const days = (state.data?.people ?? []).filter((person) => person.branch === name).map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day));
             const count = days.filter(isIn).length;
@@ -118,7 +119,7 @@ function DayList({ people, onOpen }: Readonly<{ people: readonly Person[]; onOpe
     const day = person.days[0];
     const where = [person.branch, day?.place && day.place !== "office" ? ATTENDANCE_PLACE[day.place] : null].filter(Boolean).join(", ");
     return <li key={person.id}><button className="-mx-2 flex min-h-[3.75rem] w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-task-muted" onClick={() => onOpen(person)} type="button">
-      <Avatar name={person.name} size={40} />
+      <PersonAvatar id={person.id} name={person.name} size={40} />
       <span className="min-w-0 flex-1"><span className="block break-words text-[15px] font-bold text-task-text">{person.name}</span><span className="block truncate text-[13px] text-task-text-muted">{where}</span></span>
       <span className="hidden w-44 shrink-0 text-sm tabular-nums text-task-text sm:block">{day?.in ? `${clock(day.in)} – ${day.open || !day.out ? "now" : clock(day.out)}` : ""}</span>
       <span className="hidden w-16 shrink-0 text-right text-sm tabular-nums text-task-text-muted sm:block">{formatWorked(day?.minutes)}</span>
@@ -133,7 +134,7 @@ function WeekTable({ people, onOpen, today }: Readonly<{ people: readonly Person
     <table className="w-full min-w-[40rem] border-separate border-spacing-x-1 border-spacing-y-1.5">
       <thead><tr className="text-xs text-task-text-muted"><th className="sticky left-0 z-10 w-48 bg-task-bg text-left font-semibold" scope="col">Person</th>{days.map((day) => <th className={cn("text-center font-semibold", day.day === today && "text-task-text")} key={day.day} scope="col">{dayLabel(day.day).split(",").join("").split(" ").slice(0, 2).join(" ")}</th>)}<th className="w-20 text-right font-semibold" scope="col">Hours</th></tr></thead>
       <tbody>{people.map((person) => <tr key={person.id}>
-        <th className="sticky left-0 z-10 bg-task-bg pr-2 text-left font-normal" scope="row"><button className="flex w-full items-center gap-2.5 rounded-lg text-left" onClick={() => onOpen(person)} type="button"><Avatar name={person.name} size={34} /><span className="min-w-0"><span className="block break-words text-sm font-bold leading-[1.125rem] text-task-text hover:underline">{person.name}</span><span className="block truncate text-xs text-task-text-muted">{person.branch}</span></span></button></th>
+        <th className="sticky left-0 z-10 bg-task-bg pr-2 text-left font-normal" scope="row"><button className="flex w-full items-center gap-2.5 rounded-lg text-left" onClick={() => onOpen(person)} type="button"><PersonAvatar id={person.id} name={person.name} size={34} /><span className="min-w-0"><span className="block break-words text-sm font-bold leading-[1.125rem] text-task-text hover:underline">{person.name}</span><span className="block truncate text-xs text-task-text-muted">{person.branch}</span></span></button></th>
         {person.days.map((day) => <td key={day.day}><DayMark day={day} /></td>)}
         <td className="text-right text-sm font-semibold tabular-nums text-task-text">{(person.totals.minutes / 60).toFixed(1)}</td>
       </tr>)}</tbody>

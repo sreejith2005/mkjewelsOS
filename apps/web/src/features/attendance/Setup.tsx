@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/comp
 import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
-  loadAttendanceFaceState, saveAttendanceFaceMode, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  loadAttendanceFaceState, loadAttendanceGate, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -28,7 +28,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <><FaceRule /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
+        : <><FaceRule /><LockRule /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
     </div>
   );
 }
@@ -279,7 +279,7 @@ function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onCha
 // ------------------------------------------------------------------ Face check
 const FACE_CHOICES: readonly Readonly<{ id: FaceMode; label: string; hint: string }>[] = [
   { id: "off", label: "Off", hint: "People check in with their location only." },
-  { id: "record", label: "Selfie, and flag", hint: "Everyone takes a selfie. A face that does not match is accepted and shown to the reviewer." },
+  { id: "record", label: "Selfie, and flag", hint: "Everyone takes a selfie. A face that does not match is accepted and shown under Audit." },
   { id: "require", label: "Selfie must match", hint: "A face that does not match cannot check in or out." },
 ];
 function FaceRule() {
@@ -301,6 +301,23 @@ function FaceRule() {
       </label>)}
     </fieldset>
     <p className="mt-3 text-xs text-task-text-muted">Each person registers their face at their next check-in; approve them under Team. Selfies are deleted after 30 days.</p>
+  </SectionCard>;
+}
+
+// ------------------------------------------------------------------ Check in first
+/** Until people who must check in have done so, only Attendance, Leave and Training Videos open for them (0620). */
+function LockRule() {
+  const state = useAttendanceLoad(() => loadAttendanceGate(), "lock-rule");
+  const [busy, setBusy] = useState(false);
+  // No day: the database does not have the rule yet.
+  if (!state.data?.day) return null;
+  const { on } = state.data;
+  const save = async () => {
+    setBusy(true);
+    try { await saveAttendanceLock(!on); toast.success("Saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+  };
+  return <SectionCard title="Check in first">
+    <label className="flex cursor-pointer items-start gap-3 text-sm"><input checked={on} className="mt-1 size-4 accent-gold" disabled={busy} onChange={() => void save()} type="checkbox" /><span><span className="block font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</span><span className="block text-xs text-task-text-muted">For everyone with "Must check in" under People. Not on a week off, holiday, approved leave or tour.</span></span></label>
   </SectionCard>;
 }
 

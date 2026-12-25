@@ -114,14 +114,16 @@ export type CallsCommand =
   // App 4 (migration 0600): phone alerts without Firebase. The page registers the phone with JewelOS and hands the app
   // the device id and secret it got; the app never gets the person's session.
   | Readonly<{ kind: "alerts.status" | "alerts.unregister"; requestId: string }>
+  // App 5 (migration 0620): is the phone's position made up by a fake location app? Asked at every check-in.
+  | Readonly<{ kind: "location.check"; requestId: string }>
   | Readonly<{ kind: "alerts.register"; requestId: string; url: string; anonKey: string; deviceId: string; secret: string }>;
 
 /**
  * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
  * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
- * after-call form floating over any screen and phone alerts without Firebase (0600).
+ * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620).
  */
-export const CALLS_BRIDGE_VERSION = 4;
+export const CALLS_BRIDGE_VERSION = 5;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -185,6 +187,7 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "alerts.status":
     case "alerts.register":
     case "alerts.unregister":
+    case "location.check":
       return parseCallsCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
@@ -413,6 +416,7 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
         ? { kind: "calls.access", requestId, what: message.what } : null;
     case "alerts.status":
     case "alerts.unregister":
+    case "location.check":
       return { kind: message.kind, requestId };
     case "alerts.register": {
       const { url, anonKey, deviceId, secret } = message;

@@ -103,6 +103,63 @@ export const needsSelfie = (state: Pick<FaceState, "mode" | "mine">): boolean =>
 export const ATTENDANCE_REASONS = ["Out for official reason", "Client visit", "Another store", "Exhibition or event", "Vendor or workshop", "Personal work", "Other"] as const;
 export const punchNote = (reason: string, remarks: string): string => [reason, remarks.trim()].filter(Boolean).join(": ").slice(0, 300);
 
+/** One check-in or check-out with where it was made (0620). `replaced`: a correction took its place. */
+export type AttendancePunch = Readonly<{
+  id: string; user_id: string; name: string; branch: string | null; day: string; kind: "in" | "out"; at: string; source: "device" | "regularized"; place: AttendancePlace;
+  location: Omit<AttendanceLocation, "id"> | null; latitude: number | null; longitude: number | null; accuracy: number | null; distance: number | null; note: string | null; replaced: boolean;
+}>;
+export type AttendanceAlertKind = "clock_changed" | "fake_location" | "face_refused" | "face_not_matched" | "too_far_apart" | "shared_phone" | "same_position" | "away";
+export type AttendanceAlert = Readonly<{
+  id: string; user_id: string; name: string; branch: string | null; kind: AttendanceAlertKind; severity: "critical" | "warning"; punch: "in" | "out" | null; at: string; tries: number;
+  details: Readonly<Record<string, unknown>>; latitude: number | null; longitude: number | null; accuracy: number | null; check: string | null; accepted: boolean; mine: boolean;
+  checked_at: string | null; checked_by: string | null; note: string | null;
+}>;
+export const ATTENDANCE_ALERT: Readonly<Record<AttendanceAlertKind, string>> = {
+  clock_changed: "Phone time was changed", fake_location: "Fake location app", face_refused: "Face did not match", face_not_matched: "Face did not match",
+  too_far_apart: "Two places too far apart", shared_phone: "Same phone as someone else", same_position: "Exactly the same spot every day", away: "Tried from another place",
+};
+/** The alert in one line: what the phone or the place showed. */
+export function alertDetail(alert: Pick<AttendanceAlert, "kind" | "details">): string {
+  const number = (key: string) => Number(alert.details[key]) || 0;
+  switch (alert.kind) {
+    case "clock_changed": {
+      const off = number("off_seconds"); const minutes = Math.round(Math.abs(off) / 60);
+      const size = minutes >= 2880 ? `${Math.round(minutes / 1440)} days` : minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`;
+      return `Phone was ${size} ${off > 0 ? "ahead" : "behind"}`;
+    }
+    case "too_far_apart": return `${Math.round(number("metres") / 1000).toLocaleString("en-IN")} km in ${number("minutes").toLocaleString("en-IN")} min`;
+    case "shared_phone": return `Also used by ${String(alert.details.with ?? "someone else")}`;
+    case "same_position": return `${number("days")} days at the same coordinates`;
+    case "away": return String(alert.details.message ?? "").split(". ")[0] ?? "";
+    default: return "";
+  }
+}
+
+/** One recorded change of attendance or leave: who, for whom, before and after (0620). */
+export type AttendanceChange = Readonly<{ id: string; at: string; action: string; module: string; actor_id: string | null; actor: string | null; person_id: string | null; person: string | null; old: Readonly<Record<string, unknown>> | null; new: Readonly<Record<string, unknown>> | null }>;
+const CHANGE: Readonly<Record<string, string>> = {
+  attendance_request_created: "Asked for a correction", attendance_request_cancelled: "Cancelled a request", attendance_request_approved: "Approved a request", attendance_request_rejected: "Rejected a request",
+  attendance_on_duty_requested: "Asked for tour / on duty", attendance_settings_saved: "Changed the rules", attendance_start_changed: "Changed the start date", attendance_location_created: "Added a location",
+  attendance_location_updated: "Changed a location", attendance_location_removed: "Removed a location", attendance_holiday_added: "Added a holiday", attendance_holiday_removed: "Removed a holiday",
+  attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_approver_added: "Added an approver",
+  attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
+  attendance_face_renew: "Asked for a new face", attendance_face_excuse: "Excused from the face check", attendance_face_mode_changed: "Changed the face check", attendance_face_check_seen: "Checked a selfie",
+  attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
+  leave_submitted: "Applied for leave", leave_edited: "Edited leave", leave_reviewed: "Decided leave", leave_handover_submitted: "Sent a leave handover", leave_deleted: "Deleted a leave request",
+  leave_deletion_availability_reconciled: "Working status after a deleted leave", availability_recorded: "Changed working status", weekly_off_availability_recorded: "Week off recorded", weekly_off_availability_removed: "Week off removed",
+};
+export const changeTitle = (action: string): string => CHANGE[action] ?? (action.replace(/^attendance_/, "").replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase()));
+const QUIET = new Set(["id", "user_profile_id", "applicant_id", "tenant_id", "updated_at", "created_at", "updated_by", "created_by", "reviewed_at", "reviewed_by", "version", "action", "reference_code"]);
+/** Always shown, also when the change left them alone: which day and what it was about. */
+const ABOUT = new Set(["work_date", "to_date", "check_in_at", "check_out_at", "leave_start", "leave_end", "date", "day", "reason", "place"]);
+/** The fields a change altered, oldest value first. Times are left as recorded for the screen to show. */
+export function changedFields(change: Pick<AttendanceChange, "old" | "new">): readonly Readonly<{ field: string; before: unknown; after: unknown }>[] {
+  const keys = [...new Set([...Object.keys(change.old ?? {}), ...Object.keys(change.new ?? {})])].filter((key) => !QUIET.has(key) && !/_id$/.test(key));
+  return keys.map((field) => ({ field, before: change.old?.[field] ?? null, after: change.new?.[field] ?? null }))
+    .map((item) => ABOUT.has(item.field) && JSON.stringify(item.before) === JSON.stringify(item.after) ? { ...item, before: null } : item)
+    .filter((item) => item.after !== null || item.before !== null ? ABOUT.has(item.field) || JSON.stringify(item.before) !== JSON.stringify(item.after) : false);
+}
+
 export type PayBasis = "monthly" | "daily" | "hourly";
 export type SalarySlip = Readonly<{
   user_id: string; name: string; code: string | null; month: string; basis: PayBasis | null; rate: number | null; month_days: number;
