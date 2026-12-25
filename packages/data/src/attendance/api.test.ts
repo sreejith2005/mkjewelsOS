@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@jewelos/api-client/client", () => ({ getSupabase: () => ({ rpc }) }));
-import { attendancePunch, loadAttendanceGate } from "./api";
+import { attendancePunch, loadAttendanceGate, loadCheckInRule, saveCheckInSkip } from "./api";
 
 const phone = { clock: "2026-12-25T05:00:00.000Z", phone: true };
 beforeEach(() => rpc.mockReset());
@@ -28,4 +28,13 @@ it("gives the reason of a refusal", async () => {
 it("keeps the app open when the rule cannot be read", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
   await expect(loadAttendanceGate()).resolves.toMatchObject({ waiting: false });
+});
+it("has no check-in rule before migration 0621, and names who is left out", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "no function" } });
+  await expect(loadCheckInRule()).resolves.toBeNull();
+  rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "no" } });
+  await expect(loadCheckInRule()).rejects.toMatchObject({ code: "42501" });
+  rpc.mockResolvedValue({ data: "id", error: null });
+  await saveCheckInSkip({ kind: "designation", id: "d" });
+  expect(rpc).toHaveBeenLastCalledWith("attendance_skip_save", { p_designation: "d" });
 });

@@ -54,6 +54,12 @@ it("keeps Check in off outside the radius unless visits are allowed, and then as
   await waitFor(() => expect(api.attendancePunch).toHaveBeenCalledWith("in", 19.2, 72.9, 10, "Client visit: Andheri", undefined, PHONE));
 });
 
+it("shows no check-in to someone left out of it", async () => {
+  render(<Today home={home({ can: { check_in: false, view_team: true, review: false, manage: false, payroll: false }, rule: { check_mode: "assigned", allow_outside: false, must_check_in: false, skipped: true } })} onChanged={vi.fn()} onGo={vi.fn()} />);
+  expect(await screen.findByRole("button", { name: "Apply leave" })).toBeTruthy();
+  for (const text of [/check/i, "Regularize", "Today's punches", "My days"]) expect(screen.queryAllByText(text).filter((node) => text !== "My days" || node.tagName !== "SPAN")).toEqual([]);
+});
+
 describe("face check", () => {
   const shot = { descriptor: Array.from({ length: 128 }, () => 0.1), photo: "photo" };
   const camera = (allowed = true) => {

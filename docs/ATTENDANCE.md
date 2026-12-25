@@ -237,11 +237,18 @@ or for people who see the team), or with `attendance.audit` everyone's day. The 
 after. An approved correction shows the times it replaced. A person's own check-in is not a change. Pay is left out without
 `attendance.payroll`. `audit_logs` itself hides these rows from anyone without `attendance.audit`, also from Admins.
 
-**Check in first** (Setup > Rules, on by default). Until a person with **Must check in** has checked in, only Attendance (with Leave) and
+**Check in first** (Setup > Rules; a switch that is off until someone turns it on, 0621). On, it covers everyone who may check in, set up under
+People or not, except people with **Must check in** off and those under **Does not check in**. Until such a person has checked in, only Attendance (with Leave) and
 Training Videos open. The app hides the rest and `module_accessible` / `assert_module_enabled` refuse it. Never on a week off, holiday,
 approved leave or tour, for a day before the person's start, or for someone with nowhere to check in. A correction HR approves for today
 also opens the app. Someone on a night shift stays in for 14 hours from their check-in. Settings and notifications stay readable for the app's own frame.
-`attendance.check_in_first` decides; `openBeforeCheckIn` in the web app holds the same list.
+`attendance.check_in_first` decides (`check_in_covers` holds who and which days); `openBeforeCheckIn` in the web app holds the same list.
+
+**Does not check in** (same card, `attendance.check_in_skips`, 0621). People, or everyone with a designation such as Director, also those who join
+later. They see no check-in on Home or in Attendance and `attendance_punch` refuses one, they are never marked absent or shown as late to come,
+and the Working status shows Present. Monthly pay counts their days as paid; daily and hourly pay need check-ins, so do not add people paid that
+way. It works whether the switch is on or off, from the day they are added until the day they are removed; earlier days keep what they were.
+Needs **Set up attendance**; a designation needs every store, and only a Super Admin can add themselves. Each change is in Change history.
 
 **Profile photo.** Account menu, All apps on a phone, or Settings > Account & identity: **Add photo**. A 192 px square JPEG without the picture's
 hidden data, in `public.profile_photos`, seen by everyone in the company in place of the initials. It has nothing to do with the face check.
