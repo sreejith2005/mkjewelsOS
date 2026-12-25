@@ -154,7 +154,8 @@ export type CallRecord = Readonly<{
   list_item_id: string | null; form_submission_id: string | null;
   channel?: "phone" | "whatsapp"; offer?: Readonly<{ id: string; name: string }> | null;
   /** The Forms Library form linked for every call's sheet (migration 0595); a list's own form comes first. */
-  interaction_form?: Readonly<{ id: string; name: string }> | null;
+  /** Since 0624 with `autofill`: which question each call source fills (Calls > Settings). */
+  interaction_form?: Readonly<{ id: string; name: string; autofill?: unknown }> | null;
 }>;
 
 export type CallStart = Readonly<{ call: CallRecord; dial: string }>;
@@ -196,7 +197,7 @@ export type CallOptions = Readonly<{
   /** Migration 0591: the calling report's CSV, and Client 360 (CRM access). */
   can_export?: boolean; can_open_clients?: boolean; me: string;
   /** Migration 0595: "Link the interaction form", and the form linked. */
-  can_link_form?: boolean; interaction_form?: Readonly<{ id: string; name: string }> | null;
+  can_link_form?: boolean; interaction_form?: Readonly<{ id: string; name: string; autofill?: unknown }> | null;
   /** Migration 0596: "Delete calls". */
   can_delete?: boolean;
   staff: readonly Readonly<{ id: string; name: string }>[];

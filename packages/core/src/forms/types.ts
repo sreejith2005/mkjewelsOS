@@ -92,7 +92,11 @@ export type FormRuleGroup = Readonly<{
 
 export type FormRule = FormRulePredicate | FormRuleGroup;
 
-export type FormPrefill = "current_datetime" | "profile_branch";
+/**
+ * Where an editable opening answer comes from (0570, 0624). The call sources apply only where a call opens the form
+ * (the after-call sheet); elsewhere they leave the question empty.
+ */
+export type FormPrefill = "current_datetime" | "profile_branch" | "profile_user" | "call_phone" | "call_client_name";
 
 export type FormLocationKind = "country" | "state" | "city" | "district";
 export type FormLocation = Readonly<{ kind: FormLocationKind | "india_pin"; parentKey?: string | undefined }>;

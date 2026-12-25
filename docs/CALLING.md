@@ -486,6 +486,35 @@ the interaction form** (`calls.link_form`): Super Admin by default, given to any
 
 **Old apps.** **Allow call logging** shows only in app 3; older apps get the app's own update prompt.
 
+### The form fills itself (migration 0624, 2026-12-25)
+
+When the sheet opens the form, four questions are already answered and stay editable:
+
+| Answer | Comes from |
+|---|---|
+| Phone number | The call's other number (incoming: the caller, outgoing: the number dialled), as `+<country><number>`; never the employee's own number. A masked number (no **See full phone numbers**) or a withheld one leaves it empty. |
+| Client name | The client the call already shows (CRM V1 call record). Unknown: empty, typed by hand. Changing the number clears it while nobody has edited it. |
+| Store | The signed-in person's branch in Users, only when exactly one choice of the question is that branch (by id, code or name); otherwise empty. |
+| Attended by | The signed-in person (not the call's caller when reviewing someone else's call), only when they are in the question's list of people. |
+
+Which question gets which: a question's own **Autofill from** in Form Builder (Advanced settings: "The call's phone
+number", "The call's client name", "Signed-in person's store", "Signed-in person"), else the choices saved in Calls >
+**Settings** > **Interaction form** > **Opens filled in** (for the linked form only, `customer.call_settings.autofill`,
+saved by `calls_save_form_autofill`, `calls.link_form`, audited `calls_form_autofill_saved`; linking another form
+clears them), else a safe suggestion: the one phone question for the client, the one question asking the client's name
+("Name", "Client name"...; never a staff, referrer or family name), the one Store/Branch question, the one "Attended
+by" Users question. Two possible questions means no suggestion. **None** switches a source off. A calling list's own
+form uses only its questions' own settings and the suggestions.
+
+Rules: opening answers are not edits (the sheet's "leave without sending" question comes only after the person changes
+something); a saved answer, a hidden or locked question always wins; the form is not refilled by a late recording or a
+refresh, and a new call starts a new form. A number other than the call's is sent only on the second **Send form**
+("This is not the call's number ..."), and the call itself keeps its own number and client. In a call's form the
+client lookup by phone is off (it reads the forms' CRM, not the call's), and **Verify customer** reads the call's CRM.
+The form is no longer inside the sheet's own form, so **Send form** never saves the call; **Save call**, **Save and
+call next** and **Later** ask once before leaving answers typed in an unsent form. Nothing here supplies or authorizes
+an answer on the server: the answers go through the form's normal validation.
+
 ### Owner checklist (0595)
 
 1. Calls > **Settings** > **Interaction form**: choose the form built in the Form Builder ("Saved").
@@ -493,6 +522,10 @@ the interaction form** (`calls.link_form`): Super Admin by default, given to any
    and the sheet opens within a few seconds, with the form open.
 3. Call the same client from the phone's own dialler: the call shows under **Outgoing** and its sheet opens.
 4. A minute later the call's Timeline entry has **Play recording** (on phones whose recorder is on).
+5. (0624) Open Calls > **Settings**: under the linked form, **Opens filled in** shows which question each answer
+   fills. Sign in as a salesperson, call a known client: Phone number, Name, Store and Attended by are already
+   answered; change one and **Send form**; check the submission in Forms > My submissions and the call's "sent" line.
+   Repeat with an incoming call, another person at another store, and a client without a name.
 
 ## Permissions at the first start, the recorder, Refresh (2026-12-21, app 3)
 

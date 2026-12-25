@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "@/components/icons";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, uniqueFormChecks, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, uniqueFormChecks, type FormPrefill, type CrmStore, type FormOpeningContext, formOpeningSource, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
 import { toast } from "sonner";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -92,7 +92,7 @@ function FileFieldControl({ preview = false, describedBy, disabled, field, label
   </div>;
 }
 
-export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extraAction, initialAnswers = {}, onAnswersChange, onSubmit, preview = false, readOnly = false, submitLabel = "Submit form", templateId, crm: crmProp }: { definition: FormTemplateDefinition; /** Called after each change people make (not on opening), e.g. to save a draft. */ onAnswersChange?: ((answers: FormAnswers) => void) | undefined; /** The final button, e.g. "Register client". */ submitLabel?: string; /** CRM forms only: lookups, branch lists and CRM uploads (CRM Form Settings). */ crm?: FormCrmServices | undefined; dynamicOptions?: DynamicOptions; /** One more button for the bottom bar, kept within thumb reach (for example "Earlier answers"). */ extraAction?: ReactNode; initialAnswers?: FormAnswers; onSubmit?: (answers: FormAnswers) => Promise<void | boolean>; preview?: boolean; readOnly?: boolean; templateId?: string }) {
+export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extraAction, initialAnswers = {}, onAnswersChange, onSubmit, preview = false, readOnly = false, submitLabel = "Submit form", templateId, crm: crmProp, call, openingSources, customerStore }: { definition: FormTemplateDefinition; /** The call that opened this form (after-call sheet, 0624): its number and the client's name. */ call?: Readonly<{ phone: string | null; clientName: string | null }> | undefined; /** Which source each question opens with for this call (callFormSources). */ openingSources?: Readonly<Record<string, FormPrefill>> | undefined; /** The CRM whose customers the "Verify customer" box reads (a call's CRM); the page's CRM otherwise. */ customerStore?: CrmStore | undefined; /** Called after each change people make (not on opening), e.g. to save a draft. */ onAnswersChange?: ((answers: FormAnswers) => void) | undefined; /** The final button, e.g. "Register client". */ submitLabel?: string; /** CRM forms only: lookups, branch lists and CRM uploads (CRM Form Settings). */ crm?: FormCrmServices | undefined; dynamicOptions?: DynamicOptions; /** One more button for the bottom bar, kept within thumb reach (for example "Earlier answers"). */ extraAction?: ReactNode; initialAnswers?: FormAnswers; onSubmit?: (answers: FormAnswers) => Promise<void | boolean>; preview?: boolean; readOnly?: boolean; templateId?: string }) {
   const uid = useId();
   // Client lookups everywhere for people with CRM access; a form CRM opens brings its own services.
   const appCrm = useFormCrmServices();
@@ -118,9 +118,22 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     };
   }, [crm, preview, readOnly, templateId]);
   const profileBranch = auth?.branch;
-  const openingAnswers = () => openingFormAnswers(readOnly ? [] : definition.fields, initialAnswers, dynamicOptions.masters,
-    profileBranch?.id === auth?.profile?.branch_id ? profileBranch ?? undefined : undefined, new Date());
+  // What the form may open with (0624): the signed-in person as the form lists them, its branches, and the call.
+  const openingContext: FormOpeningContext = {
+    person: (() => { const me = dynamicOptions.users.find((user) => user.id === auth?.profile?.id); return me ? { ...me } : undefined; })(),
+    branches: dynamicOptions.branches, call, sources: openingSources,
+  };
+  const openingAnswers = () => openingFormAnswers(readOnly || preview ? [] : definition.fields, initialAnswers, dynamicOptions.masters,
+    profileBranch?.id === auth?.profile?.branch_id ? profileBranch ?? undefined : undefined, new Date(), openingContext);
   const [answers, setAnswers] = useState(openingAnswers);
+  // The name a call filled belongs to the call's number: a new number clears it while nobody has changed it (0624).
+  const callNameLink = useRef<{ phoneKey: string; nameKey: string; name: FormAnswer } | null>(null);
+  if (callNameLink.current === null && call && !readOnly && !preview) {
+    const phoneField = definition.fields.find((field) => formOpeningSource(field, openingContext) === "call_phone");
+    const nameField = definition.fields.find((field) => formOpeningSource(field, openingContext) === "call_client_name");
+    const name = nameField ? answers[nameField.key] : undefined;
+    callNameLink.current = phoneField && nameField && name !== undefined && !Object.hasOwn(initialAnswers, nameField.key) ? { phoneKey: phoneField.key, nameKey: nameField.key, name } : { phoneKey: "", nameKey: "", name: "" };
+  }
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -198,7 +211,14 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
   const set = (key: string, value: FormAnswer) => {
     setPreviewChecked(false);
     setAutoFilled((current) => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); autoFilledRef.current = next; return next; });
-    setAnswers((current) => updateVisibleFormAnswers(resolved, current, key, value, initialAnswers));
+    const link = callNameLink.current;
+    const phoneChanged = Boolean(link?.nameKey) && link?.phoneKey === key && answersRef.current[key] !== value;
+    // Once the number changes or the name is edited, the name is the person's own answer.
+    if (phoneChanged || (link?.nameKey && link.nameKey === key)) callNameLink.current = { phoneKey: "", nameKey: "", name: "" };
+    setAnswers((current) => {
+      const next = updateVisibleFormAnswers(resolved, current, key, value, initialAnswers);
+      return phoneChanged && link && next[link.nameKey] === link.name ? updateVisibleFormAnswers(resolved, next, link.nameKey, "", initialAnswers) : next;
+    });
     setFieldErrors((current) => {
       if (!(key in current)) return current;
       const next = { ...current }; delete next[key]; return next;
@@ -244,7 +264,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
         const chosen = uniqueFormChecks(Object.entries(checks).filter((entry): entry is [string, CustomerFormCheck] => entry[1] !== null && visibleKeys.has(entry[0])).map(([, check]) => check));
         const failed: string[] = [];
         for (const check of chosen) {
-          try { await verifyCustomerInForm(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null); }
+          try { await verifyCustomerInForm(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null, customerStore); }
           catch (caught) { failed.push(caught instanceof Error ? caught.message : "unknown error"); }
         }
         if (failed.length) {
@@ -334,7 +354,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
     return (
       <div key={field.key}>
         {element}
-        <CustomerVerifyInForm disabled={busy || success} onChange={(next) => setChecks((current) => current[field.key] === next ? current : { ...current, [field.key]: next })} phone={phoneText} value={checks[field.key] ?? null} />
+        <CustomerVerifyInForm disabled={busy || success} store={customerStore} onChange={(next) => setChecks((current) => current[field.key] === next ? current : { ...current, [field.key]: next })} phone={phoneText} value={checks[field.key] ?? null} />
       </div>
     );
   };

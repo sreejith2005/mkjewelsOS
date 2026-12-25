@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { BadgeCheck } from "@/components/icons";
 import {
   CUSTOMER_VERIFY_EXTRA_FIELDS, CUSTOMER_VERIFY_FIELD_LABELS, CUSTOMER_VERIFY_STATUS_LABELS, isCompletePhone,
-  type CustomerFormCheck, type CustomerVerifyCandidate, type CustomerVerifyField, type CustomerVerifyOutcome,
+  type CrmStore, type CustomerFormCheck, type CustomerVerifyCandidate, type CustomerVerifyField, type CustomerVerifyOutcome,
 } from "@jewelos/core";
 import { lookupCustomerForVerify } from "@jewelos/data/customers/api";
 import { cn } from "@/lib/utils";
@@ -13,8 +13,10 @@ import { cn } from "@/lib/utils";
  * verified; details open only after one is pressed. Nothing is recorded unless a result is chosen on purpose, and the
  * check is saved only after the form itself is saved (FormRenderer).
  */
-export function CustomerVerifyInForm({ phone, value, onChange, disabled = false }: {
+export function CustomerVerifyInForm({ phone, value, onChange, disabled = false, store }: {
   phone: string; value: CustomerFormCheck | null; onChange: (next: CustomerFormCheck | null) => void; disabled?: boolean;
+  /** The CRM to read (a call's form reads the call's CRM); the page's CRM otherwise. */
+  store?: CrmStore | undefined;
 }) {
   const typed = phone.trim();
   const ready = isCompletePhone(typed);
@@ -26,11 +28,11 @@ export function CustomerVerifyInForm({ phone, value, onChange, disabled = false 
     if (!ready) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      lookupCustomerForVerify(typed).then((list) => { if (current) setLookup({ phone: typed, found: list }); })
+      lookupCustomerForVerify(typed, store).then((list) => { if (current) setLookup({ phone: typed, found: list }); })
         .catch(() => { if (current) setLookup({ phone: typed, found: [] }); });
     }, 400);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [typed, ready]);
+  }, [typed, ready, store]);
   const found = ready && lookup.phone === typed ? lookup.found : [];
   const chosen = found.length === 1 ? found[0]! : found.find((item) => item.client_id === pickedId) ?? null;
 

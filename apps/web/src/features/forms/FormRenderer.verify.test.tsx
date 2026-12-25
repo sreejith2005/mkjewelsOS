@@ -38,7 +38,7 @@ describe("customer checks and the form save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit form" }));
     await waitFor(() => expect(mocks.verify).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(mocks.verify).toHaveBeenCalledWith("c1", "919820052801", "confirmed", [], null, "form-1");
+    expect(mocks.verify).toHaveBeenCalledWith("c1", "919820052801", "confirmed", [], null, "form-1", undefined);
   });
 
   it("records nothing when the form is refused", async () => {

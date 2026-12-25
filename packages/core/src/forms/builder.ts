@@ -1,4 +1,4 @@
-import { supportedFormPrefill } from "./prefill";
+import { formPrefillFits } from "./prefill";
 import { FORM_QUESTION_TARGET_PREFIX } from "./sections";
 import { type FormFieldDefinition, type FormFieldType, type FormOption, type FormSectionDefinition, type FormTemplateDefinition } from "./types";
 import { OPTION_FIELD_TYPES, pruneOptionValueReferences } from "./fieldTypes";
@@ -49,7 +49,7 @@ export function updateFormField(definition: FormTemplateDefinition, key: string,
   const destination = (target: string | undefined) => rename !== null && target === FORM_QUESTION_TARGET_PREFIX + key ? FORM_QUESTION_TARGET_PREFIX + rename : target;
   let fields: readonly FormFieldDefinition[] = definition.fields.map((field, position): FormFieldDefinition => {
     let next = position === index ? { ...field, ...patch } : field;
-    if (position === index && next.validation?.prefill && next.validation.prefill !== supportedFormPrefill(next)) {
+    if (position === index && next.validation?.prefill && !formPrefillFits(next, next.validation.prefill)) {
       next = { ...next, validation: { ...next.validation, prefill: undefined } };
     }
     if (rename === null) return next;

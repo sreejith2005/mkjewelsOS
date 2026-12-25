@@ -5,7 +5,7 @@ import {
 import { Avatar, Card, ChoiceTile, type Tone } from "@/components/kit";
 import {
   AUTO_DIAL_SECONDS, CALL_INTERESTS, CALL_OUTCOMES, callDurationLabel, callInterestLabel, callOutcomeLabel, isConnectedOutcome,
-  suggestedFollowUp, suggestedOutcome, type CallFollowUpKind, type CallInterest, type CallOutcome, type CallRecord,
+  parseCallAutofillMapping, suggestedFollowUp, suggestedOutcome, type CallFollowUpKind, type CallInterest, type CallOutcome, type CallRecord,
 } from "@jewelos/core";
 import { loadCall, saveCall } from "@jewelos/data/customers/calling";
 import { Button } from "@/components/ui";
@@ -67,6 +67,9 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   const [editFollow, setEditFollow] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [submission, setSubmission] = useState<string | null>(null);
+  // Answers typed in the form but not sent yet: leaving asks once (0624).
+  const [formEdited, setFormEdited] = useState(false);
+  const [leaveAsked, setLeaveAsked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { round } = useCallSession();
@@ -114,9 +117,20 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   const formId = call?.list?.form_template_id ?? call?.interaction_form?.id ?? null;
   const formName = (call?.list?.form_template_id ? call.list.form_name : call?.interaction_form?.name) ?? "the form";
   const canNext = target.fromQueue && !!call?.list_item_id && !call.saved_at;
+  // Choices saved in Calls > Settings belong to the linked form only, never to a list's own form.
+  const autofill = useMemo(() => call?.list?.form_template_id ? undefined : parseCallAutofillMapping(call?.interaction_form?.autofill), [call?.list?.form_template_id, call?.interaction_form?.autofill]);
+  const unsentForm = formOpen && !submission && formEdited;
+  /** True when leaving may go ahead: answers typed in an unsent form are lost only on a second press. */
+  const mayLeave = (what: string) => {
+    if (!unsentForm || leaveAsked) return true;
+    setLeaveAsked(true);
+    setError(`${formName} has not been sent. Send it, or press ${what} again to leave without it.`);
+    return false;
+  };
 
   const save = async (next: boolean) => {
     if (!outcome) { setError("Choose how the call went."); return; }
+    if (!mayLeave(next ? "Save and call next" : "Save call")) return;
     if (follow && !day) { setError("Choose the follow-up date."); return; }
     setBusy(true); setError(null);
     try {
@@ -138,7 +152,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   const name = target.clientName ?? call?.client?.name ?? target.clientCode;
   const footer = call ? (
     <>
-      <Button onClick={closeCallSheet} type="button" variant="ghost">Later</Button>
+      <Button onClick={() => { if (mayLeave("Later")) closeCallSheet(); }} type="button" variant="ghost">Later</Button>
       {canNext ? <Button className="min-h-12 flex-[2] rounded-2xl text-base" disabled={busy} onClick={() => void save(true)} type="button">Save and call next</Button> : null}
       <Button className="min-h-12 flex-1 rounded-2xl text-base" disabled={busy} form="after-call-sheet" type="submit" variant={canNext ? "secondary" : "primary"}>{busy ? "Saving…" : "Save call"}</Button>
     </>
@@ -146,6 +160,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
 
   const seconds = call?.duration_seconds ? `, ${callDurationLabel(call.duration_seconds)}` : "";
   const body = loadError ? <ErrorPanel message={loadError} /> : !call ? <SkeletonRows label="Loading the call" rows={4} /> : (
+        <div className="space-y-4">
         <form className="space-y-4" id="after-call-sheet" onSubmit={submit}>
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-task-text-muted" data-testid="call-facts">
             {call.direction === "inbound" ? <PhoneIncoming aria-hidden className="h-4 w-4" /> : <PhoneOutgoing aria-hidden className="h-4 w-4" />}
@@ -199,12 +214,15 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
             </div>
           )}
 
+        </form>
           {formId ? (
             <div>
               {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p>
                 : formOpen ? (
                   <Suspense fallback={<SkeletonRows label="Loading the form" rows={3} />}>
-                    <CallForm onSubmitted={(id) => { setSubmission(id); setFormOpen(false); }} templateId={formId} />
+                    {/* Outside the sheet's own form, so "Send form" never also saves the call. */}
+                    <CallForm autofill={autofill} call={{ phone: call.phone, clientName: call.client?.name ?? null, store: target.store }}
+                      onEdited={(edited) => { setFormEdited(edited); setLeaveAsked(false); }} onSubmitted={(id) => { setSubmission(id); setFormOpen(false); setFormEdited(false); }} templateId={formId} />
                   </Suspense>
                 ) : <Button onClick={() => setFormOpen(true)} type="button" variant="secondary"><ClipboardList aria-hidden className="h-4 w-4" />Fill {formName}</Button>}
             </div>
@@ -213,7 +231,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
           {connected ? <WhatsAppMessage callId={call.id} clientCode={target.clientCode} clientName={target.clientName ?? call.client?.name ?? null} offer={call.offer?.name ?? null} /> : null}
 
           {error ? <ErrorPanel message={error} /> : null}
-        </form>
+        </div>
   );
   if (inline) return <Card title="How did the call go?">{body}<div className="mt-4 flex flex-wrap items-center gap-2">{footer}</div></Card>;
   return (
