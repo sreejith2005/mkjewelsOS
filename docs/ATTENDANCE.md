@@ -168,28 +168,31 @@ steps for the day move to the buddy (or need coverage) exactly as when HR marks 
 entry, never over approved leave); an approved correction clears only an automatic absence. The job never overwrites
 anything already recorded.
 
-## Salary (migration 0625, owner 2026-12-25)
+## Salary (migrations 0625 and 0626, owner 2026-12-25)
 
-The slip is the company's "Employee Salary & Attendance Sheet" on its letterhead, one A4 page (`SalarySheetView.tsx`,
-`SHEET_PRINT`). `attendance.slip` works everything out; the browser only shows it.
+A salary is one amount, the monthly gross. There is no Part A and Part B (0626). Two slips show the same figures, each one A4
+page on the letterhead (`SalarySheetView.tsx`, `SHEET_PRINT`): **Salary slip**, as companies give it, and **Detailed slip**,
+which explains each figure. `attendance.slip` works everything out; the browser only shows it.
 
-**Entered per person** (Salary > Monthly salary): the monthly gross. Optional: paid by Hours instead of Days, Part A
-(cheque) when it is less than the gross, a PF / PT group, the date of joining.
+**Entered per person** (Salary > Monthly salary): the monthly gross. Optional: paid by Hours instead of Days, a PF / PT
+group, the date of joining.
 
 | Line | How it is counted |
 |---|---|
-| Rate per day | gross ÷ 30 (Setup > Rules can change it to the days in the month) |
+| Rate per day | gross ÷ days in the month, so a full month pays exactly the gross (Setup > Rules can make it ÷ 30) |
 | Rate per hour | rate per day ÷ hours of a full day (Setup > Rules) |
-| Present | days present + ½ half days + week offs + holidays + tour + days without a record (before attendance started, or no check-in needed). Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
+| Actual working days | days present + ½ half days + week offs + holidays + tour + approved leave (Rules) + days without a record (before attendance started, or no check-in needed), less the late cut. Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
 | Late cut | off until set in Slip details: every N late days cost so many days |
-| Earned | rate × (present − late cut) |
-| Paid leave | one day a month is credited in Step 3 to everyone with a salary, at the Part B rate if there is a Part B, as on the company's own sheet. Approved leave itself is then not counted as present. Credit 0 in Slip details: approved leave is paid as present instead |
-| PF | percent of basic (a percent of the earned Part A), basic at most the group's ceiling |
+| Salary earned | gross ÷ days × actual working days, in whole rupees |
+| Basic, HRA, Other allowances | Basic is a percent of the salary earned (the group's, or Slip details for people in no group), HRA a percent of Basic (Slip details), Other allowances the rest. 50 and 50 to start with |
+| Extra paid days | 0; Slip details can add paid days every month. Approved leave is then not paid by itself |
+| PF | the group's percent of Basic, on at most the group's limit |
 | PT | the group's amount, its own amount in February |
-| ESIC | percent of earned Part A, only for groups that cut it |
-| Arrears, voucher, OT, balance, other deductions | typed for one month (slip > Change this month) |
+| ESIC | percent of the salary earned, only for groups that cut it |
+| Incentive, OT, arrears, voucher, last month balance, other deductions | typed for one month (slip > Change this month) |
 
-Deductions come off Part A only. The rules of a group are what HR enters; JewelOS does not follow the law by itself.
+The rules of a group are what HR enters; JewelOS does not follow the law by itself. Slips published in two parts before 0626
+are shown as one salary (`oneSalary`). `pay.cheque_amount` and the `_b` columns of `pay_adjustments` are no longer used.
 "Publish slips" (after the month ends) keeps a copy per person in `attendance.payslips` and notifies each person;
 publishing again replaces it. Salaries, groups and rules changed later do not change a published slip.
 

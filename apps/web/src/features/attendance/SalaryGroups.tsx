@@ -13,7 +13,7 @@ import { rupees, useAttendanceLoad } from "./parts";
 // PF 12% up to the wage ceiling in force since 17 September 2026; PT as in Maharashtra. A start: every figure can be changed.
 const NEW: SalaryGroup = { id: null, name: "", basic_percent: 50, pf_percent: 12, pf_cap: 25000, pt_amount: 200, pt_february: 300, esic_percent: 0, esic_limit: 21000, members: [] };
 const rules = (group: SalaryGroup) => [
-  group.pf_percent ? `PF ${group.pf_percent}% of basic (${group.basic_percent}% of Part A${group.pf_cap ? `, at most ${rupees(group.pf_cap)}` : ""})` : "No PF",
+  group.pf_percent ? `PF ${group.pf_percent}% of basic (Basic is ${group.basic_percent}% of the salary${group.pf_cap ? `; PF on at most ${rupees(group.pf_cap)}` : ""})` : "No PF",
   group.pt_amount || group.pt_february ? `PT ${rupees(group.pt_amount)}${group.pt_february !== group.pt_amount ? `, ${rupees(group.pt_february)} in February` : ""}` : "No PT",
   group.esic_percent ? `ESIC ${group.esic_percent}%${group.esic_limit ? ` up to ${rupees(group.esic_limit)} a month` : ""}` : "No ESIC",
 ].join(" · ");
@@ -57,11 +57,11 @@ function GroupDialog({ group, groups, people, onClose, onSaved }: Readonly<{ gro
   const check = (label: string, on: boolean, set: (value: boolean) => void) => <label className="flex min-h-11 items-center gap-3 font-semibold text-task-text"><input checked={on} className="size-4 accent-gold" onChange={(event) => set(event.target.checked)} type="checkbox" />{label}</label>;
   return <Modal onClose={onClose} title={group.id ? "Change group" : "Add group"} tone="light" wide>
     <div className="space-y-4">
-      <label className="block"><span className="label">Group name</span><input className="field" maxLength={80} onChange={(event) => setText((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. Salary up to ₹25,000" value={text.name} /></label>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]"><label className="block"><span className="label">Group name</span><input className="field" maxLength={80} onChange={(event) => setText((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. Salary up to ₹25,000" value={text.name} /></label>{number("basic_percent", "Basic (% of salary)")}</div>
       <section className="grid gap-3 lg:grid-cols-3">
-        <div className="space-y-2 rounded-xl border border-task-border p-3">{check("Cut PF", pf, setPf)}{pf ? <>{number("pf_percent", "PF (% of basic)")}{number("basic_percent", "Basic (% of Part A)")}{number("pf_cap", "PF on at most (₹ a month)", "No limit")}</> : null}</div>
+        <div className="space-y-2 rounded-xl border border-task-border p-3">{check("Cut PF", pf, setPf)}{pf ? <>{number("pf_percent", "PF (% of basic)")}{number("pf_cap", "PF on at most (₹ a month)", "No limit")}</> : null}</div>
         <div className="space-y-2 rounded-xl border border-task-border p-3">{check("Cut PT", pt, setPt)}{pt ? <>{number("pt_amount", "PT a month (₹)")}{number("pt_february", "PT in February (₹)")}</> : null}</div>
-        <div className="space-y-2 rounded-xl border border-task-border p-3">{check("Cut ESIC", esic, setEsic)}{esic ? <>{number("esic_percent", "ESIC (% of Part A)")}{number("esic_limit", "Only up to a gross of (₹)", "No limit")}</> : null}</div>
+        <div className="space-y-2 rounded-xl border border-task-border p-3">{check("Cut ESIC", esic, setEsic)}{esic ? <>{number("esic_percent", "ESIC (% of salary)")}{number("esic_limit", "Only up to a gross of (₹)", "No limit")}</> : null}</div>
       </section>
       <section aria-label="People in this group">
         <h3 className="text-sm font-semibold text-task-text">People in this group ({members.size})</h3>

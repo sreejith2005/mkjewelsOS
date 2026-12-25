@@ -39,16 +39,16 @@ function Details({ start }: Readonly<{ start: SalarySettings }>) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const line = (key: keyof SalaryLetterhead, text: string) => setValue((current) => ({ ...current, letterhead: { ...current.letterhead, [key]: text } }));
+  const number = (key: "basic_percent" | "hra_percent" | "leave_credit" | "late_count" | "late_days", label: string, max: number, step = 1) => <label className="block"><span className="label">{label}</span><input className="field" max={max} min={0} onChange={(event) => setValue({ ...value, [key]: key === "late_count" ? Math.round(Number(event.target.value)) : Number(event.target.value) })} step={step} type="number" value={value[key]} /></label>;
   const save = () => { setBusy(true); setFailure(null); saveSalarySettings(value).then(() => toast.success("Saved")).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false)); };
   return <SectionCard title="Slip details">
     <div className="space-y-5">
-      <section className="space-y-3"><h3 className="text-sm font-semibold text-task-text">Counting</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block"><span className="label">Leave days credited every month</span><input className="field" max={10} min={0} onChange={(event) => setValue({ ...value, leave_credit: Number(event.target.value) })} step="0.5" type="number" value={value.leave_credit} /></label>
-          <label className="block"><span className="label">Late days that cost a cut (0: never)</span><input className="field" max={31} min={0} onChange={(event) => setValue({ ...value, late_count: Math.round(Number(event.target.value)) })} type="number" value={value.late_count} /></label>
-          {value.late_count ? <label className="block"><span className="label">Days cut each time</span><input className="field" max={5} min={0} onChange={(event) => setValue({ ...value, late_days: Number(event.target.value) })} step="0.25" type="number" value={value.late_days} /></label> : null}
+      <section className="space-y-3"><h3 className="text-sm font-semibold text-task-text">Salary</h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {number("basic_percent", "Basic (% of salary)", 100)}{number("hra_percent", "HRA (% of Basic)", 100)}
+          {number("leave_credit", "Extra paid days every month", 10, 0.5)}
+          {number("late_count", "Late days that cost a cut (0: never)", 31)}{value.late_count ? number("late_days", "Days cut each time", 5, 0.25) : null}
         </div>
-        {value.leave_credit ? <label className="flex min-h-11 items-center gap-3 text-sm"><input checked={value.leave_credit_part_b} className="size-4 accent-gold" onChange={(event) => setValue({ ...value, leave_credit_part_b: event.target.checked })} type="checkbox" />Credit the leave day at the Part B rate only, for people who have a Part B</label> : null}
       </section>
       <section className="space-y-3"><h3 className="text-sm font-semibold text-task-text">Letterhead</h3>
         <div className="flex flex-wrap items-center gap-4"><span className="salary-sheet !m-0 !w-auto rounded-xl border border-task-border !p-3">{value.letterhead.logo ? <img alt="Logo on the slip" className="sheet-logo" src={value.letterhead.logo} /> : <LetterheadLogo className="sheet-logo" />}</span>

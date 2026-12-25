@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(71);
+select plan(70);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -67,23 +67,23 @@ create function pg_temp.pay(p_who text, p jsonb) returns integer language sql as
 -- Until a salary master is chosen.
 select pg_temp.sign_in('owner'); set local role authenticated;
 select is(public.attendance_home() -> 'can' ->> 'salary', '3', 'a Super Admin looks after salary first');
-select is(pg_temp.pay('staff', '{"unit": "days", "gross": 40000, "cheque": 30000}'), 1, 'and sets a monthly salary');
+select is(pg_temp.pay('staff', '{"unit": "days", "gross": 40000}'), 1, 'and sets a monthly salary');
 create temp table g on commit drop as select public.salary_group_save(jsonb_build_object('name', 'PT only', 'pt_amount', 200, 'pt_february', 300, 'members', jsonb_build_array(pg_temp.fid('profile_staff')))) as id;
 
--- The company's own sheet for August 2026: 40,000 of which 30,000 by cheque, 31 days present, PT 200, one leave day credited.
-select is(pg_temp.sheet('staff', '2026-08-01') -> 'payable', '[30800.00, 10666.67]'::jsonb, 'Part A 30,800.00 and Part B 10,666.67');
-select is((pg_temp.sheet('staff', '2026-08-01') ->> 'net')::numeric, 41466.67, 'together 41,466.67');
-select is(pg_temp.sheet('staff', '2026-08-01') -> 'rate', '[1000.00, 333.33, 1333.33]'::jsonb, 'the rate per day is worked out');
-select is(pg_temp.sheet('staff', '2026-08-01') #> '{additions,leave}', '[0.00, 333.33]'::jsonb, 'the leave day is credited in Part B');
+-- 40,000 a month, 31 days present, divided by 30 as this company chose; PT 200. The slips themselves are tested in 0626.
+select is(pg_temp.sheet('staff', '2026-08-01') ->> 'earned', '41333', '31 days at 40,000 ÷ 30');
+select is((pg_temp.sheet('staff', '2026-08-01') ->> 'net')::numeric, 41133.00, 'less PT');
+select is(pg_temp.sheet('staff', '2026-08-01') ->> 'rate', '1333.33', 'the rate per day is worked out');
+select is(pg_temp.sheet('staff', '2026-08-01') #>> '{earnings,leave}', '0', 'no leave day is credited on top');
 select is(pg_temp.sheet('staff', '2026-08-01') #>> '{deductions,pt}', '200.00', 'PT from the group');
 select is(pg_temp.sheet('staff', '2026-02-01') #>> '{deductions,pt}', '300.00', 'and the February amount in February');
 select is(pg_temp.sheet('staff2', '2026-08-01') ->> 'ready', 'false', 'someone without a salary is listed as not set');
 
 -- By the hour, from the same monthly amount.
 select is(pg_temp.pay('office', '{"unit": "hours", "gross": 24000}'), 1, 'a person paid by the hour');
-select is(pg_temp.sheet('office', '2026-08-01') #>> '{rate,2}', '100.00', '24,000 a month is 100 an hour (30 days of 8 hours)');
+select is(pg_temp.sheet('office', '2026-08-01') ->> 'rate', '100.00', '24,000 a month is 100 an hour (30 days of 8 hours)');
 select is(pg_temp.sheet('office', '2026-08-01') #>> '{units,effective}', '248.00', 'and the sheet counts hours');
-select is((pg_temp.sheet('office', '2026-08-01') ->> 'net')::numeric, 25600.00, '248 hours and the 8 of the credited leave day');
+select is((pg_temp.sheet('office', '2026-08-01') ->> 'net')::numeric, 24800.00, '248 hours at 100');
 
 -- PF, its limit, ESIC.
 select lives_ok(format($$ select public.salary_group_save(jsonb_build_object('name', 'PF 12%%', 'basic_percent', 50, 'pf_percent', 12, 'pf_cap', 25000, 'pt_amount', 200, 'pt_february', 300, 'esic_percent', 0.75, 'esic_limit', 21000, 'members', jsonb_build_array(%L::text, %L::text))) $$, pg_temp.fid('profile_visitor'), pg_temp.fid('profile_admin')), 'a PF group');
@@ -98,7 +98,7 @@ select is(pg_temp.sheet('admin', '2026-08-01') #>> '{units,present}', '10.00', '
 select is(pg_temp.sheet('admin', '2025-12-01') #>> '{units,present}', '0.00', 'and not before');
 select is(pg_temp.pay('office', '{"unit": "hours", "gross": 24000, "joined_on": "2025-01-01"}'), 1, 'someone who joined long before the account was made');
 select is(pg_temp.sheet('office', '2025-12-01') #>> '{units,present}', '248.00', 'is paid for that time too');
-select throws_ok($$ select pg_temp.pay('staff', '{"gross": 1000, "cheque": 2000}') $$, '22023', null, 'Part A is never more than the whole');
+select throws_ok($$ select pg_temp.pay('staff', '{"gross": -1}') $$, '22023', null, 'a salary is never below zero');
 
 -- Attendance: absent, half day, leave, late, a week off worked.
 reset role;
@@ -111,12 +111,11 @@ select pg_temp.fid('tenant'), pg_temp.fid('profile_staff'), d::date, k, (d::date
 select pg_temp.sign_in('owner'); set local role authenticated;
 select is(pg_temp.sheet('staff', '2026-08-01') #>> '{units,present}', '28.50', '31 days less two absent and half a day');
 select is(pg_temp.sheet('staff', '2026-08-01') #>> '{units,absent}', '2.50', 'the rest is absent');
-select is(pg_temp.sheet('staff', '2026-08-01') #> '{additions,ot}', '[1000.00, 333.33]'::jsonb, 'a worked week off is paid on top');
-select lives_ok($$ select public.salary_settings_save('{"leave_credit": 0, "leave_credit_part_b": true, "late_count": 3, "late_days": 0.5, "letterhead": {"company": "Test Ltd", "approved_by": "Finance"}}') $$, 'three late days cost half a day');
+select is(pg_temp.sheet('staff', '2026-08-01') #>> '{earnings,ot}', '1333', 'a worked week off is paid on top');
+select lives_ok($$ select public.salary_settings_save('{"basic_percent": 50, "hra_percent": 50, "leave_credit": 0, "late_count": 3, "late_days": 0.5, "letterhead": {"company": "Test Ltd", "approved_by": "Finance"}}') $$, 'three late days cost half a day');
 select is(pg_temp.sheet('staff', '2026-08-01') #>> '{units,late}', '0.50', 'four late days: once');
-select is(pg_temp.sheet('staff', '2026-08-01') #> '{additions,leave}', '[0.00, 0.00]'::jsonb, 'no leave credited when it is off');
-select lives_ok(format($$ select public.salary_adjust_save(%L, '2026-08-01', '{"arrears_a": 500, "voucher_b": 250, "other_deduction": 100, "balance_a": -50, "note": "Advance"}') $$, pg_temp.fid('profile_staff')), 'changes for one month');
-select is(pg_temp.sheet('staff', '2026-08-01') -> 'payable', '[29150.00, 9916.67]'::jsonb, 'reach the sheet');
+select lives_ok(format($$ select public.salary_adjust_save(%L, '2026-08-01', '{"arrears_a": 500, "voucher_a": 250, "incentive": 2000, "other_deduction": 100, "balance_a": -50, "note": "Advance"}') $$, pg_temp.fid('profile_staff')), 'changes for one month');
+select is((pg_temp.sheet('staff', '2026-08-01') ->> 'net')::numeric, 41066.00, 'reach the slip');
 
 -- Slips and the person's own view.
 select is(public.attendance_salary_publish('2026-08-01', array[pg_temp.fid('profile_staff')]), 1, 'the slip is published');
@@ -155,7 +154,7 @@ select throws_ok($$ select pg_temp.pay('staff', '{"gross": 1}') $$, '42501', nul
 reset role;
 select pg_temp.sign_in('admin'); set local role authenticated;
 select is(public.attendance_home() -> 'can' ->> 'salary', '2', 'a Director sees and changes salary by default');
-select is(pg_temp.pay('staff', '{"gross": 41000, "cheque": 30000}'), 1, 'for others');
+select is(pg_temp.pay('staff', '{"gross": 41000}'), 1, 'for others');
 select throws_ok($$ select pg_temp.pay('admin', '{"gross": 900000}') $$, '42501', 'Someone else must change your own salary', 'never their own');
 select throws_ok($$ select public.salary_access_list() $$, '42501', null, 'the list is for the salary master');
 reset role;
@@ -166,7 +165,7 @@ select is(public.attendance_home() -> 'can' ->> 'salary', '0', 'from then on the
 select throws_ok($$ select public.attendance_salary('2026-08-01') $$, '42501', null, 'not payroll');
 select throws_ok(format($$ select public.attendance_payslips(%L) $$, pg_temp.fid('profile_staff')), '42501', null, 'not a slip');
 select throws_ok($$ select public.salary_access_list() $$, '42501', null, 'and cannot put themselves back');
-select ok(not exists (select 1 from audit_logs where module = 'attendance' and (coalesce(old_value, '{}')::text || coalesce(new_value, '{}')::text) ~ '(40000|41000|91000|gross|cheque)'), 'the general audit log holds no amount');
+select ok(not exists (select 1 from audit_logs where module = 'attendance' and (coalesce(old_value, '{}')::text || coalesce(new_value, '{}')::text) ~ '(40000|41000|91000|gross)'), 'the general audit log holds no amount');
 reset role;
 select pg_temp.sign_in('admin'); set local role authenticated;
 select throws_ok($$ select pg_temp.pay('staff', '{"gross": 1}') $$, '42501', null, 'the Director now only sees');
@@ -184,6 +183,6 @@ select ok(not (public.salary_people() -> 'people')::text like '%CI STAFF%', 'ano
 reset role;
 select ok(not has_function_privilege('anon', 'public.salary_people()', 'EXECUTE') and not has_table_privilege('authenticated', 'attendance.pay', 'SELECT') and not has_table_privilege('authenticated', 'attendance.salary_log', 'SELECT'), 'signed-out callers and the tables are closed');
 
-select is((attendance.settings_for(gen_random_uuid())).month_days, 'fixed_30', 'a company that never saved its rules also divides by 30');
+select is((attendance.settings_for(gen_random_uuid())).month_days, 'calendar', 'a company that never saved its rules divides by the days in the month');
 select * from finish();
 rollback;

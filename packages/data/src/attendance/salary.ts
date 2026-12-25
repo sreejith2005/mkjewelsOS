@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { OldSalarySlip, SalaryAccess, SalaryAccessKind, SalaryAdjust, SalaryGroup, SalaryLetterhead, SalaryPeople, SalarySettings, SalarySheet, SalaryUnit } from "@jewelos/core/attendance";
+import { oneSalary, type OldSalarySlip, type SalaryAccess, type SalaryAccessKind, type SalaryAdjust, type SalaryGroup, type SalaryLetterhead, type SalaryPeople, type SalarySettings, type SalarySlip, type SalaryUnit, type SplitSalarySlip, type StoredSalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Salary (0625). The database decides whose amounts each person may read and change; nothing reads the tables.
@@ -9,9 +9,10 @@ async function call<T, N extends keyof AttendanceFunctions = keyof AttendanceFun
   if (error) throw error;
   return data as unknown as T;
 }
-export const loadSalary = (month: string) => call<readonly SalarySheet[]>("attendance_salary", { p_month: month });
+const one = <T extends StoredSalarySlip>(slip: T | SplitSalarySlip) => (slip.sheet === 1 ? oneSalary(slip) : slip) as Exclude<T, SplitSalarySlip> | SalarySlip;
+export const loadSalary = async (month: string): Promise<readonly SalarySlip[]> => (await call<readonly (SalarySlip | SplitSalarySlip)[]>("attendance_salary", { p_month: month })).map(one<SalarySlip>);
 export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
-export const loadPayslips = () => call<readonly (SalarySheet | OldSalarySlip)[]>("attendance_payslips", {});
+export const loadPayslips = async (): Promise<readonly (SalarySlip | OldSalarySlip)[]> => (await call<readonly StoredSalarySlip[]>("attendance_payslips", {})).map(one<SalarySlip | OldSalarySlip>);
 /** Without it (before 0625) the slip has no letterhead. */
 export async function loadLetterhead(): Promise<SalaryLetterhead> {
   const { data, error } = await db().rpc("salary_letterhead");
@@ -19,7 +20,7 @@ export async function loadLetterhead(): Promise<SalaryLetterhead> {
   return data as unknown as SalaryLetterhead;
 }
 export const loadSalaryPeople = () => call<SalaryPeople>("salary_people");
-export type SalaryPayRow = Readonly<{ user_id: string; unit: SalaryUnit; gross: number | null; cheque: number | null; joined_on: string | null; group_id: string | null }>;
+export type SalaryPayRow = Readonly<{ user_id: string; unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null }>;
 export const saveSalaryPay = (rows: readonly SalaryPayRow[]) => call<number>("salary_pay_save", { p_rows: rows as unknown as Json });
 export type SalaryChange = Readonly<{ id: string; at: string; actor: string | null; action: string; old: Readonly<Record<string, unknown>> | null; new: Readonly<Record<string, unknown>> | null }>;
 export const loadSalaryHistory = (user: string) => call<readonly SalaryChange[]>("salary_history", { p_user: user });
