@@ -2,10 +2,10 @@ import { getSupabase as db } from "@jewelos/api-client/client";
 import type { TaskWorkKind } from "@jewelos/core";
 
 /**
- * Task Control removes FMS work through the FMS contracts, never by deleting rows:
- * an FMS step cancels its whole run (cancel_fms_instance_with_audit, history and
- * completed stages preserved), a pending start form is cancelled on its own
- * assignment. Both RPCs authorize the actor and write the audit record.
+ * Cancelling FMS work, which keeps its history: a step cancels its whole run
+ * (cancel_fms_instance_with_audit, completed stages preserved and still counted), a
+ * pending start form is taken off its own assignment. Both RPCs authorize the actor
+ * and write the audit record. Deleting a stage or a run is fmsRuntimeDeletion.ts.
  */
 function auditReason(reason: string): string {
   const trimmed = reason.trim();

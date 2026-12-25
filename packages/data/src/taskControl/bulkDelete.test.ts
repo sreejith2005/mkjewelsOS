@@ -83,7 +83,7 @@ describe("bulk task deletion", () => {
     await executeTaskBulkDelete([{ id: "ordinary", task_template_id: null }], true, "Correcting assignments", remove, vi.fn());
     expect(remove).toHaveBeenCalledWith("ordinary", false, "Correcting assignments");
   });
-  it("resolves selected FMS work and cancels each FMS run once", async () => {
+  it("resolves selected FMS work, finished steps included, and deletes each run once when runs were chosen", async () => {
     const tables: Record<string, Array<Record<string, unknown>>> = {
       task_instances: [{ id: "task", task_template_id: null }],
       fms_instance_stages: [{ id: "step-a", fms_instance_id: "run-1", status: "in_progress" }, { id: "step-b", fms_instance_id: "run-1", status: "pending" }, { id: "done", fms_instance_id: "run-2", status: "completed" }],
@@ -103,7 +103,8 @@ describe("bulk task deletion", () => {
       { id: "step-b", task_template_id: null, kind: "fms_step", fms_instance_id: "run-1" },
       { id: "start", task_template_id: null, kind: "fms_start" },
     ]);
-    await expect(prepareTaskBulkDelete({}, ["done"], vi.fn(), (ids) => readTaskDeleteTargets(client, ids))).rejects.toThrow("no longer available");
+    expect(await prepareTaskBulkDelete({}, ["done"], vi.fn(), (ids) => readTaskDeleteTargets(client, ids))).toEqual([{ id: "done", task_template_id: null, kind: "fms_step", fms_instance_id: "run-2" }]);
+    await expect(prepareTaskBulkDelete({}, ["gone"], vi.fn(), (ids) => readTaskDeleteTargets(client, ids))).rejects.toThrow("no longer available");
     const remove = vi.fn().mockResolvedValue(undefined), cancel = vi.fn().mockResolvedValue(undefined);
     const outcome = await executeTaskBulkDelete(targets, false, "Duplicate run", remove, vi.fn(), undefined, cancel);
     expect(remove.mock.calls).toEqual([["task", false, "Duplicate run"]]);
@@ -111,11 +112,25 @@ describe("bulk task deletion", () => {
     expect(cancel.mock.calls.map(([target]) => target.kind)).toEqual(["fms_step", "fms_start"]);
     expect(outcome.succeeded).toEqual(expect.arrayContaining(["task", "step-a", "step-b", "start"]));
   });
-  it("includes open FMS work, never finished FMS history, in delete-all", async () => {
+  it("keeps chosen stages separate, one after another within a run, and stops the rest of the run on a failure", async () => {
+    const steps = ["a", "b", "c"].map((id) => ({ id, task_template_id: null, kind: "fms_step" as const, fms_instance_id: "run-1" }));
+    let running = 0;
+    const seen: string[] = [];
+    const removeFms = vi.fn(async (target: { id: string }) => {
+      running += 1; expect(running).toBe(1); seen.push(target.id);
+      await Promise.resolve(); running -= 1;
+      if (target.id === "b") throw new Error("This work changed since the preview. Check it again.");
+    });
+    const outcome = await executeTaskBulkDelete(steps, false, "Wrong", vi.fn(), vi.fn(), undefined, removeFms, "stage");
+    expect(seen).toEqual(["a", "b"]);
+    expect(outcome.succeeded).toEqual(["a"]);
+    expect(outcome.failed.map((row) => row.id)).toEqual(["b", "c"]);
+  });
+  it("includes every FMS step in delete-all, finished ones too, for the person to decide about", async () => {
     const page = workspace(["task", "open-step", "closed-step"], 3);
     const rows = page.tasks.map((row) => row.task_id === "task" ? row : { ...row, task_type: "fms", work_kind: "fms_step", task_status: row.task_id === "open-step" ? "in_progress" : "completed" });
     const targets = vi.fn(async (ids: readonly string[]) => ids.map((id) => ({ id, task_template_id: null })));
     await prepareTaskBulkDelete({}, null, vi.fn().mockResolvedValue({ ...page, tasks: rows }), targets);
-    expect(targets).toHaveBeenCalledWith(["task", "open-step"]);
+    expect(targets).toHaveBeenCalledWith(["task", "open-step", "closed-step"]);
   });
 });

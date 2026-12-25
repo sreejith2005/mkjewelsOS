@@ -90,27 +90,33 @@ it("deletes CRM tasks directly and FMS work through its own action", () => {
   render(<TasksTab {...props} onManage={vi.fn()} onDelete={remove} evidence={{ ...evidence, tasks: rows, tasks_total: 4 }} />);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(remove).toHaveBeenLastCalledWith(expect.objectContaining({ task_id: "crm" }));
-  expect(screen.getAllByRole("button", { name: "Delete FMS task" })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Delete FMS task" }));
+  // Finished FMS steps can be chosen too (0619); the dialog and the server decide what is allowed.
+  const fms = screen.getAllByRole("button", { name: "Delete FMS task" });
+  expect(fms).toHaveLength(2);
+  fireEvent.click(fms[0]!);
   expect(remove).toHaveBeenLastCalledWith(expect.objectContaining({ task_id: "fms" }));
+  fireEvent.click(fms[1]!);
+  expect(remove).toHaveBeenLastCalledWith(expect.objectContaining({ task_id: "done" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete start form" }));
   expect(remove).toHaveBeenLastCalledWith(expect.objectContaining({ task_id: "start" }));
 });
-it("lets open FMS work be selected in bulk but never finished FMS history", () => {
+it("lets FMS steps be selected in bulk, finished ones included, but not a start form that is over", () => {
   const base = evidence.tasks[0]!;
   const rows = [
     { ...base, task_id: "task", task_title: "Normal task" },
     { ...base, task_id: "step", task_title: "Open step", task_type: "fms", work_kind: "fms_step", task_status: "in_progress" },
     { ...base, task_id: "start", task_title: "Start form", task_type: "fms", work_kind: "fms_start", task_status: "pending" },
     { ...base, task_id: "done", task_title: "Done step", task_type: "fms", work_kind: "fms_step", task_status: "completed" },
+    { ...base, task_id: "over", task_title: "Old start form", task_type: "fms", work_kind: "fms_start", task_status: "completed" },
   ];
   const onChange = vi.fn();
   render(<TasksTab {...props} selection={{ ids: [], onChange }} onBulkDelete={vi.fn()} evidence={{ ...evidence, tasks: rows, tasks_total: 4 }} />);
   expect(screen.getByLabelText("Select Open step")).toBeTruthy();
   expect(screen.getByLabelText("Select Start form")).toBeTruthy();
-  expect(screen.queryByLabelText("Select Done step")).toBeNull();
+  expect(screen.getByLabelText("Select Done step")).toBeTruthy();
+  expect(screen.queryByLabelText("Select Old start form")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Select this page" }));
-  expect(onChange).toHaveBeenCalledWith(["task", "step", "start"]);
+  expect(onChange).toHaveBeenCalledWith(["task", "step", "start", "done"]);
 });
 it("offers an Anytime duties chip that shows the duties instead of dated tasks", () => {
   const select = vi.fn();

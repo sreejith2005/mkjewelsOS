@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowRight } from "@/components/icons";
 import { Panel } from "@/features/analytics/components";
 import type { EmployeeProgress, EmployeeProgressRow } from "@/features/analytics/types";
 import type { EvidenceWorkspace } from "@/features/taskEvidence/types";
-import { formatTaskPerformanceScore, taskPendingScore, TASK_DELAYED_SCORE_LABEL, TASK_PENDING_SCORE_LABEL } from "@jewelos/core";
+import { formatTaskPerformanceScore, TASK_DELAYED_SCORE_LABEL, TASK_PENDING_SCORE_LABEL, type PerformanceRecordSelector } from "@jewelos/core";
 import { ProgressTable, ScoreText, StatTile } from "./panels";
 import { delayedScore, needsAttention, pendingScore, totals, type TaskControlTab } from "./filters";
 
@@ -13,37 +13,47 @@ const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 /**
- * Task-level totals come from the evidence workspace, which counts each task
- * once; per-person totals come from employee progress, which counts a task once
- * per assignee. Every tile below says which of the two it is counting, because
- * summing the person rows would silently double-count shared tasks.
+ * Every figure here counts assignments: one person on one piece of work, FMS included, from the
+ * one answer the People, branch and department tables use (get_employee_task_progress, 0618). A
+ * shared task counts for each person doing it; "unique tasks" under the first tile counts it once.
+ * Only evidence is counted by task, because a file belongs to the task and not to a person.
  */
 export function OverviewTab({
   progress,
   evidence,
+  onOpenEvidence,
+  onOpenRecords,
   onSelectUser,
   onOpenTab,
 }: {
+  /** The tasks that still owe a file, in the Tasks tab. */
+  onOpenEvidence?: (() => void) | undefined;
+  /** The assignments behind a figure; absent for people without team performance access. */
+  onOpenRecords?: ((selector: PerformanceRecordSelector, title: string, expected: number) => void) | undefined;
   progress: EmployeeProgress;
   evidence: EvidenceWorkspace;
   onSelectUser: (row: EmployeeProgressRow) => void;
   onOpenTab: (tab: TaskControlTab) => void;
 }) {
   const stats = evidence.stats;
-  const taskPending = taskPendingScore({ assigned: stats.tasks_total, completed: stats.completed, onTimeCompleted: 0 });
   const behind = needsAttention(progress.employees);
   const people = totals(progress.employees);
+  const summary = progress.summary;
+  const peoplePending = pendingScore(people);
+  const number = (value: number) => value.toLocaleString("en-IN");
+  const open = (selector: PerformanceRecordSelector, title: string, expected: number) => onOpenRecords ? () => onOpenRecords(selector, title, expected) : undefined;
   const peopleDelayed = delayedScore(people);
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6" data-focus-stats="">
-        <StatTile hint="Each task counted once" label="Tasks in range" value={stats.tasks_total.toLocaleString("en-IN")} />
-        <StatTile hint="Marked complete" label="Completed" tone="good" value={stats.completed.toLocaleString("en-IN")} />
-        <StatTile hint="Completed ÷ tasks in range, minus 100" label={TASK_PENDING_SCORE_LABEL} tone={taskPending === null ? "neutral" : "bad"} value={formatTaskPerformanceScore(taskPending)} />
-        <StatTile hint="On time ÷ completed assignments, minus 100" label={TASK_DELAYED_SCORE_LABEL} tone={peopleDelayed === null ? "neutral" : "bad"} value={formatTaskPerformanceScore(peopleDelayed)} />
-        <StatTile hint="Past the effective deadline" label="Overdue" tone={stats.overdue > 0 ? "bad" : "good"} value={stats.overdue.toLocaleString("en-IN")} />
-        <StatTile hint="Upload required, no file yet" label="Awaiting evidence" tone={stats.upload_tasks_awaiting_evidence > 0 ? "warn" : "good"} value={stats.upload_tasks_awaiting_evidence.toLocaleString("en-IN")} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-7" data-focus-stats="">
+        <StatTile hint={summary ? `${number(summary.unique_tasks)} unique ${summary.unique_tasks === 1 ? "task" : "tasks"}` : "One person on one task"} label="Assigned" onOpen={open("assigned", "Assigned work", people.assigned)} value={number(people.assigned)} />
+        <StatTile hint={summary ? [`${number(summary.on_time)} on time`, `${number(summary.late)} late`, summary.completed_untimed ? `${number(summary.completed_untimed)} no time` : null].filter(Boolean).join(" · ") : "Marked complete"} label="Completed" onOpen={open("completed", "Completed work", people.completed)} tone="good" value={number(people.completed)} />
+        <StatTile hint={summary ? `${number(summary.pending + summary.in_progress)} not yet due` : "Still open"} label="Remaining" onOpen={open("remaining", "Remaining work", people.remaining)} value={number(people.remaining)} />
+        <StatTile hint="Past the deadline, still open" label="Overdue" onOpen={open("overdue", "Overdue work", people.overdue)} tone={people.overdue > 0 ? "bad" : "good"} value={number(people.overdue)} />
+        <StatTile hint="Completed ÷ assigned, minus 100" label={TASK_PENDING_SCORE_LABEL} tone={peoplePending === null ? "neutral" : "bad"} value={formatTaskPerformanceScore(peoplePending)} />
+        <StatTile hint="On time ÷ completed, minus 100" label={TASK_DELAYED_SCORE_LABEL} onOpen={summary ? open("late", "Completed late", summary.late) : undefined} tone={peopleDelayed === null ? "neutral" : "bad"} value={formatTaskPerformanceScore(peopleDelayed)} />
+        <StatTile hint="Tasks with no file yet" label="Awaiting evidence" onOpen={onOpenEvidence} tone={stats.upload_tasks_awaiting_evidence > 0 ? "warn" : "good"} value={stats.upload_tasks_awaiting_evidence.toLocaleString("en-IN")} />
       </div>
 
       <Panel
@@ -83,16 +93,6 @@ export function OverviewTab({
                 See all {behind.length} people <ArrowRight className="size-3" />
               </button>
             ) : null}
-            <p className="mt-3 text-xs text-task-text-muted">
-              Across everyone in scope: {people.completed} completed, {people.remaining} remaining, {people.overdue} overdue
-              {people.assigned > 0 ? ` across ${people.assigned} assignments` : ""}.{" "}
-              {people.assigned > 0 ? (
-                <>
-                  {TASK_PENDING_SCORE_LABEL} <ScoreText value={pendingScore(people)} />, {TASK_DELAYED_SCORE_LABEL.toLowerCase()} <ScoreText value={peopleDelayed} />.{" "}
-                </>
-              ) : null}
-              An assignment is one person on one task.
-            </p>
           </>
         )}
       </Panel>

@@ -104,7 +104,7 @@ describe("task workspace paging", () => {
   });
 
   it("keeps restored FMS selected when it was opened from the In Loop URL", async () => {
-    window.history.replaceState({ taskView: { actorId: "admin", view: "fms", calendarScope: null, status: "pending", offset: 0, filters: { query: "", kind: "all", status: "all", priority: "all", from: "", to: "", subsection: "any", requirement: "all", sort: "due" } } }, "", "/tasks/in-loop");
+    window.history.replaceState({ taskView: { version: 2, actorId: "admin", view: "fms", calendarScope: null, status: "pending", offset: 0, filters: { query: "", kind: "all", status: "all", priority: "all", from: "", to: "", subsection: "any", requirement: "all", sort: "due" } } }, "", "/tasks/in-loop");
     mocks.page.mockResolvedValue(page("Unexpected In Loop"));
     render(<TasksPage path="/tasks/in-loop" />);
     await screen.findByText("Filtered FMS results: 3");
@@ -112,11 +112,25 @@ describe("task workspace paging", () => {
     expect(mocks.page).not.toHaveBeenCalled();
   });
   it("restores the originating task subsection, date scope and page", async () => {
-    window.history.replaceState({ taskView: { actorId: "admin", view: "delegated", calendarScope: "overall", status: "overdue", offset: 50, filters: { query: "", kind: "all", status: "all", priority: "all", from: "", to: "", subsection: "any", requirement: "all", sort: "due" } } }, "", "/tasks");
+    window.history.replaceState({ taskView: { version: 2, actorId: "admin", view: "delegated", calendarScope: "overall", status: "overdue", offset: 50, filters: { query: "", kind: "all", status: "all", priority: "all", from: "", to: "", subsection: "any", requirement: "all", sort: "due" } } }, "", "/tasks");
     mocks.page.mockResolvedValue(page("Returned task"));
     render(<TasksPage />);
     await screen.findByText("Returned task");
     await waitFor(() => expect(mocks.page).toHaveBeenLastCalledWith("admin", "tenant", "delegated", "overdue", 50, "overall"));
+  });
+  it("starts on Today even when an older version of the page remembered Overall", async () => {
+    window.history.replaceState({ taskView: { actorId: "admin", view: "delegated", calendarScope: "overall", status: "overdue", offset: 50, filters: { query: "", kind: "all", status: "all", priority: "all", from: "", to: "", subsection: "any", requirement: "all", sort: "due" } } }, "", "/tasks");
+    mocks.page.mockResolvedValue(page("Fresh task"));
+    render(<TasksPage />);
+    await screen.findByText("Fresh task");
+    expect(mocks.page).toHaveBeenLastCalledWith("admin", "tenant", "mine", "pending", 0, "today");
+  });
+  it.each([["?scope=overall", "overall", "pending"], ["?view=delegated&scope=overdue&status=overdue", "overdue", "overdue"]])("lets a link's own range win: %s", async (search, scope, status) => {
+    window.history.replaceState({}, "", `/tasks${search}`);
+    mocks.page.mockResolvedValue(page("Linked"));
+    render(<TasksPage />);
+    await screen.findByText("Linked");
+    expect(mocks.page).toHaveBeenLastCalledWith("admin", "tenant", expect.any(String), status, 0, scope);
   });
   it("does not present unloaded status counts as zero", async () => {
     mocks.page.mockImplementation(() => new Promise(() => {}));
@@ -124,11 +138,12 @@ describe("task workspace paging", () => {
     render(<TasksPage />);
     expect(screen.queryAllByLabelText("0 tasks")).toHaveLength(0);
   });
-  it("counts unopened FMS and ordinary tasks using Overall by default", async () => {
+  it("counts unopened FMS and ordinary tasks for Today, the default", async () => {
     mocks.page.mockResolvedValue(page("Task", 4));
     render(<TasksPage />);
     await screen.findByText("Task");
-    expect(mocks.tabs).toHaveBeenCalledWith(true, "overall", "pending", undefined, { dateScope: "overall", scope: "all" }, "mine");
+    expect(mocks.tabs).toHaveBeenCalledWith(true, "today", "pending", undefined, { dateScope: "today", scope: "all" }, "mine");
+    expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "mine", "pending", 0, "today");
   });
   it("keeps searched counts and category drilldowns on the same filters including paged FMS results", async () => {
     mocks.page.mockResolvedValue(page("Board task"));
@@ -138,9 +153,9 @@ describe("task workspace paging", () => {
     await screen.findByText("Board task");
     fireEvent.change(screen.getByRole("searchbox", { name: "Search all tasks" }), { target: { value: "silver" } });
     await screen.findByText("Filtered task");
-    await waitFor(() => expect(mocks.tabs).toHaveBeenCalledWith(true, "overall", "pending", expect.objectContaining({ query: "silver", scope: "overall" })));
+    await waitFor(() => expect(mocks.tabs).toHaveBeenCalledWith(true, "today", "pending", expect.objectContaining({ query: "silver", scope: "today" })));
     fireEvent.click(screen.getByRole("button", { name: "FMS (80)" }));
-    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith("admin", "tenant", expect.objectContaining({ query: "silver", scope: "overall", subsection: "fms" }), 0));
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith("admin", "tenant", expect.objectContaining({ query: "silver", scope: "today", subsection: "fms" }), 0));
     expect(screen.queryByText("Filtered FMS results: 3")).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Search all tasks" })).toHaveProperty("value", "silver");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -243,12 +258,12 @@ describe("task workspace paging", () => {
     render(<TasksPage />);
     await screen.findByText("First page");
     expect(screen.getByText("1 - 50 of 12000")).toBeTruthy();
-    expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "mine", "pending", 0, "overall");
+    expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "mine", "pending", 0, "today");
     expect(mocks.feed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "mine", "pending", 50, "overall"));
+    await waitFor(() => expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "mine", "pending", 50, "today"));
     fireEvent.click(screen.getByRole("button", { name: /All Tasks/ }));
-    await waitFor(() => expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "all", "pending", 0, "overall"));
+    await waitFor(() => expect(mocks.page).toHaveBeenCalledWith("admin", "tenant", "all", "pending", 0, "today"));
   });
   it("discards a late response after the selected tab changes", async () => {
     let finishOld: ((value: ReturnType<typeof page>) => void) | undefined;

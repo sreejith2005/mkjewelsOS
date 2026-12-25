@@ -1,4 +1,4 @@
-import { taskDelayedScore, taskPendingScore, type TaskWorkKindFilter } from "@jewelos/core";
+import { personReportFilter, taskDelayedScore, taskPendingScore, type PerformanceFilter, type PersonReportCohort, type PersonReportRange, type TaskWorkKindFilter } from "@jewelos/core";
 import type { TaskView } from "@/features/taskEvidence/types";
 
 /**
@@ -6,6 +6,8 @@ import type { TaskView } from "@/features/taskEvidence/types";
  * templates -- off one filter object. Both server contracts it calls
  * (`get_employee_task_progress` and `get_task_evidence_workspace`) accept the
  * same keys, so the translation below is a projection, never a re-interpretation.
+ * The records behind a figure and a person's report take the same filter too
+ * (`recordsFilter`, `reportCohort`), so a figure always opens its own work.
  */
 
 export const TASK_CONTROL_TABS = ["overview", "people", "tasks", "review", "templates"] as const;
@@ -58,13 +60,16 @@ export function defaultFilters(today: string = tenantToday()): TaskControlFilter
 const PROFILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A deep link from Home (`?user=<profile id>`) opens one person's work for today.
+ * A deep link from Home (`?user=<profile id>`) opens one person's work for today, and
+ * `?range=today` or `?range=all_time` the period of the figure that was pressed.
  * Anything else starts from the default filters. The server still authorizes the
  * person and scope, so the parameter only pre-fills the filter.
  */
 export function initialFiltersFromSearch(search: string, today: string = tenantToday()): TaskControlFilters {
-  const user = new URLSearchParams(search).get("user") ?? "";
-  if (!PROFILE_ID.test(user)) return defaultFilters(today);
+  const params = new URLSearchParams(search);
+  const user = params.get("user") ?? "";
+  const range = params.get("range");
+  if (!PROFILE_ID.test(user)) return range === "today" || range === "all_time" ? applyPreset(defaultFilters(today), range, today) : defaultFilters(today);
   return { ...defaultFilters(today), preset: "today", ...presetRange("today", today), user_profile_id: user };
 }
 
@@ -79,10 +84,12 @@ export function applyBranch(filters: TaskControlFilters, branchId: string): Task
 }
 
 function scopeKeys(filters: TaskControlFilters): Record<string, string> {
-  const scope: Record<string, string> = { from: filters.from, to: filters.to };
+  // Today is the working day (due today, still open from before, finished today) and all time has no dates.
+  const scope: Record<string, string> = filters.preset === "all_time" || filters.preset === "today" ? { range: filters.preset } : { from: filters.from, to: filters.to };
   if (filters.branch_id) scope.branch_id = filters.branch_id;
   if (filters.department_id) scope.department_id = filters.department_id;
   if (filters.user_profile_id) scope.user_profile_id = filters.user_profile_id;
+  if (filters.search.trim()) scope.search = filters.search.trim();
   return scope;
 }
 
@@ -98,15 +105,37 @@ export function evidenceFilter(
   kind: TaskWorkKindFilter = "all",
 ): Record<string, string | number> {
   const filter: Record<string, string | number> = { ...scopeKeys(filters), view, page, page_size: pageSize };
-  if (filters.preset === "all_time") {
-    delete filter.from;
-    delete filter.to;
-    filter.range = "all_time";
-  }
-  if (filters.search.trim()) filter.search = filters.search.trim();
   // Sent only when narrowed, so the request is unchanged for the default list.
   if (kind !== "all") filter.kind = kind;
   return filter;
+}
+
+/** The performance filter of the figures on screen: the same work, one row for each person on it. */
+export function recordsFilter(filters: TaskControlFilters, pinnedBranchId: string | null = null): PerformanceFilter {
+  const branch = pinnedBranchId || filters.branch_id;
+  return {
+    scope: "team", period: "custom", from: filters.from, to: filters.to, kind: "all",
+    ...(filters.preset === "all_time" || filters.preset === "today" ? { range: filters.preset } : {}),
+    ...(branch ? { branch_id: branch } : {}),
+    ...(filters.department_id ? { department_id: filters.department_id } : {}),
+    ...(filters.user_profile_id ? { user_profile_id: filters.user_profile_id } : {}),
+    ...(filters.search.trim() ? { search: filters.search.trim() } : {}),
+  };
+}
+
+/** What a person's report starts with when it is opened from Task Control. */
+export function reportCohort(filters: TaskControlFilters, pinnedBranchId: string | null = null): PersonReportCohort {
+  const { from, to, range, search, branch_id, department_id } = recordsFilter(filters, pinnedBranchId);
+  return { label: RANGE_LABELS[filters.preset], from, to, range, search, branch_id, department_id };
+}
+
+/** The period a person's report was on when "Show their tasks" was pressed, as this page's filter. */
+export function reportPeriodFilters(period: PersonReportRange | "cohort", filters: TaskControlFilters, today: string = tenantToday()): Pick<TaskControlFilters, "preset" | "from" | "to"> {
+  if (period === "cohort") return { preset: filters.preset, from: filters.from, to: filters.to };
+  if (period === "overall") return { preset: "all_time", from: filters.from, to: filters.to };
+  if (period === "today") return { preset: "today", ...presetRange("today", today) };
+  const { from, to } = personReportFilter("", false, period, today);
+  return { preset: "custom", from, to };
 }
 
 export function rangeIsValid(filters: TaskControlFilters): boolean {

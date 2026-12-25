@@ -43,6 +43,55 @@ describe("A person's full report", () => {
     expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t2&view=delegated");
   });
 
+  it("starts on the period it was opened with, says which, and moves on only when asked", async () => {
+    mocks.summary.mockResolvedValue({ summary, statisticsSince: null });
+    mocks.records.mockResolvedValue({ total: 1, offset: 0, limit: 50, rows: [record("t1", "Polish the display")] });
+    const actions = vi.fn(() => <button type="button">Show their tasks</button>);
+    render(<PersonReportSheet actions={actions} cohort={{ label: "Last 30 days", from: "2026-11-25", to: "2026-12-24", branch_id: "b1", search: "ring" }} onClose={vi.fn()} onNavigate={vi.fn()} person={{ id: "p1", name: "Neha" }} selfId="me" />);
+    await screen.findByLabelText("Neha report");
+    expect(mocks.summary.mock.calls[0]![0]).toMatchObject({ scope: "team", from: "2026-11-25", to: "2026-12-24", branch_id: "b1", search: "ring", user_profile_id: "p1" });
+    expect(mocks.records.mock.calls[0]![0].filter).toEqual(mocks.summary.mock.calls[0]![0]);
+    expect(screen.getByRole("button", { name: "Last 30 days" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("25 Nov 2026 to 24 Dec 2026 · “ring”")).toBeTruthy();
+    expect(actions).toHaveBeenLastCalledWith("cohort");
+    fireEvent.click(screen.getByRole("button", { name: "Overall" }));
+    await vi.waitFor(() => expect(mocks.summary.mock.calls.at(-1)![0]).toMatchObject({ range: "all_time" }));
+    expect(mocks.summary.mock.calls.at(-1)![0].search).toBeUndefined();
+    expect(actions).toHaveBeenLastCalledWith("overall");
+  });
+
+  it("pages through every task behind a figure and never repeats one", async () => {
+    mocks.summary.mockResolvedValue({ summary: { ...summary, assigned: 101 } });
+    const all = Array.from({ length: 101 }, (_, index) => record(`t${index}`, `Task ${index}`));
+    mocks.records.mockImplementation(({ offset = 0, limit }: { offset?: number; limit: number }) => Promise.resolve({ total: 101, offset, limit, rows: all.slice(Math.max(0, offset - 1), offset + limit) }));
+    render(<PersonReportSheet initialList="assigned" onClose={vi.fn()} onNavigate={vi.fn()} person={{ id: "p1", name: "Neha" }} selfId="me" />);
+    expect(await screen.findByText("50 of 101")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("100 of 101")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await vi.waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(101));
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("drops a page that arrives after the period changed, and offers another try after a failure", async () => {
+    mocks.summary.mockResolvedValue({ summary });
+    let late: (value: unknown) => void = () => undefined;
+    mocks.records.mockImplementation(({ filter, offset }: { filter: { range?: string }; offset?: number }) => offset ? new Promise((resolve) => { late = resolve; })
+      : Promise.resolve({ total: 60, offset: 0, limit: 50, rows: [record("a", filter.range === "today" ? "Today's task" : "Older task")] }));
+    render(<PersonReportSheet onClose={vi.fn()} onNavigate={vi.fn()} person={{ id: "p1", name: "Neha" }} selfId="me" />);
+    await screen.findByText("Older task");
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    await screen.findByText("Today's task");
+    late({ total: 60, offset: 1, limit: 50, rows: [record("b", "From the old period")] });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("From the old period")).toBeNull();
+    mocks.summary.mockRejectedValueOnce(new Error("timeout"));
+    fireEvent.click(screen.getByRole("button", { name: "This week" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Neha report")).toBeTruthy();
+  });
+
   it("uses the personal scope for the signed-in person and explains a refusal instead of showing zeros", async () => {
     mocks.summary.mockRejectedValue(new Error("Team performance is not authorized"));
     mocks.records.mockResolvedValue({ total: 0, offset: 0, limit: 50, rows: [] });

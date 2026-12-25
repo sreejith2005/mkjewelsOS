@@ -7,15 +7,17 @@ import { defaultTaskSearch, taskSearchActive, TASK_SUBSECTION_LABELS, type TaskS
 import { isInterruptedRead } from "@jewelos/api-client/readRetry";
 import { TaskSearchControls } from "@/features/tasks/TaskSearchControls";
 import { FmsTaskWorkspace } from "@/features/tasks/fms/FmsTaskWorkspace";
+import { LaterFmsWork } from "@/features/tasks/fms/LaterFmsWork";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Kanban, List, Plus, RefreshCw, ShieldCheck, Upload, UserRoundPlus } from "@/components/icons";
 import { defaultSupervisedWorkFilter } from "@jewelos/core/processCoordinators";
 import { fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
-import { TASK_IN_LOOP_PATH, canReviewTask, deriveTaskMutationCapability, hasPermission, type TaskFeedStatusFilter } from "@jewelos/core";
+import { TASK_IN_LOOP_PATH, canReviewTask, deriveTaskMutationCapability, hasPermission, isStaleSaveError, type SingleItemCompletion, type TaskFeedStatusFilter } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { Button, Modal, Notice } from "@/components/ui";
 import {
+  completeSingleChecklistTask,
   createDelegationTask,
   loadTaskPage,
   loadTaskSearchPage,
@@ -63,7 +65,7 @@ const TaskBoard = lazyPage("tasks-board", () => import("@/features/tasks/TaskBoa
 const TaskWeekStrip = lazyPage("tasks-week", () => import("@/features/tasks/TaskWeek").then((m) => ({ default: m.TaskWeekStrip })));
 const LAYOUT_KEY = "jewelos.tasks-layout";
 const readLayout = (): "board" | "list" => { try { return window.localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "board"; } catch { return "board"; } };
-const SCOPES: readonly Readonly<{ value: TaskDateScope; label: string }>[] = [{ value: "overall", label: "Overall" }, { value: "today", label: "Today" }, { value: "overdue", label: "Overdue" }];
+const SCOPES: readonly Readonly<{ value: TaskDateScope; label: string }>[] = [{ value: "today", label: "Today" }, { value: "overall", label: "Overall" }, { value: "overdue", label: "Overdue" }];
 const SUPERVISING_SEARCH = "?view=supervising";
 
 export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
@@ -76,10 +78,10 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const focusedTaskId=selectedTaskId&&/^[0-9a-f-]{36}$/i.test(selectedTaskId)?selectedTaskId:null;
   const [workspaceView, setWorkspaceView] = useState<TaskWorkspaceView>(() => link.view ?? restored?.view ?? (path === TASK_IN_LOOP_PATH ? "inLoop" : "mine"));
   const [selectedCalendarScope, setCalendarScope] = useState<TaskDateScope | null>(link.scope ?? restored?.calendarScope ?? null);
-  // FMS assignments can be undated or scheduled ahead. Show all assigned work
-  // on entry; an explicitly chosen date scope stays strict across subsections.
-  // Tasks always opens on Overall (owner, 2026-12-09); Today and Overdue are one tap away.
-  const calendarScope = selectedCalendarScope ?? "overall";
+  // Tasks opens on Today for everyone (owner, 2026-12-24): due today, still open from earlier days, and finished
+  // today. A link that names a range, or one FMS workflow, wins; so does a view restored on the way back.
+  const [linkedWorkflow] = useState(() => new URLSearchParams(window.location.search).has("workflow"));
+  const calendarScope: TaskDateScope = selectedCalendarScope ?? (linkedWorkflow ? "overall" : "today");
   const [filters, setFilters] = useState<TaskSearchFilters>(() => restored?.filters ?? defaultTaskSearch());
   const [query, setQuery] = useState(restored?.filters.query.trim() ?? "");
   const [sections, setSections] = useState<Record<string, TaskWorkspaceView>>({});
@@ -155,7 +157,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const boardable = classic && roomForBoard && !focusedTaskId && !supervising && !exploring && workspaceView !== "fms" && !link.status;
   const board = boardable && layout === "board";
 
-  const tabCountsIdentity = `${profile?.id}|${selectedCalendarScope}|${statusFilter}|${exploring ? searchIdentity : "board"}|${canManage}|${hasAdminTaskView}`;
+  const tabCountsIdentity = `${profile?.id}|${calendarScope}|${statusFilter}|${exploring ? searchIdentity : "board"}|${canManage}|${hasAdminTaskView}`;
   const pageIdentity = `${calendarScope}|${profile?.id}|${workspaceView}|${statusFilter}|${offset}|${focusedTaskId}|${searchIdentity}`;
 
   const categoryActor = `${profile?.tenant_id}|${profile?.id}`;
@@ -178,7 +180,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       const tabs = await (exploring
         ? loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, effectiveFilters)
         : loadTaskTabCounts(hasAdminTaskView, calendarScope, statusFilter, undefined, {
-          dateScope: selectedCalendarScope ?? "overall",
+          dateScope: calendarScope,
           scope: canManage || hasAdminTaskView ? "all" : "mine",
         }, selectedView)).catch(() => null);
       if (!isCurrent() || request !== countsGeneration) return;
@@ -312,8 +314,9 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     : { title: "You're all caught up", detail: "There is no pending work in this list. New tasks appear here as soon as they are assigned." };
 
   const navigateTo = (path: string) => {
+    // Coming back from a task, a client or a form shows the list as it was left.
+    if (profile) saveTaskViewState({ actorId: profile.id, view: workspaceView, calendarScope: selectedCalendarScope, status: statusFilter, offset, filters });
     if (path.startsWith("/tasks/fms?")) {
-      saveTaskViewState({ actorId: profile?.id ?? "", view: workspaceView, calendarScope: selectedCalendarScope, status: statusFilter, offset, filters });
       rememberFmsBoardReturn(`${window.location.pathname}${window.location.search}`, path);
     }
     pushPage(path);
@@ -321,15 +324,22 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   };
   const openTask = (taskId: string) => navigateTo(`/tasks?task_id=${encodeURIComponent(taskId)}`);
 
-  const handleAction = async (task: TaskBundle, action: TaskCardAction) => {
+  const capabilityFor = (task: TaskBundle) => deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile?.id ?? "", viewerRole: profile?.user_role ?? "staff" });
+  const handleAction = async (task: TaskBundle, action: TaskCardAction): Promise<SingleItemCompletion | void> => {
     if (action.kind === "open_client") { navigateTo(action.path); return; }
     if (!task.id || !profile) throw new Error("Task identifier is missing");
-    const capability = deriveTaskMutationCapability({
-      assigneeIds: task.assignees.map((assignee) => assignee.id),
-      isWatcher: task.isWatchedByViewer,
-      viewerId: profile.id,
-      viewerRole: profile.user_role,
-    });
+    const capability = capabilityFor(task);
+    if (action.kind === "complete_item") {
+      try {
+        const answer = await completeSingleChecklistTask(task.id, action.checklistId);
+        // The confirmed state is on the card; the lists and counts follow without holding it up.
+        void refresh();
+        return answer;
+      } catch (caught) {
+        if (isStaleSaveError(caught)) void refresh();
+        throw caught;
+      }
+    }
     if (action.kind === "review") {
       if (!canReviewTask(task, profile.id)) throw new Error("You do not have permission to review this task");
       await verifyRecurringTask(task.id, action.decision, action.note);
@@ -390,7 +400,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     if (viewClosed && firstOpenView) setWorkspaceView(firstOpenView);
   }, [firstOpenView, supervisingClosed, viewClosed]);
   const chooseScope = (scope: TaskDateScope) => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); };
-  const taskCard = (task: TaskBundle, open = false) => profile ? <TaskCard capability={deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile.id, viewerRole: profile.user_role })} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} initiallyOpen={open} key={task.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} onAction={(action) => handleAction(task, action)} task={task} viewerId={profile.id} /> : null;
+  const taskCard = (task: TaskBundle, open = false) => profile ? <TaskCard capability={capabilityFor(task)} categoryLabel={task.category_id && categories ? categoryNames.get(task.category_id) ?? "Uncategorized" : null} initiallyOpen={open} key={task.id} management={hasAdminTaskView && task.task_type !== "fms" ? <TaskAdminControls canDelete={access ? hasPermission(access, "tasks.delete") : false} task={task} onChanged={refresh} /> : undefined} onAction={(action) => handleAction(task, action)} task={task} viewerId={profile.id} /> : null;
   const searching = !focusedTaskId && !supervising && (workspaceView !== "fms" || exploring);
   const classicTools = focusedTaskId || supervising ? null : <div className="mb-3 space-y-3">
     {phone && workspaceView === "mine" && !exploring && profile ? <Suspense fallback={<div aria-hidden className="skeleton h-[4.5rem] rounded-[1.375rem]" />}><TaskWeekStrip onNavigate={navigateTo} profileId={profile.id} refreshKey={dutiesVersion} /></Suspense> : null}
@@ -413,7 +423,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       {/* One toolbar: the title, the date scope and search share a row on wide screens. */}
       <div data-focus-plain="" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-task-border px-3 py-2.5 sm:px-5">
         <PageTitle>Tasks</PageTitle>
-        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["overall", "today", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Due today in Asia/Kolkata, plus unfinished work from earlier days" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
+        {!focusedTaskId && !supervising ? <div className="order-3 flex w-full gap-1 rounded-xl bg-task-muted p-1 md:order-none md:w-auto" role="group" aria-label="Task date scope">{(["today", "overall", "overdue"] as const).map(scope => <button type="button" key={scope} aria-pressed={calendarScope === scope} title={scope === "today" ? "Due today in Asia/Kolkata, plus unfinished work from earlier days" : scope === "overall" ? "Includes future scheduled work" : "Unfinished work scheduled before today"} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold capitalize transition-colors sm:flex-none sm:px-4 ${calendarScope === scope ? "bg-task-bg text-task-text shadow-sm ring-1 ring-task-accent/50" : "text-task-text-muted hover:text-task-text"}`} onClick={() => { clearLinkParams(); setCalendarScope(scope); setStatusFilter(scope === "overdue" ? "overdue" : "pending"); setOffset(0); setTabCounts({}); }}>{scope}</button>)}</div> : null}
         {!focusedTaskId && !supervising && (workspaceView !== "fms" || exploring) ? <div className="order-2 ml-auto min-w-0 flex-1 basis-56 md:order-none md:max-w-xl"><TaskSearchControls canViewAll={hasAdminTaskView} inline onChange={changeSearch} value={filters} /></div> : null}
       </div>
       <div data-focus-segments="" className="no-scrollbar grid grid-cols-2 items-stretch gap-2 border-b border-task-border bg-task-bg px-3 pt-2 sm:flex sm:overflow-x-auto sm:px-5">
@@ -442,7 +452,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
           {hasAdminTaskView ? <button aria-label="Assigning Left" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/assigning-left")} type="button"><UserRoundPlus className="size-5 shrink-0" /><span className="hidden sm:inline">Assigning Left</span></button> : null}
           <button aria-label="Bulk Import" className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-task-text-muted transition hover:bg-task-muted" onClick={() => navigateTo("/tasks/import")} type="button"><Upload className="size-5 shrink-0" /><span className="hidden sm:inline">Bulk Import</span></button>
         </div> : null}
-      </div></>}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "Includes earlier and completed work" : calendarScope === "today" ? "Due today (IST) and still-open overdue work" : "Overdue from earlier dates"}</div> : null}
+      </div></>}{exploring && !supervising ? <div className="px-4 py-2 text-xs text-task-text-muted" role="status">{loadedIdentity === pageIdentity ? `${total} results` : "Searching..."} | {effectiveFilters.subsection === "any" ? "All subsections" : TASK_SUBSECTION_LABELS[effectiveFilters.subsection]} | {calendarScope === "overall" ? "All dates" : calendarScope === "today" ? "Due today, still open from earlier, and done today" : "Open and past the deadline"}</div> : null}
       <>{focusedTaskId?<div className="px-4 py-3 text-sm text-task-text-muted">Selected task | <button className="min-h-11 text-task-accent" onClick={()=>navigateTo("/tasks")}>Return to task feed</button></div>:null}</>{!classic && !exploring && !supervising && workspaceView !== "fms" ? <TaskFilterBar counts={counts} onStatusChange={changeStatus} status={statusFilter} /> : null}
 
       <div className={classic ? "w-full" : "w-full p-3 sm:p-5"}>
@@ -450,7 +460,8 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
         {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} /> : null}
         {keepLoadedTasks ? errorPanel : null}
         {countsError ? <div className="mb-3"><Notice tone="danger">Unable to refresh subsection counts. Reopen Tasks to retry.</Notice></div> : null}
-        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : board && profile ? <Suspense fallback={<div aria-label="Loading the board" className="skeleton h-[28rem] rounded-[1.375rem]" role="status" />}><TaskBoard actorId={profile.id} categoryName={(id) => categoryNames.get(id)} onStatus={(status) => { chooseLayout("list"); changeStatus(status); }} refreshKey={dutiesVersion} renderTask={(task) => taskCard(task, true)} scope={calendarScope} tenantId={profile.tenant_id} view={workspaceView} /></Suspense> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className={classic ? "grid items-start gap-3" : "grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg"} data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}{taskCard(task)}</div>) : null}</div>}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile && calendarScope === "today" ? <LaterFmsWork actorId={profile.id} onShowAll={() => chooseScope("overall")} refreshKey={dutiesVersion} team={canManage || hasAdminTaskView} /> : null}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : board && profile ? <Suspense fallback={<div aria-label="Loading the board" className="skeleton h-[28rem] rounded-[1.375rem]" role="status" />}><TaskBoard actorId={profile.id} capabilityFor={capabilityFor} categoryName={(id) => categoryNames.get(id)} onAction={handleAction} onStatus={(status) => { chooseLayout("list"); changeStatus(status); }} refreshKey={dutiesVersion} renderTask={(task) => taskCard(task, true)} scope={calendarScope} tenantId={profile.tenant_id} view={workspaceView} /></Suspense> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className={classic ? "grid items-start gap-3" : "grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg"} data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}{taskCard(task)}</div>) : null}</div>}
         </>}
       </div>
 

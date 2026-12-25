@@ -81,8 +81,10 @@ describe("task control access", () => {
   it("shows the search box only where the server searches", () => {
     expect(taskControlShowsSearch("tasks")).toBe(true);
     expect(taskControlShowsSearch("templates")).toBe(true);
-    expect(taskControlShowsSearch("overview")).toBe(false);
-    expect(taskControlShowsSearch("people")).toBe(false);
+    // 0618: a search narrows the figures and the people as well, so it is never hidden while it works.
+    expect(taskControlShowsSearch("overview")).toBe(true);
+    expect(taskControlShowsSearch("people")).toBe(true);
+    expect(taskControlShowsSearch("elsewhere")).toBe(false);
   });
 
   it("keeps the seven view chips in the web page's order", () => {
@@ -155,12 +157,13 @@ describe("taskWorkKind", () => {
 });
 
 describe("deletable Task Control rows", () => {
-  it("allows every task row and only open FMS work", () => {
+  it("allows every task row, every FMS step, and a start form while it waits", () => {
     expect(canDeleteTaskControlRow({ task_type: "checklist", task_status: "completed" })).toBe(true);
     expect(canDeleteTaskControlRow({ task_type: "delegation", work_kind: "crm", task_status: "pending" })).toBe(true);
     expect(canDeleteTaskControlRow({ task_type: "fms", work_kind: "fms_step", task_status: "in_progress" })).toBe(true);
     expect(canDeleteTaskControlRow({ task_type: "fms", work_kind: "fms_start", task_status: "pending" })).toBe(true);
-    expect(canDeleteTaskControlRow({ task_type: "fms", work_kind: "fms_step", task_status: "completed" })).toBe(false);
-    expect(canDeleteTaskControlRow({ task_type: "fms", task_status: "blocked" })).toBe(false);
+    expect(canDeleteTaskControlRow({ task_type: "fms", work_kind: "fms_step", task_status: "completed" })).toBe(true);
+    expect(canDeleteTaskControlRow({ task_type: "fms", task_status: "blocked" })).toBe(true);
+    expect(canDeleteTaskControlRow({ task_type: "fms", work_kind: "fms_start", task_status: "completed" })).toBe(false);
   });
 });

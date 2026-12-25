@@ -1,5 +1,5 @@
 import { defaultTaskSearch, type TaskDateScope } from "@jewelos/core";
-import { decodeTaskSearchPage, taskSearchPayload, type TaskSearchFilters } from "@jewelos/core";
+import { decodeTaskSearchPage, parseSingleItemCompletion, taskSearchPayload, type SingleItemCompletion, type TaskSearchFilters } from "@jewelos/core";
 import { loadFmsTaskContexts } from "../fms/work";
 import type { FmsWorkContext } from "@jewelos/core";
 import { decodeTaskPage, TASK_PAGE_SIZE, taskEvidenceContentType, taskFormSubmissionKey, taskAdminEditPayload, taskAdminInitialEdit, type TaskAdminEdit, type TaskPageScope, type TaskFeedStatusFilter, type TaskWorkspaceView } from "@jewelos/core";
@@ -454,6 +454,17 @@ export async function updateTask(
     ...(options.remark ? { p_remark: options.remark } : {}),
   });
   fail("Update task", error);
+}
+
+/**
+ * One tap on a task with a single checklist item: ticks it and completes the task in one server
+ * transaction (0618). When a file or a form is still owed the tick is kept and the answer names it.
+ */
+export async function completeSingleChecklistTask(taskId: string, checklistId: string): Promise<SingleItemCompletion> {
+  const { data, error } = await db().rpc("complete_single_checklist_task_with_audit", { p_task_id: taskId, p_checklist_id: checklistId });
+  // The code travels with the message, so a changed checklist can be told from a refusal.
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  return parseSingleItemCompletion(data);
 }
 
 export async function delegateTask(taskId: string, fromUserId: string, toUserId: string, reason: string): Promise<void> {

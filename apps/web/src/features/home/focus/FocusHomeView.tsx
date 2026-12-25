@@ -59,12 +59,12 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
   const delegated = useDelegatedWork(profile?.id, refreshSignal);
   const followUps = useSupervisedFollowUps(profile?.id, refreshSignal);
   const [layout, changeLayout] = useHomeLayout(profile?.id);
-  const myWork = useMyWork(profile?.id, "today", refreshSignal);
+  const { work: myWork, failed: figuresFailed, retry: retryFigures } = useMyWork(profile?.id, "today", refreshSignal);
   const [followTab, setFollowTab] = useState<HomeFollowTab>("delegated");
   const [showAll, setShowAll] = useState(false);
   // Leaders choose between their own day and the team's; the team's is shown first.
   const [scope, setScope] = useState<"me" | "team">("team");
-  const [person, setPerson] = useState<{ id: string; name: string; subtitle: string | null } | null>(null);
+  const [person, setPerson] = useState<{ id: string; name: string; subtitle: string | null; range?: "today"; list?: "assigned" | "remaining" | "overdue" | "completed" } | null>(null);
   useEffect(() => profile?.id ? subscribeToInbox(profile.id, () => { setInboxSignal((value) => value + 1); void retry(); }) : undefined, [profile?.id, retry]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["tasks", "fms", "crm", "organization", "settings"], refresh: () => { refreshTeam(); setRefreshSignal((value) => value + 1); return retry(); } });
 
@@ -98,15 +98,15 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
 
   const total = myWork?.total ?? rows.length;
   const done = myWork?.done ?? 0;
-  const pending = myWork?.pending ?? rows.length;
   const overdue = myWork?.overdue ?? overdueCount;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   const firstName = profile?.employee_name.split(" ")[0] ?? "there";
   const attention = left + (data.unread_notifications > 0 ? 1 : 0);
   const fmsWaiting = data.fms_stages.length + data.fms_starters.length;
   const todayPath = taskListPath({ view: "mine", scope: "today" });
-  const overduePath = taskListPath({ view: "mine", scope: "overdue" });
   const open = (path: string) => () => onNavigate(path);
+  // A figure opens exactly the work it counts, tasks and FMS together.
+  const mine = (list: "assigned" | "remaining" | "overdue" | "completed") => () => { if (figuresFailed && !myWork) retryFigures(); else if (!canReports) onNavigate(taskListPath({ view: "mine", scope: list === "overdue" ? "overdue" : "today", ...(list === "overdue" || list === "completed" ? { status: list } : {}) })); else if (profile) setPerson({ id: profile.id, name: profile.employee_name, subtitle: null, range: "today", list }); };
   const customise = profile ? <HomeCustomise canManageOthers={canManageOthers} layout={layout} onChange={changeLayout} options={HOME_SECTIONS.filter((option) => option.id !== "my_tasks" && option.id !== "attention" && option.id !== "work" && (option.id !== "quick_delegation" || canQuickDelegate) && (option.id !== "reports" || canReports))} selfId={profile.id} /> : null;
   const quickActions: { key: string; icon: LucideIcon; title: string; sub: string; path: string }[] = [
     { key: "tasks", icon: ListTodo, title: "My tasks", sub: left ? `${leftLabel(left, approximate)}` : "Nothing left today", path: todayPath },
@@ -133,7 +133,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
     {/* The day: a berry hero with the real completion ring, beside the week and its agenda (65/35, frame 00). */}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
       {teamView && team
-        ? <TodayHero addMember={canAddMember ? open("/users?add=1") : undefined} approximate={false} branchName={branch?.name ?? null} done={team.summary.completed} fmsWaiting={0} left={team.summary.remaining} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open("/task-templates?tab=overview")} onScope={setScope} openLabel="Task Control" overdue={team.summary.overdue} percent={team.summary.assigned ? Math.round((team.summary.completed / team.summary.assigned) * 100) : 0} performers={topPerformers(team.progress.employees)} onOpenPerson={(row) => openPerson({ id: row.user_profile_id, name: row.employee_name, subtitle: [row.department_name, row.branch_name].filter(Boolean).join(" · ") || null })} scope="team" total={team.summary.assigned} />
+        ? <TodayHero addMember={canAddMember ? open("/users?add=1") : undefined} approximate={false} branchName={branch?.name ?? null} done={team.summary.completed} fmsWaiting={0} left={team.summary.remaining} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open("/task-templates?tab=overview&range=today")} onScope={setScope} openLabel="Task Control" overdue={team.summary.overdue} percent={team.summary.assigned ? Math.round((team.summary.completed / team.summary.assigned) * 100) : 0} performers={topPerformers(team.progress.employees)} onOpenPerson={(row) => openPerson({ id: row.user_profile_id, name: row.employee_name, subtitle: [row.department_name, row.branch_name].filter(Boolean).join(" · ") || null })} scope="team" total={team.summary.assigned} />
         : <TodayHero addMember={canAddMember ? open("/users?add=1") : undefined} approximate={approximate} branchName={branch?.name ?? null} done={done} fmsWaiting={fmsWaiting} left={left} onOpenFms={open(FMS_TASKS_BOARD_BASE)} onOpenTasks={open(todayPath)} onScope={team ? setScope : undefined} openLabel="Open tasks" overdue={overdue} percent={percent} scope="me" total={total} />}
       <Suspense fallback={<div aria-label="Loading the week" className="skeleton min-h-72 rounded-[1.75rem]" role="status" />}><DateCard delegated={delegated} onNavigate={onNavigate} profileId={profile?.id} refreshSignal={refreshSignal} summary={data} today={new Date()} /></Suspense>
     </div>
@@ -146,10 +146,10 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
         <KpiCard featured={team.summary.overdue > 0} icon={TriangleAlert} label="Overdue" onClick={open("/task-templates?tab=overview")} sub={team.summary.overdue ? "Past due, still open" : "Nothing late"} value={team.summary.overdue} />
         <KpiCard icon={CircleCheckBig} label="Done" onClick={open("/task-templates?tab=overview")} sub={`Of ${team.summary.assigned} today`} value={team.summary.completed} />
       </> : <>
-        <KpiCard icon={ListChecks} label="Due today" onClick={open(todayPath)} sub="Your tasks and FMS work" value={total} />
-        <KpiCard icon={Clock3} label="Pending" onClick={open(todayPath)} sub="Still to do today" value={pending} />
-        <KpiCard featured={overdue > 0} icon={TriangleAlert} label="Overdue" onClick={open(overduePath)} sub={overdue ? "Past due, still open" : "Nothing late"} value={overdue} />
-        <KpiCard icon={CircleCheckBig} label="Done" onClick={open(taskListPath({ view: "mine", scope: "today", status: "completed" }))} sub={`Of ${total} today`} value={done} />
+        <KpiCard icon={ListChecks} label="Today" onClick={mine("assigned")} sub={myWork ? "Your tasks and FMS work" : figuresFailed ? "Did not load" : "Loading"} value={myWork?.total ?? "–"} />
+        <KpiCard icon={Clock3} label="Pending" onClick={mine("remaining")} sub="Still to do today" value={myWork?.pending ?? "–"} />
+        <KpiCard featured={overdue > 0} icon={TriangleAlert} label="Overdue" onClick={mine("overdue")} sub={overdue ? "Past due, still open" : myWork ? "Nothing late" : "Past due, still open"} value={myWork?.overdue ?? "–"} />
+        <KpiCard icon={CircleCheckBig} label="Done" onClick={mine("completed")} sub={myWork ? `Of ${total} today` : "Today"} value={myWork?.done ?? "–"} />
       </>}
     </div>
 
@@ -193,7 +193,7 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
     <div className="mt-4 space-y-4">
       {orderedHomeSections(layout.order).map((id) => <Fragment key={id}>{sections[id] ?? null}</Fragment>)}
     </div>
-    {person && profile ? <Suspense fallback={null}><PersonReportSheet onClose={() => setPerson(null)} onNavigate={onNavigate} person={person} selfId={profile.id} /></Suspense> : null}
+    {person && profile ? <Suspense fallback={null}><PersonReportSheet {...(person.range ? { initialRange: person.range } : {})} {...(person.list ? { initialList: person.list } : {})} onClose={() => setPerson(null)} onNavigate={onNavigate} person={person} selfId={profile.id} /></Suspense> : null}
   </section>;
 }
 

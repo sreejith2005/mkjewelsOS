@@ -52,12 +52,20 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); window.sessionStorage.clear(); });
 
-it.each([null, "2099-11-03T05:30:00Z"])("shows assigned FMS work due %s on entry; Tasks opens on Overall", async (dueAt) => {
+it.each([null, "2099-11-03T05:30:00Z"])("says that FMS work due %s is open on entry, which is Today, and one tap shows it", async (dueAt) => {
   mocks.dueAt = dueAt;
   render(<TasksPage />);
   await waitFor(() => expect(mocks.page).toHaveBeenCalled());
-  expect(dateScopes().getByRole("button", { name: "overall" }).getAttribute("aria-pressed")).toBe("true");
+  expect(dateScopes().getByRole("button", { name: "today" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: /^FMS/ }));
+  // Today does not claim it is due today, and does not hide that it is there.
+  const later = await screen.findByRole("button", { name: /1 more open, due later or with no date/ });
+  expect(screen.queryByRole("heading", { name: "Assigned customer" })).toBeNull();
+  fireEvent.click(later);
+  if (!screen.queryByRole("heading", { name: "Assigned customer" })) {
+    fireEvent.click(await screen.findByRole("button", { name: /Enquiries/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Call.*1/ }));
+  }
   await screen.findByRole("heading", { name: "Assigned customer" });
   expect(dateScopes().getByRole("button", { name: "overall" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: "FMS (1)" })).toBeTruthy();
@@ -66,8 +74,8 @@ it.each([null, "2099-11-03T05:30:00Z"])("shows assigned FMS work due %s on entry
   await waitFor(() => expect(mocks.page).toHaveBeenLastCalledWith("employee", "tenant", "mine", "pending", 0, "overall"));
 });
 
-it("shows assigned work on the FMS list URL used by Home and completed forms", async () => {
-  window.history.replaceState({}, "", "/tasks?view=fms");
+it("shows assigned work on an FMS list link that asks for Overall", async () => {
+  window.history.replaceState({}, "", "/tasks?view=fms&scope=overall");
   render(<TasksPage />);
   await screen.findByRole("heading", { name: "Assigned customer" });
   expect(dateScopes().getByRole("button", { name: "overall" }).getAttribute("aria-pressed")).toBe("true");

@@ -10,4 +10,6 @@ export type ProgressCounts={assigned:number;completed:number;remaining:number;ov
 export type EmployeeProgressRow=ProgressCounts&{user_profile_id:string;employee_name:string;branch_id:string;branch_name:string;department_id:string|null;department_name:string|null};
 export type DepartmentProgressRow=ProgressCounts&{department_id:string;department_name:string};
 export type BranchProgressRow=ProgressCounts&{branch_id:string;branch_name:string};
-export type EmployeeProgress={employees:EmployeeProgressRow[];departments:DepartmentProgressRow[];branches:BranchProgressRow[]};
+/** The same assignments added up once (0618). `unique_tasks` counts a shared task once; every other figure counts one person on one task. */
+export type ProgressSummary={assigned:number;unique_tasks:number;on_time:number;late:number;completed_untimed:number;pending:number;in_progress:number;overdue:number};
+export type EmployeeProgress={employees:EmployeeProgressRow[];departments:DepartmentProgressRow[];branches:BranchProgressRow[];summary?:ProgressSummary;as_of?:string;statistics_since?:string|null};

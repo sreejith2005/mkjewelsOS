@@ -88,7 +88,9 @@ describe("TaskDetails", () => {
   it("shows only what the header does not already say, in plain words", () => {
     const details = renderExpanded();
 
-    expect(details.getByText("Inspect every showcase before opening.")).not.toBeNull();
+    // The description is on the card itself, open or closed, and is not repeated here.
+    expect(screen.getAllByText("Inspect every showcase before opening.")).toHaveLength(1);
+    expect(details.queryByText("Inspect every showcase before opening.")).toBeNull();
     for (const [label, value] of [
       ["Repeats", "Daily · paused"],
       ["Evidence", "Evidence required · Uploaded"],
@@ -106,7 +108,7 @@ describe("TaskDetails", () => {
     expect(screen.queryByText("template-1")).toBeNull();
   });
 
-  it("shows who assigned the task and previews the description on a collapsed card", () => {
+  it("shows who assigned the task and the whole description on a collapsed card, outside the title button", () => {
     const description = "Inspect every showcase before opening.\nReport any damage to the manager.";
     render(<TaskCard capability={capability} categoryLabel="Opening" onAction={vi.fn()} task={{
       ...fullTask, description,
@@ -115,16 +117,16 @@ describe("TaskDetails", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByText("Assigned by Anita Shah")).toBeTruthy();
     expect(screen.getByText("Ashwini Kamble")).toBeTruthy();
-    expect(within(toggle).getByText(/Inspect every showcase/)).toBeTruthy();
+    expect(screen.getByText(/Inspect every showcase/).textContent).toBe(description);
+    expect(within(toggle).queryByText(/Inspect every showcase/)).toBeNull();
     fireEvent.click(toggle);
-    const details = screen.getByRole("region", { name: "Details for Open the showroom" });
-    expect(within(details).getByText(/Report any damage/).textContent).toBe(description);
+    expect(screen.getAllByText(/Report any damage/)).toHaveLength(1);
   });
 
   it("puts the description ahead of the checklist and the remaining details after it", () => {
     const details = renderExpanded();
     const checklist = details.getByRole("region", { name: "Checklist" });
-    const description = details.getByText("Inspect every showcase before opening.");
+    const description = screen.getByText("Inspect every showcase before opening.");
     expect(description.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(checklist.compareDocumentPosition(details.getByText("Repeats")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

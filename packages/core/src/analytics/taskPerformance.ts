@@ -71,8 +71,18 @@ export const PERFORMANCE_SELECTOR_LABELS: Readonly<Record<PerformanceRecordSelec
   delayed_not_followed_up: "Completed late or overdue, no follow-up",
 };
 
+/**
+ * A cohort that is not a pair of dates (0618). `all_time` has no date cut-off; `today` is the
+ * working day: due today, still open from earlier days, and finished today. Without it a
+ * filter means "due from `from` to `to`".
+ */
+export type PerformanceRange = "all_time" | "today";
+
 export type PerformanceFilter = {
   scope: PerformanceScope;
+  range?: PerformanceRange | undefined;
+  /** Matches the title, description, workflow, reference, employee and department. */
+  search?: string | undefined;
   period: PerformancePeriod;
   from: string;
   to: string;
@@ -136,8 +146,12 @@ export type PerformancePayload = {
   timezone: string;
   scope: PerformanceScope;
   canTeam: boolean;
-  from: string;
-  to: string;
+  /** Null for all time. */
+  from: string | null;
+  to: string | null;
+  range?: PerformanceRange | null;
+  /** When task statistics were last reset; null when they never were (0618). */
+  statisticsSince?: string | null;
   granularity: PerformanceGranularity;
   summary: PerformanceSummary;
   employees: PerformanceEmployee[];
@@ -172,7 +186,7 @@ export type PerformanceRecord = {
   /** Every follow-up on it (0613), oldest first. */
   follow_up_log?: FollowUpLogEntry[];
 };
-export type PerformanceRecordPage = { total: number; offset: number; limit: number; rows: PerformanceRecord[] };
+export type PerformanceRecordPage = { as_of?: string; total: number; offset: number; limit: number; rows: PerformanceRecord[] };
 
 export type PerformanceStagePerson = { user_profile_id: string; employee_name: string; assigned: number; completed: number; late: number; overdue: number; remaining: number };
 export type PerformanceStage = PerformanceCounts & {
@@ -509,9 +523,18 @@ export function parsePerformanceFilter(input: unknown, today: string = performan
   return result;
 }
 
+/** The period of a filter in words, for the header of a list. */
+export function performancePeriodText(filter: Pick<PerformanceFilter, "from" | "to" | "range">): string {
+  if (filter.range === "all_time") return "All time";
+  if (filter.range === "today") return "Today";
+  const day = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return filter.from === filter.to ? day(filter.from) : `${day(filter.from)} to ${day(filter.to)}`;
+}
+
 /** The RPC context: only keys the server accepts, empty values left out. */
 export function performanceContext(filter: PerformanceFilter): Record<string, string> {
-  const context: Record<string, string> = { scope: filter.scope, from: filter.from, to: filter.to };
+  const context: Record<string, string> = filter.range ? { scope: filter.scope, range: filter.range } : { scope: filter.scope, from: filter.from, to: filter.to };
+  if (filter.search?.trim()) context.search = filter.search.trim();
   for (const key of ["branch_id", "department_id", "designation_id", "user_profile_id", "flow_id", "granularity"] as const) {
     const value = filter[key];
     if (value) context[key] = value;
@@ -562,7 +585,8 @@ const nullableString = (v: unknown) => v === null || v === undefined || typeof v
  * here; anything else is rejected as an error the screen reports.
  */
 export function parsePerformancePayload(v: unknown): PerformancePayload {
-  if (!isObject(v) || v.version !== 1 || !["generatedAt", "timezone", "from", "to", "granularity"].every((k) => typeof v[k] === "string"))
+  if (!isObject(v) || v.version !== 1 || !["generatedAt", "timezone", "granularity"].every((k) => typeof v[k] === "string")
+    || !(v.range === "all_time" ? v.from === null && v.to === null : typeof v.from === "string" && typeof v.to === "string"))
     throw new Error("Invalid performance response");
   if (!isObject(v.summary) || !hasCounts(v.summary) || !["excluded", "work_items"].every((k) => isCount((v.summary as Record<string, unknown>)[k])))
     throw new Error("Invalid performance summary");
@@ -641,20 +665,39 @@ export const PERSON_REPORT_RANGES: readonly Readonly<{ id: PersonReportRange; la
 ];
 
 /**
- * The performance filter behind a person's report. "Overall" is the widest
- * window the server accepts (366 days): the last 300 days plus the next 65, so
- * work due later is counted too. Week and month cover the whole calendar week
- * (Monday-Sunday) and month, again so upcoming work shows.
+ * The cohort a screen had on when it opened a report (Task Control's filter), so the report
+ * starts from the same work. `label` is what the period is called there.
  */
-export function personReportFilter(personId: string, self: boolean, range: PersonReportRange, today: string = performanceToday()): PerformanceFilter {
-  const window = range === "overall" ? { from: addDays(today, -300), to: addDays(today, 65) }
-    : range === "today" ? { from: today, to: today }
+export type PersonReportCohort = Readonly<{
+  label: string;
+  range?: PerformanceRange | undefined;
+  from: string;
+  to: string;
+  kind?: PerformanceKind | undefined;
+  search?: string | undefined;
+  branch_id?: string | undefined;
+  department_id?: string | undefined;
+}>;
+
+/**
+ * The performance filter behind a person's report. "Overall" is all time, with no dates (0618),
+ * and "Today" is the working day, both the same as Home and Task Control. Week and month
+ * cover the whole calendar week (Monday-Sunday) and month, so upcoming work shows.
+ */
+export function personReportFilter(personId: string, self: boolean, range: PersonReportRange | PersonReportCohort, today: string = performanceToday()): PerformanceFilter {
+  const base = { scope: self ? "me" as const : "team" as const, period: "custom" as const, ...(self ? {} : { user_profile_id: personId }) };
+  if (typeof range === "object") {
+    return {
+      ...base, from: range.from, to: range.to, kind: range.kind ?? "all",
+      ...(range.range ? { range: range.range } : {}),
+      ...(range.search?.trim() ? { search: range.search.trim() } : {}),
+      // Your own report takes no branch or department: it is already only you.
+      ...(!self && range.branch_id ? { branch_id: range.branch_id } : {}),
+      ...(!self && range.department_id ? { department_id: range.department_id } : {}),
+    };
+  }
+  const window = range === "overall" ? { from: today, to: today, range: "all_time" as const }
+    : range === "today" ? { from: today, to: today, range: "today" as const }
     : performancePeriodRange(range, undefined, today);
-  return {
-    scope: self ? "me" : "team",
-    period: "custom",
-    ...window,
-    ...(self ? {} : { user_profile_id: personId }),
-    kind: "all",
-  };
+  return { ...base, ...window, kind: "all" };
 }
