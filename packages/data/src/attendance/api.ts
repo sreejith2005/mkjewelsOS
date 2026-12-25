@@ -28,6 +28,7 @@ export type AttendanceSetup = Readonly<{
 }>;
 export type AttendancePerson = Readonly<{
   id: string; name: string; code: string | null; role: string; branch_id: string | null; branch: string | null; week_off: readonly string[];
+  /** Names of the locations they check in at now, whether they are left out of check-in, and whether they have to today (0622). */ places?: readonly string[]; skipped?: boolean; expected?: boolean;
   set_up: boolean; check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
   location_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
   department_id: string | null; department: string | null; branch_ids: readonly string[]; since: string | null;

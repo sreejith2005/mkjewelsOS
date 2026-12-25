@@ -244,6 +244,11 @@ approved leave or tour, for a day before the person's start, or for someone with
 also opens the app. Someone on a night shift stays in for 14 hours from their check-in. Settings and notifications stay readable for the app's own frame.
 `attendance.check_in_first` decides (`check_in_covers` holds who and which days); `openBeforeCheckIn` in the web app holds the same list.
 
+**Nobody is set up by hand** (0622). Without own settings under People a person checks in at the locations of their branch in Users, and moves with
+it. They have to check in while Check in first is on (`attendance.expected`: from the day it was switched on, not Super Admins, not where the
+branch has no location); while it is off nobody without own settings counts as absent. Own settings under People win. The five stores have their
+Google Maps position and a radius of 100 m since 0622; the default radius for a new location is 100 m. Setup > Locations lists stores without one.
+
 **Does not check in** (same card, `attendance.check_in_skips`, 0621). People, or everyone with a designation such as Director, also those who join
 later. They see no check-in on Home or in Attendance and `attendance_punch` refuses one, they are never marked absent or shown as late to come,
 and the Working status shows Present. Monthly pay counts their days as paid; daily and hourly pay need check-ins, so do not add people paid that

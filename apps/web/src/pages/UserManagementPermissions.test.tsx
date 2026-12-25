@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { UserProfile } from '@/types';
 const access = vi.hoisted(() => ({ delete: false, manage: true }));
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ access: { permissions: { 'users.manage': access.manage, 'users.delete': access.delete } } }) }));
-vi.mock('@jewelos/api-client', () => ({ supabase: {} }));
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@jewelos/api-client', () => ({ supabase: { rpc } }));
+vi.mock('@jewelos/api-client/client', () => ({ getSupabase: () => ({ rpc: () => Promise.resolve({ data: [], error: null }) }) }));
 import { AddUserForm, EditUser } from './UserManagementPage';
 const employee: UserProfile = {
  id:'person',auth_user_id:'auth',tenant_id:'tenant',branch_id:'branch',department_id:'department',employee_name:'Synthetic employee',employee_code:'TEST',email:'employee@example.in',user_role:'staff',account_status:'active',working_status:'active',is_login_enabled:true,week_off:[],
@@ -63,4 +65,19 @@ it('carries Section access as a tab of the employee editor and keeps the details
 it('shows no editor tabs without section administration', () => {
  render(<EditUser user={employee} data={data} superAdmin={false} onClose={() => {}} onSaved={async () => {}} />);
  expect(screen.queryByRole('tab',{name:'Section access'})).toBeNull();
+});
+it('shows every contact field, empty ones too, and sends an email only when it changed', async () => {
+ rpc.mockResolvedValue({ error: null });
+ const onSaved = vi.fn(async () => {});
+ render(<EditUser user={{ ...employee, official_mobile:'9820011111', official_email:'asha@mkjewels.in', username:'asha' }} data={data} superAdmin={false} onClose={() => {}} onSaved={onSaved} />);
+ expect((screen.getByLabelText('Official mobile') as HTMLInputElement).value).toBe('9820011111');
+ expect((screen.getByLabelText('Official email') as HTMLInputElement).value).toBe('asha@mkjewels.in');
+ expect((screen.getByLabelText('Personal email') as HTMLInputElement).value).toBe('');
+ expect(screen.getByText('asha')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Personal email'), { target:{ value:'asha@example.in' } });
+ fireEvent.click(screen.getByRole('button',{name:'Save user'}));
+ await waitFor(() => expect(onSaved).toHaveBeenCalled());
+ const changes = (rpc.mock.calls.at(-1)?.[1] as { p_changes: Record<string, unknown> }).p_changes;
+ expect(changes).toMatchObject({ personal_email:'asha@example.in', official_mobile:'9820011111' });
+ expect('official_email' in changes).toBe(false);
 });
