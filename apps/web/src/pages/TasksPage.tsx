@@ -3,7 +3,7 @@ import { syncGoogleCalendars } from "@jewelos/data/calendar/google";
 import { verifyRecurringTask } from "@/features/recurringTodo/api";
 import { readTaskViewState, saveTaskViewState } from "@/features/tasks/taskViewState";
 import { rememberFmsBoardReturn } from "@/features/tasks/fms/boardReturn";
-import { defaultTaskSearch, taskSearchActive, TASK_SUBSECTION_LABELS, type TaskSearchFilters, type TaskDateScope } from "@jewelos/core";
+import { anytimeTaskIds, defaultTaskSearch, taskSearchActive, TASK_SUBSECTION_LABELS, type TaskSearchFilters, type TaskDateScope } from "@jewelos/core";
 import { isInterruptedRead } from "@jewelos/api-client/readRetry";
 import { TaskSearchControls } from "@/features/tasks/TaskSearchControls";
 import { FmsTaskWorkspace } from "@/features/tasks/fms/FmsTaskWorkspace";
@@ -42,7 +42,7 @@ import { Pills } from "@/components/kit";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { taskTabPath, taskTabs } from "@/features/tasks/taskTabs";
 import { TaskFilterBar } from "@/features/tasks/TaskFilterBar";
-import { OnDemandDutiesPanel } from "@/features/tasks/OnDemandDutiesPanel";
+import { AnytimeTag, OnDemandDutiesPanel } from "@/features/tasks/OnDemandDutiesPanel";
 import type { OnDemandDuty } from "@jewelos/core";
 import { prepareRecurringTasksThenLoad } from "@/features/tasks/taskRefresh";
 import { shouldShowTaskLoading } from "@/features/tasks/taskLoading";
@@ -287,8 +287,10 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     </div>
   ) : null;
   const showDuties = !focusedTaskId && !supervising && !exploring && workspaceView === "mine" && statusFilter === "pending";
-  // A started anytime duty is an ordinary task in the list; label it so the employee recognises it.
-  const dutyLabels = useMemo(() => new Map(showDuties ? duties.map((duty) => [duty.templateId, duty.triggerLabel]) : []), [duties, showDuties]);
+  // Today's anytime tasks are in the list (last, 0629); tag them so anyone sees they are needed only if needed today.
+  const anytimeIds = useMemo(() => showDuties ? anytimeTaskIds(duties) : new Set<string>(), [duties, showDuties]);
+  // Duties not started yet come after the whole list: on its last page.
+  const lastTaskPage = offset + TASK_PAGE_SIZE >= total;
   // Once the person changes the tab, range or status themselves, the address no longer names one.
   const clearLinkParams = () => {
     const params = new URLSearchParams(window.location.search);
@@ -457,11 +459,11 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
 
       <div className={classic ? "w-full" : "w-full p-3 sm:p-5"}>
         {supervising && !focusedTaskId ? <Suspense fallback={<div aria-label="Loading supervised work" className="skeleton h-40 rounded-2xl" role="status" />}><SupervisingPanel canAll={canSeeAllSupervision} onNavigate={navigateTo} /></Suspense> : <>
-        {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} /> : null}
         {keepLoadedTasks ? errorPanel : null}
         {countsError ? <div className="mb-3"><Notice tone="danger">Unable to refresh subsection counts. Reopen Tasks to retry.</Notice></div> : null}
         {workspaceView === "fms" && !exploring && !focusedTaskId && profile && calendarScope === "today" ? <LaterFmsWork actorId={profile.id} onShowAll={() => chooseScope("overall")} refreshKey={dutiesVersion} team={canManage || hasAdminTaskView} /> : null}
-        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : board && profile ? <Suspense fallback={<div aria-label="Loading the board" className="skeleton h-[28rem] rounded-[1.375rem]" role="status" />}><TaskBoard actorId={profile.id} capabilityFor={capabilityFor} categoryName={(id) => categoryNames.get(id)} onAction={handleAction} onStatus={(status) => { chooseLayout("list"); changeStatus(status); }} refreshKey={dutiesVersion} renderTask={(task) => taskCard(task, true)} scope={calendarScope} tenantId={profile.tenant_id} view={workspaceView} /></Suspense> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className={classic ? "grid items-start gap-3" : "grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg"} data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.task_template_id && dutyLabels.has(task.task_template_id) ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">Anytime duty · {dutyLabels.get(task.task_template_id)}</span> : null}{taskCard(task)}</div>) : null}</div>}
+        {workspaceView === "fms" && !exploring && !focusedTaskId && profile ? <FmsTaskWorkspace key={`${profile.tenant_id}:${profile.id}`} actorId={profile.id} tenantId={profile.tenant_id} dateScope={calendarScope} onNavigate={navigateTo} /> : board && profile ? <Suspense fallback={<div aria-label="Loading the board" className="skeleton h-[28rem] rounded-[1.375rem]" role="status" />}><TaskBoard actorId={profile.id} capabilityFor={capabilityFor} categoryName={(id) => categoryNames.get(id)} onAction={handleAction} onStatus={(status) => { chooseLayout("list"); changeStatus(status); }} refreshKey={dutiesVersion} renderTask={(task) => taskCard(task, true)} scope={calendarScope} tenantId={profile.tenant_id} view={workspaceView} /></Suspense> : error && !keepLoadedTasks ? errorPanel : shouldShowTaskLoading(loading || loadedIdentity !== pageIdentity, hasCompletedInitialLoad.current && loadedIdentity === pageIdentity) ? <div aria-label="Loading tasks" className="flex flex-col gap-3">{[0, 1, 2].map((item) => <div className="h-28 animate-pulse rounded-2xl border border-task-border bg-task-muted" key={item} />)}</div> : scopedTasks.length === 0 ? <div className="flex min-h-[48dvh] flex-col items-center justify-center px-5 text-center"><span className="mb-5 flex size-20 items-center justify-center rounded-[1.75rem] bg-task-muted text-task-accent"><CheckCircle2 className="size-10" /></span><h2 className="text-2xl font-extrabold tracking-[-0.02em] text-task-text">{emptyState.title}</h2><p className="mt-1 max-w-sm text-sm text-task-text-muted">{emptyState.detail}</p></div> : <div className={classic ? "grid items-start gap-3" : "grid items-start gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-task-border max-sm:overflow-hidden max-sm:rounded-2xl max-sm:border max-sm:border-task-border max-sm:bg-task-bg"} data-task-list="">{profile ? scopedTasks.map((task) => <div className="min-w-0" key={task.id}>{exploring && task.id && sections[task.id] ? <span className="mb-1 inline-block rounded-full bg-tint-gold px-2 py-0.5 text-xs font-medium text-task-text">{TASK_SUBSECTION_LABELS[sections[task.id] ?? "mine"]}</span> : null}{task.id && anytimeIds.has(task.id) ? <div className="mb-1 px-1" data-testid="anytime-task-tag"><AnytimeTag /></div> : null}{taskCard(task)}</div>) : null}</div>}
+        {showDuties ? <OnDemandDutiesPanel onLoaded={setDuties} onOpenTask={openTask} reloadKey={dutiesVersion} showCards={board || lastTaskPage} /> : null}
         </>}
       </div>
 

@@ -7591,6 +7591,7 @@ export type Database = {
       task_instances: {
         Row: {
           on_demand: boolean
+          anytime: boolean
           upload_requirement_overridden: boolean
           deleted_at: string | null
           actual_datetime: string | null
@@ -7642,6 +7643,7 @@ export type Database = {
         }
         Insert: {
           on_demand?: boolean
+          anytime?: boolean
           upload_requirement_overridden?: boolean
           deleted_at?: string | null
           actual_datetime?: string | null
@@ -7693,6 +7695,7 @@ export type Database = {
         }
         Update: {
           on_demand?: boolean
+          anytime?: boolean
           upload_requirement_overridden?: boolean
           deleted_at?: string | null
           actual_datetime?: string | null
@@ -9187,6 +9190,7 @@ export type Database = {
       task_instances_live: {
         Row: {
           on_demand: boolean | null
+          anytime: boolean | null
           upload_requirement_overridden: boolean | null
           actual_datetime: string | null
           assignment_status: string | null

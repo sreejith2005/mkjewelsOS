@@ -175,22 +175,30 @@ describe("task workspace paging", () => {
     expect(screen.getByRole("button", { name: "FMS (99)" })).toBeTruthy();
   });
 
-  it("shows anytime duties as a closed bar above the tasks on every Pending page", async () => {
-    mocks.duties.mockResolvedValue([{ templateId: "d1", title: "Greet customer", description: null, triggerLabel: "Per Customer", taskType: "delegation",
-      priority: "medium", dueTime: null, requiresUpload: true, startedToday: 1, completedToday: 0, openCount: 1, openTaskId: "Started greeting" }]);
-    mocks.page.mockResolvedValue({ ...page("First of many"), tasks: [
+  it("shows anytime duties in the list itself, after every dated task, tagged Anytime (0629)", async () => {
+    mocks.duties.mockResolvedValue([
+      { templateId: "d1", title: "Greet customer", description: null, triggerLabel: "Per Customer", taskType: "delegation",
+        priority: "medium", dueTime: null, requiresUpload: true, startedToday: 1, completedToday: 0, openCount: 1, openTaskId: "Started greeting", anytimeTaskIds: ["Started greeting"] },
+      { templateId: "d2", title: "Polish the counter", description: null, triggerLabel: "As needed", taskType: "checklist",
+        priority: "medium", dueTime: null, requiresUpload: false, startedToday: 0, completedToday: 0, openCount: 0, openTaskId: null, anytimeTaskIds: [] },
+    ]);
+    mocks.page.mockResolvedValue({ ...page("First of many", 2), tasks: [
       { id: "First of many", title: "First of many", task_type: "delegation", assignees: [], isWatchedByViewer: false },
       { id: "Started greeting", title: "Started greeting", task_type: "delegation", task_template_id: "d1", assignees: [], isWatchedByViewer: false },
     ] });
     render(<TasksPage />);
-    const bar = await screen.findByRole("button", { name: /Anytime duties \(1\)/ });
     await screen.findByText("First of many");
-    expect(bar.getAttribute("aria-expanded")).toBe("false");
+    const offered = await screen.findByText("Polish the counter");
+    const dated = screen.getByText("First of many");
+    // No closed bar to open: the duty is on the page, below the dated work.
+    expect(screen.queryByRole("button", { name: /Anytime duties/ })).toBeNull();
+    expect(dated.compareDocumentPosition(offered) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Do it today: Polish the counter" })).toBeTruthy();
+    // A started one is in the list with the same plain tag; it is not offered twice.
+    expect(screen.getAllByTestId("anytime-task-tag")).toHaveLength(1);
     expect(screen.queryByText("Greet customer")).toBeNull();
-    expect(bar.compareDocumentPosition(screen.getByText("First of many")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Anytime duty · Per Customer")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Overdue/ }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Anytime duties/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Polish the counter")).toBeNull());
   });
 
   it("searches unopened subsections and restores the board on clear", async () => {
@@ -292,5 +300,15 @@ describe("task workspace paging", () => {
     render(<TasksPage />);
     expect(screen.getByRole("button", { name: /^Delegated/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: /^My Tasks/ })).toBeTruthy();
+  });
+
+  it("keeps not-started anytime duties for the last page of a long list", async () => {
+    mocks.duties.mockResolvedValue([{ templateId: "d2", title: "Polish the counter", description: null, triggerLabel: "As needed", taskType: "checklist",
+      priority: "medium", dueTime: null, requiresUpload: false, startedToday: 0, completedToday: 0, openCount: 0, openTaskId: null, anytimeTaskIds: [] }]);
+    mocks.page.mockResolvedValue(page("First of many", 120));
+    render(<TasksPage />);
+    await screen.findByText("First of many");
+    await waitFor(() => expect(mocks.duties).toHaveBeenCalled());
+    expect(screen.queryByText("Polish the counter")).toBeNull();
   });
 });

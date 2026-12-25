@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  anytimeDutiesToOffer,
+  anytimeTaskIds,
   isOnDemandSchedule,
   onDemandDutyProgress,
   onDemandTriggerLabel,
@@ -21,10 +23,10 @@ describe("on-demand duties", () => {
     expect(duties).toEqual([
       { templateId: "t1", title: "Offer water", description: null, triggerLabel: "Per Customer", taskType: "checklist",
         priority: "high", dueTime: "20:00:00", requiresUpload: false, startedToday: 3, completedToday: 2, openCount: 1,
-        openTaskId: "task-1" },
+        openTaskId: "task-1", anytimeTaskIds: [] },
       { templateId: "t2", title: "Visit report", description: null, triggerLabel: "As needed", taskType: "delegation",
         priority: "medium", dueTime: null, requiresUpload: false, startedToday: 0, completedToday: 0, openCount: 0,
-        openTaskId: null },
+        openTaskId: null, anytimeTaskIds: [] },
     ]);
   });
 
@@ -44,5 +46,18 @@ describe("on-demand duties", () => {
     expect(isOnDemandSchedule({ schedule_kind: "as_required" })).toBe(true);
     expect(isOnDemandSchedule({ schedule_kind: "daily" })).toBe(false);
     expect(onDemandTriggerLabel("  ")).toBe("As needed");
+  });
+});
+
+describe("anytime duties in the list (0629)", () => {
+  it("reads today's anytime tasks and offers only duties without an open task", () => {
+    const [first, second] = parseOnDemandDuties({ duties: [
+      { template_id: "a", title: "A", anytime_task_ids: ["t1", "", 3], open_task_id: "t1" },
+      { template_id: "b", title: "B" },
+    ] });
+    expect(first!.anytimeTaskIds).toEqual(["t1"]);
+    expect(second!.anytimeTaskIds).toEqual([]);
+    expect([...anytimeTaskIds([first!, second!])]).toEqual(["t1"]);
+    expect(anytimeDutiesToOffer([first!, second!]).map((duty) => duty.templateId)).toEqual(["b"]);
   });
 });
