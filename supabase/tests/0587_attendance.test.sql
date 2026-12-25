@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(37);
+select plan(38);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -132,10 +132,13 @@ select throws_ok($$ select public.attendance_salary(current_date) $$, '42501', n
 reset role;
 select pg_temp.sign_in('hr');
 set local role authenticated;
-select lives_ok(format($$ select public.attendance_person_save(%L, '{"must_check_in":true,"pay_basis":"monthly","pay_rate":30000}') $$, pg_temp.fid('profile_staff')), 'HR sets monthly pay');
-select is((select (x ->> 'gross')::numeric from jsonb_array_elements(public.attendance_salary((date_trunc('month', current_date) - interval '1 month')::date)) x
-  where x ->> 'user_id' = pg_temp.fid('profile_staff')::text),
-  round(30000.0 / extract(day from date_trunc('month', current_date) - interval '1 day')::numeric * 2, 2), 'monthly pay = rate / days in month x paid days');
+select lives_ok(format($$ select public.attendance_person_save(%L, '{"must_check_in":true,"pay_basis":"monthly","pay_rate":30000}') $$, pg_temp.fid('profile_staff')), 'HR sets the check-in rules; pay sent by an older page is left out');
+select throws_ok($$ select public.salary_people() $$, '42501', null, 'salary has its own list since 0625');
+reset role;
+insert into attendance.salary_access (tenant_id, user_profile_id, can_change) values (pg_temp.fid('tenant'), pg_temp.fid('profile_hr'), true);
+select pg_temp.sign_in('hr');
+set local role authenticated;
+select lives_ok(format($$ select public.salary_pay_save(jsonb_build_array(jsonb_build_object('user_id', %L::text, 'gross', 30000))) $$, pg_temp.fid('profile_staff')), 'on the list, HR sets the monthly salary');
 select is(public.attendance_salary_publish((date_trunc('month', current_date) - interval '1 month')::date, array[pg_temp.fid('profile_staff')]), 1, 'HR publishes the slip');
 reset role;
 select pg_temp.sign_in('staff');

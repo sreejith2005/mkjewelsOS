@@ -36,7 +36,7 @@ function tabsFor(home: AttendanceHome, workingStatus: boolean, audit: boolean): 
 }
 
 type PageProps = Readonly<{
-  search: string; navigate: (to: string) => void; company: string;
+  search: string; navigate: (to: string) => void;
   /** "status": the person may open only the former Availability (working status and leave), not Attendance (0609). */
   mode?: "full" | "status";
   /** Availability's board (Team > Working status): its section, availability.manage_others and its Developer Mode part. */
@@ -51,7 +51,7 @@ export function AttendancePage({ mode = "full", ...props }: PageProps) {
 }
 
 /** Every read and change is checked by the database. */
-function FullAttendance({ search, navigate, company, workingStatus = false, audit = false }: Omit<PageProps, "mode">) {
+function FullAttendance({ search, navigate, workingStatus = false, audit = false }: Omit<PageProps, "mode">) {
   const state = useAttendanceLoad(() => loadAttendanceHome(), "home");
   const requested = attendanceTab(search);
   const loaded = state.data;
@@ -76,7 +76,7 @@ function FullAttendance({ search, navigate, company, workingStatus = false, audi
         : tab === "requests" ? <Requests home={home} onChanged={changed} />
         : tab === "leave" ? <div className="ds-card p-4 sm:p-5"><LeaveApplications /></div>
         : tab === "team" ? <TeamTab home={home} navigate={navigate} onChanged={changed} register={home.can.view_team} search={search} workingStatus={workingStatus} />
-        : tab === "salary" ? <Salary company={company} payroll={home.can.payroll} />
+        : tab === "salary" ? <Salary all={home.can.salary_all ?? 0} level={home.can.salary ?? 0} navigate={navigate} search={search} />
         : tab === "audit" ? <Audit />
         : <Setup payroll={home.can.payroll} />}
     </div>
@@ -106,7 +106,7 @@ type StatusView = "status" | "leave";
  * Attendance for people who may open only the former Availability (0609): its board and leave, without loading
  * Attendance itself (the register, faces and salary stay closed, and the database refuses them anyway).
  */
-function StatusOnly({ search, navigate }: Omit<PageProps, "mode" | "company" | "workingStatus" | "audit">) {
+function StatusOnly({ search, navigate }: Omit<PageProps, "mode" | "workingStatus" | "audit">) {
   const featureOpen = useFeatureOpen();
   const options = ([{ id: "status", label: "Working status" }, { id: "leave", label: "Leave" }] as const)
     .filter((option) => featureOpen(option.id === "status" ? "attendance.team.status" : "attendance.leave"));

@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
+import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -30,12 +30,12 @@ export type AttendancePerson = Readonly<{
   id: string; name: string; code: string | null; role: string; branch_id: string | null; branch: string | null; week_off: readonly string[];
   /** Names of the locations they check in at now, whether they are left out of check-in, and whether they have to today (0622). */ places?: readonly string[]; skipped?: boolean; expected?: boolean;
   set_up: boolean; check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
-  location_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
+  location_ids: readonly string[];
   department_id: string | null; department: string | null; branch_ids: readonly string[]; since: string | null;
 }>;
 export type PersonChanges = Partial<{
   check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
-  location_ids: readonly string[]; branch_ids: readonly string[]; pay_basis: PayBasis | null; pay_rate: number | null;
+  location_ids: readonly string[]; branch_ids: readonly string[];
 }>;
 
 export const loadAttendanceHome = () => call<AttendanceHome>("attendance_home");
@@ -126,9 +126,6 @@ export const enrolAttendanceBranch = (branch: string) => call<number>("attendanc
 export const setAttendanceDay = (user: string, day: string, kind: "week_off" | "working_day" | null, note?: string) =>
   call<null>("attendance_day_override", { p_user: user, p_day: day, p_kind: kind, ...(note ? { p_note: note } : {}) });
 
-export const loadSalary = (month: string, branch: string | null) => call<SalarySlip[]>("attendance_salary", { p_month: month, ...(branch ? { p_branch: branch } : {}) });
-export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
-export const loadPayslips = (user?: string) => call<SalarySlip[]>("attendance_payslips", user ? { p_user: user } : {});
 
 export const saveOnDuty = (from: string, to: string, place: string, reason: string) =>
   call<string>("attendance_on_duty_save", { p_from: from, p_to: to, p_place: place, p_reason: reason });

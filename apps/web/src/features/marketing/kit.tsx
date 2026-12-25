@@ -218,7 +218,7 @@ export async function saveExcel(what: "campaign" | "results" | "spend", id: stri
   window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 /** Prints one document (or saves it as a PDF from the print window), in the light theme, without the app around it. */
-export function printDocument(node: HTMLElement | null, title: string) {
+export function printDocument(node: HTMLElement | null, title: string, extraRules = "") {
   if (!node) return;
   const frame = document.createElement("iframe");
   frame.className = "fixed size-0 border-0";
@@ -228,6 +228,7 @@ export function printDocument(node: HTMLElement | null, title: string) {
   for (const style of document.querySelectorAll('style,link[rel="stylesheet"]')) page.head.append(style.cloneNode(true));
   const rules = page.createElement("style");
   rules.textContent = "@page{size:A4;margin:14mm}html,body{background:#fff!important;min-height:0!important;height:auto!important;font-size:10.5pt}[data-screen]{display:none!important}[data-print]{display:block!important}.scroll-x{overflow:visible!important;border:0!important}table{width:100%;font-size:8.5pt}th,td{padding:3px 5px!important}th{white-space:normal!important}thead{display:table-header-group}tr,figure,li,dl>div{break-inside:avoid}header,h2,h3{break-after:avoid}.md\\:block{display:block!important}.md\\:hidden{display:none!important}.sm\\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important}";
+  if (extraRules) rules.textContent += extraRules;
   page.head.append(rules);
   page.body.append(page.importNode(node, true));
   window.setTimeout(() => { frame.contentWindow!.focus(); frame.contentWindow!.print(); window.setTimeout(() => frame.remove(), 1000); }, 400);

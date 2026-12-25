@@ -681,10 +681,13 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 ## Attendance and Developer Mode (2026-12-19, migration 0587)
 
 - [ ] Menu > Team > Attendance for a staff member: Today asks for location; inside a set location "Check in" works and shows "At location"; far away it says the distance; Check out after a minute.
-- [ ] HR: Setup > Locations add (Use my current location), People > Add everyone in this store, one person Anywhere, one with visits (note required), pay set.
+- [ ] HR: Setup > Locations add (Use my current location), People > Add everyone in this store, one person Anywhere, one with visits (note required).
 - [ ] My days calendar and list; Ask for correction; HR approves under Requests > To review; the day turns Present; a reject needs a reason; nobody decides their own.
 - [ ] Team > Day / Week / Month with store filter; a person's month opens from a row.
-- [ ] Salary > Payroll for last month: monthly, daily and hourly people; Publish slips; the person sees the slip and can print it.
+- [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours, one with a Part A.
+- [ ] Salary > PF and PT: a group with people ticked; the cut is on their slips and on nobody else's.
+- [ ] Salary > Payroll for last month: a slip is one A4 page with logo and footer; Print all slips gives one page each; Publish slips, and the person sees and prints it.
+- [ ] Who sees salary: a Director sees everyone; HR on the list sees; an Admin and an employee see only My slips. After choosing a salary master, a Super Admin off the list sees only My slips.
 - [ ] Rules > "Mark absent when nobody checks in" on with a past time: a person who must check in is marked absent within 10 minutes and their tasks go to the buddy; checking in gives them back. Leave it off afterwards unless approved.
 - [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.

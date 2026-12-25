@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
-import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
+import type { FaceMode } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
   ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
@@ -11,7 +11,8 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
-import { dayLabel, indiaToday, rupees, Segmented, useAttendanceLoad } from "./parts";
+import { dayLabel, indiaToday, Segmented, useAttendanceLoad } from "./parts";
+import { pushPage } from "@/lib/backStack";
 import { StreetMap } from "./StreetMap";
 
 type Part = "people" | "approvers" | "locations" | "holidays" | "rules";
@@ -65,7 +66,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[44rem] text-sm">
             <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
-              {["Person", "Checks in at", "Must check in", "Week off", payroll ? "Pay" : null].filter(Boolean).map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
+              {["Person", "Checks in at", "Must check in", "Week off"].map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
             </tr></thead>
             <tbody>
               {people.map((person) => (
@@ -77,7 +78,6 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                   </td>
                   <td className="px-4 py-2 sm:px-5">{person.skipped ? "No" : person.set_up ? person.must_check_in ? "Yes" : "No" : person.expected === undefined ? <span className="text-task-text-muted">Not set up</span> : person.expected ? "Yes" : <span className="text-task-text-muted">While Check in first is on</span>}</td>
                   <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
-                  {payroll ? <td className="px-4 py-2 tabular-nums sm:px-5">{person.pay_basis ? `${rupees(person.pay_rate)} / ${person.pay_basis === "monthly" ? "month" : person.pay_basis === "daily" ? "day" : "hour"}` : "—"}</td> : null}
                 </tr>
               ))}
             </tbody>
@@ -105,8 +105,6 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
     if (throughStore(location)) { setStores(stores.filter((id) => id !== location.branch_id)); setLocations([...new Set([...locations, ...setup.locations.filter((item) => item.branch_id === location.branch_id).map((item) => item.id)])].filter((id) => id !== location.id)); return; }
     setLocations(locations.filter((id) => id !== location.id));
   };
-  const [basis, setBasis] = useState<PayBasis | "">(person.pay_basis ?? "");
-  const [rate, setRate] = useState(person.pay_rate === null ? "" : String(person.pay_rate));
   const [moveDay, setMoveDay] = useState(indiaToday());
   const [moveKind, setMoveKind] = useState<"working_day" | "week_off" | "">("working_day");
   const [busy, setBusy] = useState(false);
@@ -118,7 +116,6 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
     const followsUsers = !extra.length && stores.length === 1 && stores[0] === person.branch_id;
     saveAttendancePerson(person.id, {
       check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: extra, branch_ids: followsUsers ? [] : stores,
-      ...(payroll ? { pay_basis: basis || null, pay_rate: rate === "" ? null : Number(rate) } : {}),
     }).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
   };
   const moveWeekOff = () => {
@@ -179,14 +176,7 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
         {payroll ? (
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-task-text">Pay</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block"><span className="label">Paid</span>
-                <select className="field" onChange={(event) => setBasis(event.target.value as PayBasis | "")} value={basis}>
-                  <option value="">Not set</option><option value="monthly">Monthly salary</option><option value="daily">Per day</option><option value="hourly">Per hour</option>
-                </select>
-              </label>
-              <label className="block"><span className="label">{basis === "daily" ? "Rate per day (₹)" : basis === "hourly" ? "Rate per hour (₹)" : "Monthly salary (₹)"}</span><input className="field" inputMode="decimal" min={0} onChange={(event) => setRate(event.target.value)} type="number" value={rate} /></label>
-            </div>
+            <Button onClick={() => { pushPage("/attendance?tab=salary&view=pay"); window.dispatchEvent(new PopStateEvent("popstate")); }} variant="secondary">Monthly salary</Button>
           </section>
         ) : null}
         {failure ? <Notice tone="danger">{failure}</Notice> : null}
@@ -404,13 +394,13 @@ function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: Attendance
         </div>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-task-text">Salary</h3>
-          <label className="block max-w-sm"><span className="label">Monthly salary per day</span>
+          <label className="block max-w-sm"><span className="label">Rate per day</span>
             <select className="field" onChange={(event) => set("month_days", event.target.value === "fixed_30" ? "fixed_30" : "calendar")} value={value.month_days}>
               <option value="calendar">Salary ÷ days in the month</option><option value="fixed_30">Salary ÷ 30</option>
             </select>
           </label>
-          <Switch checked={value.paid_leave} hint="Approved leave counts as a paid day for monthly pay." label="Leave is paid" onChange={(next) => set("paid_leave", next)} />
-          <Switch checked={value.pay_off_day_work} hint="For monthly pay, a day worked on a week off or holiday is paid as an extra day." label="Pay extra for working on a week off or holiday" onChange={(next) => set("pay_off_day_work", next)} />
+          <Switch checked={value.paid_leave} hint="Only while no leave day is credited every month (Salary > Slip details)." label="Leave is paid" onChange={(next) => set("paid_leave", next)} />
+          <Switch checked={value.pay_off_day_work} hint="A day worked on a week off or holiday is added to the slip under OT." label="Pay extra for working on a week off or holiday" onChange={(next) => set("pay_off_day_work", next)} />
         </div>
         {failure ? <Notice tone="danger">{failure}</Notice> : null}
         <div className="flex justify-end"><Button disabled={busy} type="submit">{busy ? "Saving…" : "Save rules"}</Button></div>

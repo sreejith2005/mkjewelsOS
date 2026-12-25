@@ -580,7 +580,7 @@ function AppShell() {
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
-    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" audit={seesAudit} mode={attendanceView ?? "full"} navigate={navigate} search={requestedPage === "attendance" || requestedPage === "availability" ? search : ""} workingStatus={workingStatusOpen} />
+    : currentPage === "attendance" ? <AttendancePage audit={seesAudit} mode={attendanceView ?? "full"} navigate={navigate} search={requestedPage === "attendance" || requestedPage === "availability" ? search : ""} workingStatus={workingStatusOpen} />
     : currentPage === "calls" ? <CallsSection navigate={navigate} search={search} />
     : currentPage === "training" ? <TrainingPage access={effectiveAccess} controls={sectionControls} navigate={navigate} onShowTour={() => setTourReplay(true)} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />

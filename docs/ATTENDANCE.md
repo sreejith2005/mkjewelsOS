@@ -14,7 +14,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
 | Leave | everyone | The existing leave applications (migrations 0174-0178): apply, handover, summary, HR review. Was in Availability until 0609 |
 | Team | `attendance.view_team` or approver (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
-| Salary | everyone sees own published slips; `attendance.payroll` sees Payroll | Month salary for everyone set up, Publish slips, printable slip |
+| Salary | everyone sees own published slips; the salary list (below) decides the rest | Payroll, Monthly salary, PF and PT, Slip details, Who sees salary, My slips |
 | Setup | `attendance.manage` | People, Locations, Holidays, Rules |
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
@@ -76,7 +76,8 @@ still the evidence of check-in, and every `availability.*` permission and the Av
 | `attendance.review` | Super Admin, Admin, HR | Decide corrections; nobody decides their own |
 | `attendance.manage` | Super Admin, Admin, HR | Locations, people rules, holidays, moved week offs, rules |
 | `attendance.audit` | Super Admin only, until given | Alerts, everyone's check-in places, change history (0620) |
-| `attendance.payroll` | Super Admin, HR | Pay basis and rate, salary for a month, publish slips |
+
+Salary is not a permission since 0625 (`attendance.payroll` is gone): see "Who sees salary" below.
 
 The section has a Developer Mode switch like every other section (`assert_module_enabled('attendance')`).
 
@@ -167,17 +168,44 @@ steps for the day move to the buddy (or need coverage) exactly as when HR marks 
 entry, never over approved leave); an approved correction clears only an automatic absence. The job never overwrites
 anything already recorded.
 
-## Salary (`attendance.slip`)
+## Salary (migration 0625, owner 2026-12-25)
 
-| Basis | Paid days / amount |
+The slip is the company's "Employee Salary & Attendance Sheet" on its letterhead, one A4 page (`SalarySheetView.tsx`,
+`SHEET_PRINT`). `attendance.slip` works everything out; the browser only shows it.
+
+**Entered per person** (Salary > Monthly salary): the monthly gross. Optional: paid by Hours instead of Days, Part A
+(cheque) when it is less than the gross, a PF / PT group, the date of joining.
+
+| Line | How it is counted |
 |---|---|
-| Monthly | rate ÷ days in month (or ÷ 30) × (present + ½ half days + week offs + holidays + paid leave + no-check-in days for people who need not check in) + extra off-day work (setting) |
-| Daily | rate × (present + ½ half days, off days worked count as days) |
-| Hourly | rate × hours between check-in and check-out |
+| Rate per day | gross ÷ 30 (Setup > Rules can change it to the days in the month) |
+| Rate per hour | rate per day ÷ hours of a full day (Setup > Rules) |
+| Present | days present + ½ half days + week offs + holidays + tour + days without a record (before attendance started, or no check-in needed). Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
+| Late cut | off until set in Slip details: every N late days cost so many days |
+| Earned | rate × (present − late cut) |
+| Paid leave | one day a month is credited in Step 3 to everyone with a salary, at the Part B rate if there is a Part B, as on the company's own sheet. Approved leave itself is then not counted as present. Credit 0 in Slip details: approved leave is paid as present instead |
+| PF | percent of basic (a percent of the earned Part A), basic at most the group's ceiling |
+| PT | the group's amount, its own amount in February |
+| ESIC | percent of earned Part A, only for groups that cut it |
+| Arrears, voucher, OT, balance, other deductions | typed for one month (slip > Change this month) |
 
-Deductions (PT and others) are not calculated yet: `deductions` is empty and net = gross rounded. "Publish slips"
-(after the month ends) stores a snapshot per person in `attendance.payslips` (re-publishing replaces it, version + 1) and
-notifies each person; people see only their own slips.
+Deductions come off Part A only. The rules of a group are what HR enters; JewelOS does not follow the law by itself.
+"Publish slips" (after the month ends) keeps a copy per person in `attendance.payslips` and notifies each person;
+publishing again replaces it. Salaries, groups and rules changed later do not change a published slip.
+
+### Who sees salary
+
+`attendance.salary_level(actor, target, all)`: 0 only the own published slips, 1 sees, 2 changes, 3 master.
+
+- **Directors** see and change by default; two switches turn that off. A Director limited to stores gets those stores.
+- **The list**: a person, department or designation, for every store or one, with or without **Can change**.
+- **Salary master**: decides the list. Until there is one, Super Admins do and see everything. From then on a Super Admin
+  sees no salary but their own unless they are on the list.
+- Nobody but a master changes their own salary. Every refusal is in the database, not only in the menu.
+- Amounts are in private tables (`attendance.pay`, `pay_groups`, `pay_adjustments`, `payslips`) without any grant to the
+  app; changes are in `attendance.salary_log`. `audit_logs`, which Admins read, says that salary changed, never the amount.
+- Whoever has the Supabase dashboard can read the database, and a Super Admin can reset a person's password: this list
+  is not a protection against them.
 
 ## Data and security
 
@@ -234,8 +262,8 @@ the phone. The recorded time is always the server's, whatever the phone says.
 or for people who see the team), or with `attendance.audit` everyone's day. The coordinates open Google Maps only when pressed.
 
 **Change history.** `attendance_history` lists every audit row of Attendance and of leave and working status: who, when, for whom, before and
-after. An approved correction shows the times it replaced. A person's own check-in is not a change. Pay is left out without
-`attendance.payroll`. `audit_logs` itself hides these rows from anyone without `attendance.audit`, also from Admins.
+after. An approved correction shows the times it replaced. A person's own check-in is not a change. Salary changes are not in it:
+they have their own history (0625). `audit_logs` itself hides these rows from anyone without `attendance.audit`, also from Admins.
 
 **Check in first** (Setup > Rules; a switch that is off until someone turns it on, 0621). On, it covers everyone who may check in, set up under
 People or not, except people with **Must check in** off and those under **Does not check in**. Until such a person has checked in, only Attendance (with Leave) and
