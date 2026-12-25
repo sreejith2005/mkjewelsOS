@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, rupeesInWords, salaryRates, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
+import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, oneSalary, rupeesInWords, salaryRates, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
 
 describe("attendance helpers", () => {
   it("measures distance like the server", () => {
@@ -88,4 +88,13 @@ describe("the salary sheet", () => {
     [41_466.67, "Forty-one Thousand Four Hundred and Sixty-six Rupees and Sixty-seven Paise Only"],
     [1_23_45_678, "One Crore Twenty-three Lakh Forty-five Thousand Six Hundred and Seventy-eight Rupees Only"],
   ])("writes %s in words", (amount, words) => expect(rupeesInWords(amount)).toBe(words));
+  it("shows a slip published in two parts as one salary", () => {
+    const slip = oneSalary({
+      sheet: 1, user_id: "u", name: "A", code: null, designation: null, department: null, joined_on: null, month: "2026-11-01", unit: "days", ready: true, complete: true, group: null, full_day_hours: 8, divisor: 30,
+      units: { total: 30, present: 30, late: 0, effective: 30, credit: 1, absent: 0, open: 0 }, counts: {}, gross: 40_000, net: 39_133.33, note: null, notes: [], rate: [1000, 333.33, 1333.33], earned: [30_000, 10_000, 40_000],
+      deductions: { pt: 200, pf: 1800, esic: 0, other: 0, total: 2000, pf_percent: 12, esic_percent: 0 }, additions: { arrears: [500, 0], voucher: [0, 250], ot: [0, 0], leave: [0, 333.33], total: [500, 583.33] }, balance: [50, 0],
+    });
+    expect(slip.earnings).toEqual({ basic: 20_000, hra: 10_000, other: 10_000, incentive: 0, ot: 0, leave: 333.33, arrears: 500, voucher: 250, total: 41_083.33 });
+    expect(Math.round((slip.earnings.total - slip.deductions.total + slip.balance) * 100) / 100).toBe(39_133.33);
+  });
 });

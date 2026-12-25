@@ -160,35 +160,54 @@ export function changedFields(change: Pick<AttendanceChange, "old" | "new">): re
     .filter((item) => item.after !== null || item.before !== null ? ABOUT.has(item.field) || JSON.stringify(item.before) !== JSON.stringify(item.after) : false);
 }
 
-/** Part A is paid by cheque, Part B the rest. */
-export type SalaryPair = readonly [a: number, b: number];
 export type SalaryUnit = "days" | "hours";
-/** One person's salary and attendance sheet for a month (attendance.slip, 0625). `units` counts days, or hours for someone paid by the hour. */
-export type SalarySheet = Readonly<{
-  sheet: 1; user_id: string; name: string; code: string | null; designation: string | null; department: string | null; joined_on: string | null; month: string; unit: SalaryUnit;
+type SlipHead = Readonly<{
+  user_id: string; name: string; code: string | null; designation: string | null; department: string | null; joined_on: string | null; month: string; unit: SalaryUnit;
   ready: boolean; complete: boolean; group: string | null; full_day_hours: number; divisor: number;
   units: Readonly<{ total: number; present: number; late: number; effective: number; credit: number; absent: number; open: number }>;
   counts: Readonly<Record<string, number>>;
-  gross: number; salary: SalaryPair; rate: readonly [a: number, b: number, both: number];
-  deductions: Readonly<{ pt: number; pf: number; esic: number; other: number; total: number; pf_percent: number; esic_percent: number }>;
-  additions: Readonly<{ arrears: SalaryPair; voucher: SalaryPair; ot: SalaryPair; leave: SalaryPair; total: SalaryPair }>;
-  earned: readonly [a: number, b: number, both: number]; balance: SalaryPair; payable: SalaryPair; net: number; note: string | null; notes: readonly string[];
-  prepared_by?: string | null; approved_by?: string | null; adjust?: SalaryAdjust;
+  gross: number; net: number; note: string | null; notes: readonly string[];
+  prepared_by?: string | null; approved_by?: string | null;
   branch?: string | null; can_change?: boolean; published?: Readonly<{ at: string; net: number; version: number }> | null; published_at?: string; version?: number;
+}>;
+/** One person's salary for a month (attendance.slip, 0626). `units` counts days, or hours for someone paid by the hour. */
+export type SalarySlip = SlipHead & Readonly<{
+  sheet: 2; rate: number; earned: number; basic_percent: number; hra_percent: number;
+  earnings: Readonly<{ basic: number; hra: number; other: number; incentive: number; ot: number; leave: number; arrears: number; voucher: number; total: number }>;
+  deductions: Readonly<{ other: number; pf: number; pt: number; esic: number; total: number; pf_percent: number; pf_base: number; esic_percent: number }>;
+  balance: number; adjust?: SalaryAdjust;
+}>;
+type Pair = readonly [a: number, b: number];
+/** Slips worked out by 0625, in two parts. */
+export type SplitSalarySlip = SlipHead & Readonly<{
+  sheet: 1; rate: readonly [a: number, b: number, both: number]; earned: readonly [a: number, b: number, both: number];
+  deductions: Readonly<{ pt: number; pf: number; esic: number; other: number; total: number; pf_percent: number; esic_percent: number }>;
+  additions: Readonly<{ arrears: Pair; voucher: Pair; ot: Pair; leave: Pair; total: Pair }>; balance: Pair;
 }>;
 /** Slips published before 0625 hold only their totals in this form. */
 export type OldSalarySlip = Readonly<{ sheet?: undefined; user_id: string; name: string; month: string; paid_days: number; gross: number; net: number; published_at?: string }>;
-export type SalaryAdjust = Readonly<{ arrears_a: number; arrears_b: number; voucher_a: number; voucher_b: number; ot_a: number; ot_b: number; balance_a: number; balance_b: number; other_deduction: number; note: string }>;
+export type StoredSalarySlip = SalarySlip | SplitSalarySlip | OldSalarySlip;
+/** A slip in two parts as one salary: the parts together, split into Basic, HRA and Other allowances. */
+export function oneSalary(slip: SplitSalarySlip): SalarySlip {
+  const { additions: a, balance, deductions, earned, rate, sheet: _parts, ...head } = slip;
+  const both = (pair: Pair) => Math.round((pair[0] + pair[1]) * 100) / 100;
+  const basic = Math.round(earned[2] * 0.5); const hra = Math.round(basic * 0.5);
+  return {
+    ...head, sheet: 2, rate: rate[2], earned: earned[2], basic_percent: 50, hra_percent: 50, balance: both(balance), deductions: { ...deductions, pf_base: 0 },
+    earnings: { basic, hra, other: Math.round((earned[2] - basic - hra) * 100) / 100, incentive: 0, ot: both(a.ot), leave: both(a.leave), arrears: both(a.arrears), voucher: both(a.voucher), total: Math.round((earned[2] + a.total[0] + a.total[1]) * 100) / 100 },
+  };
+}
+export type SalaryAdjust = Readonly<{ arrears_a: number; voucher_a: number; ot_a: number; incentive: number; balance_a: number; other_deduction: number; note: string }>;
 export type SalaryPerson = Readonly<{
   id: string; name: string; code: string | null; branch: string | null; department: string | null; designation: string | null;
-  unit: SalaryUnit; gross: number | null; cheque: number | null; joined_on: string | null; group_id: string | null; can_change: boolean;
+  unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean;
 }>;
 export type SalaryPeople = Readonly<{ level: number; all: number; full_day_hours: number; month_days: "calendar" | "fixed_30"; groups: readonly Readonly<{ id: string; name: string }>[]; people: readonly SalaryPerson[] }>;
 export type SalaryGroup = Readonly<{
   id: string | null; name: string; basic_percent: number; pf_percent: number; pf_cap: number | null; pt_amount: number; pt_february: number; esic_percent: number; esic_limit: number | null; members: readonly string[];
 }>;
 export type SalaryLetterhead = Readonly<Partial<Record<"company" | "cin" | "address" | "phone" | "email" | "website" | "instagram" | "facebook" | "approved_by" | "logo", string>>>;
-export type SalarySettings = Readonly<{ leave_credit: number; leave_credit_part_b: boolean; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
+export type SalarySettings = Readonly<{ basic_percent: number; hra_percent: number; leave_credit: number; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
 type Named = Readonly<{ id: string; name: string }>;
 export type SalaryAccessKind = "person" | "department" | "designation";
 export type SalaryAccess = Readonly<{

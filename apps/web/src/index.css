@@ -208,26 +208,33 @@
 @layer components {
   /* The salary slip: a sheet of paper with the company's own document colours, the same in both themes and in print. */
   .salary-sheet {
-    --sheet-ink: 38 38 38; --sheet-bar: 36 70 100; --sheet-head: 220 233 242; --sheet-strong: 238 243 248; --sheet-line: 168 184 198; --sheet-brand: 74 33 28;
-    max-width: 52rem; margin-inline: auto; padding: 1.25rem; background-color: #fff; color: rgb(var(--sheet-ink)); font-size: 0.8125rem; line-height: 1.35;
+    --sheet-ink: 30 30 30; --sheet-strong: 246 241 237; --sheet-line: 176 164 158; --sheet-brand: 74 33 28;
+    max-width: 52rem; margin-inline: auto; padding: 1.5rem; background-color: #fff; color: rgb(var(--sheet-ink)); font-size: 0.875rem; line-height: 1.4;
   }
-  .salary-sheet header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
-  .salary-sheet .sheet-logo { height: 5.5rem; width: auto; max-width: 12rem; object-fit: contain; color: rgb(var(--sheet-brand)); }
-  .salary-sheet h2 { margin: 0.4rem 0; text-align: center; font-size: 1.35em; font-weight: 800; text-transform: uppercase; color: rgb(var(--sheet-bar)); }
-  .salary-sheet table { width: 100%; margin-top: 0.4rem; border-collapse: collapse; table-layout: fixed; }
-  .salary-sheet caption { padding: 0.3rem 0.5rem; text-align: left; font-weight: 700; text-transform: uppercase; background-color: rgb(var(--sheet-bar)); color: #fff; }
-  .salary-sheet th, .salary-sheet td { padding: 0.25rem 0.5rem; border: 1px solid rgb(var(--sheet-line)); font-weight: 400; text-align: left; overflow-wrap: anywhere; }
-  .salary-sheet td { text-align: right; font-variant-numeric: tabular-nums; }
-  .salary-sheet thead th, .salary-sheet .sheet-who th, .salary-sheet .sheet-sign th { font-weight: 700; background-color: rgb(var(--sheet-head)); color: rgb(var(--sheet-bar)); text-transform: uppercase; font-size: 0.92em; }
-  .salary-sheet thead th + th { text-align: right; }
-  .salary-sheet .sheet-strong > * { font-weight: 700; background-color: rgb(var(--sheet-strong)); }
-  .salary-sheet .sheet-who td { text-align: left; }
-  .salary-sheet .sheet-days th:nth-child(odd) { width: 36%; text-align: left; }
-  .salary-sheet .sheet-sign :is(th, td) { text-align: center; height: 1.6rem; }
-  .salary-sheet .sheet-note { margin: 0.25rem 0.25rem 0; font-size: 0.92em; }
-  .salary-sheet footer { display: grid; justify-items: center; margin-top: 0.6rem; font-size: 0.92em; text-align: center; color: rgb(var(--sheet-brand)); white-space: pre-wrap; }
-  .salary-sheet footer b { font-family: Georgia, "Times New Roman", serif; font-size: 1.15em; text-transform: uppercase; }
-  .salary-sheet footer hr { width: 100%; margin: 0.2rem 0; border: 0; border-top: 1.5px solid rgb(var(--sheet-brand)); }
+  .salary-sheet header { display: grid; justify-items: end; gap: 0.75rem; }
+  .salary-sheet .sheet-logo { height: 7rem; width: auto; max-width: 14rem; object-fit: contain; color: rgb(var(--sheet-brand)); }
+  .salary-sheet h2 { margin: 0.25rem 0 0.5rem; text-align: center; font-size: 1.3em; font-weight: 700; color: rgb(var(--sheet-brand)); }
+  .salary-sheet table { width: 100%; margin-top: 0.6rem; border-collapse: collapse; table-layout: fixed; }
+  .salary-sheet caption { padding: 0.15rem 0; text-align: left; font-weight: 700; color: rgb(var(--sheet-brand)); }
+  .salary-sheet th, .salary-sheet td { padding: 0.3rem 0.55rem; border: 1px solid rgb(var(--sheet-line)); font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+  .salary-sheet td, .salary-sheet .sheet-right { text-align: right; font-variant-numeric: tabular-nums; }
+  .salary-sheet .sheet-text, .salary-sheet .sheet-who td { text-align: left; }
+  .salary-sheet .sheet-slip thead > tr > *, .salary-sheet .sheet-sign :is(th, td) { text-align: center; }
+  .salary-sheet .sheet-company { font-size: 1.15em; font-weight: 700; color: rgb(var(--sheet-brand)); }
+  .salary-sheet .sheet-strong > *, .salary-sheet .sheet-total > *, .salary-sheet .sheet-sign th { font-weight: 700; background-color: rgb(var(--sheet-strong)); }
+  .salary-sheet .sheet-total > * { border-block: 2px solid rgb(var(--sheet-brand)); font-size: 1.08em; }
+  .salary-sheet .sheet-sign td { height: 2.4rem; }
+  .salary-sheet .sheet-letter { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+  .salary-sheet .sheet-signatory { margin-top: 1.25rem; }
+  .salary-sheet .sheet-note { margin-top: 0.6rem; font-size: 0.9em; }
+  .salary-sheet footer { display: grid; justify-items: center; margin-top: 1rem; font-size: 0.92em; text-align: center; color: rgb(var(--sheet-brand)); }
+  .salary-sheet footer b { font-family: Georgia, "Times New Roman", serif; font-size: 1.2em; text-transform: uppercase; }
+  .salary-sheet footer hr { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1.5px solid rgb(var(--sheet-brand)); }
+  .salary-sheet .sheet-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.15rem 0.9rem; }
+  .salary-sheet .sheet-line > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .salary-sheet .sheet-line svg { width: 1.05em; height: 1.05em; flex: none; }
+  .salary-sheet .sheet-line > svg { margin-right: -0.55rem; }
+  .salary-sheet .sheet-line i { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border: 1px solid; border-radius: 999px; font-style: normal; font-weight: 700; line-height: 1; }
 
   .glass-card {
     @apply border border-task-border bg-charcoal shadow-lift;

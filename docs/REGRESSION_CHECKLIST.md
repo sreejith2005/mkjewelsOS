@@ -684,9 +684,9 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] HR: Setup > Locations add (Use my current location), People > Add everyone in this store, one person Anywhere, one with visits (note required).
 - [ ] My days calendar and list; Ask for correction; HR approves under Requests > To review; the day turns Present; a reject needs a reason; nobody decides their own.
 - [ ] Team > Day / Week / Month with store filter; a person's month opens from a row.
-- [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours, one with a Part A.
+- [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours. No Part A or Part B anywhere.
 - [ ] Salary > PF and PT: a group with people ticked; the cut is on their slips and on nobody else's.
-- [ ] Salary > Payroll for last month: a slip is one A4 page with logo and footer; Print all slips gives one page each; Publish slips, and the person sees and prints it.
+- [ ] Salary > Payroll for last month: **Salary slip** and **Detailed slip** show the same net, each one A4 page with logo and footer; a full month pays the gross; Print all slips gives one page each; Publish slips, and the person sees and prints it.
 - [ ] Who sees salary: a Director sees everyone; HR on the list sees; an Admin and an employee see only My slips. After choosing a salary master, a Super Admin off the list sees only My slips.
 - [ ] Rules > "Mark absent when nobody checks in" on with a past time: a person who must check in is marked absent within 10 minutes and their tasks go to the buddy; checking in gives them back. Leave it off afterwards unless approved.
 - [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
