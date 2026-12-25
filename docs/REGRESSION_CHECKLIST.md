@@ -693,7 +693,8 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 ## Attendance safeguards (2026-12-25, migration 0620)
 
 - [ ] iPhone and Android, first sign-in on the phone and the next day: the camera picture shows within a second or two and the button works at once.
-- [ ] A person with Must check in: before the check-in only Attendance, Leave and Training Videos; a Tasks link lands on Attendance and opens Tasks after the check-in. Someone on leave or a week off is not stopped.
+- [ ] Setup > Rules > Check in first is off at first and nobody is stopped. Turn it on, then: before the check-in only Attendance, Leave and Training Videos; a Tasks link lands on Attendance and opens Tasks after the check-in. Someone on leave or a week off is not stopped.
+- [ ] Does not check in: add a person and a designation. They see no check-in on Home or in Attendance, are not stopped and not marked absent; removed, they check in again.
 - [ ] Phone clock moved by 10 minutes: refused, alert under Audit. Android app 5 with a fake location app: refused, alert.
 - [ ] Audit is there for a Super Admin, not for HR until given. Approving a correction shows in Change history with old and new time.
 - [ ] Team > a person > a day: map, distance and coordinates of each check-in and check-out.

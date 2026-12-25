@@ -67,7 +67,7 @@ export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
   can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean }>;
   settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string }>;
-  rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean }>;
+  rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; /** Left out of check-in under Setup > Rules (0621). */ skipped?: boolean }>;
   locations: readonly AttendanceLocation[];
   today: AttendanceDay | null;
   punches: readonly Readonly<{ kind: "in" | "out"; at: string; place: AttendancePlace; source: "device" | "regularized"; note: string | null; location: string | null }>[];
@@ -144,7 +144,7 @@ const CHANGE: Readonly<Record<string, string>> = {
   attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_approver_added: "Added an approver",
   attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
   attendance_face_renew: "Asked for a new face", attendance_face_excuse: "Excused from the face check", attendance_face_mode_changed: "Changed the face check", attendance_face_check_seen: "Checked a selfie",
-  attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
+  attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_skip_added: "Left out of check-in", attendance_skip_removed: "Checks in again", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
   leave_submitted: "Applied for leave", leave_edited: "Edited leave", leave_reviewed: "Decided leave", leave_handover_submitted: "Sent a leave handover", leave_deleted: "Deleted a leave request",
   leave_deletion_availability_reconciled: "Working status after a deleted leave", availability_recorded: "Changed working status", weekly_off_availability_recorded: "Week off recorded", weekly_off_availability_removed: "Week off removed",
 };

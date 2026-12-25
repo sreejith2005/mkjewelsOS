@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/comp
 import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
-  loadAttendanceFaceState, loadAttendanceGate, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -28,7 +28,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <><FaceRule /><LockRule /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
+        : <><FaceRule /><CheckInRuleCard /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
     </div>
   );
 }
@@ -305,19 +305,48 @@ function FaceRule() {
 }
 
 // ------------------------------------------------------------------ Check in first
-/** Until people who must check in have done so, only Attendance, Leave and Training Videos open for them (0620). */
-function LockRule() {
-  const state = useAttendanceLoad(() => loadAttendanceGate(), "lock-rule");
+/** The switch (off until someone turns it on), and the people and designations left out of check-in (0620, 0621). */
+function CheckInRuleCard() {
+  const state = useAttendanceLoad(() => loadCheckInRule(), "check-in-rule");
+  const people = useAttendanceLoad(() => loadAttendancePeople(null), "skip-people");
+  const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
-  // No day: the database does not have the rule yet.
-  if (!state.data?.day) return null;
-  const { on } = state.data;
-  const save = async () => {
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  // Null: the database does not have the rule yet.
+  if (state.data === null) return state.loading ? <SkeletonRows rows={2} /> : null;
+  const rule = state.data;
+  const run = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
-    try { await saveAttendanceLock(!on); toast.success("Saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+    try { await work(); toast.success(done); window.dispatchEvent(new Event(ATTENDANCE_PUNCHED)); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+  };
+  const add = () => {
+    const [kind, id] = chosen.split(":");
+    if (id && (kind === "person" || kind === "designation")) void run(() => saveCheckInSkip({ kind, id }), "Added").then(() => setChosen(""));
   };
   return <SectionCard title="Check in first">
-    <label className="flex cursor-pointer items-start gap-3 text-sm"><input checked={on} className="mt-1 size-4 accent-gold" disabled={busy} onChange={() => void save()} type="checkbox" /><span><span className="block font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</span><span className="block text-xs text-task-text-muted">For everyone with "Must check in" under People. Not on a week off, holiday, approved leave or tour.</span></span></label>
+    <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1 text-sm"><p className="font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</p>
+        <p className="text-xs text-task-text-muted">{rule.on ? `On: ${rule.covers} ${rule.covers === 1 ? "person has" : "people have"} to check in first today` : "Off: everything is open without a check-in"}</p></div>
+      <button aria-checked={rule.on} aria-label="Check in first" className="grid h-11 w-14 shrink-0 place-items-center rounded-full disabled:opacity-60" disabled={busy} onClick={() => void run(() => saveAttendanceLock(!rule.on), rule.on ? "Check in first is off" : "Check in first is on")} role="switch" type="button">
+        <span aria-hidden className={`relative block h-7 w-12 rounded-full transition-colors ${rule.on ? "bg-success" : "bg-task-text-muted/40"}`}><span className={`absolute top-1 size-5 rounded-full bg-task-bg transition-all ${rule.on ? "left-6" : "left-1"}`} /></span>
+      </button>
+    </div>
+    <h3 className="mt-5 text-sm font-semibold text-task-text">Does not check in</h3>
+    <p className="mb-3 text-xs text-task-text-muted">They see no check-in and are never marked absent for it, also while the switch is off.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <select aria-label="Person or designation" className="field min-w-0 flex-1 sm:max-w-sm" onChange={(event) => setChosen(event.target.value)} value={chosen}>
+        <option value="">Choose a person or designation</option>
+        {rule.all_stores && rule.designations.length ? <optgroup label="Everyone with a designation">{rule.designations.filter((item) => !rule.skips.some((skip) => skip.kind === "designation" && skip.name === item.name)).map((item) => <option key={item.id} value={`designation:${item.id}`}>{item.name}</option>)}</optgroup> : null}
+        <optgroup label="People">{(people.data ?? []).map((person) => <option key={person.id} value={`person:${person.id}`}>{person.name}{person.branch ? ` · ${person.branch}` : ""}</option>)}</optgroup>
+      </select>
+      <Button disabled={!chosen || busy} onClick={add}><Plus className="size-4" />Add</Button>
+    </div>
+    {rule.skips.length ? <ul aria-label="Does not check in" className="mt-3 divide-y divide-task-border rounded-xl border border-task-border">
+      {rule.skips.map((skip) => <li className="flex items-center gap-3 px-3 py-1.5 text-sm" key={skip.id}>
+        <span className="min-w-0 flex-1"><span className="block break-words font-medium text-task-text">{skip.name}</span><span className="block text-xs text-task-text-muted">{skip.kind === "designation" ? `Designation · ${skip.people} ${skip.people === 1 ? "person" : "people"}` : skip.branch}</span></span>
+        {skip.kind === "person" || rule.all_stores ? <Button aria-label={`Remove ${skip.name}`} className="min-h-11 px-3" disabled={busy} onClick={() => void run(() => removeCheckInSkip(skip.id), "Removed")} variant="ghost"><Trash2 className="size-4" /></Button> : null}
+      </li>)}
+    </ul> : null}
   </SectionCard>;
 }
 

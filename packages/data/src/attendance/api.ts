@@ -74,6 +74,17 @@ export async function loadAttendanceGate(): Promise<AttendanceGate> {
   if (error) return { waiting: false, on: false, day: null };
   return data as unknown as AttendanceGate;
 }
+/** Setup > Rules > Check in first: the switch, and who is left out of check-in (0621). */
+export type CheckInSkip = Readonly<{ id: string; kind: "person" | "designation"; name: string; branch: string | null; people: number | null; from: string }>;
+export type CheckInRule = Readonly<{ on: boolean; /** People who have to check in first today. */ covers: number; /** Only someone who sets up every store leaves out a designation. */ all_stores: boolean; skips: readonly CheckInSkip[]; designations: readonly Readonly<{ id: string; name: string }>[] }>;
+/** Null before migration 0621 is applied. */
+export async function loadCheckInRule(): Promise<CheckInRule | null> {
+  const { data, error } = await db().rpc("attendance_check_in_rule");
+  if (error) { if (error.code === "PGRST202") return null; throw error; }
+  return data as unknown as CheckInRule;
+}
+export const saveCheckInSkip = (who: Readonly<{ kind: CheckInSkip["kind"]; id: string }>) => call<string>("attendance_skip_save", who.kind === "person" ? { p_user: who.id } : { p_designation: who.id });
+export const removeCheckInSkip = (id: string) => call<null>("attendance_skip_remove", { p_id: id });
 export const saveAttendanceLock = (on: boolean) => call<null>("attendance_lock_save", { p_on: on });
 export const loadAttendancePunches = (from: string, to: string, user: string | null) => call<readonly AttendancePunch[]>("attendance_punches", { p_from: from, p_to: to, ...(user ? { p_user: user } : {}) });
 export const loadAttendanceAlerts = (open: boolean) => call<Readonly<{ open: number; alerts: readonly AttendanceAlert[] }>>("attendance_alerts", { p_open: open });

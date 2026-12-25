@@ -195,6 +195,7 @@ select ok(not exists (select 1 from jsonb_array_elements(public.attendance_histo
 reset role;
 
 -- Nothing else before the check-in.
+insert into attendance.check_in_lock (tenant_id, is_on) values (pg_temp.fid('tenant'), true); -- starts off since 0621
 delete from attendance.alerts where user_profile_id = pg_temp.fid('profile_staff2');
 delete from attendance.punches where user_profile_id = pg_temp.fid('profile_staff2');
 select pg_temp.sign_in('staff2'); set local role authenticated;
