@@ -5,18 +5,18 @@ import {
 } from "@/components/icons";
 import { Card, IconTile, LinkButton, Ring, TimelineRow, TONE, type Tone } from "@/components/kit";
 import { ATTENDANCE_PLACE, formatWorked, needsSelfie, nearestLocation, shiftDays, type AttendanceDay, type AttendanceHome } from "@jewelos/core/attendance";
-import { attendancePunch, loadAttendanceDays, loadAttendanceFaceState, registerAttendanceFace, type Selfie } from "@jewelos/data/attendance/api";
+import { ATTENDANCE_PUNCHED, attendancePunch, loadAttendanceDays, loadAttendanceFaceState, registerAttendanceFace, type Selfie } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { lazyPage } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
-import { FacePhoto } from "./Faces";
 import { CorrectionDialog } from "./MyDays";
 import { OnDutyDialog } from "./OnDuty";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 import { StreetMap } from "./StreetMap";
 import { shiftMinutes } from "./shift";
+import { phoneFacts } from "./phoneFacts";
 import type { AttendanceTab } from "./AttendancePage";
 
 // The check-in screen loads when it is needed, or as soon as the person reaches for the button.
@@ -49,6 +49,9 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const [sheet, setSheet] = useState<Readonly<{ selfie: boolean; register: boolean }> | null>(null);
   const [registered, setRegistered] = useState(false);
   const face = useAttendanceLoad(() => loadAttendanceFaceState(), "face");
+  // The face check gets ready while the person looks at the page, not when they stand in front of the camera.
+  const selfies = Boolean(home.can.check_in && face.data && needsSelfie(face.data));
+  useEffect(() => { if (selfies) void import("./faceEngine").then((module) => module.loadFaceEngine()).catch(() => undefined); }, [selfies]);
   const [failure, setFailure] = useState<string | null>(null);
   const [fixing, setFixing] = useState<AttendanceDay | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -75,10 +78,11 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
     const position = fix && Date.now() - fix.at < FRESH_MS ? fix : await refresh();
     if (!position) throw new Error("Allow location for JewelOS (in the phone's settings if you said no before), then try again.");
     if (sheet?.register && !registered) { await registerAttendanceFace(shots); setRegistered(true); toast.success("Your face is saved. Every selfie is compared with it."); }
-    const result = await attendancePunch(checkedIn ? "out" : "in", position.latitude, position.longitude, position.accuracy, note || undefined, shots[0]);
+    const result = await attendancePunch(checkedIn ? "out" : "in", position.latitude, position.longitude, position.accuracy, note || undefined, shots[0], await phoneFacts());
     toast.success(`${result.kind === "in" ? "Checked in" : "Checked out"} at ${clock(result.at)}${result.location ? ` · ${result.location}` : ""}${result.late ? " · late" : ""}`);
-    if (result.face === "not_matched") toast.warning("Your selfie did not match your registered photo. Your reviewer will check it.");
+    if (result.face === "not_matched") toast.warning("Your selfie did not match your registered face. It is kept for checking.");
     setSheet(null);
+    window.dispatchEvent(new Event(ATTENDANCE_PUNCHED));
     void face.reload();
     onChanged();
   };
@@ -162,9 +166,6 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
           {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
         </section>
 
-        {face.data && needsSelfie(face.data) && face.data.mine !== "none" ? <Card title="Your face">
-          <div className="flex items-center gap-3"><FacePhoto label="Your registered face" user={home.me.id} /><p className="min-w-0 flex-1 text-sm text-task-text"><b className="block text-[15px]">{face.data.mine === "approved" ? "Saved and approved" : "Saved, waiting for approval"}</b>Every selfie is compared with this photo. HR can ask for a new one.</p></div>
-        </Card> : null}
         <Card title="Quick links">
           <ul className="grid grid-cols-4 gap-x-1 gap-y-3">{links.map((link) => <li key={link.label}><button className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 text-center text-[13px] font-semibold leading-4 text-task-text hover:bg-task-muted" onClick={link.onClick} type="button"><span className="relative"><IconTile icon={link.Icon} size={48} tone="gold" />{link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-hero px-1.5 text-xs font-bold leading-5 text-hero-text dark:bg-gold dark:text-on-gold">{link.badge}</span> : null}</span><span className="max-w-full break-words">{link.label}</span></button></li>)}</ul>
         </Card>

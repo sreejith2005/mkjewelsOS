@@ -23,7 +23,7 @@ describe("NavigationDrawer", () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const props = { branchName: "Bandra", currentPage: "home", logoUrl: "/wordmark.svg",
       items, onClose: vi.fn(), onLogout: vi.fn(), onOpenSearch: vi.fn(), onNavigate: vi.fn(),
-      profileName: "Asha Shah", roleLabel: "Staff", sidebarOrder: { order: [], save } } as const;
+      profileId: "me", profileName: "Asha Shah", roleLabel: "Staff", sidebarOrder: { order: [], save } } as const;
     const view = render(<NavigationDrawer {...props} />);
     const customize = screen.getByRole("button", { name: "Customize sidebar" });
     expect(customize.closest("header")).toBe(screen.getByRole("button", { name: "Close navigation" }).closest("header"));
@@ -46,7 +46,7 @@ describe("NavigationDrawer", () => {
 
   it("uses the company order for staff and offers no editor", () => {
     render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items}
-      onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah"
+      onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileId="me" profileName="Asha Shah"
       roleLabel="Staff" sidebarOrder={{ order: ["reports", "checklist_tasks", "home"] }} />);
     const drawer = within(screen.getByRole("navigation", { name: "Application navigation" }));
     expect(drawer.getAllByRole("button").map((button) => button.textContent)).toEqual(["Tasks", "Home"]);
@@ -59,7 +59,7 @@ describe("NavigationDrawer", () => {
     const launcherItems = getLauncherMenuForRole("super_admin")
       .filter((item) => accessible.has(item.id))
       .map((item) => ({ ...item, Icon: Home }));
-    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={launcherItems} onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={launcherItems} onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileId="me" profileName="Asha Shah" roleLabel="Staff" />);
 
     expect(screen.getByRole("button", { name: /^Forms Library/ }).querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
@@ -75,7 +75,7 @@ describe("NavigationDrawer", () => {
       ] },
       { Icon: Home, id: "crm", label: "CRM V2", path: "/crm/v2", navKey: "crm_v2", selected: false, children: [page("walkin", "Walk-in", "/crm/v2")] },
     ];
-    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileId="me" profileName="Asha Shah" roleLabel="Staff" />);
     const v1 = screen.getByRole("list", { name: "CRM V1" });
     expect([...v1.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database", "Offer Gift Data"]);
     expect(screen.getByRole("button", { name: "Walk-in", current: "page" })).toBeTruthy();
@@ -100,7 +100,7 @@ describe("NavigationDrawer", () => {
       { Icon: Home, id: "crm", label: "CRM", path: "/crm", selected: false },
       { Icon: Home, id: "crm", label: "CRM V2", path: "/crm/v2", navKey: "crm_v2", description: "Walk-ins and CRM V2 clients", selected: true },
     ];
-    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="crm" logoUrl="/wordmark.svg" items={crm} onClose={vi.fn()} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileId="me" profileName="Asha Shah" roleLabel="Staff" />);
     const v2 = screen.getByRole("button", { name: /^CRM V2/ });
     expect(v2.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: /^CRM$/ }).getAttribute("aria-current")).toBeNull();
@@ -112,7 +112,7 @@ describe("NavigationDrawer", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={onNavigate} profileId="me" profileName="Asha Shah" roleLabel="Staff" />);
 
     await user.click(screen.getByRole("button", { name: /^Tasks/ }));
 
@@ -122,7 +122,7 @@ describe("NavigationDrawer", () => {
 
   it("keeps the menu modal and closes it from Escape", () => {
     const onClose = vi.fn();
-    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileName="Asha Shah" roleLabel="Staff" />);
+    render(<NavigationDrawer branchName="Bandra" currentPage="home" logoUrl="/wordmark.svg" items={items} onClose={onClose} onLogout={vi.fn()} onOpenSearch={vi.fn()} onNavigate={vi.fn()} profileId="me" profileName="Asha Shah" roleLabel="Staff" />);
 
     const dialog = screen.getByRole("dialog", { name: "Navigation" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ATTENDANCE_REASONS, punchNote, type AttendanceHome, type AttendanceLocation } from "@jewelos/core/attendance";
 import { Camera, Fingerprint, LocateFixed, MapPin } from "@/components/icons";
-import { Avatar } from "@/components/kit";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { faceDistance, loadFaceEngine, readFace, within, type FaceShot } from "./faceEngine";
+import { faceDistance, loadFaceEngine, readFace, takeFrame, watchFaceDownload, within, type FaceShot } from "./faceEngine";
 import { StreetMap } from "./StreetMap";
 
 type CameraState = "off" | "starting" | "ready" | "checking" | "saving";
-const SLOW = "This is taking too long. Try again; if it happens twice, close JewelOS fully and open it again.";
+const SLOW = "This is taking too long. Check the internet and try again.";
 const pause = (milliseconds: number) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 const now = () => new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -38,21 +38,29 @@ export function PunchSheet({ accuracy, inside, kind, me, noteNeeded, onClose, on
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const open = useRef(true);
+  // The face check's files: "ready", or how much of this device's one download has arrived.
+  const [engine, setEngine] = useState<"loading" | "ready">("loading");
+  const [part, setPart] = useState(0);
+  useEffect(() => {
+    if (!selfie) return;
+    let active = true;
+    void loadFaceEngine().then(() => { if (active) setEngine("ready"); }).catch(() => undefined);
+    const stopWatching = watchFaceDownload((next) => { if (active) setPart(next); });
+    return () => { active = false; stopWatching(); };
+  }, [selfie]);
 
   const stop = useCallback(() => { stream.current?.getTracks().forEach((track) => track.stop()); stream.current = null; }, []);
   const start = useCallback(async () => {
     setCamera("starting"); setFailure(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("This phone or browser has no camera JewelOS can use.");
-      const engine = loadFaceEngine();
-      engine.catch(() => undefined);
       let media: MediaStream;
       try { media = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } } }); }
       catch (cause) { throw new Error(cause instanceof DOMException && cause.name === "NotFoundError" ? "No camera was found on this device." : "The camera is blocked. Allow the camera for JewelOS in the phone or browser settings, then try again."); }
       if (!open.current) { media.getTracks().forEach((track) => track.stop()); return; }
       stream.current = media;
       if (video.current) { video.current.srcObject = media; await video.current.play().catch(() => undefined); }
-      await within(engine, 90, SLOW);
+      // The person can take the picture as soon as they see themselves; the face check catches up behind it.
       if (open.current) setCamera("ready");
     } catch (cause) { stop(); if (open.current) { setCamera("off"); setFailure(errorMessage(cause)); } }
   }, [stop]);
@@ -67,12 +75,15 @@ export function PunchSheet({ accuracy, inside, kind, me, noteNeeded, onClose, on
         const element = video.current;
         if (!element?.videoWidth) throw new Error("The camera is not ready yet. Try again.");
         setCamera("checking");
-        const first = await within(readFace(element), 25, SLOW);
-        shots.push(first);
         // Two more pictures at registration make later selfies easier to recognise; one that fails does not matter.
-        for (let extra = 0; register && extra < 2; extra += 1) {
-          await pause(250);
-          const more = await within(readFace(element), 8, SLOW).catch(() => null);
+        const frames = [takeFrame(element)];
+        for (let extra = 0; register && extra < 2; extra += 1) { await pause(250); frames.push(takeFrame(element)); }
+        await within(loadFaceEngine(), 120, SLOW);
+        if (open.current) setEngine("ready");
+        const first = await within(readFace(frames[0] as HTMLCanvasElement), 25, SLOW);
+        shots.push(first);
+        for (const frame of frames.slice(1)) {
+          const more = await within(readFace(frame), 8, SLOW).catch(() => null);
           if (more && faceDistance(first.descriptor, more.descriptor) < 0.45) shots.push(more);
         }
         if (open.current) setCamera("saving");
@@ -94,16 +105,16 @@ export function PunchSheet({ accuracy, inside, kind, me, noteNeeded, onClose, on
         </div>
       </div>
       <div className="space-y-3 px-5 pt-4 md:px-0 md:pt-0">
-        <div className="flex items-center gap-3 rounded-2xl bg-task-muted p-3"><Avatar name={me.name} size={46} tone="gold" /><div className="min-w-0"><p className="break-words text-base font-extrabold leading-5 text-task-text">{me.name}</p><p className="text-[13px] text-task-text-muted">{[me.code, me.designation].filter(Boolean).join(" / ")}</p></div></div>
+        <div className="flex items-center gap-3 rounded-2xl bg-task-muted p-3"><PersonAvatar id={me.id} name={me.name} size={46} tone="gold" /><div className="min-w-0"><p className="break-words text-base font-extrabold leading-5 text-task-text">{me.name}</p><p className="text-[13px] text-task-text-muted">{[me.code, me.designation].filter(Boolean).join(" / ")}</p></div></div>
         <div className="grid grid-cols-2 gap-3"><label className="block min-w-0"><span className="label">{noteNeeded ? "Reason (needed)" : "Reason (optional)"}</span><select className="field" onChange={(event) => setReason(event.target.value)} value={reason}><option value="">Choose</option>{ATTENDANCE_REASONS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="block min-w-0"><span className="label">Remarks</span><input className="field" maxLength={240} onChange={(event) => setRemarks(event.target.value)} value={remarks} /></label></div>
         {consent ? <div className="space-y-2 rounded-2xl bg-tint-gold/50 p-4 text-sm text-task-text">
           <p className="font-bold">First time: register your face</p>
-          <p>JewelOS keeps your photo and a number code of your face to check that it is you. You and the people who review your attendance can see the photos; no other company gets them. Selfies are deleted after 30 days, and your registered photo 30 days after you leave. If you do not want this, tell HR.</p>
+          <p>JewelOS keeps your photo and a number code of your face to check that it is you. The people who review your attendance can see the photos; no other company gets them. Selfies are deleted after 30 days, and your registered photo 30 days after you leave. If you do not want this, tell HR.</p>
         </div> : null}
         {selfie && !consent ? <div className={cn("relative mx-auto aspect-square w-48 overflow-hidden rounded-full bg-hero ring-4 md:w-60", camera === "ready" ? "ring-hero-green" : "ring-task-border")}>
           <video aria-label="Camera" autoPlay className="size-full -scale-x-100 object-cover" muted playsInline ref={video} />
-          {camera === "ready" ? null : <p className="absolute inset-0 grid place-items-center bg-hero/50 px-6 text-center text-sm font-semibold text-hero-text" role="status">{camera === "starting" ? "Getting ready… the first time can take half a minute" : camera === "checking" ? "Reading your face, keep still…" : camera === "saving" ? (register ? "Saving your face…" : "Saving…") : "Camera is off"}</p>}
+          {camera === "ready" ? null : <p className="absolute inset-0 grid place-items-center bg-hero/50 px-6 text-center text-sm font-semibold text-hero-text" role="status">{camera === "starting" ? "Opening the camera…" : camera === "checking" ? (engine === "ready" ? "Reading your face…" : part > 0 && part < 1 ? `Picture taken. Getting this phone ready, ${Math.round(part * 100)}%` : "Picture taken. Getting this phone ready…") : camera === "saving" ? (register ? "Saving your face…" : "Saving…") : "Camera is off"}</p>}
         </div> : null}
       </div>
     </div>

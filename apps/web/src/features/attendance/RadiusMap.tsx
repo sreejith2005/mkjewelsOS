@@ -21,7 +21,7 @@ export function radiusOffset(place: AttendanceLocation, person: Point): Readonly
  * street map (StreetMap) cannot be loaded.
  */
 export function RadiusMap({ inside, person, place }: Readonly<{ inside: boolean; person: Point | null; place: AttendanceLocation | null }>) {
-  const spot = place && person ? radiusOffset(place, person) : null;
+  const spot = !person ? null : place ? radiusOffset(place, person) : { x: 0, y: 0, toScale: true };
   return <div aria-hidden className="relative overflow-hidden bg-tint-green/60 dark:bg-tint-green/40" style={{ height: HEIGHT }}>
     <svg className="absolute left-1/2 top-0 -translate-x-1/2" height={HEIGHT} viewBox={`-300 ${-HEIGHT / 2 + 12} 600 ${HEIGHT}`} width="600">
       {[110, 158, 206, 254, 302].map((radius) => <circle className="stroke-tint-green-ink" cx="0" cy="0" fill="none" key={radius} opacity="0.13" r={radius} />)}

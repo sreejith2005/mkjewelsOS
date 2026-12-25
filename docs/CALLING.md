@@ -602,3 +602,7 @@ web app; it hands the phone's calls to the server and opens the call's form exac
 saved or skipped, or there is nothing to fill in, the card closes itself. The card answers only the pending, status,
 ack, upload and mark commands, with its own nonce, and loads only the JewelOS origin. With JewelOS on the screen, the
 app opens its own sheet as before.
+
+## App 5: fake location check (migration 0620)
+
+The calling bridge also answers `location.check` (`LocationCheck.kt`) for Attendance: whether Android marks the phone's latest position as made up. Nothing about calls changed. See `docs/ATTENDANCE.md`, "Safeguards".

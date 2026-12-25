@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { groupNavigation, matchesNavigationQuery, orderSidebarItems, sidebarItemKey, type PageId } from "@jewelos/core";
 import { LogOut, Moon, Plus, Search, SlidersHorizontal, Sun, X, type IconType } from "@/components/icons";
-import { Avatar, IconTile } from "@/components/kit";
+import { IconTile } from "@/components/kit";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
+import { ProfilePhotoButtons } from "@/features/profile/ProfilePhotoButtons";
 import type { Theme } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -15,9 +17,9 @@ import { useBackLayer } from "@/lib/backStack";
  * Every section the person may open: an app launcher over the whole screen on a phone, a sidebar at the left edge on a
  * computer. Choosing a section opens it and closes this. Typing also finds the pages inside a section. The company's own order replaces the groups when it is set.
  */
-export function AllApps({ badges, branchName, currentPage, descriptions, extra, items, logoUrl, onClose, onLogout, onNavigate, onNewTask, onThemeChange, profileName, roleLabel, sidebarOrder, theme }: Readonly<{
+export function AllApps({ badges, branchName, currentPage, descriptions, extra, items, logoUrl, onClose, onLogout, onNavigate, onNewTask, onThemeChange, profileId, profileName, roleLabel, sidebarOrder, theme }: Readonly<{
   badges?: Readonly<Record<string, number>> | undefined; branchName: string; currentPage: PageId; descriptions?: ReadonlyMap<PageId, string>; /** Developer Mode, for the Super Admin. */ extra?: ReactNode; items: readonly ShellNavItem[]; logoUrl: string;
-  onNewTask?: (() => void) | undefined; onClose: () => void; onLogout: () => Promise<void>; onNavigate: (path: string) => void; onThemeChange: (theme: Theme) => void; profileName: string; roleLabel: string; sidebarOrder?: SidebarOrder; theme: Theme;
+  onNewTask?: (() => void) | undefined; onClose: () => void; onLogout: () => Promise<void>; onNavigate: (path: string) => void; onThemeChange: (theme: Theme) => void; profileId: string; profileName: string; roleLabel: string; sidebarOrder?: SidebarOrder; theme: Theme;
 }>) {
   // Back (browser, phone) closes it, one step at a time (lib/backStack).
   useBackLayer(onClose);
@@ -90,7 +92,7 @@ export function AllApps({ badges, branchName, currentPage, descriptions, extra, 
             : groups.map((group) => <div aria-label={group.label} className="pt-3 first:pt-0" key={group.id} role="group"><p aria-hidden className="px-2 pb-1.5 text-sm font-bold text-task-text-muted">{group.label}</p><ul className={grid}>{group.items.map(app)}</ul></div>)}
         </nav>
         <footer className="shrink-0 border-t border-task-border bg-task-bg px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-          <div className="flex items-center gap-3"><Avatar name={profileName} size={42} tone="gold" /><div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-task-text">{profileName}</p><p className="truncate text-[13px] text-task-text-muted">{roleLabel}, {branchName}</p></div>{extra}</div>
+          <div className="flex items-center gap-3"><PersonAvatar id={profileId} name={profileName} size={42} tone="gold" /><div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-task-text">{profileName}</p><p className="truncate text-[13px] text-task-text-muted">{roleLabel}, {branchName}</p><ProfilePhotoButtons profileId={profileId} /></div>{extra}</div>
           <div className="mt-3 flex flex-wrap gap-2">{onNewTask && !computer ? <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gold px-3 text-sm font-bold text-on-gold hover:brightness-105" onClick={() => { onClose(); onNewTask(); }} type="button"><Plus size={18} />New task</button> : null}{computer ? null : <button className={footButton} onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} type="button">{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{theme === "dark" ? "Light mode" : "Dark mode"}</button>}<button className={cn(footButton, "bg-tint-rose text-tint-rose-ink")} onClick={() => void onLogout()} type="button"><LogOut size={18} />Sign out</button></div>
         </footer>
       </section>

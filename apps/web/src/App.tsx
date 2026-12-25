@@ -76,6 +76,7 @@ import { Toaster, toast } from "sonner";
 import { replaceUrl, stepBackOr } from "@/lib/backStack";
 import { FeatureProvider, PartUnavailable } from "@/lib/features";
 import { tourSeen, welcomeSeen } from "@/features/training/journeySeen";
+import { openBeforeCheckIn, useCheckInGate } from "@/features/attendance/useCheckInGate";
 
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
 const CallsSection = lazyPage("calls", () => import("@/features/calling/CallsSection").then((module) => ({ default: module.CallsSection })));
@@ -417,6 +418,10 @@ function AppShell() {
   // Developer Mode keep every part open, as they keep every section.
   const managesControls = effectiveAccess !== null && hasPermission(effectiveAccess, "developer_mode.manage");
   const featureOpen = useCallback((id: string) => managesControls || isFeatureEnabled(sectionControls, id), [managesControls, sectionControls]);
+  // Until the day's check-in only Attendance, Leave and Training Videos open, for people who must check in (0620).
+  const gate = useCheckInGate(profile?.id, path);
+  const waitsForCheckIn = gate.waiting;
+  const seesAudit = effectiveAccess !== null && hasPermission(effectiveAccess, "attendance.audit") && featureOpen("attendance.audit");
   // Attendance holds Availability's board and leave since 0609; people with only Availability see just those.
   const attendanceView = effectiveAccess ? attendanceMode(effectiveAccess, sectionControls) : null;
   const workingStatusOpen = effectiveAccess !== null && canUseWorkingStatus(effectiveAccess, sectionControls)
@@ -425,7 +430,7 @@ function AppShell() {
   const kiaraBadge = useKiaraEscalationBadge(profile?.tenant_id, effectiveAccess !== null
     && hasPermission(effectiveAccess, "assistant.answer_escalations")
     && resolvePageAccess(effectiveAccess, sectionControls, "ask_kiara") === "allowed");
-  const menu = useMemo(() => effectiveAccess ? getAccessibleMenu(effectiveAccess, sectionControls) : [], [effectiveAccess, sectionControls]);
+  const menu = useMemo(() => (effectiveAccess ? getAccessibleMenu(effectiveAccess, sectionControls) : []).filter((item) => !waitsForCheckIn || openBeforeCheckIn(item.id)), [effectiveAccess, sectionControls, waitsForCheckIn]);
   // Dashboard is part of Home since 2026-12-09: its menu item goes when Home is open to the person.
   const homeIncludesDashboard = menu.some((item) => item.id === "home");
   // Ask Kiara is the chat in the bottom-right corner of every page since
@@ -502,9 +507,9 @@ function AppShell() {
   }, [menu, inMenu]);
   // Any form fills a customer's details from their phone number, for people allowed into CRM (2026-11-04;
   // from the customer master database since 2026-11-20).
-  const crmLookupAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
+  const crmLookupAllowed = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
   // JewelOS Calling: calls made from the phone are saved from any page, for people in the Calls section (migration 0591).
-  const callingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
+  const callingAllowed = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
   // The phone's own call history is taken only for people chosen for it (migration 0615; the server checks too).
   const phoneHistory = callingAllowed && hasPermission(effectiveAccess, "calls.phone_history");
   // The tour opens by itself once per person on a new installation, and again from Training Videos.
@@ -513,7 +518,7 @@ function AppShell() {
   const closeTour = useCallback(() => { setTourReplay(false); setTourDone(true); }, []);
   const trainingAllowed = effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "training") === "allowed";
   const tourWaiting = !!profile && !tourDone && !tourSeen(profile.id) && (!controlsReady || trainingAllowed);
-  const tourOpen = trainingAllowed && controlsReady && (tourReplay || tourWaiting);
+  const tourOpen = trainingAllowed && controlsReady && gate.ready && !waitsForCheckIn && (tourReplay || tourWaiting);
   const menuKey = menu.map((item) => item.id).filter((id) => IDLE_PRELOAD_PAGES.includes(id)).join(",");
   useEffect(() => {
     if (!menuKey) return;
@@ -539,17 +544,17 @@ function AppShell() {
   // Permission management sits under Settings but depends only on the
   // protected permission, so a Super Admin can never be locked out of it.
   const showPermissionManagement = path === "/settings/permissions" && hasPermission(effectiveAccess, "permissions.manage");
-  const requestedAccess = showPermissionManagement ? "allowed" : resolvePageAccess(effectiveAccess, sectionControls, requestedPage);
+  const requestedAccess = showPermissionManagement ? "allowed" : waitsForCheckIn && !openBeforeCheckIn(requestedPage) ? "denied" : resolvePageAccess(effectiveAccess, sectionControls, requestedPage);
   // A section the user may not open lands on their Dashboard (as before) or,
   // when that is not permitted either, on their first permitted section.
-  const fallbackPage = menu.some((item) => item.id === "home") ? "home" : menu.some((item) => item.id === "dashboard") ? "dashboard" : menu[0]?.id;
+  const fallbackPage = waitsForCheckIn && menu.some((item) => item.id === "attendance") ? "attendance" : menu.some((item) => item.id === "home") ? "home" : menu.some((item) => item.id === "dashboard") ? "dashboard" : menu[0]?.id;
   const currentPage: PageId = requestedAccess === "denied" ? fallbackPage ?? requestedPage : requestedPage;
   const pageAccess = requestedAccess === "denied" && !fallbackPage ? "denied" : requestedAccess === "denied" ? "allowed" : requestedAccess;
   // Voice assignment everywhere, offered on the same terms as inside Tasks:
   // the database-resolved key, and only while the Tasks section is open.
   // Not on Ask Kiara: the floating button would cover its Send button, and Kiara
   // has its own voice input (Phase 7) that must not be confused with task voice.
-  const canUseGlobalVoice = (access ? hasPermission(access, "tasks.voice_assign") : false)
+  const canUseGlobalVoice = !waitsForCheckIn && (access ? hasPermission(access, "tasks.voice_assign") : false)
     && resolvePageAccess(effectiveAccess, sectionControls, "checklist_tasks") === "allowed"
     && currentPage !== "ask_kiara" && currentPage !== "sales_recording";
   // Quick delegation (Home and Dashboard) is an explicit per-person grant (0517);
@@ -565,8 +570,8 @@ function AppShell() {
     return item ? [{ key: item.id, label: item.id === "crm" ? "CRM" : item.label, path: item.path, Icon: item.Icon, tone: pageTone(item.id) }] : [];
   });
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => stepBackOr(() => navigate("/settings"))} />
-    : path === DEVELOPER_MODE_PATH && isSuperAdmin ? <DeveloperModePage controls={sectionControls} onBack={() => stepBackOr(() => navigate("/settings"))} onOpenPermissions={navigate} onSave={persistSectionControls} saving={savingSectionControls} />
-    : !controlsReady ? <PageLoading />
+    : path === DEVELOPER_MODE_PATH && isSuperAdmin && !waitsForCheckIn ? <DeveloperModePage controls={sectionControls} onBack={() => stepBackOr(() => navigate("/settings"))} onOpenPermissions={navigate} onSave={persistSectionControls} saving={savingSectionControls} />
+    : !controlsReady || !gate.ready ? <PageLoading />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in") && featureOpen("home.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
     : currentPage === "dashboard" ? <DashboardPage />
@@ -574,7 +579,7 @@ function AppShell() {
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
     : currentPage === "marketing" ? <MarketingPage navigate={navigate} path={path} search={search} />
-    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" mode={attendanceView ?? "full"} navigate={navigate} search={search} workingStatus={workingStatusOpen} />
+    : currentPage === "attendance" ? <AttendancePage company="MK Jewels" audit={seesAudit} mode={attendanceView ?? "full"} navigate={navigate} search={requestedPage === "attendance" || requestedPage === "availability" ? search : ""} workingStatus={workingStatusOpen} />
     : currentPage === "calls" ? <CallsSection navigate={navigate} search={search} />
     : currentPage === "training" ? <TrainingPage access={effectiveAccess} controls={sectionControls} navigate={navigate} onShowTour={() => setTourReplay(true)} search={search} />
     : currentPage === "settings" ? <SettingsPage onNavigate={navigate} path={path} />
@@ -604,7 +609,7 @@ function AppShell() {
       badges={kiaraBadge ? { ask_kiara: kiaraBadge } : undefined}
       branch={branch}
       currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
-      developerModeControl={isSuperAdmin ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} switched off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
+      developerModeControl={isSuperAdmin && !waitsForCheckIn ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} switched off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
       kiaraBadge={kiaraBadge}
       onOpenKiara={kiaraShown ? () => setKiaraSignal((value) => value + 1) : undefined}
       launcherItems={launcherItems}
@@ -622,6 +627,7 @@ function AppShell() {
       onThemeChange={setTheme}
       fullBleed={FULL_WIDTH_PAGES.has(currentPage)}
     >
+      {waitsForCheckIn ? <div className="mb-3 px-3 pt-3 md:px-0 md:pt-0"><Notice>Check in to open the rest of JewelOS.</Notice></div> : null}
       <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
@@ -631,7 +637,7 @@ function AppShell() {
     {quickTaskOpen && canUseGlobalVoice ? <Suspense fallback={null}><QuickTaskComposer onClose={closeQuickTask} onReady={noop} profile={profile} /></Suspense> : null}
     {/* One thing at a time: the daily checklist and the alerts question wait for the tour. */}
     {tourOpen ? <Suspense fallback={null}><FeatureTour access={effectiveAccess} controls={sectionControls} name={profile.employee_name} navigate={navigate} onDone={closeTour} /></Suspense> : null}
-    {tourOpen || tourWaiting ? null : <>
+    {tourOpen || tourWaiting || waitsForCheckIn || !gate.ready ? null : <>
       <DailyChecklistGate profileId={profile.id} />
       <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     </>}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PageId } from "@jewelos/core";
 import { Bell, CheckCircle2, DotsNine, Home, Menu, MoreHorizontal, Phone, Plus, Search, Sparkles, X, type IconType } from "@/components/icons";
-import { Avatar, IconTile, type Tone } from "@/components/kit";
+import { IconTile, type Tone } from "@/components/kit";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { cn } from "@/lib/utils";
 import type { ShellNavItem } from "./ApplicationShell";
 import type { SectionTab } from "./sectionChrome";
@@ -24,16 +25,16 @@ function CountDot({ count }: Readonly<{ count: number }>) {
   return <span className="absolute -right-0.5 -top-1 min-w-4 rounded-full bg-hero px-1 text-center text-[11px] font-bold leading-4 text-hero-text ring-2 ring-task-bg dark:bg-gold dark:text-on-gold">{count > 99 ? "99+" : count}</span>;
 }
 
-export function ClassicTopBar({ account, bell, current, currentPage, developerRow, drawerOpen, greeting, kiaraBadge = 0, onNewTask, onOpenKiara, onOpenMenu, onSearch, profileName, tabs, themeToggle, title }: Readonly<{
+export function ClassicTopBar({ account, bell, current, currentPage, developerRow, drawerOpen, greeting, kiaraBadge = 0, onNewTask, onOpenKiara, onOpenMenu, onSearch, profileId, profileName, tabs, themeToggle, title }: Readonly<{
   account: ReactNode; bell: ReactNode; current: ShellNavItem | undefined; currentPage: PageId; developerRow?: ReactNode; drawerOpen: boolean; greeting: string; kiaraBadge?: number | undefined; onOpenKiara?: (() => void) | undefined; onNewTask?: (() => void) | undefined;
-  onOpenMenu: () => void; onSearch: () => void; profileName: string; tabs: readonly SectionTab[]; themeToggle: ReactNode; title: string;
+  onOpenMenu: () => void; onSearch: () => void; profileId: string; profileName: string; tabs: readonly SectionTab[]; themeToggle: ReactNode; title: string;
 }>) {
   const home = currentPage === "home";
   return (
     <header className="sticky top-0 z-30 bg-obsidian pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:border-b md:border-task-border md:bg-task-bg md:px-4 lg:px-6">
       <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-3">
         <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5", home && "hidden md:grid")} onClick={onOpenMenu} title="Menu" type="button"><DotsNine className="md:hidden" size={24} /><Menu className="hidden md:block" size={24} /></button>
-        {home ? <span className="ml-2 mr-1 md:hidden"><Avatar name={profileName} size={42} tone="gold" /></span> : null}
+        {home ? <span className="ml-2 mr-1 md:hidden"><PersonAvatar id={profileId} name={profileName} size={42} tone="gold" /></span> : null}
         {current ? <IconTile className="hidden md:grid" icon={current.Icon as IconType} size={40} tone={pageTone(current.id)} /> : null}
         <div className="min-w-0 flex-1 md:flex-none">
           {home ? <p className="truncate text-[13px] leading-4 text-task-text-muted md:hidden">{greeting}</p> : null}

@@ -1,10 +1,11 @@
 import type { AttendanceHome } from "@jewelos/core/attendance";
-import { CalendarCheck, FileText, Home, PlaneTakeoff, Receipt, Settings, UsersThree, type IconType } from "@/components/icons";
+import { CalendarCheck, FileText, Home, PlaneTakeoff, Receipt, Settings, ShieldCheck, UsersThree, type IconType } from "@/components/icons";
 import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { loadAttendanceHome } from "@jewelos/data/attendance/api";
 import { PageHeader } from "@/components/ds";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { LeaveApplications } from "@/features/availability/LeaveApplications";
+import { Audit } from "./Audit";
 import { MyDays } from "./MyDays";
 import { Requests } from "./Requests";
 import { Salary } from "./Salary";
@@ -15,9 +16,9 @@ import { WorkingStatus } from "./WorkingStatus";
 import { Segmented, useAttendanceLoad } from "./parts";
 import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 
-export type AttendanceTab = "today" | "days" | "requests" | "leave" | "team" | "salary" | "setup";
+export type AttendanceTab = "today" | "days" | "requests" | "leave" | "team" | "salary" | "setup" | "audit";
 /** Every Attendance tab, in order; each is a Developer Mode part (attendance.<tab>). */
-export const ATTENDANCE_TABS: readonly AttendanceTab[] = ["today", "days", "requests", "leave", "team", "salary", "setup"];
+export const ATTENDANCE_TABS: readonly AttendanceTab[] = ["today", "days", "requests", "leave", "team", "salary", "setup", "audit"];
 const TABS = ATTENDANCE_TABS;
 
 export function attendanceTab(search: string): AttendanceTab {
@@ -25,12 +26,12 @@ export function attendanceTab(search: string): AttendanceTab {
   return TABS.includes(tab as AttendanceTab) ? tab as AttendanceTab : "today";
 }
 
-const TAB_ICONS: Readonly<Record<AttendanceTab, IconType>> = { today: Home, days: CalendarCheck, requests: FileText, leave: PlaneTakeoff, team: UsersThree, salary: Receipt, setup: Settings };
+const TAB_ICONS: Readonly<Record<AttendanceTab, IconType>> = { today: Home, days: CalendarCheck, requests: FileText, leave: PlaneTakeoff, team: UsersThree, salary: Receipt, setup: Settings, audit: ShieldCheck };
 /** The tabs this person may open; the database checks every read and change again. */
-function tabsFor(home: AttendanceHome, workingStatus: boolean): readonly Readonly<{ id: AttendanceTab; label: string; badge?: number }>[] {
+function tabsFor(home: AttendanceHome, workingStatus: boolean, audit: boolean): readonly Readonly<{ id: AttendanceTab; label: string; badge?: number }>[] {
   return [
     { id: "today", label: "Home" }, { id: "days", label: "My days" }, { id: "requests", label: "Requests", badge: home.can.review ? home.pending_review : home.pending_mine }, { id: "leave", label: "Leave" },
-    ...(home.can.view_team || workingStatus ? [{ id: "team" as const, label: "Team" }] : []), { id: "salary", label: "Salary" }, ...(home.can.manage ? [{ id: "setup" as const, label: "Setup" }] : []),
+    ...(home.can.view_team || workingStatus ? [{ id: "team" as const, label: "Team" }] : []), { id: "salary", label: "Salary" }, ...(home.can.manage ? [{ id: "setup" as const, label: "Setup" }] : []), ...(audit ? [{ id: "audit" as const, label: "Audit" }] : []),
   ];
 }
 
@@ -40,6 +41,8 @@ type PageProps = Readonly<{
   mode?: "full" | "status";
   /** Availability's board (Team > Working status): its section, availability.manage_others and its Developer Mode part. */
   workingStatus?: boolean;
+  /** attendance.audit (0620): alerts, everyone's check-in places and the change history. */
+  audit?: boolean;
 }>;
 
 /** The Attendance section (migration 0587), with Availability's board and leave inside it since 0609. */
@@ -48,14 +51,14 @@ export function AttendancePage({ mode = "full", ...props }: PageProps) {
 }
 
 /** Every read and change is checked by the database. */
-function FullAttendance({ search, navigate, company, workingStatus = false }: Omit<PageProps, "mode">) {
+function FullAttendance({ search, navigate, company, workingStatus = false, audit = false }: Omit<PageProps, "mode">) {
   const state = useAttendanceLoad(() => loadAttendanceHome(), "home");
   const requested = attendanceTab(search);
   const loaded = state.data;
   const go = (next: AttendanceTab) => navigate(next === "today" ? "/attendance" : `/attendance?tab=${next}`);
   const featureOpen = useFeatureOpen();
   // Tabs switched off in Developer Mode leave the row; the address of one opens the first open tab.
-  const options = loaded ? tabsFor(loaded, workingStatus).filter((option) => featureOpen(`attendance.${option.id}`)) : [];
+  const options = loaded ? tabsFor(loaded, workingStatus, audit).filter((option) => featureOpen(`attendance.${option.id}`)) : [];
   const shown: AttendanceTab | undefined = options.some((option) => option.id === requested) ? requested : options[0]?.id;
   const inBars = useSectionTabs(options.map((option) => ({ key: option.id, label: option.label, Icon: TAB_ICONS[option.id], badge: option.badge || undefined, selected: option.id === shown, onSelect: () => go(option.id) })));
   if (state.error && !state.data) return <div className="p-4"><ErrorPanel message={/could not find the function/i.test(state.error) ? "Attendance needs the latest database update (0587). Ask the person who runs JewelOS updates to apply it." : state.error} onRetry={() => void state.reload()} /></div>;
@@ -74,6 +77,7 @@ function FullAttendance({ search, navigate, company, workingStatus = false }: Om
         : tab === "leave" ? <div className="ds-card p-4 sm:p-5"><LeaveApplications /></div>
         : tab === "team" ? <TeamTab home={home} navigate={navigate} onChanged={changed} register={home.can.view_team} search={search} workingStatus={workingStatus} />
         : tab === "salary" ? <Salary company={company} payroll={home.can.payroll} />
+        : tab === "audit" ? <Audit />
         : <Setup payroll={home.can.payroll} />}
     </div>
   );
@@ -102,7 +106,7 @@ type StatusView = "status" | "leave";
  * Attendance for people who may open only the former Availability (0609): its board and leave, without loading
  * Attendance itself (the register, faces and salary stay closed, and the database refuses them anyway).
  */
-function StatusOnly({ search, navigate }: Omit<PageProps, "mode" | "company" | "workingStatus">) {
+function StatusOnly({ search, navigate }: Omit<PageProps, "mode" | "company" | "workingStatus" | "audit">) {
   const featureOpen = useFeatureOpen();
   const options = ([{ id: "status", label: "Working status" }, { id: "leave", label: "Leave" }] as const)
     .filter((option) => featureOpen(option.id === "status" ? "attendance.team.status" : "attendance.leave"));

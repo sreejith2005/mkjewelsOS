@@ -71,7 +71,7 @@ insert into public.user_availability(tenant_id, user_profile_id, date, status, r
 select pg_temp.fid('tenant'), pg_temp.fid('profile_staff2'), attendance.today(), 'absent', 'Approved leave ' || id::text, 'manual' from leave;
 
 select pg_temp.sign_in('visitor'); set local role authenticated;
-select throws_ok($$ select public.attendance_punch('in', 19.1197, 72.8468, 20) $$, null, null, 'a check-in away from the store without a note is refused');
+select is(public.attendance_punch('in', 19.1197, 72.8468, 20) ->> 'refused', 'true', 'a check-in away from the store without a note is refused');
 reset role;
 select is(pg_temp.avail('visitor'), null, 'a refused check-in records no presence');
 

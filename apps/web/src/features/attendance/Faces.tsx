@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { FaceCheckRow, FaceWaiting } from "@jewelos/core/attendance";
-import { decideAttendanceFace, loadAttendanceFacePhoto, loadAttendanceFaceReview, markAttendanceFaceCheckSeen } from "@jewelos/data/attendance/api";
+import { decideAttendanceFace, loadAttendanceFacePhoto, loadAttendanceFaceReview } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Camera } from "@/components/icons";
 import { Card, Chip } from "@/components/kit";
 import { Button } from "@/components/ui";
-import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
+import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { clock, dayLabel, useAttendanceLoad } from "./parts";
@@ -30,23 +30,13 @@ async function run(action: Promise<unknown>, done: string, after: () => void) {
   try { await action; toast.success(done); after(); } catch (cause) { toast.error(errorMessage(cause)); }
 }
 
-/** New faces to approve and selfies that did not match, for the people this person reviews. */
-export function FacesToReview({ onChanged }: Readonly<{ onChanged: () => void }>) {
+/** New faces waiting for this person's approval; nothing at all when none is. Selfies that did not match are under Audit (0620). */
+export function FacesToApprove({ onChanged }: Readonly<{ onChanged: () => void }>) {
   const state = useAttendanceLoad(() => loadAttendanceFaceReview(null), "faces");
+  const waiting = state.data?.waiting ?? [];
+  if (!waiting.length) return null;
   const after = () => { void state.reload(); onChanged(); };
-  const total = (state.data?.waiting.length ?? 0) + (state.data?.checks.length ?? 0);
-  return <Card action={total ? <Chip tone="amber">{total} to check</Chip> : null} title="Face check">
-    {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={2} /> : !total ? <p className="text-sm text-task-text-muted">No faces to check.</p> : <ul className="divide-y divide-task-border/70">
-      {state.data.waiting.map((face) => <Waiting face={face} key={face.user_id} onDone={after} />)}
-      {state.data.checks.map((check) => <li className="py-3 first:pt-0 last:pb-0" key={check.id}>
-        <div className="flex items-start gap-3">
-          <div className="flex shrink-0 gap-1.5"><FacePhoto className="size-16" label={`${check.name}, registered`} user={check.user_id} /><FacePhoto check={check.id} className="size-16" label={`${check.name}, selfie`} /></div>
-          <div className="min-w-0"><p className="break-words text-[15px] font-bold text-task-text">{check.name}</p><p className="text-[13px] text-task-text-muted">{check.kind === "in" ? "Check in" : "Check out"}, {when(check.at)}</p><Chip className="mt-1" tone="rose">{RESULT[check.result][0]}</Chip></div>
-        </div>
-        <Button className="mt-2.5 w-full rounded-xl border-transparent bg-tint-slate" onClick={() => void run(markAttendanceFaceCheckSeen(check.id), "Marked as checked", after)} variant="secondary">Mark as checked</Button>
-      </li>)}
-    </ul>}
-  </Card>;
+  return <Card action={<Chip tone="amber">{waiting.length} waiting</Chip>} title="New faces to approve"><ul className="divide-y divide-task-border/70">{waiting.map((face) => <Waiting face={face} key={face.user_id} onDone={after} />)}</ul></Card>;
 }
 
 function Waiting({ face, onDone }: Readonly<{ face: FaceWaiting; onDone: () => void }>) {

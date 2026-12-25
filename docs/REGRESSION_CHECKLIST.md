@@ -690,6 +690,15 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
 - [ ] Android (versionCode 21+): the app asks for location on first check-in.
 
+## Attendance safeguards (2026-12-25, migration 0620)
+
+- [ ] iPhone and Android, first sign-in on the phone and the next day: the camera picture shows within a second or two and the button works at once.
+- [ ] A person with Must check in: before the check-in only Attendance, Leave and Training Videos; a Tasks link lands on Attendance and opens Tasks after the check-in. Someone on leave or a week off is not stopped.
+- [ ] Phone clock moved by 10 minutes: refused, alert under Audit. Android app 5 with a fake location app: refused, alert.
+- [ ] Audit is there for a Super Admin, not for HR until given. Approving a correction shows in Change history with old and new time.
+- [ ] Team > a person > a day: map, distance and coordinates of each check-in and check-out.
+- [ ] Add photo in the account menu: it replaces the initials there, in Team and in Users.
+
 ## Attendance round two (2026-12-19, migration 0589)
 
 - [ ] Setup > Locations > Add location: the dialog opens fully over the page (not cut inside the card); same for every dialog and drawer.

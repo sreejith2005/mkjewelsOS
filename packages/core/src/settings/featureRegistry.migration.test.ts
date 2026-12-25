@@ -42,6 +42,8 @@ describe("Developer Mode parts", () => {
     for (const [, kind, , part] of sql.matchAll(/\('(crm|calls|plain)', '([a-z0-9_]+)', '([a-z0-9_.-]+)'\)/g)) {
       if (kind === "crm") { gated.add(`crm.v1.${part}`); gated.add(`crm.v2.${part}`); } else gated.add(part!);
     }
+    // Functions written since 0608 check their part themselves.
+    for (const sql of migrations) for (const [, part] of sql.matchAll(/assert_feature_enabled\('([a-z0-9_.-]+)'\)/g)) gated.add(part!);
     const server = FEATURE_REGISTRY.filter((item) => item.server).map((item) => item.id);
     for (const id of gated) expect(server, id).toContain(id);
     for (const id of server) {

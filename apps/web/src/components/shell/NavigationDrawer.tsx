@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { ChevronDown, ChevronLeft, Gem, LogOut, Search, SlidersHorizontal, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { groupNavigation, orderSidebarItems, sidebarItemKey, type PageId } from "@jewelos/core";
-import { initials } from "@/lib/format";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { navItemSelected, type ShellNavChild, type ShellNavItem } from "./ApplicationShell";
@@ -22,6 +22,7 @@ export function NavigationDrawer({
   onLogout,
   onNavigate,
   onOpenSearch,
+  profileId,
   profileName,
   roleLabel,
   docked = false,
@@ -39,6 +40,7 @@ export function NavigationDrawer({
   onLogout: () => Promise<void>;
   onNavigate: (path: string) => void;
   onOpenSearch: () => void;
+  profileId: string;
   profileName: string;
   roleLabel: string;
   /**
@@ -298,7 +300,7 @@ export function NavigationDrawer({
           </div>
         ) : (
           <div className="m-3 mt-0 flex shrink-0 items-center gap-3 rounded-2xl border border-task-border bg-task-muted/60 p-2">
-            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-semibold text-gold-secondary">{initials(profileName)}</span>
+            <PersonAvatar className="bg-gold/15 font-semibold text-gold-secondary" id={profileId} name={profileName} size={36} />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">{profileName}</p>
               <p className="truncate text-xs font-semiboldr text-gold-secondary">{roleLabel}</p>

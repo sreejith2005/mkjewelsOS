@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceDay, AttendanceHome, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
+import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, PayBasis, SalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -40,10 +40,22 @@ export type PersonChanges = Partial<{
 export const loadAttendanceHome = () => call<AttendanceHome>("attendance_home");
 export type Selfie = Readonly<{ descriptor: readonly number[]; photo: string }>;
 type Punched = Readonly<{ kind: "in" | "out"; at: string; place: string; distance_m: number | null; late: boolean; location: string | null; face?: "matched" | "waiting" | "not_matched" }>;
-export async function attendancePunch(kind: "in" | "out", latitude: number, longitude: number, accuracy: number | null, note?: string, selfie?: Selfie): Promise<Punched> {
-  const result = await call<Punched | Readonly<{ refused: true; tries_left: number }>>("attendance_punch", {
-    p_kind: kind, p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy, ...(note ? { p_note: note } : {}), ...(selfie ? { p_face: selfie as unknown as Json } : {}) });
-  // A refused face is an answer, not an error, so the try stays on record for the reviewer.
+/** What the phone says about itself (0620): its clock, a random id for this browser or app, and, from the Android app, whether the position is a fake one. */
+export type PhoneFacts = Readonly<{ clock: string; phone: boolean; id?: string; mock?: boolean }>;
+/** Sent to the window after a check-in or check-out, so the rest of the app opens at once. */
+export const ATTENDANCE_PUNCHED = "jewelos-attendance-punched";
+type Refused = Readonly<{ refused: true; reason?: "clock" | "fake_location" | "away" | "face"; message?: string }>;
+export async function attendancePunch(kind: "in" | "out", latitude: number, longitude: number, accuracy: number | null, note?: string, selfie?: Selfie, phone?: PhoneFacts): Promise<Punched> {
+  const args = { p_kind: kind, p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy, ...(note ? { p_note: note } : {}), ...(selfie ? { p_face: selfie as unknown as Json } : {}) };
+  let result: Punched | Refused;
+  try { result = await call<Punched | Refused>("attendance_punch", phone ? { ...args, p_device: phone as unknown as Json } : args); }
+  catch (cause) {
+    // Before migration 0620 is applied the database takes no phone facts.
+    if (!phone || (cause as { code?: unknown } | null)?.code !== "PGRST202") throw cause;
+    result = await call<Punched | Refused>("attendance_punch", args);
+  }
+  // A refusal is an answer, not an error, so the try stays on record.
+  if ("refused" in result && result.reason !== "face" && result.message) throw new Error(result.message);
   if ("refused" in result) throw new Error("This does not look like your registered face. Face the light, take off sunglasses or a mask, and try again. If it still fails, ask for a correction under My days or ask HR.");
   return result;
 }
@@ -55,6 +67,18 @@ export async function loadAttendanceFaceState(): Promise<FaceState> {
   if (error) { if (error.code === "PGRST202") return FACE_OFF; throw error; }
   return data as unknown as FaceState;
 }
+/** Is this person waiting to check in before the rest of the app opens, and is that rule on (0620)? Open when it cannot be read; the database decides. */
+export type AttendanceGate = Readonly<{ waiting: boolean; on: boolean; day: string | null }>;
+export async function loadAttendanceGate(): Promise<AttendanceGate> {
+  const { data, error } = await db().rpc("attendance_gate");
+  if (error) return { waiting: false, on: false, day: null };
+  return data as unknown as AttendanceGate;
+}
+export const saveAttendanceLock = (on: boolean) => call<null>("attendance_lock_save", { p_on: on });
+export const loadAttendancePunches = (from: string, to: string, user: string | null) => call<readonly AttendancePunch[]>("attendance_punches", { p_from: from, p_to: to, ...(user ? { p_user: user } : {}) });
+export const loadAttendanceAlerts = (open: boolean) => call<Readonly<{ open: number; alerts: readonly AttendanceAlert[] }>>("attendance_alerts", { p_open: open });
+export const checkAttendanceAlert = (id: string, note: string) => call<null>("attendance_alert_check", { p_id: id, ...(note.trim() ? { p_note: note.trim() } : {}) });
+export const loadAttendanceHistory = (from: string, to: string, offset: number) => call<Readonly<{ more: boolean; rows: readonly AttendanceChange[] }>>("attendance_history", { p_from: from, p_to: to, p_offset: offset });
 export const saveAttendanceFaceMode = (mode: FaceMode) => call<null>("attendance_face_mode_save", { p_mode: mode });
 export const registerAttendanceFace = (shots: readonly Selfie[]) => call<null>("attendance_face_register", { p_samples: shots.map((shot) => [...shot.descriptor]), p_photo: shots[0]?.photo ?? "", p_agreed: true });
 export const decideAttendanceFace = (user: string, action: "approve" | "renew" | "excuse") => call<null>("attendance_face_decide", { p_user: user, p_action: action });
