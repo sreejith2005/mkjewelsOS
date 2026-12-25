@@ -14,6 +14,16 @@ One rule decides every task figure for a person, a team or a branch (migration 0
   not yet submitted appear in lists marked as not counted.
 - Assigned = Completed + Remaining. Overdue is the part of Remaining past its deadline.
 
+## Anytime duties (migration 0629)
+
+An anytime duty (As Required / As Needed schedule) that the employee chose to do today (`task_instances.anytime`, set by
+`start_on_demand_task_with_audit` when the doer starts it themselves) counts only once it is completed. Until then it is
+left out with the reason `anytime_not_done`: never Remaining, never Overdue, also in Task Control. In the Tasks list it
+comes after every dated task and is never in Overdue. One not finished on its day is not listed the next day, and the
+nightly job `close_lapsed_anytime_tasks` (00:10 India, audited `task_anytime_lapsed`) closes it. A duty a manager
+enforces with **Assign now** is ordinary work with its deadline and counts as usual. No reminders are sent for anytime
+tasks.
+
 ## Which dates
 
 The deadline is the revised date, else the due date, else the planned date. Days are India time.

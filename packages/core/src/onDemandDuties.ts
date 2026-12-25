@@ -22,7 +22,23 @@ export type OnDemandDuty = Readonly<{
   openCount: number;
   /** The open occurrence Start should continue (an enforced one first), if any. */
   openTaskId: string | null;
+  /** Since 0629: today's occurrences the employee chose to do ("Anytime" in the list; a manager's "Assign now" is not one). */
+  anytimeTaskIds: readonly string[];
 }>;
+
+/** What the list shows on an anytime duty, in plain words (0629). */
+export const ANYTIME_TAG = "Anytime";
+export const ANYTIME_HINT = "Only if needed today";
+
+/** The ids of today's anytime tasks across duties, to tag them in the task list. */
+export function anytimeTaskIds(duties: readonly Pick<OnDemandDuty, "anytimeTaskIds">[]): ReadonlySet<string> {
+  return new Set(duties.flatMap((duty) => duty.anytimeTaskIds));
+}
+
+/** Duties shown as their own card after the list: those with no open task today (an open one is already in the list). */
+export function anytimeDutiesToOffer<T extends Pick<OnDemandDuty, "openTaskId">>(duties: readonly T[]): T[] {
+  return duties.filter((duty) => duty.openTaskId === null);
+}
 
 /** Shown when an imported duty has no sheet wording (older imports). */
 export const ON_DEMAND_FALLBACK_TRIGGER = "As needed";
@@ -77,6 +93,7 @@ export function parseOnDemandDuties(value: unknown): OnDemandDuty[] {
       completedToday: count(row.completed_today),
       openCount: count(row.open_count),
       openTaskId: text(row.open_task_id),
+      anytimeTaskIds: Array.isArray(row.anytime_task_ids) ? row.anytime_task_ids.filter((id): id is string => typeof id === "string" && id !== "") : [],
     }];
   });
 }
