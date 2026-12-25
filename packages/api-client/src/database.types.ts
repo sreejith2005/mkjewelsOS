@@ -9801,6 +9801,7 @@ export type Database = {
       permission_access_overview: { Args: never; Returns: Json }
       permission_audience: { Args: { p_key: string }; Returns: Json }
       calls_office_phone_missing: { Args: never; Returns: Json }
+      form_library_fillable_ids: { Args: never; Returns: string[] }
       calls_phone_history_status: { Args: never; Returns: Json }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }

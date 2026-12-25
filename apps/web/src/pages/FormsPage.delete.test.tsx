@@ -22,7 +22,7 @@ vi.mock("@/auth/AuthContext", async () => {
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: () => undefined }));
 vi.mock("@/features/forms/FormBuilder", () => ({ FormBuilder: ({ bundle }: { bundle?: FormBundle }) => <div>Builder {bundle?.id ?? "new"}</div> }));
 vi.mock("@/features/forms/api", () => ({
-  loadForms: mocks.loadForms,
+  loadFillableFormIds: async () => null, loadForms: mocks.loadForms,
   formDeletionImpact: mocks.formDeletionImpact,
   deleteForm: mocks.deleteForm,
   loadFormDynamicOptions: async () => ({ users: [], branches: [], departments: [], masters: [] }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formMatchesLifecycle, parseFmsBuiltForms } from "./library";
+import { LIBRARY_ACCESS_REFUSED, canFillFromLibrary, formMatchesLifecycle, libraryFillErrorMessage, parseFmsBuiltForms } from "./library";
 
 describe("form library lifecycle filter", () => {
   it("includes archived history in all lifecycle without including it in current forms", () => {
@@ -26,5 +26,20 @@ describe("FMS-built forms", () => {
     expect(built.get("f1")).toEqual({ familyId: "f1", workflows: ["Instagram Leads"], steps: ["Call"] });
     expect(built.get("f2")).toEqual({ familyId: "f2", workflows: [], steps: [] });
     expect(parseFmsBuiltForms(null).size).toBe(0);
+  });
+});
+
+describe("filling from the Library (0623)", () => {
+  it("offers only forms the server lists, or every published form when the list is unknown", () => {
+    const fillable = new Set(["a"]);
+    expect(canFillFromLibrary(fillable, { id: "a", lifecycle: "published" })).toBe(true);
+    expect(canFillFromLibrary(fillable, { id: "b", lifecycle: "published" })).toBe(false);
+    expect(canFillFromLibrary(fillable, { id: "a", lifecycle: "draft" })).toBe(false);
+    expect(canFillFromLibrary(null, { id: "b", lifecycle: "published" })).toBe(true);
+  });
+  it("turns an access refusal into plain words and keeps other messages", () => {
+    expect(libraryFillErrorMessage(new Error("Submit: The form is outside the caller Forms Library scope"))).toBe(LIBRARY_ACCESS_REFUSED);
+    expect(libraryFillErrorMessage(new Error("This exact published workflow is not available for the form"))).toBe(LIBRARY_ACCESS_REFUSED);
+    expect(libraryFillErrorMessage(new Error("Required visible field note is missing"))).toBe("Required visible field note is missing");
   });
 });

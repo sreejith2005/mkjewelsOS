@@ -15,7 +15,7 @@ vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealti
 vi.mock("@/features/forms/FormBuilder", () => ({ FormBuilder: () => <div>Builder</div> }));
 vi.mock("@/features/forms/FmsStartingForm", () => ({ FmsStartingForm: ({ onSaved }: { onSaved: () => Promise<void> }) => <button onClick={() => void onSaved()}>Submit assigned form</button> }));
 vi.mock("@/features/forms/api", () => ({
-  loadForms: mocks.loadForms, loadFmsBuiltForms: mocks.loadFmsBuiltForms, setFormLibraryVisibility: vi.fn(),
+  loadFillableFormIds: async () => null, loadForms: mocks.loadForms, loadFmsBuiltForms: mocks.loadFmsBuiltForms, setFormLibraryVisibility: vi.fn(),
   loadFormDynamicOptions: async () => ({ users: [], branches: [], departments: [], masters: [] }),
   deletedFormBundle: () => null,
 }));
