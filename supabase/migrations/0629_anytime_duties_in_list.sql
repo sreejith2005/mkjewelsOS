@@ -31,9 +31,13 @@ create or replace view public.task_instances_live with (security_invoker=true) a
   select * from public.task_instances where deleted_at is null;
 comment on column public.task_instances.anytime is 'Migration 0629: an anytime duty the doer chose to do today. Counts only when completed; never overdue.';
 
--- Duties already started by the doer themselves (a manager's "Assign now" is created by someone who is not its doer).
+-- Open duties already started by the doer themselves (a manager's "Assign now" is created by someone who is not its
+-- doer). Deleted tasks and tasks of a deleted schedule cannot be changed (guard_task_lifecycle_and_import_proof), and a
+-- finished duty counts either way, so only open, live rows are marked.
 update public.task_instances t set anytime = true
- where t.on_demand and exists (select 1 from public.task_assignees a where a.task_instance_id = t.id and a.user_profile_id = t.created_by and a.role_at_task = 'doer');
+ where t.on_demand and t.deleted_at is null and t.status not in ('completed', 'rejected')
+   and not exists (select 1 from public.task_templates tt where tt.id = t.task_template_id and tt.deleted_at is not null)
+   and exists (select 1 from public.task_assignees a where a.task_instance_id = t.id and a.user_profile_id = t.created_by and a.role_at_task = 'doer');
 
 create index task_instances_anytime_open on public.task_instances (tenant_id, scheduled_date)
   where anytime and deleted_at is null and status not in ('completed', 'rejected');
