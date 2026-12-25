@@ -102,6 +102,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("sales_recording.devices", "sales_recording", "Devices"),
   node("sales_recording.settings", "sales_recording", "Settings"),
   node("users.coordinators", "users", "Process coordinators"),
+  node("users.numbers", "users", "Official numbers", true),
   // Settings pages. Account, password and personal preferences, Permission management and Developer Mode are not
   // listed: a person must always reach their own account, and the owner must never lock themselves out.
   node("settings.calendar", "settings", "Google Calendar"),

@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/comp
 import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
-  loadAttendanceFaceState, loadAttendanceGate, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -28,7 +28,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <><FaceRule /><LockRule /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
+        : <><FaceRule /><CheckInRuleCard /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
     </div>
   );
 }
@@ -71,10 +71,10 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={person.id} onClick={() => setOpen(person)}>
                   <td className="px-4 py-2 font-medium text-task-text sm:px-5">{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></td>
                   <td className="px-4 py-2 text-task-text-muted sm:px-5">
-                    {person.check_mode === "anywhere" ? "Anywhere" : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
+                    {person.check_mode === "anywhere" ? "Anywhere" : person.places ? person.places.join(", ") || <span className="text-tint-amber-ink">No location for {person.branch ?? "their store"} yet</span> : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
                     {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
                   </td>
-                  <td className="px-4 py-2 sm:px-5">{person.set_up ? person.must_check_in ? "Yes" : "No" : <span className="text-task-text-muted">Not set up</span>}</td>
+                  <td className="px-4 py-2 sm:px-5">{person.skipped ? "No" : person.set_up ? person.must_check_in ? "Yes" : "No" : person.expected === undefined ? <span className="text-task-text-muted">Not set up</span> : person.expected ? "Yes" : <span className="text-task-text-muted">While Check in first is on</span>}</td>
                   <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
                   {payroll ? <td className="px-4 py-2 tabular-nums sm:px-5">{person.pay_basis ? `${rupees(person.pay_rate)} / ${person.pay_basis === "monthly" ? "month" : person.pay_basis === "daily" ? "day" : "hour"}` : "—"}</td> : null}
                 </tr>
@@ -189,6 +189,7 @@ type LocationDraft = Readonly<{ id: string | null; name: string; branch_id: stri
 function Locations({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
   const [draft, setDraft] = useState<LocationDraft | null>(null);
   const blank: LocationDraft = { id: null, name: "", branch_id: "", latitude: "", longitude: "", radius_m: String(setup.settings.default_radius_m) };
+  const missing = setup.branches.filter((branch) => !setup.locations.some((location) => location.branch_id === branch.id));
   return (
     <SectionCard action={<Button onClick={() => setDraft(blank)}><Plus className="size-4" />Add location</Button>} title="Check-in locations">
       {!setup.locations.length ? <EmptyState title="No locations yet">Add each store or office where people check in.</EmptyState> : (
@@ -198,13 +199,15 @@ function Locations({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onCh
               <MapPin aria-hidden className="mt-0.5 size-4 text-gold-secondary" />
               <button className="min-w-0 flex-1 text-left" onClick={() => setDraft({ id: location.id, name: location.name, branch_id: location.branch_id ?? "", latitude: String(location.latitude), longitude: String(location.longitude), radius_m: String(location.radius_m) })} type="button">
                 <span className="block font-semibold text-task-text">{location.name}</span>
-                <span className="block text-xs text-task-text-muted">{location.branch ?? "No store"} · {location.radius_m} m · {location.people} person(s) assigned</span>
+                <span className="block text-xs text-task-text-muted">{location.branch ?? "No store"} · {location.radius_m} m · {location.people} {location.people === 1 ? "person checks" : "people check"} in here</span>
               </button>
               <Button aria-label={`Remove ${location.name}`} className="min-h-8 px-2" onClick={() => { if (window.confirm(`Remove ${location.name}? People can no longer check in there.`)) removeAttendanceLocation(location.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause))); }} variant="ghost"><Trash2 className="size-4" /></Button>
             </li>
           ))}
         </ul>
       )}
+      {missing.length ? <div className="mt-4"><h3 className="text-sm font-semibold text-task-text">Stores without a location</h3>
+        <div className="mt-2 flex flex-wrap gap-2">{missing.map((branch) => <Button key={branch.id} onClick={() => setDraft({ ...blank, name: branch.name, branch_id: branch.id })} variant="secondary"><Plus className="size-4" />{branch.name}</Button>)}</div></div> : null}
       {draft ? <LocationDialog branches={setup.branches} draft={draft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); onChanged(); }} /> : null}
     </SectionCard>
   );
@@ -305,19 +308,48 @@ function FaceRule() {
 }
 
 // ------------------------------------------------------------------ Check in first
-/** Until people who must check in have done so, only Attendance, Leave and Training Videos open for them (0620). */
-function LockRule() {
-  const state = useAttendanceLoad(() => loadAttendanceGate(), "lock-rule");
+/** The switch (off until someone turns it on), and the people and designations left out of check-in (0620, 0621). */
+function CheckInRuleCard() {
+  const state = useAttendanceLoad(() => loadCheckInRule(), "check-in-rule");
+  const people = useAttendanceLoad(() => loadAttendancePeople(null), "skip-people");
+  const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
-  // No day: the database does not have the rule yet.
-  if (!state.data?.day) return null;
-  const { on } = state.data;
-  const save = async () => {
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  // Null: the database does not have the rule yet.
+  if (state.data === null) return state.loading ? <SkeletonRows rows={2} /> : null;
+  const rule = state.data;
+  const run = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
-    try { await saveAttendanceLock(!on); toast.success("Saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+    try { await work(); toast.success(done); window.dispatchEvent(new Event(ATTENDANCE_PUNCHED)); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+  };
+  const add = () => {
+    const [kind, id] = chosen.split(":");
+    if (id && (kind === "person" || kind === "designation")) void run(() => saveCheckInSkip({ kind, id }), "Added").then(() => setChosen(""));
   };
   return <SectionCard title="Check in first">
-    <label className="flex cursor-pointer items-start gap-3 text-sm"><input checked={on} className="mt-1 size-4 accent-gold" disabled={busy} onChange={() => void save()} type="checkbox" /><span><span className="block font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</span><span className="block text-xs text-task-text-muted">For everyone with "Must check in" under People. Not on a week off, holiday, approved leave or tour.</span></span></label>
+    <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1 text-sm"><p className="font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</p>
+        <p className="text-xs text-task-text-muted">{rule.on ? `On: ${rule.covers} ${rule.covers === 1 ? "person has" : "people have"} to check in first today` : "Off: everything is open without a check-in"}</p></div>
+      <button aria-checked={rule.on} aria-label="Check in first" className="grid h-11 w-14 shrink-0 place-items-center rounded-full disabled:opacity-60" disabled={busy} onClick={() => void run(() => saveAttendanceLock(!rule.on), rule.on ? "Check in first is off" : "Check in first is on")} role="switch" type="button">
+        <span aria-hidden className={`relative block h-7 w-12 rounded-full transition-colors ${rule.on ? "bg-success" : "bg-task-text-muted/40"}`}><span className={`absolute top-1 size-5 rounded-full bg-task-bg transition-all ${rule.on ? "left-6" : "left-1"}`} /></span>
+      </button>
+    </div>
+    <h3 className="mt-5 text-sm font-semibold text-task-text">Does not check in</h3>
+    <p className="mb-3 text-xs text-task-text-muted">They see no check-in and are never marked absent for it, also while the switch is off.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <select aria-label="Person or designation" className="field min-w-0 flex-1 sm:max-w-sm" onChange={(event) => setChosen(event.target.value)} value={chosen}>
+        <option value="">Choose a person or designation</option>
+        {rule.all_stores && rule.designations.length ? <optgroup label="Everyone with a designation">{rule.designations.filter((item) => !rule.skips.some((skip) => skip.kind === "designation" && skip.name === item.name)).map((item) => <option key={item.id} value={`designation:${item.id}`}>{item.name}</option>)}</optgroup> : null}
+        <optgroup label="People">{(people.data ?? []).map((person) => <option key={person.id} value={`person:${person.id}`}>{person.name}{person.branch ? ` · ${person.branch}` : ""}</option>)}</optgroup>
+      </select>
+      <Button disabled={!chosen || busy} onClick={add}><Plus className="size-4" />Add</Button>
+    </div>
+    {rule.skips.length ? <ul aria-label="Does not check in" className="mt-3 divide-y divide-task-border rounded-xl border border-task-border">
+      {rule.skips.map((skip) => <li className="flex items-center gap-3 px-3 py-1.5 text-sm" key={skip.id}>
+        <span className="min-w-0 flex-1"><span className="block break-words font-medium text-task-text">{skip.name}</span><span className="block text-xs text-task-text-muted">{skip.kind === "designation" ? `Designation · ${skip.people} ${skip.people === 1 ? "person" : "people"}` : skip.branch}</span></span>
+        {skip.kind === "person" || rule.all_stores ? <Button aria-label={`Remove ${skip.name}`} className="min-h-11 px-3" disabled={busy} onClick={() => void run(() => removeCheckInSkip(skip.id), "Removed")} variant="ghost"><Trash2 className="size-4" /></Button> : null}
+      </li>)}
+    </ul> : null}
   </SectionCard>;
 }
 

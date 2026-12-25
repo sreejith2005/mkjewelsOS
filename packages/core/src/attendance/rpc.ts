@@ -4,6 +4,9 @@ import type { Json } from "../database.types";
 export type AttendanceFunctions = {
   attendance_alert_check: { Args: { p_id: string; p_note?: string }; Returns: undefined };
   attendance_alerts: { Args: { p_limit?: number; p_open?: boolean }; Returns: Json };
+  attendance_check_in_rule: { Args: Record<PropertyKey, never>; Returns: Json };
+  attendance_skip_save: { Args: { p_designation?: string; p_user?: string }; Returns: string };
+  attendance_skip_remove: { Args: { p_id: string }; Returns: undefined };
   attendance_gate: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_history: { Args: { p_actor?: string; p_from: string; p_offset?: number; p_to: string; p_user?: string }; Returns: Json };
   attendance_lock_save: { Args: { p_on: boolean }; Returns: undefined };

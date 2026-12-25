@@ -33,6 +33,9 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { refreshSessionForSensitiveAction } from "@/lib/edgeSession";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
+import { PersonNumbers } from "@/features/users/OfficialNumbers";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
+import { useFeature } from "@/lib/features";
 import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
 import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase, roleTitle } from "@/lib/format";
@@ -91,6 +94,7 @@ const EMPTY: Data = {
   dropdowns: [],
   departments: [],
 };
+const dateOnly = (value: string | null) => value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : null;
 function Status({ value }: { value: AccountStatus }) {
   const color =
     value === "active"
@@ -157,8 +161,11 @@ export function EditUser({
     user_role: initialRole,
     personal_mobile: user.personal_mobile ?? "",
     official_mobile: user.official_mobile ?? "",
+    official_email: user.official_email ?? "",
+    personal_email: user.personal_email ?? "",
     week_off: user.week_off.map((day) => day.toLowerCase()),
   });
+  const numbersPart = useFeature("users.numbers");
   const isDirector = draft.user_role === DIRECTOR_CHOICE;
   // Super Admin changes any role; an Admin may only turn a Director into an Admin. Others see the current role.
   const roleOptions: RoleChoice[] = superAdmin
@@ -211,6 +218,10 @@ export function EditUser({
       );
       return;
     }
+    if (draft.official_mobile.trim() !== (user.official_mobile ?? "") && draft.official_mobile.trim() && !PHONE_PATTERN.test(draft.official_mobile.trim())) {
+      setError("Enter a valid official mobile or leave it empty.");
+      return;
+    }
     if (isDirector && directorScopeIsEmpty(scopeDraft)) {
       setError("Choose at least one franchise or store for this Director.");
       return;
@@ -218,16 +229,19 @@ export function EditUser({
     setSaving(true);
     setError(null);
     try {
-      const { week_off, user_role, account_status, ...profileChanges } = draft;
+      const { week_off, user_role, account_status, official_email, personal_email, ...details } = draft;
+      // Only a changed email is sent, so everything else still saves before migration 0622 is applied.
+      const emails = { ...(official_email.trim() === (user.official_email ?? "") ? {} : { official_email }), ...(personal_email.trim() === (user.personal_email ?? "") ? {} : { personal_email }) };
+      const profileChanges = { ...details, ...emails };
       const accountChange = account_status === user.account_status ? {} : { account_status };
       if (user_role === DIRECTOR_CHOICE) {
         // Details first; the Director contract then sets the Admin role, the
         // Leadership department, the home store and what they oversee.
         const { employee_name, employee_code, personal_mobile, official_mobile } = profileChanges;
-        const details = { employee_name, employee_code, personal_mobile, official_mobile, ...accountChange };
+        const directorDetails = { employee_name, employee_code, personal_mobile, official_mobile, ...emails, ...accountChange };
         const { error: rpcError } = await supabase.rpc("update_user_profile_with_audit", {
           p_profile_id: user.id,
-          p_changes: (superAdmin ? { ...details, week_off } : details) as Json,
+          p_changes: (superAdmin ? { ...directorDetails, week_off } : directorDetails) as Json,
         });
         if (rpcError) throw rpcError;
         if (canSetUpDirectors) await saveDirector(user.id, scopeDraft, null, wasDirector ? "Changed in Users" : "Made Director in Users");
@@ -317,6 +331,9 @@ export function EditUser({
       {sectionAccess && editorTab === "access" ? <div aria-labelledby="employee-editor-tab-access" id="employee-editor-access" role="tabpanel">{sectionAccess}</div> : null}
       <form className={editorTab === "access" && sectionAccess ? "hidden" : "space-y-5"} id="employee-editor-details" onSubmit={submit}>
         {error ? <Notice tone="danger">{error}</Notice> : null}
+        <div className="flex items-center gap-4 pb-4"><PersonAvatar id={user.id} name={user.employee_name} size={72} />
+          <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{([["Login name", user.username], ["Sign-in email", user.email], ["In JewelOS since", dateOnly(user.created_at)], ["Last changed", dateOnly(user.updated_at)]] as const).map(([label, value]) => <div className="flex min-w-0 gap-2" key={label}><dt className="shrink-0 text-task-text-muted">{label}</dt><dd className="min-w-0 break-all font-medium text-task-text">{value || "—"}</dd></div>)}</dl>
+        </div>
         <fieldset className="contents" disabled={!canManage}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Employee name">
@@ -340,6 +357,15 @@ export function EditUser({
               value={draft.personal_mobile}
               onChange={(event) => set("personal_mobile", event.target.value)}
             />
+          </Field>
+          <Field label="Official mobile">
+            <input className="field" onChange={(event) => set("official_mobile", event.target.value)} type="tel" value={draft.official_mobile} />
+          </Field>
+          <Field label="Official email">
+            <input className="field" onChange={(event) => set("official_email", event.target.value)} type="email" value={draft.official_email} />
+          </Field>
+          <Field label="Personal email">
+            <input className="field" onChange={(event) => set("personal_email", event.target.value)} type="email" value={draft.personal_email} />
           </Field>
           {isDirector ? null : <>
           {currentFranchiseName ? (
@@ -528,10 +554,9 @@ export function EditUser({
           ) : null}
         </div>
         </fieldset>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+        {numbersPart ? <PersonNumbers canAdd={canManage} lists={{ people: data.profiles, departments: data.departments, designations: data.dropdowns.filter((item) => item.master_type === "designation"), branches: data.branches }} person={user} /> : null}
           {superAdmin ? (
-            <div className="space-y-3 rounded-lg border border-gold/20 p-3">
+            <div className="grid gap-3 rounded-lg border border-gold/20 p-3 sm:grid-cols-2 [&>p]:sm:col-span-2">
               <p className="text-sm font-semibold text-gold-secondary">Set login password</p>
               <p className="text-xs text-soft-grey">
                 Enter the {ADMIN_SET_PASSWORD_LENGTH}-character password this employee will use. It is sent only to Supabase Auth and is never stored or displayed by JewelOS.
@@ -548,6 +573,8 @@ export function EditUser({
               </Button>
             </div>
           ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
             {canReassign ? (
               <Button disabled={saving} type="button" variant="secondary" onClick={openReassign}>
                 <ArrowRightLeft className="h-4 w-4" />

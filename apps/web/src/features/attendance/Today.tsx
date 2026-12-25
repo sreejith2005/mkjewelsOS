@@ -99,9 +99,13 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   // First check-in to last check-out (0589); while checked in again after a check-out, it runs to now.
   const minutes = today?.in ? Math.max(0, Math.round(((today.out && !checkedIn ? new Date(today.out) : now).getTime() - new Date(today.in).getTime()) / 60000)) : 0;
   const pending = home.pending_mine + (home.can.review ? home.pending_review : 0);
+  // Left out of check-in (Setup > Rules): only what is not about checking in.
+  const skipped = Boolean(home.rule.skipped && !home.can.check_in && !home.punches.length);
   const links: readonly Readonly<{ label: string; Icon: IconType; onClick: () => void; badge?: number }>[] = [
-    { label: "Regularize", Icon: FilePenLine, onClick: () => setDialog("correction") },
-    { label: "Tour / On duty", Icon: BriefcaseBusiness, onClick: () => setDialog("on_duty") },
+    ...(skipped ? [] : [
+      { label: "Regularize", Icon: FilePenLine, onClick: () => setDialog("correction") },
+      { label: "Tour / On duty", Icon: BriefcaseBusiness, onClick: () => setDialog("on_duty") },
+    ]),
     { label: "Apply leave", Icon: Umbrella, onClick: () => onGo("leave") },
     { label: "My days", Icon: CalendarDays, onClick: () => onGo("days") },
     { label: "Requests", Icon: Inbox, onClick: () => onGo("requests"), badge: pending },
@@ -132,9 +136,9 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
   const time = (value: string) => { const match = /^(\d{1,2}):(\d{2})/.exec(value); if (!match) return value; const hour = Number(match[1]); return `${((hour + 11) % 12) + 1}:${match[2]} ${hour < 12 ? "am" : "pm"}`; };
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    <div className={cn("grid items-start gap-4", !skipped && "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]")}>
       <h1 className="sr-only">Attendance today</h1>
-      <section aria-label="Check in and out" className="-mx-4 overflow-hidden bg-task-bg md:mx-0 md:rounded-[1.375rem] md:shadow-card dark:md:ring-1 dark:md:ring-inset dark:md:ring-task-border">
+      {skipped ? null : <section aria-label="Check in and out" className="-mx-4 overflow-hidden bg-task-bg md:mx-0 md:rounded-[1.375rem] md:shadow-card dark:md:ring-1 dark:md:ring-inset dark:md:ring-task-border">
         {home.can.check_in ? <div className="relative">
           <StreetMap accuracy={fix?.accuracy} className="h-64 md:h-[24rem]" credit="bottom-9" inside={inside} person={fix} place={spot} />
           <div className="absolute inset-x-3 top-3 flex items-start justify-center gap-2">
@@ -157,25 +161,25 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
             <p className="text-center text-[13px] text-task-text-muted">{fix ? `${near ? `${near.distance.toLocaleString("en-IN")} m from the pin, ` : ""}accurate to about ${fix.accuracy} m` : null}{fix && home.rule.must_check_in && home.settings.auto_absent && !today?.in ? ". " : ""}{home.rule.must_check_in && home.settings.auto_absent && !today?.in ? `Not in by ${time(home.settings.absent_after)}: marked absent and your tasks go to your buddy.` : ""}</p>
           </div> : <div className="mt-4"><Notice>Checking in is not turned on for your account.</Notice></div>}
         </div>
-      </section>
+      </section>}
 
       <div className="min-w-0 space-y-4">
-        <section>
+        {skipped ? null : <section>
           <div className="flex items-center justify-between gap-2 px-0.5"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{monthLabel(indiaToday()).split(" ")[0]}</h2><LinkButton onClick={() => onGo("days")}>My days<ChevronRight size={14} /></LinkButton></div>
           {month.data ? <div className="mt-1 grid grid-cols-4 gap-2">{tiles.map((tile) => <button className={cn("rounded-2xl px-3 py-2.5 text-left hover:brightness-95", TONE[tile.tone])} key={tile.label} onClick={() => onGo("days")} type="button"><span className="block text-2xl font-extrabold leading-8 tabular-nums">{tile.value}</span><span className="block text-[13px]">{tile.label}</span></button>)}</div> : month.error ? null : <div aria-hidden className="skeleton mt-1 h-[4.5rem] rounded-2xl" />}
           {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
-        </section>
+        </section>}
 
         <Card title="Quick links">
           <ul className="grid grid-cols-4 gap-x-1 gap-y-3">{links.map((link) => <li key={link.label}><button className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 text-center text-[13px] font-semibold leading-4 text-task-text hover:bg-task-muted" onClick={link.onClick} type="button"><span className="relative"><IconTile icon={link.Icon} size={48} tone="gold" />{link.badge ? <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-hero px-1.5 text-xs font-bold leading-5 text-hero-text dark:bg-gold dark:text-on-gold">{link.badge}</span> : null}</span><span className="max-w-full break-words">{link.label}</span></button></li>)}</ul>
         </Card>
 
-        <Card title="Today's punches">
+        {skipped ? null : <Card title="Today's punches">
           {home.punches.length ? <ol>{home.punches.map((item, index) => <li key={`${item.kind}-${item.at}`}><TimelineRow icon={item.kind === "in" ? SignIn : SignOut} last={index === home.punches.length - 1} meta={clock(item.at)} title={item.kind === "in" ? "Checked in" : "Checked out"} tone={item.kind === "in" ? "green" : "slate"}>{item.location ?? ATTENDANCE_PLACE[item.place]}{item.location && item.place !== "office" ? `, ${ATTENDANCE_PLACE[item.place]}` : ""}{item.note ? `: ${item.note}` : ""}</TimelineRow></li>)}</ol> : <p className="flex items-center gap-2 text-sm text-task-text-muted"><Clock3 size={18} />No punch yet today.</p>}
-        </Card>
-        {home.holidays.length || home.locations.length ? <Card title="Upcoming holidays">
+        </Card>}
+        {home.holidays.length || (home.locations.length && !skipped) ? <Card title="Upcoming holidays">
           {home.holidays.length ? <ul className="space-y-1.5 text-sm">{home.holidays.slice(0, 4).map((holiday) => <li className="flex justify-between gap-2" key={holiday.day}><span className="font-semibold text-task-text">{holiday.name}</span><span className="text-task-text-muted">{dayLabel(holiday.day)}</span></li>)}</ul> : <p className="text-sm text-task-text-muted">None in the next months.</p>}
-          {home.locations.length ? <p className="mt-3 text-[13px] text-task-text-muted">Your locations: {home.locations.map((location) => location.name).join(", ")}</p> : null}
+          {home.locations.length && !skipped ? <p className="mt-3 text-[13px] text-task-text-muted">Your locations: {home.locations.map((location) => location.name).join(", ")}</p> : null}
         </Card> : null}
       </div>
 
