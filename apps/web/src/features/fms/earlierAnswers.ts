@@ -1,8 +1,8 @@
 import { createContext, useContext } from "react";
 
 /**
- * Opens the earlier form answers of the work being done, over the form being
- * filled. Null when there are no earlier answers or no page offers them.
+ * Opens what happened before the work being done, over the form being filled,
+ * on a phone. Null when there is nothing or it already stands beside the form.
  */
 export const FmsEarlierAnswersContext = createContext<(() => void) | null>(null);
 

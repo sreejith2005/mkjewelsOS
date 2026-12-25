@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  audienceChangeCount, audienceChanges, audienceDifference, audienceMode, explainAudience, rulesOf, withEffect, withMode, withRole,
+  audienceChangeCount, audienceChanges, audienceDifference, audienceMode, explainAudience, rulesOf, withCustomRole, withEffect, withMode, withRole,
   type AudiencePerson, type PermissionAudience,
 } from "./audience";
 
@@ -65,4 +65,15 @@ describe("who has access, and everyone except", () => {
   it("gives person-only permissions to named people only", () => {
     expect(audienceMode("tasks.quick_delegation", rulesOf({ ...audience, key: "tasks.quick_delegation" }))).toBe("only");
   });
+});
+
+it("counts and changes custom roles with the system ones", () => {
+  const withRole: PermissionAudience = { ...audience, customRoles: [{ id: "mis", name: "MIS", baseRole: "staff", configured: false }], people: [person("mira", { customRoleId: "mis" }), person("sam")] };
+  const everyone = withMode(withRole.key, rulesOf(withRole), "everyone", []);
+  expect(audienceMode(withRole.key, everyone, withRole.customRoles)).toBe("everyone");
+  expect(audienceDifference(withRole, everyone).gain.map((item) => item.id)).toEqual(["mira", "sam"]);
+  const exceptMis = withCustomRole(everyone, "mis", false);
+  expect(audienceMode(withRole.key, exceptMis, withRole.customRoles)).toBe("by_role");
+  expect(audienceDifference(withRole, exceptMis).gain.map((item) => item.id)).toEqual(["sam"]);
+  expect(audienceChanges(rulesOf(withRole), exceptMis).customRoles).toEqual({});
 });

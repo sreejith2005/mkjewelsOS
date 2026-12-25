@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useEffect } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,10 +22,8 @@ vi.mock("@/features/forms/api", () => ({
   loadFillableFormIds: async () => null, loadForms: mocks.loadForms,
   loadTaskForms: mocks.loadTaskForms,
 }));
-vi.mock("@/features/fms/FmsWorkContext", () => ({ FmsWorkContext: ({ onReady }: { onReady?: (ready: boolean) => void }) => {
-  useEffect(() => { onReady?.(true); }, [onReady]);
-  return <section aria-label="Previous form answers">Client name: Synthetic client</section>;
-} }));
+vi.mock("@/features/fms/FmsWorkContext", () => ({ FmsWorkContext: ({ children }: { children?: import("react").ReactNode }) =>
+  <><section aria-label="Previous form answers">Client name: Synthetic client</section>{children}</> }));
 vi.mock("@/features/fms/api", () => ({ loadFmsAssignedStage: mocks.loadFmsAssignedStage }));
 vi.mock("@jewelos/data/fms/work", async () => ({ ...(await vi.importActual<typeof import("@jewelos/data/fms/work")>("@jewelos/data/fms/work")), recoverFmsStartingWork: mocks.recoverFmsStartingWork, loadFmsWorkContext: vi.fn().mockRejectedValue(new Error("Optional context unavailable")), signedFmsContextFileUrl: vi.fn() }));
 vi.mock("@/features/fms/useFmsHandoffConfirmation", () => ({ useFmsHandoffConfirmation: () => ({ confirmWork: mocks.confirmWork, result: null, confirmation: null }) }));
@@ -132,8 +129,8 @@ describe("focused FMS assigned work", () => {
     render(<FmsAssignedWorkPage onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole("region", { name: "Previous form answers" })).toBeTruthy();
-    expect(screen.queryByText("Running stage-3 form form-7")).toBeNull();
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Continue to form" }));
+    // The work is there at once, with what happened before: there is nothing to press first.
+    expect(screen.queryByRole("button", { name: "Continue to form" })).toBeNull();
     expect(await screen.findByText("Running stage-3 form form-7")).toBeTruthy();
     // Scoped by id — never the whole-workspace loader that caps its results.
     expect(mocks.loadFmsAssignedStage).toHaveBeenCalledWith("instance-5", "stage-3");
@@ -157,8 +154,8 @@ describe("focused FMS assigned work", () => {
     render(<FmsAssignedWorkPage onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole("region", { name: "Previous form answers" })).toBeTruthy();
-    expect(screen.queryByText("Running stage-3 form form-7")).toBeNull();
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Continue to form" }));
+    // The work is there at once, with what happened before: there is nothing to press first.
+    expect(screen.queryByRole("button", { name: "Continue to form" })).toBeNull();
     expect(await screen.findByText("Running stage-3 form form-7")).toBeTruthy();
   });
 
@@ -203,7 +200,7 @@ it("returns to the FMS list after finishing a stage instead of showing a result 
   render(<FmsAssignedWorkPage onNavigate={onNavigate} />);
   // The header names the record only: no workflow · stage · reference line.
   expect(screen.queryByText(/Repair job · Polishing · FMS-9/)).toBeNull();
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Continue to form" }));
+  await screen.findByRole("button", { name: "Finish synthetic stage" });
   expect(mocks.runner).toHaveBeenLastCalledWith(expect.objectContaining({ compact: true }));
   await userEvent.setup().click(screen.getByRole("button", { name: "Finish synthetic stage" }));
   expect(onNavigate).toHaveBeenCalledWith("/tasks?view=fms");
@@ -224,7 +221,7 @@ it.each(["form_saved_pending_completion", "awaiting_approval", "awaiting_other_d
   mocks.loadFormDynamicOptions.mockResolvedValue(OPTIONS);
   const navigate = vi.fn();
   render(<FmsAssignedWorkPage onNavigate={navigate} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Continue to form" }));
+  await screen.findByRole("button", { name: "Finish synthetic stage" });
   await userEvent.click(screen.getByRole("button", { name: "Finish synthetic stage" }));
   expect(navigate).toHaveBeenCalledWith("/tasks?view=fms");
   expect(mocks.toast).toHaveBeenCalledOnce();

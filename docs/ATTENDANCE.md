@@ -206,7 +206,7 @@ A saved PDF is named after the person and the month. On an iPhone and in Safari 
 `attendance.salary_level(actor, target, all)`: 0 only the own published slips, 1 sees, 2 changes, 3 master.
 
 - **Directors** see and change by default; two switches turn that off. A Director limited to stores gets those stores.
-- **The list**: a person, department or designation, for every store or one, with or without **Can change**.
+- **The list**: a person, a role the company made (0631), department or designation, for every store or one, with or without **Can change**.
 - **Super Admins** (by role or by Dashboard authority) always see and change everything and decide the list (0627).
 - **Salary master**: someone else given the same.
 - Nobody but a Super Admin or master changes their own salary. Every refusal is in the database, not only in the menu.
@@ -293,3 +293,6 @@ Needs **Set up attendance**; a designation needs every store, and only a Super A
 
 **Profile photo.** Account menu, All apps on a phone, or Settings > Account & identity: **Add photo**. A 192 px square JPEG without the picture's
 hidden data, in `public.profile_photos`, seen by everyone in the company in place of the initials. It has nothing to do with the face check.
+The person places the picture in a circle first (`CropPhoto`: drag, pinch, zoom, turn). Since 0631 the same cut is kept at up to
+720 px in `full_photo`; `profile_photo_full` gives it to Super Admins only, who open it with a tap on the photo. Photos saved
+before have only the small size.

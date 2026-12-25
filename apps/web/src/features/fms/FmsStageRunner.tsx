@@ -80,7 +80,9 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
   const inlineForm = compact;
   const inlineFormRef = useRef<HTMLElement>(null);
   const openEarlier = useFmsEarlierAnswers();
-  useEffect(() => { if (inlineForm && showForm) inlineFormRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }, [inlineForm, showForm]);
+  // A form already open when the page appears stays where it is, under what happened before; one opened later is brought up.
+  const formWasOpen = useRef(showForm);
+  useEffect(() => { if (inlineForm && showForm && !formWasOpen.current) inlineFormRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); formWasOpen.current = showForm; }, [inlineForm, showForm]);
   const actor = useMemo(() => ({ id: profile.id, name: profile.employee_name }), [profile.id, profile.employee_name]);
   const { confirmWork, result, confirmation } = useFmsHandoffConfirmation(stage.id, actor);
   const completeWork = async (request: FmsTransitionRequest) => {
@@ -237,10 +239,10 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
         : <FormRenderer definition={stageForm} {...(hasUpload && uploadPrefill ? { initialAnswers: uploadPrefill.answers } : {})} dynamicOptions={formOptions} templateId={linkedForm.id} onSubmit={async (answers) => {
         if (!await completeWork({ kind: "stage_form", formTemplateId: linkedForm.id, answers, instanceStageId: stage.id, outcome, remark, checklist: checklistPayload, ...(nextAssignee ? { nextAssigneeId: nextAssignee } : {}) })) return false;
         setShowForm(false); await onRefresh(); return true;
-      }} {...(inlineForm && openEarlier ? { extraAction: <Button aria-label="See earlier answers" className="min-h-12 shrink-0 px-3" onClick={openEarlier} title="Earlier answers" type="button" variant="secondary"><History aria-hidden="true" className="size-5" /><span className="hidden sm:inline">Earlier answers</span></Button> } : {})} />;
+      }} {...(inlineForm && openEarlier ? { extraAction: <Button aria-label="See what happened before" className="min-h-12 shrink-0 px-3" onClick={openEarlier} title="What happened before" type="button" variant="secondary"><History aria-hidden="true" className="size-5" /><span className="hidden sm:inline">What happened before</span></Button> } : {})} />;
       return inlineForm
         ? <section aria-label={`Your form: ${title}`} className="scroll-mt-24 space-y-3 rounded-2xl border border-gold/30 bg-task-muted/40 p-3 sm:p-5" ref={inlineFormRef}>
-            <header className="flex flex-wrap items-start justify-between gap-2 px-1"><h2 className="min-w-0 flex-1 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{openEarlier ? <Button className="min-h-11" onClick={openEarlier} type="button" variant="ghost"><History aria-hidden="true" className="size-4" />Earlier answers</Button> : null}</header>
+            <header className="flex flex-wrap items-start justify-between gap-2 px-1"><h2 className="min-w-0 flex-1 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{openEarlier ? <Button className="min-h-11" onClick={openEarlier} type="button" variant="ghost"><History aria-hidden="true" className="size-4" />What happened before</Button> : null}</header>
             {renderer}
           </section>
         : <Modal onClose={() => setShowForm(false)} title={title} mobileFullscreen wide>{renderer}</Modal>;

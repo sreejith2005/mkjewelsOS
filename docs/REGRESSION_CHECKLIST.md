@@ -732,3 +732,6 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Overdue, Pending, search, person and Show more keep the section; Back returns to the section before.
 - [ ] Reports > EM report and Supervision: the four follow-up counts add up to Total tasks; each number opens the same number of tasks with their follow-ups.
 - [ ] Staff without the EM report permission cannot open other people's counts; a coordinator sees only their own supervised work.
+- [ ] Users > Roles: add MIS (works like Staff) with **Upload calling lists**, give it to a test user; they can upload in Calls and nothing else changed. Set one right to off: it is gone. Set Salary to View only: they see salary and cannot change it. Remove the role: they are Staff again. An Admin does not see **Roles**.
+- [ ] Assigned FMS step: the form is open at once; on a computer earlier answers and remarks stand beside it, on a phone **Latest update** is above it and **See all** keeps what was typed.
+- [ ] Profile photo on a phone and a computer: drag, pinch, zoom and turn; the circle is what shows beside the name. A Super Admin opens it in full from Users; an Admin cannot.

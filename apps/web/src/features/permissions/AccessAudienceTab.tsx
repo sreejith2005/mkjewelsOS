@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Building2, Briefcase, Lock, Plus, Search, User, X } from "@/components/icons";
 import {
   AUDIENCE_ROLES, PERMISSION_CATALOG, PERMISSION_CATEGORIES, audienceChangeCount, audienceChanges, audienceDifference, audienceEditable,
-  audienceMode, explainAudience, getPermissionDefinition, isPersonOnly, isStaleSaveError, rulesOf,
-  withEffect, withMode, withRole,
+  audienceMode, customRoleAllows, explainAudience, getPermissionDefinition, isPersonOnly, isStaleSaveError, rulesOf,
+  withCustomRole, withEffect, withMode, withRole,
   type OfficePhoneMissing, type AudiencePerson, type AudienceRules, type AudienceTarget, type PermissionAudience, type PermissionEffect, type PermissionExplanation, type PermissionKey,
 } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
@@ -123,7 +123,7 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
   const editable = audienceEditable(permission);
   const personOnly = isPersonOnly(permission);
   const groupsAllowed = editable && !personOnly;
-  const mode = audienceMode(permission, rules);
+  const mode = audienceMode(permission, rules, audience.customRoles);
   const crmDepartments = audience.departments.filter((item) => item.isCrm).map((item) => item.id);
   // With no change pending the database's own answer is shown; with changes, the preview by the same rules.
   const allowedNow = (person: AudiencePerson) => (changeCount ? explained.get(person.id)?.effective ?? person.allowed : person.allowed);
@@ -143,7 +143,8 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
       case "authority": return explanation.effectiveRole === "super_admin" ? "Super Admin: everything" : "Follows dashboard authority";
       case "protected": return "Super Admin only";
       case "scope": return "Store or franchise manager";
-      default: return `Role ${roleTitle(explanation.effectiveRole)}${explanation.roleConfigured ? "" : " (default)"}: ${explanation.roleDefault ? "allowed" : "not allowed"}`;
+      default: { const own = audience.customRoles?.find((role) => role.id === person.customRoleId && typeof rules.customRoles?.[role.id] === "boolean");
+        return own ? `Role ${own.name}: ${explanation.roleDefault ? "allowed" : "not allowed"}` : `Role ${roleTitle(explanation.effectiveRole)}${explanation.roleConfigured ? "" : " (default)"}: ${explanation.roleDefault ? "allowed" : "not allowed"}`; }
     }
   };
   const save = async () => {
@@ -200,6 +201,10 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
               const on = rules.roles[role] ?? (definition.defaultRoles.includes(role));
               return <button aria-pressed={on} className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset ${on ? "bg-tint-green text-tint-green-ink" : "bg-task-bg text-task-text-muted"} ring-task-border`} disabled={saving} key={role}
                 onClick={() => { setFeedback(null); setRules(withRole(rules, permission, role, !on)); }} type="button">{roleTitle(role)}</button>;
+            })}{(audience.customRoles ?? []).map((role) => {
+              const on = customRoleAllows(permission, role, rules);
+              return <button aria-pressed={on} className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset ${on ? "bg-tint-green text-tint-green-ink" : "bg-task-bg text-task-text-muted"} ring-task-border`} disabled={saving} key={role.id}
+                onClick={() => { setFeedback(null); setRules(withCustomRole(rules, role.id, !on)); }} type="button">{role.name}</button>;
             })}<span className="inline-flex min-h-10 items-center rounded-full px-3.5 text-sm text-task-text-muted ring-1 ring-inset ring-task-border" title="CRM staff follow their CRM department, set below">CRM department: by department</span></div>
           </div>
         </> : null}

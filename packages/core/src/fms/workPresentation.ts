@@ -14,7 +14,7 @@ export type FmsWorkContext = Readonly<{
   workflowName: string; stageName: string; reference: string; referenceKey?: string | null | undefined; instructions: string; expectedResult: string;
   dueAt: string | null; assignedNames: readonly string[]; titleTemplate: string; shortDescription: string; dueLabel: string;
   receivedFields: readonly FmsReceivedField[]; journey: readonly Readonly<{ id: string; stageName: string; status: string;
-    employeeName: string | null; visitNumber: number; completedAt: string | null }>[]; nextCursor: string | null;
+    employeeName: string | null; visitNumber: number; completedAt: string | null; remark?: string | null | undefined }>[]; nextCursor: string | null;
 }>;
 export type FmsPreviousForm = Readonly<{ id: string; stageName: string; visitNumber: number; isInitial: boolean;
   submittedAt: string | null; submittedBy: string | null; fields: readonly FmsReceivedField[] }>;

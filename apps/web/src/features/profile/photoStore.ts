@@ -31,22 +31,17 @@ export function usePhoto(id: string | null | undefined): string | null {
 export function setPhoto(id: string, photo: string | null) { photos.set(id, photo); tell(); }
 export function clearPhotos() { photos.clear(); wanted.clear(); }
 
-/** A chosen picture as a small square JPEG, without the camera's hidden data (place, phone). */
-export async function squarePhoto(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode().catch(() => { throw new Error("This picture cannot be read. Choose a JPG or PNG photo."); });
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
-    if (side < 64) throw new Error("This picture is too small. Choose a larger one.");
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 192;
-    const pen = canvas.getContext("2d");
-    if (!pen) throw new Error("This phone cannot prepare the picture. Try another one.");
-    pen.fillStyle = "white"; pen.fillRect(0, 0, 192, 192); // a transparent PNG
-    // Faces are in the upper part of a tall picture.
-    pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 3, side, side, 0, 0, 192, 192);
-    return canvas.toDataURL("image/jpeg", 0.85).split(",")[1] ?? "";
-  } finally { URL.revokeObjectURL(url); }
-}
+// One thing at a time over the app: setting the own photo, or looking at somebody's (PhotoHost).
+export type PhotoTask = Readonly<{ kind: "crop"; file: File; profileId: string }> | Readonly<{ kind: "view"; person: Readonly<{ id: string; name: string }> }>;
+let task: PhotoTask | null = null;
+let viewing = false;
+const watchers = new Set<() => void>();
+const change = (next: PhotoTask | null) => { task = next; watchers.forEach((watcher) => watcher()); };
+export const photoTask = () => task;
+export const watchPhotoTask = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+export const cropPhoto = (file: File, profileId: string) => change({ kind: "crop", file, profileId });
+export const openPhoto = (person: Readonly<{ id: string; name: string }>) => change({ kind: "view", person });
+export const closePhotoTask = () => change(null);
+/** Super Admins only; the database refuses anyone else (profile_photo_full). */
+export function allowPhotoViewing(allowed: boolean) { viewing = allowed; watchers.forEach((watcher) => watcher()); }
+export const useCanViewPhotos = () => useSyncExternalStore(watchPhotoTask, () => viewing);

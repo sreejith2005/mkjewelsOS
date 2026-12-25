@@ -72,7 +72,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
   const runner = (stage: (typeof stages)[number]) => {
     const definition = definitionOf(stage.fms_stage_id);
     const requested = deepLink?.instanceStageId === stage.id ? deepLink.formTemplateId : null;
-    return definition ? <FmsContextFirst hasForm={!!definition.form_template_id} instanceId={instance.id} instanceStageId={stage.id} key={stage.id} reviewRequired={(stage.assigned_to ?? []).includes(profile.id)}>
+    return definition ? <FmsContextFirst instanceId={instance.id} instanceStageId={stage.id} key={stage.id} reviewRequired={(stage.assigned_to ?? []).includes(profile.id)}>
       <FmsStageRunner branches={formOptions.branches} checklist={runtime.checklist.filter((item) => item.fms_instance_stage_id === stage.id)} definition={definition} definitions={runtime.definitions} departments={formOptions.departments}
         evidence={runtime.evidence.filter((item) => item.fms_instance_stage_id === stage.id)} formOptions={formOptions} forms={forms} instance={instance} instanceStages={stages} onRefresh={refresh} profile={profile}
         {...(requested ? { requestedFormTemplateId: requested } : {})} stage={stage} users={runtime.users} />

@@ -34,7 +34,7 @@ it("opens the stage form in the work page, not in a dialog over the earlier answ
   // Shown once the form is open, so the employee is not offered the same form twice.
   expect(screen.queryByRole("button", { name: "Fill the form" })).toBeNull();
   await user.type(screen.getByLabelText("Call outcome"), "Interested");
-  await user.click(screen.getByRole("button", { name: "See earlier answers" }));
+  await user.click(screen.getByRole("button", { name: "See what happened before" }));
   expect(openEarlier).toHaveBeenCalledTimes(1);
   expect((screen.getByLabelText("Call outcome") as HTMLInputElement).value).toBe("Interested");
 });
@@ -44,5 +44,5 @@ it("keeps the dialog on other surfaces", async () => {
   render(<FmsStageRunner {...props} />);
   await user.click(screen.getByRole("button", { name: "Fill the form" }));
   expect(screen.getByRole("dialog")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "See earlier answers" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "See what happened before" })).toBeNull();
 });

@@ -11,7 +11,7 @@ import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
 import { useAttendanceLoad } from "./parts";
 
-const KIND: Readonly<Record<SalaryAccessKind, string>> = { person: "Person", department: "Department", designation: "Designation" };
+const KIND: Readonly<Record<SalaryAccessKind, string>> = { person: "Person", department: "Department", designation: "Designation", role: "Role" };
 
 /** Who sees and changes salary amounts. Super Admins and salary masters open it. */
 export function SalaryAccessList({ onChanged }: Readonly<{ /** `gone`: the viewer took their own access away. */ onChanged: (gone: boolean) => void }>) {
@@ -30,7 +30,7 @@ function AccessEditor({ data, onSaved }: Readonly<{ data: SalaryAccess; onSaved:
   const [who, setWho] = useState(""); const [store, setStore] = useState(""); const [change, setChange] = useState(true); const [master, setMaster] = useState("");
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<unknown>, done: string) => { setBusy(true); try { await work(); toast.success(done); await onSaved(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); } };
-  const add = () => { const [kind, id] = who.split(":"); if (id && (kind === "person" || kind === "department" || kind === "designation")) void run(() => saveSalaryAccess({ kind, id, branch_id: store || null, can_change: change }), "Added").then(() => setWho("")); };
+  const add = () => { const [kind, id] = who.split(":"); if (id && (kind === "person" || kind === "department" || kind === "designation" || kind === "role")) void run(() => saveSalaryAccess({ kind, id, branch_id: store || null, can_change: change }), "Added").then(() => setWho("")); };
   const masters = data.rules.filter((rule) => rule.is_master); const others = data.rules.filter((rule) => !rule.is_master);
   const choose = () => {
     const person = data.people.find((item) => item.id === master);
@@ -51,7 +51,7 @@ function AccessEditor({ data, onSaved }: Readonly<{ data: SalaryAccess; onSaved:
     </SectionCard>
     <SectionCard title="Others who see salary">
       <div className="mb-3 grid gap-2 rounded-xl border border-task-border p-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] md:items-end">
-        <label className="block"><span className="label">Who</span><select className="field" onChange={(event) => setWho(event.target.value)} value={who}><option value="">Choose</option><optgroup label="Departments">{data.departments.map((item) => <option key={item.id} value={`department:${item.id}`}>{item.name}</option>)}</optgroup><optgroup label="Designations">{data.designations.map((item) => <option key={item.id} value={`designation:${item.id}`}>{item.name}</option>)}</optgroup><optgroup label="People">{data.people.map((item) => <option key={item.id} value={`person:${item.id}`}>{item.name}</option>)}</optgroup></select></label>
+        <label className="block"><span className="label">Who</span><select className="field" onChange={(event) => setWho(event.target.value)} value={who}><option value="">Choose</option>{data.roles?.length ? <optgroup label="Roles">{data.roles.map((item) => <option key={item.id} value={`role:${item.id}`}>{item.name}</option>)}</optgroup> : null}<optgroup label="Departments">{data.departments.map((item) => <option key={item.id} value={`department:${item.id}`}>{item.name}</option>)}</optgroup><optgroup label="Designations">{data.designations.map((item) => <option key={item.id} value={`designation:${item.id}`}>{item.name}</option>)}</optgroup><optgroup label="People">{data.people.map((item) => <option key={item.id} value={`person:${item.id}`}>{item.name}</option>)}</optgroup></select></label>
         <label className="block"><span className="label">Salaries of</span><select className="field" onChange={(event) => setStore(event.target.value)} value={store}><option value="">Every store</option>{data.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {toggle("Can change", change, false, () => setChange(!change))}
         <Button disabled={!who || busy} onClick={add}><Plus className="size-4" />Add</Button>

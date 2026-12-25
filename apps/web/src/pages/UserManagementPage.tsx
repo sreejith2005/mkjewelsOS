@@ -37,15 +37,19 @@ import { PersonNumbers } from "@/features/users/OfficialNumbers";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useFeature } from "@/lib/features";
 import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
+import { setUserCustomRole, type CustomRoleList } from "@jewelos/data/users/customRoles";
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
 import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase, roleTitle } from "@/lib/format";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
 import { pushPage, useBackTab } from "@/lib/backStack";
 
 /** A System role choice: a stored role, or Director (the Admin role limited to chosen franchises and stores). */
-type RoleChoice = UserRole | typeof DIRECTOR_CHOICE;
+type CustomChoice = `custom:${string}`;
+type RoleChoice = UserRole | typeof DIRECTOR_CHOICE | CustomChoice;
+const customIdOf = (choice: RoleChoice): string | null => (choice.startsWith("custom:") ? choice.slice(7) : null);
 function toRoleChoice(value: string): RoleChoice | null {
   if (value === DIRECTOR_CHOICE) return DIRECTOR_CHOICE;
+  if (value.startsWith("custom:")) return value as CustomChoice;
   return (USER_ROLES as readonly string[]).includes(value) ? (value as UserRole) : null;
 }
 const roleChoiceLabel = (role: RoleChoice) => (role === DIRECTOR_CHOICE ? "Director" : roleTitle(role));
@@ -84,6 +88,8 @@ export type Data = {
   franchises?: { id: string; name: string; is_active: boolean }[];
   /** The caller's own scope snapshot; shapes choices only, the server decides. */
   scope?: MyOrgScope | null;
+  /** Roles the company made (0631) and who has them. */
+  customRoles?: CustomRoleList;
 };
 
 /** Select value for stores not yet mapped to a franchise. */
@@ -136,7 +142,9 @@ export function EditUser({
   const wasDirector = directorScope !== null;
   const [scopeDraft, setScopeDraft] = useState<DirectorScope>(directorScope ?? EMPTY_DIRECTOR_SCOPE);
   const oldCrmRole = user.user_role === "crm" && !data.departments.some((item) => item.id === user.department_id && (item.is_crm ?? /crm/i.test(item.name)));
-  const initialRole: RoleChoice = wasDirector ? DIRECTOR_CHOICE : user.user_role;
+  const customRoles = data.customRoles?.roles ?? [];
+  const customBefore = customRoles.find((role) => role.id === data.customRoles?.people[user.id]);
+  const initialRole: RoleChoice = customBefore ? `custom:${customBefore.id}` : wasDirector ? DIRECTOR_CHOICE : user.user_role;
   const [editorTab, setEditorTab] = useState<"details" | "access">("details");
   // Each tab switch is one step: Back shows the previous tab (lib/backStack).
   const selectEditorTab = useBackTab<"details" | "access">("employee-editor", editorTab, setEditorTab, ["details", "access"]);
@@ -172,6 +180,7 @@ export function EditUser({
     // Someone with the stored role crm keeps it on a save; it reads Staff. Outside the CRM department it is an old choice that can be set to Staff.
     ? roleChoices(user.user_role === "crm" ? USER_ROLES.filter((role) => role !== "staff" || oldCrmRole) : GIVEN_ROLES, canSetUpDirectors || wasDirector)
     : wasDirector && canSetUpDirectors ? ["admin", DIRECTOR_CHOICE] : [initialRole];
+  const customOptions = superAdmin ? customRoles : customBefore ? [customBefore] : [];
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -246,7 +255,9 @@ export function EditUser({
         if (rpcError) throw rpcError;
         if (canSetUpDirectors) await saveDirector(user.id, scopeDraft, null, wasDirector ? "Changed in Users" : "Made Director in Users");
       } else {
-        const roleChange = user_role === initialRole ? {} : { user_role };
+        // A custom role is given after the details; it sets the system role it works like by itself.
+        const customNext = customIdOf(user_role);
+        const roleChange = user_role === initialRole || customNext || user_role === user.user_role ? {} : { user_role };
         const { error: rpcError } = await supabase.rpc(
           "update_user_profile_with_audit",
           {
@@ -259,6 +270,7 @@ export function EditUser({
         if (rpcError) throw rpcError;
         // A Director made Admin sees every franchise again. Another role ends Director scope on the server.
         if (wasDirector && user_role === "admin") await endDirector(user.id, "Changed to Admin in Users");
+        if (customNext !== (customBefore?.id ?? null)) await setUserCustomRole(user.id, customNext);
       }
       await onSaved();
       onClose();
@@ -331,7 +343,7 @@ export function EditUser({
       {sectionAccess && editorTab === "access" ? <div aria-labelledby="employee-editor-tab-access" id="employee-editor-access" role="tabpanel">{sectionAccess}</div> : null}
       <form className={editorTab === "access" && sectionAccess ? "hidden" : "space-y-5"} id="employee-editor-details" onSubmit={submit}>
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <div className="flex items-center gap-4 pb-4"><PersonAvatar id={user.id} name={user.employee_name} size={72} />
+        <div className="flex items-center gap-4 pb-4"><PersonAvatar id={user.id} name={user.employee_name} size={72} viewable />
           <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{([["Login name", user.username], ["Sign-in email", user.email], ["In JewelOS since", dateOnly(user.created_at)], ["Last changed", dateOnly(user.updated_at)]] as const).map(([label, value]) => <div className="flex min-w-0 gap-2" key={label}><dt className="shrink-0 text-task-text-muted">{label}</dt><dd className="min-w-0 break-all font-medium text-task-text">{value || "—"}</dd></div>)}</dl>
         </div>
         <fieldset className="contents" disabled={!canManage}>
@@ -516,7 +528,8 @@ export function EditUser({
                 if (next) set("user_role", next);
               }}
             >
-              {roleOptions.map((role) => (
+              {customOptions.length ? <optgroup label="Your roles">{customOptions.map((role) => <option key={role.id} value={`custom:${role.id}`}>{role.name}</option>)}</optgroup> : null}
+              {roleOptions.filter((role) => !customIdOf(role)).map((role) => (
                   <option key={role} value={role}>
                     {role === "crm" && oldCrmRole ? "CRM (old role)" : roleChoiceLabel(role)}
                   </option>
@@ -646,6 +659,9 @@ export function AddUserForm({
   const companyUserManagement = fullUserManagement && data.scope?.companyScope === true;
   const [directorScope, setDirectorScope] = useState<DirectorScope>(EMPTY_DIRECTOR_SCOPE);
   const isDirector = form.user_role === DIRECTOR_CHOICE;
+  // Only roles this person may give: the server checks it again.
+  const customRoles = (data.customRoles?.roles ?? []).filter((item) => item.canGive);
+  const customRole = customRoles.find((item) => item.id === customIdOf(form.user_role));
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); }, [error]);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -724,14 +740,22 @@ export function AddUserForm({
     try {
       await refreshSessionForSensitiveAction();
       const { data: result, error: invokeError } =
-        await supabase.functions.invoke<{ already_exists?: boolean }>("invite-user", {
+        await supabase.functions.invoke<{ already_exists?: boolean; user_profile_id?: string }>("invite-user", {
           // A Director's home store, department and coverage are set by the server.
           body: isDirector
             ? { ...form, branch_id: "", department_id: "", designation_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "",
               director_franchise_ids: directorScope.franchiseGroupIds, director_branch_ids: directorScope.branchIds }
-            : form,
+            : { ...form, user_role: customRole?.baseRole ?? form.user_role },
         });
       if (invokeError) throw invokeError;
+      if (customRole && result?.user_profile_id && !result.already_exists) {
+        try { await setUserCustomRole(result.user_profile_id, customRole.id); }
+        catch (cause) {
+          await onDone(); setCreated(true);
+          setError(`The user was created as ${roleTitle(customRole.baseRole)}, but the role ${customRole.name} was not given: ${await edgeFunctionErrorMessage(cause)}`);
+          return;
+        }
+      }
       await onDone();
       if (result?.already_exists)
         setError("A user with this login email already exists.");
@@ -983,6 +1007,7 @@ export function AddUserForm({
                 set("secondary_buddy_id", "");
               }}
             >
+              {customRoles.length ? <optgroup label="Your roles">{customRoles.map((item) => <option key={item.id} value={`custom:${item.id}`}>{item.name}</option>)}</optgroup> : null}
               {roleChoices(
                 role === "super_admin"
                   ? GIVEN_ROLES

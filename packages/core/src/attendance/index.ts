@@ -209,11 +209,12 @@ export type SalaryGroup = Readonly<{
 export type SalaryLetterhead = Readonly<Partial<Record<"company" | "cin" | "address" | "phone" | "email" | "website" | "instagram" | "facebook" | "approved_by" | "logo", string>>>;
 export type SalarySettings = Readonly<{ basic_percent: number; hra_percent: number; leave_credit: number; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
 type Named = Readonly<{ id: string; name: string }>;
-export type SalaryAccessKind = "person" | "department" | "designation";
+export type SalaryAccessKind = "person" | "department" | "designation" | "role";
 export type SalaryAccess = Readonly<{
   has_master: boolean; directors: boolean; directors_change: boolean; director_names: readonly string[];
   rules: readonly Readonly<{ id: string; kind: SalaryAccessKind; name: string; of: string | null; branch: string | null; can_change: boolean; is_master: boolean; people: number | null }>[];
   people: readonly Named[]; departments: readonly Named[]; designations: readonly Named[]; branches: readonly Named[];
+  /** Roles the company made (0631). */ roles?: readonly Named[];
 }>;
 
 /** What a monthly salary comes to per day and per hour, as the sheet counts it. */

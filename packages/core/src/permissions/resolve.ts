@@ -25,6 +25,8 @@ export type AccessSubject = Readonly<{
   role: UserRole;
   dashboardAuthority: DashboardAuthority | null;
   rolePermissions?: RolePermissionMatrix;
+  /** The person's custom role (0631): what it says takes the place of the system role's answer, also a no. */
+  customRolePermissions?: Readonly<Partial<Record<PermissionKey, boolean>>> | undefined;
   departmentOverrides?: PermissionOverrides;
   designationOverrides?: PermissionOverrides;
   userOverrides?: PermissionOverrides;
@@ -55,7 +57,7 @@ export function effectiveRoleFor(subject: Pick<AccessSubject, "role" | "dashboar
 
 /**
  * Mirrors `permission_effective_for()` as evolved through migrations 0156, 0171,
- * 0181, 0199, 0385, 0517 and 0572: the person, then the designation, the department and the role. The database is the
+ * 0181, 0199, 0385, 0517, 0572 and 0631: the person, then the designation, the department and the role. The database is the
  * authority; this copy exists for live previews and must stay in parity.
  */
 export function explainPermission(subject: AccessSubject, key: PermissionKey): PermissionExplanation {
@@ -74,12 +76,13 @@ export function explainPermission(subject: AccessSubject, key: PermissionKey): P
     const effective = definition.kind === "protected" ? false : builtin;
     return { key, effectiveRole, roleDefault: effective, roleConfigured: false, department: null, designation: null, user: null, effective, decidedBy: definition.kind };
   }
-  const configured = subject.rolePermissions?.[effectiveRole]?.[key];
+  const custom = subject.customRolePermissions?.[key];
+  const configured = custom ?? subject.rolePermissions?.[effectiveRole]?.[key];
   const roleDefault = configured ?? builtin;
   const department = isDepartmentConfigurablePermission(key) ? subject.departmentOverrides?.[key] ?? null : null;
   const designation = subject.designationOverrides?.[key] ?? null;
   const user = subject.userOverrides?.[key] ?? null;
-  const scopeDefault = !user && !department && !designation && !roleDefault && subject.scopeEnforced === true
+  const scopeDefault = !user && !department && !designation && !roleDefault && custom === undefined && subject.scopeEnforced === true
     && (definition.scopeAuthorities ?? []).some((authority) => subject.scopeAuthorities?.includes(authority) ?? false);
   const effective = user ? user === "grant" : designation ? designation === "grant" : department ? department === "grant" : roleDefault || scopeDefault;
   return {
@@ -107,6 +110,8 @@ export type AccessContext = Readonly<{
   baseRole: UserRole;
   dashboardAuthority: DashboardAuthority | null;
   effectiveRole: UserRole;
+  /** The name of the person's custom role (0631), when they have one. */
+  customRole?: string;
   permissions: PermissionMap;
 }>;
 
@@ -131,6 +136,7 @@ export function validateAccessContext(input: unknown): AccessContext {
     baseRole: value.base_role,
     dashboardAuthority: value.dashboard_authority,
     effectiveRole: value.effective_role,
+    ...(typeof value.custom_role === "string" ? { customRole: value.custom_role } : {}),
     permissions,
   };
 }

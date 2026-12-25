@@ -5,9 +5,9 @@ import type { UserProfile } from "@/types";
 /**
  * The role name shown in the header. A Director is stored as the Admin role
  * with director scope grants (migration 0397), so an Admin's own scope is read
- * once to name them "Director". Display only: the database decides access.
+ * once to name them "Director". A role the company made (0631) goes by its own name. Display only: the database decides access.
  */
-export function useRoleLabel(profile: Pick<UserProfile, "id" | "user_role">): string {
+export function useRoleLabel(profile: Pick<UserProfile, "id" | "user_role">, customRole?: string): string {
   const base = roleTitle(profile.user_role);
   const [director, setDirector] = useState(false);
   useEffect(() => {
@@ -21,5 +21,5 @@ export function useRoleLabel(profile: Pick<UserProfile, "id" | "user_role">): st
       .catch(() => undefined);
     return () => { live = false; };
   }, [profile.id, profile.user_role]);
-  return director ? "Director" : base;
+  return customRole ?? (director ? "Director" : base);
 }

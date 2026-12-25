@@ -469,7 +469,8 @@ changes all of them. Inventory consumers across `apps/web`, `packages/core`,
   `catalog.migration.test.ts`. Use `has_permission('<key>')` in SQL and
   `hasPermission(access, "<key>")` in clients instead of role lists.
 - What wins (migration 0572, owner decision 2026-12-16): the person's own setting,
-  then the designation, the department, the role. A department can set every
+  then the designation, the department, the role. A custom role (0631, `docs/PERMISSION_MANAGEMENT.md`)
+  answers in the role's place; `user_role` stays the system role it works like. A department can set every
   section and action except the two given only person by person.
 - The role `crm` is not chosen by anyone: Staff of a CRM department
   (`departments.is_crm`) get it by trigger and lose it on leaving, so code and

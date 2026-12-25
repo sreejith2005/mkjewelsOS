@@ -320,3 +320,22 @@ describe("franchise scope authority defaults (migration 0385)", () => {
     expect(explainPermission({ role: "staff", dashboardAuthority: null, scopeEnforced: true, scopeAuthorities: ["store_access"] }, "users.manage_scoped").effective).toBe(false);
   });
 });
+
+describe("custom roles (0631)", () => {
+  const mis = { role: "staff", dashboardAuthority: null, customRolePermissions: { "crm.upload_calls": true, "reports.view": false } } as const;
+  it("answers in place of the system role, also with a no, and leaves the rest to it", () => {
+    expect(explainPermission(mis, "crm.upload_calls").effective).toBe(true);
+    expect(explainPermission(mis, "reports.view").effective).toBe(false);
+    expect(explainPermission(mis, "attendance.view").effective).toBe(true);
+  });
+  it("comes after the person, the designation and the department, and never gives what is Super Admin's", () => {
+    for (const overrides of [{ userOverrides: { "crm.upload_calls": "deny" } }, { designationOverrides: { "crm.upload_calls": "deny" } }, { departmentOverrides: { "crm.upload_calls": "deny" } }] as const) {
+      expect(explainPermission({ ...mis, ...overrides }, "crm.upload_calls").effective).toBe(false);
+    }
+    expect(explainPermission({ ...mis, customRolePermissions: { "permissions.manage": true, "tasks.view_all": true } }, "permissions.manage").effective).toBe(false);
+    expect(explainPermission({ ...mis, customRolePermissions: { "permissions.manage": true, "tasks.view_all": true } }, "tasks.view_all").effective).toBe(false);
+  });
+  it("a no is not given back by a store manager's scope", () => {
+    expect(explainPermission({ ...mis, customRolePermissions: { "users.view": false }, scopeEnforced: true, scopeAuthorities: ["store_manager"] }, "users.view").effective).toBe(false);
+  });
+});
