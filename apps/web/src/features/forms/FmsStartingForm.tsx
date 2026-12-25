@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { beginNewLibrarySubmission, beginNewFmsStartingFlow, fmsStartConfirmationFromWork, listFmsFormStarters, recoverFmsStartingFlow, recoverFmsStartingWork, recoverLibrarySubmission, type FmsStartConfirmation } from "@jewelos/data/fms/work";
+import { libraryFillErrorMessage } from "@jewelos/core";
 import { Notice } from "@/components/ui";
 import { sentToLine } from "@/features/fms/FmsWorkOutcome";
 import { submitStandaloneFormAndStartFms } from "./api";
@@ -59,12 +60,17 @@ export function FmsStartingForm({ formId, starterAssignmentId, onSaved, ...rende
     {flows && flows.length > 1 ? <label className="mb-4 block text-sm text-champagne">Workflow to start<select aria-label="Workflow to start" className="field mt-1" onChange={event => setFlowId(event.target.value)} value={flowId}><option value="">Choose a workflow</option>{flows.map(flow => <option key={flow.flowId} value={flow.flowId}>{flow.name}</option>)}</select></label> : null}
     <FormRenderer {...renderer} onSubmit={async answers => {
       if (!starterAssignmentId && (flows === null || flows.length > 1 && !flowId)) throw new Error("Choose the workflow before submitting this form.");
-      if (starterAssignmentId || selectedFlow) {
-        const completed = await confirmWork(starterAssignmentId ? { kind: "starter_form", starterAssignmentId, formTemplateId: formId, answers }
-          : { kind: "flow_form", flowId: selectedFlow!.flowId, formTemplateId: formId, answers });
-        if (!completed) return false;
-        setStarted(fmsStartConfirmationFromWork(completed, selectedFlow?.name));
-      } else setStarted(await submitStandaloneFormAndStartFms(formId, answers));
+      try {
+        if (starterAssignmentId || selectedFlow) {
+          const completed = await confirmWork(starterAssignmentId ? { kind: "starter_form", starterAssignmentId, formTemplateId: formId, answers }
+            : { kind: "flow_form", flowId: selectedFlow!.flowId, formTemplateId: formId, answers });
+          if (!completed) return false;
+          setStarted(fmsStartConfirmationFromWork(completed, selectedFlow?.name));
+        } else setStarted(await submitStandaloneFormAndStartFms(formId, answers));
+      } catch (caught) {
+        // 0623: a refusal of the form itself reads as plain words; the answers stay in the form.
+        throw new Error(libraryFillErrorMessage(caught));
+      }
       return true;
     }} />
     {confirmation}

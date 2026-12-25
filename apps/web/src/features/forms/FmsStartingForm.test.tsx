@@ -46,4 +46,19 @@ describe("FMS starting form submission boundary", () => {
     expect(screen.queryByRole("heading", { name: "Submitted" })).toBeNull();
     expect(mocks.toast).toHaveBeenCalledOnce();
   });
+
+  it("says plainly when the form itself is refused, and keeps the answers (0623)", async () => {
+    mocks.confirmWork.mockRejectedValue(new Error("The form is outside the caller Forms Library scope"));
+    const user = userEvent.setup();
+    render(<FmsStartingForm definition={definition} formId="form-1" onSaved={mocks.onSaved} />);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(screen.getByRole("textbox", { name: /Answer 8/ }), "Kept");
+    await user.click(screen.getByRole("button", { name: "Submit form" }));
+    expect(await screen.findByText("You no longer have access to submit this form. Contact your administrator.")).toBeTruthy();
+    expect(screen.queryByText(/outside the caller/)).toBeNull();
+    expect((screen.getByRole("textbox", { name: /Answer 8/ }) as HTMLInputElement).value).toBe("Kept");
+    expect(mocks.onSaved).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
 });

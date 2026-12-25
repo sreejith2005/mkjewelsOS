@@ -4,10 +4,10 @@ import { returnFromFmsWork } from "@/features/tasks/fms/boardReturn";
 import { FmsStartingForm } from "@/features/forms/FmsStartingForm";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Archive, ArrowLeft, BookOpen, ChevronRight, ClipboardList, Copy, FileText, History, Pencil, Plus, Search, Send, Trash2, Workflow } from "@/components/icons";
-import { formatKolkataDateTime, groupFormSubmissions, type FmsBuiltForm, formMatchesLifecycle, hasPermission, presentFormSubmission, WORK_UPLOAD_FORM_NAME, type FormMasterOption, type SubmissionRecord, type SubmissionTemplate } from "@jewelos/core";
+import { canFillFromLibrary, formatKolkataDateTime, groupFormSubmissions, type FmsBuiltForm, formMatchesLifecycle, hasPermission, presentFormSubmission, WORK_UPLOAD_FORM_NAME, type FormMasterOption, type SubmissionRecord, type SubmissionTemplate } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Modal, Notice } from "@/components/ui";
-import { archiveForm, deletedFormBundle, deleteForm, formDeletionImpact, loadFmsBuiltForms, loadFormDynamicOptions, loadForms, publishAsNewForm, publishForm, reviseForm, reviewSubmission, type FormBundle, type FormDeletionImpact, type FormSubmission } from "@/features/forms/api";
+import { archiveForm, deletedFormBundle, deleteForm, formDeletionImpact, loadFillableFormIds, loadFmsBuiltForms, loadFormDynamicOptions, loadForms, publishAsNewForm, publishForm, reviseForm, reviewSubmission, type FormBundle, type FormDeletionImpact, type FormSubmission } from "@/features/forms/api";
 import {loadFormSubmissionDetail} from "@jewelos/data/forms/api";
 import { FormLibraryVisibility, FormPlacementControl } from "@/features/forms/FormLibraryVisibility";
 import type { FmsFormPlace } from "@/features/forms/FmsWorkflowFormList";
@@ -24,7 +24,7 @@ const submissionRecord = (row: FormSubmission): SubmissionRecord => ({ id: row.i
 const submissionTemplate = (form: FormBundle): SubmissionTemplate => ({ id: form.id, familyId: form.family_id, name: form.name, version: form.version, fields: form.fields });
 
 export function FormsPage() {
-  const { access, profile } = useAuth(); const [data, setData] = useState<{ bundles: FormBundle[]; submissions: FormSubmission[] }>(); const [options, setOptions] = useState<DynamicOptions>(EMPTY); const [error, setError] = useState<string | null>(null); const [tab, setTab] = useState<"templates" | "submissions">("templates"); const [edit, setEdit] = useState<FormBundle | null | undefined>(); const [fill, setFill] = useState<FormBundle | null>(null); const [view, setView] = useState<FormSubmission | null>(null); const [query, setQuery] = useState(""); const [life, setLife] = useState("active"); const [remove, setRemove] = useState<FormBundle | null>(null); const [removed, setRemoved] = useState<FormDeletionImpact | null>(null);
+  const { access, profile } = useAuth(); const [data, setData] = useState<{ bundles: FormBundle[]; submissions: FormSubmission[] }>(); const [options, setOptions] = useState<DynamicOptions>(EMPTY); const [error, setError] = useState<string | null>(null); const [tab, setTab] = useState<"templates" | "submissions">("templates"); const [edit, setEdit] = useState<FormBundle | null | undefined>(); const [fill, setFill] = useState<FormBundle | null>(null); const [fillable, setFillable] = useState<ReadonlySet<string> | null>(null); const [view, setView] = useState<FormSubmission | null>(null); const [query, setQuery] = useState(""); const [life, setLife] = useState("active"); const [remove, setRemove] = useState<FormBundle | null>(null); const [removed, setRemoved] = useState<FormDeletionImpact | null>(null);
   /** Form families built inside FMS workflow steps; null until known, and the split is hidden if they cannot be loaded. */
   const [built, setBuilt] = useState<ReadonlyMap<string, FmsBuiltForm> | null>(null);
   const [source, setSource] = useState<"library" | "fms">("library");
@@ -34,7 +34,7 @@ export function FormsPage() {
   const sideDetails = useMediaQuery("(min-width: 1280px)");
   const starter = useMemo(() => { const params = new URLSearchParams(window.location.search); const id = params.get("fmsStarter"); const formTemplateId = params.get("form"); return id && formTemplateId ? { id, formTemplateId } : null; }, []);
   const selectedSubmissionId=new URLSearchParams(window.location.search).get("submission_id");
-  const refresh = useCallback(async () => { try { setError(null); const [forms, dynamic, fmsBuilt] = await Promise.all([loadForms(), loadFormDynamicOptions(), Promise.resolve().then(() => loadFmsBuiltForms()).catch(() => null)]); setBuilt(fmsBuilt); if(selectedSubmissionId){const detail=await loadFormSubmissionDetail(selectedSubmissionId);if(!detail)throw new Error("Submission unavailable in your authorized scope");forms.submissions=[detail.submission,...forms.submissions.filter(row=>row.id!==detail.submission.id)];if(detail.bundle&&!forms.bundles.some(bundle=>bundle.id===detail.bundle?.id))forms.bundles.push(detail.bundle);setView(detail.submission);setTab("submissions");}setData(forms); setOptions(dynamic); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Forms"); } }, [selectedSubmissionId]); useEffect(() => { void refresh(); }, [refresh]);
+  const refresh = useCallback(async () => { try { setError(null); const [forms, dynamic, fmsBuilt, canFill] = await Promise.all([loadForms(), loadFormDynamicOptions(), Promise.resolve().then(() => loadFmsBuiltForms()).catch(() => null), loadFillableFormIds()]); setBuilt(fmsBuilt); setFillable(canFill); if(selectedSubmissionId){const detail=await loadFormSubmissionDetail(selectedSubmissionId);if(!detail)throw new Error("Submission unavailable in your authorized scope");forms.submissions=[detail.submission,...forms.submissions.filter(row=>row.id!==detail.submission.id)];if(detail.bundle&&!forms.bundles.some(bundle=>bundle.id===detail.bundle?.id))forms.bundles.push(detail.bundle);setView(detail.submission);setTab("submissions");}setData(forms); setOptions(dynamic); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Forms"); } }, [selectedSubmissionId]); useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (!starter || !data) return; const pinned = data.bundles.find((bundle) => bundle.id === starter.formTemplateId); if (pinned) setFill(pinned); }, [data, starter]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["forms", "tasks", "fms", "organization"], refresh });
   const author = hasPermission(access, "forms.manage");
@@ -47,7 +47,7 @@ export function FormsPage() {
     replaceUrl(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
     const target = versions.find((bundle) => bundle.lifecycle === "draft") ?? versions[0];
     if (target) setEdit(target);
-  }, [author, data, editFamily]); const families = useMemo(() => { const groups = new Map<string, FormBundle[]>(); for (const item of data?.bundles ?? []) { if (!author && item.library_visible === false) continue; groups.set(item.family_id, [...(groups.get(item.family_id) ?? []), item]); } return [...groups.values()].map((items) => items.sort((a, b) => b.version - a.version)).filter((items) => items.some((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query.toLowerCase()) && formMatchesLifecycle(item.lifecycle, life))).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name)); }, [data, life, query, author]);
+  }, [author, data, editFamily]); const families = useMemo(() => { const groups = new Map<string, FormBundle[]>(); for (const item of data?.bundles ?? []) { if (!author && item.library_visible === false) continue; groups.set(item.family_id, [...(groups.get(item.family_id) ?? []), item]); } return [...groups.values()].filter((items) => author || fillable === null || items.some((item) => canFillFromLibrary(fillable, item)) || built?.has(items[0]!.family_id)).map((items) => items.sort((a, b) => b.version - a.version)).filter((items) => items.some((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query.toLowerCase()) && formMatchesLifecycle(item.lifecycle, life))).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name)); }, [data, life, query, author, fillable, built]);
   const libraryFamilies = useMemo(() => families.filter((versions) => !built?.has(versions[0]!.family_id)), [built, families]);
   const fillForm = (form: FormBundle) => setFill(form);
   const fmsFamilies = useMemo(() => built ? families.filter((versions) => built.has(versions[0]!.family_id)) : [], [built, families]);
@@ -72,7 +72,7 @@ export function FormsPage() {
   const selectedId = sidePanel ? selectedVersions?.[0]!.family_id ?? null : selectedFamily;
   const narrowVersions = sidePanel ? undefined : shownFamilies.find((versions) => versions[0]!.family_id === selectedFamily);
   const sourceNote = source === "library" ? null : author ? "One card per FMS form. Tap a form to edit it: Save changes updates it in every workflow step that uses it. People fill them through their workflow." : "Forms that belong to FMS workflows. You fill them from Tasks → FMS when a step is assigned to you.";
-  const libraryActions: LibraryActions = { author, built, onVisibilitySaved: refresh, onVisibilityError: setError, onFill: fillForm, onEdit: setEdit, onPublish: runPublish, onPublishAsNew: runPublishAsNew, onCreateVersion: runCreateVersion, onDelete: setRemove, onArchive: (id) => void archiveForm(id).then(refresh).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Archive failed")), onEditPublished: (id) => { const form = data?.bundles.find((item) => item.id === id); if (form?.lifecycle === "published") setEdit(form); else setError("Archived forms cannot be edited."); } };
+  const libraryActions: LibraryActions = { author, built, canFill: (item) => canFillFromLibrary(fillable, item), onVisibilitySaved: refresh, onVisibilityError: setError, onFill: fillForm, onEdit: setEdit, onPublish: runPublish, onPublishAsNew: runPublishAsNew, onCreateVersion: runCreateVersion, onDelete: setRemove, onArchive: (id) => void archiveForm(id).then(refresh).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Archive failed")), onEditPublished: (id) => { const form = data?.bundles.find((item) => item.id === id); if (form?.lifecycle === "published") setEdit(form); else setError("Archived forms cannot be edited."); } };
   const list = !data ? <div className="grid gap-2"><div className="skeleton h-16 rounded-xl" /><div className="skeleton h-16 rounded-xl" /><div className="skeleton h-16 rounded-xl" /></div>
     : tab === "templates" ? <Library {...libraryActions} emptyText={fmsSource ? "No FMS workflow forms match. Forms built inside an FMS step appear here." : "No forms match these filters."} families={shownFamilies} inlineDetails={!sidePanel} onSelect={(id) => { setSelectedFamily(id); revealPageDetail(detailsRef.current); }} selectedId={selectedId} editLive={fmsSource} />
     : <SubmissionList bundles={data.bundles} onView={setView} submissions={data.submissions} />;
@@ -104,7 +104,7 @@ export function FormsPage() {
     </div> : list}
   </section>
   {!sidePanel && author && tab === "templates" && narrowVersions ? <Modal mobileFullscreen onClose={() => setSelectedFamily(null)} title={narrowVersions[0]!.name} wide><div className="space-y-3"><Button className="-ml-2 min-h-10 px-2" onClick={() => setSelectedFamily(null)} type="button" variant="ghost"><ArrowLeft className="size-4" />Back to forms</Button><p className="text-xs text-task-text-muted">{plural(narrowVersions.length, "version")}</p><FormFamilyDetails {...libraryActions} placeText={fmsPlaceText(undefined, built?.get(narrowVersions[0]!.family_id))} versions={narrowVersions} /></div></Modal> : null}
-  {fill ? <Modal mobileFullscreen onClose={() => setFill(null)} title={fill.name} stickyHeader wide><div className="mx-auto max-w-2xl"><FmsStartingForm formId={fill.id} {...(starter ? { starterAssignmentId: starter.id } : {})} onSaved={async () => {
+  {fill ? <Modal mobileFullscreen onClose={() => setFill(null)} title={fill.name} stickyHeader wide><div className="mx-auto max-w-2xl"><FmsStartingForm formId={fill.id} {...(starter && starter.formTemplateId === fill.id ? { starterAssignmentId: starter.id } : {})} onSaved={async () => {
     setFill(null);
     if (starter) returnFromFmsWork(path => { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); });
     else await refresh();
@@ -124,7 +124,7 @@ const LIFECYCLE_BADGE: Readonly<Record<string, { label: string; tone: string }>>
 };
 const roleList = (item: FormBundle) => Array.isArray((item.permissions as { roles?: unknown })?.roles) ? ((item.permissions as { roles: string[] }).roles.map(roleGroupTitle).join(", ") || "none") : "none";
 
-type LibraryActions = Readonly<{ author: boolean; built: ReadonlyMap<string, FmsBuiltForm> | null; onVisibilitySaved: () => Promise<void>; onVisibilityError: (message: string) => void; onFill: (item: FormBundle) => void; onEdit: (item: FormBundle) => void; onPublish: (id: string) => void; onPublishAsNew: (id: string) => void; onEditPublished: (id: string) => void; onCreateVersion: (id: string) => void; onArchive: (id: string) => void; onDelete: (item: FormBundle) => void }>;
+type LibraryActions = Readonly<{ author: boolean; built: ReadonlyMap<string, FmsBuiltForm> | null; canFill: (item: FormBundle) => boolean; onVisibilitySaved: () => Promise<void>; onVisibilityError: (message: string) => void; onFill: (item: FormBundle) => void; onEdit: (item: FormBundle) => void; onPublish: (id: string) => void; onPublishAsNew: (id: string) => void; onEditPublished: (id: string) => void; onCreateVersion: (id: string) => void; onArchive: (id: string) => void; onDelete: (item: FormBundle) => void }>;
 type LibraryListProps = LibraryActions & { families: FormBundle[][]; /** FMS forms: the tile opens the live version, whose Save changes reaches every step using it. */ editLive?: boolean; place?: (familyId: string) => FmsFormPlace; emptyText: string; selectedId: string | null; onSelect: (familyId: string | null) => void; inlineDetails: boolean };
 
 function Library(props: LibraryListProps) {
@@ -154,10 +154,11 @@ function fmsPlaceText(where: FmsFormPlace | undefined, fms: FmsBuiltForm | undef
 function FormLibraryList({ families, place, emptyText, selectedId, onSelect, inlineDetails, editLive = false, ...actions }: LibraryListProps) {
   // inlineDetails: the row opens the full-screen details view instead of the side pane.
   if (families.length === 0) return <Notice>{emptyText}</Notice>;
-  const { author, built, onFill, onEdit } = actions;
+  const { author, built, canFill, onFill, onEdit } = actions;
   return <div className={cn("rounded-2xl bg-task-bg p-2", !place && "min-h-[calc(100dvh-20rem)]")}><ul className="grid items-start gap-3 sm:grid-cols-2 2xl:grid-cols-3">{families.map((versions) => {
     const latest = versions[0]!;
     const live = versions.find((item) => item.lifecycle === "published");
+    const fillable = live && canFill(live) ? live : undefined;
     const shown = live ?? latest;
     const where = place?.(latest.family_id);
     const placeText = fmsPlaceText(where, where?.workflow ? undefined : built?.get(latest.family_id));
@@ -178,7 +179,7 @@ function FormLibraryList({ families, place, emptyText, selectedId, onSelect, inl
           {latest.description ? <p className="line-clamp-1 break-words text-xs text-task-text-muted" title={latest.description}>{latest.description}</p> : null}
           <p className="mt-0.5 text-xs text-task-text-muted">{plural(questionCount(shown), "question")}{placeText ? ` · ${placeText}` : ""}</p>
         </div>}
-        {live ? <Button className="relative z-10 min-h-10 shrink-0 px-3" onClick={() => onFill(live)} type="button"><Send className="size-4" /><span className="hidden sm:inline">Fill form</span><span className="sr-only sm:hidden">Fill form</span></Button>
+        {fillable ? <Button className="relative z-10 min-h-10 shrink-0 px-3" onClick={() => onFill(fillable)} type="button"><Send className="size-4" /><span className="hidden sm:inline">Fill form</span><span className="sr-only sm:hidden">Fill form</span></Button>
           : author && draft ? <Button className="relative z-10 min-h-10 shrink-0 px-3" onClick={() => onEdit(draft)} type="button" variant="secondary"><Pencil className="size-4" /><span className="hidden sm:inline">Edit draft</span><span className="sr-only sm:hidden">Edit draft</span></Button> : null}
         {author ? <Button aria-label={`Versions and actions for ${latest.name}`} className="relative z-10 min-h-10 px-3" onClick={() => onSelect(latest.family_id)} type="button" variant="ghost"><History className="size-4" />Versions & actions</Button> : null}
       </div>
@@ -195,7 +196,7 @@ function FormRowText({ children, latest, badge, draft, questionCount: questions,
 }
 
 /** Everything about one form family: its versions, who can fill each, and every lifecycle action. */
-function FormFamilyDetails({ versions, placeText, author, built, onVisibilitySaved, onVisibilityError, onFill, onEdit, onPublish, onPublishAsNew, onEditPublished, onCreateVersion, onArchive, onDelete }: LibraryActions & { versions: FormBundle[]; placeText: string | null }) {
+function FormFamilyDetails({ versions, placeText, author, built, canFill, onVisibilitySaved, onVisibilityError, onFill, onEdit, onPublish, onPublishAsNew, onEditPublished, onCreateVersion, onArchive, onDelete }: LibraryActions & { versions: FormBundle[]; placeText: string | null }) {
   const latest = versions[0]!;
   if (!author) return null;
   return <div className="space-y-3">
@@ -209,7 +210,7 @@ function FormFamilyDetails({ versions, placeText, author, built, onVisibilitySav
         <p className="text-xs capitalize text-task-text-muted"><span className="normal-case">Who can fill it:</span> {roleList(item)}</p>
         <FormLibraryVisibility templateId={item.id} visible={item.library_visible !== false} onSaved={onVisibilitySaved} onError={onVisibilityError} />
         <div className="flex flex-wrap gap-2">
-          {item.lifecycle === "published" ? <Button className="min-h-10" onClick={() => onFill(item)} type="button"><Send />Fill form</Button> : null}
+          {item.lifecycle === "published" && canFill(item) ? <Button className="min-h-10" onClick={() => onFill(item)} type="button"><Send />Fill form</Button> : null}
           {item.lifecycle === "draft" ? <><Button className="min-h-10" onClick={() => onEdit(item)} type="button" variant="secondary"><Pencil />Edit</Button><Button className="min-h-10" onClick={() => onPublish(item.id)} type="button">Publish</Button><Button className="min-h-10" onClick={() => { if (window.confirm("Publish this edited version as a separate form? Active FMS stages will keep using the current version.")) onPublishAsNew(item.id); }} type="button" variant="secondary"><Copy />Publish as separate form</Button></> : null}
           {item.lifecycle === "published" ? <><Button className="min-h-10" onClick={() => onEditPublished(item.id)} type="button" variant="secondary"><Pencil />Edit</Button><Button className="min-h-10" onClick={() => onCreateVersion(item.id)} type="button" variant="secondary"><Copy />Create new version</Button></> : null}
         </div>
