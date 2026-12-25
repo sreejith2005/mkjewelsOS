@@ -59,7 +59,15 @@ Verified data overview 0.6 to 1.3 s.
 ## Forms, other CRM screens and Kiara (migration 0529)
 
 - Every form with a customer phone question (`isClientPhoneQuestion`) shows
-  "Verify this customer" under it to people with `customers.verify`.
+  "Verify customer (optional)" under it to people with `customers.verify`.
+  Since 2026-12-25 it is two buttons, **Verified** (`confirmed`, or "Number only"
+  = `partial`, with optional extra ticks) and **Not verified** ("Could not
+  confirm" = `needs_check`, "Wrong number" = `wrong_number`; no reason records
+  nothing). Nothing is preselected, choosing one of two customers is not a
+  check, a new number or customer clears the choice, and the same customer and
+  number is recorded once per form (`uniqueFormChecks`). A failed check shows a
+  notice that outlives the closed form. The outcomes and evidence rules below
+  are unchanged.
   `customer_verify_lookup` names the customers holding the number in the
   asker's franchises (a choice when there are two). The check is recorded by
   `customer_verify(..., p_form_template_id)` after the form is saved

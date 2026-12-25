@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Paperclip } from "@/components/icons";
-import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
+import { describeFormRule, isCompletePhone, evaluateFormNavigation, displayFormAnswer, FORM_OTHER_MAX_LENGTH, formFieldAllowsOther, formLocationScope, formOptionValues, reconcileFormPreviewAnswers, formCompletionProgress, formUsesSteps, isFinalFormStep, nextFormStepKey, normalizeFormAnswers, openingFormAnswers, previousFormStepKey, resolveFormOptions, updateVisibleFormAnswers, validateCompleteForm, validateFormStep, visibleFormSections, type FormAnswer, type FormAnswers, type FormFieldDefinition, type FormMasterOption, type FormTemplateDefinition, type FormValidationIssue, type FormCrmServices, type CustomerFormCheck, uniqueFormChecks, hasPermission, clientDetailsForForm, formChoiceValueFromText, isClientPhoneQuestion, isPincodeQuestion, crmCustomerPath } from "@jewelos/core";
+import { toast } from "sonner";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { signedFormFileUrl, uploadFormFile } from "./api";
@@ -239,13 +240,19 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       if (await onSubmit(normalized) !== false) {
         setSuccess(true);
         // The form is saved; checks chosen in it are recorded next. A failed check never undoes the form.
-        const chosen = Object.entries(checks).filter((entry): entry is [string, CustomerFormCheck] => entry[1] !== null && visibleKeys.has(entry[0]));
+        // The same customer and number asked twice in one form is recorded once.
+        const chosen = uniqueFormChecks(Object.entries(checks).filter((entry): entry is [string, CustomerFormCheck] => entry[1] !== null && visibleKeys.has(entry[0])).map(([, check]) => check));
         const failed: string[] = [];
-        for (const [, check] of chosen) {
+        for (const check of chosen) {
           try { await verifyCustomerInForm(check.clientId, check.phone, check.outcome, check.fields, check.note.trim() || null, templateId ?? null); }
           catch (caught) { failed.push(caught instanceof Error ? caught.message : "unknown error"); }
         }
-        if (failed.length) setCheckWarning(`The form is saved, but the customer check could not be recorded: ${failed.join("; ")}. Record it on the customer's page.`);
+        if (failed.length) {
+          const warning = `The form is saved, but ${failed.length === chosen.length ? "the customer check" : `${failed.length} of ${chosen.length} customer checks`} could not be recorded: ${failed.join("; ")}. Record it on the customer's page.`;
+          setCheckWarning(warning);
+          // The form may close as soon as it is saved: the notice outlives it.
+          toast.warning(warning);
+        }
       }
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Submission failed"); } finally { setBusy(false); }
   };

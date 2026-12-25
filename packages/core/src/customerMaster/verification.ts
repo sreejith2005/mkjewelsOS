@@ -140,6 +140,12 @@ export type CustomerFormCheck = Readonly<{
   note: string;
 }>;
 
+/** Checks to record after a form is saved: the same customer and number once (the first choice wins). */
+export function uniqueFormChecks(checks: readonly CustomerFormCheck[]): CustomerFormCheck[] {
+  const seen = new Set<string>();
+  return checks.filter((check) => { const key = `${check.clientId}|${check.phone}`; if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
 // ---------------------------------------------------------------------------
 // Trusted sheets
 // ---------------------------------------------------------------------------
