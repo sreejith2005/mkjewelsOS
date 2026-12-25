@@ -42,6 +42,7 @@ export type AttendanceFunctions = {
   attendance_requests: { Args: { p_status?: string; p_view: string }; Returns: Json };
   attendance_salary: { Args: { p_branch?: string; p_month: string }; Returns: Json };
   attendance_salary_publish: { Args: { p_month: string; p_users: string[] }; Returns: number };
+  attendance_salary_unpublish: { Args: { p_month: string; p_users: string[] }; Returns: number };
   salary_letterhead: { Args: Record<PropertyKey, never>; Returns: Json };
   salary_people: { Args: Record<PropertyKey, never>; Returns: Json };
   salary_pay_save: { Args: { p_rows: Json }; Returns: number };

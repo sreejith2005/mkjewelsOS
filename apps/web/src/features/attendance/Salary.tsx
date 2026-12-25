@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
-import { ChevronLeft, ChevronRight, Printer, Send } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Printer, Send, Undo2 } from "@/components/icons";
 import { shiftMonths, type OldSalarySlip, type SalaryAdjust, type SalaryLetterhead, type SalarySlip } from "@jewelos/core/attendance";
-import { loadLetterhead, loadPayslips, loadSalary, publishSalary, saveSalaryAdjust } from "@jewelos/data/attendance/salary";
+import { loadLetterhead, loadPayslips, loadSalary, publishSalary, saveSalaryAdjust, unpublishSalary } from "@jewelos/data/attendance/salary";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
+import { ActionMenu } from "@/components/ActionMenu";
 import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { printDocument } from "@/features/marketing/kit";
 import { errorMessage } from "@/lib/format";
@@ -65,6 +66,7 @@ function Payroll() {
   const [busy, setBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [format, setFormat] = useState<SlipFormat>("slip");
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const pages = useRef<HTMLDivElement>(null);
   const state = useAttendanceLoad(() => loadSalary(month), month);
   const head = useAttendanceLoad(() => loadLetterhead(), "letterhead");
@@ -72,26 +74,37 @@ function Payroll() {
   const stores = useMemo(() => [...new Set((state.data ?? []).map((slip) => slip.branch).filter((name): name is string => Boolean(name)))].sort(), [state.data]);
   const slips = (state.data ?? []).filter((slip) => (!store || slip.branch === store) && slip.name.toLowerCase().includes(query.trim().toLowerCase()));
   const ready = slips.filter((slip) => slip.ready);
-  const mine = ready.filter((slip) => slip.can_change);
+  // Ticks stay while someone searches for the next person; another month starts without any.
+  const chosen = (state.data ?? []).filter((slip) => ticked.has(slip.user_id) && canTick(slip));
+  const tickable = slips.filter(canTick);
+  const allTicked = tickable.length > 0 && tickable.every((slip) => ticked.has(slip.user_id));
+  const tick = (users: readonly SalarySlip[], on: boolean) => setTicked((current) => { const next = new Set(current); for (const { user_id } of users) { if (on) next.add(user_id); else next.delete(user_id); } return next; });
+  const goTo = (next: string) => { setMonth(next); setTicked(new Set()); };
   const ended = month < indiaToday().slice(0, 8) + "01";
   const shown = (state.data ?? []).find((slip) => slip.user_id === open) ?? null;
-  const publish = () => {
-    if (!window.confirm(`Publish ${mine.length} salary slip(s) for ${monthLabel(month)}? Each person will see theirs. Publishing again replaces them.`)) return;
+  const run = (action: "publish" | "unpublish", of: readonly SalarySlip[]) => {
+    const text = action === "publish" ? "Each person will see theirs. Publishing again replaces them." : "They will no longer see the slip. It can be published again.";
+    if (!window.confirm(`${action === "publish" ? "Publish" : "Unpublish"} ${of.length} salary slip(s) for ${monthLabel(month)}?\n${named(of)}\n\n${text}`)) return;
     setBusy(true);
-    publishSalary(month, mine.map((slip) => slip.user_id)).then((count) => { toast.success(`${count} slip(s) published`); void state.reload(); })
+    (action === "publish" ? publishSalary : unpublishSalary)(month, of.map((slip) => slip.user_id)).then((count) => { toast.success(`${count} slip(s) ${action}ed`); setTicked(new Set()); void state.reload(); })
       .catch((cause: unknown) => toast.error(errorMessage(cause))).finally(() => setBusy(false));
   };
+  const item = (label: string, action: "publish" | "unpublish", from: readonly SalarySlip[]) => {
+    const of = from.filter((slip) => slip.can_change && (action === "publish" ? slip.ready : slip.published));
+    return { label: `${label} (${of.length})`, icon: action === "publish" ? Send : Undo2, disabled: !of.length || (action === "publish" && !ended), onSelect: () => run(action, of) };
+  };
+  const menu = [item("Publish selected", "publish", chosen), item("Unpublish selected", "unpublish", chosen), item("Publish all", "publish", slips), item("Unpublish all", "unpublish", slips)];
   const printAll = () => { setPrinting(true); window.setTimeout(() => { printDocument(pages.current, `Salary slips ${monthLabel(month)}`, SHEET_PRINT); setPrinting(false); }, 50); };
   const sum = (pick: (slip: SalarySlip) => number) => rupees(Math.round(ready.reduce((total, slip) => total + pick(slip), 0) * 100) / 100);
   return (
     <SectionCard
-      action={<div className="flex flex-wrap gap-2"><Button disabled={!ready.length || printing} onClick={printAll} variant="secondary"><Printer className="size-4" />Print all slips</Button><Button disabled={!ended || busy || !mine.length} onClick={publish} title={ended ? undefined : "Slips are published after the month ends"}><Send className="size-4" />Publish slips</Button></div>}
+      action={<div className="flex flex-wrap gap-2"><Button disabled={!ready.length || printing} onClick={printAll} variant="secondary"><Printer className="size-4" />Print all slips</Button><ActionMenu disabled={busy || menu.every((entry) => entry.disabled)} items={menu} label="Publish slips"><Send className="size-4" />Publish slips{chosen.length ? ` (${chosen.length})` : ""}</ActionMenu></div>}
       title="Payroll"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button aria-label="Previous month" className="min-h-9 px-2" onClick={() => setMonth(shiftMonths(month, -1))} variant="ghost"><ChevronLeft className="size-4" /></Button>
+        <Button aria-label="Previous month" className="min-h-9 px-2" onClick={() => goTo(shiftMonths(month, -1))} variant="ghost"><ChevronLeft className="size-4" /></Button>
         <span className="min-w-32 text-center text-sm font-semibold text-task-text">{monthLabel(month)}</span>
-        <Button aria-label="Next month" className="min-h-9 px-2" disabled={!ended} onClick={() => setMonth(shiftMonths(month, 1))} variant="ghost"><ChevronRight className="size-4" /></Button>
+        <Button aria-label="Next month" className="min-h-9 px-2" disabled={!ended} onClick={() => goTo(shiftMonths(month, 1))} variant="ghost"><ChevronRight className="size-4" /></Button>
         <select aria-label="Store" className="field w-auto min-w-36" onChange={(event) => setStore(event.target.value)} value={store}><option value="">All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</select>
         <input aria-label="Find a person" className="field w-48" onChange={(event) => setQuery(event.target.value)} placeholder="Find a person" type="search" value={query} />
         <Segmented label="Slip format" onChange={setFormat} options={SLIP_FORMATS} value={format} />
@@ -100,12 +113,14 @@ function Payroll() {
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[52rem] text-sm">
             <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
-              {["Person", "Monthly gross", "Effective", "Earned", "Deductions", "Additions", "Payable", "Published"].map((label) => <th className="px-3 py-2 font-semibold first:pl-4 sm:first:pl-5" key={label} scope="col">{label}</th>)}
+              <th className="w-px py-1 pl-4 sm:pl-5" scope="col"><Tick checked={allTicked} disabled={!tickable.length} label="Select everyone shown" onChange={(on) => tick(tickable, on)} some={tickable.some((slip) => ticked.has(slip.user_id))} /></th>
+              {["Person", "Monthly gross", "Effective", "Earned", "Deductions", "Additions", "Payable", "Published"].map((label) => <th className="px-3 py-2 font-semibold" key={label} scope="col">{label}</th>)}
             </tr></thead>
             <tbody>
               {slips.map((slip) => (
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={slip.user_id} onClick={() => setOpen(slip.user_id)}>
-                  <td className="py-2 pl-4 pr-3 sm:pl-5"><button className="flex items-center gap-3 text-left font-medium text-task-text" type="button"><PersonAvatar id={slip.user_id} name={slip.name} size={34} /><span>{slip.name}<span className="block text-xs font-normal text-task-text-muted">{slip.branch}</span></span></button></td>
+                  <td className="w-px py-1 pl-4 sm:pl-5" onClick={(event) => event.stopPropagation()}><Tick checked={canTick(slip) && ticked.has(slip.user_id)} disabled={!canTick(slip)} label={`Select ${slip.name}`} onChange={(on) => tick([slip], on)} /></td>
+                  <td className="px-3 py-2"><button className="flex items-center gap-3 text-left font-medium text-task-text" type="button"><PersonAvatar id={slip.user_id} name={slip.name} size={34} /><span>{slip.name}<span className="block text-xs font-normal text-task-text-muted">{slip.branch}</span></span></button></td>
                   {slip.ready ? <>
                     <td className="px-3 py-2 tabular-nums">{rupees(slip.gross)}</td>
                     <td className="px-3 py-2 tabular-nums">{slip.units.effective} {slip.unit === "hours" ? "h" : "days"}</td>
@@ -117,7 +132,7 @@ function Payroll() {
                   <td className="px-3 py-2 text-xs text-task-text-muted">{slip.published ? `${rupees(slip.published.net)}${slip.published.net !== slip.net ? " (changed since)" : ""}` : "—"}</td>
                 </tr>
               ))}
-              {ready.length > 1 ? <tr className="font-semibold text-task-text"><td className="py-2.5 pl-4 pr-3 sm:pl-5">Total of {ready.length}</td><td className="px-3 tabular-nums">{sum((slip) => slip.gross)}</td><td /><td className="px-3 tabular-nums">{sum((slip) => slip.earned)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.deductions.total)}</td><td className="px-3 tabular-nums">{sum(additions)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.net)}</td><td /></tr> : null}
+              {ready.length > 1 ? <tr className="font-semibold text-task-text"><td /><td className="px-3 py-2.5">Total of {ready.length}</td><td className="px-3 tabular-nums">{sum((slip) => slip.gross)}</td><td /><td className="px-3 tabular-nums">{sum((slip) => slip.earned)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.deductions.total)}</td><td className="px-3 tabular-nums">{sum(additions)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.net)}</td><td /></tr> : null}
             </tbody>
           </table>
         </div>
@@ -126,6 +141,13 @@ function Payroll() {
       {shown ? <SlipDialog format={format} letterhead={letterhead} onChanged={() => state.reload()} onClose={() => setOpen(null)} slip={shown} /> : null}
     </SectionCard>
   );
+}
+
+/** Has something to publish or to take back, and is this person's to do. */
+const canTick = (slip: SalarySlip) => Boolean(slip.can_change && (slip.ready || slip.published));
+const named = (slips: readonly SalarySlip[]) => slips.slice(0, 5).map((slip) => slip.name).join(", ") + (slips.length > 5 ? ` and ${slips.length - 5} more` : "");
+function Tick({ checked, some = false, disabled, label, onChange }: Readonly<{ checked: boolean; some?: boolean; disabled: boolean; label: string; onChange: (on: boolean) => void }>) {
+  return <label className="flex size-10 items-center justify-center"><input aria-label={label} checked={checked} className="size-4 accent-gold disabled:opacity-40" disabled={disabled} onChange={(event) => onChange(event.target.checked)} ref={(box) => { if (box) box.indeterminate = some && !checked; }} type="checkbox" /></label>;
 }
 
 /** What is paid or taken besides the salary earned. */
@@ -141,7 +163,7 @@ export function SlipDialog({ slip, letterhead, onClose, onChanged, format: first
       <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
         <div className="mr-auto"><Segmented label="Slip format" onChange={setFormat} options={SLIP_FORMATS} value={format} /></div>
         {onChanged && slip.adjust && slip.can_change && slip.ready ? <Button onClick={() => setChanging((value) => !value)} variant="secondary">Change this month</Button> : null}
-        <Button disabled={!slip.ready} onClick={() => printDocument(page.current, `${format === "slip" ? "Salary slip" : "Detailed salary slip"} ${slip.name} ${monthLabel(slip.month)}`, SHEET_PRINT)}><Printer className="size-4" />Print or save as PDF</Button>
+        <Button disabled={!slip.ready} onClick={() => printDocument(page.current, `${slip.name} - ${monthLabel(slip.month)} - ${format === "slip" ? "Salary slip" : "Detailed salary slip"}`, SHEET_PRINT)}><Printer className="size-4" />Print or save as PDF</Button>
       </div>
       {changing && slip.adjust ? <MonthChanges key={slip.month} month={slip.month} onSaved={async () => { await onChanged?.(); setChanging(false); }} start={slip.adjust} userId={slip.user_id} /> : null}
       <div className="-mx-2 overflow-x-auto rounded-xl border border-task-border sm:mx-0"><div className="min-w-[40rem]" ref={page}><SalarySheetView format={format} letterhead={letterhead} sheet={slip} /></div></div>

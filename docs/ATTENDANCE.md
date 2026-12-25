@@ -195,6 +195,11 @@ The rules of a group are what HR enters; JewelOS does not follow the law by itse
 are shown as one salary (`oneSalary`). `pay.cheque_amount` and the `_b` columns of `pay_adjustments` are no longer used.
 "Publish slips" (after the month ends) keeps a copy per person in `attendance.payslips` and notifies each person;
 publishing again replaces it. Salaries, groups and rules changed later do not change a published slip.
+The "Publish slips" menu works on the people ticked in the list (**Publish selected**, **Unpublish selected**) or on everyone
+shown (**Publish all**, **Unpublish all**). Unpublishing (0630, `attendance_salary_unpublish`) needs the same access as changing
+that salary, removes the person's copy and closes its unread notification; what had been published stays in `salary_log`.
+A saved PDF is named after the person and the month. On an iPhone and in Safari the slip is set closer
+(`SHEET_PRINT_CLOSE`), because they print on less paper, so that it stays on one page there too.
 
 ### Who sees salary
 

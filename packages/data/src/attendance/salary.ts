@@ -12,6 +12,8 @@ async function call<T, N extends keyof AttendanceFunctions = keyof AttendanceFun
 const one = <T extends StoredSalarySlip>(slip: T | SplitSalarySlip) => (slip.sheet === 1 ? oneSalary(slip) : slip) as Exclude<T, SplitSalarySlip> | SalarySlip;
 export const loadSalary = async (month: string): Promise<readonly SalarySlip[]> => (await call<readonly (SalarySlip | SplitSalarySlip)[]>("attendance_salary", { p_month: month })).map(one<SalarySlip>);
 export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
+/** Takes published slips back; answers how many there were. */
+export const unpublishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_unpublish", { p_month: month, p_users: [...users] });
 export const loadPayslips = async (): Promise<readonly (SalarySlip | OldSalarySlip)[]> => (await call<readonly StoredSalarySlip[]>("attendance_payslips", {})).map(one<SalarySlip | OldSalarySlip>);
 /** Without it (before 0625) the slip has no letterhead. */
 export async function loadLetterhead(): Promise<SalaryLetterhead> {

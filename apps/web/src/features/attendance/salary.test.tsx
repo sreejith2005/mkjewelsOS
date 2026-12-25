@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { SalarySlip } from "@jewelos/core/attendance";
 import { afterEach, expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadPayslips: vi.fn(), loadLetterhead: vi.fn(), publishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
+const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadPayslips: vi.fn(), loadLetterhead: vi.fn(), publishSalary: vi.fn(), unpublishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
 vi.mock("@jewelos/data/attendance/salary", () => api);
 vi.mock("@jewelos/data/profile/photos", () => ({ loadProfilePhotos: vi.fn().mockResolvedValue({}) }));
 import { Salary } from "./Salary";
@@ -99,4 +99,52 @@ it("switches between the two slips and saves an incentive for the month", async 
   fireEvent.change(dialog.getByLabelText("Incentive (₹)"), { target: { value: "5000" } });
   fireEvent.click(dialog.getByRole("button", { name: "Save this month" }));
   await waitFor(() => expect(api.saveSalaryAdjust).toHaveBeenCalledWith("u", "2026-02-01", { arrears_a: 0, voucher_a: 0, ot_a: 0, incentive: 5000, balance_a: 0, other_deduction: 0, note: "" }));
+});
+
+const payroll = async () => {
+  const of = (user_id: string, name: string, over: Partial<SalarySlip> = {}) => sheet({ user_id, name, ...over });
+  api.loadLetterhead.mockResolvedValue(letterhead); api.publishSalary.mockResolvedValue(1); api.unpublishSalary.mockResolvedValue(1);
+  api.loadSalary.mockResolvedValue([of("u", "Asha Demo"), of("v", "Bina Demo", { published: { at: "2026-03-01", net: 55_757, version: 1 } }), of("w", "Chetan Demo", { ready: false }), of("x", "Dev Demo", { can_change: false })]);
+  open(3); await screen.findByText("Bina Demo");
+};
+const choose = (name: RegExp) => { fireEvent.click(screen.getByRole("button", { name: /^Publish slips/ })); fireEvent.click(screen.getByRole("menuitem", { name })); };
+
+it("publishes only the people ticked", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  await payroll();
+  expect(screen.getByLabelText<HTMLInputElement>("Select Chetan Demo").disabled).toBe(true); expect(screen.getByLabelText<HTMLInputElement>("Select Dev Demo").disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("Select everyone shown")); fireEvent.click(screen.getByLabelText("Select Bina Demo"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  choose(/^Publish selected \(1\)/);
+  await waitFor(() => expect(api.publishSalary).toHaveBeenCalledWith(expect.any(String), ["u"]));
+  expect(confirm.mock.calls.at(-1)![0]).toContain("Asha Demo"); expect(api.unpublishSalary).not.toHaveBeenCalled();
+});
+
+it("offers nothing for the selected until someone is ticked, and publishes all who can be", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  await payroll();
+  fireEvent.click(screen.getByRole("button", { name: /^Publish slips/ }));
+  expect(screen.getByRole<HTMLButtonElement>("menuitem", { name: /^Publish selected/ }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Publish all \(2\)/ }));
+  await waitFor(() => expect(api.publishSalary).toHaveBeenCalledWith(expect.any(String), ["u", "v"]));
+});
+
+it("unpublishes only slips that are published, and nothing without a yes", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await payroll();
+  fireEvent.click(screen.getByLabelText("Select everyone shown"));
+  choose(/^Unpublish selected \(1\)/); expect(api.unpublishSalary).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  choose(/^Unpublish selected \(1\)/);
+  await waitFor(() => expect(api.unpublishSalary).toHaveBeenCalledWith(expect.any(String), ["v"]));
+});
+
+it("names the saved PDF after the person and the month until the person is back", async () => {
+  document.title = "JewelOS"; await payroll();
+  fireEvent.click(screen.getByRole("button", { name: /Asha Demo/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Print or save as PDF" }));
+  const print = vi.fn(); Object.assign(document.querySelector("iframe")!.contentWindow!, { print, focus: vi.fn() });
+  await waitFor(() => expect(print).toHaveBeenCalled());
+  expect(document.title).toBe("Asha Demo - February 2026 - Salary slip");
+  fireEvent.pointerDown(document.body); expect(document.title).toBe("JewelOS");
 });

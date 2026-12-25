@@ -217,19 +217,36 @@ export async function saveExcel(what: "campaign" | "results" | "spend", id: stri
   link.download = `${fileName.replace(/[^\w -]/g, "").trim() || "Marketing"}.xlsx`; link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
-/** Prints one document (or saves it as a PDF from the print window), in the light theme, without the app around it. */
+/** A title as a file name: without the characters Windows and phones refuse. */
+export const fileTitle = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
+let endPrint: (() => void) | null = null;
+/**
+ * Prints one document (or saves it as a PDF from the print window), in the light theme, without the app around it.
+ * Browsers name the PDF after the page in the tab, not the frame that is printed, so the tab carries the title until the
+ * person is back in the app. `afterprint` is too early for that: on an iPhone it can fire while the print sheet is still open.
+ */
 export function printDocument(node: HTMLElement | null, title: string, extraRules = "") {
   if (!node) return;
+  endPrint?.();
   const frame = document.createElement("iframe");
   frame.className = "fixed size-0 border-0";
   document.body.append(frame);
   const page = frame.contentDocument!;
-  page.title = title;
+  const name = fileTitle(title);
+  page.title = name;
+  const appTitle = document.title;
+  const done = () => { window.clearTimeout(late); for (const event of ["pointerdown", "keydown"]) window.removeEventListener(event, done, true); if (document.title === name) document.title = appTitle; frame.remove(); endPrint = null; };
+  const late = window.setTimeout(done, 300_000);
+  endPrint = done;
   for (const style of document.querySelectorAll('style,link[rel="stylesheet"]')) page.head.append(style.cloneNode(true));
   const rules = page.createElement("style");
   rules.textContent = "@page{size:A4;margin:14mm}html,body{background:#fff!important;min-height:0!important;height:auto!important;font-size:10.5pt}[data-screen]{display:none!important}[data-print]{display:block!important}.scroll-x{overflow:visible!important;border:0!important}table{width:100%;font-size:8.5pt}th,td{padding:3px 5px!important}th{white-space:normal!important}thead{display:table-header-group}tr,figure,li,dl>div{break-inside:avoid}header,h2,h3{break-after:avoid}.md\\:block{display:block!important}.md\\:hidden{display:none!important}.sm\\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important}";
   if (extraRules) rules.textContent += extraRules;
   page.head.append(rules);
   page.body.append(page.importNode(node, true));
-  window.setTimeout(() => { frame.contentWindow!.focus(); frame.contentWindow!.print(); window.setTimeout(() => frame.remove(), 1000); }, 400);
+  window.setTimeout(() => { if (endPrint !== done) return;
+    document.title = name;
+    for (const event of ["pointerdown", "keydown"]) window.addEventListener(event, done, true);
+    frame.contentWindow!.focus(); frame.contentWindow!.print();
+  }, 400);
 }
