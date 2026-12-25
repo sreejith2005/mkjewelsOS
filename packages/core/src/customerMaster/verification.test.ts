@@ -4,6 +4,7 @@ import { parseCustomerMasterPath, CUSTOMER_VERIFIED_PATH } from "./paths";
 import {
   filterTrustedSources, trustedSourceTitle,
   customerVerificationSource, customerVerifyFields, EMPTY_VERIFICATION_OVERVIEW_FILTERS, verificationOverviewPayload,
+  uniqueFormChecks,
 } from "./verification";
 
 describe("customerVerifyFields (mirrors public.customer_verify, migration 0527)", () => {
@@ -56,5 +57,14 @@ describe("trusted sheet names (migration 0530)", () => {
     expect(filterTrustedSources(tabs, "master database").map((item) => item.tab)).toEqual(["MASTER DATABASE"]);
     expect(filterTrustedSources(tabs, "centralized")).toHaveLength(2);
     expect(filterTrustedSources(tabs, "")).toHaveLength(3);
+  });
+});
+
+describe("checks recorded after a form (0623 simplification)", () => {
+  it("records one check per customer and number, without merging different ones", () => {
+    const a = { clientId: "c1", phone: "9198", outcome: "confirmed" as const, fields: [], note: "" };
+    const b = { ...a, outcome: "partial" as const };
+    const c = { ...a, phone: "9199" };
+    expect(uniqueFormChecks([a, b, c])).toEqual([a, c]);
   });
 });
