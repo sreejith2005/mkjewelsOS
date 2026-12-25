@@ -5,7 +5,16 @@ import type { CallRecord } from "@jewelos/core";
 
 const mocks = vi.hoisted(() => ({ loadCall: vi.fn(), saveCall: vi.fn(), logWhatsAppMessage: vi.fn() }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
-vi.mock("./CallForm", () => ({ CallForm: ({ templateId }: { templateId: string }) => <div data-testid="call-form">{templateId}</div> }));
+const form = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock("./CallForm", () => ({ CallForm: (props: { templateId: string; onEdited?: (edited: boolean) => void; onSubmitted: (id: string) => void }) => {
+  form.props = props;
+  // A real inner form: its submit must never reach the sheet's own form.
+  return <form data-testid="call-form-box" onSubmit={(event) => { event.preventDefault(); props.onSubmitted("sub-1"); }}>
+    <span data-testid="call-form">{props.templateId}</span>
+    <input aria-label="Name" onChange={() => props.onEdited?.(true)} />
+    <button type="submit">Send form</button>
+  </form>;
+} }));
 import { AfterCallSheet, indiaMoment, indiaParts } from "./AfterCallSheet";
 import { callSessionState, openCallSheet, resetCallSessionForTests } from "./callSession";
 
@@ -88,5 +97,50 @@ describe("India times", () => {
     mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
     render(<AfterCallSheet target={target} />);
     expect((await screen.findByTestId("call-form")).textContent).toBe("f1");
+  });
+
+  it("gives the form the call's number, client, CRM and the linked form's choices (0624)", async () => {
+    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form", autofill: { profile_user: null } } }));
+    render(<AfterCallSheet target={target} />);
+    await screen.findByTestId("call-form");
+    expect(form.props).toMatchObject({ call: { phone: "919820058701", clientName: "Zzq Ravi", store: "v1" }, autofill: { profile_user: null } });
+  });
+
+  it("a list's own form never takes the linked form's choices", async () => {
+    mocks.loadCall.mockResolvedValue(call({ list: { id: "l1", code: "MKCL-1", name: "Bridal", form_template_id: "lf", form_name: "List form" }, interaction_form: { id: "f1", name: "Zzq Call form", autofill: { call_phone: null } } }));
+    render(<AfterCallSheet target={target} />);
+    expect((await screen.findByTestId("call-form")).textContent).toBe("lf");
+    expect(form.props?.autofill).toBeUndefined();
+  });
+
+  it("Send form sends the form without saving the call", async () => {
+    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+    render(<AfterCallSheet target={target} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send form" }));
+    expect(await screen.findByText(/Zzq Call form sent/)).toBeTruthy();
+    expect(mocks.saveCall).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
+    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ form_submission_id: "sub-1" });
+  });
+
+  it("asks once before leaving answers typed in an unsent form", async () => {
+    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+    render(<AfterCallSheet target={target} />);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Ravi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    expect(await screen.findByText(/Zzq Call form has not been sent/)).toBeTruthy();
+    expect(mocks.saveCall).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
+    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ form_submission_id: null });
+  });
+
+  it("does not ask when the form was not touched", async () => {
+    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+    render(<AfterCallSheet target={target} />);
+    await screen.findByTestId("call-form");
+    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
   });
 });

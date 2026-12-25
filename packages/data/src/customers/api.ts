@@ -2,6 +2,7 @@ import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { crmRpc } from "./crmStore";
 import type { Json } from "@jewelos/api-client";
+import type { CrmStore } from "@jewelos/core";
 import {
   customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
@@ -699,8 +700,8 @@ export async function loadCustomerStdAiSuggestionIds(field: string | null, band:
 // ---------------------------------------------------------------------------
 
 /** Verify a customer from inside a form: a CRM V2 customer (migration 0560; the main database only when linked). */
-export async function verifyCustomerInForm(clientId: string, phone: string | null, outcome: CustomerVerifyOutcome, fields: readonly string[], note: string | null, formTemplateId: string | null): Promise<CustomerVerification> {
-  const { data, error } = await db().rpc(crmRpc("crm_form_verify"), { p_client_id: clientId, p_phone: phone, p_outcome: outcome, p_fields: [...fields], p_note: note, p_form_template_id: formTemplateId });
+export async function verifyCustomerInForm(clientId: string, phone: string | null, outcome: CustomerVerifyOutcome, fields: readonly string[], note: string | null, formTemplateId: string | null, store?: CrmStore): Promise<CustomerVerification> {
+  const { data, error } = await db().rpc(crmRpc("crm_form_verify", store), { p_client_id: clientId, p_phone: phone, p_outcome: outcome, p_fields: [...fields], p_note: note, p_form_template_id: formTemplateId });
   if (error) throw error;
   // Same shape as customer_verify (customer.client_verification_json).
   return data as unknown as CustomerVerification;
@@ -758,9 +759,10 @@ export async function loadVerificationOverview(filters: VerificationOverviewFilt
 }
 
 /** The customers holding a number typed in a form, for the "Verify this customer" box (migration 0529). */
-export async function lookupCustomerForVerify(phone: string): Promise<CustomerVerifyCandidate[]> {
-  // Inside a form this is a CRM V2 customer (migration 0560); the main database only when linked.
-  const { data, error } = await db().rpc(crmRpc("crm_form_verify_lookup"), { p_phone: phone });
+export async function lookupCustomerForVerify(phone: string, store?: CrmStore): Promise<CustomerVerifyCandidate[]> {
+  // Inside a form this is a CRM V2 customer (migration 0560); the main database only when linked. A call's form
+  // reads the call's CRM (0624), never the other one.
+  const { data, error } = await db().rpc(crmRpc("crm_form_verify_lookup", store), { p_phone: phone });
   if (error) throw error;
   // Shape fixed by migration 0529: a JSON array.
   return (Array.isArray(data) ? data : []) as unknown as CustomerVerifyCandidate[];

@@ -24,8 +24,9 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'f5690000-0000-0000-0000-000000000003', true);
 select throws_ok($$select normalize_form_fields('[{"key":"visit","label":"Visit","type":"date","validation":{"prefill":"current_datetime"}}]')$$,
   '22023', 'Field validation contains unsupported values', 'current date and time requires a datetime question');
-select throws_ok($$select normalize_form_fields('[{"key":"store","label":"Store","type":"select","options":[{"value":"AND","label":"Andheri"}],"validation":{"prefill":"profile_branch"}}]')$$,
-  '22023', 'Field validation contains unsupported values', 'branch prefill requires a Dropdown Master reference');
+-- Since 0624 a dropdown with its own choices may open on the branch too; a text question still may not.
+select throws_ok($$select normalize_form_fields('[{"key":"store","label":"Store","type":"text","validation":{"prefill":"profile_branch"}}]')$$,
+  '22023', 'Field validation contains unsupported values', 'branch prefill requires a dropdown or Branch question');
 select throws_ok($$select normalize_form_fields('[{"key":"visit","label":"Visit","type":"datetime","editable":false,"validation":{"prefill":"current_datetime"}}]')$$,
   '22023', 'Field validation contains unsupported values', 'a prefilled question must be editable');
 select throws_ok($$select normalize_form_fields('[{"key":"visit","label":"Visit","type":"datetime","validation":{"prefill":"unknown"}}]')$$,

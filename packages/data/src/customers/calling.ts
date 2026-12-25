@@ -12,7 +12,7 @@ import {
   callFilterPayload, callSheetPayload, type CallDashboard, type CallerId, type CallFilters, type CallListAddResult, type CallLists,
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
-  parseOfficePhoneMissing, parsePhoneHistoryStatus, type PhoneHistoryStatus,
+  parseOfficePhoneMissing, parsePhoneHistoryStatus, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -293,10 +293,18 @@ export async function whatsAppNumber(clientCode: string): Promise<{ dial: string
 
 // Migration 0595.
 /** Links the Forms Library form every call's sheet opens (null to unlink). */
-export async function linkInteractionForm(formTemplateId: string | null): Promise<Readonly<{ id: string; name: string }> | null> {
+export async function linkInteractionForm(formTemplateId: string | null): Promise<Readonly<{ id: string; name: string; autofill?: unknown }> | null> {
   const { data, error } = await db().rpc(crmRpc("crm_v2_call_link_form", CALLS_STORE), { p_form_template_id: formTemplateId });
   if (error) throw error;
-  return as<{ interaction_form: Readonly<{ id: string; name: string }> | null }>(data).interaction_form;
+  return as<{ interaction_form: Readonly<{ id: string; name: string; autofill?: unknown }> | null }>(data).interaction_form;
+}
+
+// Migration 0624.
+/** Saves which question of the linked interaction form each call source fills (a question key, or null for None). */
+export async function saveInteractionFormAutofill(formTemplateId: string, mapping: CallAutofillMapping): Promise<CallAutofillMapping> {
+  const { data, error } = await db().rpc("calls_save_form_autofill", { p_form_template_id: formTemplateId, p_mapping: mapping as Json });
+  if (error) throw error;
+  return parseCallAutofillMapping((data as { autofill?: unknown } | null)?.autofill);
 }
 
 // Migration 0596.

@@ -17,6 +17,7 @@ import { placeCall, refreshCalls, syncCalls, useCallSession } from "./callSessio
 import { CallAllocationsView, CallFollowUpsView, CallLogView, Filter, NextCall, Toolbar } from "./CallWorkViews";
 import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 import { CallTeamView } from "./CallTeamView";
+const CallFormAutofill = lazy(() => import("./CallFormAutofill").then((module) => ({ default: module.CallFormAutofill })));
 
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
 // Lists and Insights are for a few people: one chunk for both.
@@ -229,12 +230,14 @@ function CallsHome({ options, go, navigate }: { options: CallOptions; go: (tab: 
  */
 function CallSettings({ options }: { options: CallOptions }) {
   const [value, setValue] = useState(options.interaction_form?.id ?? "");
+  // The choices saved for the linked form; another form starts with none (the server clears them on linking).
+  const [autofill, setAutofill] = useState<unknown>(options.interaction_form?.autofill ?? {});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const save = async (id: string) => {
     const before = value;
     setValue(id); setBusy(true); setNote(null);
-    try { await linkInteractionForm(id || null); setNote("Saved"); }
+    try { const linked = await linkInteractionForm(id || null); setAutofill(linked?.autofill ?? {}); setNote("Saved"); }
     catch (caught) { setValue(before); setNote(errorMessage(caught)); }
     finally { setBusy(false); }
   };
@@ -251,6 +254,7 @@ function CallSettings({ options }: { options: CallOptions }) {
         </label>
         {note ? <p className={cn("mt-1.5 text-xs", note === "Saved" ? "text-success" : "text-danger")} role="status">{note}</p> : null}
         {!options.forms.length ? <p className="mt-1.5 text-xs text-task-text-muted">No published forms yet.</p> : null}
+        {value && !busy ? <Suspense fallback={<SkeletonRows label="Loading the form" rows={2} />}><CallFormAutofill formId={value} saved={autofill} /></Suspense> : null}
       </div></Card>
     </div>
   );
