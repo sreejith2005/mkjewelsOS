@@ -202,9 +202,9 @@ publishing again replaces it. Salaries, groups and rules changed later do not ch
 
 - **Directors** see and change by default; two switches turn that off. A Director limited to stores gets those stores.
 - **The list**: a person, department or designation, for every store or one, with or without **Can change**.
-- **Salary master**: decides the list. Until there is one, Super Admins do and see everything. From then on a Super Admin
-  sees no salary but their own unless they are on the list.
-- Nobody but a master changes their own salary. Every refusal is in the database, not only in the menu.
+- **Super Admins** (by role or by Dashboard authority) always see and change everything and decide the list (0627).
+- **Salary master**: someone else given the same.
+- Nobody but a Super Admin or master changes their own salary. Every refusal is in the database, not only in the menu.
 - Amounts are in private tables (`attendance.pay`, `pay_groups`, `pay_adjustments`, `payslips`) without any grant to the
   app; changes are in `attendance.salary_log`. `audit_logs`, which Admins read, says that salary changed, never the amount.
 - Whoever has the Supabase dashboard can read the database, and a Super Admin can reset a person's password: this list

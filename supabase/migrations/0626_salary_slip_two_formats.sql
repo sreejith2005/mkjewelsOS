@@ -6,7 +6,8 @@
 --  * Slips published before keep their form; the app shows their two parts together.
 set search_path = public, extensions;
 
-create function pg_temp.swap(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+-- Or replace: 0625 leaves its own in the session when one push applies both.
+create or replace function pg_temp.swap(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
 declare v_def text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', ''); n integer;
 begin
   p_old := replace(p_old, E'\r', ''); p_new := replace(p_new, E'\r', '');

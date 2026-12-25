@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(70);
+select plan(67);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -161,10 +161,8 @@ reset role;
 select pg_temp.sign_in('owner'); set local role authenticated;
 select lives_ok($$ select public.salary_directors_save(true, false) $$, 'Directors may be set to see only');
 select lives_ok(format($$ select public.salary_access_save(jsonb_build_object('kind', 'person', 'id', %L::text, 'is_master', true)) $$, pg_temp.fid('profile_hr')), 'a salary master is chosen');
-select is(public.attendance_home() -> 'can' ->> 'salary', '0', 'from then on the Super Admin sees none');
-select throws_ok($$ select public.attendance_salary('2026-08-01') $$, '42501', null, 'not payroll');
-select throws_ok(format($$ select public.attendance_payslips(%L) $$, pg_temp.fid('profile_staff')), '42501', null, 'not a slip');
-select throws_ok($$ select public.salary_access_list() $$, '42501', null, 'and cannot put themselves back');
+select is(public.attendance_home() -> 'can' ->> 'salary', '3', 'the Super Admin keeps salary beside the master');
+select ok(jsonb_array_length(public.attendance_salary('2026-08-01')) >= 7, 'with payroll');
 select ok(not exists (select 1 from audit_logs where module = 'attendance' and (coalesce(old_value, '{}')::text || coalesce(new_value, '{}')::text) ~ '(40000|41000|91000|gross)'), 'the general audit log holds no amount');
 reset role;
 select pg_temp.sign_in('admin'); set local role authenticated;
@@ -173,10 +171,6 @@ reset role;
 select pg_temp.sign_in('hr'); set local role authenticated;
 select is(public.salary_access_list() ->> 'has_master', 'true', 'the master looks after the list');
 select ok(jsonb_array_length(public.salary_history(pg_temp.fid('profile_staff'))) >= 3, 'and sees every change with its amounts');
-reset role;
-update public.user_profiles set account_status = 'inactive' where id = pg_temp.fid('profile_hr');
-select pg_temp.sign_in('owner'); set local role authenticated;
-select is(public.attendance_home() -> 'can' ->> 'salary', '3', 'when no master is active any more, the Super Admins take over again');
 reset role;
 select pg_temp.sign_in('owner_other'); set local role authenticated;
 select ok(not (public.salary_people() -> 'people')::text like '%CI STAFF%', 'another company sees nobody of this one');
