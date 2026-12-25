@@ -1,0 +1,35 @@
+import { getSupabase as db } from "@jewelos/api-client/client";
+import type { Json } from "@jewelos/api-client";
+import type { OldSalarySlip, SalaryAccess, SalaryAccessKind, SalaryAdjust, SalaryGroup, SalaryLetterhead, SalaryPeople, SalarySettings, SalarySheet, SalaryUnit } from "@jewelos/core/attendance";
+import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
+
+// Salary (0625). The database decides whose amounts each person may read and change; nothing reads the tables.
+async function call<T, N extends keyof AttendanceFunctions = keyof AttendanceFunctions>(name: N, args?: AttendanceFunctions[N]["Args"]): Promise<T> {
+  const { data, error } = await db().rpc(name, args);
+  if (error) throw error;
+  return data as unknown as T;
+}
+export const loadSalary = (month: string) => call<readonly SalarySheet[]>("attendance_salary", { p_month: month });
+export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
+export const loadPayslips = () => call<readonly (SalarySheet | OldSalarySlip)[]>("attendance_payslips", {});
+/** Without it (before 0625) the slip has no letterhead. */
+export async function loadLetterhead(): Promise<SalaryLetterhead> {
+  const { data, error } = await db().rpc("salary_letterhead");
+  if (error) return {};
+  return data as unknown as SalaryLetterhead;
+}
+export const loadSalaryPeople = () => call<SalaryPeople>("salary_people");
+export type SalaryPayRow = Readonly<{ user_id: string; unit: SalaryUnit; gross: number | null; cheque: number | null; joined_on: string | null; group_id: string | null }>;
+export const saveSalaryPay = (rows: readonly SalaryPayRow[]) => call<number>("salary_pay_save", { p_rows: rows as unknown as Json });
+export type SalaryChange = Readonly<{ id: string; at: string; actor: string | null; action: string; old: Readonly<Record<string, unknown>> | null; new: Readonly<Record<string, unknown>> | null }>;
+export const loadSalaryHistory = (user: string) => call<readonly SalaryChange[]>("salary_history", { p_user: user });
+export const saveSalaryAdjust = (user: string, month: string, changes: SalaryAdjust) => call<null>("salary_adjust_save", { p_user: user, p_month: month, p: changes as unknown as Json });
+export const loadSalaryGroups = () => call<readonly SalaryGroup[]>("salary_groups");
+export const saveSalaryGroup = (group: SalaryGroup) => call<string>("salary_group_save", { p: group as unknown as Json });
+export const removeSalaryGroup = (id: string) => call<null>("salary_group_remove", { p_id: id });
+export const loadSalarySettings = () => call<SalarySettings>("salary_settings");
+export const saveSalarySettings = ({ month_days: _shown, ...settings }: SalarySettings) => call<null>("salary_settings_save", { p: settings as unknown as Json });
+export const loadSalaryAccess = () => call<SalaryAccess>("salary_access_list");
+export const saveSalaryAccess = (rule: Readonly<{ kind: SalaryAccessKind; id: string; branch_id?: string | null; can_change: boolean; is_master?: boolean }>) => call<null>("salary_access_save", { p: rule as unknown as Json });
+export const removeSalaryAccess = (id: string) => call<null>("salary_access_remove", { p_id: id });
+export const saveSalaryDirectors = (see: boolean, change: boolean) => call<null>("salary_directors_save", { p_see: see, p_change: change });

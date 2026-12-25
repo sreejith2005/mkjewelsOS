@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
+import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, rupeesInWords, salaryRates, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
 
 describe("attendance helpers", () => {
   it("measures distance like the server", () => {
@@ -76,4 +76,16 @@ describe("audit (0620)", () => {
       .toEqual([{ field: "work_date", before: null, after: "2026-12-24" }, { field: "radius_m", before: 100, after: 150 }]);
     expect(changeTitle("attendance_something_new")).toBe("Something new");
   });
+});
+
+describe("the salary sheet", () => {
+  it("works the day and hour rate out of the monthly gross", () => {
+    expect(salaryRates(24_000, 30, 8)).toEqual({ day: 800, hour: 100 });
+    expect(salaryRates(24_000, 0, 0)).toEqual({ day: 0, hour: 0 });
+  });
+  it.each([
+    [0, "Zero Rupees Only"], [1, "One Rupee Only"], [100_000, "One Lakh Rupees Only"], [-250, "Minus Two Hundred and Fifty Rupees Only"],
+    [41_466.67, "Forty-one Thousand Four Hundred and Sixty-six Rupees and Sixty-seven Paise Only"],
+    [1_23_45_678, "One Crore Twenty-three Lakh Forty-five Thousand Six Hundred and Seventy-eight Rupees Only"],
+  ])("writes %s in words", (amount, words) => expect(rupeesInWords(amount)).toBe(words));
 });

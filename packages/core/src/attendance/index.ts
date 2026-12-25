@@ -65,7 +65,7 @@ export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: 
 
 export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
-  can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean }>;
+  can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean; /** Salary: 0 own slips only, 1 sees, 2 changes, 3 decides who does; and the same over every store (0625). */ salary?: number; salary_all?: number }>;
   settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string }>;
   rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; /** Left out of check-in under Setup > Rules (0621). */ skipped?: boolean }>;
   locations: readonly AttendanceLocation[];
@@ -142,7 +142,7 @@ const CHANGE: Readonly<Record<string, string>> = {
   attendance_on_duty_requested: "Asked for tour / on duty", attendance_settings_saved: "Changed the rules", attendance_start_changed: "Changed the start date", attendance_location_created: "Added a location",
   attendance_location_updated: "Changed a location", attendance_location_removed: "Removed a location", attendance_holiday_added: "Added a holiday", attendance_holiday_removed: "Removed a holiday",
   attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_approver_added: "Added an approver",
-  attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
+  attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_salary_pay_changed: "Changed a salary", attendance_salary_month_changed: "Changed a month's salary", attendance_salary_group_changed: "Changed a PF / PT group", attendance_salary_group_removed: "Removed a PF / PT group", attendance_salary_settings_changed: "Changed the salary slip details", attendance_salary_access_changed: "Changed who sees salary", attendance_salary_access_removed: "Took someone off the salary list", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
   attendance_face_renew: "Asked for a new face", attendance_face_excuse: "Excused from the face check", attendance_face_mode_changed: "Changed the face check", attendance_face_check_seen: "Checked a selfie",
   attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_skip_added: "Left out of check-in", attendance_skip_removed: "Checks in again", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
   leave_submitted: "Applied for leave", leave_edited: "Edited leave", leave_reviewed: "Decided leave", leave_handover_submitted: "Sent a leave handover", leave_deleted: "Deleted a leave request",
@@ -160,14 +160,68 @@ export function changedFields(change: Pick<AttendanceChange, "old" | "new">): re
     .filter((item) => item.after !== null || item.before !== null ? ABOUT.has(item.field) || JSON.stringify(item.before) !== JSON.stringify(item.after) : false);
 }
 
-export type PayBasis = "monthly" | "daily" | "hourly";
-export type SalarySlip = Readonly<{
-  user_id: string; name: string; code: string | null; month: string; basis: PayBasis | null; rate: number | null; month_days: number;
-  paid_days: number; hours: number; counts: Readonly<Record<string, number>>;
-  earnings: readonly Readonly<{ label: string; amount: number }>[]; deductions: readonly Readonly<{ label: string; amount: number }>[];
-  gross: number; total_deductions: number; net: number; notes: readonly string[]; complete: boolean;
-  branch?: string | null; published?: Readonly<{ at: string; net: number; version: number }> | null; published_at?: string; version?: number;
+/** Part A is paid by cheque, Part B the rest. */
+export type SalaryPair = readonly [a: number, b: number];
+export type SalaryUnit = "days" | "hours";
+/** One person's salary and attendance sheet for a month (attendance.slip, 0625). `units` counts days, or hours for someone paid by the hour. */
+export type SalarySheet = Readonly<{
+  sheet: 1; user_id: string; name: string; code: string | null; designation: string | null; department: string | null; joined_on: string | null; month: string; unit: SalaryUnit;
+  ready: boolean; complete: boolean; group: string | null; full_day_hours: number; divisor: number;
+  units: Readonly<{ total: number; present: number; late: number; effective: number; credit: number; absent: number; open: number }>;
+  counts: Readonly<Record<string, number>>;
+  gross: number; salary: SalaryPair; rate: readonly [a: number, b: number, both: number];
+  deductions: Readonly<{ pt: number; pf: number; esic: number; other: number; total: number; pf_percent: number; esic_percent: number }>;
+  additions: Readonly<{ arrears: SalaryPair; voucher: SalaryPair; ot: SalaryPair; leave: SalaryPair; total: SalaryPair }>;
+  earned: readonly [a: number, b: number, both: number]; balance: SalaryPair; payable: SalaryPair; net: number; note: string | null; notes: readonly string[];
+  prepared_by?: string | null; approved_by?: string | null; adjust?: SalaryAdjust;
+  branch?: string | null; can_change?: boolean; published?: Readonly<{ at: string; net: number; version: number }> | null; published_at?: string; version?: number;
 }>;
+/** Slips published before 0625 hold only their totals in this form. */
+export type OldSalarySlip = Readonly<{ sheet?: undefined; user_id: string; name: string; month: string; paid_days: number; gross: number; net: number; published_at?: string }>;
+export type SalaryAdjust = Readonly<{ arrears_a: number; arrears_b: number; voucher_a: number; voucher_b: number; ot_a: number; ot_b: number; balance_a: number; balance_b: number; other_deduction: number; note: string }>;
+export type SalaryPerson = Readonly<{
+  id: string; name: string; code: string | null; branch: string | null; department: string | null; designation: string | null;
+  unit: SalaryUnit; gross: number | null; cheque: number | null; joined_on: string | null; group_id: string | null; can_change: boolean;
+}>;
+export type SalaryPeople = Readonly<{ level: number; all: number; full_day_hours: number; month_days: "calendar" | "fixed_30"; groups: readonly Readonly<{ id: string; name: string }>[]; people: readonly SalaryPerson[] }>;
+export type SalaryGroup = Readonly<{
+  id: string | null; name: string; basic_percent: number; pf_percent: number; pf_cap: number | null; pt_amount: number; pt_february: number; esic_percent: number; esic_limit: number | null; members: readonly string[];
+}>;
+export type SalaryLetterhead = Readonly<Partial<Record<"company" | "cin" | "address" | "phone" | "email" | "website" | "instagram" | "facebook" | "approved_by" | "logo", string>>>;
+export type SalarySettings = Readonly<{ leave_credit: number; leave_credit_part_b: boolean; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
+type Named = Readonly<{ id: string; name: string }>;
+export type SalaryAccessKind = "person" | "department" | "designation";
+export type SalaryAccess = Readonly<{
+  has_master: boolean; directors: boolean; directors_change: boolean; director_names: readonly string[];
+  rules: readonly Readonly<{ id: string; kind: SalaryAccessKind; name: string; of: string | null; branch: string | null; can_change: boolean; is_master: boolean; people: number | null }>[];
+  people: readonly Named[]; departments: readonly Named[]; designations: readonly Named[]; branches: readonly Named[];
+}>;
+
+/** What a monthly salary comes to per day and per hour, as the sheet counts it. */
+export function salaryRates(gross: number, monthDays: number, fullDayHours: number): Readonly<{ day: number; hour: number }> {
+  const day = monthDays > 0 ? gross / monthDays : 0;
+  return { day, hour: fullDayHours > 0 ? day / fullDayHours : 0 };
+}
+
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const below100 = (value: number): string => value < 20 ? ONES[value] ?? "" : `${TENS[Math.floor(value / 10)] ?? ""}${value % 10 ? `-${(ONES[value % 10] ?? "").toLowerCase()}` : ""}`;
+function whole(value: number): string {
+  const parts: string[] = [];
+  let rest = value;
+  for (const [size, name] of [[10_000_000, "Crore"], [100_000, "Lakh"], [1_000, "Thousand"], [100, "Hundred"]] as const) {
+    if (rest >= size) { parts.push(`${whole(Math.floor(rest / size))} ${name}`); rest %= size; }
+  }
+  if (rest) parts.push(`${parts.length ? "and " : ""}${below100(rest)}`);
+  return parts.join(" ");
+}
+/** "Forty-one Thousand Four Hundred and Sixty-six Rupees and Sixty-seven Paise Only" */
+export function rupeesInWords(amount: number): string {
+  const paise = Math.round(Math.abs(amount) * 100);
+  const rupees = Math.floor(paise / 100);
+  const rest = paise % 100;
+  return `${amount < 0 && paise ? "Minus " : ""}${rupees ? whole(rupees) : "Zero"} ${rupees === 1 ? "Rupee" : "Rupees"}${rest ? ` and ${below100(rest)} Paise` : ""} Only`;
+}
 
 export const ATTENDANCE_STATUS: Readonly<Record<AttendanceStatus, Readonly<{ label: string; code: string; tone: "good" | "warn" | "bad" | "muted" | "info" }>>> = {
   present: { label: "Present", code: "P", tone: "good" },
