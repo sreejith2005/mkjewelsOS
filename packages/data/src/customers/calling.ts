@@ -12,7 +12,7 @@ import {
   callFilterPayload, callSheetPayload, type CallDashboard, type CallerId, type CallFilters, type CallListAddResult, type CallLists,
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
-  parseOfficePhoneMissing, parsePhoneHistoryStatus, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
+  parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -81,7 +81,7 @@ export async function loadPhoneHistoryStatus(): Promise<PhoneHistoryStatus> {
 }
 
 /** Who has no office phone in Users (people who manage permissions only). */
-export async function loadOfficePhoneMissing(): Promise<ReadonlyMap<string, "none" | "same_as_personal">> {
+export async function loadOfficePhoneMissing(): Promise<ReadonlyMap<string, OfficePhoneMissing>> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("calls_office_phone_missing"));
   if (error) throw error;
   return parseOfficePhoneMissing(data);

@@ -84,11 +84,11 @@ it("marks who has no office phone for Take calls from the phone's history (0616)
   render(<AccessAudienceTab initialKey={"calls.phone_history"} onSaved={vi.fn().mockResolvedValue(undefined)} selfId="me" />);
   await act(async () => {});
   expect(calls.missing).toHaveBeenCalledTimes(1);
-  expect(screen.getByText("1 with it have no office phone number")).toBeTruthy();
+  expect(screen.getByText("1 with it have no office phone to read")).toBeTruthy();
   const people = screen.getByRole("heading", { name: "People" }).closest("section")!;
   expect(within(people).getByText("No office phone number: not read")).toBeTruthy();
   fireEvent.click(within(people).getByRole("button", { name: /Without access/ }));
-  expect(within(people).getByText("Office number is the personal number: not read")).toBeTruthy();
+  expect(within(people).getByText("Official number is the same as the personal one: not read")).toBeTruthy();
 });
 
 it("does not ask about office phones for other permissions", async () => {

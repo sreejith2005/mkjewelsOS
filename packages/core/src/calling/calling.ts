@@ -515,7 +515,7 @@ export function callPartyName(call: Pick<CallRecord, "client" | "contact" | "pho
 
 /**
  * Whether the person's phone history is taken (migrations 0615, 0616): "on" only with "Take calls from the phone's
- * history" and an office phone number in Users (Official mobile, not also their Personal mobile).
+ * history" and an office phone number in Users (any official number, 0628, that is not also their Personal mobile).
  */
 export type PhoneHistoryState = "on" | "off" | "no_office_number" | "same_as_personal";
 export type PhoneHistoryStatus = Readonly<{ status: PhoneHistoryState; officeNumber: string | null }>;
@@ -527,12 +527,14 @@ export function parsePhoneHistoryStatus(value: unknown): PhoneHistoryStatus {
   return { status, officeNumber: status === "on" && typeof row.office_number === "string" ? row.office_number : null };
 }
 
+/** Why a phone is not read: no official number, only the personal one, or a department or designation phone with nobody named for it (0628). */
+export type OfficePhoneMissing = "none" | "same_as_personal" | "shared";
 /** People with no office phone in Users (calls_office_phone_missing), for Who has access. */
-export function parseOfficePhoneMissing(value: unknown): ReadonlyMap<string, "none" | "same_as_personal"> {
-  const map = new Map<string, "none" | "same_as_personal">();
+export function parseOfficePhoneMissing(value: unknown): ReadonlyMap<string, OfficePhoneMissing> {
+  const map = new Map<string, OfficePhoneMissing>();
   for (const item of Array.isArray(value) ? value : []) {
     const row = item !== null && typeof item === "object" ? item as Record<string, unknown> : {};
-    if (typeof row.id === "string") map.set(row.id, row.status === "same_as_personal" ? "same_as_personal" : "none");
+    if (typeof row.id === "string") map.set(row.id, row.status === "same_as_personal" || row.status === "shared" ? row.status : "none");
   }
   return map;
 }
