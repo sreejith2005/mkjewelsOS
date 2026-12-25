@@ -690,6 +690,12 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
 - [ ] Android (versionCode 21+): the app asks for location on first check-in.
 
+## Branch locations and official numbers (2026-12-25, migration 0622)
+
+- [ ] Setup > Locations: the five stores with 100 m; each pin is on the store. Setup > People: "Checks in at" shows the branch's location without setting anyone up; change a branch in Users and it follows.
+- [ ] Users > Edit: photo, login name, both mobiles and both emails show, empty ones too; saving an official email and mobile keeps them.
+- [ ] Users > Edit > More official numbers: add a second number. Users > Official numbers: add one for a department, a designation and a team, with several users; hand one over and see Used before by.
+
 ## Attendance safeguards (2026-12-25, migration 0620)
 
 - [ ] iPhone and Android, first sign-in on the phone and the next day: the camera picture shows within a second or two and the button works at once.

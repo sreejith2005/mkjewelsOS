@@ -71,10 +71,10 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={person.id} onClick={() => setOpen(person)}>
                   <td className="px-4 py-2 font-medium text-task-text sm:px-5">{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></td>
                   <td className="px-4 py-2 text-task-text-muted sm:px-5">
-                    {person.check_mode === "anywhere" ? "Anywhere" : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
+                    {person.check_mode === "anywhere" ? "Anywhere" : person.places ? person.places.join(", ") || <span className="text-tint-amber-ink">No location for {person.branch ?? "their store"} yet</span> : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
                     {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
                   </td>
-                  <td className="px-4 py-2 sm:px-5">{person.set_up ? person.must_check_in ? "Yes" : "No" : <span className="text-task-text-muted">Not set up</span>}</td>
+                  <td className="px-4 py-2 sm:px-5">{person.skipped ? "No" : person.set_up ? person.must_check_in ? "Yes" : "No" : person.expected === undefined ? <span className="text-task-text-muted">Not set up</span> : person.expected ? "Yes" : <span className="text-task-text-muted">While Check in first is on</span>}</td>
                   <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
                   {payroll ? <td className="px-4 py-2 tabular-nums sm:px-5">{person.pay_basis ? `${rupees(person.pay_rate)} / ${person.pay_basis === "monthly" ? "month" : person.pay_basis === "daily" ? "day" : "hour"}` : "—"}</td> : null}
                 </tr>
@@ -189,6 +189,7 @@ type LocationDraft = Readonly<{ id: string | null; name: string; branch_id: stri
 function Locations({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
   const [draft, setDraft] = useState<LocationDraft | null>(null);
   const blank: LocationDraft = { id: null, name: "", branch_id: "", latitude: "", longitude: "", radius_m: String(setup.settings.default_radius_m) };
+  const missing = setup.branches.filter((branch) => !setup.locations.some((location) => location.branch_id === branch.id));
   return (
     <SectionCard action={<Button onClick={() => setDraft(blank)}><Plus className="size-4" />Add location</Button>} title="Check-in locations">
       {!setup.locations.length ? <EmptyState title="No locations yet">Add each store or office where people check in.</EmptyState> : (
@@ -198,13 +199,15 @@ function Locations({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onCh
               <MapPin aria-hidden className="mt-0.5 size-4 text-gold-secondary" />
               <button className="min-w-0 flex-1 text-left" onClick={() => setDraft({ id: location.id, name: location.name, branch_id: location.branch_id ?? "", latitude: String(location.latitude), longitude: String(location.longitude), radius_m: String(location.radius_m) })} type="button">
                 <span className="block font-semibold text-task-text">{location.name}</span>
-                <span className="block text-xs text-task-text-muted">{location.branch ?? "No store"} · {location.radius_m} m · {location.people} person(s) assigned</span>
+                <span className="block text-xs text-task-text-muted">{location.branch ?? "No store"} · {location.radius_m} m · {location.people} {location.people === 1 ? "person checks" : "people check"} in here</span>
               </button>
               <Button aria-label={`Remove ${location.name}`} className="min-h-8 px-2" onClick={() => { if (window.confirm(`Remove ${location.name}? People can no longer check in there.`)) removeAttendanceLocation(location.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause))); }} variant="ghost"><Trash2 className="size-4" /></Button>
             </li>
           ))}
         </ul>
       )}
+      {missing.length ? <div className="mt-4"><h3 className="text-sm font-semibold text-task-text">Stores without a location</h3>
+        <div className="mt-2 flex flex-wrap gap-2">{missing.map((branch) => <Button key={branch.id} onClick={() => setDraft({ ...blank, name: branch.name, branch_id: branch.id })} variant="secondary"><Plus className="size-4" />{branch.name}</Button>)}</div></div> : null}
       {draft ? <LocationDialog branches={setup.branches} draft={draft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); onChanged(); }} /> : null}
     </SectionCard>
   );
