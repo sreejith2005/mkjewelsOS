@@ -107,16 +107,16 @@ and GitHub always serves the newest release's files at the permanent
 
 | File | Role |
 |---|---|
-| `releaseManifest.ts` | Manifest URL, parser, and the decision `current` / `optional` / `required` (pure, unit-tested) |
+| `releaseManifest.ts` | Manifest URL, parser, and the decision `current` / `required` (pure, unit-tested) |
 | `installRelease.ts` | Downloads the APK to cache, checks its size, opens Android's installer (`expo-file-system/legacy` + `expo-intent-launcher`) |
 | `AppUpdatePrompt.tsx` | The dialog, mounted in `App.tsx`. Checks on launch and on return to foreground (at most every 30 min) |
 
 Behaviour:
 
 - Installed `versionCode` (from `expo-application`) < manifest `versionCode`
-  → prompt. **Later** hides it until the next app launch.
-- Installed `versionCode` < `requiredVersionCode` → **Update required**, no
-  Later, back button does nothing.
+  → **Update required** covers the app: no Later, the back button does nothing
+  (owner 2026-12-25). Apps before 1.0.27 still have Later, but only below
+  `requiredVersionCode`, which every release now sets to itself.
 - Offline or GitHub unreachable → silently tries again later. It never blocks
   the app.
 - Debug builds (`__DEV__`) never check.
@@ -182,7 +182,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-mobile.ps1 -
 |---|---|
 | `-Notes "…"` | **Required.** Shown to employees in the update dialog and on the release page. Write it for them. |
 | `-Bump patch` (default) / `minor` / `major` | `1.0.4 → 1.0.5` / `1.1.0` / `2.0.0`. `versionCode` always goes up by 1. |
-| `-Mandatory` | Phones below this version must update before continuing. Use when older builds break against the server. Stays in force for later releases until a newer `-Mandatory` raises it. |
+| `-Mandatory` | Not needed: every release is mandatory since 2026-12-25. Kept so older commands still run. |
 | `-AllAbis` | Also builds 32-bit ARM (`armeabi-v7a`). Use if some phone says the app is not compatible (§8). Larger APK, longer build. |
 | `-SkipChecks` | Skip mobile typecheck/tests. Only if you just ran them. |
 | `-NoPublish` | Build and verify only, for testing. No commit/tag/release; `app.json` restored. Don't hand this APK to employees. |
@@ -250,7 +250,7 @@ EXPO_PUBLIC_JEWELOS_WEB_ORIGIN=https://mkjewels-os.vercel.app
   ```
 - **A published build is broken**: you cannot downgrade phones (Android refuses
   a lower versionCode). Fix or revert in code and **release a new, higher
-  version** (use `-Mandatory` if the bad build must be replaced urgently).
+  version** (every release is mandatory, so it replaces the bad build everywhere).
   Deleting the bad GitHub release only stops phones that haven't updated yet;
   if you do, re-mark the previous release as latest:
   `gh release edit mobile-v<previous> --latest -R sreejith2005/mkjewelsOS`.
@@ -388,7 +388,7 @@ change through this procedure, including work started in a new chat. A separate
 "publish" request is not needed once the implementation and required gates pass.
 Do not release documentation-only edits. If a gate fails, stop and report it;
 never publish an unverified build. Use the same permanent APK link in §0 for
-every version. A `-Mandatory` update still needs explicit user approval.
+every version. Every update is mandatory (owner 2026-12-25).
 
 When handling a mobile-affecting change or asked to "publish", "release",
 "ship", or "update the app":
@@ -402,7 +402,8 @@ When handling a mobile-affecting change or asked to "publish", "release",
    by hand, except for the recovery steps in §4.
 4. Push the release commit to `origin/main`, verify `HEAD == origin/main`, then
    report the version, versionCode, release URL, and manifest check result.
-5. Ask the user before using `-Mandatory`. It interrupts every employee.
+5. Every release interrupts every employee until they update: publish finished,
+   tested changes together, not many small ones in a day.
 6. Do not change: the package id, the signing setup, the manifest URL or asset
    names (`JewelOS.apk`, `latest.json`), the `mobile-v<version>` tag format,
    or `releases/latest` semantics. Installed apps depend on them. If a change

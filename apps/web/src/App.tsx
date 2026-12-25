@@ -76,6 +76,7 @@ import { Toaster, toast } from "sonner";
 import { replaceUrl, stepBackOr } from "@/lib/backStack";
 import { FeatureProvider, PartUnavailable } from "@/lib/features";
 import { tourSeen, welcomeSeen } from "@/features/training/journeySeen";
+import { UpdateGate } from "@/components/UpdateGate";
 import { openBeforeCheckIn, useCheckInGate } from "@/features/attendance/useCheckInGate";
 
 const AttendancePage = lazyPage("attendance", () => import("@/features/attendance/AttendancePage").then((module) => ({ default: module.AttendancePage })));
@@ -687,6 +688,6 @@ function AppToaster() {
 
 export function App() {
   return (
-    <ThemeProvider><AuthProvider><InterfaceProvider enabled={window.location.pathname !== "/reset-password"}>{window.location.pathname === "/reset-password" ? <ResetPasswordPage /> : <AuthenticatedApp />}<AppToaster /></InterfaceProvider></AuthProvider></ThemeProvider>
+    <ThemeProvider><AuthProvider><InterfaceProvider enabled={window.location.pathname !== "/reset-password"}>{window.location.pathname === "/reset-password" ? <ResetPasswordPage /> : <AuthenticatedApp />}<AppToaster /></InterfaceProvider></AuthProvider><UpdateGate /></ThemeProvider>
   );
 }

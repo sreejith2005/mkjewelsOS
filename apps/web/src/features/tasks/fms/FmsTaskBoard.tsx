@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, RefreshCw, Search } from "@/components/icons";
 import {
   defaultFmsWorkspaceFilters, describeDue, fmsAssignedWorkPath, fmsBoardColumns, fmsTaskBoardPath, fmsWorkspaceFilter, formatKolkataDateTime,
@@ -245,7 +246,7 @@ function BoardCard({ record, showAssignee, onOpen }: { record: FmsWorkspaceRecor
     </p>
     {overdue ? <p className="text-xs text-danger">{due.label}</p> : null}
     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-task-text-muted">
-      {showAssignee && record.assignees.length ? <span>Assigned: {record.assignees.map((person) => person.name).join(", ")}</span> : null}
+      {showAssignee && record.assignees.length ? <span className="inline-flex flex-wrap items-center gap-1.5">{record.assignees.map((person) => <PersonAvatar id={person.id} key={person.id} name={person.name} size={20} />)}<span>Assigned: {record.assignees.map((person) => person.name).join(", ")}</span></span> : null}
       {record.visitNumber > 1 ? <span>Visit {record.visitNumber}</span> : null}
       {record.status === "waiting" ? <span>Waiting for others</span> : null}
     </div>

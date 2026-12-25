@@ -16,7 +16,7 @@ export const RELEASE_MANIFEST_URL = `https://github.com/${RELEASE_REPOSITORY}/re
 export type ReleaseManifest = Readonly<{
   versionName: string;
   versionCode: number;
-  /** Installs below this versionCode may not postpone the update. 0 = none. */
+  /** Read by apps before 1.0.27, which let people postpone an update that is not required. */
   requiredVersionCode: number;
   notes: string;
   apkUrl: string;
@@ -26,7 +26,7 @@ export type ReleaseManifest = Readonly<{
 
 export type UpdateDecision =
   | Readonly<{ kind: "current" }>
-  | Readonly<{ kind: "optional" | "required"; manifest: ReleaseManifest }>;
+  | Readonly<{ kind: "required"; manifest: ReleaseManifest }>;
 
 function positiveInteger(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
@@ -57,9 +57,10 @@ export function parseVersionCode(value: string | null | undefined): number | nul
   return typeof value === "string" && /^[1-9]\d*$/.test(value) ? positiveInteger(Number(value)) : null;
 }
 
+/** Every published update is required (owner 2026-12-25): the app opens again only after it. */
 export function decideUpdate(manifest: ReleaseManifest | null, installedVersionCode: number | null): UpdateDecision {
   if (!manifest || installedVersionCode === null || manifest.versionCode <= installedVersionCode) {
     return { kind: "current" };
   }
-  return { kind: installedVersionCode < manifest.requiredVersionCode ? "required" : "optional", manifest };
+  return { kind: "required", manifest };
 }

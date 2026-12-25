@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadOfficialNumbers, numbersOf, removeOfficialNumber, saveOfficialNumber, type OfficialNumber, type OfficialNumberDraft, type OfficialNumberOwner } from "@jewelos/data/users/officialNumbers";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Phone, Plus, Search, X } from "@/components/icons";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { errorMessage, PHONE_PATTERN } from "@/lib/format";
@@ -56,7 +57,7 @@ function NumberDialog({ draft, number, lists, owned, onClose, onSaved }: Readonl
       </div>}
       <div>
         <Field label="Used now by"><select className="field" onChange={(event) => { if (event.target.value) set({ users: [...value.users, event.target.value] }); }} value=""><option value="">Add a person</option>{people.filter((item) => !value.users.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.employee_name}</option>)}</select></Field>
-        {value.users.length ? <ul aria-label="Used now by" className="mt-2 flex flex-wrap gap-1.5">{value.users.map((id) => <li key={id}><button aria-label={`Remove ${nameOf(id)}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint-gold px-3 text-xs font-semibold text-tint-gold-ink" onClick={() => set({ users: value.users.filter((item) => item !== id) })} type="button">{nameOf(id)}<X aria-hidden className="size-3.5" /></button></li>)}</ul> : null}
+        {value.users.length ? <ul aria-label="Used now by" className="mt-2 flex flex-wrap gap-1.5">{value.users.map((id) => <li key={id}><button aria-label={`Remove ${nameOf(id)}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint-gold px-3 text-xs font-semibold text-tint-gold-ink" onClick={() => set({ users: value.users.filter((item) => item !== id) })} type="button"><PersonAvatar id={id} name={nameOf(id)} size={22} />{nameOf(id)}<X aria-hidden className="size-3.5" /></button></li>)}</ul> : null}
       </div>
       <label className="flex min-h-11 items-center gap-3 text-sm text-task-text"><input checked={value.moves} className="size-4 accent-gold" onChange={(event) => set({ moves: event.target.checked })} type="checkbox" />Not fixed: the phone moves between people</label>
       <Field label="Note (optional)"><input className="field" maxLength={300} onChange={(event) => set({ note: event.target.value })} value={value.note} /></Field>

@@ -690,6 +690,13 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
 - [ ] Android (versionCode 21+): the app asks for location on first check-in.
 
+## Photos and mandatory updates (2026-12-25)
+
+- [ ] Someone with a profile photo: it shows in Quick delegation, task cards, Task Control > People, Performance, Reports, Attendance (Team, Requests, Setup, Salary), Working status, Leave and the people pickers.
+- [ ] Setup > People > a person nobody set up: their branch and its location are already chosen. Saving without a change and then moving them in Users moves the place too.
+- [ ] Leave JewelOS open during a web deploy, then come back to it: "Update JewelOS" covers everything until "Update now"; half-written text is not interrupted.
+- [ ] Android with an older app: "Update required", no Later, back does nothing.
+
 ## Branch locations and official numbers (2026-12-25, migration 0622)
 
 - [ ] Setup > Locations: the five stores with 100 m; each pin is on the store. Setup > People: "Checks in at" shows the branch's location without setting anyone up; change a branch in Users and it follows.

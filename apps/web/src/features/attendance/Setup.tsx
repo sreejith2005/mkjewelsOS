@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
 import type { FaceMode, PayBasis } from "@jewelos/core/attendance";
 import {
@@ -69,7 +70,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
             <tbody>
               {people.map((person) => (
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={person.id} onClick={() => setOpen(person)}>
-                  <td className="px-4 py-2 font-medium text-task-text sm:px-5">{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></td>
+                  <td className="px-4 py-2 font-medium text-task-text sm:px-5"><span className="flex items-center gap-3"><PersonAvatar id={person.id} name={person.name} size={34} /><span>{person.name}<span className="block text-xs font-normal text-task-text-muted">{person.branch}</span></span></span></td>
                   <td className="px-4 py-2 text-task-text-muted sm:px-5">
                     {person.check_mode === "anywhere" ? "Anywhere" : person.places ? person.places.join(", ") || <span className="text-tint-amber-ink">No location for {person.branch ?? "their store"} yet</span> : [...person.branch_ids.map((id) => setup.branches.find((item) => item.id === id)?.name), ...person.location_ids.map((id) => locationName.get(id))].filter(Boolean).join(", ") || "Their store's locations"}
                     {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
@@ -94,8 +95,16 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
   const [must, setMust] = useState(person.set_up ? person.must_check_in : true);
   const [shiftStart, setShiftStart] = useState(person.shift_start ?? "");
   const [shiftEnd, setShiftEnd] = useState(person.shift_end ?? "");
+  // Without own settings the person checks in at the branch set in Users, so that one shows as chosen.
   const [locations, setLocations] = useState<readonly string[]>(person.location_ids);
-  const [stores, setStores] = useState<readonly string[]>(person.branch_ids);
+  const [stores, setStores] = useState<readonly string[]>(person.branch_ids.length || person.location_ids.length || !person.branch_id ? person.branch_ids : [person.branch_id]);
+  const throughStore = (location: AttendanceSetup["locations"][number]) => location.branch_id !== null && stores.includes(location.branch_id);
+  const pickLocation = (location: AttendanceSetup["locations"][number], on: boolean) => {
+    if (on) { setLocations([...locations, location.id]); return; }
+    // Taking away one location of a chosen store keeps the store's other locations.
+    if (throughStore(location)) { setStores(stores.filter((id) => id !== location.branch_id)); setLocations([...new Set([...locations, ...setup.locations.filter((item) => item.branch_id === location.branch_id).map((item) => item.id)])].filter((id) => id !== location.id)); return; }
+    setLocations(locations.filter((id) => id !== location.id));
+  };
   const [basis, setBasis] = useState<PayBasis | "">(person.pay_basis ?? "");
   const [rate, setRate] = useState(person.pay_rate === null ? "" : String(person.pay_rate));
   const [moveDay, setMoveDay] = useState(indiaToday());
@@ -104,8 +113,11 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
   const [failure, setFailure] = useState<string | null>(null);
   const save = () => {
     setBusy(true); setFailure(null);
+    // Locations of a chosen store come with the store. Only the own branch chosen: nothing is fixed, so a change of branch in Users still moves the person.
+    const extra = locations.filter((id) => { const location = setup.locations.find((item) => item.id === id); return !location || !throughStore(location); });
+    const followsUsers = !extra.length && stores.length === 1 && stores[0] === person.branch_id;
     saveAttendancePerson(person.id, {
-      check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: locations, branch_ids: stores,
+      check_mode: anywhere ? "anywhere" : "assigned", allow_outside: visits, must_check_in: must, shift_start: shiftStart || null, shift_end: shiftEnd || null, location_ids: extra, branch_ids: followsUsers ? [] : stores,
       ...(payroll ? { pay_basis: basis || null, pay_rate: rate === "" ? null : Number(rate) } : {}),
     }).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
   };
@@ -135,7 +147,7 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {setup.locations.map((location) => (
                     <label className="flex items-center gap-2 text-sm text-task-text" key={location.id}>
-                      <input checked={locations.includes(location.id)} className="size-4" onChange={(event) => setLocations(event.target.checked ? [...locations, location.id] : locations.filter((id) => id !== location.id))} type="checkbox" />
+                      <input checked={throughStore(location) || locations.includes(location.id)} className="size-4 accent-gold" onChange={(event) => pickLocation(location, event.target.checked)} type="checkbox" />
                       {location.name}{location.branch ? <span className="text-xs text-task-text-muted">· {location.branch}</span> : null}
                     </label>
                   ))}

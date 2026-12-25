@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { calculateTaskChecklistProgress, deriveTaskCardState, describeDue, isTaskFeedItemOverdue, type SingleItemCompletion, type TaskDateScope, type TaskFeedStatusFilter, type TaskMutationCapability, type TaskPageStatus, type TaskWorkspaceView } from "@jewelos/core";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Clock3, FileText, ListChecks, Paperclip } from "@/components/icons";
-import { Avatar, Chip, Dot, Legend, Progress, SegBar, type Tone } from "@/components/kit";
+import { Chip, Dot, Legend, Progress, SegBar, type Tone } from "@/components/kit";
 import { Button, Modal, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { loadTaskPage, type TaskBundle } from "./api";
@@ -103,7 +104,7 @@ function BoardCard({ capability, category, onAction, onOpen, task, viewerId }: R
     </button>
     {text ? <TaskDescription className="mt-1" muted text={text} title={title} /> : null}
     {progress ? <button aria-label={`Open checklist: ${title}, ${progress.completedItems} of ${progress.totalItems} done`} className="mt-2 block w-full rounded-lg py-1 text-left" onClick={onOpen} type="button"><span className="flex items-center gap-2"><Progress className="flex-1" done={progress.completedItems} height={7} total={progress.totalItems} /><span className="text-xs font-semibold tabular-nums text-task-text">{progress.completedItems} of {progress.totalItems}</span></span></button> : null}
-    <div className="mt-2.5 flex items-center justify-between gap-2"><span className={cn("flex min-w-0 items-center gap-1 text-[13px]", overdue ? "font-semibold text-tint-rose-ink" : "text-task-text-muted")}><Clock3 className="shrink-0" size={15} weight={overdue ? "fill" : "regular"} /><span className="truncate">{due.label}</span></span>{person ? <span title={person}><Avatar name={person} size={28} /><span className="sr-only">{person}</span></span> : null}</div>
+    <div className="mt-2.5 flex items-center justify-between gap-2"><span className={cn("flex min-w-0 items-center gap-1 text-[13px]", overdue ? "font-semibold text-tint-rose-ink" : "text-task-text-muted")}><Clock3 className="shrink-0" size={15} weight={overdue ? "fill" : "regular"} /><span className="truncate">{due.label}</span></span>{person ? <span title={person}><PersonAvatar id={task.assignees[0]?.id} name={person} size={28} /><span className="sr-only">{person}</span></span> : null}</div>
     {single ? <SingleChecklistItem className="mt-2.5" gates={single.tappable ? card.outstandingGates : []} state={single} title={title} /> : null}
     {closeOnly ? <Button aria-label={`Complete task: ${title}`} className="mt-2 min-h-10 w-full" disabled={completing} onClick={complete} type="button">{completing ? "Saving…" : "Complete"}</Button>
       : single?.tappable && single.ticked && card.outstandingGates.length ? <Button aria-label={`Continue: ${title}`} className="mt-2 min-h-10 w-full" onClick={onOpen} type="button" variant="secondary">Continue</Button> : null}

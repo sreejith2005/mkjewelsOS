@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { CheckCircle2, ClockUser, PhoneCall, RefreshCw, ShoppingBag, TrendingUp, TrendDown, ChevronRight, type IconType } from "@/components/icons";
 import { percentOf, performanceScores, talkTimeLabel, type CallHome, type CrmStore, type PerformanceEmployee, type PerformanceFilter, type PerformancePayload } from "@jewelos/core";
 import type { AttendanceRegister } from "@jewelos/core/attendance";
@@ -7,7 +8,7 @@ import { loadAttendanceRegister } from "@jewelos/data/attendance/api";
 import { loadCallHome, loadCallTeam } from "@jewelos/data/customers/calling";
 import { loadCrmAnalytics } from "@jewelos/data/customers/crmAnalytics";
 import { loadCrmDashboard } from "@jewelos/data/customers/crmWorkspace";
-import { AreaChart, Avatar, BarChart, Card, Chip, Gauge, HBars, Legend, LinkButton, SegBar, Segmented, StatCard, type Tone } from "@/components/kit";
+import { AreaChart, BarChart, Card, Chip, Gauge, HBars, Legend, LinkButton, SegBar, Segmented, StatCard, type Tone } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { indiaDaysAgo, indiaToday, useServerRead } from "@/features/crm/CrmShared";
@@ -161,7 +162,7 @@ function PeopleBlock({ data, limit, onAll }: Readonly<{ data: Figures; limit?: n
 
 function PersonBar({ row, done }: Readonly<{ row: PerformanceEmployee; done: number }>) {
   const share = percentOf(done, row.assigned) ?? 0;
-  return <li className="flex items-center gap-3"><Avatar name={row.employee_name} size={38} /><span className="min-w-0 flex-1">
+  return <li className="flex items-center gap-3"><PersonAvatar id={row.user_profile_id} name={row.employee_name} size={38} /><span className="min-w-0 flex-1">
     <span className="flex items-baseline justify-between gap-2"><span className="min-w-0 break-words text-[15px] font-bold leading-5">{row.employee_name} <span className="text-[13px] font-normal text-task-text-muted">{row.department_name}</span></span><b className="shrink-0 text-[15px] tabular-nums">{share}%</b></span>
     <SegBar className="mt-1.5" height={8} parts={[{ value: done, className: "bg-gold" }, { value: row.overdue, className: "bg-task-overdue" }, { value: Math.max(0, row.assigned - done - row.overdue), className: "bg-tint-slate" }]} />
     <span className="sr-only">{done} done, {row.overdue} overdue, of {row.assigned}</span>

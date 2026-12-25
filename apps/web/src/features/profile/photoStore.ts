@@ -13,8 +13,9 @@ async function ask() {
   const people = [...wanted].slice(0, 200);
   people.forEach((id) => wanted.delete(id));
   if (wanted.size) timer = window.setTimeout(() => void ask(), 0);
-  // Initials stay when photos cannot be read, also before migration 0620.
-  const found: Readonly<Record<string, string>> = await loadProfilePhotos(people).catch(() => ({}));
+  // Initials stay when photos cannot be read; the next screen asks again.
+  let found: Readonly<Record<string, string>>;
+  try { found = await loadProfilePhotos(people) ?? {}; } catch { return; }
   people.forEach((id) => photos.set(id, found[id] ?? null));
   tell();
 }
