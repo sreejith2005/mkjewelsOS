@@ -20,13 +20,11 @@ import {
 const RECHECK_AFTER_MS = 30 * 60 * 1000;
 
 /**
- * Tells the employee when a newer JewelOS build has been published and installs
- * it on request.
+ * Covers the app when a newer JewelOS build has been published, and installs it.
  *
- * It checks on launch and whenever the app returns to the foreground. An
- * optional update can be put off until the next launch; a required one (the
- * release was published with `-Mandatory`) cannot, because it exists when older
- * builds no longer work against the server.
+ * It checks on launch and whenever the app returns to the foreground. No update
+ * can be put off (owner 2026-12-25): the app opens again only after it. Only a
+ * phone that cannot read the published version (offline) goes on without it.
  *
  * A debug build never checks: it is signed with the debug key, so Android
  * could not replace it with a release anyway.
@@ -36,7 +34,6 @@ export function AppUpdatePrompt() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [decision, setDecision] = useState<UpdateDecision>({ kind: "current" });
-  const [postponedCode, setPostponedCode] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [handedToInstaller, setHandedToInstaller] = useState(false);
@@ -70,12 +67,6 @@ export function AppUpdatePrompt() {
 
   if (decision.kind === "current") return null;
   const { manifest } = decision;
-  const required = decision.kind === "required";
-  if (!required && postponedCode === manifest.versionCode) return null;
-
-  const postpone = () => {
-    if (!required && !downloading) setPostponedCode(manifest.versionCode);
-  };
 
   const install = async () => {
     setDownloading(true);
@@ -96,15 +87,15 @@ export function AppUpdatePrompt() {
   const percent = progress === null ? null : Math.round(progress * 100);
 
   return (
-    <Modal animationType="fade" onRequestClose={postpone} statusBarTranslucent transparent visible>
+    <Modal animationType="fade" onRequestClose={() => undefined} statusBarTranslucent visible>
       <View style={[styles.scrim, { paddingTop: insets.top + theme.space.md, paddingBottom: insets.bottom + theme.space.md }]}>
         <View style={styles.dialog}>
           <Text tone="warm" variant="subtitle" weight="semibold">
-            {required ? "Update required" : "Update available"}
+            Update required
           </Text>
           <Text tone="muted">
             JewelOS {manifest.versionName} is ready{installed ? ` (you have ${installed})` : ""}.
-            {required ? " You need this version to keep using the app." : ""}
+            {" You need this version to keep using the app."}
           </Text>
           {manifest.notes ? (
             <ScrollView style={styles.notes}>
@@ -142,7 +133,6 @@ export function AppUpdatePrompt() {
               variant="secondary"
             />
           ) : null}
-          {required ? null : <Button disabled={downloading} full label="Later" onPress={postpone} variant="ghost" />}
         </View>
       </View>
     </Modal>
@@ -152,7 +142,7 @@ export function AppUpdatePrompt() {
 const useStyles = makeStyles((theme) => StyleSheet.create({
   scrim: {
     flex: 1,
-    backgroundColor: theme.colors.scrim,
+    backgroundColor: theme.colors.background,
     justifyContent: "center",
     paddingHorizontal: theme.space.md,
   },

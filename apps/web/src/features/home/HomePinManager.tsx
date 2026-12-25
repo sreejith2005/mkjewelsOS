@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ArrowDown, ArrowUp, Loader2, Pin, Search, X } from "@/components/icons";
 import { HOME_PIN_LIMIT, matchesPersonSearch, movePinnedPerson, pinPerson, unpinPerson } from "@jewelos/core";
 import { saveHomePinnedEmployees, type HomePinnedEmployee } from "@jewelos/data/tasks/homePins";
@@ -129,6 +130,7 @@ export function HomePinManager({ onClose, onSaved, pinned }: Readonly<{
             <ul aria-label="People you can pin" className="max-h-72 divide-y divide-task-border overflow-y-auto rounded-xl border border-task-border">
               {available.slice(0, 200).map((person) => (
                 <li className="flex min-h-12 items-center gap-3 px-3 py-1.5" key={person.id}>
+                  <PersonAvatar id={person.id} name={person.name} size={36} />
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{person.name}</span><span className="block truncate text-xs text-task-text-muted">{[person.departmentName, person.code].filter(Boolean).join(" · ")}</span></span>
                   <button aria-label={`Pin ${person.name}`} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-task-border px-3 text-xs font-semibold hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40" disabled={full} onClick={() => setDraft((list) => pinPerson(list, person.id))} type="button"><Pin aria-hidden className="size-3.5" />Pin</button>
                 </li>

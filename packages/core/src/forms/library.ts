@@ -46,3 +46,28 @@ export function parseFmsBuiltForms(raw: unknown): ReadonlyMap<string, FmsBuiltFo
   }
   return built;
 }
+
+/**
+ * Whether a form can be filled from the Forms Library (migration 0623, `form_library_fillable_ids`). `null` means the
+ * list could not be read (an older database): the page then offers every published form as before and the save
+ * still decides.
+ */
+export function canFillFromLibrary(fillable: ReadonlySet<string> | null, form: Readonly<{ id: string; lifecycle: string }>): boolean {
+  return form.lifecycle === "published" && (fillable === null || fillable.has(form.id));
+}
+
+/** Server refusals of a Library fill that staff should read as plain words, without internal details. */
+const LIBRARY_ACCESS_REFUSALS = [
+  "outside the caller Forms Library scope",
+  "This exact published workflow is not available for the form",
+  "Current published form version not found",
+];
+
+/** The message a person sees when the save refuses the form itself (access changed or never given). */
+export const LIBRARY_ACCESS_REFUSED = "You no longer have access to submit this form. Contact your administrator.";
+
+export function libraryFillErrorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (LIBRARY_ACCESS_REFUSALS.some((refusal) => text.includes(refusal))) return LIBRARY_ACCESS_REFUSED;
+  return text || "Submission failed";
+}

@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({ toast: { success: mocks.toast } }));
 
 vi.mock("@/features/forms/api", () => ({
   loadFormDynamicOptions: mocks.loadFormDynamicOptions,
-  loadForms: mocks.loadForms,
+  loadFillableFormIds: async () => null, loadForms: mocks.loadForms,
   loadTaskForms: mocks.loadTaskForms,
 }));
 vi.mock("@/features/fms/FmsWorkContext", () => ({ FmsWorkContext: ({ onReady }: { onReady?: (ready: boolean) => void }) => {

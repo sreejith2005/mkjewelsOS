@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ChevronLeft, ChevronRight, Printer, Send } from "@/components/icons";
 import { shiftMonths, type SalarySlip } from "@jewelos/core/attendance";
 import { loadPayslips, loadSalary, publishSalary } from "@jewelos/data/attendance/api";
@@ -82,7 +83,7 @@ function Payroll({ company }: Readonly<{ company: string }>) {
             <tbody>
               {slips.map((slip) => (
                 <tr className="cursor-pointer border-b border-task-border/60 hover:bg-gold/5" key={slip.user_id} onClick={() => setOpen(slip)}>
-                  <td className="px-4 py-2 font-medium text-task-text sm:px-5">{slip.name}<span className="block text-xs font-normal text-task-text-muted">{slip.branch}</span></td>
+                  <td className="px-4 py-2 font-medium text-task-text sm:px-5"><span className="flex items-center gap-3"><PersonAvatar id={slip.user_id} name={slip.name} size={34} /><span>{slip.name}<span className="block text-xs font-normal text-task-text-muted">{slip.branch}</span></span></span></td>
                   <td className="px-4 py-2 sm:px-5">{slip.basis ? BASIS[slip.basis] : <span className="text-task-overdue">Not set</span>}</td>
                   <td className="px-4 py-2 tabular-nums sm:px-5">{rupees(slip.rate)}</td>
                   <td className="px-4 py-2 tabular-nums sm:px-5">{slip.paid_days}</td>

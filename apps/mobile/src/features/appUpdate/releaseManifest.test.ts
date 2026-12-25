@@ -57,13 +57,9 @@ describe("decideUpdate", () => {
     expect(decideUpdate(manifest, 6)).toEqual({ kind: "current" });
   });
 
-  it("offers a newer build that the phone may postpone", () => {
-    expect(decideUpdate(manifest, 4)).toMatchObject({ kind: "optional" });
-    expect(decideUpdate(manifest, 3)).toMatchObject({ kind: "optional" });
-  });
-
-  it("insists when the installed build is below the required version", () => {
-    expect(decideUpdate(manifest, 2)).toMatchObject({ kind: "required" });
+  it("insists on every newer build, whatever the manifest says is required", () => {
+    for (const installed of [2, 3, 4]) expect(decideUpdate(manifest, installed)).toMatchObject({ kind: "required" });
+    expect(decideUpdate({ ...manifest!, requiredVersionCode: 0 }, 4)).toMatchObject({ kind: "required" });
   });
 
   it("never prompts without a manifest or a known installed version", () => {

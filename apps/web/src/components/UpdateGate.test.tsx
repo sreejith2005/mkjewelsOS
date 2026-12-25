@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { UpdateGate } from "./UpdateGate";
+
+const page = (file: string) => `<!doctype html><script type="module" crossorigin src="/assets/${file}.js"></script>`;
+let live = "index-old";
+const get = vi.fn(() => Promise.resolve(new Response(page(live))));
+beforeEach(() => {
+  vi.useFakeTimers(); vi.stubGlobal("fetch", get); live = "index-old"; window.history.replaceState(null, "", "/tasks");
+  const script = document.createElement("script"); script.type = "module"; script.setAttribute("src", "/assets/index-old.js"); document.head.append(script);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); get.mockClear(); document.head.innerHTML = ""; });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+it("says nothing while the page runs the live version", async () => {
+  render(<UpdateGate />);
+  await wait(6 * 60_000);
+  expect(get).toHaveBeenCalled();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("closes the app behind the update when a newer version is live, with no way past it", async () => {
+  const update = vi.fn();
+  render(<><main>Tasks</main><UpdateGate update={update} /></>);
+  live = "index-new";
+  await wait(6 * 60_000);
+  expect(screen.getByRole("alertdialog", { name: "Update JewelOS" })).toBeTruthy();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect((document.querySelector("main") as HTMLElement).inert).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+  expect(update).toHaveBeenCalledTimes(1);
+});
+
+it("asks at once on return to the app", async () => {
+  render(<UpdateGate />);
+  live = "index-new";
+  await wait(61_000);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await wait(10);
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+it("waits while someone is writing, until they leave the page or stop", async () => {
+  render(<><input aria-label="Note" /><UpdateGate /></>);
+  live = "index-new";
+  await wait(4 * 60_000);
+  fireEvent.input(screen.getByLabelText("Note"), { target: { value: "Half" } });
+  await wait(2 * 60_000);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  window.history.replaceState(null, "", "/crm");
+  await wait(6_000);
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+it("does not wait for a form that was sent or closed, nor for a search", async () => {
+  const view = render(<><input aria-label="Password" /><input aria-label="Search" type="search" /><UpdateGate /></>);
+  live = "index-new";
+  await wait(4 * 60_000);
+  fireEvent.input(screen.getByLabelText("Password"), { target: { value: "secret" } });
+  view.rerender(<><b /><input aria-label="Search" type="search" /><UpdateGate /></>);
+  fireEvent.input(screen.getByLabelText("Search"), { target: { value: "asha" } });
+  await wait(90_000);
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+it("lets people work when the check cannot be read", async () => {
+  get.mockRejectedValue(new Error("offline"));
+  render(<UpdateGate />);
+  await wait(20 * 60_000);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  get.mockImplementation(() => Promise.resolve(new Response(page(live))));
+});

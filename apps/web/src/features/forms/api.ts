@@ -113,6 +113,14 @@ export async function loadForms(): Promise<{ bundles: FormBundle[]; submissions:
   const counts = countByTemplate(submissionRows);
   return { bundles: templateRows.map((template) => ({ ...template, fields: toDefinition(template, fieldsByTemplate.get(template.id) ?? []).fields as FormFieldDefinition[], sections: parseSections(template.sections), submissionCount: counts.get(template.id) ?? 0 })), submissions: submissionRows };
 }
+/**
+ * The forms this person may fill from the Library (migration 0623): the same check the save uses. Null when it cannot
+ * be read (for example before the database has 0623): the page then behaves as before and the save still decides.
+ */
+export async function loadFillableFormIds(): Promise<ReadonlySet<string> | null> {
+  const { data, error } = await supabase.rpc("form_library_fillable_ids");
+  return error || !Array.isArray(data) ? null : new Set(data);
+}
 export async function loadTaskForms(templateIds: string[], taskIds: string[]): Promise<{ bundles: FormBundle[]; submissions: FormSubmission[] }> {
   if (!templateIds.length) return { bundles: [], submissions: [] };
   const [templates, fields, submissionBatches] = await Promise.all([

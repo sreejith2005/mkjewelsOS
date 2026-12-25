@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ArrowUpRight, Bell, UserPlus, CheckCircle2, ChevronRight, CircleCheckBig, Clock3, GitBranch, ListChecks, ListTodo, PieChart, TriangleAlert, UsersRound, Users, type LucideIcon } from "@/components/icons";
 import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
 import { FMS_TASKS_BOARD_BASE, taskListPath } from "@jewelos/core";
@@ -14,7 +15,6 @@ import { HOME_SECTIONS, HomeCustomise, orderedHomeSections, useHomeLayout, type 
 import { HomeDelegationSection } from "../HomeDelegation";
 import { HomeFollowCard, useDelegatedWork, useSupervisedFollowUps, type HomeFollowTab } from "../HomeFollowUps";
 import { useTeamToday, type TeamToday } from "../HomeTeam";
-import { initials } from "@/lib/format";
 import { useMyWork } from "../useMyDay";
 import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
 import { useFeatureOpen } from "@/lib/features";
@@ -261,7 +261,7 @@ function PerformerOrbit({ onOpenPerson, percent, performers }: Readonly<{ onOpen
         const share = Math.round((row.completed / row.assigned) * 100);
         return <li className="absolute left-1/2 top-1/2 size-0" key={row.user_profile_id} style={{ transform: `rotate(${angle}deg) translateY(var(--orbit-radius))` }}>
           <span className="block" style={{ transform: `rotate(${-angle}deg)` }}>
-            <button aria-label={`${row.employee_name}: ${row.completed} of ${row.assigned} done`} className="focus-orbit-avatar -translate-x-1/2 -translate-y-1/2" onClick={() => onOpenPerson?.(row)} title={`${row.employee_name} · ${share}% done`} type="button">{initials(row.employee_name)}</button>
+            <button aria-label={`${row.employee_name}: ${row.completed} of ${row.assigned} done`} className="focus-orbit-avatar -translate-x-1/2 -translate-y-1/2" onClick={() => onOpenPerson?.(row)} title={`${row.employee_name} · ${share}% done`} type="button"><PersonAvatar className="!size-full" id={row.user_profile_id} name={row.employee_name} size={36} /></button>
           </span>
         </li>;
       })}

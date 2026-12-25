@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Panel } from "@/features/analytics/components";
 import type { EmployeeProgress, EmployeeProgressRow } from "@/features/analytics/types";
 import { ProgressTable } from "./panels";
@@ -27,7 +28,7 @@ export function PeopleTab({ progress, onSelectUser }: { progress: EmployeeProgre
         empty="No employee task data in this range."
         head={(row) => (
           <>
-            <td className="whitespace-nowrap px-2 py-2 font-medium text-task-text">{row.employee_name}</td>
+            <td className="whitespace-nowrap px-2 py-2 font-medium text-task-text"><span className="flex items-center gap-2"><PersonAvatar id={row.user_profile_id} name={row.employee_name} size={28} />{row.employee_name}</span></td>
             <td className="whitespace-nowrap px-2 py-2 text-task-text-muted">{row.branch_name}</td>
             <td className="whitespace-nowrap px-2 py-2 text-task-text-muted">{row.department_name ?? "—"}</td>
           </>

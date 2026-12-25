@@ -1,4 +1,4 @@
-import { Avatar } from "@/components/kit";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useState } from "react";
 import { BriefcaseBusiness, Check, FilePenLine, X } from "@/components/icons";
 import type { AttendanceHome, AttendanceRequest } from "@jewelos/core/attendance";
@@ -40,7 +40,7 @@ export function Requests({ home, onChanged }: Readonly<{ home: AttendanceHome; o
       ) : (
         <ul className="divide-y divide-task-border/70">
           {state.data.map((request) => (
-            <li className="flex gap-3 py-3.5" key={request.id}>{view === "review" ? <Avatar name={request.name} size={42} /> : null}<div className="min-w-0 flex-1">
+            <li className="flex gap-3 py-3.5" key={request.id}>{view === "review" ? <PersonAvatar id={request.user_id} name={request.name} size={42} /> : null}<div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 {view === "review" ? <span className="text-base font-bold text-task-text">{request.name}</span> : null}
                 <span className="rounded-full bg-task-muted px-2 py-0.5 text-xs font-semibold text-task-text-muted">{request.kind === "on_duty" ? "Tour / On duty" : "Correction"}</span>

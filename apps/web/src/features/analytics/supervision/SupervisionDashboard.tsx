@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { PhoneOff, RefreshCw } from "@/components/icons";
 import {
   performancePeriodRange,
@@ -304,7 +305,7 @@ function EmployeeTable({ data, onOpen, onNarrow }: { data: SupervisionPayload; o
         const scope = { user_profile_id: e.user_profile_id };
         return (
           <tr className="border-t border-task-border" key={e.user_profile_id}>
-            <th className="px-2 py-1.5 text-left font-medium" scope="row"><button className="min-h-9 text-left hover:underline" onClick={() => onNarrow(scope)} type="button">{e.employee_name}</button><span className="block text-[0.6875rem] font-normal text-task-text-muted">{e.department_name ?? "No department"}</span></th>
+            <th className="px-2 py-1.5 text-left font-medium" scope="row"><button className="flex min-h-9 items-center gap-2 text-left hover:underline" onClick={() => onNarrow(scope)} type="button"><PersonAvatar id={e.user_profile_id} name={e.employee_name} size={26} />{e.employee_name}</button><span className="block text-[0.6875rem] font-normal text-task-text-muted">{e.department_name ?? "No department"}</span></th>
             <CountCells onOpen={(sel) => onOpen(sel, `${e.employee_name} · ${SUPERVISION_SELECTOR_LABELS[sel]}`, scope)} row={e} />
             <td className="px-2 py-1.5 text-right"><CountButton onClick={() => onOpen("followed_up", `${e.employee_name} · followed up`, scope)} tone="good" value={e.followed_up} /></td>
           </tr>

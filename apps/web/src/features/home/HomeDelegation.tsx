@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { ArrowDown, ArrowUp, ChevronRight, Loader2, Mic, MoreHorizontal, Pause, Play, Plus, Settings2, Square, UserMinus, UserPlus, X } from "@/components/icons";
 import { toast } from "sonner";
 import {
@@ -283,10 +284,6 @@ export function HomeDelegationSection({ canVoice = true, onNavigate, onOpenPerso
   );
 }
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
-}
-
 function formatClock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
@@ -325,7 +322,7 @@ function DelegationRow({ active, canVoice, disabled, first, last, onCancel, onMi
           From sm: name, mic, +, menu on one line with the figures under them; from xl: one row. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 xl:flex-nowrap">
         <button aria-label={`Open ${person.name}'s report`} className="group order-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} type="button">
-          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-secondary">{initials(person.name)}</span>
+          <PersonAvatar id={person.id} name={person.name} size={40} tone="gold" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1 text-sm font-semibold"><span className="line-clamp-2 break-words sm:truncate">{person.name}</span><ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted group-hover:text-gold-secondary" /></span>
             <span className="block truncate text-xs text-task-text-muted">{subtitle}</span>
