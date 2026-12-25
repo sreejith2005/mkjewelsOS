@@ -418,8 +418,11 @@ Change who is read in Settings > Open permission management > **Who has access**
 
 **Office phones only (owner 2026-12-24, migration 0616).** Office numbers are on separate office phones, recorded in
 Users as each person's **Official mobile**. Personal call logs are never used: a person chosen above is read only if
-Users has an office phone for them (`customer.office_phone_status`: a valid Official mobile that is not also their
-Personal mobile). Without one nothing is connected and nothing is an error:
+Users has an office phone for them that is not also their Personal mobile (`customer.office_phone_status`). Since 0628 every
+official number counts (`customer.office_phones`): their Official mobile, their **More official numbers**, a shared phone they
+are **Used now by**, and a phone of their designation or department when there are phones enough for everyone in it. With more
+people than phones nobody is guessed, since that could read a personal phone: name the person under Used now by.
+ Without one nothing is connected and nothing is an error:
 
 - The Android app shows **No office phone number** ("You don't have an office phone number in Users, so the calls on
   this phone are not logged.", or that the office number is their personal number) once per app start, instead of
@@ -430,7 +433,8 @@ Personal mobile). Without one nothing is connected and nothing is an error:
 - The server drops such calls with reason `no_office_number`, and earlier calls taken from that person's phone are not
   shown (0615's rule, widened). Adding the office number in Users shows them again and starts reading.
 - **Who has access** for Take calls from the phone's history marks each person without one ("No office phone number:
-  not read", or "Office number is the personal number: not read") and counts them (`calls_office_phone_missing()`,
+  not read", "Official number is the same as the personal one: not read", or "Shares an official number: choose Used now by in
+  Users > Official numbers") and counts them (`calls_office_phone_missing()`,
   people who manage permissions only; no numbers are sent).
 
 The office number is the one in Users; the app cannot see which phone it runs on, so install the JewelOS app with call

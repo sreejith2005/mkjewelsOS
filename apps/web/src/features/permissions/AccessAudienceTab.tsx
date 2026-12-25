@@ -4,7 +4,7 @@ import {
   AUDIENCE_ROLES, PERMISSION_CATALOG, PERMISSION_CATEGORIES, audienceChangeCount, audienceChanges, audienceDifference, audienceEditable,
   audienceMode, explainAudience, getPermissionDefinition, isPersonOnly, isStaleSaveError, rulesOf,
   withEffect, withMode, withRole,
-  type AudiencePerson, type AudienceRules, type AudienceTarget, type PermissionAudience, type PermissionEffect, type PermissionExplanation, type PermissionKey,
+  type OfficePhoneMissing, type AudiencePerson, type AudienceRules, type AudienceTarget, type PermissionAudience, type PermissionEffect, type PermissionExplanation, type PermissionKey,
 } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
 import { Chip, Pills, Progress, Segmented } from "@/components/kit";
@@ -16,9 +16,9 @@ import { permissionCategoryTitle } from "./OverrideGroups";
 import { fetchPermissionAccessOverview, fetchPermissionAudience, savePermissionAudience, type PermissionAccessOverview } from "./api";
 import { loadOfficePhoneMissing } from "@jewelos/data/customers/calling";
 
-/** Phones are read only for people with an office phone in Users (migration 0616); the others are marked. */
+/** Phones are read only for people with an office phone in Users (migrations 0616, 0628); the others are marked. */
 const OFFICE_PHONE_PERMISSION: PermissionKey = "calls.phone_history";
-const OFFICE_PHONE_NOTE = { none: "No office phone number: not read", same_as_personal: "Office number is the personal number: not read" } as const;
+const OFFICE_PHONE_NOTE = { none: "No office phone number: not read", same_as_personal: "Official number is the same as the personal one: not read", shared: "Shares an official number: choose Used now by in Users > Official numbers" } as const;
 
 /**
  * Who has access (owner 2026-12-24, migration 0614): every permission with how many people have it; one permission at
@@ -99,7 +99,7 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
     catch (cause) { if (request === epoch.current) setError(errorText(cause)); }
   }, [permission]);
   useEffect(() => { void load(); return () => { epoch.current++; }; }, [load]);
-  const [officeMissing, setOfficeMissing] = useState<ReadonlyMap<string, "none" | "same_as_personal">>(new Map());
+  const [officeMissing, setOfficeMissing] = useState<ReadonlyMap<string, OfficePhoneMissing>>(new Map());
   useEffect(() => {
     setOfficeMissing(new Map());
     if (permission !== OFFICE_PHONE_PERMISSION) return;
@@ -183,7 +183,7 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
       <div className="flex flex-wrap items-center gap-2">
         <Chip tone="green">{`${withAccess.length} of ${audience.people.length} have it`}</Chip>
         {personOnly ? <Chip>Given person by person</Chip> : null}
-        {officeMissing.size ? <Chip tone="amber">{`${withAccess.filter((person) => officeMissing.has(person.id)).length} with it have no office phone number`}</Chip> : null}
+        {officeMissing.size ? <Chip tone="amber">{`${withAccess.filter((person) => officeMissing.has(person.id)).length} with it have no office phone to read`}</Chip> : null}
         {!editable ? <Chip icon={Lock}>{definition.kind === "protected" ? "Super Admin only" : "Follows dashboard authority"}</Chip> : null}
       </div>
       {audience.sectionEnabled === false ? <div className="mt-3"><Notice tone="danger">This section is switched off in Developer Mode: only Super Admins see it, whatever is set here.</Notice></div> : null}
@@ -231,7 +231,7 @@ function AudienceDetail({ permission, selfId, onBack, onSaved }: Readonly<{ perm
         return <li className={`flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center ${changing.has(person.id) ? "bg-gold/10" : ""}`} key={person.id}>
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{person.name}{person.code ? <span className="ml-1.5 text-xs text-task-text-muted">{person.code}</span> : null}</p>
             <p className="truncate text-xs text-task-text-muted">{place || roleTitle(person.authority ?? person.role)} · {why(explanation, person)}</p>
-            {officeMissing.has(person.id) ? <p className="truncate text-xs font-medium text-task-overdue">{OFFICE_PHONE_NOTE[officeMissing.get(person.id) ?? "none"]}</p> : null}</div>
+            {officeMissing.has(person.id) ? <p className="break-words text-xs font-medium text-task-overdue">{OFFICE_PHONE_NOTE[officeMissing.get(person.id) ?? "none"]}</p> : null}</div>
           <div className="flex shrink-0 items-center gap-2">
             {changing.has(person.id) ? <span className="text-xs font-semibold text-gold-secondary">{allowed ? "Gets access" : "Loses access"}</span> : null}
             <span className={allowed ? "text-xs font-semibold text-success" : "text-xs font-semibold text-task-overdue"}>{allowed ? "Allowed" : "Not allowed"}</span>

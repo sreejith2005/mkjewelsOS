@@ -140,7 +140,7 @@ describe("the phone's history only from an office phone (0616)", () => {
     expect(parsePhoneHistoryStatus(null)).toEqual({ status: "off", officeNumber: null });
   });
   it("lists who has no office phone", () => {
-    const missing = parseOfficePhoneMissing([{ id: "a", status: "none" }, { id: "b", status: "same_as_personal" }, { status: "none" }]);
-    expect([...missing]).toEqual([["a", "none"], ["b", "same_as_personal"]]);
+    const missing = parseOfficePhoneMissing([{ id: "a", status: "none" }, { id: "b", status: "same_as_personal" }, { id: "c", status: "shared" }, { status: "none" }]);
+    expect([...missing]).toEqual([["a", "none"], ["b", "same_as_personal"], ["c", "shared"]]);
   });
 });
