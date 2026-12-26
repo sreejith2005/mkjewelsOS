@@ -1,5 +1,4 @@
 import type { SalesOutcome } from "./analysis";
-import { parseCrmInsights, type CrmInsights } from "./integration";
 import type { SalesAnalysisStatus, SalesStatusReason } from "./score";
 
 /**
@@ -14,10 +13,10 @@ export const STAGE_LABEL: Readonly<Record<ConversationStage, string>> = {
   recording: "Recording", saving: "Saving", processing: "Processing", ready: "Ready", needs_attention: "Needs attention",
 };
 export const SALES_OUTCOMES = ["reported_purchase", "follow_up", "enquiry", "no_purchase", "unknown"] as const satisfies readonly SalesOutcome[];
-/** What the conversation itself suggests. Never a CRM-confirmed sale. */
-export const OUTCOME_LABEL: Readonly<Record<SalesOutcome, string>> = {
-  reported_purchase: "Purchase mentioned", follow_up: "Follow-up agreed", enquiry: "Enquiry", no_purchase: "No purchase", unknown: "Not clear",
-};
+/** How a conversation ended (0649). The AI suggests it from what was said; what a person sets always wins. */
+export const CHAT_OUTCOMES = ["converted", "follow_up", "lost"] as const;
+export type ChatOutcome = (typeof CHAT_OUTCOMES)[number];
+export const CHAT_OUTCOME_LABEL: Readonly<Record<ChatOutcome, string>> = { converted: "Converted", follow_up: "Follow up", lost: "Lost" };
 /** Why a conversation needs attention, as recorded by the server (error_reason). */
 export const ATTENTION_REASON: Readonly<Record<string, string>> = {
   capture_interrupted: "Recording stopped unexpectedly. Everything saved before that is kept.",
@@ -38,104 +37,101 @@ export const QUALITY_REASON: Readonly<Record<SalesStatusReason | string, string>
 
 export type ConversationAnalysisSummary = Readonly<{
   id: string; status: SalesAnalysisStatus; review_state: "approve" | "flag" | "unflag" | "edit" | null; score: number | null; manager_scored: boolean;
-  outcome: SalesOutcome | null; summary: string | null; action_count: number; status_reasons: readonly string[];
+  title: string | null; summary: string | null; tip: string | null; visit: string | null; buying_for: string | null; occasion: string | null;
+  products: readonly string[]; stock_gap: string | null; blocker: string | null; action_count: number; status_reasons: readonly string[];
 }>;
 export type ConversationCard = Readonly<{
   id: string; employee_id: string; employee_name: string | null; branch_name: string | null;
   created_at: string; capture_ended_at: string | null; status: string; stage: ConversationStage; error_reason: string | null;
-  expires_at: string; retention_expired: boolean; duration_ms: number; customer_linked: boolean; transcript_ready: boolean; awaiting_review: boolean;
+  expires_at: string; retention_expired: boolean; duration_ms: number; transcript_ready: boolean; awaiting_review: boolean;
+  outcome: ChatOutcome | null; outcome_source: "ai" | "staff" | null; outcome_by: string | null;
   analysis: ConversationAnalysisSummary | null;
   /** Present on the single-card read only. */
-  is_reviewer?: boolean; is_own?: boolean;
+  is_reviewer?: boolean; is_own?: boolean; my_notes?: Readonly<Record<string, boolean>>;
 }>;
-export type ConversationPage = Readonly<{ rows: readonly ConversationCard[]; has_more: boolean; is_reviewer: boolean }>;
+export type ChatSummary = Readonly<{ total: number; average_score: number | null; converted: number; follow_up: number; lost: number; not_scored: number }>;
+export type ChatPage = Readonly<{ rows: readonly ConversationCard[]; is_reviewer: boolean; summary: ChatSummary; top: Readonly<{ name: string; average: number }> | null }>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === "string";
 const isDate = (value: unknown): value is string => isString(value) && Number.isFinite(Date.parse(value));
 const num = (value: unknown): number | null => (value === null || value === undefined ? null : Number.isFinite(Number(value)) ? Number(value) : null);
+const text = (value: unknown): string | null => (isString(value) && value.trim() ? value : null);
 
 export function parseConversationCard(raw: unknown): ConversationCard {
   if (!isObject(raw) || !isString(raw.id) || !isString(raw.employee_id) || !isDate(raw.created_at) || !isDate(raw.expires_at)
-    || !CONVERSATION_STAGES.some((stage) => stage === raw.stage) || typeof raw.retention_expired !== "boolean"
-    || num(raw.duration_ms) === null || typeof raw.customer_linked !== "boolean") throw new Error("invalid_conversation");
+    || !CONVERSATION_STAGES.some((stage) => stage === raw.stage) || typeof raw.retention_expired !== "boolean" || num(raw.duration_ms) === null) throw new Error("invalid_conversation");
   let analysis: ConversationAnalysisSummary | null = null;
   if (raw.analysis !== null && raw.analysis !== undefined) {
     const a = raw.analysis;
     if (!isObject(a) || !isString(a.id) || !["scored", "needs_review", "insufficient_evidence"].includes(String(a.status))) throw new Error("invalid_conversation_analysis");
     analysis = {
       id: a.id, status: a.status as SalesAnalysisStatus, // Membership checked on the line above.
-      review_state: ["approve", "flag", "unflag", "edit"].includes(String(a.review_state)) ? a.review_state as ConversationAnalysisSummary["review_state"] : null,
-      score: num(a.score), manager_scored: a.manager_scored === true,
-      outcome: SALES_OUTCOMES.find((outcome) => outcome === a.outcome) ?? null,
-      summary: isString(a.summary) && a.summary.trim() ? a.summary : null,
-      action_count: num(a.action_count) ?? 0,
+      review_state: (["approve", "flag", "unflag", "edit"] as const).find((state) => state === a.review_state) ?? null,
+      score: num(a.score), manager_scored: a.manager_scored === true, title: text(a.title), summary: text(a.summary), tip: text(a.tip),
+      visit: text(a.visit), buying_for: text(a.buying_for), occasion: text(a.occasion), products: Array.isArray(a.products) ? a.products.filter(isString) : [],
+      stock_gap: text(a.stock_gap), blocker: text(a.blocker), action_count: num(a.action_count) ?? 0,
       status_reasons: Array.isArray(a.status_reasons) ? a.status_reasons.filter(isString) : [],
     };
   }
+  const outcome = CHAT_OUTCOMES.find((value) => value === raw.outcome) ?? null;
   return {
-    id: raw.id, employee_id: raw.employee_id, employee_name: isString(raw.employee_name) ? raw.employee_name : null,
-    branch_name: isString(raw.branch_name) ? raw.branch_name : null, created_at: raw.created_at,
+    id: raw.id, employee_id: raw.employee_id, employee_name: text(raw.employee_name), branch_name: text(raw.branch_name), created_at: raw.created_at,
     capture_ended_at: isDate(raw.capture_ended_at) ? raw.capture_ended_at : null, status: String(raw.status),
     stage: raw.stage as ConversationStage, // Membership checked above.
-    error_reason: isString(raw.error_reason) ? raw.error_reason : null, expires_at: raw.expires_at, retention_expired: raw.retention_expired,
-    duration_ms: Number(raw.duration_ms), customer_linked: raw.customer_linked, transcript_ready: raw.transcript_ready === true,
-    awaiting_review: raw.awaiting_review === true, analysis,
+    error_reason: text(raw.error_reason), expires_at: raw.expires_at, retention_expired: raw.retention_expired,
+    duration_ms: Number(raw.duration_ms), transcript_ready: raw.transcript_ready === true, awaiting_review: raw.awaiting_review === true,
+    outcome, outcome_source: outcome ? (raw.outcome_source === "staff" ? "staff" : "ai") : null, outcome_by: text(raw.outcome_by), analysis,
     ...(typeof raw.is_reviewer === "boolean" ? { is_reviewer: raw.is_reviewer } : {}),
     ...(typeof raw.is_own === "boolean" ? { is_own: raw.is_own } : {}),
+    ...(isObject(raw.my_notes) ? { my_notes: Object.fromEntries(Object.entries(raw.my_notes).flatMap(([key, value]) => (typeof value === "boolean" ? [[key, value]] : []))) } : {}),
   };
 }
-export function parseConversationPage(raw: unknown): ConversationPage {
-  if (!isObject(raw) || !Array.isArray(raw.rows) || typeof raw.has_more !== "boolean") throw new Error("invalid_conversation_page");
-  return { rows: raw.rows.map(parseConversationCard), has_more: raw.has_more, is_reviewer: raw.is_reviewer === true };
+export function parseChatPage(raw: unknown): ChatPage {
+  if (!isObject(raw) || !Array.isArray(raw.rows) || !isObject(raw.summary)) throw new Error("invalid_chat_page");
+  const s = raw.summary; const top = raw.top;
+  return {
+    rows: raw.rows.map(parseConversationCard), is_reviewer: raw.is_reviewer === true,
+    summary: { ...numbers(s, ["total", "converted", "follow_up", "lost", "not_scored"] as const), average_score: num(s.average_score) },
+    top: isObject(top) && isString(top.name) && num(top.average) !== null ? { name: top.name, average: Number(top.average) } : null,
+  };
+}
+/** What a conversation is called: its AI title, else when it took place. */
+export function chatTitle(card: ConversationCard): string {
+  return card.analysis?.title ?? (card.awaiting_review ? "Waiting for review" : `Chat at ${istTime(card.created_at)}`);
 }
 
 // ---------------------------------------------------------------------------
 // Filters live in the URL so a filtered list can be shared and reopened.
-export type ConversationFilters = Readonly<{
-  q?: string; product?: string; date_from?: string; date_to?: string; employee_id?: string; stage?: ConversationStage; outcome?: SalesOutcome;
-  min_score?: number; max_score?: number; min_minutes?: number; max_minutes?: number; linked?: boolean; flagged?: boolean;
+export type ChatFilters = Readonly<{
+  q?: string; branch_id?: string; employee_id?: string; date_from?: string; date_to?: string; stage?: ConversationStage; outcome?: ChatOutcome | "unknown";
+  review?: "waiting" | "flagged"; min_score?: number; max_score?: number; min_minutes?: number; max_minutes?: number;
 }>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function boundedNumber(value: string | null, min: number, max: number): number | undefined {
-  if (value === null || value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
-}
+/** Filter key → its name in the address. */
+const FILTER_PARAMS = { q: "q", branch_id: "store", employee_id: "employee", date_from: "from", date_to: "to", stage: "stage", outcome: "outcome", review: "review",
+  min_score: "min_score", max_score: "max_score", min_minutes: "min_min", max_minutes: "max_min" } as const satisfies Record<keyof ChatFilters, string>;
 /** Unknown or malformed parameters are dropped, never sent to the server. */
-export function conversationFiltersFromQuery(search: string | URLSearchParams): ConversationFilters {
+export function chatFiltersFromQuery(search: string | URLSearchParams): ChatFilters {
   const params = typeof search === "string" ? new URLSearchParams(search) : search;
-  const text = (key: string) => { const value = params.get(key)?.trim(); return value ? value.slice(0, 100) : undefined; };
-  const date = (key: string) => { const value = params.get(key); return value && DATE.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined; };
-  const stage = params.get("stage"); const outcome = params.get("outcome"); const employee = params.get("employee");
-  const filters: Record<string, unknown> = {
-    q: text("q"), product: text("product"), date_from: date("from"), date_to: date("to"),
-    employee_id: employee && UUID.test(employee) ? employee : undefined,
-    stage: CONVERSATION_STAGES.find((value) => value === stage), outcome: SALES_OUTCOMES.find((value) => value === outcome),
-    min_score: boundedNumber(params.get("min_score"), 0, 100), max_score: boundedNumber(params.get("max_score"), 0, 100),
-    min_minutes: boundedNumber(params.get("min_min"), 0, 240), max_minutes: boundedNumber(params.get("max_min"), 0, 240),
-    linked: params.get("linked") === "1" ? true : undefined, flagged: params.get("flagged") === "1" ? true : undefined,
+  const get = (key: keyof ChatFilters) => params.get(FILTER_PARAMS[key])?.trim() || undefined;
+  const id = (key: "branch_id" | "employee_id") => { const value = get(key); return value && UUID.test(value) ? value : undefined; };
+  const date = (key: "date_from" | "date_to") => { const value = get(key); return value && DATE.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined; };
+  const bounded = (key: "min_score" | "max_score" | "min_minutes" | "max_minutes", max: number) => { const value = Number(get(key) ?? NaN); return value >= 0 && value <= max ? value : undefined; };
+  const filters: { [K in keyof ChatFilters]: ChatFilters[K] | undefined } = {
+    q: get("q")?.slice(0, 100), branch_id: id("branch_id"), employee_id: id("employee_id"), date_from: date("date_from"), date_to: date("date_to"),
+    stage: CONVERSATION_STAGES.find((value) => value === get("stage")), outcome: ([...CHAT_OUTCOMES, "unknown"] as const).find((value) => value === get("outcome")),
+    review: (["waiting", "flagged"] as const).find((value) => value === get("review")),
+    min_score: bounded("min_score", 100), max_score: bounded("max_score", 100), min_minutes: bounded("min_minutes", 240), max_minutes: bounded("max_minutes", 240),
   };
-  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as ConversationFilters; // Built from the typed fields above.
+  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as ChatFilters; // Only defined, checked fields are left.
 }
-export function conversationFiltersToQuery(filters: ConversationFilters): string {
+export function chatFiltersToQuery(filters: ChatFilters): string {
   const params = new URLSearchParams();
-  const put = (key: string, value: string | number | boolean | undefined) => {
-    if (value === undefined || value === "" || value === false) return;
-    params.set(key, value === true ? "1" : String(value));
-  };
-  put("q", filters.q); put("product", filters.product); put("from", filters.date_from); put("to", filters.date_to); put("employee", filters.employee_id);
-  put("stage", filters.stage); put("outcome", filters.outcome); put("min_score", filters.min_score); put("max_score", filters.max_score);
-  put("min_min", filters.min_minutes); put("max_min", filters.max_minutes); put("linked", filters.linked); put("flagged", filters.flagged);
+  for (const key of Object.keys(FILTER_PARAMS) as (keyof ChatFilters)[]) { const value = filters[key]; if (value !== undefined && value !== "") params.set(FILTER_PARAMS[key], String(value)); }
   const query = params.toString();
   return query ? `?${query}` : "";
-}
-/** Filters shown as a count on the Filters button (search has its own box). */
-export function activeFilterCount(filters: ConversationFilters): number {
-  const { q: _search, ...rest } = filters;
-  const keys = new Set(Object.keys(rest).map((key) => key.replace(/^(min|max)_/, "").replace(/^date_(from|to)$/, "date")));
-  return keys.size;
 }
 
 // ---------------------------------------------------------------------------
@@ -173,23 +169,6 @@ export function formatRecordedTotal(ms: number): string {
   if (ms < 3_600_000) return formatDuration(ms);
   return `${(ms / 3_600_000).toFixed(1)} h`;
 }
-export function istDateRange(days: number, now: Date = new Date()): Readonly<{ from: string; to: string }> {
-  const to = istDateKey(now);
-  const from = istDateKey(new Date(now.getTime() - (Math.max(1, days) - 1) * 86_400_000));
-  return { from, to };
-}
-/** Follow-up due choices: today 6 PM while it is still before 5 PM IST, tomorrow 11 AM, and in 3 days. */
-export function followUpChoices(now: Date = new Date()): readonly Readonly<{ key: string; label: string; at: string }>[] {
-  const day = istDateKey(now);
-  const at = (dateKey: string, hour: number) => new Date(Date.parse(`${dateKey}T${String(hour).padStart(2, "0")}:00:00Z`) - IST_OFFSET_MS).toISOString();
-  const plus = (days: number) => istDateKey(new Date(now.getTime() + days * 86_400_000));
-  const istHour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
-  return [
-    ...(istHour < 17 ? [{ key: "today", label: "Today, 6 PM", at: at(day, 18) }] : []),
-    { key: "tomorrow", label: "Tomorrow, 11 AM", at: at(plus(1), 11) },
-    { key: "three_days", label: "In 3 days, 11 AM", at: at(plus(3), 11) },
-  ];
-}
 
 // ---------------------------------------------------------------------------
 /** One plain status line for a conversation card. */
@@ -209,11 +188,12 @@ export function conversationStatus(card: ConversationCard): ConversationStatusTe
       return { label: "Ready", tone: "success", detail: null };
   }
 }
-export type ScoreBand = "strong" | "good" | "needs_work";
+/** One scale for a conversation, a person and a store. */
+export type ScoreBand = "excellent" | "good" | "average" | "below";
 export function scoreBand(score: number): ScoreBand {
-  return score >= 80 ? "strong" : score >= 60 ? "good" : "needs_work";
+  return score >= 80 ? "excellent" : score >= 65 ? "good" : score >= 50 ? "average" : "below";
 }
-export const SCORE_BAND_LABEL: Readonly<Record<ScoreBand, string>> = { strong: "Strong", good: "Good", needs_work: "Needs work" };
+export const SCORE_BAND_LABEL: Readonly<Record<ScoreBand, string>> = { excellent: "Excellent", good: "Good", average: "Average", below: "Below average" };
 
 // ---------------------------------------------------------------------------
 export type NextAction = Readonly<{ session_id: string; analysis_id: string; action_index: number; action: string; reason: string | null; created_at: string }>;
@@ -245,51 +225,57 @@ export function parseToday(raw: unknown): TodayView {
   };
 }
 
-export type ActionTaskLink = Readonly<{ analysis_id: string; action_index: number; task_id: string; created_at: string; task_status: string; planned_datetime: string | null; deleted: boolean }>;
-export function parseActionTaskLinks(raw: unknown): readonly ActionTaskLink[] {
-  if (!Array.isArray(raw)) throw new Error("invalid_action_tasks");
-  return raw.map((item) => {
-    if (!isObject(item) || !isString(item.analysis_id) || num(item.action_index) === null || !isString(item.task_id) || !isString(item.task_status)) throw new Error("invalid_action_task");
-    return { analysis_id: item.analysis_id, action_index: Number(item.action_index), task_id: item.task_id, created_at: String(item.created_at),
-      task_status: item.task_status, planned_datetime: isDate(item.planned_datetime) ? item.planned_datetime : null, deleted: item.deleted === true };
-  });
-}
-export function taskStatusLabel(link: ActionTaskLink): string {
-  if (link.deleted) return "Task deleted";
-  return link.task_status === "completed" ? "Task done" : "Task open";
+// ---------------------------------------------------------------------------
+// Action items (0649): every suggested next action and what happened to it.
+export const ACTION_STATES = ["open", "assigned", "done"] as const;
+export type ActionState = (typeof ACTION_STATES)[number];
+export const ACTION_STATE_LABEL: Readonly<Record<ActionState, string>> = { open: "To do", assigned: "Assigned", done: "Done" };
+export type ActionTiming = "today" | "this_week" | "later";
+export const ACTION_TIMING_LABEL: Readonly<Record<ActionTiming, string>> = { today: "Do today", this_week: "This week", later: "Later" };
+export type ActionItem = Readonly<{
+  session_id: string; created_at: string; employee_name: string | null; branch_name: string | null; title: string | null; analysis_id: string; action_index: number;
+  action: string; reason: string | null; channel: string | null; timing: ActionTiming | null; state: ActionState; marked: boolean;
+  task_id: string | null; fms_instance_id: string | null; owner_name: string | null; due_at: string | null;
+}>;
+export type ActionPage = Readonly<{ is_reviewer: boolean; counts: Readonly<Record<ActionState | "overdue", number>>; rows: readonly ActionItem[] }>;
+export const actionTiming = (value: unknown): ActionTiming | null => (["today", "this_week", "later"] as const).find((item) => item === value) ?? null;
+export function parseActionPage(raw: unknown): ActionPage {
+  if (!isObject(raw) || !Array.isArray(raw.rows) || !isObject(raw.counts)) throw new Error("invalid_action_page");
+  return {
+    is_reviewer: raw.is_reviewer === true, counts: numbers(raw.counts, ["open", "assigned", "done", "overdue"] as const),
+    rows: raw.rows.map((r) => {
+      const state = isObject(r) ? ACTION_STATES.find((value) => value === r.state) : undefined;
+      if (!isObject(r) || !state || !isString(r.session_id) || !isString(r.analysis_id) || !isString(r.action) || !isDate(r.created_at) || num(r.action_index) === null) throw new Error("invalid_action_item");
+      return { session_id: r.session_id, created_at: r.created_at, employee_name: text(r.employee_name), branch_name: text(r.branch_name), title: text(r.title), analysis_id: r.analysis_id,
+        action_index: Number(r.action_index), action: r.action, reason: text(r.reason), channel: text(r.channel), timing: actionTiming(r.timing), state, marked: r.marked === true,
+        task_id: text(r.task_id), fms_instance_id: text(r.fms_instance_id), owner_name: text(r.owner_name), due_at: isDate(r.due_at) ? r.due_at : null };
+    }),
+  };
 }
 
 // ---------------------------------------------------------------------------
-export const DEVICE_STATUSES = ["interrupted", "recording", "paused", "saving", "idle", "not_seen"] as const;
-export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
-/** Distinct words on purpose: a quiet phone is "not seen recently", never "offline". */
-export const DEVICE_STATUS: Readonly<Record<DeviceStatus, Readonly<{ label: string; meaning: string }>>> = {
-  interrupted: { label: "Interrupted", meaning: "A recording is open but the phone stopped sending audio. Check the phone." },
-  recording: { label: "Recording now", meaning: "Audio arrived in the last two minutes." },
-  paused: { label: "Paused", meaning: "The salesperson paused an open recording." },
-  saving: { label: "Saving", meaning: "Recording finished; audio is still uploading." },
-  idle: { label: "Not recording", meaning: "Seen in the last 15 minutes with no recording open." },
-  not_seen: { label: "Not seen recently", meaning: "No contact for over 15 minutes. It may simply be closed." },
-};
+// Device tracking (0649). Online = in contact within 15 minutes; a quiet phone may simply be closed.
+export const RECORDING_STATES_LABEL = { recording: "Recording", paused: "Paused", saving: "Saving", interrupted: "Interrupted", idle: "Not recording" } as const;
+export type DeviceRecording = keyof typeof RECORDING_STATES_LABEL;
 export type DeviceRow = Readonly<{
-  device_id: string; device_label: string; employee_id: string; employee_name: string | null; last_seen_at: string; status: DeviceStatus;
-  open_session_id: string | null; open_session_started_at: string | null; error_reason: string | null; recorded_ms_today: number; sessions_today: number;
+  device_id: string; name: string | null; code: string; employee_name: string; branch_name: string; can_manage: boolean; online: boolean; recording: DeviceRecording;
+  online_ms: number; recorded_ms: number; sessions: number; battery_percent: number | null; battery_charging: boolean; battery_at: string | null; last_seen_at: string; open_session_id: string | null;
 }>;
-export type DevicePage = Readonly<{ rows: readonly DeviceRow[]; total: number; counts: Readonly<Record<DeviceStatus, number>> }>;
+export type DevicePage = Readonly<{
+  total: number; rows: readonly DeviceRow[];
+  summary: Readonly<{ devices: number; active: number; moderate: number; none: number; average_recorded_ms: number; online: number; interrupted: number; top: string | null }>;
+}>;
 export function parseDevicePage(raw: unknown): DevicePage {
-  if (!isObject(raw) || !Array.isArray(raw.rows) || num(raw.total) === null || !isObject(raw.counts)) throw new Error("invalid_devices");
-  const counts = raw.counts;
+  if (!isObject(raw) || !Array.isArray(raw.rows) || num(raw.total) === null || !isObject(raw.summary)) throw new Error("invalid_devices");
   return {
     total: Number(raw.total),
-    counts: Object.fromEntries(DEVICE_STATUSES.map((status) => [status, num(counts[status]) ?? 0])) as Record<DeviceStatus, number>, // Every key filled above.
-    rows: raw.rows.map((row) => {
-      if (!isObject(row) || !isString(row.device_id) || !isString(row.employee_id) || !isDate(row.last_seen_at) || !DEVICE_STATUSES.some((status) => status === row.status)) throw new Error("invalid_device");
-      return {
-        device_id: row.device_id, device_label: isString(row.device_label) ? row.device_label : "Phone", employee_id: row.employee_id,
-        employee_name: isString(row.employee_name) ? row.employee_name : null, last_seen_at: row.last_seen_at, status: row.status as DeviceStatus, // Checked above.
-        open_session_id: isString(row.open_session_id) ? row.open_session_id : null, open_session_started_at: isDate(row.open_session_started_at) ? row.open_session_started_at : null,
-        error_reason: isString(row.error_reason) ? row.error_reason : null, recorded_ms_today: num(row.recorded_ms_today) ?? 0, sessions_today: num(row.sessions_today) ?? 0,
-      };
+    summary: { ...numbers(raw.summary, ["devices", "active", "moderate", "none", "average_recorded_ms", "online", "interrupted"] as const), top: text(raw.summary.top) },
+    rows: raw.rows.map((r) => {
+      if (!isObject(r) || !isString(r.device_id) || !isDate(r.last_seen_at) || !isString(r.recording) || !(r.recording in RECORDING_STATES_LABEL)) throw new Error("invalid_device");
+      return { device_id: r.device_id, name: text(r.name), code: text(r.code) ?? "", employee_name: text(r.employee_name) ?? "Salesperson", branch_name: text(r.branch_name) ?? "", can_manage: r.can_manage === true,
+        online: r.online === true, recording: r.recording as DeviceRecording, // Checked above.
+        online_ms: num(r.online_ms) ?? 0, recorded_ms: num(r.recorded_ms) ?? 0, sessions: num(r.sessions) ?? 0, battery_percent: num(r.battery_percent), battery_charging: r.battery_charging === true,
+        battery_at: isDate(r.battery_at) ? r.battery_at : null, last_seen_at: r.last_seen_at, open_session_id: text(r.open_session_id) };
     }),
   };
 }
@@ -302,84 +288,9 @@ export function relativeTime(value: string, now: Date = new Date()): string {
   return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 }
 
-// ---------------------------------------------------------------------------
-export type Mention = Readonly<{ text: string; count: number }>;
-export type EmployeeInsight = Readonly<{
-  employee_id: string; employee_name: string; conversations: number; recorded_ms: number; scored: number; average_score: number | null;
-  reported_purchase: number; follow_up: number; flagged: number; first_half_score: number | null; second_half_score: number | null; focus: string | null; strength: string | null;
-}>;
-export type Insights = Readonly<{
-  range: Readonly<{ from: string; to: string }>;
-  totals: Readonly<{ conversations: number; recorded_ms: number; analysed: number; scored: number; average_score: number | null; needs_review: number; unreviewed: number; approved: number; flagged: number; employees: number }>;
-  outcomes: Readonly<Record<SalesOutcome, number>>;
-  signals: Readonly<Record<string, number>>;
-  dimensions: readonly Readonly<{ label: string; average: number; assessed: number }>[];
-  by_day: readonly Readonly<{ date: string; conversations: number; average_score: number | null; recorded_ms: number }>[];
-  by_hour: readonly Readonly<{ hour: number; conversations: number }>[];
-  by_employee: readonly EmployeeInsight[];
-  top_mentions: Readonly<{ products: readonly Mention[]; concerns: readonly Mention[]; competitors: readonly Mention[] }>;
-  quality: Readonly<{ not_analysed: number; low_audio: number; speakers_unverified: number; too_little_speech: number; backup_model: number; interrupted: number }>;
-  follow_ups: Readonly<{ created: number; completed: number; open: number; overdue: number }>;
-  crm_outcomes_connected: boolean;
-  /** 0384: AI-suggested intent next to CRM-confirmed results (null before the CRM link exists). */
-  crm: CrmInsights | null;
-}>;
 function numbers<K extends string>(raw: unknown, keys: readonly K[]): Record<K, number> {
   const value = isObject(raw) ? raw : {};
   return Object.fromEntries(keys.map((key) => [key, num(value[key]) ?? 0])) as Record<K, number>; // Every key filled above.
-}
-function mentions(raw: unknown): readonly Mention[] {
-  return Array.isArray(raw) ? raw.flatMap((item) => (isObject(item) && isString(item.text) && num(item.count) !== null ? [{ text: item.text, count: Number(item.count) }] : [])) : [];
-}
-export function parseInsights(raw: unknown): Insights {
-  if (!isObject(raw) || !isObject(raw.totals) || !isObject(raw.range) || !Array.isArray(raw.by_day) || !Array.isArray(raw.by_employee)) throw new Error("invalid_insights");
-  const totals = raw.totals;
-  const top = isObject(raw.top_mentions) ? raw.top_mentions : {};
-  return {
-    range: { from: String(raw.range.from), to: String(raw.range.to) },
-    totals: { ...numbers(totals, ["conversations", "recorded_ms", "analysed", "scored", "needs_review", "unreviewed", "approved", "flagged", "employees"] as const), average_score: num(totals.average_score) },
-    outcomes: numbers(raw.outcomes, SALES_OUTCOMES),
-    signals: isObject(raw.signals) ? Object.fromEntries(Object.entries(raw.signals).flatMap(([key, value]) => (num(value) !== null ? [[key, Number(value)]] : []))) : {},
-    dimensions: Array.isArray(raw.dimensions) ? raw.dimensions.flatMap((d) => (isObject(d) && isString(d.label) && num(d.average) !== null ? [{ label: d.label, average: Number(d.average), assessed: num(d.assessed) ?? 0 }] : [])) : [],
-    by_day: raw.by_day.flatMap((d) => (isObject(d) && isString(d.date) ? [{ date: d.date, conversations: num(d.conversations) ?? 0, average_score: num(d.average_score), recorded_ms: num(d.recorded_ms) ?? 0 }] : [])),
-    by_hour: Array.isArray(raw.by_hour) ? raw.by_hour.flatMap((h) => (isObject(h) && num(h.hour) !== null ? [{ hour: Number(h.hour), conversations: num(h.conversations) ?? 0 }] : [])) : [],
-    by_employee: raw.by_employee.flatMap((e) => (isObject(e) && isString(e.employee_id) ? [{
-      employee_id: e.employee_id, employee_name: isString(e.employee_name) ? e.employee_name : "Unknown", conversations: num(e.conversations) ?? 0, recorded_ms: num(e.recorded_ms) ?? 0,
-      scored: num(e.scored) ?? 0, average_score: num(e.average_score), reported_purchase: num(e.reported_purchase) ?? 0, follow_up: num(e.follow_up) ?? 0, flagged: num(e.flagged) ?? 0,
-      first_half_score: num(e.first_half_score), second_half_score: num(e.second_half_score), focus: isString(e.focus) ? e.focus : null, strength: isString(e.strength) ? e.strength : null,
-    }] : [])),
-    top_mentions: { products: mentions(top.products), concerns: mentions(top.concerns), competitors: mentions(top.competitors) },
-    quality: numbers(raw.quality, ["not_analysed", "low_audio", "speakers_unverified", "too_little_speech", "backup_model", "interrupted"] as const),
-    // 0384 counts follow-ups from both the older button and the reviewed form.
-    follow_ups: numbers(isObject(raw.follow_ups_all) ? raw.follow_ups_all : raw.follow_ups, ["created", "completed", "open", "overdue"] as const),
-    crm_outcomes_connected: raw.crm_outcomes_connected === true,
-    crm: parseCrmInsights(raw.crm),
-  };
-}
-/** Percentage of a whole, or null when there is nothing to divide. */
-export function share(part: number, whole: number): number | null {
-  return whole > 0 ? Math.round((part / whole) * 100) : null;
-}
-/** Smallest sample before a person appears in a ranking; fewer is noise. */
-export const RANKING_MIN_SCORED = 5;
-export type Trend = "up" | "down" | "flat" | null;
-export function scoreTrend(first: number | null, second: number | null): Trend {
-  if (first === null || second === null) return null;
-  const delta = second - first;
-  return Math.abs(delta) < 3 ? "flat" : delta > 0 ? "up" : "down";
-}
-
-export type CoachingNote = Readonly<{ session_id: string; action: string; note: string; created_at: string; reviewer_name: string | null; employee_name: string | null }>;
-export type CoachingLists = Readonly<{ flagged: readonly ConversationCard[]; to_review: readonly ConversationCard[]; strongest: readonly ConversationCard[]; notes: readonly CoachingNote[] }>;
-export function parseCoachingLists(raw: unknown): CoachingLists {
-  if (!isObject(raw) || !Array.isArray(raw.flagged) || !Array.isArray(raw.to_review) || !Array.isArray(raw.strongest) || !Array.isArray(raw.notes)) throw new Error("invalid_coaching_lists");
-  return {
-    flagged: raw.flagged.map(parseConversationCard), to_review: raw.to_review.map(parseConversationCard), strongest: raw.strongest.map(parseConversationCard),
-    notes: raw.notes.flatMap((n) => (isObject(n) && isString(n.session_id) && isString(n.note) && isDate(n.created_at) ? [{
-      session_id: n.session_id, action: String(n.action), note: n.note, created_at: n.created_at,
-      reviewer_name: isString(n.reviewer_name) ? n.reviewer_name : null, employee_name: isString(n.employee_name) ? n.employee_name : null,
-    }] : [])),
-  };
 }
 
 export type NamedRef = Readonly<{ id: string; name: string }>;
@@ -391,8 +302,8 @@ export type WorkspaceSettings = Readonly<{
   health: Readonly<{ transcription_waiting: number; transcription_failed_7d: number; analysis_waiting: number; analysis_failed_7d: number; oldest_waiting_at: string | null; last_transcript_at: string | null; last_analysis_at: string | null }>;
   models: readonly Readonly<{ provider: string; model: string; analyses: number; backup_used: number }>[];
   cost_tracked: boolean;
-  /** 0384: attribution window and optional average ticket for estimates. */
-  crm_outcomes: Readonly<{ attribution_days: number; estimated_ticket_inr: number | null; can_change: boolean }>;
+  /** Average sale value, used only for the estimated figures. */
+  ticket: Readonly<{ inr: number | null; can_change: boolean }>;
 }>;
 const refs = (raw: unknown): NamedRef[] => (Array.isArray(raw) ? raw.flatMap((r) => (isObject(r) && isString(r.id) && isString(r.name) ? [{ id: r.id, name: r.name }] : [])) : []);
 export function parseWorkspaceSettings(raw: unknown): WorkspaceSettings {
@@ -417,8 +328,7 @@ export function parseWorkspaceSettings(raw: unknown): WorkspaceSettings {
     },
     models: Array.isArray(raw.models) ? raw.models.flatMap((m) => (isObject(m) && isString(m.model) ? [{ provider: String(m.provider), model: m.model, analyses: num(m.analyses) ?? 0, backup_used: num(m.backup_used) ?? 0 }] : [])) : [],
     cost_tracked: raw.cost_tracked === true,
-    crm_outcomes: { attribution_days: num(isObject(raw.crm_outcomes) ? raw.crm_outcomes.attribution_days : null) ?? 30,
-      estimated_ticket_inr: num(isObject(raw.crm_outcomes) ? raw.crm_outcomes.estimated_ticket_inr : null), can_change: isObject(raw.crm_outcomes) && raw.crm_outcomes.can_change === true },
+    ticket: { inr: num(isObject(raw.crm_outcomes) ? raw.crm_outcomes.estimated_ticket_inr : null), can_change: isObject(raw.crm_outcomes) && raw.crm_outcomes.can_change === true },
   };
 }
 /** The fixed redaction rules (recording_redact, 0379), described for people. */

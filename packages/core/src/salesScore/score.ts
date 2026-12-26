@@ -12,7 +12,7 @@
  */
 export const SALES_DIMENSION_STATUSES = ["assessed", "not_applicable", "insufficient_evidence"] as const;
 export type SalesDimensionStatus = (typeof SALES_DIMENSION_STATUSES)[number];
-export type SalesRubricDimension = Readonly<{ key: string; label: string; weight: number; description?: string }>;
+export type SalesRubricDimension = Readonly<{ key: string; label: string; weight: number; description?: string; checks?: readonly Readonly<{ key: string; label: string }>[] }>;
 export type SalesDimensionInput = Readonly<{ key: string; status: SalesDimensionStatus; rating: number | null }>;
 export type SalesComputedDimension = Readonly<{ key: string; configured_weight: number; effective_weight: number | null; points: number | null }>;
 export type SalesScoreResult = Readonly<{

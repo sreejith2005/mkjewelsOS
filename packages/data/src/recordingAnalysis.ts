@@ -1,6 +1,6 @@
 import { supabase, type Json } from "@jewelos/api-client";
 import {
-  parseAnalysisSnapshot, parseScoreVersions,
+  EVIDENCE_PLAYBACK_MAX_MS, joinWav, parseAnalysisSnapshot, parseScoreVersions, readWav, skipWav, wavMs, type WavClip,
   type AnalysisSnapshot, type ReviewAction, type SalesDimensionStatus, type SalesRubricDimension, type ScoreVersions, type SopClause, type SpeakerRole,
 } from "@jewelos/core";
 
@@ -96,9 +96,8 @@ export async function fetchAnalysisSettings(): Promise<AnalysisSettings> {
  * Evidence playback (migration 0381). The server authorizes the reviewer, audits the
  * listen and returns a single-use ticket; the private recorder service exchanges it
  * for that window only. The browser never sees a storage key or signed URL.
- * Returns an object URL the caller must revoke.
  */
-export async function fetchEvidenceAudio(sessionId: string, startMs: number, endMs: number): Promise<{ url: string; clipStartMs: number }> {
+async function fetchClip(sessionId: string, startMs: number, endMs: number): Promise<{ blob: Blob; clipStartMs: number }> {
   const unavailable = () => new AnalysisActionError("Audio for this moment is unavailable, has passed its retention period, or access was refused.");
   const { data, error } = await supabase.functions.invoke("recorder-session", { body: { action: "playback", session_id: sessionId, start_ms: Math.round(startMs), end_ms: Math.round(endMs) } });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) throw unavailable();
@@ -113,5 +112,28 @@ export async function fetchEvidenceAudio(sessionId: string, startMs: number, end
     response = await fetch(new URL("/v1/playback", base), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }), cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   } catch { throw unavailable(); }
   if (!response.ok || !(response.headers.get("content-type") ?? "").startsWith("audio/wav")) throw unavailable();
-  return { url: URL.createObjectURL(await response.blob()), clipStartMs };
+  return { blob: await response.blob(), clipStartMs };
+}
+/** An object URL the caller must revoke. */
+export async function fetchEvidenceAudio(sessionId: string, startMs: number, endMs: number): Promise<{ url: string; clipStartMs: number }> {
+  const { blob, clipStartMs } = await fetchClip(sessionId, startMs, endMs);
+  return { url: URL.createObjectURL(blob), clipStartMs };
+}
+
+/** The server grants 60 windows of a minute in ten minutes; a longer chat cannot be put together at once. */
+export const DOWNLOAD_MAX_MS = 55 * 60_000;
+/** The whole conversation as one WAV file, window by window (0649: needs recording.download_audio and is audited). */
+export async function downloadConversationAudio(sessionId: string, durationMs: number, onProgress: (share: number) => void): Promise<Blob> {
+  const { error } = await supabase.rpc("recording_download_audio", { p_session_id: sessionId });
+  if (error) throw new AnalysisActionError("You are not allowed to download this audio.");
+  const clips: WavClip[] = []; let at = 0;
+  // Windows snap to stored chunks, so each one starts where the last really ended.
+  while (at < durationMs - 100) {
+    const { blob, clipStartMs } = await fetchClip(sessionId, at, Math.max(Math.min(at + EVIDENCE_PLAYBACK_MAX_MS, durationMs), at + 2000));
+    const clip = skipWav(readWav(await blob.arrayBuffer()), Math.max(0, at - clipStartMs));
+    const length = wavMs(clip);
+    if (length < 1) break;
+    clips.push(clip); at = Math.round(at + length); onProgress(Math.min(1, at / durationMs));
+  }
+  return new Blob([joinWav(clips)], { type: "audio/wav" });
 }

@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  MK_SALES_MIN_ASSESSED_WEIGHT, MK_SALES_RUBRIC_V1, compareSalesAnalyses, computeSalesScore, deriveSalesAnalysisStatus,
+  MK_SALES_MIN_ASSESSED_WEIGHT, MK_SALES_RUBRIC, compareSalesAnalyses, computeSalesScore, deriveSalesAnalysisStatus,
   EVIDENCE_PLAYBACK_MAX_MS, evidenceClipOffset, evidencePlaybackWindow, evidenceSeekTargets, formatAudioOffset, redactSensitiveText, validateSalesRubric,
   type AnalysisTranscriptSegment, type SalesDimensionInput, type SalesDimensionStatus, type StoredSalesAnalysis,
 } from "./index";
 
-const migration = readFileSync(fileURLToPath(new URL("../../../../supabase/migrations/0379_recording_analysis.sql", import.meta.url)), "utf8");
+const migration = readFileSync(fileURLToPath(new URL("../../../../supabase/migrations/0649_store_intelligence_v2.sql", import.meta.url)), "utf8");
 const vectors = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../services/recorder/contracts/redaction_vectors.json", import.meta.url)), "utf8")) as { vectors: [string, string][] };
 
-const KEYS = MK_SALES_RUBRIC_V1.map((d) => d.key);
+const KEYS = MK_SALES_RUBRIC.map((d) => d.key);
 const dims = (ratings: number[], statuses: SalesDimensionStatus[]): SalesDimensionInput[] =>
   KEYS.map((key, i) => ({ key, status: statuses[i]!, rating: statuses[i] === "assessed" ? ratings[i]! : null }));
 const A: SalesDimensionStatus = "assessed";
@@ -19,35 +19,35 @@ const IE: SalesDimensionStatus = "insufficient_evidence";
 
 describe("MK Sales Score (parity with recording_compute_score)", () => {
   it("weights all assessed dimensions", () => {
-    expect(computeSalesScore(dims([8, 7, 6, 5, 9, 7, 8], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC_V1, 50).raw_total).toBe(70);
+    expect(computeSalesScore(dims([8, 7, 6, 5, 9, 7, 8], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC, 50).raw_total).toBe(70);
   });
   it("renormalises over assessed weight and shows effective weights", () => {
-    const result = computeSalesScore(dims([8, 7, 6, 0, 0, 7, 8], [A, A, A, NA, IE, A, A]), MK_SALES_RUBRIC_V1, 50);
+    const result = computeSalesScore(dims([8, 7, 6, 0, 0, 7, 8], [A, A, A, NA, IE, A, A]), MK_SALES_RUBRIC, 50);
     expect(result.raw_total).toBe(71.33);
     expect(result.assessed_weight).toBe(75);
     expect(result.dimensions.find((d) => d.key === "product_knowledge")?.effective_weight).toBe(26.6667);
     expect(result.dimensions.find((d) => d.key === "objection_handling")?.effective_weight).toBeNull();
   });
   it("gives no total below the minimum assessed weight", () => {
-    const result = computeSalesScore(dims([8, 0, 6, 0, 0, 0, 8], [A, IE, A, NA, IE, IE, A]), MK_SALES_RUBRIC_V1, 50);
+    const result = computeSalesScore(dims([8, 0, 6, 0, 0, 0, 8], [A, IE, A, NA, IE, IE, A]), MK_SALES_RUBRIC, 50);
     expect(result).toMatchObject({ status: "insufficient_evidence", raw_total: null, assessed_weight: 40 });
   });
   it("treats zero as a real score and the minimum as inclusive", () => {
-    expect(computeSalesScore(dims([0, 0, 0, 0, 0, 0, 0], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC_V1, 50).raw_total).toBe(0);
-    expect(computeSalesScore(dims([10, 10, 0, 0, 0, 10, 0], [A, A, IE, NA, NA, A, IE]), MK_SALES_RUBRIC_V1, 50).raw_total).toBe(100);
+    expect(computeSalesScore(dims([0, 0, 0, 0, 0, 0, 0], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC, 50).raw_total).toBe(0);
+    expect(computeSalesScore(dims([10, 10, 0, 0, 0, 10, 0], [A, A, IE, NA, NA, A, IE]), MK_SALES_RUBRIC, 50).raw_total).toBe(100);
   });
   it("matches the database's manager-edit vector", () => {
-    expect(computeSalesScore(dims([8, 7, 8, 0, 7, 8, 9], [A, A, A, NA, A, A, A]), MK_SALES_RUBRIC_V1, 50).raw_total).toBe(77.65);
+    expect(computeSalesScore(dims([8, 7, 8, 0, 7, 8, 9], [A, A, A, NA, A, A, A]), MK_SALES_RUBRIC, 50).raw_total).toBe(77.65);
   });
   it("rejects missing dimensions and guessed ratings", () => {
-    expect(() => computeSalesScore(dims([1, 1, 1, 1, 1, 1, 1], [A, A, A, A, A, A, A]).slice(1), MK_SALES_RUBRIC_V1, 50)).toThrow("dimension_missing");
-    expect(() => computeSalesScore(dims([11, 1, 1, 1, 1, 1, 1], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC_V1, 50)).toThrow("invalid_rating");
+    expect(() => computeSalesScore(dims([1, 1, 1, 1, 1, 1, 1], [A, A, A, A, A, A, A]).slice(1), MK_SALES_RUBRIC, 50)).toThrow("dimension_missing");
+    expect(() => computeSalesScore(dims([11, 1, 1, 1, 1, 1, 1], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC, 50)).toThrow("invalid_rating");
   });
 });
 
 describe("analysis status rules", () => {
   const quality = { words: 120, spoken_segments: 8, mean_stt_confidence: 0.9, unknown_speaker_share: 0.1 };
-  const score = computeSalesScore(dims([8, 7, 6, 5, 9, 7, 8], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC_V1, MK_SALES_MIN_ASSESSED_WEIGHT);
+  const score = computeSalesScore(dims([8, 7, 6, 5, 9, 7, 8], [A, A, A, A, A, A, A]), MK_SALES_RUBRIC, MK_SALES_MIN_ASSESSED_WEIGHT);
   const base = { quality, analyzerSaysInsufficient: false, score, fallbackUsed: false, hasHighPolicyFinding: false, analyzerConfidence: 0.8 };
   it("scores clean, grounded conversations", () => expect(deriveSalesAnalysisStatus(base)).toEqual({ status: "scored", reasons: [] }));
   it("never scores too little speech", () => {
@@ -60,14 +60,15 @@ describe("analysis status rules", () => {
 });
 
 describe("rubric", () => {
-  it("v1 matches the migration seed", () => {
-    const seeded = migration.split("create function recording_default_rubric_dimensions()")[1]?.split("'[")[1]?.split("]'::jsonb")[0];
-    expect(JSON.parse(`[${seeded}]`)).toEqual(MK_SALES_RUBRIC_V1);
+  it("matches the migration seed", () => {
+    const seeded = migration.split("create or replace function recording_default_rubric_dimensions()")[1]?.split("'[")[1]?.split("]'::jsonb")[0];
+    expect(JSON.parse(`[${seeded}]`)).toEqual(MK_SALES_RUBRIC);
   });
-  it("v1 is valid and weights total 100", () => expect(validateSalesRubric(MK_SALES_RUBRIC_V1)).toEqual([]));
+  it("is valid and weights total 100", () => expect(validateSalesRubric(MK_SALES_RUBRIC)).toEqual([]));
   it("rejects bad weights and duplicate keys", () => {
     expect(validateSalesRubric([{ key: "greeting_sop", label: "Greeting", weight: 90 }])).toContain("weights_must_total_100");
     expect(validateSalesRubric([{ key: "a_b", label: "A", weight: 50 }, { key: "a_b", label: "B", weight: 50 }])).toContain("duplicate_key:a_b");
+    expect(validateSalesRubric([{ key: "a_b", label: "A", weight: 100, checks: [{ key: "same", label: "A" }, { key: "same", label: "B" }] }])).toEqual(["duplicate_check:same"]);
   });
 });
 

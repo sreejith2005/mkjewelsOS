@@ -28,11 +28,22 @@ export type SalesAnalysisOutput = Readonly<{
   coaching_strengths: readonly EvidencedClaim[];
   coaching_gaps: readonly EvidencedClaim[];
   coaching_interventions: readonly Readonly<{ text: string; reason: string; evidence: readonly EvidenceRef[] }>[];
-  next_best_actions: readonly Readonly<{ action: string; reason: string; evidence: readonly EvidenceRef[] }>[];
+  next_best_actions: readonly Readonly<{ action: string; reason: string; evidence: readonly EvidenceRef[]; channel?: string; timing?: string }>[];
   signals: Readonly<Record<SalesSignalKey, SalesSignal> & { sales_outcome: Readonly<{ value: SalesOutcome; confidence: number; reason: string; evidence: readonly EvidenceRef[] }> }>;
   policy_findings: readonly Readonly<{ severity: "low" | "medium" | "high"; clause_id: string; statement: string; evidence: readonly EvidenceRef[] }>[];
   analyzer_confidence: number;
+  // Output v2 (0649). Absent on an analysis written by an older worker.
+  title?: string;
+  tip?: string;
+  customer?: Readonly<Record<VisitFact, (EvidencedClaim & Readonly<{ value: string }>) | null>>;
+  preferences?: readonly EvidencedClaim[];
+  customer_questions?: readonly EvidencedClaim[];
+  checks?: readonly SalesCheck[];
 }>;
+/** What a customer said about the visit. Never age, gender or another personal trait. */
+export type VisitFact = "visit" | "buying_for" | "occasion" | "how_found";
+/** One step of a rubric area. No rating: it did not apply, or the recording cannot show it. */
+export type SalesCheck = Readonly<{ area: string; key: string; label: string; rating: number | null; gap: string | null; coach: string | null; evidence: readonly EvidenceRef[] }>;
 export type StoredScoreDimension = Readonly<{
   dimension_key: string; label: string; configured_weight: number; effective_weight: number | null; points: number | null;
   status: SalesDimensionStatus; rating: number | null; reason: string; evidence: readonly EvidenceRef[];
