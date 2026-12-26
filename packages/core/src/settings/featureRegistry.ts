@@ -50,6 +50,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("checklist_tasks.delegated", "checklist_tasks", "Delegated"),
   node("checklist_tasks.inLoop", "checklist_tasks", "In Loop"),
   node("checklist_tasks.fms", "checklist_tasks", "FMS"),
+  node("checklist_tasks.fms.handed_over", "checklist_tasks.fms", "Handed over", true),
   node("checklist_tasks.all", "checklist_tasks", "All Tasks"),
   node("checklist_tasks.supervising", "checklist_tasks", "Supervising"),
   node("checklist_tasks.calendar", "checklist_tasks", "Calendar"),

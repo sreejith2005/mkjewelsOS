@@ -1,5 +1,6 @@
 import { FmsTriggerSource } from "./FmsTriggerSource";
 import { FmsCrmHandover } from "./FmsCrmHandover";
+import { canFillFmsForAssignee } from "@jewelos/data/fms/handedOver";
 import { fmsOutcomeReplacesStage } from "@jewelos/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, FileText, History, Paperclip } from "@/components/icons";
@@ -106,7 +107,18 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     canMoveBackward: definition.can_move_backward ?? false,
     canEscalate: definition.can_escalate ?? false,
   }) as Pick<FmsStageDefinition, "type" | "canReject" | "canRequestRevision" | "canMoveBackward" | "canEscalate">, [definition]);
-  const capability = deriveFmsTransitionCapability({ viewerId: profile.id, viewerRole: profile.user_role, assignedIds: stage.assigned_to ?? [], instanceStatus: instance.status, stageStatus: stage.status as never, stage: stageContract });
+  const holders = stage.assigned_to ?? [];
+  const heldByOther = holders.length > 0 && !holders.includes(profile.id);
+  // The server decides whether the person who handed this step over may fill it; every write checks again.
+  const [behalfStageId, setBehalfStageId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!heldByOther) return;
+    let active = true;
+    void canFillFmsForAssignee(stage.id).then(allowed => { if (active) setBehalfStageId(allowed ? stage.id : null); }).catch(() => { if (active) setBehalfStageId(null); });
+    return () => { active = false; };
+  }, [stage.id, heldByOther]);
+  const onBehalf = heldByOther && behalfStageId === stage.id;
+  const capability = deriveFmsTransitionCapability({ viewerId: profile.id, viewerRole: profile.user_role, assignedIds: onBehalf ? [...holders, profile.id] : holders, instanceStatus: instance.status, stageStatus: stage.status as never, stage: stageContract });
   const linkedForm = forms.find((form) => form.id === definition.form_template_id);
   /** The doer answers only the stage's linked section; the server enforces the same scope. */
   const stageForm = useMemo(() => linkedForm ? fmsStageFormDefinition({ sla: { dueDate: "", formSectionKey: fmsPlannedRuleFormSectionKey(definition.planned_time_rule) } }, { name: linkedForm.name, description: linkedForm.description ?? undefined, sections: linkedForm.sections, fields: linkedForm.fields }) : undefined, [definition.planned_time_rule, linkedForm]);
@@ -223,6 +235,7 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     {/* CRM-started work: the person doing it can pass it to another CRM or a salesperson. */}
     {canAct && (stage.assigned_to ?? []).includes(profile.id) ? <FmsCrmHandover instanceStageId={stage.id} onDone={onRefresh} /> : null}
     {!canAct ? <p className="text-sm text-task-text-muted">{capability.reason}</p> : null}
+    {onBehalf && canAct ? <Notice>You handed this step over. Completing it here records it as completed by you for {assignedNames}.</Notice> : null}
     {(canAct && ((capability.canRequestRevision || capability.canMoveBackward) && priorStages.length || capability.canEscalate)) || (capability.canReassign && (stage.assigned_to?.length ?? 0) > 0) ? <details className="rounded-xl border border-task-border px-3">
       <summary className="min-h-11 cursor-pointer content-center text-sm font-medium text-task-text-muted">More actions</summary>
       <div className="flex flex-wrap gap-2 pb-3">

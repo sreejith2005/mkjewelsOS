@@ -108,6 +108,8 @@ export type FmsSlaRule = Readonly<{
   clockTime?: string | undefined;
   triggerStageKey?: string | undefined;
   decisionMode?: FmsDecisionMode | undefined;
+  /** Whoever handed this step to its employee may fill it for them (read by the server from the latest published version). */
+  assignerCanFill?: boolean | undefined;
   decisionOptions?: readonly FmsDecisionOption[] | undefined;
   conditional?: FmsConditionalRule | undefined;
   /** End Nodes only: the terminal business outcome recorded when the workflow reaches this node. */

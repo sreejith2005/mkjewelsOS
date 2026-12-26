@@ -6,10 +6,12 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { cn } from "@/lib/utils";
+import { useFeature } from "@/lib/features";
 import { useFmsRead } from "./useFmsRead";
 import { FmsReadState } from "./FmsTaskGroups";
 import { FmsTaskBoard } from "./FmsTaskBoard";
 import { FmsStaffWorkspace } from "./FmsStaffWorkspace";
+import { FmsHandedOver } from "./FmsHandedOver";
 /** Tasks opened on its FMS tab: where finished FMS work returns the employee. */
 export const FMS_TASKS_PATH = FMS_TASKS_BOARD_BASE;
 const TOPICS = ["tasks", "fms", "forms", "organization"] as const;
@@ -39,7 +41,21 @@ export function FmsTaskWorkspace(props: { dateScope?: TaskDateScope | undefined;
  const { access } = useAuth();
  // Managers, admins and super admins (team view) get the board; everyone else keeps the original list.
  const canSeeTeam = access ? hasPermission(access, "tasks.manage_team") || hasPermission(access, "tasks.view_all") : false;
- return canSeeTeam ? <FmsBoardWorkspace {...props} /> : <FmsStaffWorkspace {...props} />;
+ const [view, setView] = useState<"work" | "handed">(() => new URLSearchParams(window.location.search).get("list") === "handed" ? "handed" : "work");
+ // The choice stays in the URL, so returning from a filled step lands on the same list.
+ const choose = (next: "work" | "handed") => {
+  const url = new URL(window.location.href);
+  if (next === "handed") url.searchParams.set("list", "handed"); else url.searchParams.delete("list");
+  window.history.replaceState(window.history.state, "", url);
+  setView(next);
+ };
+ const handedOpen = useFeature("checklist_tasks.fms.handed_over");
+ const openBoard = !!fmsTaskBoardFamily(window.location.search);
+ return <div className="space-y-4">
+  {openBoard || !handedOpen ? null : <div aria-label="FMS lists" className="flex gap-2" role="group">{([["work", "FMS work"], ["handed", "Handed over"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={cn("min-h-11 rounded-full border px-4 text-sm", view === value ? "border-task-accent bg-tint-gold font-semibold text-task-text" : "border-task-border text-task-text-muted hover:bg-task-muted")} onClick={() => choose(value)}>{label}</button>)}</div>}
+  {view === "handed" && handedOpen && !openBoard ? <FmsHandedOver actorId={props.actorId} tenantId={props.tenantId} onNavigate={props.onNavigate} />
+   : canSeeTeam ? <FmsBoardWorkspace {...props} /> : <FmsStaffWorkspace {...props} />}
+ </div>;
 }
 
 function FmsBoardWorkspace({ actorId, tenantId, onNavigate, onCount, dateScope }: { dateScope?: TaskDateScope | undefined; actorId: string; tenantId: string; onNavigate: (path: string) => void; onCount?: (count: number) => void }) {
