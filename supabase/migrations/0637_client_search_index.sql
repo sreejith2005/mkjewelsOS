@@ -98,10 +98,8 @@ create or replace view customer.search_facts as
 /** Words of several separate parts, with a gap between parts so that a phrase never runs from one cell into the next. */
 create function customer.search_parts_vector(p_parts text[]) returns tsvector
 language sql immutable parallel safe set search_path = '' as $$
-  select coalesce(string_agg(quote_literal(w) || ':' || least(16383, rn + (n - 1) * 5), ' ')::tsvector, ''::tsvector)
-    from (select w, n, row_number() over (order by n, i) as rn
-            from unnest(p_parts) with ordinality p(t, n), regexp_split_to_table(customer.search_text(p.t), ' ') with ordinality s(w, i)
-           where w <> '' and length(w) <= 200) x;
+  -- One pass of the parser; the word between the parts is taken out again and leaves its place empty.
+  select ts_delete(to_tsvector('simple'::regconfig, coalesce(customer.search_text(string_agg(t, ' zzgapzz ' order by n)), '')), 'zzgapzz') from unnest(p_parts) with ordinality p(t, n);
 $$;
 
 /** The searchable cells of a sheet row. A technical column gives only a phone number, if it holds one (0542). */
@@ -152,6 +150,7 @@ create function customer.search_origin(p_client uuid, p_key text, p_value text, 
 language plpgsql stable set search_path = '' as $$
 declare v_text text := customer.search_text(p_value); r record;
 begin
+  if p_client is null then return; end if;
   if p_key = 'std_details' then kind := 'worked_out'; return; end if;
   select v.id into value_id from customer.client_field_values_all v left join customer.field_catalog f on f.key = v.field_key
    where v.client_id = p_client and v.source <> 'std_derived' and (v.field_key = p_key or f.output_field = p_key) and customer.search_text(v.value) = v_text
@@ -188,22 +187,33 @@ begin
   delete from customer.search_facts_all where client_id = any (p_ids);
 
   -- Current values: every searchable field of the catalog, read the way the table reads it.
-  select string_agg(format('(%L, %L, %s, %s, %L)', f.key, f.search_kind,
+  select string_agg(format('(%L, %L, %s, %s, %L, %L::boolean)', f.key, f.search_kind,
                            case when f.data_type = 'list' then format('array_to_string(%s, %L)', f.expr, ' | ') else format('(%s)::text', f.expr) end,
                            case when f.code_expr is not null then format('customer.search_codes(%s)', f.code_expr) else '''{}''::text[]' end,
-                           case when f.sensitive then 'customers.view_sensitive' end), ', ' order by f.key)
+                           case when f.sensitive then 'customers.view_sensitive' end,
+                           f.kind <> 'computed' or f.code_expr is not null or f.key = 'std_details'), ', ' order by f.key)
     into v_values
     from customer.field_catalog f where f.search_kind <> 'off' and f.set_sql is null;
   execute format($q$
+    with recorded as materialized (
+      select v.id, v.client_id, v.field_key, f.output_field, customer.search_text(v.value) as txt, v.observed_at
+        from customer.client_field_values_all v left join customer.field_catalog f on f.key = v.field_key where v.client_id = any ($1) and v.source <> 'std_derived'),
+    -- One map a client: field and text to the newest record that says it.
+    written as materialized (
+      select client_id, jsonb_object_agg(k || ':' || txt, id order by observed_at) as ids from recorded cross join lateral (values (field_key), (output_field)) z(k) where k is not null and txt is not null group by client_id)
     insert into customer.search_facts_all (tenant_id, book, client_id, scope, field_key, sources, ref_codes, value, words, observed_at, restricted, origin_kind, origin_value)
     select c.tenant_id, c.book, c.id, case when x.kind = 'remark' then 'remark' else 'current' end, x.k, '{}', x.codes,
-           left(btrim(x.v), 4000), customer.search_parts_vector(string_to_array(left(btrim(x.v), 4000), ' | ')), c.updated_at, x.restricted, o.kind, o.value_id
+           left(btrim(x.v), 4000), customer.search_parts_vector(string_to_array(left(btrim(x.v), 4000), ' | ')), c.updated_at, x.restricted, o.kind, coalesce(tx.id, o.value_id)
       from customer.clients_all c
       left join customer.client_answers_all a on a.client_id = c.id
-      cross join lateral (values %s) x(k, kind, v, codes, restricted)
-      cross join lateral customer.search_origin(c.id, x.k, x.v) o
+      left join written w on w.client_id = c.id
+      cross join lateral (values %s) x(k, kind, v, codes, restricted, recordable)
+      cross join lateral (select customer.search_text(x.v) as txt where x.v is not null) t0
+      left join lateral (select (w.ids ->> (x.k || ':' || t0.txt))::uuid as id) tx on true
+      -- Not written like this anywhere: cleaned or worked out from something else.
+      cross join lateral customer.search_origin(case when tx.id is null and x.recordable then c.id end, x.k, x.v) o
      where c.id = any ($1) and c.archived_at is null and c.merged_into_client_id is null
-       and customer.search_text(x.v) is not null $q$, v_values) using p_ids;
+       and t0.txt is not null $q$, v_values) using p_ids;
 
   -- Earlier values: every other value recorded for any field (one fact per customer, field and value).
   insert into customer.search_facts_all (tenant_id, book, client_id, scope, field_key, sources, ref_codes, value, words, observed_at, interaction_id, restricted)
