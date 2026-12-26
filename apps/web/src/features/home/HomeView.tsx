@@ -9,9 +9,9 @@ import {ErrorPanel,LoadingPanels} from "@/features/analytics/components";
 import {useAsyncData} from "@/features/analytics/useAsyncData";
 import {subscribeToInbox} from "@/features/notifications/api";
 import {useTenantRealtimeRefresh} from "@/features/realtime/useTenantRealtimeRefresh";
-import type {HomeSummary,HomeTask} from "@/features/analytics/types";
+import type {HomeSummary} from "@/features/analytics/types";
 import {useTeamToday} from "./HomeTeam";
-import {HomeWorkCards,dueLabel} from "./HomeWorkCards";
+import {HomeWorkCards,dueLabel,nextWork} from "./HomeWorkCards";
 import {HomeDelegationSection} from "./HomeDelegation";
 import {HomeFollowCard,useDelegatedWork,useSupervisedFollowUps,type HomeFollowTab} from "./HomeFollowUps";
 import {HOME_SECTIONS,HomeCustomise,orderedHomeSections,useHomeLayout,type HomeSection} from "./HomeCustomise";
@@ -36,7 +36,6 @@ function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en
 /** A section the person may open, offered on Home on a phone. */
 export type HomeApp=Readonly<{key:string;label:string;path:string;Icon:IconType;tone:Tone}>;
 const dayKey=(date:Date,timezone:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
-const taskPath=(task:HomeTask)=>taskListPath({taskId:task.id,view:"mine"});
 const calendarPath=(item:CalendarItem)=>taskListPath({taskId:item.id,view:item.delegated?"delegated":"mine"});
 
 /**
@@ -72,7 +71,6 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   if(error)return <section className="min-h-[calc(100dvh-7.875rem)]"><ErrorPanel message={error} onRetry={retry}/></section>;
   if(!data)return null;
   const tz=data.timezone;
-  const openTasks=data.tasks.filter((task)=>task.status!=="completed");
   const heroScope=heroChoice??(profile?.user_role==="super_admin"||profile?.user_role==="admin"?"team":"me");
   const teamHero=team&&heroScope==="team"?team.summary:null;
   // One set of figures (owner, 2026-12-09): tasks and FMS work together, Today (the default) or Overall,
@@ -80,9 +78,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   // there are none: the short list below is a preview, not a count.
   const figures:Figures|null=teamHero?{total:teamHero.assigned,done:teamHero.completed,overdue:teamHero.overdue,pending:Math.max(0,teamHero.remaining-teamHero.overdue)}
     :myWork.work;
-  // Late work first, then high priority, then by due time.
-  const rank=(task:HomeTask)=>task.overdue?0:task.priority==="high"?1:2;
-  const next=[...openTasks].sort((a,b)=>rank(a)-rank(b)||(a.due_at??"").localeCompare(b.due_at??"")).slice(0,5);
+  const next=nextWork(data);
   const firstName=profile?.employee_name.split(" ")[0]??"there";
   const today=new Date();
   // Each figure opens exactly the work it counts, tasks and FMS together: the person's own in their report, the team's in Task Control.
@@ -96,7 +92,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
   const show=(id:HomeSection)=>!layout.hidden.includes(id)&&(id!=="follow_ups"||featureOpen("home.follow_ups"));
   const attentionPanel=<section aria-labelledby="home-attention-heading" className="ds-card px-4 pb-2 pt-4 sm:px-5">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold leading-6 tracking-[-0.02em]" id="home-attention-heading">Do next</h2><LinkButton aria-label="View all tasks" onClick={()=>onNavigate("/tasks")}>All tasks<ChevronRight size={14}/></LinkButton></div>
-    {next.length?<ul className="mt-1 divide-y divide-task-border/70">{next.map((task)=>{const path=taskPath(task);return <li key={task.id}><a className="-mx-2 flex min-h-[3.75rem] items-center gap-3 rounded-xl px-2 py-2 hover:bg-task-muted" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span aria-hidden className={cn("size-6 shrink-0 rounded-full border-2",task.overdue?"border-task-overdue":"border-task-text-muted/40")}/><span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.3125rem]">{task.title}</span>{task.overdue||task.priority==="high"?<span className="block text-[13px] text-task-text-muted">{task.overdue?`Due ${dueLabel(task.due_at,tz)}`:"High priority"}</span>:null}</span><Chip tone={task.overdue?"rose":"slate"}>{task.overdue?"Overdue":dueLabel(task.due_at,tz).replace(/^Today, /,"")}</Chip></a></li>;})}</ul>
+    {next.length?<ul className="mt-1 divide-y divide-task-border/70">{next.map((task)=>{const path=task.path;return <li key={task.key}><a className="-mx-2 flex min-h-[3.75rem] items-center gap-3 rounded-xl px-2 py-2 hover:bg-task-muted" href={path} onClick={(event)=>{event.preventDefault();onNavigate(path);}}><span aria-hidden className={cn("size-6 shrink-0 rounded-full border-2",task.overdue?"border-task-overdue":"border-task-text-muted/40")}/><span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-[15px] font-semibold leading-[1.3125rem]">{task.title}</span>{task.overdue||task.high?<span className="block text-[13px] text-task-text-muted">{task.overdue?`Due ${dueLabel(task.due,tz)}`:"High priority"}</span>:null}</span><Chip tone={task.overdue?"rose":"slate"}>{task.overdue?"Overdue":task.due?dueLabel(task.due,tz).replace(/^Today, /,""):"Start"}</Chip></a></li>;})}</ul>
       :<p className="flex items-center justify-center gap-2 px-3 py-8 text-center text-sm text-task-text-muted"><CheckCircle2 className="shrink-0 text-success" size={20} weight="fill"/>Nothing is waiting for you.</p>}
   </section>;
   const sections:Record<HomeSection,ReactNode>={

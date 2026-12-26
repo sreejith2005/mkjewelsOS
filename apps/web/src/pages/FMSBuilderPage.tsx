@@ -1,6 +1,6 @@
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BarChart3, Eye, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, Trash2, UserCog, Zap } from "@/components/icons";
+import { ArrowLeft, BarChart3, Eye, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, ShieldCheck, Trash2, UserCog, Zap } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
@@ -25,6 +25,7 @@ import {
 import { FmsFlowBuilder } from "@/features/fms/FmsFlowBuilder";
 import { FmsNewWorkflowDialog, FmsSheetImport, type NewWorkflowChoice } from "@/features/fms/FmsNewWorkflow";
 import { FmsFlowAccessDialog } from "@/features/fms/FmsFlowAccessDialog";
+import { FmsCoordinatorsDialog } from "@/features/fms/FmsCoordinatorsDialog";
 import { loadMyFmsFlowAccess } from "@/features/fms/flowAccessApi";
 import { parseFmsUploadSchema } from "@jewelos/core";
 import { FmsUploadWorkspace, downloadFmsUploadTemplate, type UploadView } from "@/features/fms/FmsUploadWorkspace";
@@ -85,6 +86,8 @@ export function FMSBuilderPage() {
   const [editCaps, setEditCaps] = useState<FmsFlowCapabilities>(() => fmsFlowCapabilities(true, null));
   // Per-workflow grants of the signed-in person; builders do not need them. Missing on error = no extra access.
   const [myAccess, setMyAccess] = useState<ReadonlyMap<string, FmsFlowAccessLevel>>(new Map());
+  /** The workflow whose Process Coordinators are open (0640). */
+  const [coordinatorsFor, setCoordinatorsFor] = useState<FmsFlowRow | null>(null);
   const [accessFor, setAccessFor] = useState<FmsFlowRow | null>(null);
   const [tasksFor, setTasksFor] = useState<FlowFamily | "all" | null>(() => parseFmsAssignedWorkPath(window.location.href) ? "all" : null);
   // A work link opens that run directly.
@@ -98,6 +101,9 @@ export function FMSBuilderPage() {
   const featureOpen = useFeatureOpen();
   const runsOpen = featureOpen("fms_builder.runs");
   const aiOpen = featureOpen("fms_builder.ai_assistant");
+  // The same part as in Users: one setting, two places.
+  const seesCoordinators = featureOpen("users.coordinators") && (canManage || hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all"));
+  const coordinatorsDialog = coordinatorsFor ? <FmsCoordinatorsDialog familyId={coordinatorsFor.family_id} onClose={() => setCoordinatorsFor(null)} workflowName={coordinatorsFor.name} /> : null;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   /** New workflow: the choice dialog, then the sheet import once its people and forms are loaded. */
@@ -286,8 +292,9 @@ export function FMSBuilderPage() {
 
   if (edit !== undefined) return (
     <section>
+      {coordinatorsDialog}
       {/* The builder carries its own Back to FMS control in its toolbar and details screen. */}
-      {builderData ? <FmsFlowBuilder canConfigureUpload={access?.baseRole === "super_admin"} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} readOnly={!editCaps.edit}
+      {builderData ? <FmsFlowBuilder canConfigureUpload={access?.baseRole === "super_admin"} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} onCoordinators={edit && seesCoordinators ? () => setCoordinatorsFor(edit) : undefined} readOnly={!editCaps.edit}
         {...(aiSettings && aiEnabled && editCaps.edit ? { ai: { settings: aiSettings, published: publishedFor(edit), start: startWithAi } } : {})} />
         : <><Button onClick={closeBuilder} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button><p role="status" className="p-4 text-soft-grey">Loading workflow editor...</p></> }
     </section>
@@ -321,6 +328,7 @@ export function FMSBuilderPage() {
       {creating === "choose" ? <FmsNewWorkflowDialog ai={aiOpen && aiSettings?.builderEnabled ? "on" : aiOpen && aiSettings?.canConfigure ? "off" : "hidden"} onChoose={(choice) => void createWorkflow(choice)} onClose={() => setCreating(null)} sheet={access?.baseRole === "super_admin" && hasPermission(access, "forms.manage")} /> : null}
       {creating === "sheet" ? sheetData ? <FmsSheetImport data={sheetData} onClose={() => { setCreating(null); setSheetData(null); }} onCreated={openCreated} /> : <p className="text-sm text-soft-grey" role="status">Loading forms and people…</p> : null}
       {historyOpen ? <FmsTriggerHistory onClose={() => setHistoryOpen(false)} /> : null}
+      {coordinatorsDialog}
       {accessFor ? <FmsFlowAccessDialog currentUserId={profile?.id} flowId={accessFor.id} onClose={() => setAccessFor(null)} people={data?.users ?? []} workflowName={accessFor.name} /> : null}
       {uploadPanel ? (() => {
         const schema = parseFmsUploadSchema(uploadPanel.flow.start_trigger);
@@ -384,6 +392,7 @@ export function FMSBuilderPage() {
                 { label: "Download Template", icon: ListChecks, onSelect: () => downloadFmsUploadTemplate(uploadSchema) },
               ] : []),
               ...(caps.publish && flow.status === "published" ? [{ label: flow.is_active ? "Pause" : "Resume", icon: flow.is_active ? Pause : Play, onSelect: () => toggleActive(flow), disabled: busy }] : []),
+              ...(seesCoordinators ? [{ label: "Process Coordinators", icon: ShieldCheck, onSelect: () => setCoordinatorsFor(flow) }] : []),
               ...(canManage ? [{ label: "Access", icon: UserCog, onSelect: () => setAccessFor(flow) }] : []),
               ...(canManage ? [
               ...(state === "archived" ? [{ label: "Restore", icon: RotateCcw, onSelect: () => void run(flow.id, () => restoreFmsFlow(flow.id)), disabled: busy }] : []),

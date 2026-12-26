@@ -104,8 +104,8 @@ export type PcHomeWork = {
   tabs: Record<PcHomeTab, number>;
   summary: { total: number; done: number; on_time: number; late: number; untimed: number; pending: number; overdue: number; mine: number; supervised: number };
   slots: { due: number; done: number };
-  /** `follow`: how many wait for Follow-up 1, 2 and 3 (0613). */
-  categories: Record<PcHomeCategory, { total: number; overdue: number; follow?: Record<"1" | "2" | "3", number> }>;
+  /** `follow`: how many wait for Follow-up 1, 2 and 3 (0613). `mine`: the coordinator's own open work (0640). */
+  categories: Record<PcHomeCategory, { total: number; overdue: number; mine?: number; follow?: Record<"1" | "2" | "3", number> }>;
   rows: PcHomeRow[];
 };
 
@@ -155,7 +155,7 @@ export function parsePcHomeWork(v: unknown): PcHomeWork {
   const ok = isRecord(tabs) && PC_HOME_TABS.every((k) => isNum(tabs[k]))
     && isRecord(summary) && SUMMARY_KEYS.every((k) => isNum(summary[k]))
     && isRecord(slots) && isNum(slots.due) && isNum(slots.done)
-    && isRecord(categories) && PC_HOME_CATEGORIES.every((k) => { const c = categories[k]; return isRecord(c) && isNum(c.total) && isNum(c.overdue) && (c.follow === undefined || (isRecord(c.follow) && [c.follow["1"], c.follow["2"], c.follow["3"]].every(isNum))); })
+    && isRecord(categories) && PC_HOME_CATEGORIES.every((k) => { const c = categories[k]; return isRecord(c) && isNum(c.total) && isNum(c.overdue) && (c.mine === undefined || isNum(c.mine)) && (c.follow === undefined || (isRecord(c.follow) && [c.follow["1"], c.follow["2"], c.follow["3"]].every(isNum))); })
     && Array.isArray(v.rows) && v.rows.every(isRow);
   if (!ok) throw new Error("Invalid coordinator work");
   // Every field the screen reads was checked above.

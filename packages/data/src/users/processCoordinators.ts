@@ -3,10 +3,13 @@ import {
   type SupervisionAction,
 } from "@jewelos/core/analytics/supervision";
 import {
+  parseFlowCoordinators,
   parsePcManagement,
   parsePcUncovered,
   parseSupervisorPreview,
   parseWorkSupervision,
+  type FlowCoordinators,
+  type PcAssignment,
   type PcManagement,
   type PcReminderSettings,
   type PcResponsibilityKind,
@@ -66,6 +69,28 @@ export async function saveDepartmentResponsibilities(input: {
   fail("Save departments", error);
   const value = (data ?? {}) as Record<string, number>;
   return { added: value.added ?? 0, removed: value.removed ?? 0, queued: value.queued ?? 0 };
+}
+
+const assignmentsPayload = (key: "flow_family_id" | "coordinator_id", items: readonly PcAssignment[]) =>
+  items.map((item) => ({ [key]: item.id, responsibility: item.responsibility, backup_rank: item.backup_rank }));
+
+/** All the FMS workflows of one coordinator (0640). The same rows as `saveFlowCoordinators`. */
+export async function saveWorkflowResponsibilities(coordinatorId: string, workflows: readonly PcAssignment[]): Promise<void> {
+  const { error } = await db().rpc("pc_save_workflow_responsibilities_v1", { p_coordinator: coordinatorId, p_assignments: assignmentsPayload("flow_family_id", workflows) });
+  fail("Save workflows", error);
+}
+
+/** The coordinators of one FMS workflow, and who can be chosen. */
+export async function fetchFlowCoordinators(flowFamilyId: string, signal?: AbortSignal): Promise<FlowCoordinators> {
+  const request = db().rpc("pc_get_flow_coordinators_v1", { p_flow_family: flowFamilyId });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  fail("Load Process Coordinators", error);
+  return parseFlowCoordinators(data);
+}
+
+export async function saveFlowCoordinators(flowFamilyId: string, coordinators: readonly PcAssignment[]): Promise<void> {
+  const { error } = await db().rpc("pc_save_flow_coordinators_v1", { p_flow_family: flowFamilyId, p_assignments: assignmentsPayload("coordinator_id", coordinators) });
+  fail("Save Process Coordinators", error);
 }
 
 export type AdvancedResponsibility = {

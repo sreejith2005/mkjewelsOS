@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, ClipboardList, ListChecks, Workflow, type LucideIcon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
+  PC_FOLLOW_SECTION_LABELS,
   PC_HOME_CATEGORIES,
   PC_HOME_TAB_LABELS,
   PC_HOME_TABS,
@@ -67,7 +68,7 @@ export function HomePcWork({ onNavigate, refreshSignal, variant = "classic" }: R
     <div className="space-y-3">
       <div aria-label="Show work" className="grid grid-cols-4 rounded-[1.375rem] bg-task-muted p-1 ring-1 ring-inset ring-task-border sm:inline-flex sm:gap-1" role="tablist">
         {PC_HOME_TABS.map((id) => (
-          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-sm transition-colors sm:shrink-0 sm:px-3", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => selectTab(id)} role="tab" type="button">
+          <button aria-selected={tab === id} className={cn("inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-1 text-sm transition-colors max-sm:flex-col max-sm:gap-0 max-sm:rounded-2xl max-sm:py-1 max-sm:text-[13px] sm:shrink-0 sm:px-3", tab === id ? "bg-task-bg font-semibold text-task-text shadow-card" : "text-task-text-muted hover:text-task-text")} key={id} onClick={() => selectTab(id)} role="tab" type="button">
             {PC_HOME_TAB_LABELS[id]}
             <span className={cn("rounded-full px-1.5 text-xs tabular-nums", id === "overdue" && data.tabs.overdue ? "bg-tint-rose text-tint-rose-ink" : "bg-task-muted")}>{data.tabs[id]}</span>
           </button>
@@ -126,6 +127,7 @@ function WorkCard({ cardClass, category, data, hidden, onNavigate, onSaved, tab 
             const path = pcWorkPath(category, tab, id);
             return <a className="flex min-h-9 min-w-0 items-center justify-between gap-1 rounded-lg border border-task-border px-2 text-xs font-semibold hover:border-gold/40 hover:bg-gold/5" href={path} key={id} onClick={(event) => { event.preventDefault(); onNavigate(path); }}><span className="truncate">Follow-up {id}</span><span className="tabular-nums">{count.follow?.[id]}</span></a>;
           })}
+          {count.mine ? <a className="col-span-3 flex min-h-9 min-w-0 items-center justify-between gap-1 rounded-lg border border-gold/40 bg-gold/5 px-2 text-xs font-semibold hover:bg-gold/10" href={pcWorkPath(category, tab, "mine")} onClick={(event) => { event.preventDefault(); onNavigate(pcWorkPath(category, tab, "mine")); }}><span className="truncate">{PC_FOLLOW_SECTION_LABELS.mine.label}</span><span className="tabular-nums">{count.mine}</span></a> : null}
         </nav>
       ) : null}
       {rows.length ? (

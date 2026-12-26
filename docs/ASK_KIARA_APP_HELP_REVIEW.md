@@ -208,7 +208,7 @@ who build workflows, the designs.
 - [ ] Hand over work (2026-11-02, 0369; administrators): open the employee, **Reassign tasks** opens Task Control with **Reassign all open work** for them.
 - [ ] Delete an employee (2026-11-02, 0368; Super Admin): open the employee, **Delete user**, confirm. Login locked for good, personal details wiped, gone from Users; past work shows **Removed employee**. Cannot be undone.
 
-- [ ] Process Coordinators (2026-12-03, 0497; **Manage Process Coordinators** / **View every Process Coordinator's supervision**): Users > **Process Coordinators** button at the top (next to **Branches & departments**; **Close** hides it); tabs **Departments** (matrix, **Departments** editor with Primary / Shared / Backup, Branch scope, Ends on, Note, effect line, **Save departments**), **Temporary coverage** (**Save takeover**, **End now**), **Coverage required** (**Assign**), **Workflow & employee rules** (**Add rule**, **Remove**), **Automatic reminders** (**Save reminders**), **History**. Kiara: no new read tool (configuration; Kiara stays read-only).
+- [ ] Process Coordinators (2026-12-03, 0497; **Manage Process Coordinators** / **View every Process Coordinator's supervision**): Users > **Process Coordinators** button at the top (next to **Branches & departments**; **Close** hides it); tabs **Departments** (matrix, **Departments** editor with Primary / Shared / Backup, Branch scope, Ends on, Note, effect line, **Save departments**), **Temporary coverage** (**Save takeover**, **End now**), **Coverage required** (**Assign**), **FMS workflows**, **Employee rules** (**Add rule**, **Remove**), **Automatic reminders** (**Save reminders**), **History**. Kiara: no new read tool (configuration; Kiara stays read-only).
 ## Availability (attendance and leave)
 **What it is:** who is present, absent, on half day or remote, and leave applications.
 - [ ] Leave management (2026-11-04): the leave screens open from the **Leave management** button at the top of Availability, so the board comes first. Kiara: no new read tool (layout only).
@@ -590,3 +590,10 @@ Replaces the matching lines of 2026-12-22.
 ## Orders on Client 360 (2026-12-26, migration 0636)
 
 - [ ] Client 360 > **Orders** lists uploaded FMS orders by the client's numbers, with **View order** for those who may see the work. An upload creates no client. No Kiara read tool.
+
+## 26 December 2026: Process Coordinators per FMS workflow (0640)
+
+- Users > Process Coordinators: tab **FMS workflows** and the button **FMS workflows** on each coordinator's card; "Workflow & employee rules" is now **Employee rules**.
+- FMS: **Process Coordinators** in a workflow's "⋯" menu and the shield button in the builder. The same setting as in Users.
+- Home for a Process Coordinator: own FMS steps are always in Today, first in FMS Tasks, with **Your own tasks**. **Do next** lists FMS steps too.
+- No new Kiara tool: the setting is read on its own screens.

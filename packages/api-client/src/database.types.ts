@@ -9740,6 +9740,7 @@ export type Database = {
         Returns: undefined
       }
       pc_end_coverage_v1: { Args: { p_id: string }; Returns: undefined }
+      pc_get_flow_coordinators_v1: { Args: { p_flow_family: string }; Returns: Json }
       pc_get_management_v1: { Args: never; Returns: Json }
       pc_list_uncovered_v1: {
         Args: { p_limit?: number; p_offset?: number }
@@ -9794,6 +9795,8 @@ export type Database = {
         }
         Returns: Json
       }
+      pc_save_flow_coordinators_v1: { Args: { p_assignments: Json; p_flow_family: string }; Returns: Json }
+      pc_save_workflow_responsibilities_v1: { Args: { p_assignments: Json; p_coordinator: string }; Returns: Json }
       pc_save_settings_v1: {
         Args: {
           p_before_minutes: number

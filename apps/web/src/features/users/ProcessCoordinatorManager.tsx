@@ -8,6 +8,8 @@ import {
 import {
   buildResponsibilityMatrix,
   coordinatorAssignments,
+  coordinatorWorkflows,
+  type PcAssignment,
   type PcCoordinator,
   type PcManagement,
   type PcReminderSettings,
@@ -25,10 +27,12 @@ import {
   saveCoverage,
   saveDepartmentResponsibilities,
   saveReminderSettings,
+  saveWorkflowResponsibilities,
   type DepartmentAssignment,
 } from "@jewelos/data/users/processCoordinators";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { useBackTab } from "@/lib/backStack";
+import { CoordinatorTicks, sameAssignments } from "./CoordinatorTicks";
 
 /**
  * Users › Process Coordinators (migration 0497). Department responsibility is the main path:
@@ -37,12 +41,13 @@ import { useBackTab } from "@/lib/backStack";
  * every change goes through an audited RPC and the database re-resolves open work.
  */
 
-type Tab = "matrix" | "coverage" | "gaps" | "advanced" | "reminders" | "history";
+type Tab = "matrix" | "workflows" | "coverage" | "gaps" | "advanced" | "reminders" | "history";
 const TABS: ReadonlyArray<[Tab, string]> = [
   ["matrix", "Departments"],
+  ["workflows", "FMS workflows"],
   ["coverage", "Temporary coverage"],
   ["gaps", "Coverage required"],
-  ["advanced", "Workflow & employee rules"],
+  ["advanced", "Employee rules"],
   ["reminders", "Automatic reminders"],
   ["history", "History"],
 ];
@@ -55,8 +60,9 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "process-coordinators" ? "gaps" : "matrix"));
   // Each tab switch is one step: Back shows the previous tab (lib/backStack).
-  const selectTab = useBackTab<Tab>("process-coordinators", tab, setTab, ["matrix", "coverage", "gaps", "advanced", "reminders", "history"]);
+  const selectTab = useBackTab<Tab>("process-coordinators", tab, setTab, ["matrix", "workflows", "coverage", "gaps", "advanced", "reminders", "history"]);
   const [editing, setEditing] = useState<PcCoordinator | null>(null);
+  const [workflowsOf, setWorkflowsOf] = useState<PcCoordinator | null>(null);
   const [open, setOpen] = useState(() => !!onClose || new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -99,7 +105,8 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
                 ))}
               </div>
               {error ? <Notice tone="danger">{error}</Notice> : null}
-              {tab === "matrix" ? <Matrix data={data} onEdit={setEditing} /> : null}
+              {tab === "matrix" ? <Matrix data={data} onEdit={setEditing} onWorkflows={setWorkflowsOf} /> : null}
+              {tab === "workflows" ? <WorkflowMatrix data={data} onEdit={setWorkflowsOf} /> : null}
               {tab === "coverage" ? <Coverage data={data} onChanged={() => load()} /> : null}
               {tab === "gaps" ? <Gaps data={data} onChanged={() => load()} /> : null}
               {tab === "advanced" ? <Advanced data={data} onChanged={() => load()} /> : null}
@@ -110,6 +117,7 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
         </div>
       ) : null}
       {editing && data ? <DepartmentEditor coordinator={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
+      {workflowsOf && data ? <WorkflowEditor coordinator={workflowsOf} data={data} onClose={() => setWorkflowsOf(null)} onSaved={() => { setWorkflowsOf(null); void load(); }} /> : null}
     </section>
   );
 }
@@ -134,7 +142,7 @@ function Stat({ label, value, hint, tone, onClick }: { label: string; value: str
 
 // ------------------------------------------------------------------------------- department matrix
 
-function Matrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinator) => void }) {
+function Matrix({ data, onEdit, onWorkflows }: { data: PcManagement; onEdit: (c: PcCoordinator) => void; onWorkflows: (c: PcCoordinator) => void }) {
   const [query, setQuery] = useState("");
   const coordinators = data.coordinators.filter((c) => c.designated && c.active);
   const rows = useMemo(() => buildResponsibilityMatrix(data.departments, coordinators, data.responsibilities), [data, coordinators]);
@@ -155,7 +163,7 @@ function Matrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinato
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${c.available_now ? "bg-tint-green text-tint-green-ink" : "bg-warning/15 text-warning"}`}>{c.available_now ? "Available" : "Away"}</span>
             </div>
             <p className="mt-2 text-xs text-soft-grey">{c.employees} employees · {c.open_work} open · <span className={c.overdue_work ? "text-danger" : ""}>{c.overdue_work} overdue</span>{c.covering_work ? ` · ${c.covering_work} covering` : ""}</p>
-            {data.canManage ? <Button className="mt-2 h-9 min-h-9 px-3 text-xs" onClick={() => onEdit(c)} type="button" variant="secondary">Departments</Button> : null}
+            {data.canManage ? <div className="mt-2 flex flex-wrap gap-2"><Button className="h-9 min-h-9 px-3 text-xs" onClick={() => onEdit(c)} type="button" variant="secondary">Departments</Button><Button className="h-9 min-h-9 px-3 text-xs" onClick={() => onWorkflows(c)} type="button" variant="secondary">FMS workflows ({coordinatorWorkflows(data.responsibilities, c.id).length})</Button></div> : null}
           </article>
         ))}
       </div>
@@ -310,6 +318,69 @@ function DepartmentEditor({ coordinator, data, onClose, onSaved }: { coordinator
   );
 }
 
+// ------------------------------------------------------------------------------- workflows (0640)
+
+const stepsLabel = (n: number | undefined) => `${n ?? 0} open ${n === 1 ? "step" : "steps"}`;
+
+function WorkflowMatrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinator) => void }) {
+  const coordinators = data.coordinators.filter((c) => c.designated && c.active);
+  const held = new Map(coordinators.map((c) => [c.id, new Map(coordinatorWorkflows(data.responsibilities, c.id).map((a) => [a.id, a]))]));
+  if (coordinators.length === 0) return <Notice>No active employee has the Process Coordinator designation.</Notice>;
+  if (data.flows.length === 0) return <Notice>No FMS workflows yet.</Notice>;
+  return (
+    <div className="overflow-x-auto rounded-lg border border-gold/15">
+      <table className="w-full min-w-[640px] text-sm">
+        <caption className="sr-only">FMS workflow responsibility matrix</caption>
+        <thead className="text-left text-xs text-soft-grey">
+          <tr><th className="p-2 font-medium" scope="col">FMS workflow</th>{coordinators.map((c) => <th className="p-2 font-medium" key={c.id} scope="col">{c.name}</th>)}<th className="p-2 font-medium" scope="col">Followed up by</th></tr>
+        </thead>
+        <tbody>
+          {data.flows.map((flow) => {
+            const named = coordinators.some((c) => { const a = held.get(c.id)?.get(flow.id); return a && a.responsibility !== "backup"; });
+            return (
+              <tr className="border-t border-gold/10" key={flow.id}>
+                <th className="p-2 text-left font-normal text-white" scope="row">{flow.name}<span className="block text-[0.6875rem] text-soft-grey">{flow.live === false ? "Not live · " : ""}{stepsLabel(flow.open_steps)}</span></th>
+                {coordinators.map((c) => {
+                  const cell = held.get(c.id)?.get(flow.id);
+                  const label = cell ? `${SUPERVISION_RESPONSIBILITY_LABELS[cell.responsibility]}${cell.backup_rank ? ` ${cell.backup_rank}` : ""}` : "—";
+                  return <td className="p-2" key={c.id}>{data.canManage ? <button aria-label={`${c.name}, ${flow.name}: ${label}. Edit workflows`} className={`min-h-11 rounded-md px-2 text-left ${cell ? "text-champagne" : "text-soft-grey"} hover:bg-gold/10`} onClick={() => onEdit(c)} type="button">{label}</button> : <span className={cell ? "text-champagne" : "text-soft-grey"}>{label}</span>}</td>;
+                })}
+                <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs ${named ? "bg-tint-green text-tint-green-ink" : "bg-gold/15 text-champagne"}`}>{named ? "Its coordinator" : "Department coordinator"}</span></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function WorkflowEditor({ coordinator, data, onClose, onSaved }: { coordinator: PcCoordinator; data: PcManagement; onClose: () => void; onSaved: () => void }) {
+  const initial = useMemo(() => coordinatorWorkflows(data.responsibilities, coordinator.id), [data, coordinator.id]);
+  const [value, setValue] = useState<PcAssignment[]>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try { await saveWorkflowResponsibilities(coordinator.id, value); onSaved(); } catch (caught) { setError(errorText(caught)); setBusy(false); }
+  };
+  return (
+    <Modal mobileFullscreen onClose={onClose} title={`${coordinator.name} — FMS workflows`} wide>
+      <form className="space-y-4" onSubmit={submit}>
+        <p className="text-sm text-soft-grey">{coordinator.name} follows up every step of a ticked workflow, whichever department does it. Steps {coordinator.name} does personally stay their own work.</p>
+        {data.flows.length ? <CoordinatorTicks disabled={busy} items={data.flows.map((flow) => ({ id: flow.id, name: flow.name, hint: `${flow.live === false ? "Not live · " : ""}${stepsLabel(flow.open_steps)}` }))} label="FMS workflows" onChange={setValue} value={value} /> : <Notice>No FMS workflows yet.</Notice>}
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose} type="button" variant="ghost">Cancel</Button>
+          <Button disabled={busy || sameAssignments(value, initial)} type="submit">{busy ? "Saving…" : "Save workflows"}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 // ------------------------------------------------------------------------------- coverage
 
 function Coverage({ data, onChanged }: { data: PcManagement; onChanged: () => void }) {
@@ -429,22 +500,20 @@ function Gaps({ data, onChanged }: { data: PcManagement; onChanged: () => void }
 
 function Advanced({ data, onChanged }: { data: PcManagement; onChanged: () => void }) {
   const coordinators = data.coordinators.filter((c) => c.designated && c.active);
-  const [scope, setScope] = useState<"workflow" | "employee">("workflow");
   const [coordinator, setCoordinator] = useState("");
   const [target, setTarget] = useState("");
   const [responsibility, setResponsibility] = useState<PcResponsibilityKind>("primary");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const names = new Map(data.coordinators.map((c) => [c.id, c.name]));
-  const flows = new Map(data.flows.map((f) => [f.id, f.name]));
-  const rules = data.responsibilities.filter((r) => r.scope_kind !== "department");
+  const rules = data.responsibilities.filter((r) => r.scope_kind === "employee");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await addResponsibility({ scope_kind: scope, coordinator_id: coordinator, responsibility, ...(scope === "workflow" ? { flow_family_id: target } : { employee_id: target }) });
+      await addResponsibility({ scope_kind: "employee", coordinator_id: coordinator, responsibility, employee_id: target });
       setTarget("");
       onChanged();
     } catch (caught) { setError(errorText(caught)); } finally { setBusy(false); }
@@ -457,27 +526,26 @@ function Advanced({ data, onChanged }: { data: PcManagement; onChanged: () => vo
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-soft-grey">A <strong>workflow rule</strong> adds a coordinator to every step of that FMS workflow, on top of the department rule. An <strong>employee rule</strong> replaces the department rule for that one person.</p>
+      <p className="text-sm text-soft-grey">An <strong>employee rule</strong> replaces the department rule for that one person.</p>
       {data.canManage ? (
-        <form className="grid gap-3 rounded-lg border border-gold/15 p-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={submit}>
-          <Field label="Rule"><select className="field" onChange={(event) => { setScope(event.target.value as "workflow" | "employee"); setTarget(""); }} value={scope}><option value="workflow">FMS workflow</option><option value="employee">One employee</option></select></Field>
-          <Field label={scope === "workflow" ? "Workflow" : "Employee"}>
+        <form className="grid gap-3 rounded-lg border border-gold/15 p-3 sm:grid-cols-3" onSubmit={submit}>
+          <Field label="Employee">
             <select className="field" onChange={(event) => setTarget(event.target.value)} required value={target}>
               <option value="">Choose</option>
-              {(scope === "workflow" ? data.flows : data.employees).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              {data.employees.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </Field>
           <Field label="Coordinator"><select className="field" onChange={(event) => setCoordinator(event.target.value)} required value={coordinator}><option value="">Choose</option>{coordinators.filter((c) => c.id !== target).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Responsibility"><select className="field" onChange={(event) => setResponsibility(event.target.value as PcResponsibilityKind)} value={responsibility}><option value="primary">Primary</option><option value="shared">Shared</option><option value="backup">Backup</option></select></Field>
-          <div className="sm:col-span-2 lg:col-span-4"><Button disabled={busy} type="submit">{busy ? "Saving…" : "Add rule"}</Button></div>
+          <div className="sm:col-span-3"><Button disabled={busy} type="submit">{busy ? "Saving…" : "Add rule"}</Button></div>
         </form>
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
-      {rules.length === 0 ? <p className="text-sm text-soft-grey">No workflow or employee rules.</p> : (
+      {rules.length === 0 ? <p className="text-sm text-soft-grey">No employee rules.</p> : (
         <ul className="grid gap-2">
           {rules.map((r) => (
             <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/15 p-3 text-sm" key={r.id}>
-              <span className="text-white">{names.get(r.coordinator_id) ?? "Coordinator"} · {r.scope_kind === "workflow" ? `Workflow: ${flows.get(r.flow_family_id ?? "") ?? "Unknown"}` : `Employee: ${r.employee_name ?? "Unknown"}`} · {SUPERVISION_RESPONSIBILITY_LABELS[r.responsibility]}{r.state !== "active" ? ` (${r.state})` : ""}</span>
+              <span className="text-white">{names.get(r.coordinator_id) ?? "Coordinator"} · Employee: {r.employee_name ?? "Unknown"} · {SUPERVISION_RESPONSIBILITY_LABELS[r.responsibility]}{r.state !== "active" ? ` (${r.state})` : ""}</span>
               {data.canManage ? <Button className="h-9 min-h-9 px-3 text-xs" onClick={() => void remove(r.id)} type="button" variant="danger">Remove</Button> : null}
             </li>
           ))}
@@ -528,6 +596,8 @@ function Reminders({ data, onChanged }: { data: PcManagement; onChanged: () => v
 
 const HISTORY_LABELS: Readonly<Record<string, string>> = {
   pc_department_responsibilities_saved: "Departments changed",
+  pc_workflow_responsibilities_saved: "FMS workflows changed",
+  pc_flow_coordinators_saved: "Coordinators of a workflow changed",
   pc_responsibility_added: "Rule added",
   pc_responsibility_revoked: "Rule removed",
   pc_coverage_created: "Takeover added",
@@ -543,7 +613,7 @@ function HistoryList({ data }: { data: PcManagement }) {
     <ul className="grid gap-1.5">
       {entries.map((h) => {
         const value = (h.new_value ?? h.old_value) as Record<string, unknown> | null;
-        const who = value && typeof value.coordinator === "string" ? value.coordinator : value && typeof value.covering === "string" ? `${String(value.covering)} for ${String(value.absent)}` : "";
+        const who = value && typeof value.coordinator === "string" ? value.coordinator : value && typeof value.covering === "string" ? `${String(value.covering)} for ${String(value.absent)}` : value && typeof value.workflow === "string" ? value.workflow : "";
         return (
           <li className="flex flex-wrap items-center gap-2 rounded-lg border border-gold/10 px-3 py-2 text-sm" key={h.id}>
             <History className="size-4 text-soft-grey" />
