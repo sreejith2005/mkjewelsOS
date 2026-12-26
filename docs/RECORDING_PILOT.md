@@ -1,6 +1,6 @@
-# Sales Recording pilot
+# Store Intelligence recording rules
 
-Sales Recording extends the JewelOS web app and its one Android WebView. The
+Store Intelligence recording extends the JewelOS web app and its one Android WebView. The
 pilot is disabled until an owner configures the server allowlists and verified
 ingestion/worker. No new login, customer database or native navigation is added.
 
@@ -9,7 +9,7 @@ ingestion/worker. No new login, customer database or native navigation is added.
 Apply the forward recording migration only through
 `PRODUCTION_SWITCH_PLAYBOOK.md`, after checking current `origin/main`, the exact
 JewelOS ledger and linked dry-run. Deploy only `recorder-session` and
-`recorder-ingest`. This feature does not migrate the separate CRM project.
+`recorder-ingest`.
 
 `module.sales_recording` opens the section. `recording.capture` is an explicit
 grant, with no role default; capture also requires active employment, the actor's
@@ -64,8 +64,7 @@ their employee/tenant/branch; moving a recorder to another employee/branch needs
 an explicit reviewed registration decision. An unknown start response keeps its
 request UUID in browser storage so a retry returns the same conversation.
 Known open sessions on this device are reused. Recording needs no customer.
-Optional linking accepts only authorized, already-synced CRM walk-ins verified
-against canonical task provenance; arbitrary customer UUIDs are refused.
+Linking to a client is not built: the old walk-in link went with the old CRM (0443).
 
 The browser uses AudioWorklet and an AES-GCM IndexedDB queue with a non-extractable
 key. The native service uses private Android Keystore AES-GCM files and an atomic
@@ -73,7 +72,8 @@ manifest. Both have a 64 MiB unacknowledged queue bound and four-hour pilot limi
 capture pauses before capacity exhaustion. Unacknowledged audio is not evicted.
 After a crash, open the same account/device, inspect the interruption, and
 deliberately Resume or Stop. Credentials are memory-only, so native recovery may
-need JewelOS open to renew a ticket. Do not clear browser/app data or uninstall
+need JewelOS open to renew a ticket. One upload permission lasts the longest recording
+(0649), so a locked phone keeps uploading; the database checks the person again every minute of audio. Do not clear browser/app data or uninstall
 before queued audio is saved. An abrupt process/device failure can interrupt the
 current unflushed hardware buffer; recovery must remain marked interrupted.
 
@@ -85,7 +85,7 @@ deploy cannot install a new foreground service into an older APK.
 
 Device health means recent upload or a reported recorder state. A stale ping is
 labelled stale, not proof that the microphone is active or the phone is online.
-Battery reporting is omitted. Health/error logs contain fixed codes and bounded
+The battery level is reported by the page while it is open, when the browser gives it. Health/error logs contain fixed codes and bounded
 metadata, never audio, complete transcripts, tickets or provider credentials.
 
 ## Transcript, coaching and retention
@@ -131,8 +131,7 @@ Evidence plays the moment for managers (0381).
   Super Admin approves.
 - Retention removes transcript revisions, analyses and reviews with the
   recording. Rubric and SOP versions are kept.
-- AI output is a recommendation. Nothing writes CRM, marks a purchase or changes
-  reports. Ask Kiara has no access to transcripts or scores.
+- AI output is a recommendation. Nothing marks a purchase or changes other reports. Ask Kiara has no access to transcripts or scores.
 
 Evidence playback (0381): managers who can review hear the moment behind an
 evidence button or **Play** beside a transcript line. Each listen is a single-use
@@ -141,34 +140,33 @@ cannot pull audio, and nothing plays after retention. It needs 0381, both
 `recorder-session` and `recorder-ingest` redeployed, and the recorder service
 image that has `POST /v1/playback`.
 
+`recording.delete` erases a chat: text, review and notes at once, the audio by the worker within
+minutes; the outcome a person set and an audit row with the reason stay. `recording.download_audio`
+saves the audio through the same audited one-minute windows. Both default to Super Admin (0649).
+
 Enable order: apply 0379, deploy `recorder-ingest`, set
 `RECORDER_FINALIZE_TRANSCRIPTS=true` on the recorder worker, load and approve an
 SOP version, start the analysis worker, run the evaluation report with the chosen
 analyzer, then enable analysis for the pilot tenant.
 
-## Store Intelligence workspace (migration 0383)
+## Store Intelligence workspace (migrations 0383 and 0649)
 
-The menu entry is now **Store Intelligence** (same page id `sales_recording` and
-path `/sales-recording`). Screens: Today, the recording flow
-(`/sales-recording/record`), Conversations and a conversation's Summary /
-Transcript / Coaching / Actions tabs (`/sales-recording/conversations/<id>?tab=`),
-and for managers Coaching, Insights, Devices; Settings for managers and admins.
-0383 adds read-only, branch-scoped functions behind them
-(`recording_today`, `recording_conversations_page`, `recording_conversation_card`,
-`recording_devices_page`, `recording_insights`, `recording_coaching_lists`,
-`recording_workspace_settings`, `recording_session_action_tasks`) that reuse
-`recorder_can_read` and the 0379 rule that employees see only approved or edited
-analyses. The one write, `recording_create_action_task`, turns a suggested next
-action into a checklist task for the recorded employee through
-`create_manual_task_with_mode_with_audit` and records the link in
-`recording_action_tasks` (unique per analysis and action, so a second tap returns
-the same task); it is audited as `recording_action_task_created`.
+Menu entry **Store Intelligence** (page id `sales_recording`, path `/sales-recording`). Tabs: Home, Customer
+chats, Device tracking, Action items, Analytics and Settings; a chat opens at
+`/sales-recording/conversations/<id>`, the recorder at `/sales-recording/record`. The functions behind them
+(`recording_today`, `recording_chats_page`, `recording_conversation_card`, `recording_action_items`,
+`recording_devices_overview`, `recording_analytics`, `recording_workspace_settings`) reuse
+`recorder_can_read` and the 0379 rule that employees see only approved or edited reviews.
 
-Outcomes shown are what the conversation said, never a CRM sale: walk-in linking
-records only the queue reference, and the CRM purchase result is not synced to
-JewelOS. Device status is from heartbeats only; battery and location are not
-collected. The conversation player reuses the 0381 audited one-minute windows and
-asks for the next window when one ends.
+- Outcome: Converted, Follow up or Lost. AI suggests, a person decides (`recording_set_outcome`, append-only
+  `recording_outcomes`). It is what was said, not a bill.
+- Action items: `recording_create_action_task` turns a suggestion into one task or FMS run (unique per review and
+  action, so a second tap returns the same work); `recording_mark_action` ticks it off without a task.
+- Useful / Not useful on a coaching note (`recording_rate_note`) is kept to judge the prompt and the rubric later.
+- Device status is from heartbeats; location is not collected. A manager can name a phone.
+- The review (output v2) adds a title, one tip, why the customer came, likes, questions and star-rated steps. It
+  never states age, gender or another personal trait, and a quote that is not in the transcript is dropped.
+
 ## Validation and release gates
 
 Focused commands, from the repository root:

@@ -69,59 +69,38 @@ keep their past exports downloadable, and stay available to Ask Kiara.
 …_AND_BUYING_NEW_PRODUCT, or a saved visit form saying the customer bought). A store visit,
 a price check, or a completed FMS negotiation step is never a sale.
 
-**Store Intelligence conversations (migration 0384).** A recorded conversation linked to a
-CRM customer appears in the customer's history (`crm_client_activity`, source
-`crm_store_conversations`, kind `STORE_CONVERSATION`), so it is in Customer 360° Journey. It is
-never a purchase and never a contact. Store Intelligence's "Purchase confirmed in CRM" uses the
-purchase rule above, for visits from the recording's India day through the attribution window
-(30 days by default); one purchase visit is credited once. The CRM records no sale amounts, so
-there is no verified revenue; an estimate (confirmed purchases × configured average ticket) is
-shown only in Store Intelligence and always labelled Estimated.
-
-**Store Intelligence analytics (migration 0389).** Store Intelligence › Insights, for managers with
-*Review branch recordings*. It is not a report key and has no export.
-- Source: `recording_session_facts`, one row per recorded conversation, kept current by a queue
+**Store Intelligence analytics (migrations 0389 and 0649).** Store Intelligence > Analytics, for managers with
+*Review branch recordings*. It is not a report key and has no export. The rules are in
+`packages/core/src/salesScore/analytics.ts`; the counts come from `recording_analytics`.
+- Source: `recording_session_facts`, one row per recorded chat, kept current by a queue
   (`recording_fact_queue`) that triggers fill and every read drains (at most 2,000 rows per read).
-  The page shows when figures were taken and what is still being counted, transcribed or waiting
-  for AI review. The summary is fetched once per filter combination; drill-downs are keyset pages
-  of 25 (`recording_analytics_sessions`, metadata only: no summary, transcript, audio or customer).
-- Scope: own branch; every branch with `recording.analytics_all_branches` (default Super Admin and
-  Admin). Another branch's conversation is listed but cannot be opened from analytics.
-- Period: India business days (Asia/Kolkata), inclusive, at most 366 days. Today, This week (from
-  Monday), This month (from the 1st) or Custom. The prior period is the same number of days
-  immediately before.
-- Conversations = recordings started in the period. Customers are never counted from transcript
-  chunks or messages.
-- Average score = sum of effective scores (manager edit, else AI) ÷ scored conversations. Analysed
-  but unscored, not yet analysed, and **removed after retention** (past expiry; their analysis is
-  deleted by the 0379 retention rule) are counted separately, never as 0.
-- Average length = saved audio ÷ conversations with audio.
-- CRM outcome per conversation (0384 rules): *Confirmed* (credited purchase visit; one visit, one
-  conversation), *Credited to a later conversation*, *Lost* (verified link, CRM checked, attribution
-  window closed, no purchase), *Window still open*, *Waiting for CRM* (link not yet verified or
-  not checked) and *No customer linked*. **Eligible** = confirmed + credited elsewhere + lost +
-  open. **Confirmed conversion** = confirmed ÷ eligible. Not linked is unknown, not lost.
-- Stages need quoted transcript evidence: *Engaged* = analysed without "too little speech";
-  *Interest* = engaged with an evidenced product interest; *Price discussed* = interest with an
-  evidenced budget or price concern; *Confirmed converted* = engaged and CRM-confirmed (not nested
-  under Price). Drop-off = previous stage − stage.
-- Product type and metal/design come from fixed keyword rules on the product words
-  (`recording_product_categories`, `recording_product_elements`); price band from the evidenced
-  budget (`recording_price_band`, a bare number under ₹1,000 gives no band). Personal traits are
-  never inferred; CRM demographics are not shared with recordings.
-- Minimum sample 5: averages, rates, ranks and tiers below it show "Too few"; no denominator shows
-  "No data". Tiers: Strong 80+, Good 60–79, Needs coaching under 60.
-- Score vs conversion: Pearson r per conversation (score against confirmed 0/1, eligible and
-  scored) and per person (5+ scored and 5+ eligible), with N. Correlation is not causation.
-- Verified revenue: none (the CRM records no amounts). Estimated revenue = confirmed × configured
-  average ticket. **Opportunity at risk** (hypothetical benchmark) = conversations with evidenced
-  interest, a linked customer and no CRM purchase × confirmed conversion × average ticket; shown
-  only with a ticket and 5+ eligible.
-- Connected time (Device time) = sum of gaps of at most 2 minutes between a phone's contacts, by
-  India day, logged from 0389 onward (`recorder_device_days`). Battery is not transmitted.
-- Branch priorities are rules in `siBranchActions` (`@jewelos/core`): interrupted recordings,
-  5+ waiting reviews, average score under 60, conversion 10+ points under the branches shown,
-  interested customers without a purchase, half or more conversations without a linked customer.
+  The list behind a figure is `recording_analytics_sessions` (no transcript, audio or customer).
+- Scope: own store; every store with `recording.analytics_all_branches` (default Super Admin and Admin).
+- Period: India business days (Asia/Kolkata), inclusive, at most 366 days: Today, This week (from Monday),
+  This month (from the 1st), Last 4 weeks, Last 90 days or Other dates. Changes compare with the same
+  number of days immediately before.
+- Chats = recordings started in the period.
+- **Outcome** = Converted, Follow up or Lost. AI suggests it from what was said; a person can set it
+  (`recording_outcomes`), and the person's choice always counts. It is not a bill: JewelOS has
+  no verified sale behind it since the old CRM was removed (0443).
+- **Conversion** = Converted / chats whose outcome is known. No outcome is unknown, not lost.
+- Average score = effective scores (manager's change, else AI) / scored chats. Unscored chats are left
+  out, never counted as 0. Excellent 80+, Good 65+, Average 50+, under that Below average.
+- Stages need words from the transcript: *Engaged* = the customer took part; *Showed interest* = a
+  product interest; *Price discussed* = a budget or a price concern; *Converted* = the outcome.
+- **Estimated sales** = Converted x Average sale (Settings > Average sale); hidden while it is not set.
+  "If all matched the best" = the gap to the best store's conversion x known chats x Average sale. Both
+  are comparisons, not revenue.
+- Product type and metal / design come from fixed keyword rules on the product words
+  (`recording_product_categories`, `recording_product_elements`), the price band from the budget that was
+  said (`recording_price_band`). Age, gender and other personal traits are never inferred.
+- Minimum sample 5: a rate, average, rank or level below it shows "Too few"; nothing to divide shows a dash.
+- Score and conversion: Pearson r per chat, said in one word. It is not proof of a cause.
+- Recorded time = saved audio. Connected time = gaps of at most 2 minutes between a phone's contacts, by
+  India day (`recorder_device_days`).
+- Retention removes the audio, text and review of a chat after "Keep audio for" days. The chat still counts, and
+  so does an outcome a person set; its score, products and AI outcome no longer do. A period longer than the
+  retention therefore has fewer figures behind it.
 
 **FMS.** Rows come only from steps that actually ran. A repeated stage is a new row with
 its visit number. Skipped and stopped steps keep those statuses. *Timing*: on time when

@@ -509,32 +509,23 @@ without a second page scroll bar.
 - Dropdown Master: lists and options panes scroll independently (1280 px+);
   New list in the header, Add item on the open list; phones: All lists.
 
-### Sales recording analysis (0379) - 2026-11-05
+### Store Intelligence (0379, 0649) - 2026-12-26
 
-Backend (0379) plus Conversation review screen and 0380 settings call.
-
-- Sales score settings appear only for Admins/Super Admin/managers with review;
-  **Turn analysis on/off** only for Developer Mode authority. Staff see nothing.
-- On a Ready recording: score or "No score" with reasons, weights shown as
-  configured → effective, evidence buttons highlight the quoted Final transcript
-  line, Readable / Original language / English switch.
-- Manager: Flag/Comment/score edits/correction/rescore refuse an empty note;
-  Approve makes the review visible to the recorded employee.
-- Phone width: review, score edit and correction forms fit without sideways scroll.
-
-- With analysis off, a finished recording still reaches Ready and creates a
-  machine transcript revision (worker flag on) but no analysis job.
-- A short recording (under 25 words) gives **insufficient evidence**, never a score.
-- A manager in the same branch reads the analysis; the recorded employee does
-  not until it is approved; a peer and an other-branch manager are refused.
-- A transcript correction creates revision 2 with the same segment IDs and
-  times; revision 1 is unchanged. Rescore keeps the earlier analysis.
-- Live recording, pause/resume, Stop and provisional text behave as before.
-- Evidence playback (0381): a manager's evidence button plays that moment and
-  **Play** beside a line plays it; **Close** stops it. Each listen adds a
-  `recording_audio_played` audit row. The recorded employee sees no **Play**;
-  an other-branch manager is refused; an expired recording plays nothing.
-  Android app: playback works inside the WebView.
+- Tabs: a salesperson has Home, Customer chats and Action items; a manager also Device tracking, Analytics and
+  Settings. A manager's address opened by a salesperson opens Home. Old `/coaching` links open Analytics > Coaching.
+- Recording: consent first; Pause, Resume, Finish; airplane mode for a minute, then the audio still arrives; Saved
+  only after the last piece.
+- A finished chat goes from Being prepared to Ready with a title, score and outcome. With analysis off it still gets
+  its transcript. Under 25 words there is no score.
+- The manager approves; only then does the salesperson see the review. A peer and another store's manager see nothing.
+- Outcome set by hand stays after Score again, and Analytics follows it.
+- Playing a moment, a transcript line and the whole chat; each listen adds a `recording_audio_played` audit row. The
+  salesperson has no player. Download only with its permission.
+- Correct transcript makes a new version; Score again keeps the earlier review.
+- Action items: Assign makes one task, a second tap does not make another; Done and back.
+- Delete chat: gone from every list at once; the audio is erased by the worker within minutes.
+- Analytics: each page with Today, one store and one associate; a figure opens its chats; back keeps the choices.
+- Phone width: every tab without sideways scroll, in light and dark.
 
 ### Notifications
 
