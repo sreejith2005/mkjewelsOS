@@ -40,8 +40,8 @@ export type CustomerTableState = Readonly<{
 }>;
 
 export const CUSTOMER_TABLE_PAGE_SIZE = 50;
-/** The server reads up to 60 columns and 50 conditions per group. */
-export const CUSTOMER_TABLE_MAX_COLUMNS = 60;
+/** The most columns on screen or in a file: customer.max_columns() on the server (migration 0640). */
+export const CUSTOMER_MAX_COLUMNS = 250;
 
 export const DEFAULT_CUSTOMER_TABLE_COLUMNS: readonly string[] = ["name", "phone", "segment", "city", "client_category", "store", "last_attempt_at", "last_purchase_at"];
 export const EMPTY_CUSTOMER_TABLE_STATE: CustomerTableState = {
@@ -130,7 +130,7 @@ export function customerFilterCount(group: CustomerFilterGroup): number {
 export function customerTableRequest(state: CustomerTableState, page: number, pageSize: number = CUSTOMER_TABLE_PAGE_SIZE) {
   const filter = wire(state.filter);
   return {
-    columns: state.columns.slice(0, CUSTOMER_TABLE_MAX_COLUMNS),
+    columns: state.columns.slice(0, CUSTOMER_MAX_COLUMNS),
     ...(filter.items.length ? { filter } : {}),
     sort: state.sort.map((item) => ({ field: item.field, dir: item.dir })),
     ...(state.query.trim() ? { q: state.query.trim() } : {}),

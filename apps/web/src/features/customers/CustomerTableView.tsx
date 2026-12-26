@@ -5,7 +5,7 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FILTER_OPERATOR_LABELS, CUSTOMER_TABLE_MAX_COLUMNS, CUSTOMER_TABLE_PAGE_SIZE, customerCellText, customerFilterCount,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_FILTER_OPERATOR_LABELS, CUSTOMER_MAX_COLUMNS, CUSTOMER_TABLE_PAGE_SIZE, customerCellText, customerFilterCount,
   customerCodeFallbackLabel, customerFilterOperators, hasPermission, customerFilterValueKind, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, formatPhone,
   type CustomerDataProblem, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableState,
 } from "@jewelos/core";
@@ -150,7 +150,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
       </div>
 
       {panel === "columns" && fields ? (
-        <Drawer description={`Up to ${CUSTOMER_TABLE_MAX_COLUMNS} columns. Exports can still choose their own columns.`} onClose={() => setPanel(null)} title={`Columns (${state.columns.length})`} width="xl">
+        <Drawer description={`Up to ${CUSTOMER_MAX_COLUMNS} columns. Exports can still choose their own columns.`} onClose={() => setPanel(null)} title={`Columns (${state.columns.length})`} width="xl">
           <ColumnPicker columns={state.columns} fields={fields} onChange={(columns) => change({ columns })} onClose={() => setPanel(null)} />
         </Drawer>
       ) : null}
@@ -252,7 +252,7 @@ export function ColumnPicker({ fields, columns, onChange, onClose }: {
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const shown = fields.filter((field) => !query.trim() || field.label.toLowerCase().includes(query.trim().toLowerCase()));
   const cards = [...new Set(shown.map((field) => field.card))];
-  const toggle = (key: string) => onChange(columns.includes(key) ? columns.filter((item) => item !== key) : [...columns, key].slice(0, CUSTOMER_TABLE_MAX_COLUMNS));
+  const toggle = (key: string) => onChange(columns.includes(key) ? columns.filter((item) => item !== key) : [...columns, key].slice(0, CUSTOMER_MAX_COLUMNS));
   const move = (index: number, by: number) => {
     const next = [...columns];
     const [item] = next.splice(index, 1);

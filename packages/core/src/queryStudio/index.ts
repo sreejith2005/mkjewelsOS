@@ -8,7 +8,7 @@
  * calls the customer table as the signed-in person, so the existing scope, masking, access limits
  * and field checks all still apply. Field names come only from the server's field catalogue.
  */
-import { CUSTOMER_TABLE_MAX_COLUMNS, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, customerFilterValueKind, type CustomerFieldType, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableSort, type CustomerTableState } from "../customerMaster/table";
+import { CUSTOMER_MAX_COLUMNS, DEFAULT_CUSTOMER_TABLE_COLUMNS, EMPTY_CUSTOMER_TABLE_STATE, customerFilterValueKind, type CustomerFieldType, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableSort, type CustomerTableState } from "../customerMaster/table";
 
 export const QUERY_SPEC_VERSION = 1;
 /** The datasets Query Studio can read. v1: the main client database (CRM V1). */
@@ -56,7 +56,7 @@ export function validateQuerySpec(spec: unknown, fields: readonly CustomerTableF
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const columns = Array.isArray(value.columns) ? value.columns.filter((key): key is string => typeof key === "string") : [];
   if (!columns.length) throw new QueryError("Choose at least one column.");
-  if (columns.length > CUSTOMER_TABLE_MAX_COLUMNS) throw new QueryError(`At most ${CUSTOMER_TABLE_MAX_COLUMNS} columns.`);
+  if (columns.length > CUSTOMER_MAX_COLUMNS) throw new QueryError(`At most ${CUSTOMER_MAX_COLUMNS} columns.`);
   for (const key of columns) if (!byKey.has(key)) throw new QueryError(`The column "${key}" is not available to you.`);
   const sort = Array.isArray(value.sort) ? value.sort : [];
   for (const item of sort) {
