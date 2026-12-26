@@ -22,6 +22,7 @@ describe("the slim ExcelJS build", () => {
   it("drops the cryptography and CSV libraries and keeps the rest", () => {
     expect(slim).toBeTruthy();
     expect(slim).not.toContain("secp256k1");
+    expect(slim).not.toContain("customParseFormat");
     expect(gzipSync(slim).length).toBeLessThan(gzipSync(original).length - 60_000);
   });
 
