@@ -51,3 +51,32 @@ Admin, who alone configures upload schemas. Uploading keeps the rules of 0564.
 ## Release
 
 Apply 0632 before the web app goes live: the old database ignores status rules.
+
+## Uploading (migration 0635, owner 2026-12-26)
+
+- **Only the key matters.** A row is invalid only for its Unique Key, a column ticked **Required**, or a column the
+  workflow uses (title, branch, department, employee, due date, status, conditions). Any other unreadable value, such as
+  a phone cell holding two numbers, is left blank and the row says so. An invalid row names its record, since its values
+  are not kept.
+- **Days off.** If the step falls due on its employee's day off and no buddy is free, an upload gives it to that
+  employee. Before, every such record failed ("Workflow activation failed (23514)"): a Saturday upload to someone off on
+  Sunday stopped completely. A step a person completes or starts by hand still asks for a buddy or a handoff.
+- **The reason is shown** ("Could not start: ..."). Only the engine's own messages, with phone-like numbers removed.
+- **Totals are buttons**: a total lists its own rows.
+- **Speed.** `fms_upload_private.run_queue()` works in groups of 25 for up to 8 of the job's 10 seconds, saving each
+  group, instead of 50 rows every 10 seconds.
+
+## The client of an order (migration 0636, owner 2026-12-26)
+
+- An uploaded column of type **Phone number** says whose order it is. `fms_upload_private.records.phones` keeps the
+  normalized numbers (a trigger; existing records were filled).
+- **Client 360 > Orders** (`crm_v1_client_orders` / `crm_v2_client_orders`, body `crm_client_orders__v2`) finds the orders
+  by the client's numbers when it is opened: nothing is copied, so the step is always the present one, a number added later
+  finds earlier orders, and a corrected number moves the order. Only within the client's franchise (one number may be two
+  people in Mumbai and Ahmedabad).
+- An upload never creates or changes a client, and an order is not a contact: it does not change "Last interaction".
+- **Access.** Whoever may open the client (`crm.view`, franchise) sees the order with the columns ticked **Show to User**;
+  numbers are masked without full-number access. **View order** only for those who may see the work. No new permission.
+- The upload's results say how many of its numbers are clients (`fms_upload_client_matches`, counts only, for people with
+  CRM access).
+- Kiara has no read tool for this; the app help describes it.

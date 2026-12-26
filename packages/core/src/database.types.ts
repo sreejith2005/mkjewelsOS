@@ -10915,6 +10915,7 @@ export type Database = {
         Args: { p_profile: string; p_task: string }
         Returns: undefined
       }
+      fms_upload_client_matches: { Args: { p_batch_id: string }; Returns: Json }
       get_fms_upload_batch: {
         Args: { p_batch_id: string; p_offset?: number; p_status?: string }
         Returns: Json

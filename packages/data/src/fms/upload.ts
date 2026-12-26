@@ -38,6 +38,13 @@ export async function getFmsUploadBatch(batchId: string, status: string, offset:
     return { row: count(row.row), status: text(row.status), detail: text(row.detail), reference: text(row.reference), values: parseFmsImportedFields(row.values) };
   }) };
 }
+/** How many of the upload's phone numbers are clients (migration 0636); null without CRM access. */
+export async function getFmsUploadClientMatches(batchId: string): Promise<Readonly<{ withPhone: number; withoutPhone: number; clients: number }> | null> {
+  const value = await result(getSupabase().rpc("fms_upload_client_matches", { p_batch_id: batchId }));
+  if (!value) return null;
+  const v = record(value);
+  return { withPhone: count(v.with_phone), withoutPhone: count(v.without_phone), clients: count(v.clients) };
+}
 export async function listFmsUploadBatches(flowId: string, offset: number) {
   const value = await result(getSupabase().rpc("list_fms_upload_batches", { p_flow_id: flowId, p_offset: offset }));
   return items(value).map(raw => {
