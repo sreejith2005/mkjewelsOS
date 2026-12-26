@@ -104,7 +104,7 @@ export type PcHomeWork = {
   tabs: Record<PcHomeTab, number>;
   summary: { total: number; done: number; on_time: number; late: number; untimed: number; pending: number; overdue: number; mine: number; supervised: number };
   slots: { due: number; done: number };
-  /** `follow`: how many wait for Follow-up 1, 2 and 3 (0613). `mine`: the coordinator's own open work (0640). */
+  /** `follow`: how many wait for Follow-up 1, 2 and 3 (0613). `mine`: the coordinator's own open work (0641). */
   categories: Record<PcHomeCategory, { total: number; overdue: number; mine?: number; follow?: Record<"1" | "2" | "3", number> }>;
   rows: PcHomeRow[];
 };

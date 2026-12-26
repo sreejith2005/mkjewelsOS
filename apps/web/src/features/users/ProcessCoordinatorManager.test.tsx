@@ -63,7 +63,7 @@ describe("Process Coordinator management", () => {
   });
 });
 
-describe("FMS workflows of a coordinator (0640)", () => {
+describe("FMS workflows of a coordinator (0641)", () => {
   const withFlows = (canManage = true) => ({
     ...management(canManage), flows: [{ id: "f1", name: "Order to delivery", live: true, open_steps: 3 }, { id: "f2", name: "Instagram", live: true, open_steps: 1 }],
     responsibilities: [rule("c1", "crm"), { ...rule("c1", "crm"), id: "w1", scope_kind: "workflow", department_id: null, flow_family_id: "f1" }],

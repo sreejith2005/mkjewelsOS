@@ -74,7 +74,7 @@ export async function saveDepartmentResponsibilities(input: {
 const assignmentsPayload = (key: "flow_family_id" | "coordinator_id", items: readonly PcAssignment[]) =>
   items.map((item) => ({ [key]: item.id, responsibility: item.responsibility, backup_rank: item.backup_rank }));
 
-/** All the FMS workflows of one coordinator (0640). The same rows as `saveFlowCoordinators`. */
+/** All the FMS workflows of one coordinator (0641). The same rows as `saveFlowCoordinators`. */
 export async function saveWorkflowResponsibilities(coordinatorId: string, workflows: readonly PcAssignment[]): Promise<void> {
   const { error } = await db().rpc("pc_save_workflow_responsibilities_v1", { p_coordinator: coordinatorId, p_assignments: assignmentsPayload("flow_family_id", workflows) });
   fail("Save workflows", error);

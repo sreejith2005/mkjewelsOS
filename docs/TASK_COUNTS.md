@@ -45,7 +45,7 @@ The deadline is the revised date, else the due date, else the planned date. Days
 | Task Control Overview, People, branch and department | `get_employee_task_progress` |
 | Task Control Tasks | `get_task_evidence_workspace`; each row says if it is counted and why not |
 | Person report, Dashboard, EM report | `get_task_performance_dashboard_v1`, lists from `get_task_performance_records_v1` |
-| A coordinator's "Your work" | `get_pc_home_work_v1`, `get_pc_work_list_v1`: their own and supervised work. Today also has their own open FMS steps with a later date (0640), so it can be higher than the dark card |
+| A coordinator's "Your work" | `get_pc_home_work_v1`, `get_pc_work_list_v1`: their own and supervised work. Today also has their own open FMS steps with a later date (0641), so it can be higher than the dark card |
 | Tasks pages | `task_workspace_page` and `fms_workspace_rows`: one row per task, one page each for tasks and FMS |
 
 The Tasks pages list work rather than score it, so My tasks and FMS together make up a person's Home figure.

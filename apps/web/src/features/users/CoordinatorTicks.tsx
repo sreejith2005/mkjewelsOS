@@ -5,7 +5,7 @@ export type CoordinatorTick = Readonly<{ id: string; name: string; hint?: ReactN
 
 /**
  * A tick list where each ticked row says how it is held: Primary, Shared or Backup (with its order). Used for the
- * workflows of one coordinator (Users) and the coordinators of one workflow (FMS), which save the same rows (0640).
+ * workflows of one coordinator (Users) and the coordinators of one workflow (FMS), which save the same rows (0641).
  */
 export function CoordinatorTicks({ disabled = false, items, label, onChange, value }: Readonly<{
   disabled?: boolean; items: readonly CoordinatorTick[]; label: string; onChange: (value: PcAssignment[]) => void; value: readonly PcAssignment[];

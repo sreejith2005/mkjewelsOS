@@ -105,7 +105,7 @@ describe("Process Coordinator Home", () => {
   });
 });
 
-it("shows how many FMS steps are the coordinator's own and opens them (0640)", async () => {
+it("shows how many FMS steps are the coordinator's own and opens them (0641)", async () => {
   const data = page();
   api.fetchPcHomeWork.mockResolvedValue({ ...data, categories: { ...data.categories, fms: { total: 81, overdue: 0, mine: 81, follow: { "1": 0, "2": 0, "3": 0 } } } });
   const onNavigate = vi.fn();

@@ -7,7 +7,7 @@ import { CoordinatorTicks, sameAssignments } from "@/features/users/CoordinatorT
 const chosen = (data: FlowCoordinators): PcAssignment[] => data.coordinators.flatMap((c) => (c.responsibility ? [{ id: c.id, responsibility: c.responsibility, backup_rank: c.backup_rank }] : []));
 
 /**
- * Which Process Coordinators follow up one workflow (migration 0640), opened from the workflow's card and from the
+ * Which Process Coordinators follow up one workflow (migration 0641), opened from the workflow's card and from the
  * builder. The same setting as Users > Process Coordinators > FMS workflows; it applies to every version and to runs
  * already going, at once, without publishing.
  */

@@ -1,4 +1,4 @@
--- 0640: Process Coordinators per FMS workflow, and a coordinator's own FMS steps (synthetic data only).
+-- 0641: Process Coordinators per FMS workflow, and a coordinator's own FMS steps (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -7,8 +7,8 @@ select no_plan();
 insert into auth.users(id, aud, role, email, created_at, updated_at)
 select ('63700000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'authenticated', 'authenticated', 'fco-' || n || '@example.invalid', now(), now()
 from generate_series(1, 7) n;
-insert into tenants(id, name, slug) values ('63710000-0000-4000-8000-000000000001', 'FMS coordinators', 'fms-coordinators-0640'),
-  ('63710000-0000-4000-8000-000000000002', 'Other company', 'fms-coordinators-0640-b');
+insert into tenants(id, name, slug) values ('63710000-0000-4000-8000-000000000001', 'FMS coordinators', 'fms-coordinators-0641'),
+  ('63710000-0000-4000-8000-000000000002', 'Other company', 'fms-coordinators-0641-b');
 insert into branches(id, tenant_id, name, code) values
   ('63720000-0000-4000-8000-000000000001', '63710000-0000-4000-8000-000000000001', 'Head office', 'FCO-HO'),
   ('63720000-0000-4000-8000-000000000002', '63710000-0000-4000-8000-000000000002', 'Elsewhere', 'FCO-EL');
@@ -21,7 +21,7 @@ insert into dropdown_masters(id, tenant_id, master_type, label, value, is_active
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, personal_mobile, email, employee_code, user_role, designation_id, working_status, account_status, is_login_enabled, week_off)
 select ('63740000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('63700000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid,
   ('63710000-0000-4000-8000-00000000000' || f.t)::uuid, ('63720000-0000-4000-8000-00000000000' || f.t)::uuid, ('63730000-0000-4000-8000-00000000000' || f.dep)::uuid,
-  f.name, '00064000' || lpad(f.n::text, 2, '0'), 'fco-' || f.n || '@example.invalid', 'FCO-' || f.n, f.role::user_role,
+  f.name, '00064100' || lpad(f.n::text, 2, '0'), 'fco-' || f.n || '@example.invalid', 'FCO-' || f.n, f.role::user_role,
   case when f.pc then '63750000-0000-4000-8000-000000000001'::uuid end, 'active', 'active', true, '{}'
 from (values (1, 'Zzq Admin', 'super_admin', 2, false, 1), (2, 'Zzq Dept Pc', 'staff', 2, true, 1), (3, 'Zzq Sales', 'staff', 1, false, 1),
   (4, 'Zzq Flow Pc', 'staff', 2, true, 1), (5, 'Zzq Backup Pc', 'staff', 2, true, 1), (6, 'Zzq Other Admin', 'super_admin', 3, false, 2)) as f(n, name, role, dep, pc, t);

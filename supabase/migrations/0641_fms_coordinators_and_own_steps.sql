@@ -1,4 +1,4 @@
--- 0640: The Process Coordinator of each FMS workflow, and a coordinator's own FMS steps on Home (owner 2026-12-26).
+-- 0641: The Process Coordinator of each FMS workflow, and a coordinator's own FMS steps on Home (owner 2026-12-26).
 --
 -- 1. A workflow has its own Process Coordinators, chosen in Users > Process Coordinators (tick workflows per coordinator) or
 --    from the workflow in FMS (tick coordinators per workflow). Both save the same rows (pc_responsibilities, 'workflow').
@@ -14,22 +14,22 @@
 -- Nothing here changes who may complete work or the task count rule (0618).
 set search_path = public, extensions;
 
-create function pg_temp.patch_0640(sig text, old_text text, new_text text, expected int default 1)
+create function pg_temp.patch_0641(sig text, old_text text, new_text text, expected int default 1)
 returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body := replace(pg_get_functiondef(sig::regprocedure), E'\r', '');
   matches := (length(body) - length(replace(body, old_text, ''))) / length(old_text);
-  if matches <> expected then raise exception '0640: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
+  if matches <> expected then raise exception '0641: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
   execute replace(body, old_text, new_text);
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Who supervises: the workflow's coordinators first
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0640('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
+select pg_temp.patch_0641('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
   $o$v_employee_level boolean;$o$, $n$v_employee_level boolean; v_flow_level boolean; v_flow_done boolean;$n$);
-select pg_temp.patch_0640('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
+select pg_temp.patch_0641('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
   $o$  for r in
     select x.id,$o$,
   $n$  v_flow_level:=p_flow is not null and exists(select 1 from pc_responsibilities x where x.tenant_id=p_tenant and x.revoked_at is null
@@ -38,9 +38,9 @@ select pg_temp.patch_0640('public.pc_resolve_supervisors(uuid,uuid,uuid,timestam
 
   for r in
     select x.id,$n$);
-select pg_temp.patch_0640('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
+select pg_temp.patch_0641('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
   $o$order by (x.responsibility='backup')$o$, $n$order by (v_flow_level and x.scope_kind<>'workflow'),(x.responsibility='backup')$n$);
-select pg_temp.patch_0640('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
+select pg_temp.patch_0641('public.pc_resolve_supervisors(uuid,uuid,uuid,timestamptz)',
   $o$  loop
     if r.responsibility='backup' then$o$,
   $n$  loop
@@ -214,10 +214,10 @@ begin
 end $$;
 
 -- The workflows to choose from: live or being drafted, still running, or already given to someone. With their open steps.
-select pg_temp.patch_0640('public.pc_get_management_v1()',
+select pg_temp.patch_0641('public.pc_get_management_v1()',
   $o$jsonb_build_object('id',x.family_id,'name',x.name) order by x.name)$o$,
   $n$jsonb_build_object('id',x.family_id,'name',x.name,'live',x.live,'open_steps',x.open_steps) order by x.name)$n$);
-select pg_temp.patch_0640('public.pc_get_management_v1()',
+select pg_temp.patch_0641('public.pc_get_management_v1()',
   $o$select distinct on (f.family_id) f.family_id,f.name from fms_flows f where f.tenant_id=a.tenant_id and f.status in ('published','archived')
       order by f.family_id,(f.status='published') desc,f.version desc) x)$o$,
   $n$select distinct on (f.family_id) f.family_id,f.name,f.status='published' live,(select count(*) from fms_instances fi join fms_instance_stages v on v.fms_instance_id=fi.id
@@ -237,28 +237,28 @@ select pg_temp.patch_0640('public.pc_get_management_v1()',
 create function pc_in_today(p_bucket text, p_mine boolean, p_category text)
 returns boolean language sql immutable as $$ select p_bucket in ('overdue', 'today', 'done') or (p_mine and p_category = 'fms') $$;
 
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$s.bucket in ('overdue','today','done')$o$, $n$pc_in_today(s.bucket,s.mine,s.category)$n$);
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$'today',count(*) filter(where bucket in ('overdue','today','done')),$o$, $n$'today',count(*) filter(where pc_in_today(bucket,mine,category)),$n$);
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$from shaped where bucket in ('overdue','today','done'))$o$, $n$from shaped where pc_in_today(bucket,mine,category))$n$);
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$'pending',count(*) filter(where bucket='today'),$o$, $n$'pending',count(*) filter(where bucket in ('today','upcoming','no_date')),$n$);
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$over(partition by v.category order by$o$, $n$over(partition by v.category order by
       (v.category='fms' and v.mine and v.bucket<>'done') desc,$n$);
-select pg_temp.patch_0640('public.get_pc_home_work_v1(text,integer)',
+select pg_temp.patch_0641('public.get_pc_home_work_v1(text,integer)',
   $o$'follow',(select jsonb_build_object($o$,
   $n$'mine',(select count(*) from viewed v where v.category=c.category and v.follow='mine'),
         'follow',(select jsonb_build_object($n$);
 
-select pg_temp.patch_0640('public.get_pc_work_list_v1(jsonb,integer,integer)',
+select pg_temp.patch_0641('public.get_pc_work_list_v1(jsonb,integer,integer)',
   $o$s.bucket in ('overdue','today','done')$o$, $n$pc_in_today(s.bucket,s.mine,s.category)$n$);
-select pg_temp.patch_0640('public.get_pc_work_list_v1(jsonb,integer,integer)',
+select pg_temp.patch_0641('public.get_pc_work_list_v1(jsonb,integer,integer)',
   $o$'today',count(*) filter(where bucket in ('overdue','today','done')),$o$, $n$'today',count(*) filter(where pc_in_today(bucket,mine,category)),$n$);
 -- Every workflow with open work for this person, or that they are the coordinator of; the numbers are those of the tab.
-select pg_temp.patch_0640('public.get_pc_work_list_v1(jsonb,integer,integer)',
+select pg_temp.patch_0641('public.get_pc_work_list_v1(jsonb,integer,integer)',
   $o$      from (select v.flow_id,min(v.flow_name) name,count(*)::int total,count(*) filter(where v.bucket='overdue')::int overdue
         from viewed v where v.flow_id is not null group by v.flow_id) x)$o$,
   $n$      from (select k.flow_id,k.name,(select count(*)::int from viewed v where v.flow_id=k.flow_id) total,
@@ -272,14 +272,14 @@ select pg_temp.patch_0640('public.get_pc_work_list_v1(jsonb,integer,integer)',
               and r.revoked_at is null and r.starts_on<=v_today and (r.ends_on is null or r.ends_on>=v_today)) n
           where n.name is not null group by n.flow_id) k) x)$n$);
 
-select pg_temp.patch_0640('public.pc_work_rows_v1(uuid,uuid,text)',
+select pg_temp.patch_0641('public.pc_work_rows_v1(uuid,uuid,text)',
   $o$concat(ff.name,' · ',st.name),fi.reference_number$o$,
   $n$concat_ws(' · ',case when strpos(lower(fi.title),lower(ff.name))=0 then nullif(btrim(fi.title),'') end,ff.name,st.name),fi.reference_number$n$);
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. Home's FMS steps: only steps that still wait
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0640('public.get_home_summary(jsonb)',
+select pg_temp.patch_0641('public.get_home_summary(jsonb)',
   $o$    where fis.status in ('pending','in_progress','in_review','blocked','overdue')
       and fi.tenant_id=v_actor.tenant_id$o$,
   $n$    where fis.status in ('pending','in_progress','in_review','blocked','overdue')

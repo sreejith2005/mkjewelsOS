@@ -592,7 +592,7 @@ Replaces the matching lines of 2026-12-22.
 
 - [ ] Client 360 > **Orders** lists uploaded FMS orders by the client's numbers, with **View order** for those who may see the work. An upload creates no client. No Kiara read tool.
 
-## 26 December 2026: Process Coordinators per FMS workflow (0640)
+## 26 December 2026: Process Coordinators per FMS workflow (0641)
 
 - Users > Process Coordinators: tab **FMS workflows** and the button **FMS workflows** on each coordinator's card; "Workflow & employee rules" is now **Employee rules**.
 - FMS: **Process Coordinators** in a workflow's "⋯" menu and the shield button in the builder. The same setting as in Users.

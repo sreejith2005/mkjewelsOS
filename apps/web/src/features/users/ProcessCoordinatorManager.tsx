@@ -318,7 +318,7 @@ function DepartmentEditor({ coordinator, data, onClose, onSaved }: { coordinator
   );
 }
 
-// ------------------------------------------------------------------------------- workflows (0640)
+// ------------------------------------------------------------------------------- workflows (0641)
 
 const stepsLabel = (n: number | undefined) => `${n ?? 0} open ${n === 1 ? "step" : "steps"}`;
 

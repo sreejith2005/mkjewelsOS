@@ -86,7 +86,7 @@ export function FMSBuilderPage() {
   const [editCaps, setEditCaps] = useState<FmsFlowCapabilities>(() => fmsFlowCapabilities(true, null));
   // Per-workflow grants of the signed-in person; builders do not need them. Missing on error = no extra access.
   const [myAccess, setMyAccess] = useState<ReadonlyMap<string, FmsFlowAccessLevel>>(new Map());
-  /** The workflow whose Process Coordinators are open (0640). */
+  /** The workflow whose Process Coordinators are open (0641). */
   const [coordinatorsFor, setCoordinatorsFor] = useState<FmsFlowRow | null>(null);
   const [accessFor, setAccessFor] = useState<FmsFlowRow | null>(null);
   const [tasksFor, setTasksFor] = useState<FlowFamily | "all" | null>(() => parseFmsAssignedWorkPath(window.location.href) ? "all" : null);
