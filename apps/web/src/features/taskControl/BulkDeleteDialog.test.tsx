@@ -24,6 +24,19 @@ it("defaults full Delete All to series deletion and still requires confirmation"
   await waitFor(() => expect(api.execute).toHaveBeenCalledWith(expect.any(Array), true, "", expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), "stage"));
   await waitFor(() => expect(finished).toHaveBeenCalled());
 });
+it("keeps Not completed deletion within the matching occurrences and FMS selection", async () => {
+  api.prepare.mockResolvedValue([{ id: "one", task_template_id: "series" }]);
+  api.execute.mockResolvedValue({ succeeded: ["one"], failed: [] });
+  const filter = { range: "all_time", view: "remaining" };
+  render(<BulkDeleteDialog request={{ filter, selected: null }} onClose={vi.fn()} onFinished={vi.fn().mockResolvedValue(undefined)} onOpenCompanyReset={vi.fn()} />);
+  await screen.findByText("1 task(s) selected for deletion.");
+  expect(api.prepare).toHaveBeenCalledWith(filter, null, expect.any(Function), expect.any(Function), undefined);
+  expect(screen.queryByLabelText("Delete entire recurring series")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Preview company-wide deletion" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledWith(expect.any(Array), false, "", expect.any(Function), expect.any(Function), expect.any(Function), expect.any(Function), "stage"));
+});
+
 it("shows partial failures rather than claiming all tasks were deleted", async () => {
   api.prepare.mockResolvedValue([{ id: "failed", task_template_id: null }]);
   api.execute.mockResolvedValue({ succeeded: [], failed: [{ id: "failed", message: "Permission denied" }] });

@@ -23,7 +23,8 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
   onOpenCompanyReset?: (() => void) | undefined;
 }>) {
   const [targets, setTargets] = useState<TaskDeleteTarget[] | null>(null);
-  const [series, setSeries] = useState(request.selected === null);
+  const unfinishedOnly = request.filter.view === "remaining";
+  const [series, setSeries] = useState(request.selected === null && !unfinishedOnly);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -35,11 +36,11 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
   const inFlight = useRef(false);
   useEffect(() => {
     let cancelled = false;
-    void prepareTaskBulkDelete(request.filter, request.selected, fetchTaskEvidenceWorkspace, (ids) => readTaskDeleteTargets(supabase, ids), (filter) => readTaskDeleteSchedules(supabase, filter))
+    void prepareTaskBulkDelete(request.filter, request.selected, fetchTaskEvidenceWorkspace, (ids) => readTaskDeleteTargets(supabase, ids), unfinishedOnly ? undefined : (filter) => readTaskDeleteSchedules(supabase, filter))
       .then((rows) => { if (!cancelled) setTargets(rows); })
       .catch((caught: unknown) => { if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not prepare deletion."); });
     return () => { cancelled = true; };
-  }, [request]);
+  }, [request, unfinishedOnly]);
   const steps = useMemo(() => targets?.filter((row) => row.kind === "fms_step") ?? [], [targets]);
   useEffect(() => {
     if (!fmsScope || !steps.length) return;
@@ -90,7 +91,7 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
       {result ? <Notice tone={result.failed.length ? "danger" : "task"}>
         {result.succeeded.length} of {chosen?.length ?? 0} work selections processed.
         {result.failed.length ? ` ${result.failed.length} remain for retry. ${result.failed[0]?.message ?? ""}` : ""}
-        {result.failed.length && !onOpenCompanyReset && request.filter.kind !== "fms" ? " Tasks remain selected. Use Delete all matching to include remaining schedules." : ""}
+        {result.failed.length && !onOpenCompanyReset && !unfinishedOnly && request.filter.kind !== "fms" ? " Tasks remain selected. Use Delete all matching to include remaining schedules." : ""}
         {series && chosen?.some((row) => row.task_template_id) ? " Completed history and evidence were preserved." : ""}
       </Notice> : targets ? <>
         <p className="font-semibold">{[tasks ? `${tasks} task(s)` : "", schedules ? `${schedules} schedule(s)` : "", steps.length ? fmsScope === "run" ? `${fmsRuns} FMS run(s)` : `${looked ? allowed.size : steps.length} FMS stage(s)` : "", startForms ? `${startForms} FMS start form(s)` : ""].filter(Boolean).join(", ") || "Nothing"} selected for deletion.</p>
@@ -105,7 +106,7 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
           </div> : null}
         </fieldset> : null}
         {needsTyping ? <Field label="Type DELETE to confirm"><input autoCapitalize="characters" autoComplete="off" className="task-field" disabled={busy} onChange={(event) => setTyped(event.target.value)} spellCheck={false} value={typed} /></Field> : null}
-        {targets.some((row) => row.task_template_id) ? <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={busy} checked={series} onChange={(event) => setSeries(event.target.checked)} />Delete entire recurring series</label> : null}
+        {!unfinishedOnly && targets.some((row) => row.task_template_id) ? <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={busy} checked={series} onChange={(event) => setSeries(event.target.checked)} />Delete entire recurring series</label> : null}
         {tasks + schedules > 0 ? <Notice>{series ? "For recurring tasks, this also removes unfinished occurrences outside the date/status view and stops future generation. Delete all includes matching inactive and not-yet-generated schedules; schedule scope follows employee, branch, department, search and work type. Completed history and evidence are preserved." : "Regular tasks are deleted as selected occurrences. Recurring schedules continue creating future tasks."}</Notice> : null}
         <Field label={needsReason ? "Reason (required)" : "Reason (optional)"}><textarea disabled={busy} maxLength={1000} className="task-field" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       </> : !error ? <p role="status">Preparing all matching tasks…</p> : null}
@@ -113,7 +114,7 @@ export function BulkDeleteDialog({ request, onClose, onFinished, onOpenCompanyRe
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} variant="secondary" onClick={onClose}>{result ? "Close" : "Cancel"}</Button>
         {!result ? <Button disabled={busy || !ready} variant="danger" onClick={() => void remove()}>Confirm deletion</Button> : null}
-        {onOpenCompanyReset && (!result || result.failed.length > 0) ? (
+        {onOpenCompanyReset && !unfinishedOnly && (!result || result.failed.length > 0) ? (
           <Button disabled={busy} variant="secondary" onClick={onOpenCompanyReset}>Preview company-wide deletion</Button>
         ) : null}
       </div>
