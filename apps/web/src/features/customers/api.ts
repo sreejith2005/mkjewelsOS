@@ -1,6 +1,6 @@
 /** The customer master reads the audited customer RPCs through the shared data layer. */
 export {
-  CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
+  CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerProfileRead, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
   loadCustomerProfile, loadCustomerTimeline, loadCustomerTimelinePage, CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
   loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy, loadCustomerRejectedWords, rejectCustomerSearchWord,
   loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, revertCustomerEdit, loadCustomerEditHistory,

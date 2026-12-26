@@ -9,6 +9,7 @@ import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
+import type { CustomerClientPage } from "@/features/customers/api";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
 
@@ -22,7 +23,8 @@ export function usePagedTab<T extends PagedTab>(clientCode: string, tab: T, roun
   const [state, setState] = useState<{ key: string; page: CrmV2TabPage<T> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const key = `${clientCode}|${tab}|${round}`;
+  const [attempt, setAttempt] = useState(0);
+  const key = `${clientCode}|${tab}|${round}|${attempt}`;
   const keyRef = useRef(key);
   keyRef.current = key;
   useEffect(() => {
@@ -46,13 +48,13 @@ export function usePagedTab<T extends PagedTab>(clientCode: string, tab: T, roun
       .catch((caught: unknown) => setError(errorMessage(caught)))
       .finally(() => setMore(false));
   }, [clientCode, current, key, more, tab]);
-  return { page: current, error, loadingMore: more, hasMore: !!current && current.rows.length < current.total, loadMore };
+  return { page: current, error, loadingMore: more, hasMore: !!current && current.rows.length < current.total, loadMore, retry: () => setAttempt((value) => value + 1) };
 }
 
 function TabFrame<T extends PagedTab>({ tab, title, empty, children }: {
   tab: ReturnType<typeof usePagedTab<T>>; title?: ReactNode; empty: ReactNode; children: (rows: CrmV2TabPage<T>["rows"]) => ReactNode;
 }) {
-  if (tab.error && !tab.page) return <ErrorPanel message={tab.error} />;
+  if (tab.error && !tab.page) return <ErrorPanel message={tab.error} onRetry={tab.retry} />;
   if (!tab.page) return <SkeletonRows label="Loading" rows={4} />;
   return (
     <section className="space-y-2">
@@ -68,7 +70,16 @@ function TabFrame<T extends PagedTab>({ tab, title, empty, children }: {
   );
 }
 
-function ContactRows({ rows, kind }: { rows: readonly CrmV2ContactRow[]; kind: CrmV2ContactTab }) {
+type OpenContact = ((code: string) => void) | undefined;
+
+/** The contact's code: a link on CRM V1. A CRM V2 visit has no page of its own (migration 0535): there it is for reference. */
+function ContactCode({ code, onOpen }: { code: string; onOpen: OpenContact }) {
+  return onOpen
+    ? <button aria-label={`Open interaction ${code}`} className="inline-flex min-h-8 items-center text-xs font-semibold text-gold-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(code)} type="button">{code}</button>
+    : <span className="inline-flex min-h-8 items-center text-xs text-task-text-muted">{code}</span>;
+}
+
+function ContactRows({ rows, kind, onOpen }: { rows: readonly CrmV2ContactRow[]; kind: CrmV2ContactTab; onOpen: OpenContact }) {
   return (
     <ul className="divide-y divide-task-border rounded-xl border border-task-border">
       {rows.map((row) => {
@@ -88,8 +99,7 @@ function ContactRows({ rows, kind }: { rows: readonly CrmV2ContactRow[]; kind: C
               {products.length ? <p className="text-[13px] text-task-text-muted">{kind === "purchases" ? "Bought" : kind === "orders" ? "Ordered" : "Products"}: {products.join("; ")}</p> : null}
               {row.notes ? <p className="mt-1 line-clamp-2 text-[13px] text-task-text">{row.notes}</p> : null}
             </div>
-            {/* A CRM V2 visit has no page of its own (migration 0535): the code is for reference. */}
-            <span className="inline-flex min-h-8 items-center text-xs text-task-text-muted">{row.interaction_code}</span>
+            <ContactCode code={row.interaction_code} onOpen={onOpen} />
           </li>
         );
       })}
@@ -97,23 +107,23 @@ function ContactRows({ rows, kind }: { rows: readonly CrmV2ContactRow[]; kind: C
   );
 }
 
-export function ContactTab({ clientCode, tab }: { clientCode: string; tab: "visits" | "forms_fms"; navigate?: (to: string) => void }) {
+export function ContactTab({ clientCode, tab, onOpen }: { clientCode: string; tab: "visits" | "forms_fms"; onOpen?: OpenContact }) {
   const state = usePagedTab(clientCode, tab);
   return (
     <TabFrame empty={tab === "visits" ? "No store or exhibition visit recorded." : "No contact came with a form or from an FMS process."} tab={state}>
-      {(rows) => <ContactRows kind={tab} rows={rows} />}
+      {(rows) => <ContactRows kind={tab} onOpen={onOpen} rows={rows} />}
     </TabFrame>
   );
 }
 
 /** Purchases and orders side by side: an order is not a completed purchase. */
-export function PurchasesTab({ clientCode }: { clientCode: string; navigate?: (to: string) => void }) {
+export function PurchasesTab({ clientCode, onOpen }: { clientCode: string; onOpen?: OpenContact }) {
   const purchases = usePagedTab(clientCode, "purchases");
   const orders = usePagedTab(clientCode, "orders");
   return (
     <div className="space-y-6">
-      <TabFrame empty="No completed purchase recorded." tab={purchases} title="Purchases">{(rows) => <ContactRows kind="purchases" rows={rows} />}</TabFrame>
-      <TabFrame empty="No order placed." tab={orders} title="Orders placed">{(rows) => <ContactRows kind="orders" rows={rows} />}</TabFrame>
+      <TabFrame empty="No completed purchase recorded." tab={purchases} title="Purchases">{(rows) => <ContactRows kind="purchases" onOpen={onOpen} rows={rows} />}</TabFrame>
+      <TabFrame empty="No order placed." tab={orders} title="Orders placed">{(rows) => <ContactRows kind="orders" onOpen={onOpen} rows={rows} />}</TabFrame>
     </div>
   );
 }
@@ -146,10 +156,23 @@ export function EnquiriesTab({ clientCode }: { clientCode: string }) {
   );
 }
 
+/** Its own code, and the contacts it came from and led to (CRM V1). */
+function CameFrom({ code, links, onOpen }: { code: string; links: readonly (readonly [string, string | null | undefined])[]; onOpen: OpenContact }) {
+  const known = links.filter((link): link is readonly [string, string] => Boolean(link[1]));
+  if (!onOpen) return null;
+  return <p className="flex flex-wrap items-center gap-x-2 text-xs text-task-text-muted"><span>{code}</span>{known.map(([label, contact]) => <span className="inline-flex items-center gap-1" key={label}>{label} <ContactCode code={contact} onOpen={onOpen} /></span>)}</p>;
+}
+
 /** Follow-ups (open first) with Mark done / Cancel, and appointments under them. */
-export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clientCode: string; round: number; onCreate: () => void; onChanged: () => void }) {
+export function FollowUpsTab({ clientCode, round, onCreate, onChanged, onOpen, record }: {
+  clientCode: string; round: number; onCreate: () => void; onChanged: () => void;
+  /** CRM V1: the contacts each came from and was closed by, from the client's record. */
+  onOpen?: OpenContact; record?: CustomerClientPage | null;
+}) {
   const followUps = usePagedTab(clientCode, "follow_ups", round);
   const appointments = usePagedTab(clientCode, "appointments", round);
+  const fromFollowUp = new Map((record?.follow_ups ?? []).map((item) => [item.code, item]));
+  const fromAppointment = new Map((record?.appointments ?? []).map((item) => [item.code, item]));
   const [closing, setClosing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const close = async (row: CrmV2FollowUpRow, status: "done" | "cancelled") => {
@@ -178,6 +201,7 @@ export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clien
                     Due {formatDateTime(row.due_at)}{row.assigned_to ? ` · With ${row.assigned_to}` : ""}{row.closed_at ? ` · Closed ${formatDate(row.closed_at)}` : ""}
                   </p>
                   {row.reason ? <p className="mt-0.5 text-sm text-task-text">{row.reason}</p> : null}
+                  <CameFrom code={row.code} links={[["From", fromFollowUp.get(row.code)?.origin_interaction_code], ["Closed by", fromFollowUp.get(row.code)?.closed_by_interaction_code]]} onOpen={onOpen} />
                 </div>
                 {row.status === "pending" ? (
                   <div className="flex shrink-0 flex-wrap gap-1">
@@ -197,6 +221,7 @@ export function FollowUpsTab({ clientCode, round, onCreate, onChanged }: { clien
               <li className="flex flex-wrap gap-x-2" key={row.code}>
                 <span className="font-semibold text-task-text">{appointmentLabel(row.type)}</span>
                 <span className="text-task-text-muted">{formatDateTime(row.scheduled_at)}{row.branch ? ` · ${row.branch}` : ""} · {row.status.replace("_", " ")}</span>
+                <CameFrom code={row.code} links={[["Booked in", fromAppointment.get(row.code)?.origin_interaction_code], ["Visit", fromAppointment.get(row.code)?.visit_interaction_code]]} onOpen={onOpen} />
               </li>
             ))}
           </ul>
@@ -214,13 +239,14 @@ const CHECK_TEXT: Record<"ambiguous" | "shared_phone_check" | "same_name_check" 
   possible_same_person: (other) => <>Could be the same person as {other}.</>,
 };
 
-export function FamilyTab({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
+export function FamilyTab({ clientCode, navigate, onOpenClient }: { clientCode: string; navigate: (to: string) => void; onOpenClient?: ((code: string) => void) | undefined }) {
+  const openClient = onOpenClient ?? ((code: string) => navigate(crmCustomerPath(code)));
   const read = useServerRead<CrmV2Family>(() => loadCrmV2Family(clientCode), [clientCode]);
   if (read.error && !read.data) return <ErrorPanel message={read.error} onRetry={read.reload} />;
   if (!read.data) return <SkeletonRows label="Loading" rows={4} />;
   const family = read.data;
   const link = (code: string | null, name: string | null) => code
-    ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => navigate(crmCustomerPath(code))} type="button">{name ?? code}</button>
+    ? <button className="font-semibold text-task-text hover:text-gold-secondary hover:underline" onClick={() => openClient(code)} type="button">{name ?? code}</button>
     : <span className="font-semibold text-task-text">{name ?? "—"}</span>;
   const nothing = !family.checks?.length && !family.household && !family.referred_by && !family.referred_by_entries.length && !family.referrals_given.length;
   if (nothing) return <EmptyState title="No family or referrals recorded">Household members and referrals appear here once they are recorded (Add referrals in the CRM navigation).</EmptyState>;

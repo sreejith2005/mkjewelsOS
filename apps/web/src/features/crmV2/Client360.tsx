@@ -1,12 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { CalendarClock, Database, MapPin, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
-import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, customerProfilePath, hasPermission } from "@jewelos/core";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarClock, GitMerge, MapPin, Pencil, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
+import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, CUSTOMER_MASTER_PATH, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
-import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
+import { isCrmV2Merged, loadCrmClientPersona, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { ActionMenu } from "@/components/ActionMenu";
 import { Button } from "@/components/ui";
+import { replaceUrl } from "@/lib/backStack";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { loadCustomerProfileRead, type CustomerClientPage } from "@/features/customers/api";
+import { crmReturnFor, goCrmBack, invalidateSharedListFilters, openFromCrm, recallView, rememberView, takePendingScroll } from "@/features/customers/crmSession";
+import { CustomerMatchedStrip } from "@/features/customers/CustomerSearchProof";
+import { CustomerRelationshipsPanel } from "@/features/customers/CustomerRelationshipsPanel";
+import { CustomerVerificationPanel } from "@/features/customers/CustomerVerificationPanel";
 import { BackButton, EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
@@ -16,11 +23,42 @@ import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientOrdersTab } from "./ClientOrdersTab";
 import { ClientBriefCard } from "./ClientBriefCard";
+import { ClientPersonaCard } from "./ClientPersonaCard";
+import { OnRecord, ProductsLookedAt, RecordDetails, RecordMeta, RecordNotices, RecordRelations } from "./ClientRecord";
 import { ClientFacts, ClientHead } from "./ClientHead";
 import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
-type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
-type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
+// Opened by a press, so they stay out of the page until then.
+const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
+const CustomerEditDrawer = lazy(() => import("@/features/customers/CustomerEditDrawer").then((module) => ({ default: module.CustomerEditDrawer })));
+const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
+
+type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";
+type Open = "follow_up" | "remark" | "consent" | "consent_history" | "edit" | "merge" | null;
+
+/** Puts the page back where it was once what was on screen is there again (its sections load on their own). */
+function useScrollBack(ready: boolean) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !ready) return;
+    done.current = true;
+    const y = takePendingScroll(window.location.pathname);
+    if (!y) return;
+    const until = Date.now() + 4000;
+    let frame = 0;
+    const stop = () => window.cancelAnimationFrame(frame);
+    const step = () => {
+      const reached = document.documentElement.scrollHeight - window.innerHeight >= y;
+      if (reached || Date.now() > until) window.scrollTo({ top: y });
+      else frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    // A person who scrolls first decides for themselves.
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("touchstart", stop, { once: true, passive: true });
+    return () => { stop(); window.removeEventListener("wheel", stop); window.removeEventListener("touchstart", stop); };
+  }, [ready]);
+}
 
 /** Whole days between two instants, at least 0. */
 export function journeyDays(first: string | null, latest: string | null): number | null {
@@ -28,46 +66,90 @@ export function journeyDays(first: string | null, latest: string | null): number
   return Math.max(0, Math.round((new Date(latest).getTime() - new Date(first).getTime()) / 86_400_000));
 }
 
+/** The page before its first read, in the shape it will have. */
+function ProfileSkeleton() {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)_20rem]">
+      <div className="space-y-4"><div className="ds-card min-h-[25rem] p-5"><SkeletonRows label="Loading the customer" rows={6} /></div><div aria-hidden className="ds-card hidden min-h-[18rem] lg:block" /></div>
+      <div aria-hidden className="ds-card min-h-[44rem] p-5"><SkeletonRows label="" rows={8} /></div>
+      <div aria-hidden className="ds-card hidden min-h-[18rem] 2xl:block" />
+    </div>
+  );
+}
+
 /**
- * Client 360° (CRM V2, and CRM V1 since migration 0566): who the customer is on the left, their journey in the
- * middle (Overview and the full Timeline), and what matters next on the
- * right. Everything comes from the one customer master (migration 0532).
+ * The one client profile (owner 2026-12-26), at /crm/clients/<code> and /crm/master/c/<code>: who the client is on
+ * the left, their journey and every field held about them in the middle, what matters next on the right. A CRM V1
+ * client comes with their whole record (migration 0648); a CRM V2 client has the same page without the parts only the
+ * main client database has.
  */
 export function Client360({ clientCode, navigate }: { clientCode: string; navigate: (to: string) => void }) {
-  const read = useServerRead(() => loadCrmV2Client360(clientCode), [clientCode]);
-  const [tab, setTab] = useState<Tab>("overview");
+  const v1 = crmStoreOfClient(clientCode) === "v1";
+  // The address the page is at decides where its own links stay.
+  const [path] = useState(() => window.location.pathname);
+  const pathOf = path.startsWith(`${CUSTOMER_MASTER_PATH}/`) ? customerProfilePath : crmCustomerPath;
+  const access = useOptionalAuth()?.access ?? null;
+  const read = useServerRead<Readonly<{ overview: CrmV2Client360; record: CustomerClientPage | null }> | Readonly<{ merged_into: string }>>(async () => {
+    if (v1) return loadCustomerProfileRead(clientCode);
+    const overview = await loadCrmV2Client360(clientCode);
+    return isCrmV2Merged(overview) ? overview : { overview, record: null };
+  }, [clientCode]);
+  const [tab, setTabState] = useState<Tab>(() => (v1 ? recallView<Tab>(`profile-tab:${clientCode}`) : null) ?? "overview");
+  const setTab = (next: Tab) => { if (v1) rememberView(`profile-tab:${clientCode}`, next); setTabState(next); };
   const [open, setOpen] = useState<Open>(null);
-  // Bumped after a follow-up, remark or consent is saved, so the tabs and cards read again.
+  // Bumped after a follow-up, remark, consent or correction is saved, so the tabs and cards read again.
   const [round, setRound] = useState(0);
   const changed = () => { setRound((value) => value + 1); read.reload(); };
-  const merged = read.data && isCrmV2Merged(read.data) ? read.data.merged_into : null;
-  useEffect(() => { if (merged) navigate(crmCustomerPath(merged)); }, [merged, navigate]);
-  useEffect(() => { setTab("overview"); }, [clientCode]);
+  const merged = read.data && "merged_into" in read.data ? read.data.merged_into : null;
+  useEffect(() => {
+    if (!merged) return;
+    // In place, so Back does not return to the merged client and be sent here again.
+    if (v1) replaceUrl(pathOf(merged));
+    navigate(pathOf(merged));
+  }, [merged, navigate]);
+  const loaded = read.data && "overview" in read.data ? read.data : null;
+  useScrollBack(loaded !== null);
 
-  const back = <BackButton label="Client database" onClick={() => navigate(CRM_STORE_PATHS[crmStoreOfClient(clientCode)].database)} />;
-  if (read.error && !read.data) {
+  const from = v1 ? crmReturnFor(path) : null;
+  const database = CRM_STORE_PATHS[crmStoreOfClient(clientCode)].database;
+  const back = from
+    ? <BackButton historyBack={false} label={`Back to ${from.label}`} onClick={() => goCrmBack(navigate, path, database)} />
+    : <BackButton label="Client database" onClick={() => navigate(database)} />;
+  if (read.error && !loaded) {
     const notFound = /not found/i.test(read.error);
     return <div>{back}{notFound
       ? <EmptyState title="Customer not found">No customer you can open has the ID {clientCode}.</EmptyState>
       : <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} />}</div>;
   }
-  if (!read.data || merged) return <div>{back}<SkeletonRows label="Loading the customer" rows={8} /></div>;
-  const data = read.data as CrmV2Client360;
+  if (!loaded) return <div>{back}<ProfileSkeleton /></div>;
+  const { overview: data, record } = loaded;
   const code = data.client.client_code;
   const name = data.client.name ?? code;
+  const go = (to: string) => openFromCrm(navigate, to, name);
+  const openClient = v1 ? (other: string) => go(pathOf(other)) : undefined;
+  const openInteraction = v1 ? (interaction: string) => go(customerInteractionPath(interaction)) : undefined;
+  const recordChanged = () => { invalidateSharedListFilters(); changed(); };
+  const more = record ? [
+    ...(hasPermission(access, "customers.edit") ? [{ label: "Edit profile", icon: Pencil, onSelect: () => setOpen("edit") }] : []),
+    ...(hasPermission(access, "customers.merge") && !record.archived ? [{ label: "Merge", icon: GitMerge, onSelect: () => setOpen("merge") }] : []),
+  ] : [];
+  const canSeeHistory = hasPermission(access, "customers.view_edit_history") || hasPermission(access, "customers.edit");
 
   return (
     <div>
       {back}
+      {read.error ? <div className="mb-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div> : null}
       <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)_20rem]">
         <aside aria-label="Customer identity" className="contents lg:block lg:space-y-4">
-          <section aria-label="Client" className="ds-card client-glow min-w-0 p-5">
-            <ClientHead data={data} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={<h1 className="break-words text-[1.625rem] font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>} />
+          <section aria-label="Client" className="ds-card client-glow relative min-w-0 p-5">
+            {more.length ? <ActionMenu className="absolute right-3 top-3 z-10" items={more} label="More" /> : null}
+            <ClientHead data={data} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={<h1 className="break-words text-[1.625rem] font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>} />
             <ClientFacts className="mt-5 border-t border-task-border pt-4" data={data} />
           </section>
-          <div className="max-lg:order-4"><Identity data={data} navigate={navigate} /></div>
+          <div className="max-lg:order-4">{record ? <OnRecord message={<MessageClient data={data} />} record={record} source={data.client.original_source} /> : <Identity data={data} />}</div>
         </aside>
         <main aria-label="Customer workspace" className="ds-card min-w-0 p-4 sm:p-5">
+          {record ? <><RecordNotices onChanged={recordChanged} record={record} /><CustomerMatchedStrip clientCode={code} /></> : null}
           <ClientBriefCard data={data} key={code} />
           <Segmented historyKey="client360" label="Client 360 view" onChange={setTab} options={[
             { value: "overview", label: "Overview" },
@@ -79,35 +161,57 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
             { value: "forms_fms", label: "Forms & FMS" },
             { value: "follow_ups", label: "Follow-ups", count: data.journey.follow_ups },
             { value: "family", label: "Family & referrals" },
+            ...(record ? [{ value: "sources" as const, label: "Sources & history" }] : []),
           ]} value={tab} />
           <div className="mt-4">
-            {tab === "overview" ? <Overview data={data} onTimeline={() => setTab("timeline")} />
+            {tab === "overview" ? <Overview data={data} onTimeline={() => setTab("timeline")} persona={record ? <Persona clientCode={code} /> : null} record={record ? <RecordDetails record={record} /> : null} />
               : tab === "orders" ? <ClientOrdersTab clientCode={code} key={code} navigate={navigate} />
-              : tab === "timeline" ? <Client360Timeline branches={data.branches} clientCode={code} navigate={navigate} />
-              : tab === "visits" || tab === "forms_fms" ? <ContactTab clientCode={code} key={tab} navigate={navigate} tab={tab} />
-              : tab === "purchases" ? <PurchasesTab clientCode={code} navigate={navigate} />
-              : tab === "enquiries" ? <EnquiriesTab clientCode={code} />
-              : tab === "follow_ups" ? <FollowUpsTab clientCode={code} onChanged={changed} onCreate={() => setOpen("follow_up")} round={round} />
-              : <FamilyTab clientCode={code} navigate={navigate} />}
+              : tab === "timeline" ? <Client360Timeline branches={data.branches} clientCode={code} onOpen={openInteraction} />
+              : tab === "visits" || tab === "forms_fms" ? <ContactTab clientCode={code} key={tab} onOpen={openInteraction} tab={tab} />
+              : tab === "purchases" ? <PurchasesTab clientCode={code} onOpen={openInteraction} />
+              : tab === "enquiries" ? <><EnquiriesTab clientCode={code} />{record && openInteraction ? <ProductsLookedAt onOpen={openInteraction} record={record} /> : null}</>
+              : tab === "follow_ups" ? <FollowUpsTab clientCode={code} onChanged={changed} onCreate={() => setOpen("follow_up")} onOpen={openInteraction} record={record} round={round} />
+              : tab === "sources" && record ? <Suspense fallback={<SkeletonRows label="Loading" rows={5} />}><RecordSources canSeeHistory={canSeeHistory} onChanged={recordChanged} record={record} refresh={round} /></Suspense>
+              : <>
+                <FamilyTab clientCode={code} navigate={navigate} onOpenClient={openClient} />
+                {record && openClient ? <div className="mt-6"><CustomerRelationshipsPanel clientCode={code} extra={<RecordRelations onOpenClient={openClient} record={record} />} onChanged={recordChanged} onOpenClient={openClient} refresh={round} /></div> : null}
+              </>}
           </div>
         </main>
         <Related consent={<ConsentCard clientCode={code} onHistory={() => setOpen("consent_history")} onRecord={() => setOpen("consent")} round={round} />}
-          data={data} onTimeline={() => setTab("timeline")} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />
+          data={data} onOpen={openInteraction ?? (() => setTab("timeline"))} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />}
+          verification={record?.verification ? <CustomerVerificationPanel clientId={String(record.client.id)} onChange={recordChanged} phones={record.phones} value={record.verification} /> : null} />
       </div>
       {open === "follow_up" ? <FollowUpDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "remark" ? <RemarkDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "consent" ? <ConsentDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "consent_history" ? <ConsentHistoryDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} /> : null}
+      <Suspense fallback={null}>
+        {open === "edit" ? <CustomerEditDrawer clientCode={code} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); recordChanged(); }} /> : null}
+        {open === "merge" ? <CustomerMergeDrawer clientCode={code} onClose={() => setOpen(null)} onMerged={(kept) => { setOpen(null); invalidateSharedListFilters(); if (kept === code) changed(); else navigate(pathOf(kept)); }} /> : null}
+      </Suspense>
     </div>
   );
 }
 
-/** Who the client is on record: numbers, place, where they came from. */
-function Identity({ data, navigate }: { data: CrmV2Client360; navigate: (to: string) => void }) {
-  const auth = useOptionalAuth();
+/** Who the client is, on the Overview. Its journey strip is left out: the tiles under it say the same. */
+function Persona({ clientCode }: { clientCode: string }) {
+  const read = useServerRead(() => loadCrmClientPersona(clientCode), [clientCode]);
+  if (read.data) return <ClientPersonaCard journey={false} persona={read.data} />;
+  if (read.error) return <ErrorPanel message={`The client persona could not be read. ${read.error}`} onRetry={read.reload} />;
+  return read.loading ? <SkeletonRows label="Loading the client persona" rows={3} /> : null;
+}
+
+function MessageClient({ data: { client } }: { data: CrmV2Client360 }) {
+  const access = useOptionalAuth()?.access ?? null;
+  const can = hasPermission(access, "crm.make_calls") && hasPermission(access, "calls.view") && crmStoreOfClient(client.client_code) === "v1" && !client.do_not_call && client.phones.length > 0;
+  return can ? <WhatsAppMessage className="mt-3" clientCode={client.client_code} clientName={client.name} /> : null;
+}
+
+/** Who a CRM V2 client is on record: numbers, place, where they came from. */
+function Identity({ data }: { data: CrmV2Client360 }) {
   const { client } = data;
   const phones = client.phones;
-  const canMessage = hasPermission(auth?.access ?? null, "crm.make_calls") && hasPermission(auth?.access ?? null, "calls.view") && crmStoreOfClient(client.client_code) === "v1" && !client.do_not_call && phones.length > 0;
   const place = [client.locality, client.city, client.state, client.pincode].filter(Boolean).join(", ");
   return (
     <section aria-label="On record" className="ds-card p-4 sm:p-5">
@@ -121,16 +225,11 @@ function Identity({ data, navigate }: { data: CrmV2Client360; navigate: (to: str
         <Fact label="Last interaction">{client.last_contacted_at ? formatDate(client.last_contacted_at) : "—"}</Fact>
         <Fact label="First seen">{client.first_seen_at ? formatDate(client.first_seen_at) : "—"}</Fact>
       </dl>
-      {canMessage ? <WhatsAppMessage className="mt-3" clientCode={client.client_code} clientName={client.name} /> : null}
-      {/* CRM V1's own customer page, where the record is corrected, verified and merged. */}
-      {crmStoreOfClient(client.client_code) === "v1" ? (
-        <Button className="mt-3 min-h-11 w-full rounded-2xl" onClick={() => navigate(customerProfilePath(client.client_code))} type="button" variant="secondary"><Database aria-hidden className="h-4 w-4" />Full record and edits</Button>
-      ) : null}
     </section>
   );
 }
 
-function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () => void }) {
+function Overview({ data, onTimeline, persona, record }: { data: CrmV2Client360; onTimeline: () => void; persona: ReactNode; record: ReactNode }) {
   const { journey, sources } = data;
   const days = journeyDays(journey.first_interaction_at, journey.latest_interaction_at);
   const tiles: readonly [string, ReactNode][] = [
@@ -146,6 +245,7 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
   ];
   return (
     <div className="space-y-6">
+      {persona}
       {journey.total === 0 ? <EmptyState title="No contacts yet">This customer has no recorded contacts. A walk-in or a call adds the first one.</EmptyState> : null}
       <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" data-testid="crm-v2-journey">
         {tiles.map(([label, value]) => (
@@ -166,22 +266,23 @@ function Overview({ data, onTimeline }: { data: CrmV2Client360; onTimeline: () =
         </dl>
       </section>
       {journey.total ? <Button onClick={onTimeline} type="button" variant="secondary">View full timeline</Button> : null}
+      {record}
     </div>
   );
 }
 
-function Related({ data, onTimeline, remarks, consent }: { data: CrmV2Client360; onTimeline: () => void; remarks: ReactNode; consent: ReactNode }) {
-  // A CRM V2 visit has no page of its own (migration 0535): the card opens the Timeline, which holds it.
-  const open = (_code: string) => onTimeline();
+/** `onOpen` opens the contact; a CRM V2 visit has no page of its own (migration 0535), so there it opens the Timeline. */
+function Related({ data, onOpen, remarks, consent, verification }: { data: CrmV2Client360; onOpen: (code: string) => void; remarks: ReactNode; consent: ReactNode; verification: ReactNode }) {
   return (
-    <aside aria-label="Related information" className="grid min-w-0 gap-4 sm:max-2xl:grid-cols-2 lg:max-2xl:col-start-2 [&>*]:min-w-0">
+    <aside aria-label="Related information" className={cn("grid min-w-0 gap-4", verification && "items-start", "sm:max-2xl:grid-cols-2 lg:max-2xl:col-start-2 [&>*]:min-w-0")}>
       {remarks}
+      {verification}
       {consent}
       <Card icon={<Store />} title="Recent visit">
-        {data.recent_visit ? <MiniEvent at={data.recent_visit.occurred_at} branch={data.recent_visit.branch} onOpen={() => open(data.recent_visit!.interaction_code)} outcome={data.recent_visit.outcome} /> : <Muted>No store visit yet.</Muted>}
+        {data.recent_visit ? <MiniEvent at={data.recent_visit.occurred_at} branch={data.recent_visit.branch} onOpen={() => onOpen(data.recent_visit!.interaction_code)} outcome={data.recent_visit.outcome} /> : <Muted>No store visit yet.</Muted>}
       </Card>
       <Card icon={<ShoppingBag />} title="Latest purchase">
-        {data.latest_purchase ? <MiniEvent at={data.latest_purchase.occurred_at} branch={data.latest_purchase.branch} onOpen={() => open(data.latest_purchase!.interaction_code)} outcome={data.latest_purchase.outcome} /> : <Muted>No purchase recorded.</Muted>}
+        {data.latest_purchase ? <MiniEvent at={data.latest_purchase.occurred_at} branch={data.latest_purchase.branch} onOpen={() => onOpen(data.latest_purchase!.interaction_code)} outcome={data.latest_purchase.outcome} /> : <Muted>No purchase recorded.</Muted>}
       </Card>
       <Card icon={<CalendarClock />} title="Upcoming follow-up">
         {data.next_follow_up ? (

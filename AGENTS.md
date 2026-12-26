@@ -37,6 +37,7 @@ maintained documents:
 | `docs/DEVELOPER_MODE.md` | Developer Mode: section and part switches, server checks, adding a new part |
 | `docs/TRAINING_VIDEOS.md` | Training Videos and the first-run journey: which lesson each person gets, the recordings, what to record again when a screen changes |
 | `docs/PERMISSION_MANAGEMENT.md` | How access is decided, Who has access, "Everyone, except" / "Only" and their save contract |
+| `docs/architecture/client-profile.md` | The client's page: one page at two addresses, one read, where every field goes and the two tests that keep it complete |
 | `docs/architecture/client-list.md` | The Clients tab: the one rule for who is shown, choosing columns, exports and their limits, where each Table view feature went |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
