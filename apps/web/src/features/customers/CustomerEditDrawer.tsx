@@ -259,11 +259,13 @@ export function CustomerEditHistoryPanel({ clientCode, refresh, onChanged }: { c
   const [history, setHistory] = useState<CustomerEditHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     loadCustomerEditHistory(clientCode).then((value) => { if (current) setHistory(value); }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, [clientCode, refresh]);
+  }, [clientCode, refresh, attempt]);
+  if (error && !history) return <Panel title="Edit history"><ErrorPanel message={error} onRetry={() => { setError(null); setAttempt((value) => value + 1); }} /></Panel>;
   if (!history || history.items.length === 0) return null;
   const undo = async (id: string) => {
     if (busy) return;

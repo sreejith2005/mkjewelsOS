@@ -11,8 +11,10 @@ import { formatDate } from "@/features/customers/format";
 import { formatPhone } from "@/features/crm/CrmShared";
 
 /** Who the client is and what can be done now: Client 360 and the panel beside Follow-ups. */
-export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below }: {
+export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below, meta }: {
   data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void; title?: ReactNode; below?: ReactNode;
+  /** What the record adds under the name (CRM V1). */
+  meta?: ReactNode;
 }) {
   const access = useOptionalAuth()?.access;
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,7 @@ export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below 
         {client.archived ? <Chip tone="amber">Archived</Chip> : null}
         {client.franchise ? <Chip>{client.franchise}</Chip> : null}
       </div>
+      {meta}
       <div className="mx-auto mt-4 flex max-w-md gap-1">
         {canLogCalls ? <RoundAction aria-label="Call" disabled={busy} icon={Phone} label="Call" onClick={() => void call("phone")} />
           : canDial ? <a className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-2xl py-1 text-[13px] font-semibold leading-[1.125rem] text-task-text" href={`tel:+${primary.replace(/\D/g, "")}`}><span aria-hidden className="grid size-[3.25rem] place-items-center rounded-full bg-tint-green text-tint-green-ink"><Phone size={24} weight="fill" /></span>Call</a> : null}

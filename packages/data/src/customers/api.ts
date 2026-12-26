@@ -1,4 +1,5 @@
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
+import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360, type CrmV2Merged } from "./crmV2";
 import type { CustomerColumnSet, CustomerFieldCounts } from "@jewelos/core/customerColumns";
 import type { CustomerExportFileType, CustomerExportPurpose, CustomerExportRow, CustomerExportSettings, CustomerMasterExportColumn } from "@jewelos/core/customerExport";
 import { getSupabase as db } from "@jewelos/api-client/client";
@@ -67,10 +68,10 @@ export type CustomerTimelinePage = Readonly<{
 export type CustomerProfile = Readonly<{
   client: Readonly<Record<string, string | number | boolean | null>>;
   family: Readonly<{ household_code: string; main_client_id: string | null; members: readonly Readonly<{ client_id: string; client_code: string; name: string | null }>[] }> | null;
-  phones: readonly Readonly<{ phone: string; kind: string }>[];
-  names: readonly Readonly<{ name: string; source: string | null; last_seen_at: string }>[];
-  identifiers: readonly Readonly<{ type: string; value: string }>[];
-  referred_by: Readonly<{ client_id: string; client_code: string; name: string | null }> | null;
+  phones: readonly Readonly<{ phone: string; kind: string; source?: string | null; is_valid?: boolean; first_seen_at?: string }>[];
+  names: readonly Readonly<{ name: string; source: string | null; first_seen_at?: string; last_seen_at: string }>[];
+  identifiers: readonly Readonly<{ type: string; value: string; source?: string | null }>[];
+  referred_by: Readonly<{ client_id: string; client_code: string; name: string | null; referral_code?: string | null }> | null;
   field_sources: Readonly<Record<string, Readonly<{ value: string; source: string; observed_at: string }>>>;
   needs_review_count: number;
 }>;
@@ -207,6 +208,21 @@ export async function loadCustomerClientPage(clientCode: string): Promise<Custom
   if (error) throw error;
   // Shape fixed by migration 0413.
   return data as unknown as CustomerClientPage;
+}
+
+/** Both halves of the CRM V1 profile, read as one opening (public.customer_client_profile, migration 0648). */
+export type CustomerProfileRead = Readonly<{ overview: CrmV2Client360; record: CustomerClientPage }>;
+
+export async function loadCustomerProfileRead(clientCode: string): Promise<CustomerProfileRead | CrmV2Merged> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_client_profile", { p_client_code: clientCode }));
+  // Until the migration is applied the page reads the two functions it replaces.
+  if (error?.code === "PGRST202") {
+    const [overview, record] = await Promise.all([loadCrmV2Client360(clientCode), loadCustomerClientPage(clientCode)]);
+    return isCrmV2Merged(overview) ? overview : { overview, record };
+  }
+  if (error) throw error;
+  // Shape fixed by migration 0648.
+  return data as unknown as CustomerProfileRead | CrmV2Merged;
 }
 
 /** One side of a pair on the "Possibly same person" review (migration 0438). */
