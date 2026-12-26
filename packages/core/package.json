@@ -50,6 +50,14 @@
       "types": "./src/customerMaster/clientPersona.ts",
       "import": "./src/customerMaster/clientPersona.ts"
     },
+    "./customerColumns": {
+      "types": "./src/customerMaster/columns.ts",
+      "import": "./src/customerMaster/columns.ts"
+    },
+    "./customerExport": {
+      "types": "./src/customerMaster/export.ts",
+      "import": "./src/customerMaster/export.ts"
+    },
     "./walkinDial": {
       "types": "./src/customerMaster/walkinDial.ts",
       "import": "./src/customerMaster/walkinDial.ts"

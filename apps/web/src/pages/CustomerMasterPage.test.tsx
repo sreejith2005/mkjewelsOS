@@ -8,6 +8,7 @@ vi.mock("@/features/customers/api", () => ({
   CUSTOMER_LIST_PAGE_SIZE: 50,
   loadCustomerList: mocks.list, loadCustomerListFilters: mocks.filters, loadCustomerClientPage: mocks.clientPage,
   loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimeline: mocks.timeline,
+  loadCustomerTableFields: () => Promise.resolve([]),
   loadCustomerDataSuggest: () => Promise.resolve({ text: "", words: [], values: [], index: null }), loadCustomerDataWords: () => Promise.resolve([]),
   loadCustomerDataCounts: () => Promise.resolve(null), loadCustomerDataWhy: () => Promise.resolve({}),
 }));
@@ -43,7 +44,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); });
 it("lists customers with the total and works before the filter values arrive", async () => {
   const slow = deferred<CustomerListFilterOptions>(); mocks.filters.mockReturnValue(slow.promise);
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Open Asha Jain" })).toBeTruthy();
   expect(screen.getByText("1–50 of 120")).toBeTruthy();
   expect(screen.getAllByText("Not reached").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Lead").length).toBeGreaterThan(0);
@@ -55,13 +56,13 @@ it("lists customers with the total and works before the filter values arrive", a
 it("keeps the list usable when the filter values fail to load", async () => {
   mocks.filters.mockRejectedValue(new Error("unavailable"));
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Open Asha Jain" })).toBeTruthy();
   expect(screen.queryByText("unavailable")).toBeNull();
 });
 
 it("sends a chosen filter and returns to the first page", async () => {
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   fireEvent.click(screen.getByRole("button", { name: /Next/ }));
   await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ city: "" }), 1));
   fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
@@ -74,7 +75,7 @@ it("sends a chosen filter and returns to the first page", async () => {
 it("waits for typing to pause before searching", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   const calls = mocks.list.mock.calls.length;
   fireEvent.change(screen.getByLabelText("Search customers"), { target: { value: "98" } });
   fireEvent.change(screen.getByLabelText("Search customers"), { target: { value: "9820" } });
@@ -86,7 +87,7 @@ it("waits for typing to pause before searching", async () => {
 
 it("drops an older response that arrives after a newer one", async () => {
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   const older = deferred<CustomerListPage>(); const newer = deferred<CustomerListPage>();
   mocks.list.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
   fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
@@ -94,14 +95,14 @@ it("drops an older response that arrives after a newer one", async () => {
   fireEvent.change(screen.getByLabelText("City"), { target: { value: "Mumbai" } });
   await act(async () => newer.resolve(pageOf([row("Newer Result", "MKC-100003")])));
   await act(async () => older.resolve(pageOf([row("Older Result", "MKC-100002")])));
-  expect(screen.getByRole("button", { name: "Open Newer Result" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Open Older Result" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Open Newer Result" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Open Older Result" })).toBeNull();
 });
 
 it("shows clients and leads apart with coloured tags and the place", async () => {
   mocks.list.mockResolvedValue(pageOf([{ ...row("Sara Khan", "MKC-100005"), segment: "buyer", city: null, place: "Dubai", tags: ["abroad", "store:Bandra"] }]));
   render(<CustomerMasterPage />);
-  await screen.findByRole("button", { name: "Open Sara Khan" });
+  await screen.findByRole("link", { name: "Open Sara Khan" });
   for (const text of ["Client", "Abroad", "Bandra"]) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
   expect(screen.getAllByText("Dubai").length).toBeGreaterThan(0);
   expect(screen.queryByText("No city")).toBeNull();
@@ -127,19 +128,19 @@ it("offers the franchises only to someone who may read both, and shows each row'
 it("shows no franchise buttons to someone who reads one franchise", async () => {
   mocks.filters.mockResolvedValue({ ...options, franchises: [{ id: "f-mum", name: "Mumbai" }], franchise_view: ["f-mum"] });
   render(<CustomerMasterPage />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   expect(screen.queryByRole("group", { name: "Franchise" })).toBeNull();
 });
 
 it("opens a customer on their own page address", async () => {
   render(<CustomerMasterPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Open Asha Jain" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Open Asha Jain" }));
   expect(navigate).toHaveBeenCalledWith("/crm/master/c/MKC-100001");
 });
 
 it("comes back to the same filters and page", async () => {
   const first = render(<CustomerMasterPage />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
   fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Pune" } });
   await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ city: "Pune" }), 0));
@@ -155,7 +156,7 @@ it("shows a failed list load with a retry", async () => {
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
   expect(await screen.findByText("Section access denied")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("button", { name: "Open Asha Jain" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Open Asha Jain" })).toBeTruthy();
 });
 
 it("opens the CRM overview at /crm/master/overview, with the section bar, and a row opens the Client database filtered", async () => {
@@ -163,7 +164,7 @@ it("opens the CRM overview at /crm/master/overview, with the section bar, and a 
   render(<RoutedPage navigate={navigate} path="/crm/master/overview" />);
   expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "Client database pages" });
-  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Clients", "Table view", "Verified data"]);
+  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Clients", "Verified data"]);
   expect(within(bar).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
   fireEvent.click(await screen.findByRole("button", { name: /^Follow-ups due/ }));
@@ -181,12 +182,12 @@ it("shows Review duplicates to someone allowed even with nothing waiting, and Cl
   expect(bar.textContent).toContain("Clean up data");
   // The list itself no longer repeats the bar's buttons.
   expect(screen.queryByRole("button", { name: /Review duplicates/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Table view" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Table view" })).toBeNull();
 });
 
 it("reads the filter counts once when the bar and the list need the same franchise", async () => {
   render(<CustomerMasterPage />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   await waitFor(() => expect(mocks.filters).toHaveBeenCalled());
   expect(mocks.filters).toHaveBeenCalledTimes(1);
 });
@@ -194,14 +195,14 @@ it("reads the filter counts once when the bar and the list need the same franchi
 it("tells a try that did not reach the customer apart from a reached contact", async () => {
   mocks.list.mockResolvedValue(pageOf([{ ...row("Asha Jain", "MKC-100001"), last_contacted_at: "2026-10-01T05:30:00Z", last_attempt_at: "2026-11-02T06:30:00Z", next_follow_up_at: "2020-01-01T05:30:00Z" }]));
   render(<CustomerMasterPage />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   expect(screen.getAllByText(/^Tried /).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/^Overdue · /).length).toBeGreaterThan(0);
 });
 
 it("keeps data problems out until Include data problems is ticked, and marks them", async () => {
   render(<CustomerMasterPage onOpenCrm={() => undefined} />);
-  await screen.findByRole("button", { name: "Open Asha Jain" });
+  await screen.findByRole("link", { name: "Open Asha Jain" });
   expect(mocks.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ includeDataProblems: true }), 0);
   mocks.list.mockResolvedValueOnce({ ...pageOf([{ ...row("Wrong Number Person", "MKC-100009"), data_problems: ["wrong_number"] }]), data_problem_total: 1 });
   fireEvent.click(screen.getByLabelText(/Include data problems/));

@@ -2,11 +2,11 @@
 export {
   CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
   loadCustomerProfile, loadCustomerTimeline, loadCustomerTimelinePage, CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
-  loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy, loadCustomerRejectedWords, rejectCustomerSearchWord,
+  loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy, loadCustomerRejectedWords, rejectCustomerSearchWord,
   loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, revertCustomerEdit, loadCustomerEditHistory,
   loadCustomerMergeCandidates, loadCustomerMergeCompare, mergeCustomers, loadCustomerMerges, undoCustomerMerge,
   loadCustomerRelationships, loadCustomerFamilyLinks, updateCustomerFamilyLink, changeCustomerFamily, setCustomerReferrer, undoCustomerRelationshipEdit,
-  loadCustomerViewPrefs, saveCustomerViewPrefs, loadCustomerSourcesSummary,
+  loadCustomerViewPrefs, saveCustomerViewPrefs, saveCustomerColumnSets, loadCustomerFieldCounts, loadCustomerSourcesSummary,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,
@@ -20,9 +20,9 @@ export {
 export type {
   CustomerAnswer, CustomerAppointment, CustomerClientPage, CustomerFollowUp, CustomerInteractionPage, CustomerProduct,
   CustomerProfile, CustomerTimelineEntry, CustomerTimelineFilter, CustomerTimelineKind, CustomerTimelinePage, CustomerReviewItem, CustomerReviewResult, CustomerReviewSide,
-  CustomerReviewQueueItem, CustomerReviewQueueKind, CustomerReviewQueuePage, CustomerTablePage, CustomerTableValue, CustomerFieldStandard,
+  CustomerReviewQueueItem, CustomerReviewQueueKind, CustomerReviewQueuePage, CustomerTableValue, CustomerFieldStandard,
   CustomerStdOverview, CustomerStdField, CustomerStdQueue, CustomerStdQueueItem, CustomerStdDecision, CustomerStdRule, CustomerRefValue, CustomerRefOption,
   CustomerStdAiSuggestion, CustomerStdAiSuggestions, CustomerStdAiOutput, CustomerStdAiProgress, CustomerStdRulesOverview, CustomerStdRulesField, CustomerNameReason, CustomerNameReview, CustomerNameReviewItem,
   CustomerStdBoard, CustomerStdBoardFilter, CustomerStdBoardItem, CustomerStdBoardStatus, CustomerStdBoardKey,
-  CustomerExportPick, CustomerExportStart, CustomerExportHistoryItem,
+  CustomerExportPick, CustomerExportStart, CustomerExportHistoryItem, CustomerExportRowsPage,
 } from "@jewelos/data/customers/api";

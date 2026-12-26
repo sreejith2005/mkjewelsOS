@@ -10,6 +10,8 @@ export type CustomerViewPrefs = Readonly<{
   order?: readonly string[];
   timeline_sort?: CustomerTimelineSort;
   default_tab?: "overview" | "activity";
+  /** Migration 0645: "My sets", saved on their own (customer_column_sets_save). */
+  column_sets?: readonly Readonly<{ name: string; columns: readonly string[] }>[];
 }>;
 
 export type CustomerPageSection = Readonly<{ key: string; label: string; column: 1 | 2 | 3 }>;

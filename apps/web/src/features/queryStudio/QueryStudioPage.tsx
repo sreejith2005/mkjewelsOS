@@ -3,7 +3,7 @@ import { allowedReportTabs, reportSectionTabs, type ReportSources } from "@/feat
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Columns3, Download, MessageSquareText, Play, Save, SlidersHorizontal, Star, TerminalSquare, Trash2, Wand2 } from "@/components/icons";
 import {
-  applyQueryValueCodes, crmCustomerPath, customerCellText, describeQuerySpec, emptyQuerySpec, hasPermission, interpretQueryText, parseQuerySql,
+  applyQueryValueCodes, crmCustomerPath, customerCellText, customerTableListFilters, describeQuerySpec, emptyQuerySpec, hasPermission, interpretQueryText, parseQuerySql,
   querySpecTableState, querySpecToSql, queryValueTerms, validateQuerySpec, QueryError, QUERY_MAX_LIMIT, QUERY_TEMPLATES,
   type CustomerTableField, type QueryInterpretation, type QuerySpec,
 } from "@jewelos/core";
@@ -16,7 +16,8 @@ import { useOptionalAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerTableFields, loadCustomerTableValues } from "@/features/customers/api";
-import { ColumnPicker, GroupEditor } from "@/features/customers/CustomerTableView";
+import { GroupEditor } from "@/features/customers/CustomerFilterBuilder";
+import { ColumnPicker } from "./QueryColumnPicker";
 import { CustomerExportDialog } from "@/features/customers/CustomerExportDialog";
 import { useFeatureOpen } from "@/lib/features";
 import { Drawer, EmptyState, ErrorPanel, Pager, SkeletonRows } from "@/features/customers/crmUi";
@@ -333,7 +334,7 @@ export function QueryStudioPage({ onNavigate, sources }: Readonly<{ onNavigate: 
         />
       ) : null}
       {dialog === "export" && ran && fields ? (
-        <CustomerExportDialog fields={fields} onClose={() => setDialog(null)} state={querySpecTableState(ran.spec)} tick={{ mode: "none" }} total={ran.result.total} />
+        <CustomerExportDialog columns={ran.spec.columns} fields={fields} filters={customerTableListFilters(querySpecTableState(ran.spec))} onClose={() => setDialog(null)} tick={{ mode: "none" }} total={ran.result.total} />
       ) : null}
     </div>
   );
