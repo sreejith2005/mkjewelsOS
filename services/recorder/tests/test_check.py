@@ -1,0 +1,102 @@
+"""The self-check of the server (check.py): what it says when everything works, and when a part does not."""
+import asyncio
+import json
+import re
+import sys
+import wave
+
+import check
+import pytest
+from recorder import Fault
+from test_analysis import NO, response
+
+ENV = {'RECORDER_EDGE_URL': 'https://edge.example', 'RECORDER_BACKEND_SECRET': 'edge-secret', 'RECORDER_GPU_URL': 'http://processor:8443/v1/transcribe',
+       'RECORDER_GPU_TOKEN': 'gpu-secret', 'RECORDER_GPU_HOSTS': 'processor'}
+
+
+class Model:
+    provider, model = 'bedrock', 'in.example-model'
+
+    async def complete(self, system, user):
+        said = [{'segment_id': re.search(r'[0-9a-f]{8}-[0-9a-f-]{27}', user).group(), 'quote': 'MK Jewels'}]
+        out = json.loads(response())['output']
+        out |= {'customer': {'visit': None, 'buying_for': None, 'occasion': None, 'how_found': None}, 'checks': [], 'next_best_actions': [],
+                'key_points': [{'text': f'Point {n}', 'evidence': said} for n in range(3)],
+                'coaching_interventions': [{'text': 'Ask the budget early', 'reason': 'It was not asked.', 'evidence': said}],
+                'customer_requirements': {'budget': None, 'occasion': None, 'requirements': []},
+                'signals': {k: NO for k in out['signals'] if k != 'sales_outcome'} | {'sales_outcome': {'value': 'unknown', 'confidence': .5, 'reason': 'Not said.', 'evidence': []}}}
+        return json.dumps({'status_hint': 'scored', 'output': out, 'dimensions': [
+            {'key': d['key'], 'status': 'assessed', 'rating': 7, 'reason': 'Seen.', 'evidence': said} for d in check.RUBRIC]})
+
+
+class Objects:
+    def __init__(self, broken=False):
+        self.kept, self.broken = {}, broken
+
+    async def put(self, key, data, digest):
+        if self.broken:
+            raise Fault(503, 'object_unavailable')
+        self.kept[key] = data
+
+    async def get(self, key, maximum):
+        return self.kept[key]
+
+    async def signed_read(self, key):
+        return 'https://bucket.example/' + key
+
+    async def delete(self, keys):
+        for key in keys:
+            self.kept.pop(key)
+
+
+@pytest.fixture
+def server(monkeypatch):
+    objects = Objects()
+
+    class Edge:
+        def __init__(self, *_): pass
+        async def call(self, action, body): assert action == 'health'
+
+    class GPU:
+        def __init__(self, *_): pass
+        async def transcribe(self, job, manifest):
+            assert job['kind'] == 'final' and [c['sequence'] for c in manifest] == list(range(len(manifest)))
+            words = 'Namaste, welcome to MK Jewels, what are you looking for today? A gold chain for my mother please, around one lakh rupees.'
+            return {'model': 'large-v3', 'diarization_provider': 'pyannote', 'segments': [
+                {'sequence': c['sequence'], 'started_ms': c['sequence'] * 2000, 'ended_ms': c['sequence'] * 2000 + 2000, 'text': words if c['sequence'] == 0 and len(manifest) > 1 else '', 'speaker_role': 'employee',
+                 'utterances': [{'offset_ms': 0, 'end_offset_ms': 2000, 'text': words, 'speaker_role': 'employee', 'speaker_confidence': .9}] if c['sequence'] < 2 and len(manifest) > 1 else []} for c in manifest]}
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(check, 'EdgeBoundary', Edge)
+    monkeypatch.setattr(check, 'PrivateGPU', GPU)
+    monkeypatch.setattr(check, 'dependencies', lambda: (None, objects))
+    monkeypatch.setattr(check, '_analyzer', lambda prefix: Model())
+    monkeypatch.setattr(check, 'failed', False)
+    monkeypatch.setattr(sys, 'argv', ['check.py'])
+    return objects
+
+
+def test_everything_works_and_nothing_stays_behind(server, capsys):
+    assert asyncio.run(check.main()) == 0
+    said = capsys.readouterr().out
+    assert said.count('  OK ') == 5 and 'Everything works.' in said
+    assert not server.kept, 'the test audio is erased'
+    assert 'secret' not in said
+
+
+def test_own_recording_is_transcribed_and_reviewed(server, capsys, monkeypatch, tmp_path):
+    path = tmp_path / 'test.wav'
+    with wave.open(str(path), 'wb') as audio:
+        audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(16000); audio.writeframes(b'\1\0' * 16000 * 5)
+    monkeypatch.setattr(sys, 'argv', ['check.py', '--audio', str(path)])
+    assert asyncio.run(check.main()) == 0
+    said = capsys.readouterr().out
+    assert 'employee' in said and 'A gold chain' in said and 'Review and score' in said and not server.kept
+
+
+def test_a_broken_part_is_named_in_words(server, capsys, monkeypatch):
+    server.broken = True
+    monkeypatch.delenv('RECORDER_BACKEND_SECRET')
+    assert asyncio.run(check.main()) == 1
+    said = capsys.readouterr().out
+    assert 'RECORDER_BACKEND_SECRET is missing' in said and 'The bucket refused' in said and 'Everything works' not in said

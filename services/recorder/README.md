@@ -43,7 +43,10 @@ in canonical chunks. All five UUID fields are bound by the redeemed ticket:
 
 - HTTPS `POST /v1/connect`, JSON `{ticket}`. Return `ingest_token`, `expires_at`,
   `session`, `next_sequence`. Atomically redeem a single-use 60-second ticket
-  through Edge. Ingestion keeps only a token hash plus scope for five minutes.
+  through Edge. Ingestion keeps only a token hash plus scope, for the
+  longest recording (4 h 15 min), because the web page of a locked phone sleeps and cannot
+  fetch another ticket. The database checks the person, the allowlist and the permission
+  again every minute of audio (0649).
 - HTTPS `POST /v1/chunks`, Bearer ingest token, JSON with all five UUID fields,
   `sequence`, lowercase raw PCM `sha256`, and base64 `data`. Preflight checks
   canonical scope/order/limits; conditionally persist encrypted private object;
@@ -67,7 +70,7 @@ Pause flushes partial audio and retains the session. Stop flushes every pending
 chunk before commit (Saving -> Processing -> Ready/Needs attention).
 
 Limits: 90000-byte JSON frames/body; 64000 decoded PCM bytes; 7200 sequences;
-256 leases, 32 in-flight ingestion operations, 128 sockets, 20 connection
+2048 leases, 32 in-flight ingestion operations, 128 sockets, 20 connection
 attempts/minute/IP with a bounded 1024-address window. Uvicorn bounds its receive
 queue to two frames and total concurrency to 128. Reverse proxy/WAF must enforce
 matching limits and IP rate rules across replicas; app limits are per process.
@@ -86,9 +89,11 @@ Required environment variables (inject from approved secret manager; never log):
 | `RECORDER_BUCKET` | Private pilot audio bucket |
 | `RECORDER_KMS_KEY_ARN` | Dedicated SSE-KMS key |
 | `RECORDER_ORIGINS` | Comma-separated exact HTTPS JewelOS origins |
-| `RECORDER_GPU_URL` | Optional explicitly enabled private HTTPS processor endpoint |
+| `RECORDER_GPU_URL` | Optional explicitly enabled private processor endpoint: HTTPS, or HTTP for a name inside this machine's own Docker network |
 | `RECORDER_GPU_TOKEN` | Dedicated private processor credential, worker only |
 | `RECORDER_GPU_HOSTS` | Exact private DNS hostname allowlist, worker only |
+| `RECORDER_FINALIZE_TRANSCRIPTS` | `true` stores the finished transcript (0379); needed for reviews |
+| `RECORDER_LIVE_TEXT` | Text while the chat is still going on (default `true`). `false` transcribes finished chats only, which keeps the GPU free |
 | `RECORDER_COACHING_ENABLED` | Optional worker critical signal producer; only exact `true` enables, plus tenant opt-in |
 
 No JWT, Supabase service-role credential or AWS static key belongs on ingestion.
@@ -97,11 +102,17 @@ Edge + backend replacement; existing upload clients need no broad credential.
 
 `recorder-ingest` receives `{action,payload}` and its dedicated secret. Allowlisted
 production actions used here are `redeem`, `check_chunk`, `chunk`, `commit`,
-`claim_job`, `event`, `alert`, `finish_job`, `health`, `reconcile`. The Edge alone calls
-narrow `recorder_ingest(text,jsonb)`; there is no arbitrary SQL/table adapter.
+`claim_job`, `event`, `alert`, `finish_job`, `health`, `reconcile`, and for the worker (0649)
+`claim_final`, `event_batch`, `lease_extend`, `purge_claim`, `purge_done`. The Edge alone calls
+narrow `recorder_ingest(text,jsonb)` and `recording_worker_ingest(text,jsonb)`; there is no arbitrary SQL/table adapter.
 Worker claim returns `{job:null}` or `{job:{id,kind,sequence,lease_token,session,
 chunks,last_sequence,...}}`. Finish includes job ID, worker UUID, lease token,
 success and a fixed non-sensitive error code. No raw dependency error is stored.
+
+`deploy/` runs everything on one GPU server: `aws.yaml` (CloudFormation), `docker-compose.yml`,
+`.env.example` (every setting) and `setup.sh`; `check.py` then tests each part. The owner's steps
+are in `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md`. For separate servers `infra/` has the
+storage alone.
 
 Run ingestion behind TLS using `Caddyfile` and the Dockerfile command, or:
 
@@ -118,11 +129,13 @@ APM, proxy, traces or exception logs. Disable credential/header logging.
 
 Run one bounded worker with `python production.py`. Scale by a measured number
 of worker processes; PostgreSQL owns leases and only one job per session at a
-time. GPU processing has a 100-second overall deadline, below the 120-second
-job lease, and HTTP inference deadline 85 seconds. DB retry/backoff and five
+time. A live chunk has a 100-second deadline, below the 120-second job lease. A finished
+chat gets its own length plus two minutes, at most an hour (`worker.final_deadline`), and
+`lease.py` keeps the lease meanwhile. DB retry/backoff and five
 attempt dead-letter limits are authoritative. The worker calls internal `reconcile`
 at startup and every minute between bounded jobs to recover expired leases and
-stale sessions through the same secret boundary. An independent minute scheduler
+stale sessions through the same secret boundary, and once a minute erases the audio of deleted chats
+(`purge_claim` / `purge_done`; needs `s3:DeleteObject`). An independent minute scheduler
 is still recommended when all workers are unavailable. Monitor queue pending age, pending/leased/dead
 counts, upload failures, worker lease expiries and process readiness. Never log
 audio, whole transcript, signed URLs, request bodies or credentials.
@@ -174,6 +187,11 @@ Per-IP limit: 60 playback requests per minute per process.
 
 ## Optional GPU protocol, incremental events and alerts
 
+The processor implementation is `services/recorder-processor` (faster-whisper or
+IndicConformer, pyannote speakers, `bench.py` for store-audio benchmarks). It also
+returns `provider`, `model` and `diarization_provider`, which `PrivateGPU` passes
+through to the transcript revision.
+
 The GPU endpoint is a new verified **private** adapter, not legacy public Flask.
 It must require the dedicated worker bearer on every call, use HTTPS, remain
 reachable only from the worker network, disable body logging, restrict outbound
@@ -182,10 +200,9 @@ identity. Its request is `{job_id,session_id,kind,format,chunks}` where each chu
 includes sequence/hash/byte_count and a two-minute signed URL. Response:
 `{segments:[{sequence,text,started_ms,ended_ms,critical_signal?}]}`. Every requested canonical
 sequence must have a result (empty text is allowed for silence). Final jobs must
-return every canonical chunk, reconciling earlier text by its sequence. Large
-conversations that cannot finish within the job lease need a measured bounded
-processor implementation before activation; do not increase deadlines beyond
-leases or silently truncate.
+return every canonical chunk, reconciling earlier text by its sequence, and are never
+silently truncated. The worker stores the text in batches of 200 (`event_batch`) and,
+without live text, puts the chunk-by-chunk jobs aside (`claim_final`).
 
 Worker supplies at most the preceding canonical chunk as provisional model
 context. The adapter must trim overlap text and align returned sequences to
@@ -245,8 +262,11 @@ words or 2 spoken segments never reaches a model.
 | Variable | Meaning |
 |---|---|
 | `RECORDER_EDGE_URL`, `RECORDER_BACKEND_SECRET` | Same boundary as the recorder worker. |
-| `RECORDER_ANALYZER_URL`, `_TOKEN`, `_HOSTS`, `_PROVIDER`, `_MODEL` | Required private analyzer. Request `{system,user,response_format:'json',temperature:0}`, response `{content}`. Provider/model labels are stored on each analysis. |
+| `RECORDER_ANALYZER_KIND=bedrock` | Any model of Amazon Bedrock, through its Converse API and the server's role (`bedrock:InvokeModel`; no key). `_REGION`, `_MODEL` (an id or an inference profile, such as `in.anthropic.claude-haiku-5-5`, which stays in India) and, for Claude, optional `_EFFORT` (`low`, `medium`, `high`). A refusal or a cut answer counts as unavailable. |
+| `RECORDER_ANALYZER_KIND=ollama` | An open model served by Ollama on the same private network: `_URL`, `_HOSTS`, `_MODEL` (such as `qwen3:8b`), `_CONTEXT` (tokens, default 32768) and `_THINK` (`false` turns a thinking model's reasoning off). |
+| `RECORDER_ANALYZER_KIND=gateway` (default) | A private HTTPS gateway of your own: `_URL`, `_TOKEN`, `_HOSTS`, `_PROVIDER`, `_MODEL`. Request `{system,user,response_format:'json',temperature:0}`, response `{content}`. |
 | `RECORDER_ANALYZER_FALLBACK_*` | Optional second analyzer, same variables. Its use is stored (`fallback_used`, `fallback_reason`) and forces manager review. |
+| `RECORDER_ANALYSIS_TIMEOUT_SECONDS` | Longest time for one review (default 900). |
 | `RECORDER_ANALYSIS_JOB_VERSIONS` | Comma list the worker accepts (default `mk-sales-v1`). Unknown versions dead-letter instead of running with the current prompt. |
 
 Errors are fixed codes; nothing logs transcript, quote, prompt or model text.

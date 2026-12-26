@@ -47,6 +47,58 @@ class NextAction(Strict):
     action: Annotated[str, Field(min_length=1, max_length=300)]
     reason: Text400
     evidence: RequiredEvidence
+    channel: Literal['call', 'whatsapp', 'visit', 'other']
+    timing: Literal['today', 'this_week', 'later']
+
+
+ShortEvidence = Annotated[list[EvidenceRef], Field(max_length=3)]
+
+
+class VisitClaim(Strict):
+    text: Annotated[str, Field(min_length=1, max_length=160)]
+    evidence: Annotated[list[EvidenceRef], Field(min_length=1, max_length=3)]
+
+
+class Visit(VisitClaim):
+    value: Literal['first_visit', 'returning']
+
+
+class BuyingFor(VisitClaim):
+    value: Literal['self', 'partner', 'family', 'gift', 'other']
+
+
+class Occasion(VisitClaim):
+    value: Literal['wedding', 'engagement', 'anniversary', 'birthday', 'festival', 'baby', 'daily_wear', 'investment', 'other']
+
+
+class HowFound(VisitClaim):
+    value: Literal['walked_by', 'referral', 'existing_customer', 'social_media', 'online_search', 'advertisement', 'event', 'other']
+
+
+class CustomerFacts(Strict):
+    """What the customer said about the visit; null when it was not said. No personal traits."""
+    visit: Visit | None
+    buying_for: BuyingFor | None
+    occasion: Occasion | None
+    how_found: HowFound | None
+
+
+CheckKey = Annotated[str, Field(pattern=r'^[a-z][a-z0-9_]{1,39}$')]
+Note300 = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class CheckResult(Strict):
+    """One step of the rubric. rating null: it did not apply, or the recording cannot show it."""
+    key: CheckKey
+    rating: Annotated[StrictInt, Field(ge=0, le=10)] | None
+    gap: Note300 | None
+    coach: Note300 | None
+    evidence: ShortEvidence
+
+
+class SubmittedCheck(CheckResult):
+    area: CheckKey
+    label: Annotated[str, Field(min_length=1, max_length=80)]
 
 
 class Signal(Strict):
@@ -103,7 +155,13 @@ class PolicyFinding(Strict):
 
 class AnalysisOutput(Strict):
     """No field exists for age, gender, emotion, religion, caste or other sensitive attributes."""
+    title: Annotated[str, Field(min_length=1, max_length=80)]
     summary: Annotated[str, Field(min_length=1, max_length=600)]
+    tip: Text400
+    customer: CustomerFacts
+    preferences: Annotated[list[Claim], Field(max_length=8)]
+    customer_questions: Annotated[list[Claim], Field(max_length=10)]
+    checks: Annotated[list[CheckResult], Field(max_length=60)]
     key_points: Annotated[list[Claim], Field(min_length=3, max_length=5)]
     product_interests: Annotated[list[Claim], Field(max_length=10)]
     customer_requirements: Requirements
@@ -117,6 +175,11 @@ class AnalysisOutput(Strict):
     signals: Signals
     policy_findings: Annotated[list[PolicyFinding], Field(max_length=10)]
     analyzer_confidence: Confidence
+
+
+class SubmittedOutput(AnalysisOutput):
+    """What the database stores: each step carries its area and label from the rubric that was used."""
+    checks: Annotated[list[SubmittedCheck], Field(max_length=60)]
 
 
 class DimensionResult(Strict):
@@ -160,7 +223,7 @@ class AnalysisSubmission(Strict):
     """`result` of the analysis_submit boundary action."""
     status_hint: Literal['scored', 'insufficient_evidence']
     analyzer: AnalyzerInfo
-    output: AnalysisOutput | Annotated[dict[str, None], Field(max_length=0, description='Empty when insufficient.')]
+    output: SubmittedOutput | Annotated[dict[str, None], Field(max_length=0, description='Empty when insufficient.')]
     dimensions: list[DimensionResult]
 
 

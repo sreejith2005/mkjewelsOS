@@ -96,7 +96,7 @@ resource "aws_iam_policy" "recorder" {
     Statement = [
       {
         Effect = "Allow"
-        Action = ["s3:PutObject", "s3:GetObject"]
+        Action = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
         Resource = "${aws_s3_bucket.audio.arn}/recordings/*"
       },
       {

@@ -11,7 +11,7 @@ from typing import Any
 from contracts import ModelResponse
 from redact import redact
 
-PROMPT_VERSION = 'mk-sales-prompt-v1'
+PROMPT_VERSION = 'mk-sales-prompt-v2'
 
 SYSTEM_PROMPT = """You review one recorded MK Jewels store conversation for sales coaching.
 Return ONLY one JSON object matching the supplied JSON Schema. No markdown, no prose outside JSON.
@@ -47,8 +47,22 @@ Calibration (conservative):
    any other sensitive attribute, and do not guess identity from voice.
 8. If the conversation is too short or unclear to judge, return status_hint
    "insufficient_evidence", output null and an empty dimensions list.
-9. Write summary, points and coaching in plain English. Give 3-5 key points and 1-3 practical
-   coaching interventions. analyzer_confidence is your confidence in the whole review (0-1)."""
+9. Write everything except quotes in short, plain English that a salesperson understands. Give 3-5
+   key points and 1-3 practical coaching interventions. analyzer_confidence is your confidence in
+   the whole review (0-1).
+
+Fields:
+- title: what the conversation was about in at most 8 words, such as "Bridal necklace set for a
+  March wedding". Never a person's name.
+- tip: the one thing to do next for this customer.
+- customer: visit, buying_for, occasion and how_found only when the customer said so, else null.
+- preferences: designs, metals, weights or styles the customer liked.
+- customer_questions: what the customer asked, as short questions.
+- checks: one entry for each step listed under the rubric dimensions, with its key. rating 0-10 for
+  how well the step was done; null when it did not apply or the recording cannot show it. Below 7,
+  gap says what was missing and coach gives the exact words or action to use next time; otherwise
+  both are null. Cite evidence when there is something to quote; a missed step may have none.
+- next_best_actions: channel is how to do it, timing is when."""
 
 REPAIR_PROMPT = ('Your previous answer was rejected: {errors}. Return the corrected JSON object only. '
                  'Quotes must be exact words from the cited segment.')
@@ -74,12 +88,12 @@ def transcript_lines(segments: list[dict[str, Any]]) -> str:
 
 
 def build_user_prompt(job: dict[str, Any]) -> str:
-    rubric = [{k: d[k] for k in ('key', 'label', 'weight', 'description') if k in d} for d in job['rubric']['dimensions']]
+    rubric = [{k: d[k] for k in ('key', 'label', 'weight', 'description', 'checks') if k in d} for d in job['rubric']['dimensions']]
     sop = job.get('sop')
     sop_text = ('No approved SOP version. policy_findings must be [].' if not sop else
                 f"SOP version {sop['version']} ({sop['title']}):\n" + '\n'.join(f"- {c['clause_id']} [{c['topic']}] {c['text']}" for c in sop['clauses']))
     return '\n\n'.join([
-        f'Rubric dimensions (return exactly one entry per key):\n{json.dumps(rubric, ensure_ascii=False)}',
+        f'Rubric dimensions (return exactly one dimension per key, and one check for each step in "checks"):\n{json.dumps(rubric, ensure_ascii=False)}',
         sop_text,
         'JSON Schema:\n' + json.dumps(ModelResponse.model_json_schema(), separators=(',', ':')),
         'Transcript (segment id, time, speaker, text; contact numbers are masked):\n' + transcript_lines(job['segments']),

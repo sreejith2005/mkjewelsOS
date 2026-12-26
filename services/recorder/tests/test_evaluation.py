@@ -52,6 +52,7 @@ class HumanLabelAnalyzer:
         return json.dumps({'status_hint': 'scored', 'dimensions': [
             {'key': k, 'status': v['status'], 'rating': v['rating'], 'reason': 'Labelled.', 'evidence': [quote(0)] if v['status'] == 'assessed' else []}
             for k, v in h['dimensions'].items()], 'output': {
+            'title': 'Synthetic', 'tip': 'Call.', 'customer': dict.fromkeys(('visit', 'buying_for', 'occasion', 'how_found')), 'preferences': [], 'customer_questions': [], 'checks': [],
             'summary': 'Synthetic.', 'key_points': [claim(0), claim(1), claim(2)], 'product_interests': [], 'customer_requirements': {'budget': None, 'occasion': None, 'requirements': []},
             'customer_concerns': [], 'competitor_mentions': [], 'purchase_blockers': [], 'coaching_strengths': [], 'coaching_gaps': [],
             'coaching_interventions': [{'text': 'Practise', 'reason': 'Labelled', 'evidence': [quote(0)]}], 'next_best_actions': [],

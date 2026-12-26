@@ -19,7 +19,8 @@ SEGMENTS = [
     dict(segment_id=S[4], ordinal=4, start_ms=5100, end_ms=5500, speaker='customer', language='hi', raw_text='Mera number 98765 43210 hai, kal papa ke saath aayenge.', display_text=None, translation_en=None, stt_confidence=.9),
     dict(segment_id=S[5], ordinal=5, start_ms=5500, end_ms=6000, speaker='employee', language='hi', raw_text='Bilkul, main aapke liye designs hold kar deti hoon aur kal call karti hoon.', display_text=None, translation_en=None, stt_confidence=.9),
 ]
-RUBRIC = [dict(key=k, label=k, weight=w) for k, w in [('greeting_sop', 15), ('product_knowledge', 20), ('needs_discovery', 15), ('objection_handling', 15), ('pricing_value', 10), ('closing_follow_up', 15), ('personalization_empathy', 10)]]
+STEPS = {'greeting_sop': [dict(key='warm_greeting', label='Warm greeting at the start'), dict(key='farewell', label='Polite goodbye')], 'needs_discovery': [dict(key='budget_asked', label='Asked the budget')]}
+RUBRIC = [dict(key=k, label=k, weight=w, **({'checks': STEPS[k]} if k in STEPS else {})) for k, w in [('greeting_sop', 15), ('product_knowledge', 20), ('needs_discovery', 15), ('objection_handling', 15), ('pricing_value', 10), ('closing_follow_up', 15), ('personalization_empathy', 10)]]
 
 
 def job(**over):
@@ -40,14 +41,20 @@ NO = {'detected': False, 'confidence': .8, 'reason': 'Not observed.', 'evidence'
 
 def response(**patch):
     out = {
+        'title': 'Bridal necklace for a daughter', 'tip': 'Call tomorrow with two designs.',
         'summary': 'Bridal necklace enquiry; family returns tomorrow.',
+        'customer': {'visit': None, 'buying_for': {'value': 'family', 'text': 'For her daughter', 'evidence': [ev(1, 'Beti ki shaadi hai')]},
+                     'occasion': {'value': 'wedding', 'text': 'Wedding', 'evidence': [ev(1, 'shaadi')]}, 'how_found': None},
+        'preferences': [], 'customer_questions': [],
+        'checks': [{'key': 'warm_greeting', 'rating': 9, 'gap': None, 'coach': None, 'evidence': [ev(0, 'aapka swagat hai')]},
+                   {'key': 'budget_asked', 'rating': 3, 'gap': 'The customer had to bring it up.', 'coach': 'Ask for a range early.', 'evidence': []}],
         'key_points': [{'text': 'Bridal necklace', 'evidence': [ev(1, 'bridal necklace chahiye')]},
                        {'text': 'Making charges range given', 'evidence': [ev(2, '12 se 18 percent')]},
                        {'text': 'Return visit', 'evidence': [ev(4, 'kal papa ke saath aayenge')]}],
         'product_interests': [], 'customer_requirements': {'budget': {'text': 'About 3 lakh', 'evidence': [ev(1, 'budget around 3 lakh')]}, 'occasion': None, 'requirements': []},
         'customer_concerns': [], 'competitor_mentions': [], 'purchase_blockers': [], 'coaching_strengths': [], 'coaching_gaps': [],
         'coaching_interventions': [{'text': 'Tell the value story before the range', 'reason': 'Reaction to making charges', 'evidence': [ev(3, 'thoda zyada')]}],
-        'next_best_actions': [{'action': 'Call tomorrow', 'reason': 'Visit agreed', 'evidence': [ev(4, 'mera number [PHONE] hai')]}],
+        'next_best_actions': [{'action': 'Call tomorrow', 'reason': 'Visit agreed', 'evidence': [ev(4, 'mera number [PHONE] hai')], 'channel': 'call', 'timing': 'this_week'}],
         'signals': {k: copy.deepcopy(NO) for k in ['objection', 'price_concern', 'stock_gap', 'competitor_mention', 'customer_questions', 'conversion_signal', 'next_step', 'drop_off', 'upsell_opportunity']}
                    | {'sales_outcome': {'value': 'follow_up', 'confidence': .8, 'reason': 'Return visit.', 'evidence': [ev(4, 'kal papa ke saath')]}},
         'policy_findings': [], 'analyzer_confidence': .8,
@@ -79,7 +86,7 @@ class Scripted:
 def test_valid_response_becomes_a_schema_valid_submission():
     result = asyncio.run(analyze_job(job(), Scripted([response()])))
     AnalysisSubmission.model_validate_json(json.dumps(result))
-    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v1', 'fallback_used': False, 'fallback_reason': None}
+    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v2', 'fallback_used': False, 'fallback_reason': None}
     assert 'total' not in json.dumps(result), 'the worker never computes the score'
 
 
@@ -176,3 +183,34 @@ def test_timeout_is_bounded():
     boundary = Boundary(job())
     asyncio.run(AnalysisWorker(boundary, Slow(), timeout_seconds=.05).once())
     assert boundary.calls[-1][1]['error_code'] == 'analysis_timeout'
+
+
+def test_steps_carry_their_area_and_label_and_only_what_was_said():
+    unsaid = [ev(1, 'never said this')]
+    raw = json.loads(response())
+    raw['output']['customer']['occasion']['evidence'] = unsaid
+    raw['output']['preferences'] = [{'text': 'Antique', 'evidence': unsaid}, {'text': 'Hallmark', 'evidence': [ev(2, '22 carat hallmark')]}]
+    raw['output']['checks'] = [{'key': 'budget_asked', 'rating': 8, 'gap': 'Left over', 'coach': 'Left over', 'evidence': unsaid}, {'key': 'budget_asked', 'rating': 1, 'gap': None, 'coach': None, 'evidence': []},
+                               {'key': 'invented_step', 'rating': 5, 'gap': None, 'coach': None, 'evidence': []}, {'key': 'farewell', 'rating': None, 'gap': 'Not heard', 'coach': None, 'evidence': []}]
+    analyzer = Scripted([json.dumps(raw)])
+    output = asyncio.run(analyze_job(job(), analyzer))['output']
+    AnalysisSubmission.model_validate_json(json.dumps(asyncio.run(analyze_job(job(), Scripted([json.dumps(raw)])))))
+    assert output['checks'] == [
+        {'key': 'farewell', 'rating': None, 'gap': None, 'coach': None, 'evidence': [], 'area': 'greeting_sop', 'label': 'Polite goodbye'},
+        {'key': 'budget_asked', 'rating': 8, 'gap': None, 'coach': None, 'evidence': [], 'area': 'needs_discovery', 'label': 'Asked the budget'}]
+    assert output['customer']['occasion'] is None and output['customer']['buying_for']['value'] == 'family'
+    assert [claim['text'] for claim in output['preferences']] == ['Hallmark'] and len(analyzer.prompts) == 1
+    assert '"warm_greeting"' in analyzer.prompts[0]
+
+
+def test_lease_is_kept_while_a_slow_model_works():
+    from lease import keep_lease
+    boundary = Boundary(job())
+    async def run():
+        async with keep_lease(boundary, {'job_id': 'j'}, 'analysis', .01):
+            await asyncio.sleep(.05)
+        kept = len(boundary.calls)
+        await asyncio.sleep(.03)
+        assert len(boundary.calls) == kept
+    asyncio.run(run())
+    assert len(boundary.calls) >= 2 and boundary.calls[0] == ('lease_extend', {'job_id': 'j', 'queue': 'analysis'})

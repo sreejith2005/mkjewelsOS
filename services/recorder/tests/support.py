@@ -70,12 +70,20 @@ class Canonical:
                 state = 'done' if payload['success'] else ('dead' if row[0]>=3 else 'pending')
                 db.execute('UPDATE jobs SET state=? WHERE id=?',(state,payload['job_id']))
                 return dict(job=dict(state=state))
+            if action == 'lease_extend': return dict(lease_until='')
+            if action == 'purge_claim': return dict(session_id=None)
+            if action == 'event_batch':
+                for event in payload['events']: self.store_event(db,event)
+                return dict(accepted=len(payload['events']))
             if action == 'event':
-                row = db.execute('SELECT revision,final FROM events WHERE id=?',(payload['segment_id'],)).fetchone()
-                if not row or (payload['revision']>row[0] and not row[1]):
-                    db.execute('INSERT OR REPLACE INTO events VALUES(?,?,?,?)',(payload['segment_id'],payload['revision'],payload['is_final'],payload['text']))
+                self.store_event(db,payload)
                 return dict(accepted=True)
             raise AssertionError(action)
+
+    def store_event(self, db, payload):
+        row = db.execute('SELECT revision,final FROM events WHERE id=?',(payload['segment_id'],)).fetchone()
+        if not row or (payload['revision']>row[0] and not row[1]):
+            db.execute('INSERT OR REPLACE INTO events VALUES(?,?,?,?)',(payload['segment_id'],payload['revision'],payload['is_final'],payload['text']))
 
 
 class PrivateFiles:

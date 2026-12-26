@@ -1,0 +1,273 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: JewelOS Store Intelligence - one GPU server, private audio storage and the permissions between them.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Fill these in }
+        Parameters: [AvailabilityZone, AlarmEmail]
+      - Label: { default: Usually right as they are }
+        Parameters: [InstanceType, KeepAudioDays, ServerHours, OpenAt, CloseAt, Branch, ImageId]
+    ParameterLabels:
+      AvailabilityZone: { default: "Zone (if the server cannot be created in one, delete the stack and try another)" }
+      AlarmEmail: { default: E-mail for alarms }
+      InstanceType: { default: Server size }
+      KeepAudioDays: { default: Erase audio after this many days - the same as Keep audio for in JewelOS }
+      ServerHours: { default: When the server runs }
+
+Parameters:
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+  AlarmEmail:
+    Type: String
+    AllowedPattern: "[^@ ]+@[^@ ]+"
+  InstanceType:
+    Type: String
+    Default: g4dn.xlarge
+    AllowedValues: [g4dn.xlarge, g6.xlarge, g5.xlarge]
+    Description: g4dn.xlarge is enough with Claude for the reviews. An open model for the reviews needs g6.xlarge or g5.xlarge.
+  KeepAudioDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 90
+  ServerHours:
+    Type: String
+    Default: always
+    AllowedValues: [always, store]
+    Description: store = start and stop every day at the times below, which about halves the cost of the server.
+  OpenAt:
+    Type: String
+    Default: cron(30 9 * * ? *)
+    Description: Start time in India, as cron(minute hour * * ? *). Half an hour before the store opens.
+  CloseAt:
+    Type: String
+    Default: cron(30 22 * * ? *)
+    Description: Stop time in India. Leave an hour after closing for the last conversations.
+  Branch:
+    Type: String
+    Default: main
+    AllowedPattern: "[A-Za-z0-9._/-]+"
+    Description: Git branch of mkjewelsOS that the server runs.
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-ubuntu-22.04/latest/ami-id
+    Description: Amazon's Ubuntu image with the NVIDIA driver and Docker.
+
+Conditions:
+  StoreHours: !Equals [!Ref ServerHours, store]
+
+Resources:
+  # --- Audio: private, encrypted with its own key, erased by age ---------------------------------
+  AudioKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: JewelOS recorder private audio
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root" }, Action: "kms:*", Resource: "*" }
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "jewelos-recorder-audio-${AWS::AccountId}"
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms", KMSMasterKeyID: !GetAtt AudioKey.Arn }
+            BucketKeyEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: private-audio-retention
+            Status: Enabled
+            Prefix: recordings/
+            ExpirationInDays: !Ref KeepAudioDays
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+  AudioBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AudioBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyPlaintext
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt AudioBucket.Arn, !Sub "${AudioBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+          - Sid: RequireThisKey
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:PutObject"
+            Resource: !Sub "${AudioBucket.Arn}/*"
+            Condition: { StringNotEquals: { "s3:x-amz-server-side-encryption-aws-kms-key-id": !GetAtt AudioKey.Arn } }
+
+  # --- What the server may do: its audio, models hosted in India, and Session Manager ------------
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: "sts:AssumeRole" }]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: recorder
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+                Resource: !Sub "${AudioBucket.Arn}/recordings/*"
+              - Effect: Allow
+                Action: "s3:ListBucket"
+                Resource: !GetAtt AudioBucket.Arn
+              - Effect: Allow
+                Action: ["kms:GenerateDataKey", "kms:Decrypt"]
+                Resource: !GetAtt AudioKey.Arn
+                Condition: { StringEquals: { "kms:ViaService": !Sub "s3.${AWS::Region}.amazonaws.com" } }
+              # setup.sh keeps a copy of the server's settings here, encrypted.
+              - Effect: Allow
+                Action: ["ssm:PutParameter", "ssm:GetParameter"]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/jewelos/recorder/env"
+              # Any model, but only where it runs in India: in this region, or through an "in." profile (Mumbai and Hyderabad).
+              - Effect: Allow
+                Action: "bedrock:InvokeModel"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:ap-south-1::foundation-model/*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:ap-south-2::foundation-model/*"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/in.*"
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref ServerRole] }
+
+  # --- Network: one public subnet; only 80 and 443 are open, and there is no SSH -----------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: { CidrBlock: 10.77.0.0/24, EnableDnsHostnames: true, EnableDnsSupport: true, Tags: [{ Key: Name, Value: jewelos-recorder }] }
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway }
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref Vpc, CidrBlock: 10.77.0.0/26, AvailabilityZone: !Ref AvailabilityZone }
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway }
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref Subnet, RouteTableId: !Ref Routes }
+  # Audio goes to S3 inside Amazon's network, without charge.
+  StorageEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: { VpcId: !Ref Vpc, ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3", RouteTableIds: [!Ref Routes] }
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Phones upload over 443. 80 is only for the certificate.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+
+  # --- The server --------------------------------------------------------------------------------
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [InternetRoute, SubnetRoutes]
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ServerProfile
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref Firewall]
+      PropagateTagsToVolumeOnCreation: true
+      # Hop limit 2: the containers use the role too.
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2 }
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeSize: 150, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: jewelos-recorder }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -eux
+          mkdir -p /opt/jewelos
+          printf 'RECORDER_BUCKET=%s\nRECORDER_KMS_KEY_ARN=%s\nAWS_DEFAULT_REGION=%s\n' '${AudioBucket}' '${AudioKey.Arn}' '${AWS::Region}' > /opt/jewelos/aws.env
+          command -v git || { apt-get update; apt-get install -y git; }
+          git clone --depth 1 --branch '${Branch}' https://github.com/sreejith2005/mkjewelsOS.git /opt/jewelos/app
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: { InstanceId: !Ref Server, Tags: [{ Key: Name, Value: jewelos-recorder }] }
+
+  # --- Alarm, and optional store hours -----------------------------------------------------------
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties: { Subscription: [{ Protocol: email, Endpoint: !Ref AlarmEmail }] }
+  ServerDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The Store Intelligence server has a problem. Phones keep their recordings until it is back.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{ Name: InstanceId, Value: !Ref Server }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Condition: StoreHours
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: scheduler.amazonaws.com }, Action: "sts:AssumeRole" }]
+      Policies:
+        - PolicyName: hours
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: ["ec2:StartInstances", "ec2:StopInstances"], Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}" }]
+  Open:
+    Type: AWS::Scheduler::Schedule
+    Condition: StoreHours
+    Properties:
+      ScheduleExpression: !Ref OpenAt
+      ScheduleExpressionTimezone: Asia/Kolkata
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target: { Arn: !Sub "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:startInstances", RoleArn: !GetAtt ScheduleRole.Arn, Input: !Sub '{"InstanceIds":["${Server}"]}' }
+  Close:
+    Type: AWS::Scheduler::Schedule
+    Condition: StoreHours
+    Properties:
+      ScheduleExpression: !Ref CloseAt
+      ScheduleExpressionTimezone: Asia/Kolkata
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target: { Arn: !Sub "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:stopInstances", RoleArn: !GetAtt ScheduleRole.Arn, Input: !Sub '{"InstanceIds":["${Server}"]}' }
+
+Outputs:
+  Address:
+    Description: Point rec.yourdomain.com to this address (an A record).
+    Value: !Ref Address
+  Connect:
+    Description: Open this, press Connect, then Session Manager.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/ec2/home?region=${AWS::Region}#ConnectToInstance:instanceId=${Server}"
+  Bucket:
+    Value: !Ref AudioBucket
+  KeyArn:
+    Value: !GetAtt AudioKey.Arn
