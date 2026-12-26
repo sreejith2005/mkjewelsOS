@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import {
-  customerExportCell, customerExportCsv, customerExportFilename, customerExportFitsExcel, customerExportProof, customerExportPhone, customerExportSheet, customerExportXlsx,
+  customerExportCell, customerExportCsv, customerExportFilename, customerExportFirstBatch, customerExportFitsExcel, customerExportNextBatch, customerExportProof, customerExportPhone, customerExportSheet, customerExportXlsx,
   customerVcard, customerWhatsappCsv, DEFAULT_CUSTOMER_EXPORT_SETTINGS, type CustomerMasterExportColumn, type CustomerExportRow,
 } from "./export";
 import { customerSearchLine, type CustomerSearchWhyLine } from "./search";
@@ -64,6 +64,14 @@ describe("customer export", () => {
     const sheet = customerExportSheet([columns[3]!], rows, DEFAULT_CUSTOMER_EXPORT_SETTINGS, { "MKC-100001": { level: "confirmed", lines: [line({})] } });
     expect(sheet.header).toEqual(["Name", "Phone", "Do not call", "Match", "Found in", "What is written", "Source", "Client ID"]);
     expect(sheet.rows.every((row) => row.slice(3).every((cell) => cell !== ""))).toBe(true);
+  });
+
+  it("starts small with proof, grows while answers are quick and shrinks before the limit", () => {
+    expect([customerExportFirstBatch(133, true), customerExportFirstBatch(133, false), customerExportFirstBatch(10, false)]).toEqual([100, 1000, 2000]);
+    expect(customerExportNextBatch(100, 700, 500)).toBe(200);
+    expect(customerExportNextBatch(400, 700, 500)).toBe(500);
+    expect(customerExportNextBatch(200, 2500, 500)).toBe(200);
+    expect(customerExportNextBatch(200, 5000, 500)).toBe(100);
   });
 
   it("knows what Excel can hold", () => {

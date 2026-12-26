@@ -105,7 +105,7 @@ it("adds where the search was found, never empty, in smaller batches", async () 
   reason(); fireEvent.click(exportButton());
   await waitFor(() => expect(mocks.finish).toHaveBeenCalled());
   expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ proof: true }));
-  expect(mocks.rows).toHaveBeenCalledWith("exp-1", 0, 500);
+  expect(mocks.rows).toHaveBeenCalledWith("exp-1", 0, 100);
   const lines = (await readBlob(downloaded[0]!.blob)).split("\r\n");
   expect(lines[0]).toBe("Name,Phone,City,Match,Found in,What is written,Source,Client ID");
   expect(lines[1]).toContain("City,AHILYANAGAR · another name of Ahmednagar,Walk-in form,MKC-100001");
@@ -145,10 +145,14 @@ it("says what went wrong in plain words, keeps every choice, and retries with on
 });
 
 it("asks again in smaller batches when the database is too slow", async () => {
-  mocks.rows.mockRejectedValueOnce(new Error("canceling statement due to statement timeout"));
+  // Exactly what the app gets: databaseFetch words the database's own message anew (2026-12-26: it was not recognised).
+  mocks.rows.mockRejectedValueOnce({ code: "57014", message: "The request took too long. Please try again in a moment.", details: null, hint: null });
+  mocks.rows.mockRejectedValueOnce(new Error("The request took too long. Please try again in a moment."));
+  mocks.rows.mockResolvedValueOnce({ next: 1, rows: [row(1, "Asha Shah")] }).mockResolvedValueOnce({ next: null, rows: [row(2, "Ravi Mehta")] });
   show(); reason(); fireEvent.click(exportButton());
-  await waitFor(() => expect(mocks.finish).toHaveBeenCalled());
-  expect(mocks.rows.mock.calls.map((call) => call[2])).toEqual([2000, 500]);
+  expect(await screen.findByText(/^Downloaded .*2 clients, 2 rows/)).toBeTruthy();
+  // Shrinks until it is answered, goes on from there, and never asks for the size that failed again.
+  expect(mocks.rows.mock.calls.map((call) => call.slice(1))).toEqual([[0, 2000], [0, 500], [0, 125], [1, 125]]);
 });
 
 it("stops when asked, without a file", async () => {
