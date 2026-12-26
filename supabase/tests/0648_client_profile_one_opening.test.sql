@@ -67,6 +67,10 @@ begin
 end $$;
 select pg_temp.sign_in('boss');
 create function pg_temp.code(p text) returns text language sql as $$ select client_code from customer.clients where id = (select id from fx where label = p) $$;
+-- What people decide (0649): one value removed, one confirmed, a wrong name and a wrong number removed.
+select customer.add_client_name((select id from fx where label = 'client'), 'Zqp Wrong Name', 'runo', '2025-04-01T06:00:00Z');
+create temp table decided as select public.customer_save_edits(pg_temp.code('client'), 0, '[{"type": "remove_value", "key": "feedback", "values": ["zqp feedback old"]}, {"type": "final", "key": "testimonial"},
+  {"type": "remove_name", "value": "Zqp Wrong Name"}, {"type": "remove_phone", "phone": "9820064807"}]', 'Zqp told us');
 create temp table got as select public.customer_client_profile(pg_temp.code('client')) j;
 -- dump
 select results_eq($$ select distinct p from got, pg_temp.paths(j) p order by 1 $$, $$ select btrim(x) from regexp_split_to_table($contract$
@@ -99,8 +103,13 @@ select results_eq($$ select distinct p from got, pg_temp.paths(j) p order by 1 $
 .record.client.referral_relation .record.client.referred_by_client_id .record.client.segment .record.client.snack .record.client.source_row
 .record.client.state .record.client.std_status.* .record.client.std_values.* .record.client.std_values.*[]
 .record.client.successful_interaction_count .record.client.sugar .record.client.updated_at .record.client.verified_at
-.record.client.verified_phones[] .record.client.verify_status .record.data_problems[] .record.data_review .record.data_reviewed_at
-.record.data_reviewed_by .record.family.household_code .record.family.main_client_id .record.family.members[].client_code
+.record.client.verified_phones[] .record.client.verify_status .record.client.wrong_phones[] .record.data_problems[] .record.data_review
+.record.data_reviewed_at .record.data_reviewed_by .record.decisions.final[].at .record.decisions.final[].by .record.decisions.final[].field_key
+.record.decisions.final[].id .record.decisions.final[].kind .record.decisions.final[].reason .record.decisions.final[].value
+.record.decisions.hidden[].arrived_later .record.decisions.hidden[].at .record.decisions.hidden[].by .record.decisions.hidden[].decision
+.record.decisions.hidden[].field_key .record.decisions.hidden[].how .record.decisions.hidden[].kind .record.decisions.hidden[].label
+.record.decisions.hidden[].observed_at .record.decisions.hidden[].reason .record.decisions.hidden[].source_label .record.decisions.hidden[].value
+.record.decisions.version .record.family.household_code .record.family.main_client_id .record.family.members[].client_code
 .record.family.members[].client_id .record.family.members[].name .record.field_sources.*.observed_at .record.field_sources.*.source
 .record.field_sources.*.value .record.follow_ups[].assigned_to .record.follow_ups[].closed_at .record.follow_ups[].closed_by_interaction_code
 .record.follow_ups[].code .record.follow_ups[].due_at .record.follow_ups[].kind .record.follow_ups[].origin_interaction_code
@@ -119,6 +128,7 @@ select results_eq($$ select distinct p from got, pg_temp.paths(j) p order by 1 $
 .record.verification.evidence[].source_label .record.verification.evidence[].withdrawn_at .record.verification.evidence[].withdrawn_reason
 .record.verification.evidence_total .record.verification.phones[].at .record.verification.phones[].method .record.verification.phones[].outcome
 .record.verification.phones[].phone .record.verification.status .record.verification.verified_at .record.verification.verified_phones[]
+.record.verification.wrong_phones[]
 $contract$, '\s+') x where x <> '' order by 1 $$, 'the page knows every key');
 select is((select j -> 'overview' from got), public.crm_v1_client_360(pg_temp.code('client')), 'the first half is Client 360');
 select is((select j -> 'record' from got), public.customer_get_client_page(pg_temp.code('client')), 'the second half is the whole record');

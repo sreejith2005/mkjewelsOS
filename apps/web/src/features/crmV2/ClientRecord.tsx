@@ -1,12 +1,13 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { MapPin, Phone } from "@/components/icons";
+import { CircleCheck, MapPin, Phone } from "@/components/icons";
 import {
   CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, CUSTOMER_VERIFY_OUTCOME_LABELS,
-  type CustomerDataProblem, type CustomerLifecycleStage, type CustomerVerifyOutcome,
+  type CustomerDataProblem, type CustomerFinal, type CustomerLifecycleStage, type CustomerVerifyOutcome,
 } from "@jewelos/core";
 import { Chip } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { formatPhone } from "@/features/crm/CrmShared";
 import { setCustomerDataReview, type CustomerClientPage } from "@/features/customers/api";
 import { invalidateSharedListFilters } from "@/features/customers/crmSession";
@@ -14,6 +15,9 @@ import { VerificationBadge } from "@/features/customers/CustomerVerificationPane
 import { formatDate } from "@/features/customers/format";
 import { splitTags, type EarlierValue } from "@/features/customers/parts";
 import { clientText, firstSourceLabel, otherValues, profileFact, recordGroups, type ProfileFact } from "@/features/customers/profileModel";
+
+import { EditSpot, useEditable } from "./clientEdit";
+import type { EditTarget } from "./clientEditModel";
 
 /**
  * The whole client record on the one CRM V1 profile (owner 2026-12-26): what the old customer page alone
@@ -47,15 +51,25 @@ export function OtherValues({ label, values }: { label: string; values: readonly
   );
 }
 
-/** A quiet label above, the value below. */
-export function RecordFact({ label, children, className, others = [] }: { label: string; children: ReactNode; className?: string | undefined; others?: readonly EarlierValue[] }) {
+/** Who confirmed the value as the final one. */
+export function Confirmed({ final }: { final: CustomerFinal | undefined }) {
+  if (!final) return null;
+  return <span className="flex items-center gap-1 text-xs font-normal text-task-text-muted"><CircleCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-success" />Confirmed{final.by ? ` by ${final.by}` : ""}, {formatDate(final.at)}</span>;
+}
+const finalOf = (record: CustomerClientPage, key: string) => record.decisions?.final.find((item) => item.field_key === key);
+
+/** A quiet label above, the value below. While the page is edited it can be pressed. */
+export function RecordFact({ label, children, className, others = [], edit, final }: { label: string; children: ReactNode; className?: string | undefined; others?: readonly EarlierValue[]; edit?: EditTarget; final?: CustomerFinal | undefined }) {
+  const editable = useEditable(edit);
   return (
-    <div className={className}>
+    <div className={cn("relative", className)}>
       <dt className="text-[13px] text-task-text-muted">{label}</dt>
       <dd className="mt-0.5 min-w-0 whitespace-pre-wrap break-words font-medium text-task-text">
-        {children === null ? <span aria-label="Not recorded" className="font-normal text-task-text-muted">—</span> : children}
+        {children !== null ? children : editable ? <span className="font-normal text-gold-secondary">+ Add {label.charAt(0).toLowerCase() + label.slice(1)}</span> : <span aria-label="Not recorded" className="font-normal text-task-text-muted">—</span>}
+        <Confirmed final={final} />
         {others.length ? <span className="block font-normal"><OtherValues label={label} values={others} /></span> : null}
       </dd>
+      {edit ? <EditSpot label={label} target={edit} /> : null}
     </div>
   );
 }
@@ -78,6 +92,7 @@ export function RecordMeta({ record }: { record: CustomerClientPage }) {
       ) : null}
       <p className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[13px] text-task-text-muted">
         {record.family ? <span>Family ID <span className="font-semibold text-task-text">{record.family.household_code}</span></span> : null}
+        <Confirmed final={finalOf(record, "name")} />
         {stage ? <span>Stage <span className="font-semibold text-task-text">{CUSTOMER_STAGE_LABELS[stage]}</span></span> : null}
         {stores.length ? <span className="min-w-0 break-words">Store <span className="font-semibold text-task-text">{stores.join(", ")}</span></span> : null}
       </p>
@@ -144,7 +159,8 @@ export function OnRecord({ record, source, message }: { record: CustomerClientPa
   return (
     <section aria-label="On record" className="ds-card p-4 sm:p-5">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 text-[15px]">
-        <div className="col-span-2">
+        <div className="relative col-span-2">
+          <EditSpot label={record.phones.length > 1 ? "Numbers" : "Number"} target={{ kind: "phones" }} />
           <dt className="flex items-center gap-1 text-[13px] text-task-text-muted"><Phone aria-hidden className="h-3.5 w-3.5" />{record.phones.length > 1 ? "Numbers" : "Number"}</dt>
           <dd className="mt-0.5 space-y-1.5">
             {record.phones.length ? record.phones.map((item) => (
@@ -152,19 +168,20 @@ export function OnRecord({ record, source, message }: { record: CustomerClientPa
             )) : <span aria-label="Not recorded" className="text-task-text-muted">—</span>}
           </dd>
         </div>
-        {names.length ? <RecordFact className="col-span-2" label="Other names">{names.map((item) => <span className="block" key={item.name}>{item.name}</span>)}</RecordFact> : null}
-        <RecordFact className="col-span-2 min-w-0" label="Email" others={email.earlier}>{email.value}</RecordFact>
-        <div className="col-span-2">
+        {names.length ? <RecordFact className="col-span-2" edit={{ kind: "name" }} label="Other names">{names.map((item) => <span className="block" key={item.name}>{item.name}</span>)}</RecordFact> : null}
+        <RecordFact className="col-span-2 min-w-0" edit={{ kind: "field", key: "email" }} final={finalOf(record, "email")} label="Email" others={email.earlier}>{email.value}</RecordFact>
+        <div className="relative col-span-2">
+          <EditSpot label="Location" target={{ kind: "field", key: "city" }} />
           <dt className="flex items-center gap-1 text-[13px] text-task-text-muted"><MapPin aria-hidden className="h-3.5 w-3.5" />Location</dt>
           <dd className="mt-0.5 break-words font-medium text-task-text">{place || "—"}</dd>
         </div>
-        {[contact("communication_preference", "Prefers"), contact("marketing_message", "Marketing messages")].map((fact) => <RecordFact key={fact.key} label={fact.label} others={fact.earlier}>{fact.value}</RecordFact>)}
-        <RecordFact label="Referral ID">{clientText(record, "referral_code")}</RecordFact>
-        {record.identifiers.filter((item) => !(item.type === "email" && item.value === email.value)).map((item) => <RecordFact className="min-w-0" key={`${item.type}:${item.value}`} label={titleCase(item.type)}>{item.value}</RecordFact>)}
-        <RecordFact label="First source">{clientText(record, "first_origin") ?? source ?? firstSourceLabel(record)}</RecordFact>
-        <RecordFact label="First seen">{day("first_seen_at")}</RecordFact>
-        <RecordFact label="Customer type">{clientText(record, "segment") ? titleCase(clientText(record, "segment")!) : null}</RecordFact>
-        <RecordFact label="Last interaction">{day("last_contacted_at")}</RecordFact>
+        {[contact("communication_preference", "Prefers"), contact("marketing_message", "Marketing messages")].map((fact) => <RecordFact edit={{ kind: "field", key: fact.key }} final={finalOf(record, fact.key)} key={fact.key} label={fact.label} others={fact.earlier}>{fact.value}</RecordFact>)}
+        <RecordFact edit={{ kind: "field", key: "identifier" }} label="Referral ID">{clientText(record, "referral_code")}</RecordFact>
+        {record.identifiers.filter((item) => !(item.type === "email" && item.value === email.value)).map((item) => <RecordFact className="min-w-0" edit={{ kind: "field", key: "identifier" }} key={`${item.type}:${item.value}`} label={titleCase(item.type)}>{item.value}</RecordFact>)}
+        <RecordFact edit={{ kind: "field", key: "first_source" }} label="First source">{clientText(record, "first_origin") ?? source ?? firstSourceLabel(record)}</RecordFact>
+        <RecordFact edit={{ kind: "field", key: "first_seen" }} label="First seen">{day("first_seen_at")}</RecordFact>
+        <RecordFact edit={{ kind: "segment" }} label="Customer type">{clientText(record, "segment") ? titleCase(clientText(record, "segment")!) : null}</RecordFact>
+        <RecordFact edit={{ kind: "field", key: "last_contacted_at" }} label="Last interaction">{day("last_contacted_at")}</RecordFact>
       </dl>
       {message}
     </section>
@@ -174,7 +191,7 @@ export function OnRecord({ record, source, message }: { record: CustomerClientPa
 const ShowEmpty = createContext(false);
 const isFilled = (fact: ProfileFact) => fact.value !== null || fact.earlier.length > 0;
 
-function DetailsCard({ title, facts }: { title: string; facts: readonly ProfileFact[] }) {
+function DetailsCard({ title, facts, record }: { title: string; facts: readonly ProfileFact[]; record: CustomerClientPage }) {
   const all = useContext(ShowEmpty);
   const [own, setOwn] = useState(false);
   const filled = facts.filter(isFilled);
@@ -184,7 +201,7 @@ function DetailsCard({ title, facts }: { title: string; facts: readonly ProfileF
     <section aria-label={title} className="min-w-0 rounded-2xl border border-task-border px-4 py-3.5">
       <h3 className="text-[15px] font-extrabold tracking-[-0.02em] text-task-text">{title}</h3>
       <dl className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-3 text-[15px]">
-        {[...filled, ...(own || all ? empty : [])].map((fact) => <RecordFact className={fact.value && fact.value.length > 48 ? "col-span-full" : "min-w-0"} key={fact.key} label={fact.label} others={fact.earlier}>{fact.value}</RecordFact>)}
+        {[...filled, ...(own || all ? empty : [])].map((fact) => <RecordFact className={fact.value && fact.value.length > 48 ? "col-span-full" : "min-w-0"} edit={{ kind: "field", key: fact.key }} final={finalOf(record, fact.key)} key={fact.key} label={fact.label} others={fact.earlier}>{fact.value}</RecordFact>)}
       </dl>
       {empty.length && !all ? (
         <button aria-expanded={own} className="mt-2 min-h-8 text-xs font-semibold text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => setOwn((value) => !value)} type="button">
@@ -211,7 +228,7 @@ export function RecordDetails({ record }: { record: CustomerClientPage }) {
         ) : null}
       </header>
       <ShowEmpty.Provider value={showEmpty}>
-        <div className="mt-2 gap-4 space-y-4 xl:columns-2 [&>*]:break-inside-avoid">{groups.map((group) => <DetailsCard facts={group.facts} key={group.id} title={group.title} />)}</div>
+        <div className="mt-2 gap-4 space-y-4 xl:columns-2 [&>*]:break-inside-avoid">{groups.map((group) => <DetailsCard facts={group.facts} key={group.id} record={record} title={group.title} />)}</div>
       </ShowEmpty.Provider>
     </section>
   );
