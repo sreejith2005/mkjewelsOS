@@ -26,7 +26,7 @@ maintained documents:
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
 | `docs/architecture/` | Hosted data inventory and franchise scope |
-| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
+| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/FMS_SHEET_WORKFLOWS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence pilot rules, AWS processing build, secrets, device matrix and activation |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/TASK_COUNTS.md` | Task counts: the one counting rule, what Today and All time mean, why two screens can differ, the read-only check script, FMS deletion from Task Control |

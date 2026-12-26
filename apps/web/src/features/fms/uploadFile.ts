@@ -7,18 +7,18 @@ const MAX_COLUMNS = 100;
 export type UploadCell = string | Date | null | { readonly invalid: true };
 export type UploadSheet = Readonly<{ name: string; rows: readonly (readonly UploadCell[])[] }>;
 
-function verifyDimensions(columns: number, count: number) {
-  if (columns > MAX_COLUMNS || count > MAX_ROWS + 100) throw new Error("Use up to 50,000 data rows and 100 columns.");
+function verifyDimensions(columns: number, count: number, most = MAX_COLUMNS) {
+  if (columns > most || count > MAX_ROWS + 100) throw new Error(`Use up to 50,000 data rows and ${most} columns.`);
 }
 
-export function parseFmsUploadCsv(text: string): UploadCell[][] {
+export function parseFmsUploadCsv(text: string, most = MAX_COLUMNS): UploadCell[][] {
   const rows: UploadCell[][] = [];
   let row: UploadCell[] = [];
   let cell = "";
   let quoted = false;
   let closed = false;
   const addCell = () => { row.push(cell); cell = ""; closed = false; };
-  const addRow = () => { addCell(); verifyDimensions(row.length, rows.length + 1); rows.push(row); row = []; };
+  const addRow = () => { addCell(); verifyDimensions(row.length, rows.length + 1, most); rows.push(row); row = []; };
   const input = text.replace(/^\uFEFF/, "");
   for (let index = 0; index < input.length; index++) {
     const char = input[index];
@@ -34,7 +34,7 @@ export function parseFmsUploadCsv(text: string): UploadCell[][] {
       throw new Error("CSV contains an invalid quoted field.");
     } else if (char === '"') quoted = true;
     else cell += char;
-    if (row.length >= MAX_COLUMNS || cell.length > 32768) throw new Error("A spreadsheet row or cell exceeds the upload limit.");
+    if (row.length >= most || cell.length > 32768) throw new Error("A spreadsheet row or cell exceeds the upload limit.");
   }
   if (quoted) throw new Error("CSV contains an unclosed quoted field.");
   if (cell.length || row.length || closed) addRow();
@@ -99,23 +99,28 @@ async function inspectXlsxArchive(buffer: ArrayBuffer) {
   if (cursor !== footer || !entries.has("xl/workbook.xml")) throw bad();
 }
 
-export async function readFmsUploadFile(file: File): Promise<UploadSheet[]> {
+/** An FMS sheet: many more columns than an upload, and mostly formulas, whose last results are read. */
+export const readFmsSheetFile = (file: File) => readFmsUploadFile(file, { columns: 500, formulas: true });
+
+export async function readFmsUploadFile(file: File, { columns = MAX_COLUMNS, formulas = false }: Readonly<{ columns?: number; formulas?: boolean }> = {}): Promise<UploadSheet[]> {
   if (!file.size || file.size > MAX_FILE) throw new Error("Choose an Excel or CSV file of up to 20 MB.");
   const extension = file.name.toLowerCase().split(".").at(-1);
   const buffer = await file.arrayBuffer();
-  if (extension === "csv") return [{ name: "CSV", rows: parseFmsUploadCsv(new TextDecoder("utf-8", { fatal: true }).decode(buffer)) }];
+  if (extension === "csv") return [{ name: "CSV", rows: parseFmsUploadCsv(new TextDecoder("utf-8", { fatal: true }).decode(buffer), columns) }];
   if (extension !== "xlsx") throw new Error("Choose a .xlsx or .csv file.");
   await inspectXlsxArchive(buffer);
   const excel = await import("exceljs");
   const workbook = new excel.Workbook();
   await workbook.xlsx.load(buffer);
   return workbook.worksheets.map(sheet => {
-    verifyDimensions(sheet.columnCount, sheet.rowCount);
+    verifyDimensions(sheet.columnCount, sheet.rowCount, columns);
     const rows = Array.from({ length: sheet.rowCount }, (_, rowIndex) => {
       const row = sheet.getRow(rowIndex + 1);
       return Array.from({ length: row.cellCount }, (_, index): UploadCell => {
         const cell = row.getCell(index + 1);
-        const value = cell.value;
+        const raw = cell.value;
+        const value = formulas && raw !== null && typeof raw === "object" && !(raw instanceof Date) && !("richText" in raw)
+          ? "result" in raw ? raw.result : "text" in raw && typeof raw.text === "string" ? raw.text : null : raw;
         if (value == null) return null;
         if (value instanceof Date) return value;
         if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && /^0{2,30}$/.test(cell.numFmt ?? "")) {

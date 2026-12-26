@@ -37,4 +37,5 @@ export * from "./workflowForms";
 export * from "./outcomes";
 export * from "./startTrigger";
 export * from "./dataUpload";
+export * from "./sheetWorkflow";
 export * from "./flowAccess";

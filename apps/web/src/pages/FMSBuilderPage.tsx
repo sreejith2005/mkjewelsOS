@@ -23,6 +23,7 @@ import {
   type FmsFlowRow,
 } from "@/features/fms/api";
 import { FmsFlowBuilder } from "@/features/fms/FmsFlowBuilder";
+import { FmsNewWorkflowDialog, FmsSheetImport, type NewWorkflowChoice } from "@/features/fms/FmsNewWorkflow";
 import { FmsFlowAccessDialog } from "@/features/fms/FmsFlowAccessDialog";
 import { loadMyFmsFlowAccess } from "@/features/fms/flowAccessApi";
 import { parseFmsUploadSchema } from "@jewelos/core";
@@ -99,6 +100,10 @@ export function FMSBuilderPage() {
   const aiOpen = featureOpen("fms_builder.ai_assistant");
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** New workflow: the choice dialog, then the sheet import once its people and forms are loaded. */
+  const [creating, setCreating] = useState<"choose" | "sheet" | null>(null);
+  const [startWithAi, setStartWithAi] = useState(false);
+  const [sheetData, setSheetData] = useState<FmsData | null>(null);
   const [manualStart, setManualStart] = useState<FmsFlowRow | null>(null);
   useEffect(() => { if (canManage) void loadFmsAiSettings().then(setAiSettings); }, [canManage]);
   useEffect(() => { if (!canManage) void loadMyFmsFlowAccess().then(setMyAccess).catch(() => setMyAccess(new Map())); }, [canManage]);
@@ -135,7 +140,8 @@ export function FMSBuilderPage() {
   // Back (browser, phone) closes the workflow editor or the runs view and returns to the FMS list (lib/backStack).
   useBackLayer(closeBuilder, edit !== undefined);
   useBackLayer(() => { setTasksFor(null); setUploadRunId(undefined); void refresh(); }, tasksFor !== null);
-  const openBuilder = async (flow: FmsFlowRow | null) => {
+  const openBuilder = async (flow: FmsFlowRow | null, withAi = false) => {
+    setStartWithAi(withAi);
     const request = ++builderRequest.current;
     setEditCaps(flow ? capsFor(flow.family_id) : fmsFlowCapabilities(canManage, null));
     editorOpen.current = false;
@@ -151,6 +157,22 @@ export function FMSBuilderPage() {
       editorOpen.current = false; setEdit(undefined);
       setError(caught instanceof Error ? caught.message : "Unable to load FMS builder");
     }
+  };
+  const createWorkflow = async (choice: NewWorkflowChoice) => {
+    if (choice !== "sheet") { setCreating(null); await openBuilder(null, choice === "ai"); return; }
+    setCreating("sheet"); setSheetData(null); setError(null);
+    try { setSheetData(await loadFmsBuilderData()); }
+    catch (caught) { setCreating(null); setError(caught instanceof Error ? caught.message : "Unable to load FMS builder"); }
+  };
+  /** The draft made from a sheet opens like any saved draft. */
+  const openCreated = async (flowId: string) => {
+    const builder = await loadFmsBuilderData();
+    const flow = builder.flows.find((item) => item.id === flowId);
+    setCreating(null); setSheetData(null);
+    void refresh();
+    if (!flow) { setNotice("The draft was saved. Open it from the list."); return; }
+    builderRequest.current += 1; editorOpen.current = true; setStartWithAi(false);
+    setEditCaps(capsFor(flow.family_id)); setBuilderData(builder); setEdit(flow);
   };
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["fms", "forms", "organization"], refresh });
 
@@ -266,7 +288,7 @@ export function FMSBuilderPage() {
     <section>
       {/* The builder carries its own Back to FMS control in its toolbar and details screen. */}
       {builderData ? <FmsFlowBuilder canConfigureUpload={access?.baseRole === "super_admin"} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} readOnly={!editCaps.edit}
-        {...(aiSettings && aiEnabled && editCaps.edit ? { ai: { settings: aiSettings, published: publishedFor(edit) } } : {})} />
+        {...(aiSettings && aiEnabled && editCaps.edit ? { ai: { settings: aiSettings, published: publishedFor(edit), start: startWithAi } } : {})} />
         : <><Button onClick={closeBuilder} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button><p role="status" className="p-4 text-soft-grey">Loading workflow editor...</p></> }
     </section>
   );
@@ -293,9 +315,11 @@ export function FMSBuilderPage() {
         {canManage ? <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {aiOpen && aiSettings?.canConfigure ? <Button aria-label="AI assistant settings" onClick={() => setAiSettingsOpen(true)} variant="secondary"><Settings2 className="size-4" /><span className="hidden sm:inline">AI assistant</span></Button> : null}
           <Button aria-label="Trigger history" onClick={() => setHistoryOpen(true)} variant="secondary"><Zap className="size-4" /><span className="hidden sm:inline">Trigger history</span></Button>
-          <Button className="flex-1 sm:flex-none" onClick={() => void openBuilder(null)}><Plus className="size-4" />New workflow</Button>
+          <Button className="flex-1 sm:flex-none" onClick={() => setCreating("choose")}><Plus className="size-4" />New workflow</Button>
         </div> : null}
       </header>
+      {creating === "choose" ? <FmsNewWorkflowDialog ai={aiOpen && aiSettings?.builderEnabled ? "on" : aiOpen && aiSettings?.canConfigure ? "off" : "hidden"} onChoose={(choice) => void createWorkflow(choice)} onClose={() => setCreating(null)} sheet={access?.baseRole === "super_admin" && hasPermission(access, "forms.manage")} /> : null}
+      {creating === "sheet" ? sheetData ? <FmsSheetImport data={sheetData} onClose={() => { setCreating(null); setSheetData(null); }} onCreated={openCreated} /> : <p className="text-sm text-soft-grey" role="status">Loading forms and people…</p> : null}
       {historyOpen ? <FmsTriggerHistory onClose={() => setHistoryOpen(false)} /> : null}
       {accessFor ? <FmsFlowAccessDialog currentUserId={profile?.id} flowId={accessFor.id} onClose={() => setAccessFor(null)} people={data?.users ?? []} workflowName={accessFor.name} /> : null}
       {uploadPanel ? (() => {

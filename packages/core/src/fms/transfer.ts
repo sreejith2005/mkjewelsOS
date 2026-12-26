@@ -266,13 +266,14 @@ function parseSla(raw: unknown, path: string): FmsSlaRule {
   if (raw.assignment !== undefined && raw.assignment !== null) {
     const assignment = raw.assignment;
     if (!isRecord(assignment)) fail(`${path}.assignment`, "must be an object");
-    onlyKeys(assignment, ["mode", "sources", "allowHandoff", "fallbackRule", "followFormAssignee"], `${path}.assignment`);
+    onlyKeys(assignment, ["mode", "sources", "allowHandoff", "fallbackRule", "followFormAssignee", "uploadField"], `${path}.assignment`);
     const config: FmsAssignmentConfig = {
       mode: oneOf(assignment.mode, FMS_ASSIGNMENT_MODES, `${path}.assignment.mode`),
       sources: list(assignment.sources, `${path}.assignment.sources`, 20).map((source, index) => parseSource(source, `${path}.assignment.sources[${index}]`)),
       allowHandoff: boolValue(assignment.allowHandoff, `${path}.assignment.allowHandoff`) ?? false,
       ...(assignment.fallbackRule !== undefined && assignment.fallbackRule !== null ? { fallbackRule: parseAssigneeRule(assignment.fallbackRule, `${path}.assignment.fallbackRule`) } : {}),
       ...(assignment.followFormAssignee !== undefined ? { followFormAssignee: boolValue(assignment.followFormAssignee, `${path}.assignment.followFormAssignee`) } : {}),
+      ...(assignment.uploadField !== undefined ? { uploadField: textValue(assignment.uploadField, `${path}.assignment.uploadField`, 64) } : {}),
     };
     sla.assignment = config;
   }
