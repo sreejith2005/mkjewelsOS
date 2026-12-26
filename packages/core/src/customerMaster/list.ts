@@ -2,12 +2,12 @@
  * Customer master list: the filter model shared by every client, and how it is
  * sent to public.customer_list (migration 0408).
  */
-import { customerDataTermPayload, type CustomerDataTerm, type CustomerDataTermWire, type CustomerSearchScope } from "./search";
+import { customerDataTermPayload, type CustomerDataTerm, type CustomerDataTermWire, type CustomerSearchScope, type CustomerSearchStrength } from "./search";
 import type { CustomerVerificationFilter, CustomerVerifyStatus } from "./verification";
 
 export type CustomerSegment = "buyer" | "non-buyer" | "lead";
 export type CustomerLifecycleStage = "lead" | "engaged" | "visited";
-export type CustomerListSort = "recent" | "least_recent" | "name" | "newest";
+export type CustomerListSort = "recent" | "least_recent" | "name" | "newest" | "best";
 
 /** "Last contacted" choices offered on the list. */
 export type CustomerContactWindow = "any" | "not_30" | "not_90" | "not_180" | "within_30";
@@ -33,6 +33,8 @@ export type CustomerListFilters = Readonly<{
   /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
   dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
+  /** Migration 0636: only customers whose best match is this strong ("" = every strength). */
+  searchStrength?: CustomerSearchStrength | "";
   /** Migration 0544: show customers with data problems too (never turned on by a search). */
   includeDataProblems?: boolean;
 }>;
@@ -76,7 +78,18 @@ export const CUSTOMER_SORT_LABELS: Record<CustomerListSort, string> = {
   least_recent: "Last contact, oldest",
   name: "Name",
   newest: "Newest added",
+  best: "Best match",
 };
+
+/**
+ * New "Search all data" terms: the first one sorts by best match, and the last one removed goes back to the order before.
+ * The scope and the strength belong to a search, so they go with it.
+ */
+export function customerDataTermsPatch(filters: CustomerListFilters, terms: readonly CustomerDataTerm[]): Partial<CustomerListFilters> {
+  const had = (filters.dataTerms?.length ?? 0) > 0;
+  if (!terms.length) return { dataTerms: terms, searchScope: "", searchStrength: "", ...(filters.sort === "best" ? { sort: "recent" as const } : {}) };
+  return { dataTerms: terms, searchScope: filters.searchScope ?? "", searchStrength: "", ...(had ? {} : { sort: "best" as const }) };
+}
 
 export type CustomerListRow = Readonly<{
   client_id: string;
@@ -111,6 +124,8 @@ export type CustomerListRow = Readonly<{
   data_review?: string | null;
   /** Migration 0527: null when nobody has checked the customer. */
   verify_status?: CustomerVerifyStatus | null;
+  /** Migration 0636: the strongest match of a data search. */
+  match_strength?: CustomerSearchStrength | null;
 }>;
 
 /** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
@@ -167,8 +182,9 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
   if (filters.dataTerms?.length) {
     payload.data = filters.dataTerms.map(customerDataTermPayload);
     if (filters.searchScope) payload.search_scopes = [filters.searchScope];
+    if (filters.searchStrength) payload.search_strengths = [filters.searchStrength];
   }
-  if (filters.sort !== "recent") payload.sort = filters.sort;
+  if (filters.sort !== "recent" && (filters.sort !== "best" || filters.dataTerms?.length)) payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];
   if (filters.includeDataProblems) payload.include_data_problems = true;

@@ -10,7 +10,8 @@ import {
   type CustomerDataProblem, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator, type CustomerTableField, type CustomerTableState,
 } from "@jewelos/core";
 import { loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, type CustomerTablePage, type CustomerTableValue } from "./api";
-import { CustomerDataSearchBox, CustomerDataSearchSummary, CustomerSearchWhyLine, useCustomerDataWhy } from "./CustomerDataSearch";
+import { CustomerDataSearchBox, CustomerDataSearchSummary, useCustomerDataWhy } from "./CustomerDataSearch";
+import { CustomerSearchProofRow, rememberMatchedSearch } from "./CustomerSearchProof";
 import { CustomerExportDialog, type CustomerTick } from "./CustomerExportDialog";
 import { onCrmSessionReset } from "./crmSessionReset";
 import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, SkeletonRows } from "./crmUi";
@@ -63,7 +64,7 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
   const auth = useOptionalAuth();
   const canExport = Boolean(auth?.access && hasPermission(auth.access, "customers.export"));
   // Ticks belong to one set of matches: a new search, filter or franchise starts again.
-  useEffect(() => { setTick({ mode: "none" }); }, [state.filter, state.query, state.franchise, state.includeDataProblems, state.searchScope, state.dataTerms]);
+  useEffect(() => { setTick({ mode: "none" }); }, [state.filter, state.query, state.franchise, state.includeDataProblems, state.searchScope, state.searchStrength, state.dataTerms]);
 
   useEffect(() => { remembered = { state, page }; }, [state, page]);
   useEffect(() => {
@@ -127,8 +128,8 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
           <input className="field min-h-10 pl-9" onChange={(event) => setSearchText(event.target.value)} placeholder="Find a customer: name, phone or code" value={searchText} />
         </label>
-        <div className="col-span-2 min-w-0 sm:min-w-[16rem] sm:max-w-md sm:flex-1">
-          <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? state.searchScope ?? "" : "" })} terms={dataTerms} />
+        <div className="col-span-2 min-w-0 sm:basis-[34rem] sm:flex-[2]">
+          <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? state.searchScope ?? "" : "", searchStrength: "" })} terms={dataTerms} />
         </div>
         <Button aria-expanded={panel === "columns"} onClick={() => setPanel(panel === "columns" ? null : "columns")} variant="secondary">
           <Columns3 className="h-4 w-4" />Columns ({state.columns.length})
@@ -162,8 +163,9 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
         </Drawer>
       ) : null}
 
-      <CustomerDataSearchSummary franchise={state.franchise} includeDataProblems={state.includeDataProblems} onScope={(searchScope) => change({ searchScope })}
-        onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? state.searchScope ?? "" : "" })} scope={state.searchScope ?? ""} terms={dataTerms} />
+      <CustomerDataSearchSummary franchise={state.franchise} includeDataProblems={state.includeDataProblems} onScope={(searchScope) => change({ searchScope, searchStrength: "" })}
+        onStrength={(searchStrength) => change({ searchStrength })} onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? state.searchScope ?? "" : "", searchStrength: "" })}
+        scope={state.searchScope ?? ""} strength={state.searchStrength ?? ""} terms={dataTerms} />
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => setState((value) => ({ ...value }))} retrying={loading} /></div> : null}
       <p aria-live="polite" className="mb-2 text-[13px] text-task-text-muted">
         {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
@@ -217,8 +219,8 @@ export function CustomerTableView({ onOpenClient }: { onOpenClient: (clientCode:
                   </td>
                 ) : null}
                 <td className={cn("sticky z-10 border-r border-task-border bg-task-bg px-3 py-2", canExport ? "left-10" : "left-0")}>
-                  <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onOpenClient(row.client_code)} type="button">{row.client_code}</button>
-                  <span className="block max-w-[16rem]"><CustomerSearchWhyLine why={why[row.client_code]} /></span>
+                  <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => { rememberMatchedSearch(row.client_code, dataTerms, state.searchScope ?? ""); onOpenClient(row.client_code); }} type="button">{row.client_code}</button>
+                  {dataTerms.length ? <CustomerSearchProofRow className="w-[14rem] whitespace-normal sm:w-[20rem]" code={row.client_code} scope={state.searchScope ?? ""} terms={dataTerms} why={why} /> : null}
                 </td>
                 {state.columns.map((key) => {
                   const field = byKey.get(key);

@@ -2,7 +2,7 @@
 export {
   CUSTOMER_LIST_PAGE_SIZE, loadCustomerClientPage, loadCustomerInteractionPage, loadCustomerList, loadCustomerListFilters,
   loadCustomerProfile, loadCustomerTimeline, loadCustomerTimelinePage, CUSTOMER_TIMELINE_PAGE_SIZE, loadCustomerReviewList, decideCustomerReview, setCustomerDataReview, loadCustomerReviewQueue,
-  loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy,
+  loadCustomerTable, loadCustomerTableFields, loadCustomerTableValues, loadCustomerDataSuggest, loadCustomerDataWords, loadCustomerDataCounts, loadCustomerDataWhy, loadCustomerRejectedWords, rejectCustomerSearchWord,
   loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, revertCustomerEdit, loadCustomerEditHistory,
   loadCustomerMergeCandidates, loadCustomerMergeCompare, mergeCustomers, loadCustomerMerges, undoCustomerMerge,
   loadCustomerRelationships, loadCustomerFamilyLinks, updateCustomerFamilyLink, changeCustomerFamily, setCustomerReferrer, undoCustomerRelationshipEdit,

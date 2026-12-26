@@ -180,9 +180,11 @@ revoke all on function customer.search_origin(uuid, text, text) from public, ano
 create or replace function customer.search_build(p_ids uuid[])
 returns integer language plpgsql security definer set search_path = '' as $function$
 declare
-  v_values text; v_n integer := 0;
+  v_values text; v_n integer := 0; v_done bigint[];
 begin
   if coalesce(cardinality(p_ids), 0) = 0 then return 0; end if;
+  -- Only what waited before the reading starts is done by it; a change saved meanwhile stays queued.
+  v_done := array(select id from customer.search_queue where client_id = any (p_ids));
   delete from customer.search_facts_all where client_id = any (p_ids);
 
   -- Current values: every searchable field of the catalog, read the way the table reads it.
@@ -259,10 +261,13 @@ begin
   get diagnostics v_n = row_count;
   -- 0543: new words join the word list at once (counted at the next recount).
   insert into customer.search_words (word, n)
-  select distinct w, 0 from customer.search_facts_all f, unnest(tsvector_to_array(f.words)) w
-   where f.client_id = any (p_ids) and f.field_key is distinct from 'name' and length(w) between 2 and 40 and w !~ '^[0-9]{6,}$'
+  -- In one order, so that a save and the job never wait for each other's new words.
+  select w, 0 from (select distinct w from customer.search_facts_all f, unnest(tsvector_to_array(f.words)) w
+                     where f.client_id = any (p_ids) and f.field_key is distinct from 'name' and length(w) between 2 and 40 and w !~ '^[0-9]{6,}$') n
+   where not exists (select 1 from customer.search_words k where k.word = n.w)
+   order by w
   on conflict (word) do nothing;
-  delete from customer.search_queue where client_id = any (p_ids);
+  delete from customer.search_queue where id = any (v_done);
   return v_n;
 end $function$;
 
@@ -272,7 +277,11 @@ language sql security definer set search_path = '' as $$ select customer.search_
 revoke all on function customer.search_index_now(uuid) from public, anon, authenticated;
 
 -- 5. The queue: a person's change first, the gradual reindex last ---------------------------------------
-alter table customer.search_queue add column priority smallint not null default 5;
+-- One client can wait twice for a moment: a change saved while the job is indexing that client is a new row, so it is
+-- neither lost when the job finishes nor made to wait for it.
+alter table customer.search_queue drop constraint search_queue_pkey;
+alter table customer.search_queue add column id bigint generated always as identity primary key, add column priority smallint not null default 5;
+create index search_queue_client_idx on customer.search_queue (client_id);
 comment on column customer.search_queue.priority is '0: a person just changed the client. 5: a sheet or a job did. 7, 9: the gradual reindex of 0635.';
 create index search_queue_order_idx on customer.search_queue (priority, queued_at);
 alter table customer.search_state add column reindex_paused boolean not null default false;
@@ -280,7 +289,7 @@ comment on column customer.search_state.reindex_paused is 'Stops only the gradua
 
 create or replace function customer.search_enqueue()
 returns trigger language plpgsql security definer set search_path = '' as $function$
-declare v_old uuid; v_new uuid; o jsonb; n jsonb; v_keys text[]; v_off text[]; v_priority smallint;
+declare v_old uuid; v_new uuid; o jsonb; n jsonb; v_keys text[]; v_off text[]; v_priority smallint; v_client uuid; v_waiting record;
 begin
   if tg_op <> 'INSERT' then o := to_jsonb(old); v_old := (o ->> case when tg_table_name = 'clients_all' then 'id' else 'client_id' end)::uuid; end if;
   if tg_op <> 'DELETE' then n := to_jsonb(new); v_new := (n ->> case when tg_table_name = 'clients_all' then 'id' else 'client_id' end)::uuid; end if;
@@ -305,9 +314,11 @@ begin
   end if;
   -- A signed-in person's own change goes first.
   v_priority := case when auth.uid() is not null then 0 else 5 end;
-  insert into customer.search_queue as q (client_id, priority)
-  select distinct x, v_priority from unnest(array[v_old, v_new]) x where x is not null
-  on conflict (client_id) do update set priority = excluded.priority, queued_at = now() where q.priority > excluded.priority;
+  for v_client in select distinct x from unnest(array[v_old, v_new]) x where x is not null loop
+    select q.id, q.priority into v_waiting from customer.search_queue q where q.client_id = v_client order by q.priority limit 1 for update skip locked;
+    if not found then insert into customer.search_queue (client_id, priority) values (v_client, v_priority);
+    elsif v_waiting.priority > v_priority then update customer.search_queue set priority = v_priority, queued_at = now() where id = v_waiting.id; end if;
+  end loop;
   return null;
 end $function$;
 
@@ -320,7 +331,7 @@ begin
   perform set_config('lock_timeout', '2s', true);
   select batch_size, reindex_paused into v_size, v_paused from customer.search_state;
   -- 0635: a person's changes first, then sheets and jobs, then the gradual reindex.
-  select array_agg(client_id) into v_ids
+  select array_agg(distinct client_id) into v_ids
     from (select client_id from customer.search_queue where priority <= case when v_paused then 5 else 9 end
            order by priority, queued_at limit v_size for update skip locked) q;
   if v_ids is not null then perform customer.search_build(v_ids); end if;
@@ -390,7 +401,7 @@ end $function$;
 -- 7. The gradual reindex: queue only (small rows); clients with a worked-out place first ---------------------
 insert into customer.search_queue (client_id, priority)
 select id, case when std_status::text like '%derived%' or std_status::text like '%cross_field%' then 7 else 9 end
-  from customer.clients_all where archived_at is null and merged_into_client_id is null
-on conflict (client_id) do nothing;
+  from customer.clients_all c where archived_at is null and merged_into_client_id is null
+   and not exists (select 1 from customer.search_queue q where q.client_id = c.id);
 update customer.search_state
    set backfill_total = (select count(*) from customer.search_queue where priority >= 7), backfill_started_at = now(), backfill_done_at = null;
