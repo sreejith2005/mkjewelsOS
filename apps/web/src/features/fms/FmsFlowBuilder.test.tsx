@@ -8,7 +8,7 @@ import type { FmsCanvasCommand } from "./FmsGraphCanvas";
 import { FmsFlowBuilder } from "./FmsFlowBuilder";
 
 const mocks = vi.hoisted(() => ({ saveFmsDraft: vi.fn(), publishFmsFlow: vi.fn(), saveFmsContextAssigneeDefault: vi.fn() }));
-vi.mock("./api", () => ({ saveFmsDraft: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: mocks.saveFmsContextAssigneeDefault }));
+vi.mock("./api", () => ({ saveFmsDraftOrNewVersion: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: mocks.saveFmsContextAssigneeDefault }));
 
 /**
  * The questionnaire editor talks to the Forms RPCs; here it is two buttons that

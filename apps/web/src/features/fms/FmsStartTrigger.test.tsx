@@ -6,7 +6,7 @@ import { newFmsStartTrigger, type FmsFlowDefinition } from "@jewelos/core";
 import type { FmsData } from "./api";
 
 const mocks = vi.hoisted(() => ({ saveFmsDraft: vi.fn(), publishFmsFlow: vi.fn(), test: vi.fn(), samples: vi.fn(), source: vi.fn(), crmForms: vi.fn(async () => ({})), stepForms: vi.fn(async () => new Set<string>()) }));
-vi.mock("./api", () => ({ saveFmsDraft: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: vi.fn() }));
+vi.mock("./api", () => ({ saveFmsDraftOrNewVersion: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: vi.fn() }));
 vi.mock("./triggerApi", () => ({ testFmsStartTrigger: mocks.test, listFmsTriggerSamples: mocks.samples, loadFmsInstanceTriggerSource: mocks.source, loadCrmFormFamilies: mocks.crmForms, loadFmsStepFormFamilies: mocks.stepForms }));
 let latest: FmsFlowDefinition | null = null;
 vi.mock("./FmsGraphCanvas", async () => {
