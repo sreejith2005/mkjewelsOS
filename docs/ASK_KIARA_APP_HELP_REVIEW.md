@@ -575,3 +575,7 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **25 Dec Roles (0631)**: Users > **Roles** and Permission management > **Roles**: **Add role**, **Role name**, **Works like**, **Salary of every store**, **People with this role**, per section **No access** / **View only** / **Full access**. In Add user and Edit user a role is under **Your roles**. No Kiara tool: she never reads or changes access.
 - [ ] **25 Dec FMS work page (0631)**: the work shows at once, without **Continue to form**; **What happened before** stands beside it on a computer, **Latest update** and **See all** on a phone.
 - [ ] **25 Dec Profile photo (0631)**: **Set profile photo** (drag, **Zoom**, **Turn the photo**, **Save photo**). A Super Admin presses a photo to open it in full. No Kiara tool.
+
+## Handed over FMS work (2026-12-26, migration 0632)
+
+- [ ] Tasks > FMS shows **FMS work** and **Handed over**. **Handed over** lists open steps you passed on, with the holder, and **Fill for them** where the FMS Builder step is ticked **Done by someone else: whoever handed it over can also fill it**, otherwise **View**. No Kiara read tool was added.
