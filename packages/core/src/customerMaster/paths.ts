@@ -17,14 +17,13 @@ export type CustomerMasterRoute =
   | Readonly<{ view: "client"; code: string }>
   | Readonly<{ view: "interaction"; code: string }>
   | Readonly<{ view: "review" }>
-  | Readonly<{ view: "table" }>
   | Readonly<{ view: "standards" }>
   | Readonly<{ view: "verified" }>;
 
 /** The review of records that may be the same person (migration 0438). */
 export const CUSTOMER_REVIEW_PATH = `${CUSTOMER_MASTER_PATH}/review`;
 
-/** Every field as a column, any filter (migration 0454). */
+/** The Table view's old address (migration 0454): part of Clients since 2026-12-26, so it opens the list. */
 export const CUSTOMER_TABLE_PATH = `${CUSTOMER_MASTER_PATH}/table`;
 
 /** Data standards: reference values, mapping rules and their review (migration 0455). */
@@ -55,7 +54,6 @@ export function parseCustomerMasterPath(path: string): CustomerMasterRoute | nul
   if (kind === "i" && /^MKI-\d+$/.test(code)) return { view: "interaction", code };
   if (kind === "overview") return { view: "home" };
   if (kind === "review") return { view: "review" };
-  if (kind === "table") return { view: "table" };
   if (kind === "standards") return { view: "standards" };
   if (kind === "verified") return { view: "verified" };
   return { view: "list" };

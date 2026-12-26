@@ -8,11 +8,11 @@ import { compactCount, CrmPageHeader, ErrorPanel, Panel, SkeletonRows } from "./
 import { DataHealth, dataHealthOf } from "./SheetReadProblems";
 import { formatDateTime } from "./format";
 import {
-  CRM_OVERVIEW_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_TABLE_PATH,
+  CRM_OVERVIEW_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH,
   CUSTOMER_VERIFIED_PATH, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
 } from "@jewelos/core";
 
-export type CrmSubsection = "home" | "list" | "table" | "verified" | "standards" | "review";
+export type CrmSubsection = "home" | "list" | "verified" | "standards" | "review";
 
 /** What the section bar and Overview know about the person's access and the queues. */
 export type CrmSectionInfo = Readonly<{
@@ -36,7 +36,6 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
   const items: { id: CrmSubsection; label: string; href: string; badge?: number }[] = [
     { id: "home", label: "Overview", href: CRM_OVERVIEW_PATH },
     { id: "list", label: "Clients", href: CUSTOMER_MASTER_PATH },
-    { id: "table", label: "Table view", href: CUSTOMER_TABLE_PATH },
     { id: "verified", label: "Verified data", href: CUSTOMER_VERIFIED_PATH },
   ];
   if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
