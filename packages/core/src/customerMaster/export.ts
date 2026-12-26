@@ -45,8 +45,6 @@ export const DEFAULT_CUSTOMER_EXPORT_SETTINGS: CustomerExportSettings = {
   fileType: "xlsx", phoneStyle: "plus", everyNumber: false, skipDoNotCall: true, onlyWithPhone: false, purpose: "file",
 };
 
-/** The server allows 250 columns in a file (the table shows up to 60). */
-export const CUSTOMER_EXPORT_MAX_COLUMNS = 250;
 export const CUSTOMER_EXPORT_MAX_CUSTOMERS = 200_000;
 /** Rows read per call to customer_export_rows. */
 export const CUSTOMER_EXPORT_BATCH = 2000;

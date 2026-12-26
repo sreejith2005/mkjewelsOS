@@ -5,7 +5,7 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  CUSTOMER_EXPORT_BATCH, CUSTOMER_EXPORT_FILE_LABELS, CUSTOMER_EXPORT_FILE_TYPES, CUSTOMER_EXPORT_MAX_COLUMNS, CUSTOMER_EXPORT_PHONE_LABELS,
+  CUSTOMER_EXPORT_BATCH, CUSTOMER_EXPORT_FILE_LABELS, CUSTOMER_EXPORT_FILE_TYPES, CUSTOMER_MAX_COLUMNS, CUSTOMER_EXPORT_PHONE_LABELS,
   CUSTOMER_EXPORT_PHONE_STYLES, customerExportCsv, customerExportFilename, customerExportNeedsPhone, customerExportSheet, customerExportXlsx,
   customerVcard, customerWhatsappCsv, DEFAULT_CUSTOMER_EXPORT_SETTINGS,
   type CustomerExportFileType, type CustomerExportPhoneStyle, type CustomerExportRow, type CustomerExportSettings, type CustomerTableField, type CustomerTableState,
@@ -336,10 +336,10 @@ function ChooseColumns({ fields, chosen, onChange }: { fields: readonly Customer
   const byKey = new Map(fields.map((field) => [field.key, field]));
   const shown = fields.filter((field) => !query.trim() || field.label.toLowerCase().includes(query.trim().toLowerCase()));
   const cards = [...new Set(shown.map((field) => field.card))];
-  const toggle = (key: string) => onChange(chosen.includes(key) ? chosen.filter((item) => item !== key) : [...chosen, key].slice(0, CUSTOMER_EXPORT_MAX_COLUMNS));
+  const toggle = (key: string) => onChange(chosen.includes(key) ? chosen.filter((item) => item !== key) : [...chosen, key].slice(0, CUSTOMER_MAX_COLUMNS));
   const setCard = (card: string, on: boolean) => {
     const keys = shown.filter((field) => field.card === card).map((field) => field.key);
-    onChange(on ? [...chosen, ...keys.filter((key) => !chosen.includes(key))].slice(0, CUSTOMER_EXPORT_MAX_COLUMNS) : chosen.filter((key) => !keys.includes(key)));
+    onChange(on ? [...chosen, ...keys.filter((key) => !chosen.includes(key))].slice(0, CUSTOMER_MAX_COLUMNS) : chosen.filter((key) => !keys.includes(key)));
   };
   const move = (index: number, by: number) => {
     const next = [...chosen];
