@@ -199,6 +199,7 @@ function SideSummary({ side, suggested }: { side: CustomerMergeSide; suggested: 
 /** Customers merged into this one, with undo. */
 export function CustomerMergesPanel({ clientCode, refresh, onChanged }: { clientCode: string; refresh: number; onChanged: () => void }) {
   const [items, setItems] = useState<CustomerMergeEntry[] | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -206,8 +207,8 @@ export function CustomerMergesPanel({ clientCode, refresh, onChanged }: { client
     let current = true;
     loadCustomerMerges(clientCode).then((value) => { if (current) setItems(value); }).catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
-  }, [clientCode, refresh]);
-  if (error && !items) return null;
+  }, [clientCode, refresh, attempt]);
+  if (error && !items) return <Panel title="Merged into this customer"><ErrorPanel message={error} onRetry={() => { setError(null); setAttempt((value) => value + 1); }} /></Panel>;
   if (!items || items.length === 0) return null;
   const undo = async (item: CustomerMergeEntry) => {
     if (busy || !item.change) return;

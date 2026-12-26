@@ -16,15 +16,15 @@ const startsOpen = () => typeof window.matchMedia !== "function" || window.match
  * Who the client is, above their journey (owner request 2026-12-16): what the Client Database's 360 page
  * keeps about them and the habits their visits and calls show. Rules only, no AI; what nobody recorded is left out.
  */
-export function ClientPersonaCard({ persona }: { persona: ClientPersona }) {
+export function ClientPersonaCard({ persona, journey = true }: { persona: ClientPersona; journey?: boolean }) {
   const [open, setOpen] = useState(startsOpen);
   const today = indiaToday();
   const tags = clientPersonaTags(persona, today);
   const groups = clientPersonaGroups(persona, today);
   return (
-    <div className="mb-4">
+    <div className={journey ? "mb-4" : undefined}>
       {tags.length || groups.length ? (
-        <section aria-label="Client persona" className="mb-3 rounded-2xl bg-task-muted px-4 py-3">
+        <section aria-label="Client persona" className={cn("rounded-2xl bg-task-muted px-4 py-3", journey && "mb-3")}>
           <div className="flex items-center gap-1.5">
             <h2 className="flex flex-1 items-center gap-1.5 text-base font-extrabold tracking-[-0.02em] text-task-text"><UserRound aria-hidden className="h-4 w-4 text-gold" />Client persona</h2>
             {groups.length ? (
@@ -50,7 +50,7 @@ export function ClientPersonaCard({ persona }: { persona: ClientPersona }) {
           ) : null}
         </section>
       ) : null}
-      <JourneySummary journey={persona.journey} />
+      {journey ? <JourneySummary journey={persona.journey} /> : null}
     </div>
   );
 }

@@ -58,7 +58,7 @@ export function CustomerVerificationPanel({ clientId, phones, value, onChange }:
               return (
                 <li className="flex min-h-11 items-center justify-between gap-3 px-3 py-2" key={item.phone}>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium tabular-nums text-task-text">{formatPhone(item.phone)}</span>
+                    <span className="block text-sm font-medium tabular-nums text-task-text">{formatPhone(item.phone)}</span>
                     <span className="block text-xs text-task-text-muted">{item.kind === "primary" ? "Mobile" : item.kind === "billing" ? "Billing phone" : item.kind === "whatsapp" ? "WhatsApp" : "Other phone"}</span>
                   </span>
                   {check

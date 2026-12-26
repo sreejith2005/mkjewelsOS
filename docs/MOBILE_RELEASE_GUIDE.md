@@ -108,7 +108,8 @@ and GitHub always serves the newest release's files at the permanent
 | File | Role |
 |---|---|
 | `releaseManifest.ts` | Manifest URL, parser, and the decision `current` / `required` (pure, unit-tested) |
-| `installRelease.ts` | Downloads the APK to cache, checks its size, opens Android's installer (`expo-file-system/legacy` + `expo-intent-launcher`) |
+| `installRelease.ts` | Downloads one APK at a time, checks its size, and passes a read-only cache URI to `modules/jewelos-updater` |
+| `modules/jewelos-updater` | Opens Android's package installer and returns once Android accepts the launch |
 | `AppUpdatePrompt.tsx` | The dialog, mounted in `App.tsx`. Checks on launch and on return to foreground (at most every 30 min) |
 
 Behaviour:
@@ -120,7 +121,7 @@ Behaviour:
 - Offline or GitHub unreachable → silently tries again later. It never blocks
   the app.
 - Debug builds (`__DEV__`) never check.
-- If in-app download fails, the dialog offers **Download in browser instead**.
+- **Download in browser instead** is available whenever an in-app download or handoff is idle.
 - Permission `REQUEST_INSTALL_PACKAGES` is declared in `app.json` and
   `android/app/src/main/AndroidManifest.xml`. The first time, Android asks the
   employee to allow "Install unknown apps" for JewelOS.
@@ -356,6 +357,7 @@ over USB during development) must uninstall it first ("App not installed" /
 | "There was a problem parsing the package" | Download incomplete. Re-download on a stable connection. |
 | No update prompt | The app checks on launch or foreground, at most every 30 min. Fully close and reopen. Confirm the published manifest (below). Builds before 1.0.1 have no prompt. |
 | Update downloads but Install does nothing | "Install unknown apps" was declined. Settings → Apps → JewelOS → Install unknown apps → Allow. Then Update again. |
+| `IntentLauncher activity is already started` on an older APK | Tap **Download in browser instead**, or open the permanent APK link in Chrome. Open the finished download and choose **Update** or **Install** over the existing copy. |
 | Play Protect blocks | "More details → Install anyway". Expected for apps outside the Play Store. |
 
 ### Release-side
@@ -410,5 +412,8 @@ When handling a mobile-affecting change or asked to "publish", "release",
    is unavoidable, ship an app release that understands both the old and new
    form first, then switch.
 7. If the updater code changes, keep `releaseManifest.test.ts` green and
-   verify on a real phone with a `-NoPublish` build before publishing.
+   verify on a real phone with a `-NoPublish` build before publishing. Rapidly
+   tap **Update now**, cancel the installer, and retry. Test with JewelOS's
+   "Install unknown apps" permission off, grant it when prompted, and finish
+   the update. Verify the browser download path too.
 8. Update this guide when the process changes.

@@ -1,13 +1,19 @@
 import { PageTitle } from "@/components/shell/sectionChrome";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { callDurationLabel, callPartsLabel, customerProfilePath, formatPhone } from "@jewelos/core";
 import { loadCustomerInteractionPage, type CustomerInteractionPage } from "./api";
-import { CodeLink, Fact, Section } from "./CustomerProfileView";
-import { BackButton, Disclosure, ErrorPanel, KeyFact, SkeletonRows } from "./crmUi";
+import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, SkeletonRows } from "./crmUi";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime, RESULT_LABEL, RESULT_TONE } from "./format";
+import { InfoRow } from "./parts";
+
+const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => <Panel count={count} title={title}>{children}</Panel>;
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => <InfoRow label={label}>{children}</InfoRow>;
+function CodeLink({ code, onOpen, label }: { code: string; onOpen: (code: string) => void; label?: string }) {
+  return <button className="font-semibold text-gold-secondary underline underline-offset-2" onClick={() => onOpen(code)} type="button">{label ?? code}</button>;
+}
 
 const DIRECTION_LABEL: Record<string, string> = { inbound: "Customer contacted us", outbound: "We contacted the customer", in_person: "In person", not_recorded: "Not recorded in the sheet" };
 

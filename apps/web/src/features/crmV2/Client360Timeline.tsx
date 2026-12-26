@@ -71,7 +71,7 @@ export function withEvents(entries: CrmV2TimelinePage["entries"], events: readon
  * server, a page at a time, under who the customer is (migration 0569). Contacts whose sheet gave no date come last, as
  * on the Client database Timeline.
  */
-export function Client360Timeline({ clientCode, branches }: { clientCode: string; branches: readonly string[]; navigate?: (to: string) => void }) {
+export function Client360Timeline({ clientCode, branches, onOpen }: { clientCode: string; branches: readonly string[]; onOpen?: ((code: string) => void) | undefined }) {
   const [period, setPeriod] = useState<TimelinePeriod>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [kind, setKind] = useState<CustomerTimelineFilter>("all");
@@ -203,7 +203,7 @@ export function Client360Timeline({ clientCode, branches }: { clientCode: string
                     {group.items.map(({ entry, event }) => event ? <PersonaEventRow event={event} key={event.id} /> : (
                       <TimelineEntry details={<>{entry.source === "app_call" ? <CallRecordingPlayer clientCode={clientCode} interactionId={entry.interaction_id} /> : null}<CrmV2ActivityDetail clientCode={clientCode} interactionCode={entry.interaction_code} /></>}
                         entry={entry} expanded={expanded.has(entry.interaction_id)} facts={timelineEntryFacts(entry)} key={entry.interaction_id}
-                        onToggle={() => toggle(entry.interaction_id)} />
+                        onOpen={onOpen} onToggle={() => toggle(entry.interaction_id)} />
                     ))}
                   </ol>
                 </section>

@@ -94,6 +94,8 @@ export type CustomerMasterFunctions = {
   customer_search_reject_word: { Args: { p_typed: string; p_word: string; p_undo?: boolean }; Returns: Json };
   customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean }; Returns: Json };
   customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
+  // Migration 0648: both halves of the CRM V1 client profile, one opening.
+  customer_client_profile: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0645: choosing columns.
   customer_field_counts: { Args: { p_request: Json }; Returns: Json };
   customer_column_sets_save: { Args: { p_sets: Json }; Returns: Json };

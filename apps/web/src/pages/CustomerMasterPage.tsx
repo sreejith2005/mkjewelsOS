@@ -9,7 +9,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { replaceUrl } from "@/lib/backStack";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters, loadCustomerTableFields } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
-import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
+import { Client360 } from "@/features/crmV2/Client360";
 import { CustomerDataSearchBox, CustomerDataSearchSummary, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
 import { CustomerSearchProofRow, rememberMatchedSearch } from "@/features/customers/CustomerSearchProof";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
@@ -27,7 +27,7 @@ import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, Skelet
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
   activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
-  crmCustomerPath, CUSTOMER_MASTER_PATH, CUSTOMER_TABLE_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
+  CUSTOMER_MASTER_PATH, CUSTOMER_TABLE_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   customerConditionComplete, customerFilterCount, customerFilterText, EMPTY_CUSTOMER_FILTER, hasPermission, parseCustomerMasterPath, withoutCustomerFilterItem,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
   type CustomerListPage, type CustomerListSort, type CustomerSegment, type CustomerTableField, type CustomerTableSort, type CustomerVerificationFilter,
@@ -83,7 +83,7 @@ export function CustomerMasterPage({ path, navigate }: { path: string; navigate:
   const back = (fallback: string) => goCrmBack(navigate, path, fallback);
   const backLabel = crmReturnFor(path)?.label;
   if (route.view === "client") {
-    return <CrmFrame>{sectionNav}<CustomerProfileView backLabel={backLabel ?? "Client database"} clientCode={route.code} key={route.code} onBack={() => back(CUSTOMER_MASTER_PATH)} onOpen360={() => navigate(crmCustomerPath(route.code))} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
+    return <CrmFrame>{sectionNav}<Client360 clientCode={route.code} key={route.code} navigate={navigate} /></CrmFrame>;
   }
   if (route.view === "interaction") {
     return <CrmFrame>{sectionNav}<CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;

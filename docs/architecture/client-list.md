@@ -32,8 +32,8 @@ CRM V2's list is the same function and component with `store="v2"`; it has none 
 - Name, Phone, the chosen columns, where the search was found (optional), Client ID last. WhatsApp and contact
   files are unchanged.
 - "Add where it was found" (0646) uses `customer.search_data_proof`, the function behind the lines on screen.
-- Rows are read in batches: 2,000, 1,000 above 60 columns, 500 with proof; a batch that times out is asked for
-  again in smaller ones.
+- Rows are read in batches: up to 2,000, 1,000 above 60 columns, 500 with proof (starting at 100). They grow while
+  answers are quick; one that meets the database's 8-second stop is asked for again in smaller ones.
 - Excel is made in the browser. Measured on 2026-12-26: 2.2 million cells 15 s and 0.7 GB, 2.7 million 16 s, 5.4
   million out of memory. The limit is 2.5 million cells (everyone with 16 columns, or 18,000 clients with every
   field); above it the dialog offers CSV before starting.

@@ -58,9 +58,23 @@ export function customerExportFitsExcel(customers: number, chosenColumns: number
   return customers * (chosenColumns + 3) <= CUSTOMER_EXPORT_XLSX_MAX_CELLS;
 }
 
-/** Rows read per call to customer_export_rows: fewer when each one carries many columns, or its proof. */
+/** The most rows read per call to customer_export_rows: fewer when each one carries many columns, or its proof. */
 export function customerExportBatch(columns: number, proof: boolean): number {
   return proof ? 500 : columns > 60 ? 1000 : 2000;
+}
+
+/**
+ * How many rows to ask for first. The database stops a call at 8 seconds, and on live data a proof can take over 10 ms
+ * a client while the search index is being refreshed (2026-12-26: batches of 500 timed out), so these start small.
+ */
+export function customerExportFirstBatch(columns: number, proof: boolean): number {
+  return proof ? 100 : customerExportBatch(columns, proof);
+}
+
+/** The next batch after one that took `ms`: larger while the answers are quick, smaller well before the limit. */
+export function customerExportNextBatch(size: number, ms: number, most: number): number {
+  if (ms < 1500) return Math.min(most, size * 2);
+  return ms > 4000 ? Math.max(25, Math.floor(size / 2)) : size;
 }
 
 export type CustomerMasterExportColumn = Readonly<{ key: string; label: string; data_type: CustomerFieldType }>;
