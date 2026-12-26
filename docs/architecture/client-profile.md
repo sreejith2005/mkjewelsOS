@@ -47,8 +47,9 @@ Adding a field: add its key to the SQL list, its value to the fixture, and its p
 | Visits and purchases | Overview (Store and sales, Calling) and On record |
 | Recent activity, Activity tab | Timeline |
 | Products looked at | Enquiries |
-| Merges, Edit history | Sources & history |
-| Edit profile, Merge | More |
+| Merges, Edit history | Sources & history, with "Removed and confirmed" |
+| Edit profile | Edit, on the page itself (`client-editing.md`) |
+| Merge | More |
 | Customize view | Removed: nobody had saved a view. `customer.profile_view_prefs` stays, for column sets |
 
 ## Access

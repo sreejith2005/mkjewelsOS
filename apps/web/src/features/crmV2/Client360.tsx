@@ -22,6 +22,7 @@ import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from 
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
 import { ClientOrdersTab } from "./ClientOrdersTab";
+import { EditSpot, useClientEditing } from "./clientEdit";
 import { ClientBriefCard } from "./ClientBriefCard";
 import { ClientPersonaCard } from "./ClientPersonaCard";
 import { OnRecord, ProductsLookedAt, RecordDetails, RecordMeta, RecordNotices, RecordRelations } from "./ClientRecord";
@@ -30,11 +31,10 @@ import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 // Opened by a press, so they stay out of the page until then.
 const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
-const CustomerEditDrawer = lazy(() => import("@/features/customers/CustomerEditDrawer").then((module) => ({ default: module.CustomerEditDrawer })));
 const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
 
 type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";
-type Open = "follow_up" | "remark" | "consent" | "consent_history" | "edit" | "merge" | null;
+type Open = "follow_up" | "remark" | "consent" | "consent_history" | "merge" | null;
 
 /** Puts the page back where it was once what was on screen is there again (its sections load on their own). */
 function useScrollBack(ready: boolean) {
@@ -108,6 +108,8 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
     navigate(pathOf(merged));
   }, [merged, navigate]);
   const loaded = read.data && "overview" in read.data ? read.data : null;
+  const recordChanged = () => { invalidateSharedListFilters(); changed(); };
+  const editing = useClientEditing({ code: loaded?.overview.client.client_code ?? clientCode, record: loaded?.record ?? null, onChanged: recordChanged });
   useScrollBack(loaded !== null);
 
   const from = v1 ? crmReturnFor(path) : null;
@@ -128,22 +130,30 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   const go = (to: string) => openFromCrm(navigate, to, name);
   const openClient = v1 ? (other: string) => go(pathOf(other)) : undefined;
   const openInteraction = v1 ? (interaction: string) => go(customerInteractionPath(interaction)) : undefined;
-  const recordChanged = () => { invalidateSharedListFilters(); changed(); };
+  const canEdit = record !== null && hasPermission(access, "customers.edit");
   const more = record ? [
-    ...(hasPermission(access, "customers.edit") ? [{ label: "Edit profile", icon: Pencil, onSelect: () => setOpen("edit") }] : []),
     ...(hasPermission(access, "customers.merge") && !record.archived ? [{ label: "Merge", icon: GitMerge, onSelect: () => setOpen("merge") }] : []),
   ] : [];
   const canSeeHistory = hasPermission(access, "customers.view_edit_history") || hasPermission(access, "customers.edit");
 
-  return (
-    <div>
+  return editing.provide(
+    <div className={editing.active ? "pb-20" : undefined}>
       {back}
       {read.error ? <div className="mb-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div> : null}
       <div className="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)_20rem]">
         <aside aria-label="Customer identity" className="contents lg:block lg:space-y-4">
           <section aria-label="Client" className="ds-card client-glow relative min-w-0 p-5">
-            {more.length ? <ActionMenu className="absolute right-3 top-3 z-10" items={more} label="More" /> : null}
-            <ClientHead data={data} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={<h1 className="break-words text-[1.625rem] font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>} />
+            <div className="absolute right-3 top-3 z-10 flex items-center">
+              {canEdit ? <button aria-pressed={editing.active} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", editing.active ? "bg-gold/20 text-task-text" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} onClick={() => editing.active ? editing.stop() : editing.start()} type="button"><Pencil aria-hidden className="h-4 w-4" />Edit</button> : null}
+              {more.length ? <ActionMenu items={more} label="More" /> : null}
+            </div>
+            <ClientHead data={data} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={(
+              <div className="relative mx-auto w-fit max-w-full px-7">
+                <h1 className="break-words text-[1.625rem] font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>
+                <EditSpot label="Name" target={{ kind: "name" }} />
+                {canEdit && !editing.active && hasPermission(access, "customers.edit_identity") ? <button aria-label="Correct the name" className="absolute right-0 top-0.5 grid size-7 place-items-center rounded-lg text-task-text-muted opacity-60 hover:bg-task-muted hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={(event) => editing.start({ kind: "name" }, "Name", event.currentTarget.parentElement!)} type="button"><Pencil aria-hidden className="h-3.5 w-3.5" /></button> : null}
+              </div>
+            )} />
             <ClientFacts className="mt-5 border-t border-task-border pt-4" data={data} />
           </section>
           <div className="max-lg:order-4">{record ? <OnRecord message={<MessageClient data={data} />} record={record} source={data.client.original_source} /> : <Identity data={data} />}</div>
@@ -171,7 +181,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
               : tab === "purchases" ? <PurchasesTab clientCode={code} onOpen={openInteraction} />
               : tab === "enquiries" ? <><EnquiriesTab clientCode={code} />{record && openInteraction ? <ProductsLookedAt onOpen={openInteraction} record={record} /> : null}</>
               : tab === "follow_ups" ? <FollowUpsTab clientCode={code} onChanged={changed} onCreate={() => setOpen("follow_up")} onOpen={openInteraction} record={record} round={round} />
-              : tab === "sources" && record ? <Suspense fallback={<SkeletonRows label="Loading" rows={5} />}><RecordSources canSeeHistory={canSeeHistory} onChanged={recordChanged} record={record} refresh={round} /></Suspense>
+              : tab === "sources" && record ? <Suspense fallback={<SkeletonRows label="Loading" rows={5} />}><RecordSources canSeeHistory={canSeeHistory} canEdit={canEdit} onChanged={recordChanged} record={record} refresh={round} /></Suspense>
               : <>
                 <FamilyTab clientCode={code} navigate={navigate} onOpenClient={openClient} />
                 {record && openClient ? <div className="mt-6"><CustomerRelationshipsPanel clientCode={code} extra={<RecordRelations onOpenClient={openClient} record={record} />} onChanged={recordChanged} onOpenClient={openClient} refresh={round} /></div> : null}
@@ -187,10 +197,10 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
       {open === "consent" ? <ConsentDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "consent_history" ? <ConsentHistoryDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} /> : null}
       <Suspense fallback={null}>
-        {open === "edit" ? <CustomerEditDrawer clientCode={code} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); recordChanged(); }} /> : null}
         {open === "merge" ? <CustomerMergeDrawer clientCode={code} onClose={() => setOpen(null)} onMerged={(kept) => { setOpen(null); invalidateSharedListFilters(); if (kept === code) changed(); else navigate(pathOf(kept)); }} /> : null}
       </Suspense>
-    </div>
+      {editing.node}
+    </div>,
   );
 }
 

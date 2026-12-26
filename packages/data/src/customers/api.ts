@@ -7,7 +7,7 @@ import { crmRpc } from "./crmStore";
 import type { Json } from "@jewelos/api-client";
 import type { CrmStore } from "@jewelos/core";
 import {
-  customerListFilterPayload, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerDecisions, type CustomerPlaceLevels, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField,
   type CustomerReviewRule, type CustomerFamilyDetails, type CustomerFamilyLinks, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
@@ -155,6 +155,8 @@ export type CustomerClientPage = CustomerProfile & Readonly<{
   follow_ups: readonly CustomerFollowUp[];
   appointments: readonly CustomerAppointment[];
   products: readonly CustomerProduct[];
+  /** What was removed or confirmed by a person; absent before migration 0649. */
+  decisions?: CustomerDecisions;
   sheet_rows: readonly Readonly<{ source: string; label: string; rows: number }>[];
   /** The customer's franchise (migration 0433). */
   franchise?: string | null;
@@ -1016,6 +1018,22 @@ export async function saveCustomerEdits(clientCode: string, version: number, cha
   if (error) throw error;
   // Shape fixed by migration 0545.
   return data as unknown as { version: number; saved: number };
+}
+
+/** Everything one save changed is again as that save found it (migration 0649). */
+export async function undoCustomerSave(clientCode: string, saved: number, version: number): Promise<{ version: number }> {
+  const { data, error } = await db().rpc("customer_undo_save", { p_client_code: clientCode, p_saved: saved, p_version: version });
+  if (error) throw error;
+  // Shape fixed by migration 0649.
+  return data as unknown as { version: number };
+}
+
+/** What a place, or the place of a PIN code, lies in; null when it is not known (migration 0649). */
+export async function loadCustomerPlaceLevels(code: string | null, pincode: string | null = null): Promise<CustomerPlaceLevels | null> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_place_levels", { p_code: code, p_pincode: pincode }));
+  if (error) throw error;
+  // Shape fixed by migration 0649.
+  return data as unknown as CustomerPlaceLevels | null;
 }
 
 /** "Use the sheet value again": ends one field or classification correction. */
