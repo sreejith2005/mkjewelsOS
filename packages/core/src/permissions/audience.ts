@@ -14,12 +14,14 @@ import { explainPermission, type PermissionEffect, type PermissionExplanation } 
  */
 
 export type AudienceRole = Readonly<{ role: UserRole; configured: boolean | null }>;
+/** A role the company made (0631); it answers in place of the system role it works like. */
+export type AudienceCustomRole = Readonly<{ id: string; name: string; baseRole: UserRole; configured: boolean | null }>;
 export type AudienceGroup = Readonly<{ id: string; name: string; effect: PermissionEffect | null; members: number; isCrm: boolean }>;
 export type AudiencePerson = Readonly<{
   id: string; name: string; code: string | null; role: UserRole; authority: DashboardAuthority | null; branchId: string | null;
   /** Only when the department / designation is active: an inactive one decides nothing. */
   departmentId: string | null; designationId: string | null;
-  effect: PermissionEffect | null; scopeAuthorities: readonly OrgScopeAuthority[];
+  effect: PermissionEffect | null; scopeAuthorities: readonly OrgScopeAuthority[]; customRoleId?: string | null;
   /** What the database decided (permission_effective_for). */
   allowed: boolean;
 }>;
@@ -28,12 +30,14 @@ export type PermissionAudience = Readonly<{
   /** False when the section is switched off in Developer Mode: closed to all but Super Admins, whatever is set here. */
   sectionEnabled: boolean | null;
   scopeEnforced: boolean;
+  customRoles?: readonly AudienceCustomRole[];
   roles: readonly AudienceRole[]; departments: readonly AudienceGroup[]; designations: readonly AudienceGroup[]; people: readonly AudiencePerson[];
 }>;
 
 /** The editable rules of one permission. null = not set (the role's default, or inherit). */
 export type AudienceRules = Readonly<{
   roles: Readonly<Partial<Record<UserRole, boolean | null>>>;
+  customRoles?: Readonly<Record<string, boolean | null>>;
   departments: Readonly<Record<string, PermissionEffect | null>>;
   designations: Readonly<Record<string, PermissionEffect | null>>;
   people: Readonly<Record<string, PermissionEffect | null>>;
@@ -48,6 +52,7 @@ export function rulesOf(audience: PermissionAudience): AudienceRules {
   const byId = (items: readonly { id: string; effect: PermissionEffect | null }[]) => Object.fromEntries(items.map((item) => [item.id, item.effect]));
   return {
     roles: Object.fromEntries(audience.roles.map((item) => [item.role, item.configured])),
+    ...(audience.customRoles?.length ? { customRoles: Object.fromEntries(audience.customRoles.map((item) => [item.id, item.configured])) } : {}),
     departments: byId(audience.departments), designations: byId(audience.designations), people: byId(audience.people),
   };
 }
@@ -55,6 +60,9 @@ export function rulesOf(audience: PermissionAudience): AudienceRules {
 export function roleAllows(key: PermissionKey, role: UserRole, rules: AudienceRules): boolean {
   return rules.roles[role] ?? (getPermissionDefinition(key)?.defaultRoles ?? []).includes(role);
 }
+
+/** What a custom role gives: its own answer, or that of the system role it works like. */
+export const customRoleAllows = (key: PermissionKey, role: AudienceCustomRole, rules: AudienceRules): boolean => rules.customRoles?.[role.id] ?? roleAllows(key, role.baseRole, rules);
 
 /** Whether the rules can be edited here: module and action permissions; protected and authority ones cannot. */
 export function audienceEditable(key: PermissionKey): boolean {
@@ -65,10 +73,10 @@ export function audienceEditable(key: PermissionKey): boolean {
 /** Person-only permissions are given to named people only (no role, department or designation). */
 export const isPersonOnly = (key: PermissionKey): boolean => EXPLICIT_GRANT_ONLY.has(key);
 
-export function audienceMode(key: PermissionKey, rules: AudienceRules): AudienceMode {
+export function audienceMode(key: PermissionKey, rules: AudienceRules, customRoles: readonly AudienceCustomRole[] = []): AudienceMode {
   if (isPersonOnly(key)) return "only";
-  const allowed = AUDIENCE_ROLES.filter((role) => roleAllows(key, role, rules)).length;
-  return allowed === AUDIENCE_ROLES.length ? "everyone" : allowed === 0 ? "only" : "by_role";
+  const allowed = AUDIENCE_ROLES.filter((role) => roleAllows(key, role, rules)).length + customRoles.filter((role) => customRoleAllows(key, role, rules)).length;
+  return allowed === AUDIENCE_ROLES.length + customRoles.length ? "everyone" : allowed === 0 ? "only" : "by_role";
 }
 
 /**
@@ -85,8 +93,12 @@ export function withMode(key: PermissionKey, rules: AudienceRules, mode: Exclude
   if (isDepartmentConfigurablePermission(key) && defaults.includes("crm") !== want) {
     for (const id of crmDepartments) if (!departments[id]) departments[id] = want ? "grant" : "deny";
   }
-  return { ...rules, roles, departments };
+  // Custom roles say it themselves, so a later change to the role they work like does not move them.
+  const customRoles = rules.customRoles ? Object.fromEntries(Object.keys(rules.customRoles).map((id) => [id, want])) : undefined;
+  return { ...rules, roles, departments, ...(customRoles ? { customRoles } : {}) };
 }
+
+export const withCustomRole = (rules: AudienceRules, id: string, allowed: boolean): AudienceRules => ({ ...rules, customRoles: { ...rules.customRoles, [id]: allowed } });
 
 export function withRole(rules: AudienceRules, key: PermissionKey, role: UserRole, allowed: boolean): AudienceRules {
   const builtIn = (getPermissionDefinition(key)?.defaultRoles ?? []).includes(role);
@@ -107,6 +119,7 @@ export function explainAudience(key: PermissionKey, person: AudiencePerson, rule
   return explainPermission({
     role: person.role, dashboardAuthority: person.authority,
     rolePermissions: configured === null || configured === undefined ? {} : { [role]: { [key]: configured } },
+    customRolePermissions: person.customRoleId && typeof rules.customRoles?.[person.customRoleId] === "boolean" ? { [key]: rules.customRoles[person.customRoleId]! } : undefined,
     departmentOverrides: only(pick(rules.departments, person.departmentId)),
     designationOverrides: only(pick(rules.designations, person.designationId)),
     userOverrides: only(rules.people[person.id] ?? null),
@@ -120,12 +133,13 @@ export function audienceChanges(saved: AudienceRules, next: AudienceRules): Audi
     Object.fromEntries(Object.entries(after).filter(([id, value]) => (before[id] ?? null) !== (value ?? null)).map(([id, value]) => [id, value ?? null]));
   return {
     roles: diff(saved.roles, next.roles) as AudienceRules["roles"],
+    ...(next.customRoles ? { customRoles: diff(saved.customRoles ?? {}, next.customRoles) } : {}),
     departments: diff(saved.departments, next.departments), designations: diff(saved.designations, next.designations), people: diff(saved.people, next.people),
   };
 }
 
 export const audienceChangeCount = (changes: AudienceRules): number =>
-  Object.keys(changes.roles).length + Object.keys(changes.departments).length + Object.keys(changes.designations).length + Object.keys(changes.people).length;
+  Object.keys(changes.roles).length + Object.keys(changes.customRoles ?? {}).length + Object.keys(changes.departments).length + Object.keys(changes.designations).length + Object.keys(changes.people).length;
 
 /** Who gains and who loses access between the saved rules and the edited ones. */
 export function audienceDifference(audience: PermissionAudience, next: AudienceRules): Readonly<{ gain: readonly AudiencePerson[]; lose: readonly AudiencePerson[] }> {

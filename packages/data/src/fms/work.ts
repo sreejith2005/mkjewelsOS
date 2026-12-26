@@ -114,7 +114,7 @@ export function parseFmsWorkContext(raw: unknown): FmsWorkContext {
   return { ...(v.importedFields ? { importedFields: parseFmsImportedFields(v.importedFields) } : {}), recordName: v.recordName == null ? null : string(v.recordName), workflowName: string(v.workflowName), stageName: string(v.stageName), reference: string(v.reference), referenceKey: nullable(v.referenceKey), instructions: string(v.instructions),
     expectedResult: string(v.expectedResult), dueAt: nullable(v.dueAt), assignedNames: array(v.assignedNames).map(string), titleTemplate: string(v.titleTemplate),
     shortDescription: string(v.shortDescription), dueLabel: string(v.dueLabel), nextCursor: nullable(v.nextCursor), receivedFields: array(v.receivedFields).map(receivedField), journey: array(v.journey).map(raw => { const item = record(raw); return { id: string(item.id), stageName: string(item.stageName), status: string(item.status),
-      employeeName: nullable(item.employeeName), visitNumber: integer(item.visitNumber), completedAt: nullable(item.completedAt) }; }) };
+      employeeName: nullable(item.employeeName), visitNumber: integer(item.visitNumber), completedAt: nullable(item.completedAt), ...(item.remark == null ? {} : { remark: string(item.remark) }) }; }) };
 }
 export async function loadFmsWorkContext(instanceId: string, instanceStageId: string, cursor: string | null = null): Promise<FmsWorkContext> {
   const result = await getSupabase().rpc("get_fms_assigned_work_context", { p_instance_id: instanceId, p_instance_stage_id: instanceStageId, ...(cursor ? { p_cursor: cursor } : {}), p_limit: 20 });

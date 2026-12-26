@@ -101,6 +101,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("sales_recording.insights", "sales_recording", "Insights"),
   node("sales_recording.devices", "sales_recording", "Devices"),
   node("sales_recording.settings", "sales_recording", "Settings"),
+  node("users.roles", "users", "Roles"),
   node("users.coordinators", "users", "Process coordinators"),
   node("users.numbers", "users", "Official numbers", true),
   // Settings pages. Account, password and personal preferences, Permission management and Developer Mode are not

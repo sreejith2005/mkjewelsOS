@@ -10029,8 +10029,14 @@ export type Database = {
         Returns: undefined
       }
       save_notification_policy_v1: { Args: { p_policy: Json }; Returns: Json }
+      custom_role_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      save_custom_role_with_audit: { Args: { p: Json; p_expected_version?: number; p_id: string | null }; Returns: string }
+      remove_custom_role_with_audit: { Args: { p_id: string }; Returns: number }
+      set_user_custom_role_with_audit: { Args: { p_profile_id: string; p_role_id: string | null }; Returns: undefined }
+      profile_photo_full: { Args: { p_user: string }; Returns: string | null }
       save_permission_audience_with_audit: {
         Args: {
+          p_custom_roles?: Json
           p_departments: Json
           p_designations: Json
           p_expected_revision: string

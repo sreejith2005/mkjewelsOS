@@ -7,6 +7,8 @@ vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ access: { permissions: 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@jewelos/api-client', () => ({ supabase: { rpc } }));
 vi.mock('@jewelos/api-client/client', () => ({ getSupabase: () => ({ rpc: () => Promise.resolve({ data: [], error: null }) }) }));
+const setRole = vi.hoisted(() => vi.fn());
+vi.mock('@jewelos/data/users/customRoles', () => ({ setUserCustomRole: setRole }));
 import { AddUserForm, EditUser } from './UserManagementPage';
 const employee: UserProfile = {
  id:'person',auth_user_id:'auth',tenant_id:'tenant',branch_id:'branch',department_id:'department',employee_name:'Synthetic employee',employee_code:'TEST',email:'employee@example.in',user_role:'staff',account_status:'active',working_status:'active',is_login_enabled:true,week_off:[],
@@ -80,4 +82,23 @@ it('shows every contact field, empty ones too, and sends an email only when it c
  const changes = (rpc.mock.calls.at(-1)?.[1] as { p_changes: Record<string, unknown> }).p_changes;
  expect(changes).toMatchObject({ personal_email:'asha@example.in', official_mobile:'9820011111' });
  expect('official_email' in changes).toBe(false);
+});
+const customRoles = { roles:[{ id:'mis', name:'MIS', baseRole:'staff' as const, canGive:true }, { id:'boss', name:'Boss', baseRole:'manager' as const, canGive:false }], people:{} };
+it('gives a role the company made after saving the details, and takes it away again', async () => {
+ rpc.mockResolvedValue({ data:null, error:null });
+ const { unmount } = render(<EditUser user={employee} data={{ ...data, customRoles }} superAdmin onClose={() => {}} onSaved={async () => {}} />);
+ fireEvent.change(screen.getByLabelText('System role'),{target:{value:'custom:mis'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save user'}));
+ await waitFor(() => expect(setRole).toHaveBeenCalledWith('person','mis'));
+ expect(rpc.mock.calls.at(-1)![1].p_changes).not.toHaveProperty('user_role');
+ unmount(); setRole.mockClear();
+ render(<EditUser user={employee} data={{ ...data, customRoles:{ ...customRoles, people:{ person:'mis' } } }} superAdmin onClose={() => {}} onSaved={async () => {}} />);
+ fireEvent.change(screen.getByLabelText('System role'),{target:{value:'staff'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save user'}));
+ await waitFor(() => expect(setRole).toHaveBeenCalledWith('person',null));
+});
+it('offers in Add user only the roles this person may give', () => {
+ render(<AddUserForm data={{ ...data, customRoles }} role="hr" onClose={() => {}} onDone={async () => {}} />);
+ const choices=[...screen.getByLabelText<HTMLSelectElement>('System role').options].map((option) => option.text);
+ expect(choices).toContain('MIS'); expect(choices).not.toContain('Boss');
 });

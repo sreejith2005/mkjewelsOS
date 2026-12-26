@@ -195,13 +195,18 @@ The rules of a group are what HR enters; JewelOS does not follow the law by itse
 are shown as one salary (`oneSalary`). `pay.cheque_amount` and the `_b` columns of `pay_adjustments` are no longer used.
 "Publish slips" (after the month ends) keeps a copy per person in `attendance.payslips` and notifies each person;
 publishing again replaces it. Salaries, groups and rules changed later do not change a published slip.
+The "Publish slips" menu works on the people ticked in the list (**Publish selected**, **Unpublish selected**) or on everyone
+shown (**Publish all**, **Unpublish all**). Unpublishing (0630, `attendance_salary_unpublish`) needs the same access as changing
+that salary, removes the person's copy and closes its unread notification; what had been published stays in `salary_log`.
+A saved PDF is named after the person and the month. On an iPhone and in Safari the slip is set closer
+(`SHEET_PRINT_CLOSE`), because they print on less paper, so that it stays on one page there too.
 
 ### Who sees salary
 
 `attendance.salary_level(actor, target, all)`: 0 only the own published slips, 1 sees, 2 changes, 3 master.
 
 - **Directors** see and change by default; two switches turn that off. A Director limited to stores gets those stores.
-- **The list**: a person, department or designation, for every store or one, with or without **Can change**.
+- **The list**: a person, a role the company made (0631), department or designation, for every store or one, with or without **Can change**.
 - **Super Admins** (by role or by Dashboard authority) always see and change everything and decide the list (0627).
 - **Salary master**: someone else given the same.
 - Nobody but a Super Admin or master changes their own salary. Every refusal is in the database, not only in the menu.
@@ -288,3 +293,6 @@ Needs **Set up attendance**; a designation needs every store, and only a Super A
 
 **Profile photo.** Account menu, All apps on a phone, or Settings > Account & identity: **Add photo**. A 192 px square JPEG without the picture's
 hidden data, in `public.profile_photos`, seen by everyone in the company in place of the initials. It has nothing to do with the face check.
+The person places the picture in a circle first (`CropPhoto`: drag, pinch, zoom, turn). Since 0631 the same cut is kept at up to
+720 px in `full_photo`; `profile_photo_full` gives it to Super Admins only, who open it with a tap on the photo. Photos saved
+before have only the small size.

@@ -11233,8 +11233,14 @@ export type Database = {
       get_notification_sender_v1: { Args: never; Returns: Json }
       get_web_push_key_v1: { Args: never; Returns: string }
       notification_sender_setup_actor_v1: { Args: never; Returns: Json }
+      custom_role_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      save_custom_role_with_audit: { Args: { p: Json; p_expected_version?: number; p_id: string | null }; Returns: string }
+      remove_custom_role_with_audit: { Args: { p_id: string }; Returns: number }
+      set_user_custom_role_with_audit: { Args: { p_profile_id: string; p_role_id: string | null }; Returns: undefined }
+      profile_photo_full: { Args: { p_user: string }; Returns: string | null }
       save_permission_audience_with_audit: {
         Args: {
+          p_custom_roles?: Json
           p_departments: Json
           p_designations: Json
           p_expected_revision: string
@@ -14055,7 +14061,7 @@ export type Database = {
         Returns: string[]
       }
       profile_photos: { Args: { p_users: string[] }; Returns: Json }
-      save_profile_photo: { Args: { p_photo: string | null }; Returns: undefined }
+      save_profile_photo: { Args: { p_full?: string | null; p_photo: string | null }; Returns: undefined }
       save_sidebar_order: { Args: { p_order: string[] }; Returns: string[] }
       save_user_preferences_with_audit: {
         Args: { p_preferences: Json }

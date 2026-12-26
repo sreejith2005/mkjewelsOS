@@ -76,6 +76,7 @@ export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolea
 
 export function ApplicationShell({
   badges,
+  customRole,
   branch,
   children,
   currentPage,
@@ -101,6 +102,8 @@ export function ApplicationShell({
 }: {
   /** Counts shown next to navigation items, by page id. */
   badges?: Readonly<Record<string, number>> | undefined;
+  /** The person's role, when the company made it. */
+  customRole?: string | undefined;
   branch: Branch | null;
   children: ReactNode;
   currentPage: PageId;
@@ -130,7 +133,7 @@ export function ApplicationShell({
   useKeyboardOpen();
   const ui = useInterface();
   const focus = ui.applied === "focus";
-  const roleLabel = useRoleLabel(profile);
+  const roleLabel = useRoleLabel(profile, customRole);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   // Focus on a computer: the menu stays docked at the left unless the person hides it (remembered on this device).
   const wide = useMediaQuery("(min-width: 1024px)");

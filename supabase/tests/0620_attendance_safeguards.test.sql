@@ -67,7 +67,7 @@ create function pg_temp.open_alerts(p_who text) returns text language sql as $$
 
 -- Who may call and read.
 select ok(not exists (select 1 from unnest(array['public.attendance_alerts(boolean,integer)', 'public.attendance_alert_check(uuid,text)', 'public.attendance_punches(date,date,uuid)', 'public.attendance_history(date,date,uuid,uuid,integer)',
-  'public.attendance_gate()', 'public.attendance_lock_save(boolean)', 'public.save_profile_photo(text)', 'public.profile_photos(uuid[])']) f where has_function_privilege('anon', f, 'EXECUTE')), 'signed-out callers can use none of it');
+  'public.attendance_gate()', 'public.attendance_lock_save(boolean)', 'public.save_profile_photo(text,text)', 'public.profile_photos(uuid[])']) f where has_function_privilege('anon', f, 'EXECUTE')), 'signed-out callers can use none of it');
 select ok(not has_function_privilege('authenticated', 'attendance.punch_with_face(text,numeric,numeric,numeric,text,jsonb)', 'EXECUTE'), 'the check-in without the phone checks is not callable from the app');
 select ok(not has_table_privilege('authenticated', 'attendance.alerts', 'SELECT') and not has_table_privilege('authenticated', 'public.profile_photos', 'SELECT'), 'the tables are not readable from the app');
 select is((select default_roles::text from permission_catalog where key = 'attendance.audit'), '{super_admin}', 'only Super Admins have it to begin with');

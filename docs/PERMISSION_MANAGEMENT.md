@@ -14,6 +14,27 @@ designation or department decides nothing; CRM departments share one setting), t
 built-in default, using the dashboard authority when one is set), and franchise scope defaults. A section switched off in
 Developer Mode stays closed to everyone but Super Admins whatever is set here.
 
+## Roles the company makes (migration 0631, owner 2026-12-25)
+
+**Users > Roles** and Permission management > **Roles** are one panel (`RolesPanel`): the system roles and the custom ones
+(MIS, HR Executive). A custom role has a name, the system role it **works like**, an answer for every section and action, and
+salary access.
+
+- The system role is still stored on the person (`user_profiles.user_role`): row-level rules, scopes and reports read it
+  everywhere, so it decides whose data they see. It is never Super Admin, and Staff of a CRM department stay `crm`.
+- `custom_role_permissions` takes the place of the role step in `permission_effective_for()`, also for a no. The person's own
+  setting, their designation and their department still come first; the role page lists the people for whom they say
+  something else ("Rights decided before this role").
+- Saving stores the answer for every right, so a later change to the system role does not move the custom one. A permission
+  added by a later migration follows the system role until the custom role is saved again.
+- Protected, authority and person-only permissions cannot be put in a role.
+- Only Super Admins make, change, remove and give roles. Someone with `users.manage` or `users.manage_scoped` may give one
+  only to a person they added within the last hour (Add user), and only a role that allows nothing they lack themselves.
+- A new system role for a person ends their custom role (trigger `leave_custom_role`). Removing a role keeps its people on
+  the system role it worked like.
+- Audit: `custom_role_created`, `custom_role_saved`, `custom_role_removed`, `user_custom_role_saved`.
+- Who has access shows and changes custom roles beside the system ones; Section access and Users use the same resolver.
+
 ## Who has access (migration 0614, owner 2026-12-24)
 
 - The list shows every permission by section with how many people have it (`permission_access_overview`). People are

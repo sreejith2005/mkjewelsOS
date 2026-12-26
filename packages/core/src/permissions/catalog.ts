@@ -221,6 +221,15 @@ export function isDepartmentConfigurablePermission(key: PermissionKey): boolean 
   return isConfigurablePermission(key) && !EXPLICIT_GRANT_ONLY.has(key);
 }
 
+/** Actions that only show more, and change nothing: "View only" gives them, everything else that is not a section changes something. */
+const VIEW_ACTIONS: ReadonlySet<string> = new Set([
+  "dashboard.view_team_performance", "supervision.view_all", "availability.view_leave_summary", "attendance.view_team", "attendance.audit",
+  "customers.view_edit_history", "customers.view_sensitive", "customers.view_data_quality", "customers.view_full_phone", "crm.version_two",
+  "crm.review_calls", "crm.call_insights", "marketing.view_all", "assistant.view_insights", "recording.review", "recording.analytics_all_branches", "recording.coach",
+]);
+/** Whether a permission lets a person look (a section, or an action that only shows more) rather than change. */
+export const isViewPermission = (key: PermissionKey): boolean => CATALOG_BY_KEY.get(key)?.kind === "module" || VIEW_ACTIONS.has(key);
+
 /** The section-access permission for each page that has one. */
 export const PAGE_VIEW_PERMISSION: Readonly<Partial<Record<PageId, PermissionKey>>> = Object.freeze(
   Object.fromEntries(

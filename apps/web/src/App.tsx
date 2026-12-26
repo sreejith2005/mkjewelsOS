@@ -51,6 +51,7 @@ import { supabase } from "@jewelos/api-client";
 import { Button, Notice } from "@/components/ui";
 import { PhoneActionsDock } from "./components/shell/PhoneActionsDock";
 import { ApplicationShell } from "@/components/shell/ApplicationShell";
+import { PhotoHost } from "@/features/profile/PhotoHost";
 import { pageTone } from "@/components/shell/ClassicChrome";
 import { AuthLayout, BrandedLoading, PageLoading } from "@/components/shell/BrandScreens";
 import { LazyPageErrorBoundary } from "@/components/LazyPageErrorBoundary";
@@ -609,6 +610,7 @@ function AppShell() {
     <ApplicationShell
       badges={kiaraBadge ? { ask_kiara: kiaraBadge } : undefined}
       branch={branch}
+      customRole={access?.customRole}
       currentPage={currentPage === "dashboard" && homeIncludesDashboard ? "home" : currentPage}
       developerModeControl={isSuperAdmin && !waitsForCheckIn ? <button aria-current={path === DEVELOPER_MODE_PATH ? "page" : undefined} aria-label={`Developer Mode${disabledSectionCount ? `, ${disabledSectionCount} switched off` : ""}`} className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold transition md:h-8 md:px-3 ${path === DEVELOPER_MODE_PATH ? "border-gold bg-gold-sheen text-on-gold shadow-gold" : "border-gold/30 text-gold-secondary hover:bg-gold/10"}`} onClick={() => navigate(DEVELOPER_MODE_PATH)} type="button"><Wrench aria-hidden className="size-4 md:hidden" /><span aria-hidden className={`size-2 rounded-full ${disabledSectionCount ? "bg-task-overdue" : "bg-success"}`} /><span aria-hidden className="hidden md:inline">Developer Mode{disabledSectionCount ? ` · ${disabledSectionCount} off` : ""}</span></button> : undefined}
       kiaraBadge={kiaraBadge}
@@ -629,6 +631,7 @@ function AppShell() {
       fullBleed={FULL_WIDTH_PAGES.has(currentPage)}
     >
       {waitsForCheckIn ? <div className="mb-3 px-3 pt-3 md:px-0 md:pt-0"><Notice>Check in to open the rest of JewelOS.</Notice></div> : null}
+      <PhotoHost canView={access?.effectiveRole === "super_admin"} />
       <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>

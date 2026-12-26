@@ -38,7 +38,11 @@ export type PermissionAdminUser = Readonly<{
   accountStatus: string;
   dashboardAuthority: DashboardAuthority | null;
   overrideCount: number;
+  customRoleId?: string | null;
 }>;
+
+/** A role the company made (0631), with what it says for each permission. */
+export type CustomRole = Readonly<{ id: string; name: string; description: string; baseRole: UserRole; version: number; salary: "none" | "see" | "change"; permissions: Readonly<Partial<Record<PermissionKey, boolean>>> }>;
 
 export type PermissionDepartment = Readonly<{ id: string; name: string; branchName: string | null; /** A CRM team department: all of them share one set of permissions (0572). */ isCrm: boolean }>;
 
@@ -54,6 +58,8 @@ export type PermissionAdminContext = Readonly<{
   designations: readonly Designation[];
   designationOverrides: Readonly<Record<string, PermissionOverrides>>;
   users: readonly PermissionAdminUser[];
+  /** Absent before migration 0631. */
+  customRoles?: readonly CustomRole[];
 }>;
 
 export type UserAccessRow = Readonly<{
@@ -75,6 +81,7 @@ export type UserAccessBreakdown = Readonly<{
   designationLabel: string | null;
   departmentId: string | null;
   departmentName: string | null;
+  customRoleId?: string | null;
   dashboardAuthority: DashboardAuthority | null;
   effectiveRole: UserRole;
   rows: readonly UserAccessRow[];
@@ -125,10 +132,19 @@ export async function fetchPermissionAdminContext(): Promise<PermissionAdminCont
       accountStatus: asString(row.account_status) ?? "",
       dashboardAuthority: isAuthority(row.dashboard_authority) ? row.dashboard_authority : null,
       overrideCount: typeof row.override_count === "number" ? row.override_count : 0,
+      customRoleId: asString(row.custom_role_id),
     }];
   });
+  const customRoles = asArray(value.custom_roles).map(asRecord).flatMap((row): CustomRole[] => {
+    const id = asString(row.id); const name = asString(row.name);
+    return id && name && isRole(row.base_role) ? [{
+      id, name, description: asString(row.description) ?? "", baseRole: row.base_role, version: typeof row.version === "number" ? row.version : 1,
+      salary: row.salary === "see" || row.salary === "change" ? row.salary : "none",
+      permissions: Object.fromEntries(Object.entries(asRecord(row.permissions)).filter(([key, allowed]) => isPermissionKey(key) && typeof allowed === "boolean")) as CustomRole["permissions"],
+    }] : [];
+  });
   const crmByDepartment = roles.length > 0 && !roles.includes("crm");
-  return { crmByDepartment, departments, departmentOverrides, roles: roles.length ? roles : USER_ROLES, rolePermissions, designations, designationOverrides, users };
+  return { crmByDepartment, departments, departmentOverrides, roles: roles.length ? roles : USER_ROLES, rolePermissions, designations, designationOverrides, users, customRoles };
 }
 
 function parseBreakdown(data: unknown): UserAccessBreakdown {
@@ -155,6 +171,7 @@ function parseBreakdown(data: unknown): UserAccessBreakdown {
     designationLabel: asString(profile.designation_label),
     departmentId: asString(profile.department_id),
     departmentName: asString(profile.department_name),
+    customRoleId: asString(profile.custom_role_id),
     dashboardAuthority: isAuthority(value.dashboard_authority) ? value.dashboard_authority : null,
     effectiveRole: value.effective_role,
     rows,
@@ -286,6 +303,10 @@ export function parsePermissionAudience(input: unknown): PermissionAudience {
       const row = asRecord(item);
       return isRole(row.role) ? [{ role: row.role, configured: typeof row.configured === "boolean" ? row.configured : null }] : [];
     }),
+    customRoles: asArray(value.custom_roles).map(asRecord).flatMap((row) => {
+      const id = asString(row.id);
+      return id && isRole(row.base_role) ? [{ id, name: asString(row.name) ?? "", baseRole: row.base_role, configured: typeof row.configured === "boolean" ? row.configured : null }] : [];
+    }),
     departments: asArray(value.departments).map(group).filter((item) => item.id),
     designations: asArray(value.designations).map(group).filter((item) => item.id),
     people: asArray(value.people).flatMap((item) => {
@@ -294,7 +315,7 @@ export function parsePermissionAudience(input: unknown): PermissionAudience {
       if (!id || !isRole(row.role)) return [];
       return [{
         id, name: asString(row.name) ?? "", code: asString(row.code), role: row.role, authority: isAuthority(row.authority) ? row.authority : null,
-        branchId: asString(row.branch_id), departmentId: asString(row.department_id), designationId: asString(row.designation_id),
+        branchId: asString(row.branch_id), departmentId: asString(row.department_id), designationId: asString(row.designation_id), customRoleId: asString(row.custom_role_id),
         effect: isEffect(row.effect) ? row.effect : null, scopeAuthorities: asArray(row.scope_authorities).filter(isScopeAuthority), allowed: row.allowed === true,
       }];
     }),
@@ -329,6 +350,7 @@ export async function fetchPermissionAudience(key: PermissionKey): Promise<Permi
 export async function savePermissionAudience(key: PermissionKey, revision: string, changes: AudienceRules): Promise<PermissionAudience> {
   const { data, error } = await db().rpc("save_permission_audience_with_audit", {
     p_key: key, p_roles: changes.roles, p_departments: changes.departments, p_designations: changes.designations, p_people: changes.people, p_expected_revision: revision,
+    ...(changes.customRoles && Object.keys(changes.customRoles).length ? { p_custom_roles: changes.customRoles } : {}),
   });
   if (error) throw error;
   return parsePermissionAudience(data);

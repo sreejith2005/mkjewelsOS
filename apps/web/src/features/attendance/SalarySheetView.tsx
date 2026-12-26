@@ -16,7 +16,7 @@ const date = (iso: string) => new Date(iso.length > 10 ? iso : `${iso}T00:00:00Z
 /** The salary slip on the company's letterhead, one A4 page: as companies give it, or worked out line by line. */
 export function SalarySheetView({ sheet, letterhead, format = "slip" }: Readonly<{ sheet: SalarySlip; letterhead: SalaryLetterhead; format?: SlipFormat }>) {
   const contact = ([[null, letterhead.facebook], [Phone, letterhead.phone], [Mail, letterhead.email], [Monitor, letterhead.website], [Camera, letterhead.instagram]] as const).filter(([, text]) => text);
-  return <article className={format === "slip" ? "salary-sheet" : "salary-sheet sheet-detailed"} aria-label={`${format === "slip" ? "Salary slip" : "Detailed salary slip"} of ${sheet.name}, ${monthLabel(sheet.month)}`}>
+  return <article className={["salary-sheet", format === "slip" ? "" : "sheet-detailed", isLong(sheet) ? "sheet-long" : ""].filter(Boolean).join(" ")} aria-label={`${format === "slip" ? "Salary slip" : "Detailed salary slip"} of ${sheet.name}, ${monthLabel(sheet.month)}`}>
     <header>{letterhead.logo ? <img alt="MK Jewels" className="sheet-logo" src={letterhead.logo} /> : <LetterheadLogo className="sheet-logo" />}<p><b>Date:</b> {date(sheet.published_at ?? new Date().toISOString())}</p></header>
     {format === "slip" ? <Official letterhead={letterhead} sheet={sheet} /> : <Detailed letterhead={letterhead} sheet={sheet} />}
     <p className="sheet-note">Note: This is a system generated document and does not require a signature.</p>
@@ -29,6 +29,8 @@ export function SalarySheetView({ sheet, letterhead, format = "slip" }: Readonly
 type Page = Readonly<{ sheet: SalarySlip; letterhead: SalaryLetterhead }>;
 /** Paid besides the salary; a line only when there is something in it. */
 const extras = (sheet: SalarySlip) => ([["Overtime", sheet.earnings.ot], ["Paid leave", sheet.earnings.leave], ["Arrears of the previous month", sheet.earnings.arrears], ["Voucher / expense", sheet.earnings.voucher]] as const).filter(([, amount]) => amount !== 0);
+/** More lines than usual, such as arrears with a long note: printed a little smaller, to stay on one page. */
+const isLong = (sheet: SalarySlip) => extras(sheet).length + (sheet.deductions.esic ? 1 : 0) + (sheet.balance ? 1 : 0) + Math.ceil([sheet.note, ...sheet.notes].join(" ").trim().length / 80) > 4;
 
 function Official({ sheet, letterhead }: Page) {
   const month = monthLabel(sheet.month); const d = sheet.deductions; const unit = sheet.unit === "hours" ? "hours" : "days";
@@ -109,5 +111,12 @@ function Detailed({ sheet, letterhead }: Page) {
   </>;
 }
 
-/** Paper rules of the slip: its own margins, colours kept, one page each with the letterhead's footer at the bottom. */
-export const SHEET_PRINT = "@page{size:A4;margin:10mm 13mm}.salary-sheet{display:flex;flex-direction:column;min-height:274mm;padding:0!important;max-width:none!important;font-size:9.5pt!important;break-after:page}.salary-sheet:last-child{break-after:auto}.salary-sheet table{font-size:9.5pt!important}.salary-sheet footer{margin-top:auto!important;padding-top:4mm}.salary-sheet th,.salary-sheet td{padding:1.9px 7px!important}.salary-sheet .sheet-logo{height:96px!important}.salary-sheet header{gap:6px!important}.salary-sheet .sheet-letter{gap:4px!important;margin-top:8px!important}.salary-sheet .sheet-signatory{margin-top:12px!important}.sheet-detailed .sheet-logo{height:72px!important}.sheet-detailed,.sheet-detailed table{font-size:8.6pt!important;line-height:1.3!important}.sheet-detailed table{margin-top:5px!important}.sheet-detailed th,.sheet-detailed td{padding:1.5px 7px!important}.sheet-detailed .sheet-sign td{height:7mm!important}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}";
+/**
+ * Paper rules of the slip: its own margins, colours kept, one page each. An iPhone (and Safari) prints on less paper than the
+ * margins say, about 560 by 820 px, and enlarges the text, so there the slip is set closer and takes only the height it needs.
+ * Everywhere else it fills the page, with the letterhead's footer at the bottom.
+ */
+export const SHEET_PRINT_CLOSE = ".salary-sheet,.salary-sheet table{font-size:8.2pt!important;line-height:1.25!important}.salary-sheet table{margin-top:5px!important}.salary-sheet th,.salary-sheet td{padding:1.2px 6px!important}.salary-sheet .sheet-logo{height:72px!important}.salary-sheet .sheet-letter{gap:2px!important;margin-top:5px!important}.salary-sheet .sheet-signatory{margin-top:8px!important}.salary-sheet .sheet-sign td{height:22px!important}.salary-sheet .sheet-note{margin-top:4px!important}.salary-sheet footer{padding-top:2mm!important}.sheet-detailed .sheet-logo{height:56px!important}.sheet-detailed,.sheet-detailed table{font-size:7.4pt!important;line-height:1.2!important}.sheet-detailed table{margin-top:3px!important}.sheet-detailed th,.sheet-detailed td{padding:.8px 6px!important}.sheet-detailed h2{margin:0!important}.sheet-detailed caption{padding:0!important}.sheet-long,.sheet-long table{font-size:7.2pt!important;line-height:1.2!important}.sheet-long th,.sheet-long td{padding:.6px 6px!important}.sheet-long .sheet-logo{height:56px!important}";
+export const SHEET_PRINT = "@page{size:A4;margin:10mm 13mm}.salary-sheet{display:flex;flex-direction:column;min-height:268mm;padding:0!important;max-width:none!important;font-size:9.5pt!important;break-after:page}.salary-sheet:last-child{break-after:auto}.salary-sheet table{font-size:9.5pt!important}.salary-sheet footer{margin-top:auto!important;padding-top:4mm}.salary-sheet th,.salary-sheet td{padding:1.9px 7px!important}.salary-sheet .sheet-logo{height:96px!important}.salary-sheet header{gap:6px!important}.salary-sheet .sheet-letter{gap:4px!important;margin-top:8px!important}.salary-sheet .sheet-signatory{margin-top:12px!important}.sheet-detailed .sheet-logo{height:72px!important}.sheet-detailed,.sheet-detailed table{font-size:8.6pt!important;line-height:1.3!important}.sheet-detailed table{margin-top:5px!important}.sheet-detailed th,.sheet-detailed td{padding:1.5px 7px!important}.sheet-detailed .sheet-sign td{height:7mm!important}.sheet-long,.sheet-long table{font-size:8pt!important;line-height:1.25!important}.sheet-long th,.sheet-long td{padding:1px 7px!important}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}"
+  // Only WebKit knows this font value: every browser on an iPhone, and Safari on a Mac.
+  + `@supports (font:-apple-system-body){.salary-sheet{min-height:0!important}${SHEET_PRINT_CLOSE}}`;

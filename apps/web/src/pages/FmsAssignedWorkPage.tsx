@@ -14,6 +14,7 @@ import { loadFmsAssignedStage, type FmsAssignedStageBundle } from "@/features/fm
 import { FmsContextFirst } from "@/features/fms/FmsContextFirst";
 import { recoverFmsStartingWork } from "@jewelos/data/fms/work";
 import { useFmsHandoffConfirmation } from "@/features/fms/useFmsHandoffConfirmation";
+import { cn } from "@/lib/utils";
 import { sentToLine } from "@/features/fms/FmsWorkOutcome";
 
 const EMPTY_OPTIONS: DynamicOptions = { users: [], branches: [], departments: [], masters: [] };
@@ -44,8 +45,8 @@ const BackToWork = ({ onNavigate }: { onNavigate: (path: string) => void }) =>
  * The employee arrives from a card that already named the workflow, stage and
  * reference, so the page heads with the record name only.
  */
-function Frame({ children, onNavigate, subtitle, title }: { children: React.ReactNode; onNavigate: (path: string) => void; subtitle?: string | undefined; title: string }) {
-  return <section className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+function Frame({ children, onNavigate, subtitle, title, wide = false }: { /** Room for the work and what happened before, side by side. */ wide?: boolean; children: React.ReactNode; onNavigate: (path: string) => void; subtitle?: string | undefined; title: string }) {
+  return <section className={cn("mx-auto flex w-full max-w-3xl flex-col gap-3", wide && "lg:max-w-7xl")}>
     <BackToWork onNavigate={onNavigate} />
     <header className="px-1">
       <PageTitle>{title}</PageTitle>
@@ -202,8 +203,8 @@ function AssignedStage({ onNavigate, target }: {
     onNavigate(fmsTasksReturnPath());
   };
 
-  return <Frame onNavigate={onNavigate} title={workName?.id === stage.id ? workName.name : definition.name}>
-    <FmsContextFirst key={stage.id} instanceId={bundle.instance.id} instanceStageId={stage.id} hasForm={!!requested} onRecordName={name => setWorkName(name ? { id: stage.id, name } : null)}>
+  return <Frame onNavigate={onNavigate} wide title={workName?.id === stage.id ? workName.name : definition.name}>
+    <FmsContextFirst key={stage.id} instanceId={bundle.instance.id} instanceStageId={stage.id} onRecordName={name => setWorkName(name ? { id: stage.id, name } : null)}>
     <FmsStageRunner
       branches={options.branches}
       checklist={bundle.checklist.filter((item) => item.fms_instance_stage_id === stage.id)}

@@ -142,7 +142,7 @@ const CHANGE: Readonly<Record<string, string>> = {
   attendance_on_duty_requested: "Asked for tour / on duty", attendance_settings_saved: "Changed the rules", attendance_start_changed: "Changed the start date", attendance_location_created: "Added a location",
   attendance_location_updated: "Changed a location", attendance_location_removed: "Removed a location", attendance_holiday_added: "Added a holiday", attendance_holiday_removed: "Removed a holiday",
   attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_approver_added: "Added an approver",
-  attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_salary_pay_changed: "Changed a salary", attendance_salary_month_changed: "Changed a month's salary", attendance_salary_group_changed: "Changed a PF / PT group", attendance_salary_group_removed: "Removed a PF / PT group", attendance_salary_settings_changed: "Changed the salary slip details", attendance_salary_access_changed: "Changed who sees salary", attendance_salary_access_removed: "Took someone off the salary list", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
+  attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_salary_slip_unpublished: "Unpublished a salary slip", attendance_salary_pay_changed: "Changed a salary", attendance_salary_month_changed: "Changed a month's salary", attendance_salary_group_changed: "Changed a PF / PT group", attendance_salary_group_removed: "Removed a PF / PT group", attendance_salary_settings_changed: "Changed the salary slip details", attendance_salary_access_changed: "Changed who sees salary", attendance_salary_access_removed: "Took someone off the salary list", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
   attendance_face_renew: "Asked for a new face", attendance_face_excuse: "Excused from the face check", attendance_face_mode_changed: "Changed the face check", attendance_face_check_seen: "Checked a selfie",
   attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_skip_added: "Left out of check-in", attendance_skip_removed: "Checks in again", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
   leave_submitted: "Applied for leave", leave_edited: "Edited leave", leave_reviewed: "Decided leave", leave_handover_submitted: "Sent a leave handover", leave_deleted: "Deleted a leave request",
@@ -209,11 +209,12 @@ export type SalaryGroup = Readonly<{
 export type SalaryLetterhead = Readonly<Partial<Record<"company" | "cin" | "address" | "phone" | "email" | "website" | "instagram" | "facebook" | "approved_by" | "logo", string>>>;
 export type SalarySettings = Readonly<{ basic_percent: number; hra_percent: number; leave_credit: number; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
 type Named = Readonly<{ id: string; name: string }>;
-export type SalaryAccessKind = "person" | "department" | "designation";
+export type SalaryAccessKind = "person" | "department" | "designation" | "role";
 export type SalaryAccess = Readonly<{
   has_master: boolean; directors: boolean; directors_change: boolean; director_names: readonly string[];
   rules: readonly Readonly<{ id: string; kind: SalaryAccessKind; name: string; of: string | null; branch: string | null; can_change: boolean; is_master: boolean; people: number | null }>[];
   people: readonly Named[]; departments: readonly Named[]; designations: readonly Named[]; branches: readonly Named[];
+  /** Roles the company made (0631). */ roles?: readonly Named[];
 }>;
 
 /** What a monthly salary comes to per day and per hour, as the sheet counts it. */

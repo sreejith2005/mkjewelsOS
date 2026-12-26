@@ -1,15 +1,15 @@
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { DepartmentPermissionsTab } from "./DepartmentPermissionsTab";
 import { AccessAudienceTab } from "./AccessAudienceTab";
+import { RolesPanel } from "./RolesPanel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Lock, RotateCcw, Save, Search } from "@/components/icons";
+import { ArrowLeft, Lock, Save, Search } from "@/components/icons";
 import {
   DASHBOARD_AUTHORITIES,
   EXPLICIT_GRANT_ONLY,
   PERMISSION_CATALOG,
   PERMISSION_CATEGORIES,
   explainPermission,
-  getPermissionDefinition,
   hasPermission,
   isConfigurablePermission,
   isPermissionKey,
@@ -18,7 +18,6 @@ import {
   type PermissionDefinition,
   type PermissionEffect,
   type PermissionKey,
-  type UserRole,
 } from "@jewelos/core";
 import { useAuth } from "@/auth/AuthContext";
 import { QuickDelegationAccess } from "@/features/analytics/performance/QuickDelegationAccess";
@@ -27,16 +26,14 @@ import { Button, Notice } from "@/components/ui";
 import { ErrorPanel, LoadingPanels, PageHeading, PageSurface, Panel } from "@/features/analytics/components";
 import { roleTitle, titleCase } from "@/lib/format";
 import { useSyncedDraft } from "@/lib/useSyncedDraft";
-import { EffectSelect, OverrideGroups, permissionCategoryTitle } from "./OverrideGroups";
+import { EffectSelect, OverrideGroups } from "./OverrideGroups";
 import {
   fetchPermissionAdminContext,
   fetchUserAccessBreakdown,
   saveDesignationPermissions,
-  saveRolePermissions,
   saveUserAccess,
   type OverrideChanges,
   type PermissionAdminContext,
-  type RolePermissionChanges,
   type UserAccessBreakdown,
 } from "./api";
 
@@ -58,7 +55,6 @@ function initialView(): { tab: Tab; key: PermissionKey | null } {
 type Feedback = { tone: "success" | "danger"; text: string } | null;
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause && typeof cause.message === "string" ? cause.message : "The request failed.");
-const isDefaultFor = (key: PermissionKey, role: UserRole) => (getPermissionDefinition(key)?.defaultRoles ?? []).includes(role);
 const lockedReason = (item: CatalogItem) => (item.kind === "protected" ? "Super Admin authority only" : "Follows dashboard authority");
 
 function Pill({ active, children, onClick }: { active: boolean; children: string; onClick: () => void }) {
@@ -71,45 +67,6 @@ function Allowed({ value }: { value: boolean }) {
 
 function FeedbackNotice({ feedback }: { feedback: Feedback }) {
   return feedback ? <div className="mb-4"><Notice tone={feedback.tone}>{feedback.text}</Notice></div> : null;
-}
-
-function RolePermissionsTab({ context, onSaved }: { context: PermissionAdminContext; onSaved: () => Promise<void> }) {
-  const [role, setRole] = useState<UserRole>(context.roles[0] ?? "staff");
-  const [draft, setDraft] = useState<Partial<Record<PermissionKey, boolean | null>>>({});
-  const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>(null);
-  useEffect(() => { setDraft({}); setFeedback(null); }, [role]);
-  const configured = context.rolePermissions[role] ?? {};
-  const valueFor = (key: PermissionKey) => {
-    const pending = draft[key];
-    if (pending !== undefined) return pending ?? isDefaultFor(key, role);
-    return configured[key] ?? isDefaultFor(key, role);
-  };
-  const isCustomised = (key: PermissionKey) => (draft[key] !== undefined ? draft[key] !== null : configured[key] !== undefined);
-  const changes = Object.entries(draft).filter(([key, value]) => (configured[key as PermissionKey] ?? null) !== value);
-  const save = async () => {
-    setSaving(true); setFeedback(null);
-    try {
-      await saveRolePermissions(role, Object.fromEntries(changes) as RolePermissionChanges);
-      setDraft({});
-      await onSaved();
-      setFeedback({ tone: "success", text: `${roleTitle(role)} permissions saved. Affected users update on their next request.` });
-    } catch (cause) { setFeedback({ tone: "danger", text: errorText(cause) }); } finally { setSaving(false); }
-  };
-  return <div className="flex flex-col gap-4">
-    <div className="scroll-x no-scrollbar flex gap-2 pb-1" role="group" aria-label="Role">{context.roles.map((item) => <Pill active={item === role} key={item} onClick={() => setRole(item)}>{roleTitle(item)}</Pill>)}</div>
-    <FeedbackNotice feedback={feedback} />
-    <p className="text-sm text-task-text-muted">{role === "super_admin" ? "Super Admin has every implemented capability. Configured denies do not reduce this authority." : <>These are the defaults for everyone whose effective role is <strong>{roleTitle(role)}</strong> (their role, or their dashboard authority when one is set). Department, designation and user overrides still apply on top.</>}</p>
-    {GROUPS.map((group) => <Panel key={group.category} title={permissionCategoryTitle(group.category)}><ul className="-mx-4 -my-3 divide-y divide-task-border">{group.items.map((item) => <li className="flex items-start justify-between gap-3 px-4 py-3" key={item.key}>
-      <div className="min-w-0"><p className="text-sm font-medium">{item.label}</p><p className="text-xs text-task-text-muted">{item.description}</p></div>
-      {isConfigurablePermission(item.key) && role !== "super_admin" ? <div className="flex shrink-0 items-center gap-2">
-        <span className="text-xs text-task-text-muted">{isCustomised(item.key) ? "Customised" : "Default"}</span>
-        {isCustomised(item.key) ? <button aria-label={`Reset ${item.label} to default`} className="rounded p-1 text-task-text-muted hover:bg-task-muted" onClick={() => setDraft((current) => ({ ...current, [item.key]: null }))} type="button"><RotateCcw className="size-3.5" /></button> : null}
-        <input aria-label={`${item.label} for ${roleTitle(role)}`} checked={valueFor(item.key)} className="size-4 accent-gold" onChange={(event) => setDraft((current) => ({ ...current, [item.key]: event.target.checked }))} type="checkbox" />
-      </div> : <span className="flex shrink-0 items-center gap-1.5 text-xs text-task-text-muted"><Lock className="size-3.5" />{role === "super_admin" ? "Super Admin authority" : lockedReason(item)} · <Allowed value={explainPermission({ role, dashboardAuthority: null }, item.key).effective} /></span>}
-    </li>)}</ul></Panel>)}
-    <div className="flex justify-end"><Button disabled={saving || changes.length === 0} onClick={() => void save()}><Save />{saving ? "Saving…" : `Save ${changes.length || ""} change${changes.length === 1 ? "" : "s"}`}</Button></div>
-  </div>;
 }
 
 function DesignationPermissionsTab({ context, onSaved }: { context: PermissionAdminContext; onSaved: () => Promise<void> }) {
@@ -197,10 +154,12 @@ function UserPermissionsTab({ context, onSaved, selfId, canAssignSuperAdmin }: {
     level === "super_admin" ? breakdown?.dashboardAuthority === level : !isSystemSuperAdmin || breakdown?.dashboardAuthority === level
   ), ...(!isSystemSuperAdmin && canAssignSuperAdmin ? ["system_super_admin" as const] : [])];
   const activeDesignation = breakdown?.designationId && context.designations.some((item) => item.id === breakdown.designationId) ? breakdown.designationId : null;
+  const customRole = promoted ? undefined : context.customRoles?.find((role) => role.id === breakdown?.customRoleId);
   const subject: AccessSubject | null = breakdown ? {
     role: promoted ? "super_admin" : breakdown.baseRole,
     dashboardAuthority: promoted ? null : authority,
     rolePermissions: context.rolePermissions,
+    customRolePermissions: customRole?.permissions,
     departmentOverrides: breakdown.departmentId && context.departments.some(item => item.id === breakdown.departmentId) ? context.departmentOverrides[breakdown.departmentId] ?? {} : {},
     designationOverrides: activeDesignation ? context.designationOverrides[activeDesignation] ?? {} : {},
     userOverrides: Object.fromEntries(CATALOG.flatMap((item) => {
@@ -230,14 +189,14 @@ function UserPermissionsTab({ context, onSaved, selfId, canAssignSuperAdmin }: {
       <label className="relative mb-3 block"><Search className="absolute left-3 top-2.5 size-4 text-task-text-muted" /><input aria-label="Search users" className="task-field pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="Name or employee code" value={query} /></label>
       {users.length > shownUsers.length ? <p className="mb-2 text-xs text-task-text-muted">Showing {shownUsers.length} of {users.length}. Search by name or employee code to find others.</p> : null}
       <ul className="-mx-4 -mb-3 divide-y divide-task-border">{shownUsers.map((user) => <li key={user.id}><button aria-current={user.id === selectedId} className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-task-muted ${user.id === selectedId ? "bg-tint-gold" : ""}`} onClick={() => void select(user.id)} type="button">
-        <span className="min-w-0"><span className="block truncate text-sm font-medium">{user.employeeName}</span><span className="block truncate text-xs text-task-text-muted">{roleTitle(user.role)}{user.dashboardAuthority ? ` · ${titleCase(user.dashboardAuthority)} authority` : ""}{user.employeeCode ? ` · ${user.employeeCode}` : ""}</span></span>
+        <span className="min-w-0"><span className="block truncate text-sm font-medium">{user.employeeName}</span><span className="block truncate text-xs text-task-text-muted">{context.customRoles?.find((role) => role.id === user.customRoleId)?.name ?? roleTitle(user.role)}{user.dashboardAuthority ? ` · ${titleCase(user.dashboardAuthority)} authority` : ""}{user.employeeCode ? ` · ${user.employeeCode}` : ""}</span></span>
         {user.overrideCount ? <span className="shrink-0 rounded-full bg-task-muted px-2 py-0.5 text-xs text-task-text-muted">{user.overrideCount}</span> : null}
       </button></li>)}</ul>
     </Panel>
     <div className="min-w-0 scroll-mt-32" ref={detailsRef}>
       <FeedbackNotice feedback={feedback} />
       {loading ? <LoadingPanels count={2} /> : !breakdown || !subject ? <Notice>Select a user to see and change their access.</Notice> : <div className="flex flex-col gap-4">
-        <Panel title={breakdown.employeeName} description={`System role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(promoted ? "super_admin" : authority ?? breakdown.baseRole)}`}>
+        <Panel title={breakdown.employeeName} description={`${customRole ? `Role: ${customRole.name} · ` : ""}System role: ${roleTitle(breakdown.baseRole)} · Department: ${breakdown.departmentName ?? "None"} · Designation: ${breakdown.designationLabel ?? "None"} · Effective role: ${roleTitle(promoted ? "super_admin" : authority ?? breakdown.baseRole)}`}>
           {isSelf ? <div className="mb-3"><Notice>You cannot change your own access. Ask another Super Admin.</Notice></div> : null}
           {isSystemSuperAdmin && !breakdown.dashboardAuthority ? null : <fieldset disabled={isSelf}><legend className="mb-2 text-xs font-medium text-task-text-muted">Dashboard authority and Super Admin access</legend><div className="flex flex-wrap gap-2">
             {levels.map((level) => <label className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${authority === level ? "border-task-accent bg-tint-gold" : "border-task-border"}`} key={level ?? "inherit"}>
@@ -257,7 +216,7 @@ function UserPermissionsTab({ context, onSaved, selfId, canAssignSuperAdmin }: {
                 const pending = serverEffective !== undefined && serverEffective !== explanation.effective;
                 return <tr key={item.key}>
                   <td className="px-4 py-2"><span className="font-medium">{item.label}</span></td>
-                  <td className="px-3 py-2"><Allowed value={explanation.roleDefault} /><span className="block text-xs text-task-text-muted">{explanation.decidedBy === "protected" || explanation.decidedBy === "authority" ? lockedReason(item) : `${titleCase(explanation.effectiveRole)}${explanation.roleConfigured ? " · customised" : ""}`}</span></td>
+                  <td className="px-3 py-2"><Allowed value={explanation.roleDefault} /><span className="block text-xs text-task-text-muted">{explanation.decidedBy === "protected" || explanation.decidedBy === "authority" ? lockedReason(item) : `${customRole?.permissions[item.key] === undefined ? titleCase(explanation.effectiveRole) : customRole.name}${explanation.roleConfigured ? " · customised" : ""}`}</span></td>
                   <td className="px-3 py-2 text-xs">{explanation.department ? titleCase(explanation.department) : <span className="text-task-text-muted">—</span>}</td>
                   <td className="px-3 py-2 text-xs">{explanation.designation ? titleCase(explanation.designation) : <span className="text-task-text-muted">—</span>}</td>
                   <td className="px-3 py-2">{isConfigurablePermission(item.key) && (explanation.effectiveRole !== "super_admin" || EXPLICIT_GRANT_ONLY.has(item.key)) ? <EffectSelect disabled={isSelf} label={`${item.label} override for ${breakdown.employeeName}`} onChange={(value) => setDraft((current) => ({ ...current, [item.key]: value }))} value={explanation.user} /> : <Lock aria-label="Locked" className="size-3.5 text-task-text-muted" />}</td>
@@ -305,7 +264,7 @@ export function PermissionManagementPage({ onBack }: { onBack: () => void }) {
     {tab === "access" ? <AccessAudienceTab initialKey={initial.key} onSaved={afterSave} selfId={access?.profileId} />
       : tab === "quick_delegation" ? (profile ? <QuickDelegationAccess defaultOpen onSelfChanged={() => void refreshAccess()} selfId={profile.id} tenantId={profile.tenant_id} /> : null)
       : loading ? <LoadingPanels count={3} /> : error && !context ? <ErrorPanel message={error} onRetry={() => void load()} /> : context ? (
-      tab === "roles" ? <RolePermissionsTab context={context} onSaved={afterSave} />
+      tab === "roles" ? <RolesPanel context={context} onSaved={afterSave} />
         : tab === "departments" ? <DepartmentPermissionsTab context={context} onSaved={afterSave} />
         : tab === "designations" ? <DesignationPermissionsTab context={context} onSaved={afterSave} />
           : <UserPermissionsTab context={context} onSaved={afterSave} selfId={access?.profileId} canAssignSuperAdmin={access?.baseRole === "super_admin"} />

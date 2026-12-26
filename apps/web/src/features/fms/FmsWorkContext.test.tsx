@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FmsWorkContext } from "./FmsWorkContext";
@@ -11,18 +11,19 @@ const group = { id: "visit-1", stageName: "Initial", visitNumber: 1, isInitial: 
 beforeEach(() => { mocks.load.mockResolvedValue(context); mocks.forms.mockResolvedValue({ forms: [group], nextCursor: null }); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 describe("previous form details", () => {
-  it("shows questions, answers and their filler before marking details ready", async () => {
-    const ready = vi.fn(); render(<FmsWorkContext instanceId="instance" instanceStageId="stage" onReady={ready} />);
-    expect(await screen.findByText("Client name")).toBeTruthy();
-    expect(screen.getByText("Synthetic client")).toBeTruthy();
+  it("shows the work together with the questions, answers and their filler", async () => {
+    render(<FmsWorkContext instanceId="instance" instanceStageId="stage"><p>My form</p></FmsWorkContext>);
+    expect(screen.queryByText("My form")).toBeNull();
+    expect(await screen.findByText(/Client name/)).toBeTruthy();
+    expect(screen.getByText("Synthetic client", { exact: false })).toBeTruthy();
     expect(screen.getByText(/Employee A/)).toBeTruthy();
+    expect(screen.getByText("My form")).toBeTruthy();
     // The opening card already named these; the page does not repeat them.
     const text = document.body.textContent ?? "";
-    expect(text).not.toContain("Enquiry");
+    expect(text).not.toContain("Enquiry ");
     expect(text).not.toContain("FMS-1");
     expect(text).not.toContain("Employee B");
     expect(text).not.toContain("Your step");
-    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
     expect(mocks.forms).toHaveBeenCalledWith("instance", "stage");
   });
   it("retains loaded answers while paginating older forms", async () => {
@@ -33,12 +34,13 @@ describe("previous form details", () => {
     expect(screen.getByText("Synthetic client")).toBeTruthy();
     expect(mocks.forms).toHaveBeenLastCalledWith("instance", "stage", "10");
   });
-  it("keeps completion gated on a failed context read and allows retry", async () => {
+  it("keeps the work closed on a failed context read and allows retry", async () => {
     mocks.forms.mockRejectedValueOnce(new Error("Unavailable"));
-    const ready = vi.fn(); render(<FmsWorkContext instanceId="instance" instanceStageId="stage" onReady={ready} />);
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Retry form details" }));
-    expect(await screen.findByText("Synthetic client")).toBeTruthy();
-    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+    render(<FmsWorkContext instanceId="instance" instanceStageId="stage"><p>My form</p></FmsWorkContext>);
+    const retry = await screen.findByRole("button", { name: "Retry form details" });
+    expect(screen.queryByText("My form")).toBeNull();
+    await userEvent.setup().click(retry);
+    expect(await screen.findByText("My form")).toBeTruthy();
   });
   it("puts the employee's task first and shows every answer in plain words", async () => {
     const id = "00000000-0000-4000-8000-000000000009";
@@ -58,11 +60,35 @@ describe("previous form details", () => {
     expect(text).not.toContain(id);
     expect(text).not.toContain("[object Object]");
   });
-  it("folds the previous answers away once the employee continues to their work", async () => {
-    const { rerender } = render(<FmsWorkContext instanceId="instance" instanceStageId="stage" />);
-    const answers = (await screen.findByText("Previous form answers")).closest("details")!;
-    expect(answers.open).toBe(true);
-    rerender(<FmsWorkContext collapsed instanceId="instance" instanceStageId="stage" />);
-    expect(answers.open).toBe(false);
+  const answer = (key: string, label: string, type: string, value: string) => ({ ...field, field: { key, label, type, sortOrder: 0 }, value });
+  const followUp = { id: "visit-2", stageName: "Follow-up 1", visitNumber: 1, isInitial: false, submittedAt: "2026-12-25T11:55:00Z", submittedBy: "Employee C",
+    fields: [answer("status", "STATUS", "dropdown", "Interested"), answer("kind", "Type of remark", "dropdown", "General"), answer("remark", "Remarks", "textarea", "Wants a ring under 50,000. Call after 5.")] };
+
+  it("puts the latest remark above the work on a phone, with everything else one tap away and the typed form kept", async () => {
+    mocks.forms.mockResolvedValue({ forms: [group, followUp], nextCursor: null });
+    render(<FmsWorkContext instanceId="instance" instanceStageId="stage"><input aria-label="My answer" /></FmsWorkContext>);
+    const latest = within(await screen.findByRole("region", { name: "Latest update" }));
+    expect(latest.getByText("Follow-up 1")).toBeTruthy(); expect(latest.getByText("Interested")).toBeTruthy(); expect(latest.getByText(/Wants a ring under 50,000/)).toBeTruthy();
+    expect(latest.queryByText("General")).toBeNull();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("My answer"), "typed");
+    await user.click(latest.getByRole("button", { name: "See all 2" }));
+    const all = within(screen.getByRole("dialog", { name: "What happened before" }));
+    expect(all.getByText("Synthetic client")).toBeTruthy();
+    await user.click(all.getByRole("button", { name: "Back to my work" }));
+    expect((screen.getByLabelText("My answer") as HTMLInputElement).value).toBe("typed");
+  });
+  it("stands beside the work on a computer, with the remark an earlier step was finished with", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    mocks.load.mockResolvedValue({ ...context, journey: [{ id: "step", stageName: "Visit", status: "completed", employeeName: "Employee D", visitNumber: 1, completedAt: null, remark: "Came with her sister" }] });
+    mocks.forms.mockResolvedValue({ forms: [group, followUp], nextCursor: null });
+    render(<FmsWorkContext instanceId="instance" instanceStageId="stage"><p>My form</p></FmsWorkContext>);
+    const before = within(await screen.findByRole("complementary", { name: "What happened before" }));
+    expect(before.getByText("Came with her sister")).toBeTruthy(); expect(before.getByText(/Wants a ring under 50,000/)).toBeTruthy();
+    expect(before.getByText("Follow-up 1").closest("details")!.open).toBe(true);
+    expect(before.getByText("Initial enquiry").closest("details")!.open).toBe(false);
+    expect(before.queryByText("My form")).toBeNull(); expect(screen.getByText("My form")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Latest update" })).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

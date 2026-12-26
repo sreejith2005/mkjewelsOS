@@ -687,6 +687,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours. No Part A or Part B anywhere.
 - [ ] Salary > PF and PT: a group with people ticked; the cut is on their slips and on nobody else's.
 - [ ] Salary > Payroll for last month: **Salary slip** and **Detailed slip** show the same net, each one A4 page with logo and footer; a full month pays the gross; Print all slips gives one page each; Publish slips, and the person sees and prints it.
+- [ ] Salary > Payroll: tick one person, **Publish selected** publishes only theirs; **Unpublish selected** takes it out of their My slips. Save as PDF on a computer and on an iPhone: one page, named "Person - Month Year - Salary slip".
 - [ ] Who sees salary: a Director sees everyone; HR on the list sees; an Admin and an employee see only My slips. Someone who is Staff by role with Dashboard authority Super Admin sees every Salary tab, also after a salary master is chosen.
 - [ ] Rules > "Mark absent when nobody checks in" on with a past time: a person who must check in is marked absent within 10 minutes and their tasks go to the buddy; checking in gives them back. Leave it off afterwards unless approved.
 - [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
@@ -731,3 +732,6 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Overdue, Pending, search, person and Show more keep the section; Back returns to the section before.
 - [ ] Reports > EM report and Supervision: the four follow-up counts add up to Total tasks; each number opens the same number of tasks with their follow-ups.
 - [ ] Staff without the EM report permission cannot open other people's counts; a coordinator sees only their own supervised work.
+- [ ] Users > Roles: add MIS (works like Staff) with **Upload calling lists**, give it to a test user; they can upload in Calls and nothing else changed. Set one right to off: it is gone. Set Salary to View only: they see salary and cannot change it. Remove the role: they are Staff again. An Admin does not see **Roles**.
+- [ ] Assigned FMS step: the form is open at once; on a computer earlier answers and remarks stand beside it, on a phone **Latest update** is above it and **See all** keeps what was typed.
+- [ ] Profile photo on a phone and a computer: drag, pinch, zoom and turn; the circle is what shows beside the name. A Super Admin opens it in full from Users; an Admin cannot.
