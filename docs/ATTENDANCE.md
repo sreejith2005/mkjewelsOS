@@ -100,7 +100,8 @@ The section has a Developer Mode switch like every other section (`assert_module
 ### The check-in screen (owner, 2026-12-23)
 
 `PunchSheet.tsx`: time, street map, place, the person, Reason and Remarks (saved as the punch's note, "Reason: remarks"),
-and the camera when the face check is on. It is a separate download, fetched when somebody reaches for the button.
+and the camera when the face check is on. Reasons (owner 2026-12-26, `ATTENDANCE_REASONS`): Mispunch, Forgot to punch, Out for official reason, Work from office,
+Work from home, Work from field, Client visit, Exhibition or event, Others. It is a separate download, fetched when somebody reaches for the button.
 
 `StreetMap.tsx` shows about ten OpenStreetMap squares without a map library. The map service sees which squares are
 asked for and the internet address, as with any web page, but no name or exact position. Their rules

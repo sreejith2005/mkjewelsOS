@@ -100,7 +100,7 @@ export type FaceReview = Readonly<{ status: FaceStatus | null; waiting: readonly
 export const needsSelfie = (state: Pick<FaceState, "mode" | "mine">): boolean => state.mode !== "off" && state.mine !== "excused";
 
 /** Offered on the check-in screen; saved at the start of the note. */
-export const ATTENDANCE_REASONS = ["Out for official reason", "Client visit", "Another store", "Exhibition or event", "Vendor or workshop", "Personal work", "Other"] as const;
+export const ATTENDANCE_REASONS = ["Mispunch", "Forgot to punch", "Out for official reason", "Work from office", "Work from home", "Work from field", "Client visit", "Exhibition or event", "Others"] as const;
 export const punchNote = (reason: string, remarks: string): string => [reason, remarks.trim()].filter(Boolean).join(": ").slice(0, 300);
 
 /** One check-in or check-out with where it was made (0620). `replaced`: a correction took its place. */

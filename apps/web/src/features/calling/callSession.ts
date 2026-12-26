@@ -163,8 +163,10 @@ function later(ms: number) {
 
 /** Reports one CRM's entries. A CRM the person cannot open answers nothing, so its calls wait for someone who can. */
 async function report(entries: readonly NativeCallEntry[], store: CrmStore, saved: (part: readonly NativeCallEntry[], results: readonly CallReportResult[], store: CrmStore) => void): Promise<void> {
-  for (let index = 0; index < entries.length; index += 50) {
-    const part = entries.slice(index, index + 50);
+  // The call that just ended goes up by itself, so its form does not wait for a backlog (owner 2026-12-26).
+  const alone = entries.length > 5 && entries[0] && Date.now() - entries[0].ended_ms < 2 * 60_000 ? 1 : 0;
+  for (let index = 0, size = alone || 50; index < entries.length; index += size, size = 50) {
+    const part = entries.slice(index, index + size);
     saved(part, await reportCalls(part.map(reportEntryOf), store), store);
   }
 }

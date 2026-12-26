@@ -58,8 +58,8 @@ export type SingleItemState = Readonly<{
 }>;
 
 /**
- * The single checklist item and its one-tap completion. The tick shows as "saving" until the server
- * answers; the task is never drawn as done before that. A second tap while saving does nothing.
+ * The single checklist item and its one-tap completion. The tick shows at once with "Saving…" (owner 2026-12-26) and goes
+ * back if the server refuses; the task itself is never called done before its answer. A second tap while saving does nothing.
  */
 export function useSingleItem({ capability, onComplete, onUntick, task, viewerId }: Readonly<{
   capability: TaskMutationCapability;
@@ -99,7 +99,7 @@ export function useSingleItem({ capability, onComplete, onUntick, task, viewerId
       if (mounted.current) setSaving(false);
     });
   };
-  return { item: single.item, tappable: single.tappable, ticked, saving, error, announcement, tick };
+  return { item: single.item, tappable: single.tappable, ticked: saving ? !ticked : ticked, saving, error, announcement, tick };
 }
 
 /** The item as a checkbox on the card. Ticking it finishes the task when nothing else is owed. */
@@ -108,7 +108,7 @@ export function SingleChecklistItem({ className, gates, state, title }: Readonly
   const owed = gateText(gates);
   const hint = saving ? "Saving…" : !tappable ? null : owed ?? (ticked ? null : "Tick to complete");
   const box = <span aria-hidden className={cn("mt-px flex size-6 shrink-0 items-center justify-center rounded-md border-2", ticked ? "border-task-accent bg-gold text-on-gold" : "border-task-text-muted bg-task-bg text-task-text-muted")}>
-    {saving ? <Loader2 className="size-4 animate-spin" /> : ticked ? <Check className="size-4" strokeWidth={3} /> : null}
+    {ticked ? <Check className="size-4" strokeWidth={3} /> : saving ? <Loader2 className="size-4 animate-spin" /> : null}
   </span>;
   const words = <span className="min-w-0 flex-1"><span className={cn("block break-words text-sm font-medium leading-snug text-task-text", ticked && "text-task-text-muted")}>{item.item_text}</span>{hint ? <span className="mt-0.5 block text-xs text-task-text-muted">{hint}</span> : null}</span>;
   return <div className={className} data-single-item="">

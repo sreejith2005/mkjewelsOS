@@ -13,7 +13,6 @@ vi.mock("./callSession", () => ({
   startCallSync: api.startCallSync, answerWhatsAppCheck: vi.fn(), cancelCountdown: vi.fn(), dismissRinging: vi.fn(), placeCall: vi.fn(),
   useCallSession: () => ({ sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false }),
 }));
-vi.mock("./phoneStatus", () => ({ reportThisPhone: vi.fn() }));
 vi.mock("./CallSetup", () => ({ CallSetupPrompt: ({ officeNumber }: { officeNumber: string | null }) => <div data-testid="setup">{officeNumber}</div> }));
 vi.mock("./AfterCallSheet", () => ({ AfterCallSheet: () => null }));
 import { CallingHost } from "./CallingHost";

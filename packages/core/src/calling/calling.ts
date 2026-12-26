@@ -542,7 +542,7 @@ export function parseOfficePhoneMissing(value: unknown): ReadonlyMap<string, Off
 }
 
 /** What kind of phone or browser the person uses JewelOS on (migration 0633). */
-export type CallPhoneKind = "android_app" | "android_browser" | "iphone";
+export type CallPhoneKind = "android_app" | "android_browser" | "iphone" | "computer";
 /** The steps of "Allow call logging", in the order Android is asked. */
 export const CALL_PHONE_STEPS = ["calls", "recordings", "whatsapp", "popup", "recorder"] as const;
 export type CallPhoneStep = (typeof CALL_PHONE_STEPS)[number];
@@ -555,11 +555,17 @@ const CALL_PHONE_STATUS = {
   iphone: "iPhone, calls are added by hand", browser_only: "Uses the browser, app not installed", not_seen: "App not opened yet",
   no_office_number: "No office phone number in Users", same_as_personal: "Office number is the personal number",
   shared_number: "Shared office number, nobody named for it", not_chosen: "Not chosen for call history",
+  no_right: "No right to make calls", not_reported: "Has the app, waiting for it to be opened again",
 } as const;
 export type CallPhoneStatus = keyof typeof CALL_PHONE_STATUS;
-/** One person in Team > Phones: whether their phone hands over its calls, and if not, why. */
+/** Where a person uses JewelOS (migration 0649): the Android app, a phone's browser, only a computer, signed in from an unknown place, or never. */
+export const CALL_PHONE_PLACES = { app: "On the app", phone_browser: "Phone browser", computer: "Computer only", unknown: "Signed in, device not known yet", none: "Never signed in" } as const;
+export type CallPhonePlace = keyof typeof CALL_PHONE_PLACES;
+/** One employee in Team > Phones: where they use JewelOS, whether their phone hands over its calls, and if not, why. */
 export type CallTeamPhone = Readonly<{
-  id: string; name: string; department: string | null; status: CallPhoneStatus; missing: readonly CallPhoneStep[]; seen_at: string | null; last_call_at: string | null;
+  id: string; name: string; department: string | null; status: CallPhoneStatus; missing: readonly CallPhoneStep[]; seen_at: string | null; last_call_at: string | null; place: CallPhonePlace;
+  /** Alerts are allowed on a phone or browser of theirs. */
+  alerts: boolean;
 }>;
 export function callPhoneWorks(phone: Pick<CallTeamPhone, "status">): boolean { return phone.status === "ready" || phone.status === "partly"; }
 /** What to show about a phone; for a phone with steps left, which ones. */
@@ -572,10 +578,11 @@ export function parseCallTeamPhones(value: unknown): readonly CallTeamPhone[] {
     const row = item !== null && typeof item === "object" ? item as Record<string, unknown> : {};
     if (typeof row.id !== "string" || typeof row.name !== "string") return [];
     const text = (key: string) => typeof row[key] === "string" ? row[key] : null;
-    const status = text("status");
+    const status = text("status"); const placed = text("place");
     return [{
       id: row.id, name: row.name, department: text("department"), status: status && Object.hasOwn(CALL_PHONE_STATUS, status) ? status as CallPhoneStatus : "not_seen",
       missing: CALL_PHONE_STEPS.filter((step) => Array.isArray(row.missing) && row.missing.includes(step)), seen_at: text("seen_at"), last_call_at: text("last_call_at"),
+      place: placed && Object.hasOwn(CALL_PHONE_PLACES, placed) ? placed as CallPhonePlace : "unknown", alerts: row.alerts === true,
     }];
   });
 }

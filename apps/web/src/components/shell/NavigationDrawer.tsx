@@ -308,7 +308,7 @@ export function NavigationDrawer({
           </div>
         )}
       </Panel>
-      {editingOrder && sidebarOrder?.save ? <SidebarOrderEditor drawerModal={!docked} items={defaultItems} preference={sidebarOrder} saveOrder={sidebarOrder.save} onClose={() => showEditor(false)} /> : null}
+      {editingOrder && sidebarOrder?.save ? <SidebarOrderEditor drawerModal={!docked} items={defaultItems.filter((item) => !item.fixed)} preference={sidebarOrder} saveOrder={sidebarOrder.save} onClose={() => showEditor(false)} /> : null}
     </div>
   );
 }

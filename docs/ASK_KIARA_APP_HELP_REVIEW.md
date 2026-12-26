@@ -606,3 +606,9 @@ Replaces the matching lines of 2026-12-22.
 - [ ] A CRM V1 client has one page at `/crm/clients/<code>` and `/crm/master/c/<code>`: **On record**, **Details** (cards, **Show N empty fields**, **+2 other values**), and the new tab **Sources & history**. **Edit profile** and **Merge** are under **More**.
 - [ ] Gone: the buttons **Client 360** and **Full record and edits**, the tab **Activity** (now **Timeline**) and **Customize view**.
 - No new Kiara tool: the page shows the same records as before.
+
+- [ ] **26 Dec Roles**: **People with this role** on every role, **Add a person…**, and the cross that takes the role away (back to Staff).
+- [ ] Calls > Team > **Phones** lists every employee: **Everyone**, **Calls coming in**, **App, no calls**, **Browser only**, **App not opened**; **No right to make calls**.
+- [ ] **Publish update** below Settings (Super Admin): **Publish for everyone**; other people see new screens and **Update now** only after it.
+- [ ] Check-in reasons: Mispunch, Forgot to punch, Out for official reason, Work from office, Work from home, Work from field, Client visit, Exhibition or event, Others.
+- No new Kiara tool: these are Super Admin and team-lead screens.

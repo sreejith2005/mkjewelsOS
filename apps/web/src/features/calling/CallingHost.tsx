@@ -7,7 +7,6 @@ import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
 import { NoOfficePhoneNotice, usePhoneHistory } from "./phoneHistory";
-import { reportThisPhone } from "./phoneStatus";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 
 /**
@@ -19,14 +18,6 @@ import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startC
 export function CallingHost({ canV2, navigate, phoneHistory, person = null }: { canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null }) {
   const session = useCallSession();
   const history = usePhoneHistory(phoneHistory, person);
-  // Team > Phones (migration 0633), after the page itself, and again when the person comes back from Android's settings.
-  useEffect(() => {
-    if (!person) return;
-    const tell = () => { if (document.visibilityState === "visible") void reportThisPhone(person); };
-    const timer = window.setTimeout(tell, 4_000);
-    document.addEventListener("visibilitychange", tell);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", tell); };
-  }, [person]);
   const known = history !== null;
   const reading = history?.status === "on";
   useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [known, canV2, reading]);

@@ -327,6 +327,13 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
   const openTask = (taskId: string) => navigateTo(`/tasks?task_id=${encodeURIComponent(taskId)}`);
 
   const capabilityFor = (task: TaskBundle) => deriveTaskMutationCapability({ assigneeIds: task.assignees.map((assignee) => assignee.id), isWatcher: task.isWatchedByViewer, viewerId: profile?.id ?? "", viewerRole: profile?.user_role ?? "staff" });
+  // What the server just confirmed shows on the card at once; the list, its counts and the badges follow by themselves.
+  const confirmed = (taskId: string, change: Partial<TaskBundle>) => {
+    const apply = (rows: TaskBundle[]) => rows.map((row) => row.id === taskId ? { ...row, ...change } : row);
+    setPageTasks(apply); setFocusedTasks(apply);
+    void refresh();
+  };
+  const finished = (task: TaskBundle): Partial<TaskBundle> => ({ status: "completed", checklists: task.checklists.map((item) => ({ ...item, is_completed: true })) });
   const handleAction = async (task: TaskBundle, action: TaskCardAction): Promise<SingleItemCompletion | void> => {
     if (action.kind === "open_client") { navigateTo(action.path); return; }
     if (!task.id || !profile) throw new Error("Task identifier is missing");
@@ -334,8 +341,8 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     if (action.kind === "complete_item") {
       try {
         const answer = await completeSingleChecklistTask(task.id, action.checklistId);
-        // The confirmed state is on the card; the lists and counts follow without holding it up.
-        void refresh();
+        if (answer.outcome === "completed") confirmed(task.id, finished(task));
+        else void refresh();
         return answer;
       } catch (caught) {
         if (isStaleSaveError(caught)) void refresh();
@@ -345,7 +352,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
     if (action.kind === "review") {
       if (!canReviewTask(task, profile.id)) throw new Error("You do not have permission to review this task");
       await verifyRecurringTask(task.id, action.decision, action.note);
-      await refresh();
+      void refresh();
       return;
     }
     if (!capability.canMutate) throw new Error("You do not have permission to update this task");
@@ -372,18 +379,18 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       navigateTo(fmsAssignedWorkPath({ kind: "stage", instanceId: task.fms_instance_id, instanceStageId: task.fms_instance_stage_id ?? null }));
       return;
     }
-    if (action.kind === "upload") await uploadTaskAttachment(profile.tenant_id, task.id, action.file);
+    if (action.kind === "upload") { await uploadTaskAttachment(profile.tenant_id, task.id, action.file); confirmed(task.id, { hasAttachment: true }); }
     else if (action.kind === "upload_and_complete") {
       await uploadAndCompleteTask(profile.tenant_id, task.id, action.file);
+      confirmed(task.id, { ...finished(task), hasAttachment: true });
     }
-    else if (action.kind === "revise") await reviseTask(task.id, action.datetime, action.reason);
+    else if (action.kind === "revise") { await reviseTask(task.id, action.datetime, action.reason); confirmed(task.id, { revised_datetime: action.datetime }); }
     else if (action.kind === "checklist") {
       await updateTask(task.id, "checklist", { checklistId: action.checklistId, completed: action.completed });
       requestRefresh();
       return;
     }
-    else if (action.kind === "complete") await updateTask(task.id, "complete");
-    await refresh();
+    else if (action.kind === "complete") { await updateTask(task.id, "complete"); confirmed(task.id, finished(task)); }
   };
 
   const selectTab = (target: Parameters<Parameters<typeof taskTabs>[0]["onSelect"]>[0]) => {
@@ -478,7 +485,7 @@ export function TasksPage({ path = "/tasks" }: Readonly<{ path?: string }>) {
       </div> : null}
 
       {composerOpen && canCreateTasks && references && profile ? <TaskComposer key={profile.id} canUseVoice={canUseVoice} data={references} onClose={() => setComposerOpen(false)} onCreated={() => { setComposerOpen(false); void refresh(); void syncGoogleCalendars().catch(() => undefined); }} onSave={createDelegationTask} onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} profile={profile} /> : null}
-      {formTarget?.id && formTarget.form_template_id ? (() => { const form = formBundles.find((item) => item.id === formTarget.form_template_id); return form ? <Modal onClose={() => setFormTarget(null)} title={`Required form: ${form.name}`} wide><TaskRequiredForm taskId={formTarget.id ?? ""} requiresUpload={Boolean(formTarget.requires_upload)} definition={{ name: form.name, description: form.description ?? undefined, sections: form.sections, fields: form.fields }} dynamicOptions={formDynamicOptions} templateId={form.id} onCompleted={async () => { setFormTarget(null); await refresh(); }} /></Modal> : <Modal onClose={() => setFormTarget(null)} title="Required form"><Notice tone="danger">The exact required form version is not available to this account.</Notice></Modal>; })() : null}
+      {formTarget?.id && formTarget.form_template_id ? (() => { const form = formBundles.find((item) => item.id === formTarget.form_template_id); return form ? <Modal onClose={() => setFormTarget(null)} title={`Required form: ${form.name}`} wide><TaskRequiredForm taskId={formTarget.id ?? ""} requiresUpload={Boolean(formTarget.requires_upload)} definition={{ name: form.name, description: form.description ?? undefined, sections: form.sections, fields: form.fields }} dynamicOptions={formDynamicOptions} templateId={form.id} onCompleted={async () => { setFormTarget(null); void refresh(); }} /></Modal> : <Modal onClose={() => setFormTarget(null)} title="Required form"><Notice tone="danger">The exact required form version is not available to this account.</Notice></Modal>; })() : null}
     </section>
   );
 }

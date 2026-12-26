@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { RefreshCw } from "@/components/icons";
+import { chooseBuild, firstTry, isRunning, readReleases, releaseWaiting, setReleaseWaiting, targetBuild, useReleaseState } from "@/lib/release";
 
 const EVERY = 5 * 60_000;
 const TYPING = 10 * 60_000;
+/** A page this fresh has nothing to lose: it changes to its version by itself. */
+const JUST_OPENED = 20_000;
 /** The start file of a build, named after its content: `/assets/index-….js`. A development page has none. */
 const startFile = (html: string) => /<script[^>]+type="module"[^>]+src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1] ?? null;
 const runningFile = () => startFile([...document.querySelectorAll('script[type="module"][src]')].map((script) => `<script type="module" src="${script.getAttribute("src") ?? ""}"`).join(""));
@@ -14,32 +17,49 @@ function stillWriting(typed: Readonly<{ at: number; page: string; field: HTMLEle
   return !(typed.field instanceof HTMLTextAreaElement || (typed.field instanceof HTMLInputElement && typed.field.type !== "file")) || typed.field.value.trim() !== "";
 }
 
+const reload = () => window.location.reload();
+
 /**
  * A page left open keeps running the version it started with. When a newer one is live, JewelOS asks for the update and
  * nothing else can be used until then (owner 2026-12-25): on return to the app, on the next page, or within minutes.
  * It waits only while someone is writing on the page, so half-written work is not lost, for 10 minutes at most.
+ * A version not published yet is asked for only from Super Admins (lib/release); a page that just opened changes by itself.
  */
-export function UpdateGate({ update = () => window.location.reload() }: Readonly<{ update?: () => void }>) {
+export function UpdateGate({ update = reload }: Readonly<{ update?: () => void }>) {
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const newer = useRef(false);
   const read = useRef(Date.now());
+  const opened = useRef(Date.now());
+  const { audience } = useReleaseState();
   const typed = useRef<Readonly<{ at: number; page: string; field: HTMLElement }> | null>(null);
   const settle = useCallback(() => {
     if (!newer.current) return;
     if (!stillWriting(typed.current)) setBlocked(true);
   }, []);
-  const check = useCallback(async () => {
+  const check = useCallback(async (first = false) => {
     const running = runningFile();
     if (!running || newer.current) { settle(); return; }
-    read.current = Date.now();
+    if (!first) read.current = Date.now();
     try {
+      const releases = await readReleases();
+      if (releases) {
+        setReleaseWaiting(releaseWaiting(releases));
+        const target = targetBuild(releases, audience);
+        if (!target || isRunning(target) || !chooseBuild(target)) return;
+        if (Date.now() - opened.current < JUST_OPENED && !typed.current && firstTry(target)) { update(); return; }
+        newer.current = true; settle();
+        return;
+      }
+      if (first) return;
       const response = await fetch(`/?version=${Date.now()}`, { cache: "no-store", headers: { Accept: "text/html" } });
       const live = response.ok ? startFile(await response.text()) : null;
       if (live && live !== running) newer.current = true;
     } catch { /* offline: asked again later */ }
     settle();
-  }, [settle]);
+  }, [audience, settle, update]);
+  // Who is signed in decides the version, so it is looked at when the page opens and when that becomes known.
+  useEffect(() => { const timer = window.setTimeout(() => void check(true), audience === null ? 2_000 : 0); return () => window.clearTimeout(timer); }, [audience, check]);
   useEffect(() => {
     const wrote = (event: Event) => {
       const field = event.target;

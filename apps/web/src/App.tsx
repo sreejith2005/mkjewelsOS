@@ -29,7 +29,9 @@ import {
   TerminalSquare,
   PhoneCall,
   PlayCircle,
+  Rocket,
 } from "@/components/icons";
+import { setReleaseAudience, useReleaseState } from "@/lib/release";
 import {
   ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls, FEATURE_REGISTRY, isFeatureEnabled, isFeatureSwitchedOn, type SectionControls,
   builtinAccessContext,
@@ -45,6 +47,7 @@ import {
   QUERY_STUDIO_PATH,
   CALL_SHEET_PATH,
   DEVELOPER_MODE_PATH,
+  PUBLISH_UPDATE_PATH,
 } from "@jewelos/core";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { supabase } from "@jewelos/api-client";
@@ -91,6 +94,8 @@ const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module)
 const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/CallSheetWindow").then((module) => ({ default: module.CallSheetWindow })));
 // The card over other apps after a call: its code downloads together with the app, not after signing in.
 if (window.location.pathname === CALL_SHEET_PATH) void CallSheetWindow.preload();
+const PublishUpdatePage = lazyPage("publish-update", () => import("@/features/settings/PublishUpdatePage").then((module) => ({ default: module.PublishUpdatePage })));
+const DeviceReport = lazyPage("device-report", () => import("@/features/calling/DeviceReport").then((module) => ({ default: module.DeviceReport })));
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
@@ -475,10 +480,16 @@ function AppShell() {
     { key: "reports", label: "Reports", path: "/reports", Icon: FileSpreadsheet, selected: path === "/reports" },
     { key: "query_studio", label: "Query Studio", path: QUERY_STUDIO_PATH, Icon: TerminalSquare, selected: path === QUERY_STUDIO_PATH },
   ] : null, [canQueryStudio, path]);
+  // Publish update (0649): the newest version is the Super Admins' until one of them publishes it.
+  const publishes = managesControls && !waitsForCheckIn;
+  const release = useReleaseState();
+  useEffect(() => { setReleaseAudience(access ? hasPermission(access, "developer_mode.manage") ? "super_admin" : "everyone" : null); }, [access]);
+  useEffect(() => () => setReleaseAudience(null), []);
   const nav = useMemo(() => menu.filter((item) => inMenu(item.id)).flatMap((item) => {
     const entry = { ...item, Icon: PAGE_ICONS[item.id], label: item.label, preload: preloadOnIntent(item.id) };
     if (item.id === "reports" && reportsPages) return [{ ...entry, selected: path === "/reports" || path === QUERY_STUDIO_PATH, children: reportsPages }];
     if (item.id === "marketing") return [{ ...entry, selected: path === "/marketing" || path.startsWith("/marketing/"), children: marketingPages }];
+    if (item.id === "settings" && publishes) return [{ ...entry, selected: path !== PUBLISH_UPDATE_PATH }, { ...entry, navKey: "publish_update", fixed: true, Icon: Rocket, label: release.waiting ? "Publish update (new)" : "Publish update", path: PUBLISH_UPDATE_PATH, description: "Give everyone the newest version", selected: path === PUBLISH_UPDATE_PATH }];
     if (item.id !== "crm") return [entry];
     // Each CRM opens on its first open page; a CRM switched off in Developer Mode leaves the menu.
     const v1Pages = featureOpen("crm.v1") ? crmPages("v1") : [];
@@ -487,7 +498,7 @@ function AppShell() {
       ...(v1Pages[0] ? [{ ...entry, label: "CRM V1", path: v1Pages[0].path, selected: !onCrmV2, children: v1Pages }] : []),
       ...(v2Pages[0] ? [{ ...entry, navKey: "crm_v2", Icon: DiamondsFour, label: "CRM V2", path: v2Pages[0].path, description: "Walk-ins and CRM V2 clients", selected: onCrmV2, children: v2Pages }] : []),
     ];
-  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, featureOpen, marketingPages, reportsPages, path]);
+  }), [menu, inMenu, crmV2InMenu, onCrmV2, crmPages, featureOpen, marketingPages, reportsPages, path, publishes, release.waiting]);
   // A CRM page switched off moves to the first open page of that CRM, then of the other; null when none is open.
   const crmClosedTarget = useMemo(() => {
     if (!(path === "/crm" || path.startsWith("/crm/"))) return undefined;
@@ -575,6 +586,7 @@ function AppShell() {
   });
   const pageContent = showPermissionManagement ? <PermissionManagementPage onBack={() => stepBackOr(() => navigate("/settings"))} />
     : path === DEVELOPER_MODE_PATH && isSuperAdmin && !waitsForCheckIn ? <DeveloperModePage controls={sectionControls} onBack={() => stepBackOr(() => navigate("/settings"))} onOpenPermissions={navigate} onSave={persistSectionControls} saving={savingSectionControls} />
+    : path === PUBLISH_UPDATE_PATH && isSuperAdmin && !waitsForCheckIn ? <PublishUpdatePage onBack={() => stepBackOr(() => navigate("/settings"))} />
     : !controlsReady || !gate.ready ? <PageLoading />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in") && featureOpen("home.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
@@ -647,6 +659,7 @@ function AppShell() {
       <DailyChecklistGate profileId={profile.id} />
       <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     </>}
+    <Suspense fallback={null}><DeviceReport key={profile.id} person={profile.id} /></Suspense>
     {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>

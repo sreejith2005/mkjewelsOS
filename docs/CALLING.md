@@ -653,6 +653,16 @@ a number) four seconds after JewelOS opens and when the person comes back from A
 or every six hours. `customer.call_phones` keeps the ten newest devices per person, has row security and no grants, and
 is read only through `calls_team_phones` (Developer Mode part **Team**).
 
+**Every employee (migration 0649, owner 2026-12-26).** The list showed only people with **Make calls**, so the Sales team was
+missing. It now has everyone active who may sign in and whom the reader may see, with where they use JewelOS: **On the app**,
+**Phone browser**, **Computer only**, **Signed in, device not known yet**, **Never signed in**. The page reports the device for
+everyone (`DeviceReport`, `calls_phone_seen`), callers or not; before a page has reported, the sign-ins (`auth.sessions`) say it
+where they can. Views: **Everyone**, **Calls coming in**, **App, no calls**, **Browser only**, **App not opened**, by department
+or name. **No right to make calls** means the server takes no call from that phone: give **Make calls** in Permission management.
+
+A finished call answers before the client's figures are worked out again: `customer.client_stats_queue`, emptied every minute by
+`customer-client-stats`. A call that just ended goes up alone when more than five wait.
+
 | Shown | Why | What to do |
 |---|---|---|
 | Working | Everything allowed, or a call came from the phone in the last 7 days | Nothing |
@@ -696,8 +706,8 @@ app help describes both.
 
 ### Owner checklist (0633)
 
-- [ ] Calls > **Team** opens with **Phones**; after people open JewelOS once, each is under **Working** or **Not working** with the reason.
-- [ ] On an Android phone take back the call log permission in Android's settings and open JewelOS: the person moves to **Not working**; allow it again and they move back.
+- [ ] Calls > **Team** opens with **Phones**; after people open JewelOS once, every employee is listed with their device and the reason calls do not come.
+- [ ] On an Android phone take back the call log permission in Android's settings and open JewelOS: the person leaves **Calls coming in**; allow it again and they move back.
 - [ ] Call a client from the phone's own dialler and hang up: the form opens over the screen within a few seconds, with the linked form's questions already there.
 - [ ] On an iPhone: Calls > Call log > **Add calls**, two calls (one WhatsApp) with minutes: both are in the log and on the clients' Timelines; adding the same call again says it was already in the log.
 - [ ] Someone without **Review calls** has no **Team** tab.

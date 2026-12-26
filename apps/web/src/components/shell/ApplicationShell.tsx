@@ -60,6 +60,8 @@ export type ShellNavItem = Readonly<{
   navKey?: string;
   description?: string | undefined;
   selected?: boolean;
+  /** Always right after its section: not offered in "Customize sidebar". */
+  fixed?: boolean;
   /** Pages inside this entry, shown as an expandable group in the menu (the CRMs, owner 2026-12-17). */
   children?: readonly ShellNavChild[];
   /** Downloads the section's code when the person points at or focuses its menu entry. */

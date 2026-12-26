@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node build/release.mjs",
     "dev": "vite",
     "lint": "tsc --noEmit",
     "test": "vitest run",

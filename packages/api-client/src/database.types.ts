@@ -10046,6 +10046,10 @@ export type Database = {
       custom_role_list: { Args: Record<PropertyKey, never>; Returns: Json }
       save_custom_role_with_audit: { Args: { p: Json; p_expected_version?: number; p_id: string | null }; Returns: string }
       remove_custom_role_with_audit: { Args: { p_id: string }; Returns: number }
+      set_user_system_role_with_audit: { Args: { p_profile_id: string; p_role: Database["public"]["Enums"]["user_role"] }; Returns: Database["public"]["Enums"]["user_role"] }
+      web_release_published: { Args: never; Returns: string | null }
+      web_release_status: { Args: never; Returns: Json }
+      publish_web_release_with_audit: { Args: { p_build: string; p_expected?: string | null }; Returns: undefined }
       set_user_custom_role_with_audit: { Args: { p_profile_id: string; p_role_id: string | null }; Returns: undefined }
       profile_photo_full: { Args: { p_user: string }; Returns: string | null }
       save_permission_audience_with_audit: {

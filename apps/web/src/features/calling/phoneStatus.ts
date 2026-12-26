@@ -1,6 +1,6 @@
 /**
- * What this phone allows, told to the server for Team > Phones (migration 0633): in the Android app the steps of
- * "Allow call logging", in a phone's browser only that it is an iPhone or an Android browser. A computer says nothing.
+ * Where this person uses JewelOS, told to the server for Team > Phones (migrations 0633, 0649): in the Android app also
+ * the steps of "Allow call logging", elsewhere only that it is an iPhone, an Android browser or a computer.
  */
 import type { CallPhoneKind, CallPhoneStep } from "@jewelos/core";
 import { reportCallPhone } from "@jewelos/data/customers/calling";
@@ -12,20 +12,18 @@ const DEVICE_KEY = "jewelos.calls.device";
 const SENT_KEY = "jewelos.calls.phone-seen";
 const AGAIN_MS = 6 * 60 * 60_000;
 
-export function callPhoneKind(): CallPhoneKind | null {
-  if (nativeCallsVersion() > 0) return "android_app";
-  if (isJewelOSWebShell()) return null;
+export function callPhoneKind(): CallPhoneKind {
+  if (nativeCallsVersion() > 0 || isJewelOSWebShell()) return "android_app";
   // An iPad says "Macintosh", but has a touch screen.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return "iphone";
-  return /Android/.test(navigator.userAgent) ? "android_browser" : null;
+  return /Android/.test(navigator.userAgent) ? "android_browser" : "computer";
 }
 
 /** Sends the phone's state when it changed, else every six hours. Never blocks or fails anything else. */
 export async function reportThisPhone(person: string): Promise<void> {
   const kind = callPhoneKind();
-  if (!kind) return;
   try {
-    const appVersion = kind === "android_app" ? nativeCallsVersion() : null;
+    const appVersion = kind === "android_app" ? Math.max(1, nativeCallsVersion()) : null;
     const setup: Partial<Record<CallPhoneStep, boolean>> = appVersion !== null && appVersion >= CALLS_APP_VERSION
       ? Object.fromEntries(callSetupSteps(await sendNativeCalls<NativeCallsStatus>("calls.status")).map((step) => [step.key, step.done])) : {};
     const state = JSON.stringify([person, kind, appVersion, setup]);

@@ -64,7 +64,9 @@ export function sidebarItemKey(item: SidebarItem): string {
 /** Apply personal ordering to the existing accessible menu, keeping new entries visible. */
 export function orderSidebarItems<T extends SidebarItem>(items: readonly T[], order: readonly string[]): readonly T[] {
   const rank = (item: T) => {
-    const index = order.indexOf(sidebarItemKey(item));
+    // An entry the saved order does not know stays with its section (Publish update, below Settings).
+    const own = order.indexOf(sidebarItemKey(item));
+    const index = own < 0 ? order.indexOf(item.id) : own;
     return index < 0 ? order.length : index;
   };
   return [...items].sort((first, second) => rank(first) - rank(second));

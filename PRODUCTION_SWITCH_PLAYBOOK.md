@@ -264,6 +264,16 @@ corrected by a reviewed forward migration, not by changing history.
    and rollback to a known-good deployment. Deploy `apps/web/dist`, never the
    Vite dev server.
 
+8. A web deploy reaches Super Admins first (migration 0649, owner 2026-12-26). `apps/web/build/release.mjs` runs after the
+   Vite build on Vercel: it copies the version everyone has from the live site, adds the new one, and writes `/release.json`.
+   Everyone else gets it when a Super Admin presses **Publish update** > **Publish for everyone** (`web_release`, audited).
+   - Vercel > Project Settings > Environment Variables must have **Automatically expose System Environment Variables** on.
+     Without it a build cannot tell it is production and goes to everyone, as before. The build log says which happened.
+   - The first deploy with this step goes to everyone. A build that cannot copy the published version fails and the live site
+     stays. For an urgent fix to everyone at once set `RELEASE_TO_EVERYONE=1` in Vercel, redeploy, and remove it again.
+   - Database migrations and Edge Functions still reach everyone at once: they must work with both the published and the new
+     web version until the new one is published.
+
 ## 6. Production readiness checklist
 
 ### Security and data

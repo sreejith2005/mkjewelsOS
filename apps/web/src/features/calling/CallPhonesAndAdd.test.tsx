@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ loadCallTeamPhones: vi.fn(), addCalls: vi.fn() }));
 vi.mock("@jewelos/data/customers/calling", () => api);
-vi.mock("./CallWorkViews", () => ({ ListHeading: ({ children, action }: { children: React.ReactNode; action: React.ReactNode }) => <div><h2>{children}</h2>{action}</div> }));
+vi.mock("./CallWorkViews", () => ({ ListHeading: ({ children, action }: { children: React.ReactNode; action: React.ReactNode }) => <div><h2>{children}</h2>{action}</div>,
+  Filter: ({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) => <select aria-label={label} onChange={(event) => onChange(event.target.value)} value={value}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 vi.mock("./AfterCallSheet", async () => ({
   indiaParts: () => ({ day: "2026-12-26", time: "10:15" }), indiaMoment: (day: string, time: string) => `${day}T${time}:00+05:30`,
 }));
@@ -12,19 +13,28 @@ import { AddCallsDrawer, typedMinutes } from "./AddCallsDrawer";
 import { CallPhones } from "./CallPhones";
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-const phone = (id: string, name: string, status: string, missing: string[] = []) => ({ id, name, department: "CRM", status, missing, seen_at: null, last_call_at: null });
+const phone = (id: string, name: string, status: string, place: string, missing: string[] = [], department = "CRM") => ({ id, name, department, status, missing, place, alerts: false, seen_at: null, last_call_at: null });
 
-describe("Team > Phones (migration 0633)", () => {
-  it("shows who is not sending calls and why, then who is", async () => {
-    api.loadCallTeamPhones.mockResolvedValue([phone("a", "Zzq Anu", "ready"), phone("b", "Zzq Binu", "partly", ["recordings"]), phone("c", "Zzq Charu", "iphone"), phone("d", "Zzq Dev", "not_allowed", ["calls"])]);
+describe("Team > Phones (migrations 0633, 0649)", () => {
+  it("lists every employee with where they use JewelOS and why calls are not coming", async () => {
+    api.loadCallTeamPhones.mockResolvedValue([phone("a", "Zzq Anu", "ready", "app"), phone("b", "Zzq Binu", "partly", "app", ["recordings"]), phone("c", "Zzq Charu", "iphone", "phone_browser"),
+      phone("d", "Zzq Dev", "no_right", "app", ["calls"], "Sales"), phone("e", "Zzq Esha", "no_right", "computer", [], "Sales"), phone("f", "Zzq Farid", "no_right", "none", [], "Sales")]);
     render(<CallPhones />);
-    const off = await screen.findByRole("list", { name: "Phones not working" });
-    expect(within(off).getAllByRole("listitem")).toHaveLength(2);
-    expect(off.textContent).toContain("Zzq Charu"); expect(off.textContent).toContain("iPhone, calls are added by hand");
-    expect(off.textContent).toContain("Call history not allowed on the phone");
-    fireEvent.click(screen.getByRole("button", { name: /^Working/ }));
-    const on = screen.getByRole("list", { name: "Phones working" });
-    expect(on.textContent).toContain("Zzq Anu"); expect(on.textContent).toContain("Not allowed: Call recordings");
+    const list = () => screen.getByRole("list", { name: "Phones" });
+    await screen.findByRole("list", { name: "Phones" });
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(6);
+    expect(list().textContent).toContain("iPhone, calls are added by hand"); expect(list().textContent).toContain("Not allowed: Call recordings");
+    expect(list().textContent).toContain("Never signed in"); expect(list().textContent).toContain("Computer only");
+    expect(screen.getByText(/^3 people have no right to make calls/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Calls coming in/ }));
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /^App, no calls/ }));
+    expect(list().textContent).toContain("Zzq Dev"); expect(list().textContent).toContain("Not allowed on the phone: Call history");
+    fireEvent.click(screen.getByRole("button", { name: /^Everyone/ }));
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Sales" } });
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText("Find a person"), { target: { value: "esha" } });
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
   });
 });
 

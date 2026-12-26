@@ -48,8 +48,10 @@ describe.each([["computer, Classic", false, true], ["computer, Customize", false
     fireEvent.click(box); fireEvent.click(box); fireEvent.click(box);
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ kind: "complete_item", checklistId: "item" });
-    expect(box.getAttribute("aria-checked")).toBe("false");
+    // The tick is there at once; "Task completed" waits for the server.
+    expect(box.getAttribute("aria-checked")).toBe("true");
     expect(box.getAttribute("aria-busy")).toBe("true");
+    expect(box.textContent).toContain("Saving…");
     expect(screen.queryByText("Task completed")).toBeNull();
     answer(done);
     expect(await screen.findByText("Task completed")).toBeTruthy();

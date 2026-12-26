@@ -130,10 +130,10 @@ insert into r select 'fast', public.crm_v1_call_report(jsonb_build_array(
 select is(pg_temp.row_of('fast', 'l-1701') -> 'call', (select public.crm_v1_call_get((pg_temp.row_of('fast', 'l-1701') ->> 'call_id')::uuid)), 'the answer carries the call as it would be loaded');
 select is(jsonb_typeof(coalesce(pg_temp.row_of('fast', 'l-1702') -> 'call', 'null')), 'null', 'an older call does not');
 
--- Switched off for the person: refused.
+-- Switched off for the person: the page still says where they use JewelOS (0649), their calls are not taken.
 insert into user_permission_overrides (tenant_id, user_profile_id, permission_key, effect) select pg_temp.fid('tenant'), pg_temp.fid('profile_same'), 'crm.make_calls', 'deny';
 select pg_temp.sign_in('same');
-select throws_ok($$ select public.calls_phone_seen(gen_random_uuid(), 'iphone') $$, '42501', null, 'someone who may not make calls reports nothing');
+select lives_ok($$ select public.calls_phone_seen(gen_random_uuid(), 'iphone') $$, 'someone who may not make calls still says where they use JewelOS');
 select throws_ok($$ select public.crm_v1_call_add(jsonb_build_array(jsonb_build_object('phone', '9820000705', 'kind', 'missed', 'started_at', now()))) $$, '42501', null, '... and adds nothing');
 -- Switched off in Developer Mode, for someone given Review calls.
 insert into user_permission_overrides (tenant_id, user_profile_id, permission_key, effect) select pg_temp.fid('tenant'), pg_temp.fid('profile_office'), 'crm.review_calls', 'grant';
