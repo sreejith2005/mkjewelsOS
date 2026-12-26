@@ -90,6 +90,8 @@ export type CustomerMasterFunctions = {
   // Migration 0543: "Search all data".
   customer_search_data_suggest: { Args: { p_text: string }; Returns: Json };
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };
+  customer_search_rejected_words: { Args: { p_text: string }; Returns: Json };
+  customer_search_reject_word: { Args: { p_typed: string; p_word: string; p_undo?: boolean }; Returns: Json };
   customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean }; Returns: Json };
   customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
   customer_export_start: { Args: { p_request: Json }; Returns: Json };

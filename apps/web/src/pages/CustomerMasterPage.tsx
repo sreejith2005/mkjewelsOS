@@ -8,7 +8,8 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { CustomerProfileView } from "@/features/customers/CustomerProfileView";
-import { CustomerDataSearchBox, CustomerDataSearchSummary, CustomerSearchWhyLine, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
+import { CustomerDataSearchBox, CustomerDataSearchSummary, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
+import { CustomerSearchProofRow, rememberMatchedSearch } from "@/features/customers/CustomerSearchProof";
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import { CustomerTableView } from "@/features/customers/CustomerTableView";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
@@ -23,7 +24,7 @@ import { formatDate } from "@/features/customers/format";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
   activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
-  crmCustomerPath, CUSTOMER_MASTER_PATH, customerDataProblemText, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
+  crmCustomerPath, CUSTOMER_MASTER_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, daysAgoLabel, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   parseCustomerMasterPath,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
   type CustomerListPage, type CustomerListRow, type CustomerListSort, type CustomerSegment, type CustomerVerificationFilter,
@@ -215,6 +216,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const dataTerms = filters.dataTerms ?? [];
   const why = useCustomerDataWhy(dataTerms, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "");
 
+  // The search goes with the client, in memory only, so the page can say why they matched.
+  const openClient = (code: string) => { if (!v2) rememberMatchedSearch(code, dataTerms, filters.searchScope ?? ""); onOpenClient(code); };
+
   const franchises = options?.franchises ?? [];
   // The franchise buttons: only for people who may read more than one franchise.
   const activeFranchise = filters.franchise || (options?.franchise_view?.length === 1 ? options.franchise_view[0] : "all");
@@ -256,8 +260,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
             placeholder={v2 ? "Find a customer: name, phone or MKV" : "Find a customer: name, phone, MKC, MKF or MKREF"} type="search" value={searchText} />
         </label>
         {v2 ? null : (
-          <div className="col-span-3 min-w-0 sm:min-w-[15rem] sm:max-w-md sm:flex-1">
-            <CustomerDataSearchBox onChange={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} terms={dataTerms} />
+          <div className="col-span-3 min-w-0 sm:basis-[34rem] sm:flex-[2]">
+            <CustomerDataSearchBox onChange={(terms) => change(customerDataTermsPatch(filters, terms))} terms={dataTerms} />
           </div>
         )}
         <Segmented<CustomerSegment | ""> className="col-span-3 sm:w-auto" fill={!wide} label="Type" onChange={(segment) => change({ segment })} options={[
@@ -290,14 +294,15 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           <span className="hidden sm:inline">Sort</span>
           {/* The option values are exactly the CustomerListSort keys rendered below. */}
           <select aria-label="Sort by" className="min-h-10 w-full min-w-0 rounded-full border border-task-border bg-task-bg px-3 text-sm font-semibold text-task-text sm:w-auto" onChange={(event) => change({ sort: event.target.value as CustomerListSort })} value={filters.sort}>
-            {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
+            {(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[]).filter((key) => key !== "best" || dataTerms.length > 0).map((key) => <option key={key} value={key}>{CUSTOMER_SORT_LABELS[key]}</option>)}
           </select>
         </label>
       </div>
 
       {v2 ? null : (
-        <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false} onScope={(searchScope) => change({ searchScope })}
-          onTerms={(terms) => change({ dataTerms: terms, searchScope: terms.length ? filters.searchScope ?? "" : "" })} scope={filters.searchScope ?? ""} terms={dataTerms} />
+        <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false} onScope={(searchScope) => change({ searchScope, searchStrength: "" })}
+          onStrength={(searchStrength) => change({ searchStrength })} onTerms={(terms) => change(customerDataTermsPatch(filters, terms))} scope={filters.searchScope ?? ""}
+          strength={filters.searchStrength ?? ""} terms={dataTerms} />
       )}
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
@@ -334,7 +339,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           const where = [stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean);
           return (
             <li className="border-b border-task-border/70 last:border-b-0" key={row.client_id}>
-              <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-task-muted focus-visible:bg-task-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold lg:min-h-12 lg:py-2", GRID)} onClick={() => onOpenClient(row.client_code)} type="button">
+              {/* The whole row opens the client through one button laid over it; the proof's own button sits above that one. */}
+              <div className={cn("relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left focus-within:bg-task-muted hover:bg-task-muted lg:min-h-12 lg:py-2", GRID)}>
+                <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className="absolute inset-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold" onClick={() => openClient(row.client_code)} type="button" />
                 <span className="flex min-w-0 items-center gap-3"><Avatar name={row.primary_name} size={42} /><span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-[15px] font-bold text-task-text">{row.primary_name ?? "No name"}</span>
@@ -347,7 +354,6 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                     <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
                     {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
                   </span>
-                  <CustomerSearchWhyLine why={why[row.client_code]} />
                 </span></span>
                 {/* Phone layout: the contact sits top right, the type and place under the name. */}
                 <span className="lg:hidden"><ContactCell compact row={row} /></span>
@@ -367,7 +373,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                 <span className="hidden text-right text-[13px] tabular-nums text-task-text xl:block" title={`${row.interaction_count} contacts, ${row.successful_interaction_count} reached`}>
                   {row.interaction_count}<span className="text-task-text-muted"> / {row.successful_interaction_count}</span>
                 </span>
-              </button>
+                {dataTerms.length ? <CustomerSearchProofRow className="col-span-full lg:-mt-2 lg:pl-[54px]" code={row.client_code} scope={filters.searchScope ?? ""} terms={dataTerms} why={why} /> : null}
+              </div>
             </li>
           );
         })}

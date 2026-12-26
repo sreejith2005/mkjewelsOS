@@ -4,7 +4,7 @@ import { crmRpc } from "./crmStore";
 import type { Json } from "@jewelos/api-client";
 import type { CrmStore } from "@jewelos/core";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
   type CustomerExportRow, type CustomerExportSettings,
   type CustomerReviewRule, type CustomerFamilyDetails, type CustomerFamilyLinks, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
@@ -937,6 +937,20 @@ export async function loadCustomerDataWords(text: string): Promise<CustomerDataW
   if (error) throw error;
   // Shape fixed by migration 0543.
   return (data ?? []) as unknown as CustomerDataWord[];
+}
+
+/** The company's "Not the same" words of a typed word (0638). */
+export async function loadCustomerRejectedWords(text: string): Promise<CustomerRejectedWords> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_rejected_words", { p_text: text }));
+  if (error) throw error;
+  // Shape fixed by migration 0638.
+  return data as unknown as CustomerRejectedWords;
+}
+
+/** "Not the same" for the whole company, or take it back (audited; needs "Manage reference values"). */
+export async function rejectCustomerSearchWord(typed: string, word: string, undo = false): Promise<void> {
+  const { error } = await db().rpc("customer_search_reject_word", { p_typed: typed, p_word: word, p_undo: undo });
+  if (error) throw error;
 }
 
 /** Exact counts for the chosen terms: customers, per kind of fact and per level. */

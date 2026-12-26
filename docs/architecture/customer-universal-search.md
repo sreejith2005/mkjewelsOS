@@ -1,5 +1,8 @@
 # Universal customer search (migration 0541)
 
+**"Search all data" matches as the last section says ("Proof, topics and Match", migrations 0637-0639).** Where the
+older sections describe its matching (trigram similarity, names left out), the last section wins.
+
 Owner approval 2026-12-12. Main client database first; the index carries the store
 (`main` | `v2`, migration 0535) and searches read the current store only.
 
@@ -109,3 +112,74 @@ data problem is shown only with `include_data_problems = true`, a Data problems 
 `data_problem_total` (shown customers with a problem); `customer_search_data_counts` takes
 `p_include_data_problems`; word counts and the list's value counts cover only customers shown
 by default; the table and exports read `customer.table_where`, which applies the same rule.
+
+## Proof, topics and Match (migrations 0637-0639, owner 2026-12-26)
+
+"Search customers" (name, phone, code) is unchanged. This section is about "Search all data".
+
+### One matching function
+
+`customer.search_data_hits(terms, scopes, client_ids, else)` returns **one row per matching fact**: client, fact, scope,
+strength, how it matched, the plan row and (for a page of clients) the matched words. That row is the proof.
+`search_data_match` (best strength per client), `search_data_client_ids`, `customer_search_data_counts` and
+`customer_search_data_why` all read it; `customer_list` and `customer.table_where` (the table and exports) call those.
+There is no second word list, so a client without a proof row cannot be returned. Do not add matching anywhere else: add a
+row to `customer.search_plan`, which turns each term into index conditions (`tsquery` or cleaned codes), strongest first.
+
+| Strength | Means | Match |
+| --- | --- | --- |
+| exact | the word is written there | all |
+| starts | a word that starts with the text | Broad |
+| spelling | a spelling, singular or plural, or written apart ("ahmed nagar") | Broad, Close |
+| other_name | another name of the cleaned value ("AHILYANAGAR") | Broad, Close |
+| within | a place under it, its PIN code, or an occupation under it | Broad (occupations also Close) |
+| worked_out | clean-up worked it out from another value | Broad, Close |
+| possible | a title not at the start of a name, a remark about the person, or a client added back from "left out" | Broad, Close |
+
+- A client counts once, with its strongest match. A fact is as weak as its origin: `origin_kind` / `origin_value` on
+  `search_facts_all` say when a value on the profile was cleaned from another spelling or name, or worked out
+  (`customer.search_origin`). The proof then shows what was really written, or "worked out from pincode 414001"; when the
+  origin cannot be found, "worked out by clean-up". Exact ignores such values.
+- `customer_search_data_why` gives 3 lines for each client of a page and up to 60 for one client. A line has the field (the
+  column heading as the sheet wrote it), a snippet centred on the match, `marks` as `[start, length]` in characters (never
+  HTML), the source and the date. Numbers inside a snippet are masked for people without full numbers.
+- Under Anything a **name** counts when the whole word is in it; near words in names belong to "Person's name" and
+  "Search customers".
+- Several words in Broad must be in the same field (for a sheet row: in columns about the same thing).
+
+### Spellings (`customer.search_spelling`)
+
+Edit distance only; the trigram index fetches candidates and never accepts one. Up to 3 letters: none. 4 or 5: one edit,
+**offered unticked** (`auto = false`, taken when in the term's `include`). 6 or more: up to two. Same first letter, unless
+the first letter is the only edit. For words ending like a place (nagar, pur, wadi, gaon, abad, ganj ...) the part before
+the ending is compared, with two edits from 4 letters. A word that is the name of a *different* known value is not a
+spelling. "Not the same" (`customer.search_word_rejections`, `customer_search_reject_word`, permission
+`customers.manage_reference_values`, audited, undoable) keeps a word out for the company.
+
+### Looking for
+
+Topics are data: `customer.search_topics`, `field_catalog.topics`, `source_columns.topics`. To make a field or column count
+for a topic, update its row; a column change needs a reindex of its clients. A new sheet column takes the default of its
+heading (`customer.search_column_defaults`, by trigger); an unknown one is found under Anything only.
+
+**Occupation or business** reads the occupation field and columns, then names (`customer.search_name_role`: a trade word
+anywhere; a word of up to 4 letters such as CA, Dr, Adv is strong only at the start, possible elsewhere), then remarks that
+say it about the person (`customer.search_person_remark`), as possible. This company's own name never counts. The counts
+return `left_out`: clients with the word only in other fields. The words come from the one occupation list; the proposed
+extension waits in `customer.occupation_word_proposals` until `select customer.occupation_words_apply();` (undo:
+`customer.occupation_words_undo()`).
+
+### Index
+
+- Sheet rows give one fact per row and topic. Technical columns (`source_columns.technical`: ids, links, tokens,
+  recordings) give no words, only a phone number.
+- The text kept for a proof is up to 4,000 characters (it was 500).
+- Queue order: 0 a signed-in person's change, 5 sheets and jobs, 7 and 9 the gradual reindex of 0637 (7: clients with a
+  worked-out place). `customer.search_index_now(client_id)` reindexes one client in the caller's transaction, for a profile
+  save.
+- An update that changes nothing the search reads does not queue the client. `customer-table-rebuild` (22:35 UTC) used to
+  write the answers without the cleaned values, so about 72,000 clients changed back every night and were queued again; it
+  now uses the same `customer.answers_with_clean` as the refresh of one client.
+- Pause only the reindex: `update customer.search_state set reindex_paused = true;` (`false` to resume). `paused = true`
+  still stops everything.
+- Progress: `select priority, count(*) from customer.search_queue group by 1 order by 1;`

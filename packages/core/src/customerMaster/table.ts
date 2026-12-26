@@ -4,7 +4,7 @@
  * database (customer.field_catalog); this is the shared model the clients use
  * to build a request public.customer_table checks again.
  */
-import { customerDataTermPayload, type CustomerDataTerm, type CustomerSearchScope } from "./search";
+import { customerDataTermPayload, type CustomerDataTerm, type CustomerSearchScope, type CustomerSearchStrength } from "./search";
 
 export type CustomerFieldType = "text" | "number" | "date" | "datetime" | "boolean" | "list";
 
@@ -35,6 +35,8 @@ export type CustomerTableState = Readonly<{
   /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
   dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
+  /** Migration 0638: only customers whose best match is this strong ("" = every strength). */
+  searchStrength?: CustomerSearchStrength | "";
 }>;
 
 export const CUSTOMER_TABLE_PAGE_SIZE = 50;
@@ -134,6 +136,7 @@ export function customerTableRequest(state: CustomerTableState, page: number, pa
     ...(state.query.trim() ? { q: state.query.trim() } : {}),
     ...(state.dataTerms?.length ? { data: state.dataTerms.map(customerDataTermPayload) } : {}),
     ...(state.dataTerms?.length && state.searchScope ? { search_scopes: [state.searchScope] } : {}),
+    ...(state.dataTerms?.length && state.searchStrength ? { search_strengths: [state.searchStrength] } : {}),
     ...(state.includeDataProblems ? { include_data_problems: true } : {}),
     ...(state.franchise ? { franchise: state.franchise } : {}),
     limit: pageSize,
