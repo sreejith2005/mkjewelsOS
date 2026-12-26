@@ -1,12 +1,13 @@
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
+import type { CustomerColumnSet, CustomerFieldCounts } from "@jewelos/core/customerColumns";
+import type { CustomerExportFileType, CustomerExportPurpose, CustomerExportRow, CustomerExportSettings, CustomerMasterExportColumn } from "@jewelos/core/customerExport";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { crmRpc } from "./crmStore";
 import type { Json } from "@jewelos/api-client";
 import type { CrmStore } from "@jewelos/core";
 import {
-  customerListFilterPayload, customerTableRequest, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
-  type CustomerTableField, type CustomerTableState, type CustomerMasterExportColumn, type CustomerExportFileType, type CustomerExportPurpose,
-  type CustomerExportRow, type CustomerExportSettings,
+  customerListFilterPayload, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  type CustomerTableField,
   type CustomerReviewRule, type CustomerFamilyDetails, type CustomerFamilyLinks, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
   type TrustedSourcesPage, type VerificationOverview, type VerificationOverviewFilters,
@@ -79,12 +80,17 @@ export const CUSTOMER_LIST_PAGE_SIZE = 50;
 /** Which customer store a Client database reads: the main database, or CRM V2's own (migration 0556). */
 export type CustomerStore = "main" | "v2";
 
-export async function loadCustomerList(filters: CustomerListFilters, page: number, store: CustomerStore = "main"): Promise<CustomerListPage> {
-  const args = { p_filters: customerListFilterPayload(filters), p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE };
+const UPDATE_NEEDED = "This needs the latest database update. Ask the owner to apply it, then try again.";
+export async function loadCustomerList(filters: CustomerListFilters, page: number, store: CustomerStore = "main", columns: readonly string[] = []): Promise<CustomerListPage> {
+  const payload: ReturnType<typeof customerListFilterPayload> = { ...customerListFilterPayload(filters), ...(columns.length ? { columns: [...columns] } : {}) };
+  const args = { p_filters: payload as unknown as Json, p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE };
   const { data, error } = await retryInterruptedRead(() => store === "v2" ? db().rpc("crm_v2_customer_list", args) : db().rpc("customer_list", args));
   if (error) throw error;
   // The RPC returns one JSON document whose shape is fixed by migration 0408.
-  return data as unknown as CustomerListPage;
+  const list = data as unknown as CustomerListPage;
+  // Before migration 0643 the server ignores conditions, columns and column sorts: say so rather than show the wrong clients.
+  if (!list?.rules && (columns.length || "filter" in payload || Array.isArray(payload.sort))) throw new Error(UPDATE_NEEDED);
+  return list;
 }
 
 /** Counts for the list's filters, for the chosen franchise ("" = own, "all", or an id; migration 0433). */
@@ -281,12 +287,6 @@ export async function loadCustomerInteractionPage(interactionCode: string): Prom
   return data as unknown as CustomerInteractionPage;
 }
 
-/** One page of the customer table (public.customer_table, migration 0454). */
-export type CustomerTablePage = Readonly<{
-  total: number; offset: number; limit: number;
-  rows: readonly Readonly<{ client_code: string; values: Readonly<Record<string, unknown>> }>[];
-}>;
-
 export async function loadCustomerTableFields(): Promise<CustomerTableField[]> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_table_fields", {}));
   if (error) throw error;
@@ -294,32 +294,31 @@ export async function loadCustomerTableFields(): Promise<CustomerTableField[]> {
   return (data ?? []) as unknown as CustomerTableField[];
 }
 
-export async function loadCustomerTable(state: CustomerTableState, page: number): Promise<CustomerTablePage> {
-  // The server checks every field and operator of the request again.
-  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_table", { p_request: customerTableRequest(state, page) }));
-  if (error) throw error;
-  return data as unknown as CustomerTablePage;
-}
-
-/** Who to export: what the table matches (minus unticked rows), or only the ticked rows (migration 0480). */
+/** Who to export: what the list matches (minus unticked rows), or only the ticked rows (migration 0480). */
 export type CustomerExportPick = Readonly<{ codes?: readonly string[]; exceptCodes?: readonly string[] }>;
+export type CustomerExportRowsPage = Readonly<{ rows: CustomerExportRow[]; next: number | null; proof?: CustomerSearchWhy }>;
 export type CustomerExportStart = Readonly<{ id: string; name: string; total: number; status: string; columns: readonly CustomerMasterExportColumn[] }>;
 export type CustomerExportHistoryItem = Readonly<{
   id: string; name: string; purpose: CustomerExportPurpose; file_type: CustomerExportFileType; customers: number; file_rows: number | null;
   status: "preparing" | "ready" | "downloaded"; requested_at: string; requested_by: string | null; mine: boolean;
   request: Readonly<Record<string, unknown>>; columns: readonly string[]; options: Readonly<Record<string, unknown>>;
+  /** The person's own reason (migration 0646); null on someone else's export. */
+  reason?: string | null;
 }>;
 
-/** Starts an export of the table as it stands. The server checks the permission, every column and the filter again. */
+/** Starts an export of the list as it stands. The server checks the permission, every column and the filter again. */
 export async function startCustomerExport(input: Readonly<{
-  state: CustomerTableState; pick: CustomerExportPick; columns: readonly string[]; settings: CustomerExportSettings; name: string;
+  filters: CustomerListFilters; pick: CustomerExportPick; columns: readonly string[]; settings: CustomerExportSettings; name: string;
+  /** Add where the data search was found (migration 0646). */
+  proof?: boolean;
   /** Why the export is needed, 5-300 characters (migration 0558). */
   reason: string;
 }>): Promise<CustomerExportStart> {
-  const { columns: _columns, limit: _limit, offset: _offset, ...table } = customerTableRequest(input.state, 0);
   const request = {
     table: {
-      ...table,
+      // The same rule and order as the list (migration 0643); "recent" is the list's own default.
+      sort: "recent",
+      ...customerListFilterPayload(input.filters),
       ...(input.pick.codes ? { codes: input.pick.codes } : {}),
       ...(input.pick.exceptCodes?.length ? { except_codes: input.pick.exceptCodes } : {}),
       ...(input.settings.skipDoNotCall ? { skip_do_not_call: true } : {}),
@@ -330,10 +329,12 @@ export async function startCustomerExport(input: Readonly<{
     purpose: input.settings.purpose,
     name: input.name,
     reason: input.reason,
-    options: { phone_style: input.settings.phoneStyle, every_number: input.settings.everyNumber },
+    options: { phone_style: input.settings.phoneStyle, every_number: input.settings.everyNumber, ...(input.proof ? { proof: true } : {}) },
   };
   const { data, error } = await db().rpc("customer_export_start", { p_request: request as unknown as Json });
   if (error) throw error;
+  // Before migration 0643 the server ignores the list's filters and would export everyone: nothing is read then.
+  if (!(data as { rules?: number } | null)?.rules) throw new Error(UPDATE_NEEDED);
   return data as unknown as CustomerExportStart;
 }
 
@@ -345,10 +346,10 @@ export async function prepareCustomerExport(id: string): Promise<{ prepared: num
 }
 
 /** The next customers of an export, after position `after`. */
-export async function loadCustomerExportRows(id: string, after: number, limit: number): Promise<{ rows: CustomerExportRow[]; next: number | null }> {
+export async function loadCustomerExportRows(id: string, after: number, limit: number): Promise<CustomerExportRowsPage> {
   const { data, error } = await db().rpc("customer_export_rows", { p_id: id, p_after: after, p_limit: limit });
   if (error) throw error;
-  return data as unknown as { rows: CustomerExportRow[]; next: number | null };
+  return data as unknown as CustomerExportRowsPage;
 }
 
 /** Marks the export downloaded with the number of rows in the file (audited). */
@@ -1103,6 +1104,20 @@ export async function loadCustomerViewPrefs(): Promise<CustomerViewPrefs> {
   if (error) throw error;
   // Shape fixed by migration 0548.
   return (data ?? {}) as unknown as CustomerViewPrefs;
+}
+
+/** "My sets" (migration 0645): replaces the whole list and returns it as saved. */
+export async function saveCustomerColumnSets(sets: readonly CustomerColumnSet[]): Promise<CustomerColumnSet[]> {
+  const { data, error } = await db().rpc("customer_column_sets_save", { p_sets: sets as unknown as Json });
+  if (error) throw error;
+  return data as unknown as CustomerColumnSet[];
+}
+
+/** How many clients of the list have something in each field (migration 0645). */
+export async function loadCustomerFieldCounts(filters: CustomerListFilters): Promise<CustomerFieldCounts> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_field_counts", { p_request: customerListFilterPayload(filters) as unknown as Json }));
+  if (error) throw error;
+  return data as unknown as CustomerFieldCounts;
 }
 
 export async function saveCustomerViewPrefs(prefs: CustomerViewPrefs): Promise<CustomerViewPrefs> {

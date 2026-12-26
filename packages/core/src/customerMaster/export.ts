@@ -5,6 +5,7 @@
  */
 import { csvCell, istDateTime } from "../reports/csv";
 import { CUSTOMER_DATA_PROBLEM_LABELS, type CustomerDataProblem } from "./list";
+import { CUSTOMER_SEARCH_STRENGTH_LABELS, customerSearchField, customerSearchNote, type CustomerSearchProof, type CustomerSearchWhy } from "./search";
 import type { CustomerFieldType } from "./table";
 
 /** Excel, plain CSV, a WhatsApp broadcast list, or contacts for a phone. */
@@ -46,8 +47,21 @@ export const DEFAULT_CUSTOMER_EXPORT_SETTINGS: CustomerExportSettings = {
 };
 
 export const CUSTOMER_EXPORT_MAX_CUSTOMERS = 200_000;
-/** Rows read per call to customer_export_rows. */
-export const CUSTOMER_EXPORT_BATCH = 2000;
+/**
+ * The most cells an Excel file may have. Measured with SheetJS on 2026-12-26: 2.2 million cells took 15 s and 0.7 GB,
+ * 2.7 million 16 s, and 5.4 million ran out of memory. A CSV of any allowed size takes under a second.
+ */
+export const CUSTOMER_EXPORT_XLSX_MAX_CELLS = 2_500_000;
+
+/** Whether an Excel file of this size can be made; the columns are the chosen ones (name, phone and Client ID are added). */
+export function customerExportFitsExcel(customers: number, chosenColumns: number): boolean {
+  return customers * (chosenColumns + 3) <= CUSTOMER_EXPORT_XLSX_MAX_CELLS;
+}
+
+/** Rows read per call to customer_export_rows: fewer when each one carries many columns, or its proof. */
+export function customerExportBatch(columns: number, proof: boolean): number {
+  return proof ? 500 : columns > 60 ? 1000 : 2000;
+}
 
 export type CustomerMasterExportColumn = Readonly<{ key: string; label: string; data_type: CustomerFieldType }>;
 export type CustomerExportRow = Readonly<{
@@ -106,27 +120,34 @@ export function customerExportCell(column: CustomerMasterExportColumn, value: un
 
 export type CustomerExportSheet = Readonly<{ header: readonly string[]; rows: readonly (readonly string[])[] }>;
 
+/** The last column of every Excel and CSV file: the code that finds the client again. */
+export const CUSTOMER_EXPORT_ID_LABEL = "Client ID";
+/** "Where it was found" (migration 0646): the columns a data search adds to a file. */
+export const CUSTOMER_EXPORT_PROOF_LABELS = ["Match", "Found in", "What is written", "Source"] as const;
+
+/** The proof of one client in words, the same as its line on screen. Never empty: a client that changed since says so. */
+export function customerExportProof(proof: CustomerSearchProof | undefined): string[] {
+  const line = proof?.lines[0];
+  if (!line) return ["No longer matches", "Changed since the search", "Changed since the search", "Client record"];
+  const from = [line.source?.trim() || null, line.at ? new Date(line.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null].filter(Boolean).join(", ");
+  return [
+    CUSTOMER_SEARCH_STRENGTH_LABELS[line.strength ?? proof?.strength ?? "possible"], customerSearchField(line),
+    [line.value?.trim() || null, customerSearchNote(line)].filter(Boolean).join(" · ") || customerSearchField(line), from || "Client record",
+  ];
+}
+
 /**
- * The table for Excel and CSV: Customer code first, then the chosen columns.
- * With "every number" each number gets its own row, in a Phone column (added
- * after the code when it was not chosen).
+ * The table for Excel and CSV: Name, Phone, the chosen columns, where the search was found (when asked), then the
+ * Client ID. Name and phone are there whatever was chosen. With "every number" each number gets its own row.
  */
-export function customerExportSheet(columns: readonly CustomerMasterExportColumn[], rows: readonly CustomerExportRow[], settings: CustomerExportSettings): CustomerExportSheet {
-  const shown = columns.filter((column) => column.key !== "client_code");
-  const phoneAt = shown.findIndex((column) => column.key === "phone");
-  const withPhone = settings.everyNumber && phoneAt < 0
-    ? [{ key: "phone", label: "Phone", data_type: "text" as const }, ...shown]
-    : shown;
-  const header = ["Customer code", ...withPhone.map((column) => column.label)];
+export function customerExportSheet(columns: readonly CustomerMasterExportColumn[], rows: readonly CustomerExportRow[], settings: CustomerExportSettings, proof?: CustomerSearchWhy | null): CustomerExportSheet {
+  const chosen = columns.filter((column) => column.key !== "client_code" && column.key !== "name" && column.key !== "phone");
+  const header = ["Name", "Phone", ...chosen.map((column) => column.label), ...(proof ? CUSTOMER_EXPORT_PROOF_LABELS : []), CUSTOMER_EXPORT_ID_LABEL];
   const out: string[][] = [];
   for (const row of rows) {
-    const numbers = settings.everyNumber && row.phones.length ? row.phones : [null];
-    for (const number of numbers) {
-      out.push([row.client_code, ...withPhone.map((column) => {
-        if (column.key === "phone" && number !== null) return customerExportPhone(number, settings.phoneStyle);
-        return customerExportCell(column, row.values[column.key], settings.phoneStyle);
-      })]);
-    }
+    const main = typeof row.values.phone === "string" && row.values.phone ? row.values.phone : row.phones[0] ?? "";
+    const rest = [...chosen.map((column) => customerExportCell(column, row.values[column.key], settings.phoneStyle)), ...(proof ? customerExportProof(proof[row.client_code]) : []), row.client_code];
+    for (const number of settings.everyNumber && row.phones.length ? row.phones : [main]) out.push([row.name ?? "", customerExportPhone(number, settings.phoneStyle), ...rest]);
   }
   return { header, rows: out };
 }
@@ -136,10 +157,14 @@ function exportCsvCell(value: string): string {
   return /^\+?[0-9][0-9 ]{5,19}$/.test(value) ? value : csvCell(value);
 }
 
+/** Rows as CSV text; a long file is made of many of these, so it never has to be one string. */
+export function customerExportCsvLines(rows: readonly (readonly string[])[]): string {
+  return rows.length ? `${rows.map((row) => row.map(exportCsvCell).join(",")).join("\r\n")}\r\n` : "";
+}
+
 /** CSV text with a byte-order mark, so Excel opens Indian names correctly. */
 export function customerExportCsv(sheet: CustomerExportSheet): string {
-  const lines = [sheet.header.map(exportCsvCell).join(","), ...sheet.rows.map((row) => row.map(exportCsvCell).join(","))];
-  return `\uFEFF${lines.join("\r\n")}\r\n`;
+  return `\uFEFF${customerExportCsvLines([sheet.header, ...sheet.rows])}`;
 }
 
 /**
@@ -195,7 +220,7 @@ export async function customerExportXlsx(sheet: CustomerExportSheet, about: read
 
 /** "mumbai-gold-customers-2026-12-01.xlsx" */
 export function customerExportFilename(name: string, fileType: CustomerExportFileType, date: Date = new Date()): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "customers";
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-\d{1,2}-[a-z]{3,4}-\d{4}$/, "").slice(0, 60) || "customers";
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
   return `${slug}-${day}.${CUSTOMER_EXPORT_FILE_LABELS[fileType].extension}`;
 }

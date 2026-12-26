@@ -103,13 +103,14 @@ export function customerConditionComplete(condition: CustomerFilterCondition): b
   return String(value ?? "").trim() !== "";
 }
 
-type WireNode = { match: "all" | "any"; items: WireNode[] } | { field: string; op: CustomerFilterOperator; value?: string | string[] | null };
+export type CustomerFilterWire = { match: "all" | "any"; items: CustomerFilterWire[] } | { field: string; op: CustomerFilterOperator; value?: string | string[] | null };
 
-function wire(group: CustomerFilterGroup): { match: "all" | "any"; items: WireNode[] } {
-  const items: WireNode[] = [];
+/** The filter as the server reads it; conditions still missing a value are left out. */
+export function customerFilterWire(group: CustomerFilterGroup): { match: "all" | "any"; items: CustomerFilterWire[] } {
+  const items: CustomerFilterWire[] = [];
   for (const item of group.items) {
     if (isGroup(item)) {
-      const inner = wire(item);
+      const inner = customerFilterWire(item);
       if (inner.items.length) items.push(inner);
     } else if (customerConditionComplete(item)) {
       const kind = customerFilterValueKind(item.op);
@@ -128,7 +129,7 @@ export function customerFilterCount(group: CustomerFilterGroup): number {
 
 /** The p_request for public.customer_table. */
 export function customerTableRequest(state: CustomerTableState, page: number, pageSize: number = CUSTOMER_TABLE_PAGE_SIZE) {
-  const filter = wire(state.filter);
+  const filter = customerFilterWire(state.filter);
   return {
     columns: state.columns.slice(0, CUSTOMER_MAX_COLUMNS),
     ...(filter.items.length ? { filter } : {}),
@@ -163,4 +164,30 @@ export function customerCellText(type: CustomerFieldType | undefined, value: unk
     return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   }
   return String(value);
+}
+
+export const EMPTY_CUSTOMER_FILTER: CustomerFilterGroup = { id: "root", match: "all", items: [] };
+
+/** Takes one condition or group out of the tree. */
+export function withoutCustomerFilterItem(group: CustomerFilterGroup, id: string): CustomerFilterGroup {
+  return { ...group, items: group.items.filter((item) => item.id !== id).map((item) => isGroup(item) ? withoutCustomerFilterItem(item, id) : item) };
+}
+
+/** A condition in words, for its chip: "City is any of Mumbai, Pune", "Any of: … or …". */
+export function customerFilterText(item: CustomerFilterCondition | CustomerFilterGroup, fieldLabel: (key: string) => string, valueLabel: (code: string) => string = customerCodeFallbackLabel): string {
+  if (isGroup(item)) {
+    const parts = item.items.filter((inner) => isGroup(inner) ? customerFilterCount(inner) > 0 : customerConditionComplete(inner)).map((inner) => customerFilterText(inner, fieldLabel, valueLabel));
+    return parts.join(item.match === "any" ? " or " : " and ");
+  }
+  const label = CUSTOMER_FILTER_OPERATOR_LABELS[item.op];
+  const kind = customerFilterValueKind(item.op);
+  const name = fieldLabel(item.field);
+  if (kind === "none") return `${name}: ${label}`;
+  if (kind === "days") return `${name} ${label.replace("…", String(item.value))}`;
+  if (Array.isArray(item.value)) {
+    if (kind === "range") return `${name} ${label} ${item.value.join(" and ")}`;
+    const shown = item.value.slice(0, 2).map((code) => code.includes(":") || code.startsWith("@") ? valueLabel(code) : code).join(", ");
+    return `${name} ${label} ${shown}${item.value.length > 2 ? ` +${item.value.length - 2}` : ""}`;
+  }
+  return `${name} ${label} ${String(item.value)}`;
 }

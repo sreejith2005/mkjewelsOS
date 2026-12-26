@@ -3,6 +3,7 @@
  * sent to public.customer_list (migration 0408).
  */
 import { customerDataTermPayload, type CustomerDataTerm, type CustomerDataTermWire, type CustomerSearchScope, type CustomerSearchStrength } from "./search";
+import { customerFilterCount, customerFilterWire, type CustomerFilterGroup, type CustomerFilterWire, type CustomerTableSort, type CustomerTableState } from "./table";
 import type { CustomerVerificationFilter, CustomerVerifyStatus } from "./verification";
 
 export type CustomerSegment = "buyer" | "non-buyer" | "lead";
@@ -37,6 +38,10 @@ export type CustomerListFilters = Readonly<{
   searchStrength?: CustomerSearchStrength | "";
   /** Migration 0544: show customers with data problems too (never turned on by a search). */
   includeDataProblems?: boolean;
+  /** Migration 0643: conditions built field by field, on top of the filters above. */
+  filter?: CustomerFilterGroup;
+  /** Migration 0643: sorted by up to three columns instead of `sort`. */
+  columnSort?: readonly CustomerTableSort[] | null;
 }>;
 
 /**
@@ -56,6 +61,11 @@ export const CUSTOMER_DATA_PROBLEM_LABELS: Record<CustomerDataProblem, string> =
   // Owner 2026-12-01: "they should be shown as staff". The sheet's own STAFF mark stays "Staff".
   employee: "Staff (in Users)",
 };
+
+/** A table request (Query Studio) as list filters, so an export has one way in. */
+export function customerTableListFilters(state: CustomerTableState): CustomerListFilters {
+  return { ...EMPTY_CUSTOMER_LIST_FILTERS, query: state.query, filter: state.filter, columnSort: state.sort, includeDataProblems: state.includeDataProblems, franchise: state.franchise };
+}
 
 export const EMPTY_CUSTOMER_LIST_FILTERS: CustomerListFilters = {
   query: "", segment: "", lifecycleStage: "", city: "", community: "", firstSource: "",
@@ -88,7 +98,7 @@ export const CUSTOMER_SORT_LABELS: Record<CustomerListSort, string> = {
 export function customerDataTermsPatch(filters: CustomerListFilters, terms: readonly CustomerDataTerm[]): Partial<CustomerListFilters> {
   const had = (filters.dataTerms?.length ?? 0) > 0;
   if (!terms.length) return { dataTerms: terms, searchScope: "", searchStrength: "", ...(filters.sort === "best" ? { sort: "recent" as const } : {}) };
-  return { dataTerms: terms, searchScope: filters.searchScope ?? "", searchStrength: "", ...(had ? {} : { sort: "best" as const }) };
+  return { dataTerms: terms, searchScope: filters.searchScope ?? "", searchStrength: "", ...(had ? {} : { sort: "best" as const, ...(filters.columnSort ? { columnSort: null } : {}) }) };
 }
 
 export type CustomerListRow = Readonly<{
@@ -126,10 +136,12 @@ export type CustomerListRow = Readonly<{
   verify_status?: CustomerVerifyStatus | null;
   /** Migration 0638: the strongest match of a data search. */
   match_strength?: CustomerSearchStrength | null;
+  /** Migration 0643: the chosen columns asked for beyond the ones above. */
+  values?: Readonly<Record<string, unknown>>;
 }>;
 
 /** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
-export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number }>;
+export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number; /** 1 since migration 0643: conditions, columns and column sorts are read. */ rules?: number }>;
 
 export type CustomerFilterValue = Readonly<{ value: string; count: number; label?: string }>;
 export type CustomerListFilterOptions = Readonly<{
@@ -163,9 +175,10 @@ export type CustomerListFilterOptions = Readonly<{
   verification?: Readonly<Partial<Record<CustomerVerifyStatus, number>>>;
 }>;
 
-/** The p_filters object for public.customer_list. Unset filters are left out. */
-export function customerListFilterPayload(filters: CustomerListFilters): Record<string, string | number | boolean | string[] | CustomerDataTermWire[]> {
-  const payload: Record<string, string | number | boolean | string[] | CustomerDataTermWire[]> = {};
+type CustomerListPayload = Record<string, string | number | boolean | string[] | CustomerDataTermWire[] | CustomerFilterWire | { field: string; dir: "asc" | "desc" }[]>;
+/** The p_filters object for public.customer_list, and who an export takes. Unset filters are left out. */
+export function customerListFilterPayload(filters: CustomerListFilters): CustomerListPayload {
+  const payload: CustomerListPayload = {};
   const query = filters.query.trim();
   if (query) payload.q = query;
   if (filters.segment) payload.segment = filters.segment;
@@ -184,24 +197,26 @@ export function customerListFilterPayload(filters: CustomerListFilters): Record<
     if (filters.searchScope) payload.search_scopes = [filters.searchScope];
     if (filters.searchStrength) payload.search_strengths = [filters.searchStrength];
   }
-  if (filters.sort !== "recent" && (filters.sort !== "best" || filters.dataTerms?.length)) payload.sort = filters.sort;
+  if (filters.columnSort) payload.sort = filters.columnSort.map((item) => ({ field: item.field, dir: item.dir }));
+  else if (filters.sort !== "recent" && (filters.sort !== "best" || filters.dataTerms?.length)) payload.sort = filters.sort;
   if (filters.franchise) payload.franchise = filters.franchise;
   if (filters.dataProblem) payload.data_problems = [filters.dataProblem];
   if (filters.includeDataProblems) payload.include_data_problems = true;
   if (filters.verification) payload.verification = filters.verification;
+  if (filters.filter && customerFilterCount(filters.filter)) payload.filter = customerFilterWire(filters.filter);
   return payload;
 }
 
-/** How many filters are set, not counting the sort order. */
 /** A customer's data problems in words, or none when a reviewer moved them to the main list (0544). */
 export function customerDataProblemText(problems: readonly string[] | null | undefined, review?: string | null): string | null {
   if (!problems?.length || review === "main") return null;
   return problems.map((key) => CUSTOMER_DATA_PROBLEM_LABELS[key as CustomerDataProblem] ?? key.replace(/_/g, " ")).join(", ");
 }
 
+/** How many filters are set, not counting the sort order. */
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
   return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
-    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0].filter(Boolean).length;
+    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0].filter(Boolean).length + (filters.filter ? customerFilterCount(filters.filter) : 0);
 }
 
 /** "Today", "Yesterday", "12 days ago", then the date. Null when never. */

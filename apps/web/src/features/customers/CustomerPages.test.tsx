@@ -118,13 +118,13 @@ it("puts overdue follow-ups first and the next appointment on top, without chang
 
 it("opens an interaction, a family member and the referrer from the customer page, and goes back", async () => {
   const on = handlers();
-  render(<CustomerProfileView backLabel="Table view" clientCode="MKC-100001" {...on} />);
+  render(<CustomerProfileView backLabel="Review duplicates" clientCode="MKC-100001" {...on} />);
   fireEvent.click(await screen.findByRole("button", { name: "Ayush Jain" }));
   fireEvent.click(screen.getByRole("button", { name: "Kiran Rao" }));
   expect(on.onOpenClient.mock.calls).toEqual([["MKC-100002"], ["MKC-100009"]]);
   fireEvent.click(await screen.findByRole("button", { name: "Open interaction MKI-1000002" }));
   expect(on.onOpenInteraction).toHaveBeenCalledWith("MKI-1000002");
-  fireEvent.click(screen.getByRole("button", { name: "Back to Table view" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to Review duplicates" }));
   expect(on.onBack).toHaveBeenCalled();
 });
 

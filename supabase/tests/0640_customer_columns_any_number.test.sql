@@ -64,7 +64,7 @@ select pg_temp.sign_in('plain');
 select ok(not (public.customer_table('{"columns": ["name", "community"], "franchise": "all"}') -> 'rows' -> 0 -> 'values') ? 'community', 'a sensitive field is left out for someone who may not see it');
 select is(pg_temp.table_width(1000), (select count(*)::int from customer.field_catalog where not sensitive), '... among every field too');
 select ok(not has_function_privilege('authenticated', 'customer.fields_object_sql(text[])', 'execute') and not has_function_privilege('anon', 'customer.fields_object_sql(text[])', 'execute'), 'the helper is not callable from the app');
-select is((select count(*)::int from pg_proc where prosrc ~ 'jsonb_build_object\(%s\)'), 0, 'no other function builds an object with one argument list per column');
+select is((select count(*)::int from pg_proc where prosrc ~ 'left\(v_select, length'), 0, 'no function builds one argument list for every column');
 
 select * from finish();
 rollback;
