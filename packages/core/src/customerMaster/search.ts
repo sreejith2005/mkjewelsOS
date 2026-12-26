@@ -7,7 +7,7 @@
  *   data (current and earlier values, calls and visits, remarks, every sheet column),
  *   from two letters. Each term says what it is about ("Looking for") and how strict it
  *   is ("Match"), and every customer found carries its proof: where the match is and what
- *   is written there (migrations 0635-0637, owner 2026-12-26). Several terms: a customer
+ *   is written there (migrations 0637-0639, owner 2026-12-26). Several terms: a customer
  *   matching any of them, counted once with its strongest match.
  */
 
@@ -22,7 +22,7 @@ export const CUSTOMER_SEARCH_SCOPE_LABELS: Record<CustomerSearchScope, string> =
   sheet: "Sheet rows",
 };
 
-/** "Looking for": what a term is about. The fields and sheet columns behind each are data (customer.search_topics, 0635). */
+/** "Looking for": what a term is about. The fields and sheet columns behind each are data (customer.search_topics, 0637). */
 export const CUSTOMER_SEARCH_TOPICS = ["place", "occupation", "name", "event", "source", "product", "remark"] as const;
 export type CustomerSearchTopic = (typeof CUSTOMER_SEARCH_TOPICS)[number];
 export const CUSTOMER_SEARCH_TOPIC_LABELS: Record<CustomerSearchTopic | "", string> = {
@@ -58,6 +58,7 @@ export function isCustomerLookup(query: string): boolean {
  */
 export type CustomerDataTerm = Readonly<{
   mode: "like" | "word" | "value";
+  /** The text typed; for a value also when it was found by another name ("CA"). */
   q: string;
   value?: string;
   label?: string;
@@ -90,7 +91,7 @@ export function withCustomerSearchTopic<T extends { topic?: CustomerSearchTopic;
 }
 
 export function customerDataTermPayload(term: CustomerDataTerm): CustomerDataTermWire {
-  const wire: CustomerDataTermWire = term.mode === "value" ? { mode: "value", value: term.value ?? "" } : { q: term.q.trim() };
+  const wire: CustomerDataTermWire = term.mode === "value" ? { mode: "value", value: term.value ?? "", ...(term.label && term.q.trim() && term.q !== term.label ? { q: term.q.trim() } : {}) } : { q: term.q.trim() };
   if (term.mode === "word") wire.mode = "word";
   if (term.mode !== "value") {
     if (term.exclude?.length) wire.exclude = [...term.exclude];
@@ -118,7 +119,7 @@ export function customerDataTermKey(term: CustomerDataTerm): string {
 }
 
 export type CustomerDataWord = Readonly<{ word: string; how: "exact" | "starts" | "similar"; customers: number | null;
-  /** false: a short word one letter away; offered, not taken by itself (0636). */
+  /** false: a short word one letter away; offered, not taken by itself (0638). */
   auto?: boolean }>;
 export type CustomerDataValue = Readonly<{ code: string; label: string; domain: string; kind: string | null;
   /** The text is exactly this value's name or other name ("CA"). */
@@ -141,7 +142,7 @@ export type CustomerDataCounts = Readonly<{
   by_scope: Readonly<Record<CustomerSearchScope, number>>;
   by_level: Readonly<{ confirmed: number; related: number; similar: number }>;
   data_problems: number;
-  /** 0636; absent before it. The strengths add up to the total. */
+  /** 0638; absent before it. The strengths add up to the total. */
   by_strength?: Readonly<Partial<Record<CustomerSearchStrength, number>>>;
   strength_by_scope?: Readonly<Partial<Record<CustomerSearchScope, Readonly<Partial<Record<CustomerSearchStrength, number>>>>>>;
   /** With "Looking for": customers with the word only elsewhere, and in what kind of field when it is only one. */

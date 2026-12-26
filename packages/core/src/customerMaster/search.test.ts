@@ -69,7 +69,7 @@ describe("edit summary (0545)", () => {
   });
 });
 
-describe("what a term is about, how strict, and its proof (0636)", () => {
+describe("what a term is about, how strict, and its proof (0638)", () => {
   it("sends the topic, the match, ticked short spellings and those added back", () => {
     expect(customerDataTermPayload({ mode: "like", q: "ca", topic: "occupation", match: "close", leftOut: true })).toEqual({ q: "ca", topic: "occupation", match: "close", left_out: true });
     expect(customerDataTermPayload({ mode: "like", q: "thane", include: ["thank"], leftOut: true })).toEqual({ q: "thane", include: ["thank"] });

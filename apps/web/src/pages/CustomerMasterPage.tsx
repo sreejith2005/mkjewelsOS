@@ -373,7 +373,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                 <span className="hidden text-right text-[13px] tabular-nums text-task-text xl:block" title={`${row.interaction_count} contacts, ${row.successful_interaction_count} reached`}>
                   {row.interaction_count}<span className="text-task-text-muted"> / {row.successful_interaction_count}</span>
                 </span>
-                {dataTerms.length ? <CustomerSearchProofRow className="col-span-full lg:pl-[54px]" code={row.client_code} scope={filters.searchScope ?? ""} terms={dataTerms} why={why} /> : null}
+                {dataTerms.length ? <CustomerSearchProofRow className="col-span-full lg:-mt-2 lg:pl-[54px]" code={row.client_code} scope={filters.searchScope ?? ""} terms={dataTerms} why={why} /> : null}
               </div>
             </li>
           );

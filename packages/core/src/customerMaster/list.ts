@@ -33,7 +33,7 @@ export type CustomerListFilters = Readonly<{
   /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
   dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
-  /** Migration 0636: only customers whose best match is this strong ("" = every strength). */
+  /** Migration 0638: only customers whose best match is this strong ("" = every strength). */
   searchStrength?: CustomerSearchStrength | "";
   /** Migration 0544: show customers with data problems too (never turned on by a search). */
   includeDataProblems?: boolean;
@@ -124,7 +124,7 @@ export type CustomerListRow = Readonly<{
   data_review?: string | null;
   /** Migration 0527: null when nobody has checked the customer. */
   verify_status?: CustomerVerifyStatus | null;
-  /** Migration 0636: the strongest match of a data search. */
+  /** Migration 0638: the strongest match of a data search. */
   match_strength?: CustomerSearchStrength | null;
 }>;
 

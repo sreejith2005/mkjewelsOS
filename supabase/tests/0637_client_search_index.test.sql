@@ -1,4 +1,4 @@
--- 0635: edited clients are indexed first, unchanged clients are not queued, and the nightly rebuild changes nothing (synthetic only).
+-- 0637: edited clients are indexed first, unchanged clients are not queued, and the nightly rebuild changes nothing (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,19 +8,19 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; b uuid; d uuid; v_auth uuid; k text; n integer := 0;
 begin
-  insert into tenants(name, slug) values ('0635 test', 'customer-0635') returning id into t;
+  insert into tenants(name, slug) values ('0637 test', 'customer-0637') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK635');
-  insert into branches(tenant_id, name, code) values (t, '0635 Store', 'S0635') returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0635') returning id into d;
+  insert into branches(tenant_id, name, code) values (t, '0637 Store', 'S0637') returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0637') returning id into d;
   insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-  values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'boss-0635@test.local', 'x', now(), now()) returning id into v_auth;
+  values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'boss-0637@test.local', 'x', now(), now()) returning id into v_auth;
   insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-  values (t, v_auth, b, d, '0635 boss', 'E0635-boss', 'boss-0635@test.local', 'super_admin', 'active', 'active', true);
+  values (t, v_auth, b, d, '0637 boss', 'E0637-boss', 'boss-0637@test.local', 'super_admin', 'active', 'active', true);
   insert into fx values ('boss', v_auth);
   foreach k in array array['a', 'b', 'c'] loop
     n := n + 1;
-    insert into fx values (k, customer.find_or_create_client(t, '982006350' || n, 'Zqy Client ' || k, 'walkin', now()));
+    insert into fx values (k, customer.find_or_create_client(t, '982006370' || n, 'Zqy Client ' || k, 'walkin', now()));
     perform customer.set_field_value((select id from fx where label = k), 'feedback', 'zqyfeedback ' || k, 'walkin', now());
     perform customer.set_field_value((select id from fx where label = k), 'store', 'zqyraw store', 'walkin', now());
     update customer.clients set std_values = std_values || '{"store": "Zqy Clean Store"}' where id = (select id from fx where label = k);
@@ -72,8 +72,8 @@ select ok(pg_temp.id('c') = any (customer.search_data_client_ids('[{"q": "zqyins
 -- Columns: technical ones by heading, topics by heading, both as data.
 select is((select array_agg(h order by h) from unnest(array['Customer Id', 'callId', 'CLIENT ID', 'CITY', 'REMARK', 'WORK UPLOAD FORM LINK', 'Recording URL', 'PRODUCT CATEGORY', 'INSTAGRAM ID']) h where (customer.search_column_defaults(h)).technical),
   array['CLIENT ID', 'Customer Id', 'Recording URL', 'WORK UPLOAD FORM LINK', 'callId'], 'ids, links and recordings are technical');
-insert into customer.source_columns (source, header, column_name, position) values ('runo_old', 'OCCUPATION (NEW)', 'c0635_1', 9001), ('runo_old', 'Zqy Unknown', 'c0635_2', 9002);
-select is((select array_agg(coalesce(topics::text, 'anything') order by header) from customer.source_columns where source = 'runo_old' and column_name like 'c0635%'), array['{occupation}', 'anything'], 'a new column gets its topic by itself; an unknown one is found under Anything');
+insert into customer.source_columns (source, header, column_name, position) values ('runo_old', 'OCCUPATION (NEW)', 'c0637_1', 9001), ('runo_old', 'Zqy Unknown', 'c0637_2', 9002);
+select is((select array_agg(coalesce(topics::text, 'anything') order by header) from customer.source_columns where source = 'runo_old' and column_name like 'c0637%'), array['{occupation}', 'anything'], 'a new column gets its topic by itself; an unknown one is found under Anything');
 
 -- The proposed occupation words are off until applied, and can be taken back.
 select is((select count(*)::int from customer.ref_values where domain = 'occupation' and code = 'accounts-and-finance'), 0, 'the proposed occupation words are not in use');

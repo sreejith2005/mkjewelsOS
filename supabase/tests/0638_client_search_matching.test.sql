@@ -1,31 +1,31 @@
--- 0635-0637: every result carries its proof, near words are spellings only, "Looking for" and "Match" (synthetic only).
+-- 0637-0639: every result carries its proof, near words are spellings only, "Looking for" and "Match" (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(75);
+select plan(76);
 
 create temp table fx(label text primary key, id uuid);
 grant select on fx to authenticated;
 do $$
 declare t uuid; t2 uuid; fg uuid; fg2 uuid; b uuid; b2 uuid; b3 uuid; d uuid; d2 uuid; v_auth uuid; p record;
 begin
-  insert into tenants(name, slug) values ('MK Jewels', 'customer-0636') returning id into t;
-  insert into tenants(name, slug) values ('0636 other', 'customer-0636-b') returning id into t2;
+  insert into tenants(name, slug) values ('MK Jewels', 'customer-0638') returning id into t;
+  insert into tenants(name, slug) values ('0638 other', 'customer-0638-b') returning id into t2;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK636') returning id into fg;
   insert into franchise_groups (tenant_id, name, code) values (t, 'Ahmedabad', 'AH636') returning id into fg2;
   insert into franchise_groups (tenant_id, name, code) values (t2, 'Mumbai', 'MK636') ;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0636 Store', 'S0636', fg) returning id into b;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0636 Store 2', 'S0636B', fg2) returning id into b2;
-  insert into branches(tenant_id, name, code) values (t2, '0636 Other', 'S0636C') returning id into b3;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0636') returning id into d;
-  insert into departments(tenant_id, branch_id, name, code) values (t2, b3, 'Sales', 'D0636B') returning id into d2;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0638 Store', 'S0638', fg) returning id into b;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0638 Store 2', 'S0638B', fg2) returning id into b2;
+  insert into branches(tenant_id, name, code) values (t2, '0638 Other', 'S0638C') returning id into b3;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0638') returning id into d;
+  insert into departments(tenant_id, branch_id, name, code) values (t2, b3, 'Sales', 'D0638B') returning id into d2;
   insert into fx values ('tenant', t), ('tenant2', t2), ('fg', fg), ('fg2', fg2);
   for p in select * from (values ('boss', 'super_admin', t, b), ('second', 'admin', t, b), ('staff', 'staff', t, b), ('crm', 'staff', t, b), ('outsider', 'super_admin', t2, b3)) x(name, role, tenant, branch) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0636@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0638@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (p.tenant, v_auth, p.branch, case when p.tenant = t then d else d2 end, '0636 ' || p.name, 'E0636-' || p.name, p.name || '-0636@test.local', p.role::user_role, 'active', 'active', true);
+    values (p.tenant, v_auth, p.branch, case when p.tenant = t then d else d2 end, '0638 ' || p.name, 'E0638-' || p.name, p.name || '-0638@test.local', p.role::user_role, 'active', 'active', true);
     insert into fx values (p.name, v_auth);
   end loop;
 end $$;
@@ -45,7 +45,7 @@ begin
     ('caname', 'CA Raj Example'), ('caocc', 'Client Caocc'), ('caid', 'Client Caid'), ('caaddr', 'Client Caaddr'), ('cfa', 'CFA Meena Example'), ('camid', 'Raj CA Example'), ('caremark', 'Client Caremark'), ('casheet', 'Client Casheet'),
     ('jewelista', 'Client Jewelista'), ('jewellery', 'Client Jwery'), ('thane', 'Client Thane'), ('thank', 'Client Thank'), ('sens', 'Client Sens'), ('phone', 'Client Phone'), ('otherfr', 'Client Otherfr'), ('problem', 'Client Problem')) v(l, name) loop
     n := n + 1;
-    x := customer.find_or_create_client(t, (9820063600 + n)::text, k.name, 'walkin', now() - interval '9 days');
+    x := customer.find_or_create_client(t, (9820063800 + n)::text, k.name, 'walkin', now() - interval '9 days');
     insert into fx values (k.l, x);
   end loop;
   perform customer.set_field_value(pg_temp.id('exact'), 'city', 'AHMEDNAGAR', 'walkin', now() - interval '3 days');
@@ -86,12 +86,12 @@ begin
   update customer.clients set data_problems = '{bad_name}' where id = pg_temp.id('problem');
   -- Sheet rows: the place in a column, a random id with "ca", an occupation column, a phone in a technical column.
   i := coalesce((select max(position) from customer.source_columns where source = 'runo_old'), 0);
-  insert into customer.source_columns (source, header, column_name, position) values ('runo_old', 'CITY (OTHER)', 'c0636_1', i + 1), ('runo_old', 'Customer Id', 'c0636_2', i + 2), ('runo_old', 'OCCUPATION (OTHER)', 'c0636_3', i + 3), ('runo_old', 'Zq New Column', 'c0636_4', i + 4)
+  insert into customer.source_columns (source, header, column_name, position) values ('runo_old', 'CITY (OTHER)', 'c0638_1', i + 1), ('runo_old', 'Customer Id', 'c0638_2', i + 2), ('runo_old', 'OCCUPATION (OTHER)', 'c0638_3', i + 3), ('runo_old', 'Zq New Column', 'c0638_4', i + 4)
     on conflict do nothing;
   insert into customer.ingest_rows (tenant_id, source, row_key, payload, fingerprint, status, client_id) values
-    (t, 'runo_old', '0636-1', '{"CITY (OTHER)": "Ahmednagar camp", "Zq New Column": "zqnewword"}', 'x1', 'applied', pg_temp.id('sheet')),
-    (t, 'runo_old', '0636-2', '{"Customer Id": "77f5ca9b1", "callId": "98200 88123"}', 'x2', 'applied', pg_temp.id('caid')),
-    (t, 'runo_old', '0636-3', '{"OCCUPATION (OTHER)": "C.A."}', 'x3', 'applied', pg_temp.id('casheet'));
+    (t, 'runo_old', '0638-1', '{"CITY (OTHER)": "Ahmednagar camp", "Zq New Column": "zqnewword"}', 'x1', 'applied', pg_temp.id('sheet')),
+    (t, 'runo_old', '0638-2', '{"Customer Id": "77f5ca9b1", "callId": "98200 88123"}', 'x2', 'applied', pg_temp.id('caid')),
+    (t, 'runo_old', '0638-3', '{"OCCUPATION (OTHER)": "C.A."}', 'x3', 'applied', pg_temp.id('casheet'));
 end $$;
 do $$ begin for i in 1..20 loop perform public.customer_process_place_queue(); end loop; end $$;
 select customer.occupation_words_apply();
@@ -184,6 +184,7 @@ select is(pg_temp.found('[{"q": "CA", "topic": "occupation", "match": "close"}]'
 select is(pg_temp.line('caocc', '[{"q": "CA", "topic": "occupation", "match": "close"}]') ->> 'value', 'Chartered Accountant', '... with what the field says');
 select ok(pg_temp.labels('[{"mode": "value", "value": "occupation:accounts-and-finance", "q": "Accounts and Finance", "topic": "occupation", "match": "close"}]') @> array['caname', 'caocc', 'cfa', 'casheet'], 'the parent finds both CA and CFA');
 select ok(not pg_temp.labels('[{"mode": "value", "value": "occupation:chartered-accountant", "q": "Chartered Accountant", "topic": "occupation", "match": "close"}]') && array['cfa'], '... and Chartered Accountant only CA');
+select ok(pg_temp.found('[{"mode": "value", "value": "occupation:chartered-accountant", "q": "CA", "topic": "occupation", "match": "close"}]') @> array['caname:exact', 'caocc:exact'], 'a value chosen by typing its other name counts that word as written');
 select ok(not pg_temp.labels('[{"q": "ca"}]') && array['caid'], 'a random id is not searched as words');
 select ok(pg_temp.labels('[{"q": "9820088123"}]') @> array['caid'], 'a phone number in a technical column still is');
 select is(pg_temp.found('[{"q": "Jewellista", "match": "exact"}]'), '{}'::text[], 'Exact "Jewellista" finds nobody');
@@ -206,7 +207,7 @@ select is((select array_agg(distinct x ->> 'match_strength') from jsonb_array_el
 
 -- Access.
 select ok(not has_function_privilege('anon', 'public.customer_search_rejected_words(text)', 'execute') and not has_function_privilege('anon', 'public.customer_search_reject_word(text,text,boolean)', 'execute')
-  and not has_function_privilege('authenticated', 'public.customer_search_reject_word__unmasked(text,text,boolean)', 'execute') and not has_function_privilege('authenticated', 'customer.search_data_hits(jsonb,text[],uuid[],boolean)', 'execute')
+  and not has_function_privilege('authenticated', 'public.customer_search_reject_word__unmasked(text,text,boolean)', 'execute') and not has_function_privilege('authenticated', 'customer.search_data_hits(jsonb,text[],uuid[],boolean,boolean)', 'execute')
   and not has_function_privilege('authenticated', 'customer.search_index_now(uuid)', 'execute'), 'signed out: nothing; signed in: only the wrappers');
 select pg_temp.sign_in('staff');
 select throws_ok($$ select public.customer_search_data_counts('[{"q": "ahmednagar"}]') $$, '42501', null, 'without the CRM: no counts');

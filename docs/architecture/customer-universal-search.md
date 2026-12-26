@@ -1,6 +1,6 @@
 # Universal customer search (migration 0541)
 
-**"Search all data" matches as the last section says ("Proof, topics and Match", migrations 0635-0637).** Where the
+**"Search all data" matches as the last section says ("Proof, topics and Match", migrations 0637-0639).** Where the
 older sections describe its matching (trigram similarity, names left out), the last section wins.
 
 Owner approval 2026-12-12. Main client database first; the index carries the store
@@ -113,7 +113,7 @@ data problem is shown only with `include_data_problems = true`, a Data problems 
 `p_include_data_problems`; word counts and the list's value counts cover only customers shown
 by default; the table and exports read `customer.table_where`, which applies the same rule.
 
-## Proof, topics and Match (migrations 0635-0637, owner 2026-12-26)
+## Proof, topics and Match (migrations 0637-0639, owner 2026-12-26)
 
 "Search customers" (name, phone, code) is unchanged. This section is about "Search all data".
 
@@ -174,7 +174,7 @@ extension waits in `customer.occupation_word_proposals` until `select customer.o
 - Sheet rows give one fact per row and topic. Technical columns (`source_columns.technical`: ids, links, tokens,
   recordings) give no words, only a phone number.
 - The text kept for a proof is up to 4,000 characters (it was 500).
-- Queue order: 0 a signed-in person's change, 5 sheets and jobs, 7 and 9 the gradual reindex of 0635 (7: clients with a
+- Queue order: 0 a signed-in person's change, 5 sheets and jobs, 7 and 9 the gradual reindex of 0637 (7: clients with a
   worked-out place). `customer.search_index_now(client_id)` reindexes one client in the caller's transaction, for a profile
   save.
 - An update that changes nothing the search reads does not queue the client. `customer-table-rebuild` (22:35 UTC) used to

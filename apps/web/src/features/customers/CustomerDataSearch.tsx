@@ -20,11 +20,11 @@ const SUGGEST_DEBOUNCE_MS = 250;
 type Option = { key: string; term: CustomerDataTerm; title: string; detail: string };
 type TermChoice = { topic?: CustomerSearchTopic; match?: CustomerSearchMatch };
 
-/** "Looking for" and "Match" of one term (0636). */
+/** "Looking for" and "Match" of one term (0638). */
 function TermControls({ term, onChange, className }: { term: TermChoice; onChange: (next: TermChoice) => void; className?: string }) {
   return (
     <div className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
-      <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-task-text-muted sm:flex-none">
+      <label className="flex min-w-0 basis-full items-center gap-2 text-[13px] text-task-text-muted sm:basis-auto">
         <span className="shrink-0">Looking for</span>
         {/* The option values are exactly the topic keys rendered below. */}
         <select className="min-h-10 min-w-0 flex-1 rounded-full border border-task-border bg-task-bg px-3 text-sm font-semibold text-task-text sm:flex-none"
@@ -46,7 +46,7 @@ function withChoice(term: CustomerDataTerm, choice: TermChoice): CustomerDataTer
 const choiceOf = (term: CustomerDataTerm): TermChoice => ({ ...(term.topic ? { topic: term.topic } : {}), match: customerDataTermMatch(term) });
 
 /**
- * "Search all data" (migrations 0543, 0636): type two letters or more, say what it is about and how
+ * "Search all data" (migrations 0543, 0638): type two letters or more, say what it is about and how
  * strict to be, and choose: the text, a cleaned value, or one exact word. Chosen terms show as chips;
  * a customer matching any is shown. The two controls belong to the last term (each chip has its own).
  */
@@ -56,6 +56,8 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const request = useRef(0);
+  /** Back in the box before the list closed: it stays open. */
+  const closing = useRef<number | undefined>(undefined);
   const listId = useId();
   const typed = text.trim();
   const [draft, setDraft] = useState<TermChoice>({});
@@ -82,7 +84,7 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
     { key: "like", term: like, title: strict === "exact" ? `Exactly "${typed}"` : strict === "close" ? `"${typed}" and its spellings` : `Everything like "${typed}"`,
       detail: strict === "exact" ? "This word and nothing else" : strict === "close" ? "The word, its spellings and its other names" : "Words that start with it, similar spellings and matching values" },
     ...(suggest?.text === typed ? suggest.values.map((value) => ({
-      key: `value:${value.code}`, term: withChoice({ mode: "value" as const, q: value.label, value: value.code, label: value.label }, draft),
+      key: `value:${value.code}`, term: withChoice({ mode: "value" as const, q: value.exact ? typed : value.label, value: value.code, label: value.label }, draft),
       title: value.exact && value.label.toLowerCase() !== typed.toLowerCase() ? `${value.label} · ${customerSearchDomainLabel(value.domain)}` : value.label,
       detail: `${value.kind ?? customerSearchDomainLabel(value.domain)}${value.within ? ` in ${value.within}` : ""}, with every other name`,
     })) : []),
@@ -91,8 +93,8 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
       title: word.word, detail: `Only this word${word.how === "similar" ? " · similar spelling" : ""} · ${word.customers ? `${n(word.customers)} customers` : "not counted yet"}`,
     })) : []),
   ] : [];
-  // The text is another name of a cleaned value ("CA"): that value comes first. Its own name stays an ordinary search.
-  const firstValue = suggest?.text === typed ? suggest.values.findIndex((value) => value.exact && value.label.toLowerCase() !== typed.toLowerCase()) : -1;
+  // The text is another name of a cleaned value ("CA"): that value comes first. Its own name, or Exact, stays an ordinary search.
+  const firstValue = suggest?.text === typed && strict !== "exact" ? suggest.values.findIndex((value) => value.exact && value.label.toLowerCase() !== typed.toLowerCase()) : -1;
   if (firstValue >= 0 && options.length > 1) options.unshift(...options.splice(1 + firstValue, 1));
 
   const choose = (option: Option | undefined) => {
@@ -109,17 +111,18 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
   };
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-    <div className="relative min-w-0 basis-full sm:min-w-[15rem] sm:flex-1 sm:basis-auto">
+    // On a phone the list opens under the two controls, so they stay in reach while typing.
+    <div className="relative flex min-w-0 flex-wrap items-center gap-2">
+    <div className="min-w-0 basis-full sm:relative sm:min-w-[15rem] sm:flex-1 sm:basis-auto">
       <label className="relative block">
         <Database aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-task-text-muted" />
         <input aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined} aria-autocomplete="list" aria-controls={listId}
-          aria-expanded={open && options.length > 0} aria-label="Search all data" className="field min-h-10 pl-9" onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-          onChange={(event) => { setText(event.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
+          aria-expanded={open && options.length > 0} aria-label="Search all data" className="field min-h-10 pl-9" onBlur={() => { closing.current = window.setTimeout(() => setOpen(false), 150); }}
+          onChange={(event) => { setText(event.target.value); setOpen(true); setActive(0); }} onFocus={() => { window.clearTimeout(closing.current); setOpen(true); }} onKeyDown={onKey}
           placeholder="Search all data: place, job, source, offer, remark…" role="combobox" value={text} />
       </label>
       {open && options.length ? (
-        <ul className="absolute left-0 right-0 z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-task-border bg-task-bg py-1 shadow-lg" id={listId} role="listbox">
+        <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-task-border bg-task-bg py-1 shadow-lg" id={listId} role="listbox">
           {options.map((option, index) => (
             <li aria-selected={index === active} className={cn("cursor-pointer px-3 py-2", index === active ? "bg-gold/10" : "hover:bg-gold/5")} id={`${listId}-${index}`}
               key={option.key} onMouseDown={(event) => { event.preventDefault(); choose(option); }} onMouseEnter={() => setActive(index)} role="option">

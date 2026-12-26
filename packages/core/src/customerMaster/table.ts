@@ -35,7 +35,7 @@ export type CustomerTableState = Readonly<{
   /** Migration 0543: "Search all data" terms (any of them) and where they may appear ("" = anywhere). */
   dataTerms?: readonly CustomerDataTerm[];
   searchScope?: CustomerSearchScope | "";
-  /** Migration 0636: only customers whose best match is this strong ("" = every strength). */
+  /** Migration 0638: only customers whose best match is this strong ("" = every strength). */
   searchStrength?: CustomerSearchStrength | "";
 }>;
 

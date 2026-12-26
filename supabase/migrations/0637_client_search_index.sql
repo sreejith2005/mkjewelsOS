@@ -1,4 +1,4 @@
--- 0635: "Search all data" index (owner 2026-12-26): where a value came from, what a column is about,
+-- 0637: "Search all data" index (owner 2026-12-26): where a value came from, what a column is about,
 -- no technical ids, edited clients first, and no nightly requeue of unchanged clients.
 -- Nothing here rebuilds the index in one statement: every client is queued and the minute job reindexes
 -- them a batch at a time ("Background job rules", docs/architecture/customer-universal-search.md).
@@ -282,7 +282,7 @@ revoke all on function customer.search_index_now(uuid) from public, anon, authen
 alter table customer.search_queue drop constraint search_queue_pkey;
 alter table customer.search_queue add column id bigint generated always as identity primary key, add column priority smallint not null default 5;
 create index search_queue_client_idx on customer.search_queue (client_id);
-comment on column customer.search_queue.priority is '0: a person just changed the client. 5: a sheet or a job did. 7, 9: the gradual reindex of 0635.';
+comment on column customer.search_queue.priority is '0: a person just changed the client. 5: a sheet or a job did. 7, 9: the gradual reindex of 0637.';
 create index search_queue_order_idx on customer.search_queue (priority, queued_at);
 alter table customer.search_state add column reindex_paused boolean not null default false;
 comment on column customer.search_state.reindex_paused is 'Stops only the gradual reindex (priority 7 and 9); changed clients are still indexed.';
@@ -293,7 +293,7 @@ declare v_old uuid; v_new uuid; o jsonb; n jsonb; v_keys text[]; v_off text[]; v
 begin
   if tg_op <> 'INSERT' then o := to_jsonb(old); v_old := (o ->> case when tg_table_name = 'clients_all' then 'id' else 'client_id' end)::uuid; end if;
   if tg_op <> 'DELETE' then n := to_jsonb(new); v_new := (n ->> case when tg_table_name = 'clients_all' then 'id' else 'client_id' end)::uuid; end if;
-  -- 0635: an update that changes nothing the search reads does not queue the client.
+  -- 0637: an update that changes nothing the search reads does not queue the client.
   if tg_op = 'UPDATE' and v_old is not distinct from v_new then
     if tg_table_name = 'client_answers_all' then
       if o -> 'answers' is not distinct from n -> 'answers' then return null; end if;
@@ -330,7 +330,7 @@ begin
   if not pg_try_advisory_xact_lock(hashtext('customer_search_index_pass')) then return jsonb_build_object('skipped', 'busy'); end if;
   perform set_config('lock_timeout', '2s', true);
   select batch_size, reindex_paused into v_size, v_paused from customer.search_state;
-  -- 0635: a person's changes first, then sheets and jobs, then the gradual reindex.
+  -- 0637: a person's changes first, then sheets and jobs, then the gradual reindex.
   select array_agg(distinct client_id) into v_ids
     from (select client_id from customer.search_queue where priority <= case when v_paused then 5 else 9 end
            order by priority, queued_at limit v_size for update skip locked) q;

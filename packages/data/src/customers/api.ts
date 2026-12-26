@@ -939,11 +939,11 @@ export async function loadCustomerDataWords(text: string): Promise<CustomerDataW
   return (data ?? []) as unknown as CustomerDataWord[];
 }
 
-/** The company's "Not the same" words of a typed word (0636). */
+/** The company's "Not the same" words of a typed word (0638). */
 export async function loadCustomerRejectedWords(text: string): Promise<CustomerRejectedWords> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_rejected_words", { p_text: text }));
   if (error) throw error;
-  // Shape fixed by migration 0636.
+  // Shape fixed by migration 0638.
   return data as unknown as CustomerRejectedWords;
 }
 

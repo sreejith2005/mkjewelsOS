@@ -1,4 +1,4 @@
--- 0637: the proposed occupation words (owner approval needed before use, 2026-12-26).
+-- 0639: the proposed occupation words (owner approval needed before use, 2026-12-26).
 -- This migration only stores the proposal. Nothing changes in the search or the clean-up until
 --   select customer.occupation_words_apply();
 -- is run after the owner approves the list in the PR. Undo: select customer.occupation_words_undo();

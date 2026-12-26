@@ -1,4 +1,4 @@
--- 0636: one matching function that carries its own proof (owner 2026-12-26).
+-- 0638: one matching function that carries its own proof (owner 2026-12-26).
 -- customer.search_data_hits returns one row per matching fact; the list, the table, exports, the counts and
 -- "why" all read it, so a client without a proof row cannot be returned.
 
@@ -122,7 +122,7 @@ end $$;
 -- 3. The plan: what each term asks for, strongest first ----------------------------------------------------
 /**
  * strength: 1 exact, 2 starts, 3 spelling, 4 other name, 5 within, 6 worked out, 7 possible.
- * area: data (every fact but names, or the topic's fields), name (names), remark (remarks about the person),
+ * area: all (every fact), data (every fact but names, or the topic's fields), name (names), remark (remarks about the person),
  * else (the word outside the topic's fields: what "left out" counts).
  */
 create function customer.search_plan(p_terms jsonb, p_else boolean default false)
@@ -151,7 +151,7 @@ begin
     v_exclude := case when jsonb_typeof(t -> 'exclude') = 'array' then array(select customer.search_text(x) from jsonb_array_elements_text(t -> 'exclude') x) else '{}' end;
     v_include := case when jsonb_typeof(t -> 'include') = 'array' then array(select customer.search_text(x) from jsonb_array_elements_text(t -> 'include') x) else '{}' end;
     v_exact := '{}'; v_plural := '{}'; v_similar := '{}'; v_apart := '{}'; v_starts := '{}'; v_direct := '{}'; v_prefixed := '{}'; v_children := '{}'; v_pins := '{}'; v_other := '{}'; v_kids := '{}'; v_label := v_q;
-    v_areas := case when v_topic = 'name' then array['name', 'data'] when v_topic is null or v_occ then array['data', 'name'] else array['data'] end;
+    v_areas := case when v_topic = 'name' then array['name', 'data'] when v_topic is null then array['all'] when v_occ then array['data', 'name'] else array['data'] end;
 
     -- A phone number, however typed: its normalised form (sheets carry it beside any number, 0542).
     v_phone := case when v_q ~ '^[+0-9 ()-]+$' then customer.normalize_phone(v_q) end;
@@ -167,6 +167,8 @@ begin
       continue when cardinality(v_direct) = 0;
       select v.label into v_label from customer.ref_values v where v.id = v_direct[1];
       v_exact := array[customer.search_text(v_label)];
+      -- Chosen by typing one of its other names ("CA"): that word is what was asked for too.
+      if exists (select 1 from customer.search_named_values(v_q) nv where nv.value_id = v_direct[1]) and customer.search_text(v_q) <> v_exact[1] then v_exact := v_exact || customer.search_text(v_q); end if;
       v_single := false; v_text := v_exact[1];
       if v_match <> 'exact' then v_children := array(select c from unnest(coalesce(customer.ref_with_children(v_direct[1]), '{}')) c where c <> v_direct[1]); end if;
     else
@@ -220,7 +222,7 @@ begin
 
     if p_else or (v_topic is not null and coalesce((t ->> 'left_out')::boolean, false)) then
       n := n + 1;
-      v_all := v_exact || v_plural || v_similar || v_apart || case when v_occ then v_other else '{}'::text[] end;
+      v_all := v_exact || v_plural || v_similar || v_apart;
       if cardinality(v_all) > 0 then
         return query select n, i, 7::smallint, 'elsewhere', 'else', v_topic, customer.search_any(v_all), '{}'::text[], v_all, null::text, v_label, false, null::text[];
       end if;
@@ -244,7 +246,7 @@ begin
         n := n + 1; return query select n, i, 4::smallint, 'another_name', a, v_topic, customer.search_any(v_other), '{}'::text[], v_other, null::text, v_label, false, case when v_occ and a = 'name' then v_other end;
       end if;
       -- Under Anything a name counts when the word itself is in it; near words in names are a search by name.
-      continue when a = 'name' and v_topic is null;
+      if a = 'all' then a := 'data'; end if;
       if cardinality(v_plural) > 0 then
         n := n + 1; return query select n, i, 3::smallint, 'plural', a, v_topic, customer.search_any(v_plural), '{}'::text[], v_plural, null::text, v_label, false, case when v_occ and a = 'name' then v_plural end;
       end if;
@@ -264,9 +266,11 @@ begin
       if v_match = 'broad' and t ->> 'mode' is distinct from 'value' then
         if not v_single then
           n := n + 1; return query select n, i, 2::smallint, 'starts', a, v_topic, customer.search_name_query(v_text), '{}'::text[], '{}'::text[], v_text, v_label, false, null::text[];
+        elsif cardinality(v_starts) = 0 then
+          null; -- Every word of the data is in the word list, so there is nothing else to read.
         elsif cardinality(v_exclude) = 0 then
           n := n + 1; return query select n, i, 2::smallint, 'starts', a, v_topic, to_tsquery('simple', quote_literal(v_text) || ':*'), '{}'::text[], '{}'::text[], v_text, v_label, false, null::text[];
-        elsif cardinality(v_starts) > 0 then
+        else
           n := n + 1; return query select n, i, 2::smallint, 'starts', a, v_topic, customer.search_any(v_starts), '{}'::text[], v_starts, null::text, v_label, false, null::text[];
         end if;
       end if;
@@ -300,11 +304,12 @@ end $$;
 -- 4. The matching function --------------------------------------------------------------------------------
 /**
  * One row per matching fact: that row is the proof. With p_client_ids only those clients are read (one page);
- * without it no text is read beyond what the match itself needs.
+ * without it no text is read beyond what the match itself needs. p_totals gives the same matches grouped by client
+ * and kind of fact (no fact id), for counts and lists of clients.
  */
-create function customer.search_data_hits(p_terms jsonb, p_scopes text[] default null, p_client_ids uuid[] default null, p_else boolean default false)
+create function customer.search_data_hits(p_terms jsonb, p_scopes text[] default null, p_client_ids uuid[] default null, p_else boolean default false, p_totals boolean default false)
 returns table (client_id uuid, fact_id bigint, scope text, strength smallint, how text, plan_no integer, words text[])
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer rows 50000 set search_path = '' as $$
 declare
   p record; v_sql text; v_where text; v_rank text; v_from text;
   v_sens boolean := public.has_permission('customers.view_sensitive'); v_book text := customer.current_book(); v_own text := customer.search_own_name(); v_keys text[]; v_remarks text[];
@@ -318,10 +323,14 @@ begin
     if p_client_ids is not null then v_where := v_where || ' and f.client_id = any ($1)'; end if;
     if p_scopes is not null then v_where := v_where || format(' and f.scope = any (%L::text[])', p_scopes); end if;
     if not v_sens then v_where := v_where || ' and f.restricted is null'; end if;
-    if p.q is not null then v_where := v_where || format(' and f.words @@ %L::tsquery', p.q); end if;
+    if p.how = 'pin' then
+      -- Hundreds of PIN codes: looked up one by one, which the index does far faster than one long "or".
+      v_where := v_where || format(' and f.words @@ any (%L::tsquery[])', array(select quote_literal(w)::tsquery from unnest(p.words) w));
+    elsif p.q is not null then v_where := v_where || format(' and f.words @@ %L::tsquery', p.q); end if;
     if cardinality(p.codes) > 0 then v_where := v_where || format(' and f.ref_codes <> ''{}'' and f.ref_codes && %L::text[]', p.codes); end if;
     if p.written_only then v_where := v_where || ' and f.origin_kind is null'; end if;
     v_where := v_where || case
+      when p.area = 'all' then ''
       when p.area = 'name' then ' and f.field_key = ''name'''
       when p.area = 'remark' then format(' and (f.field_key = any (%L::text[]) or ''remark'' = any (f.topics))', v_remarks)
       when p.area = 'else' then format(' and f.field_key <> ''name'' and f.field_key <> all (%L::text[]) and not coalesce(%L = any (f.topics), false)', v_keys, p.topic)
@@ -340,6 +349,7 @@ begin
            else format('array(select w from unnest(tsvector_to_array(f.words)) w where %s)',
              case when p.prefix is not null then format('w like any (%L::text[])', array(select x || '%' from regexp_split_to_table(p.prefix, ' ') x))
                   else format('w = any (%L::text[])', array(select distinct x from unnest(p.words) y cross join lateral regexp_split_to_table(y, ' ') x)) end) end, v_from, v_where);
+    if p_totals then v_sql := format('select f.client_id, null::bigint, f.scope, min(%s)::smallint, %L::text, %s, null::text[] from %s where %s group by f.client_id, f.scope', v_rank, p.how, p.plan_no, v_from, v_where); end if;
     if p_client_ids is null then return query execute v_sql; else return query execute v_sql using p_client_ids; end if;
   end loop;
 end $$;
@@ -355,7 +365,8 @@ create function customer.search_data_match(p_terms jsonb, p_scopes text[] defaul
 returns table (client_id uuid, level text, scopes text[], strength smallint)
 language sql stable security definer set search_path = '' as $$
   select m.client_id, case when m.strength <= 2 or m.strength in (4, 6) then 'confirmed' when m.strength = 3 then 'similar' when m.strength = 5 then 'related' else 'possible' end, m.scopes, m.strength
-    from (select h.client_id, min(h.strength) as strength, array_agg(distinct h.scope) as scopes from customer.search_data_hits(p_terms, p_scopes) h group by h.client_id) m
+    from (select g.client_id, min(g.strength) as strength, array_agg(g.scope order by g.scope) as scopes
+            from (select h.client_id, h.scope, min(h.strength) as strength from customer.search_data_hits(p_terms, p_scopes, null, false, true) h group by h.client_id, h.scope) g group by g.client_id) m
    where p_strengths is null or customer.search_strength_key(m.strength) = any (p_strengths);
 $$;
 
@@ -543,7 +554,7 @@ begin
   v_tenant := public.current_tenant_id();
   v_view := customer.franchises_in_view(p_franchise);
   with s as materialized (
-    select h.client_id, h.scope, min(h.strength) as strength from customer.search_data_hits(p_terms, null) h group by h.client_id, h.scope
+    select h.client_id, h.scope, min(h.strength) as strength from customer.search_data_hits(p_terms, null, null, false, true) h group by h.client_id, h.scope
   ), c as materialized (
     select c.id, (c.data_problems <> '{}' and c.data_review is distinct from 'main') as problem from customer.clients c
      where c.tenant_id = v_tenant and c.archived_at is null and c.merged_into_client_id is null and (v_view is null or c.franchise_group_id = any (v_view))
@@ -565,7 +576,7 @@ begin
 
   -- What "Looking for" left out: clients with the word only outside its fields, and where it was.
   if jsonb_path_exists(p_terms, '$[*].topic ? (@ != null && @ != "")') then
-    with h as (select h.client_id, h.fact_id from customer.search_data_hits(p_terms, null, null, true) h where v_matched is null or h.client_id <> all (v_matched)),
+    with h as (select h.client_id, h.fact_id from customer.search_data_hits(p_terms, null, null, true) h where not exists (select 1 from unnest(v_matched) m(id) where m.id = h.client_id)),
     k as (select distinct h.client_id, coalesce(f.topics[1], fc.topics[1], case when f.scope = 'remark' then 'remark' when f.field_key = 'interaction' then 'event' else 'other' end) as topic
             from h join customer.search_facts_all f on f.id = h.fact_id left join customer.field_catalog fc on fc.key = f.field_key),
     b as (select k.client_id, (array_agg(k.topic order by array_position(array['place', 'product', 'event', 'source', 'remark', 'name', 'occupation', 'other'], k.topic)))[1] as topic, count(*) as kinds
@@ -696,7 +707,7 @@ begin
   v_new := replace(v, $a$customer.search_data_client_ids(%L::jsonb, %L::text[]))::uuid[])',
       r -> 'data', customer.search_scopes(r -> 'search_scopes'));$a$, $b$customer.search_data_client_ids(%L::jsonb, %L::text[], %L::text[]))::uuid[])',
       r -> 'data', customer.search_scopes(r -> 'search_scopes'), customer.search_strengths(r -> 'search_strengths'));$b$);
-  if v_new = v then raise exception '0636: customer.table_where has changed; review the patch'; end if;
+  if v_new = v then raise exception '0638: customer.table_where has changed; review the patch'; end if;
   execute v_new;
 
   -- The list: the strength of each client, the filter by it and the order "Best match".
@@ -724,17 +735,17 @@ $b$);
            case when v_sort = 'best' then p.match_rank end asc nulls last,
            case when v_sort in ('recent', 'best') then p.last_contacted_at end desc nulls last,$b$);
   if strpos(v_new, 'v_match_ranks smallint[]') = 0 or strpos(v_new, 'into v_match_ids, v_match_ranks') = 0 or strpos(v_new, 'mr(id, rank)') = 0 or strpos(v_new, 'i.match_rank from page_ids') = 0
-     or strpos(v_new, 'match_strength') = 0 or strpos(v_new, 'then match_rank end') = 0 or strpos(v_new, 'then p.match_rank end') = 0 then raise exception '0636: customer_list has changed; review the patch'; end if;
+     or strpos(v_new, 'match_strength') = 0 or strpos(v_new, 'then match_rank end') = 0 or strpos(v_new, 'then p.match_rank end') = 0 then raise exception '0638: customer_list has changed; review the patch'; end if;
   execute v_new;
 
   -- The new reading function counts as a search (0558).
   v := pg_get_functiondef('customer.access_kind(text)'::regprocedure);
   v_new := replace(v, $a$'customer_search_data_why', 'crm_v2_clients'$a$, $b$'customer_search_data_why', 'customer_search_rejected_words', 'crm_v2_clients'$b$);
-  if v_new = v then raise exception '0636: customer.access_kind has changed; review the patch'; end if;
+  if v_new = v then raise exception '0638: customer.access_kind has changed; review the patch'; end if;
   execute v_new;
 end $patch$;
 
 revoke all on function customer.search_named_values(text), customer.search_like_words(text), customer.search_split_words(text), customer.search_any(text[]), customer.search_person_remark(text[]),
-  customer.search_own_name(), customer.search_name_role(text, text[], text), customer.search_plan(jsonb, boolean), customer.search_data_hits(jsonb, text[], uuid[], boolean), customer.search_strength_key(smallint),
+  customer.search_own_name(), customer.search_name_role(text, text[], text), customer.search_plan(jsonb, boolean), customer.search_data_hits(jsonb, text[], uuid[], boolean, boolean), customer.search_strength_key(smallint),
   customer.search_strengths(jsonb), customer.search_data_match(jsonb, text[], text[]), customer.search_data_client_ids(jsonb, text[], text[]), customer.search_snippet(text, text[], integer),
   customer.search_mask_text(text, text[]) from public, anon, authenticated;
