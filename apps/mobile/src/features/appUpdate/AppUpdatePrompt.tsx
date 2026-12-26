@@ -83,6 +83,15 @@ export function AppUpdatePrompt() {
     }
   };
 
+  const openBrowser = async () => {
+    setError(null);
+    try {
+      await Linking.openURL(manifest.apkUrl);
+    } catch {
+      setError("Couldn't open your browser. Open the JewelOS download link from your browser or try Update now.");
+    }
+  };
+
   const installed = Application.nativeApplicationVersion;
   const percent = progress === null ? null : Math.round(progress * 100);
 
@@ -125,14 +134,13 @@ export function AppUpdatePrompt() {
             label={handedToInstaller ? "Update again" : "Update now"}
             onPress={() => void install()}
           />
-          {error ? (
-            <Button
-              full
-              label="Download in browser instead"
-              onPress={() => void Linking.openURL(manifest.apkUrl)}
-              variant="secondary"
-            />
-          ) : null}
+          <Button
+            disabled={downloading}
+            full
+            label="Download in browser instead"
+            onPress={() => void openBrowser()}
+            variant="secondary"
+          />
         </View>
       </View>
     </Modal>

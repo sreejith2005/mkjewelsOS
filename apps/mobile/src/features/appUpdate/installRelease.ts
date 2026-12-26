@@ -1,13 +1,12 @@
 // The legacy entry point is the one that reports download progress; its
 // methods throw when imported from the package root (MOBILE_PARITY_PLAYBOOK §6).
 import * as LegacyFileSystem from "expo-file-system/legacy";
-import { startActivityAsync } from "expo-intent-launcher";
+import { requireOptionalNativeModule } from "expo";
 import type { ReleaseManifest } from "./releaseManifest";
 
-/** `Intent.FLAG_GRANT_READ_URI_PERMISSION`: lets the system installer read our cached file. */
-const GRANT_READ_URI_PERMISSION = 0x00000001;
-const APK_MIME_TYPE = "application/vnd.android.package-archive";
 const DOWNLOAD_PREFIX = "JewelOS-";
+const updater = requireOptionalNativeModule<{ openInstaller(uri: string): Promise<void> }>("JewelOSUpdater");
+let activeInstall: Promise<void> | null = null;
 
 /**
  * Downloads the release APK into the app cache and hands it to Android's
@@ -18,10 +17,23 @@ const DOWNLOAD_PREFIX = "JewelOS-";
  * them agreeing. The new APK must be signed with the same upload key as the
  * installed one, or Android refuses to replace it.
  */
-export async function downloadAndInstallRelease(
+export function downloadAndInstallRelease(
   manifest: ReleaseManifest,
   onProgress: (fraction: number | null) => void,
 ): Promise<void> {
+  // A second tap can arrive before React disables the button. Keep one owner
+  // of the cached APK through download, validation and handoff.
+  activeInstall ??= performInstall(manifest, onProgress).finally(() => {
+    activeInstall = null;
+  });
+  return activeInstall;
+}
+
+async function performInstall(
+  manifest: ReleaseManifest,
+  onProgress: (fraction: number | null) => void,
+): Promise<void> {
+  if (!updater) throw new Error("Use the browser to download this update.");
   const cache = LegacyFileSystem.cacheDirectory;
   if (!cache) throw new Error("This phone has no cache folder to download the update into.");
 
@@ -48,12 +60,12 @@ export async function downloadAndInstallRelease(
     }
   }
 
-  const contentUri = await LegacyFileSystem.getContentUriAsync(result.uri);
-  await startActivityAsync("android.intent.action.VIEW", {
-    data: contentUri,
-    flags: GRANT_READ_URI_PERMISSION,
-    type: APK_MIME_TYPE,
-  });
+  try {
+    const contentUri = await LegacyFileSystem.getContentUriAsync(result.uri);
+    await updater.openInstaller(contentUri);
+  } catch {
+    throw new Error("Couldn't open Android's installer. Try again or download in your browser.");
+  }
 }
 
 /** Each APK is ~40 MB; keep only the one being installed. */
