@@ -85,16 +85,16 @@ select is(pg_temp.people('qorvatown'), '{}'::text[], 'a place is not a person: t
 
 -- Data search.
 select is(pg_temp.data('[{"q": "qorvatown"}]'),
-  array['a:confirmed', 'b:similar', 'c:confirmed', 'd:confirmed', 'e:confirmed', 'p1:confirmed', 'p2:confirmed', 'p3:confirmed', 'p4:confirmed', 'p5:confirmed', 'q:related'],
+  array['a:confirmed', 'b:similar', 'c:confirmed', 'd:related', 'e:confirmed', 'p1:confirmed', 'p2:confirmed', 'p3:confirmed', 'p4:confirmed', 'p5:confirmed', 'q:related'],
   'a whole word finds the value, similar spellings, joined numbers, notes, the area named after it and its PIN code');
 select ok(pg_temp.data('[{"q": "qo"}]') @> array['a:confirmed', 'g:confirmed', 'b:confirmed'], 'two letters start the search: every word that starts with them');
 select ok(pg_temp.data('[{"q": "qorv"}]') @> array['g:confirmed', 'a:confirmed'], '... and more letters narrow it');
-select is(pg_temp.data('[{"q": "qorvatown", "exclude": ["qorvatwn"]}]'), array['a:confirmed', 'c:confirmed', 'd:confirmed', 'e:confirmed', 'p1:confirmed', 'p2:confirmed', 'p3:confirmed', 'p4:confirmed', 'p5:confirmed', 'q:related'], 'a spelling can be left out');
+select is(pg_temp.data('[{"q": "qorvatown", "exclude": ["qorvatwn"]}]'), array['a:confirmed', 'c:confirmed', 'd:related', 'e:confirmed', 'p1:confirmed', 'p2:confirmed', 'p3:confirmed', 'p4:confirmed', 'p5:confirmed', 'q:related'], 'a spelling can be left out');
 select ok(not (pg_temp.data('[{"q": "qorvatown", "similar": false}]') @> array['b:similar']), 'similar spellings can be switched off');
 select is(pg_temp.data('[{"q": "qorvatown"}]', array['remark']), array['e:confirmed'], 'a scope narrows to one kind of fact');
 select is(pg_temp.data('[{"mode": "value", "value": "place:qorvatown-camp-4"}]'), array['d:confirmed'], 'a chosen value finds its customers');
 select is(pg_temp.data('[{"q": "shifted"}, {"q": "trader"}]'), array['e:confirmed', 'g:confirmed'], 'several terms: a customer matching any of them');
-select is(pg_temp.data('[{"q": "qelmehta"}]'), '{}'::text[], 'names are left to the people search');
+select is(pg_temp.data('[{"q": "qelmehta"}]') || pg_temp.data('[{"q": "qelmeh"}]'), array['a:confirmed'], 'a name counts when the whole word is typed (0636); the start of a name is left to the people search');
 
 select pg_temp.sign_in('boss');
 select is((public.customer_list(jsonb_build_object('data', jsonb_build_array(jsonb_build_object('q', 'qorvatown'))), 50, 0) ->> 'total')::int, 11, 'the list shows every customer of the data search');
