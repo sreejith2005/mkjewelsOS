@@ -26,12 +26,14 @@ export function downloadFmsUploadTemplate(schema: FmsUploadSchema) {
   URL.revokeObjectURL(url);
 }
 
-function Totals({ counts }: { counts: Record<string, number> }) {
-  return <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-    {Object.entries(counts).map(([status, number]) => <div className="rounded-lg border border-gold/15 p-2" key={status}>
-      <dt className="text-xs text-soft-grey">{stateLabel(status)}</dt><dd className="text-sm font-semibold">{number.toLocaleString()}</dd>
-    </div>)}
-  </dl>;
+/** Each total shows its own rows below; pressed again, all of them. */
+function Totals({ counts, selected, onSelect }: { counts: Record<string, number>; selected: string; onSelect: (status: string) => void }) {
+  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {Object.entries(counts).map(([status, number]) => <button aria-pressed={selected === status} className={"min-h-11 rounded-lg border p-2 text-left disabled:cursor-default " + (selected === status ? "border-gold bg-gold/10" : "border-gold/15 enabled:hover:border-gold/50")}
+      disabled={!number && selected !== status} key={status} onClick={() => onSelect(selected === status ? "" : status)} type="button">
+      <span className="block text-xs text-soft-grey">{stateLabel(status)}</span><span className="block text-sm font-semibold">{number.toLocaleString()}</span>
+    </button>)}
+  </div>;
 }
 function Pagination({ offset, pageSize, hasMore, change }: { offset: number; pageSize: number; hasMore: boolean; change: (offset: number) => void }) {
   return <div className="flex justify-between">
@@ -80,7 +82,7 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
           const next = await getFmsUploadBatch(batchId,filter,offset);
           if (active) {
             setBatch(next);
-            if (next.status === "queued") timer = window.setTimeout(() => void refresh(), 4000);
+            if (next.status === "queued") timer = window.setTimeout(() => void refresh(), 2000);
           }
         } else if (view === "history") {
           const next = await listFmsUploadBatches(flow.id,offset);
@@ -123,8 +125,8 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {batchId ? batch ? <>
         {view !== "upload" ? <Button onClick={reset} variant="ghost">Back to {view === "history" ? "upload history" : "imported records"}</Button> : null}
-        <p className="text-sm"><strong>{batch.total.toLocaleString()} rows</strong> · <span className="capitalize">{batch.status}</span></p>
-        <Totals counts={batch.status === "preview" ? Object.fromEntries(Object.keys(labels).slice(0,11).filter(key => schema.statusField || !["update", "skipped"].includes(key)).map(key => [key,batch.counts[key] ?? 0])) : batch.counts} />
+        <p className="text-sm"><strong>{batch.total.toLocaleString()} rows</strong> · <span className="capitalize">{batch.status}</span>{batch.status === "queued" ? ` · ${(batch.total - (batch.counts.new ?? 0) - (batch.counts.update ?? 0)).toLocaleString()} done` : ""}</p>
+        <Totals onSelect={changeFilter} selected={filter} counts={batch.status === "preview" ? Object.fromEntries(Object.keys(labels).slice(0,11).filter(key => schema.statusField || !["update", "skipped"].includes(key)).map(key => [key,batch.counts[key] ?? 0])) : batch.counts} />
         {batch.status === "preview" ? <p className="text-sm">{batch.counts.new ? batch.counts.new.toLocaleString() + (batch.counts.new === 1 ? " new workflow is expected to start." : " new workflows are expected to start.") : "No new records found."}{batch.counts.update ? " " + batch.counts.update.toLocaleString() + (batch.counts.update === 1 ? " running workflow will be updated." : " running workflows will be updated.") : ""}</p> : null}
         {batch.status === "queued" ? <Notice>Processing continues after you close this window.</Notice> : null}
         {batch.status === "paused" ? <Notice>Processing is paused because this workflow version is inactive.</Notice> : null}
@@ -143,6 +145,7 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
           {row.detail ? <p className="text-xs text-soft-grey">{row.detail}</p> : null}
           <ImportedFields fields={row.values} />
         </li>)}</ul>
+        {!batch.rows.length ? <p className="text-sm text-soft-grey">No rows here.</p> : null}
         <Pagination offset={offset} pageSize={50} hasMore={(filter ? batch.counts[filter] ?? 0 : batch.total)>offset+50} change={setOffset} />
       </> : <p role="status">Loading upload results…</p> : view === "upload" || resumeDraft ? <>
         {resumeDraft ? <><Button onClick={reset} variant="ghost">Back to upload history</Button><Notice>Reselect the original file to resume preparing this upload.</Notice></> : null}
@@ -180,7 +183,7 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
             {["active","completed","cancelled","on_hold","overdue"].map(status => <option key={status} value={status}>{stateLabel(status)}</option>)}
           </select></label>
         </div>
-        {records ? <><Totals counts={records.counts} /><ul className="space-y-2">{records.records.map(row => <li className="space-y-2 rounded-xl border border-gold/15 p-3" key={row.id}>
+        {records ? <><Totals counts={records.counts} onSelect={changeFilter} selected={filter} /><ul className="space-y-2">{records.records.map(row => <li className="space-y-2 rounded-xl border border-gold/15 p-3" key={row.id}>
           <p className="break-words text-sm"><strong>{row.title}</strong> · {row.reference} · {stateLabel(row.status)}</p>
           <p className="text-xs text-soft-grey">{[row.stage,row.assignee,row.due ? "Due " + formatKolkataDateTime(row.due) : "", "Imported " + formatKolkataDateTime(row.importedAt)].filter(Boolean).join(" · ")}</p>
           <ImportedFields fields={row.values} />

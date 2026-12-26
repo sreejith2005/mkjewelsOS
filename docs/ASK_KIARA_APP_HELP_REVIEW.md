@@ -582,3 +582,7 @@ Replaces the matching lines of 2026-12-22.
 ## Handed over FMS work (2026-12-26, migration 0634)
 
 - [ ] Tasks > FMS shows **FMS work** and **Handed over**. **Handed over** lists open steps you passed on, with the holder, and **Fill for them** where the FMS Builder step is ticked **Done by someone else: whoever handed it over can also fill it**, otherwise **View**. No Kiara read tool was added.
+
+## FMS uploads (2026-12-26, migration 0635)
+
+- [ ] Kiara says only the **Unique Key** and **Required** columns must be filled, that a total such as **Invalid records** shows its own rows, and that **Retry failed rows** follows a corrected cause.
