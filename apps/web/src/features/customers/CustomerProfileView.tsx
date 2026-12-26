@@ -11,6 +11,7 @@ import {
 } from "@jewelos/core";
 import { loadCustomerClientPage, setCustomerDataReview, type CustomerAppointment, type CustomerClientPage, type CustomerFollowUp } from "./api";
 import { invalidateSharedListFilters, rememberView, recallView, takePendingScroll } from "./crmSession";
+import { CustomerMatchedStrip } from "./CustomerSearchProof";
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, Pill, SkeletonRows, type PillTone } from "./crmUi";
 import { CustomerEditDrawer, CustomerEditHistoryPanel } from "./CustomerEditDrawer";
 import { CustomerMergeDrawer, CustomerMergesPanel } from "./CustomerMergeDrawer";
@@ -386,6 +387,7 @@ export function CustomerProfileView({ clientCode, onBack, backLabel = "Client da
   return (
     <section className="w-full">
       {back}
+      <CustomerMatchedStrip clientCode={clientCode} />
       <header className="mb-2">
         <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
