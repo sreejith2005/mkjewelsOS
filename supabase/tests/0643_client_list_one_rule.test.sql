@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(47);
+select plan(48);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -88,6 +88,8 @@ select is((public.customer_list('{"franchise": "all", "sort": [{"field": "city",
 select throws_ok($$ select public.customer_list('{"sort": [{"field": "phone", "dir": "asc"}]}') $$, '22023', 'Cannot sort by phone', 'a field that cannot sort is refused');
 select throws_ok($$ select public.customer_list('{"filter": {"match": "all", "items": [{"field": "nothing", "op": "is_empty"}]}}') $$, '22023', 'Unknown field nothing', 'an unknown field is refused');
 select is(public.customer_list('{}') ->> 'rules', '1', 'the app can tell this version');
+
+select is(public.customer_export_start('{"columns": ["name"], "file_type": "csv", "reason": "Test 0643"}') ->> 'rules', '1', '... on an export too');
 
 -- Who may see what.
 select pg_temp.sign_in('plain');

@@ -80,6 +80,7 @@ export const CUSTOMER_LIST_PAGE_SIZE = 50;
 /** Which customer store a Client database reads: the main database, or CRM V2's own (migration 0556). */
 export type CustomerStore = "main" | "v2";
 
+const UPDATE_NEEDED = "This needs the latest database update. Ask the owner to apply it, then try again.";
 export async function loadCustomerList(filters: CustomerListFilters, page: number, store: CustomerStore = "main", columns: readonly string[] = []): Promise<CustomerListPage> {
   const payload: ReturnType<typeof customerListFilterPayload> = { ...customerListFilterPayload(filters), ...(columns.length ? { columns: [...columns] } : {}) };
   const args = { p_filters: payload as unknown as Json, p_limit: CUSTOMER_LIST_PAGE_SIZE, p_offset: Math.max(0, page) * CUSTOMER_LIST_PAGE_SIZE };
@@ -88,7 +89,7 @@ export async function loadCustomerList(filters: CustomerListFilters, page: numbe
   // The RPC returns one JSON document whose shape is fixed by migration 0408.
   const list = data as unknown as CustomerListPage;
   // Before migration 0643 the server ignores conditions, columns and column sorts: say so rather than show the wrong clients.
-  if (!list?.rules && (columns.length || "filter" in payload || Array.isArray(payload.sort))) throw new Error("This needs the latest database update. Ask the owner to apply it, then try again.");
+  if (!list?.rules && (columns.length || "filter" in payload || Array.isArray(payload.sort))) throw new Error(UPDATE_NEEDED);
   return list;
 }
 
@@ -332,6 +333,8 @@ export async function startCustomerExport(input: Readonly<{
   };
   const { data, error } = await db().rpc("customer_export_start", { p_request: request as unknown as Json });
   if (error) throw error;
+  // Before migration 0643 the server ignores the list's filters and would export everyone: nothing is read then.
+  if (!(data as { rules?: number } | null)?.rules) throw new Error(UPDATE_NEEDED);
   return data as unknown as CustomerExportStart;
 }
 

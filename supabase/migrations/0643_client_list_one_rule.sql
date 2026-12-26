@@ -191,7 +191,9 @@ begin
   w := replace(v, 'customer.table_where(t)', 'customer.matching_sql(t)');
   w := replace(w, $a$execute format('select count(*) from customer.clients c left join customer.client_answers a on a.client_id = c.id where %s', v_where) into v_total;$a$,
     $b$execute 'select count(*) from ' || v_where into v_total;$b$);
-  if w ~ 'table_where|where %s' or w !~ 'matching_sql' then raise exception '0643: customer_export_start has changed; review the patch'; end if;
+  -- The app reads the rows only when the start says it took the list's own filters.
+  w := replace(w, $a$return jsonb_build_object('id', e.id,$a$, $b$return jsonb_build_object('rules', 1, 'id', e.id,$b$);
+  if w ~ 'table_where|where %s' or w !~ 'matching_sql' or w !~ '''rules'', 1' then raise exception '0643: customer_export_start has changed; review the patch'; end if;
   execute w;
   v := pg_get_functiondef('public.customer_export_prepare__unmasked(uuid)'::regprocedure);
   w := replace(v, $a$  v_where := customer.table_where(e.request);
