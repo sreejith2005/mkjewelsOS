@@ -8,7 +8,7 @@ import { customerDataTermLabel, type CustomerListFilters, type CustomerTableFiel
 import { customerColumns, withFixedCustomerColumns } from "@jewelos/core/customerColumns";
 import {
   CUSTOMER_EXPORT_FILE_LABELS, CUSTOMER_EXPORT_FILE_TYPES, CUSTOMER_EXPORT_PHONE_LABELS, CUSTOMER_EXPORT_PHONE_STYLES, CUSTOMER_EXPORT_PROOF_LABELS,
-  customerExportBatch, customerExportCsvLines, customerExportFilename, customerExportFitsExcel, customerExportNeedsPhone, customerExportSheet, customerExportXlsx,
+  customerExportBatch, customerExportFirstBatch, customerExportNextBatch, customerExportCsvLines, customerExportFilename, customerExportFitsExcel, customerExportNeedsPhone, customerExportSheet, customerExportXlsx,
   customerVcard, customerWhatsappCsv, DEFAULT_CUSTOMER_EXPORT_SETTINGS,
   type CustomerExportFileType, type CustomerExportPhoneStyle, type CustomerExportRow, type CustomerExportSettings,
 } from "@jewelos/core/customerExport";
@@ -48,11 +48,14 @@ const n = (value: number) => value.toLocaleString("en-IN");
 const today = () => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
 const clients = (value: number) => `${n(value)} ${value === 1 ? "client" : "clients"}`;
 
-const tookTooLong = (text: string) => /statement timeout|canceling statement|timed? ?out/i.test(text);
+/** The database's 8-second stop: its code, its own words, or the words databaseFetch puts in their place. */
+function tookTooLong(reason: unknown): boolean {
+  return (typeof reason === "object" && reason !== null && "code" in reason && reason.code === "57014") || /took too long|statement timeout|canceling statement|timed? ?out/i.test(errorMessage(reason));
+}
 /** What went wrong, in words a person can act on. */
 export function exportErrorText(reason: unknown): string {
   const text = errorMessage(reason);
-  if (tookTooLong(text)) return "The database took too long to answer. Retry; if it happens again, choose fewer columns or narrow the list.";
+  if (tookTooLong(reason)) return "The database took too long to answer. Retry; if it happens again, choose fewer columns or narrow the list.";
   if (/failed to fetch|networkerror|load failed|network request/i.test(text)) return "The connection dropped. Check the internet and retry.";
   if (/cannot pass more than|could not find the function/i.test(text)) return "The database is waiting for an update. Ask the person who runs JewelOS updates to apply it.";
   if (/invalid (string|array) length|out of memory|allocation failed/i.test(text)) return "This computer ran out of memory for the file. Choose CSV, or fewer columns.";
@@ -63,8 +66,8 @@ export function exportErrorText(reason: unknown): string {
 /** Rows of an export from one place on; a batch the database finds too heavy is asked for again in smaller ones. */
 async function readBatch(id: string, after: number, size: number): Promise<{ page: CustomerExportRowsPage; size: number }> {
   try { return { page: await loadCustomerExportRows(id, after, size), size }; } catch (reason: unknown) {
-    if (size <= 100 || !tookTooLong(errorMessage(reason))) throw reason;
-    return readBatch(id, after, Math.floor(size / 4));
+    if (size <= 10 || !tookTooLong(reason)) throw reason;
+    return readBatch(id, after, Math.max(10, Math.floor(size / 4)));
   }
 }
 
@@ -153,12 +156,17 @@ export function CustomerExportDialog({ filters, columns: onScreen, fields, total
       const people: CustomerExportRow[] = []; const cells: (readonly string[])[] = []; const csv: string[] = [];
       let header: readonly string[] = customerExportSheet(started.columns, [], effective, withProof ? {} : null).header;
       if (effective.fileType === "csv") csv.push(`\uFEFF${customerExportCsvLines([header])}`);
-      let read = 0; let fileRows = 0; let after: number | null = 0; let size = customerExportBatch(started.columns.length, withProof);
+      let read = 0; let fileRows = 0; let after: number | null = 0; let size = customerExportFirstBatch(started.columns.length, withProof);
+      let most = customerExportBatch(started.columns.length, withProof);
       while (after !== null) {
         if (stopped.current) return;
         setProgress({ step: "read", done: read, total: started.total });
+        const asked = performance.now();
         const batch = await readBatch(started.id, after, size);
-        size = batch.size; read += batch.page.rows.length; after = batch.page.next;
+        // A size that timed out once is not tried again in this export.
+        if (batch.size < size) { most = batch.size; size = batch.size; }
+        else size = customerExportNextBatch(size, performance.now() - asked, most);
+        read += batch.page.rows.length; after = batch.page.next;
         if (needsPhone) { people.push(...batch.page.rows); continue; }
         const sheet = customerExportSheet(started.columns, batch.page.rows, effective, withProof ? batch.page.proof ?? {} : null);
         header = sheet.header; fileRows += sheet.rows.length;
