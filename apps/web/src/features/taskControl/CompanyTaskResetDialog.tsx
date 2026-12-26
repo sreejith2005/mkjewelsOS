@@ -62,7 +62,7 @@ export function CompanyTaskResetDialog({ onClose, onDeleted }: Readonly<{
             <Notice tone="danger">
               This removes created and imported tasks and checklists, including completed work, and stops recurring schedules.
               {preview.imports > 0 ? ` It cancels ${preview.imports.toLocaleString()} unfinished task imports.` : ""}
-              {" FMS work and form submissions are kept. This action cannot be undone in the app."}
+              {" Task Control filters do not apply. For unfinished work only, use Not completed and Delete all matching. FMS work and form submissions are kept. This action cannot be undone in the app."}
             </Notice>
             <Field label="Reason (required)">
               <textarea className="task-field" disabled={busy} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />

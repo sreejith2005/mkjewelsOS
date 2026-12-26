@@ -54,8 +54,9 @@ export async function previewFmsDeletion(visitId: string): Promise<Readonly<Reco
 export async function previewFmsDeletions(scope: FmsDeletionScope, visitIds: readonly string[]): Promise<FmsDeletionImpact[]> {
   const byTarget = new Map<string, FmsDeletionImpact>();
   const ids = [...new Set(visitIds)];
-  for (let offset = 0; offset < ids.length; offset += 100) {
-    const { data, error } = await db().rpc("preview_fms_runtime_deletions", { p_scope: scope, p_visit_ids: ids.slice(offset, offset + 100) });
+  const batchSize = 25;
+  for (let offset = 0; offset < ids.length; offset += batchSize) {
+    const { data, error } = await db().rpc("preview_fms_runtime_deletions", { p_scope: scope, p_visit_ids: ids.slice(offset, offset + batchSize) });
     if (error) throw new Error(error.message);
     if (!Array.isArray(data)) throw new Error("The deletion preview could not be read. Refresh and try again.");
     for (const row of data) { const impact = parseFmsDeletionImpact(row); byTarget.set(impact.target_id, impact); }

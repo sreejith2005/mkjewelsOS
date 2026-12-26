@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(31);
+select plan(33);
 -- Migration 0397 withdrew tasks.delete from Admin by default; this test keeps an Admin as the task administrator who deletes.
 update permission_catalog set default_roles = array_append(default_roles, 'admin') where key = 'tasks.delete' and not ('admin' = any(default_roles));
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -70,6 +70,11 @@ insert into task_instances(tenant_id,branch_id,task_type,title,status,planned_da
   ('20810000-0000-4000-8000-000000000001','20820000-0000-4000-8000-000000000002','checklist','Completed other store','completed',now(),'20840000-0000-4000-8000-000000000001'),
   ('20810000-0000-4000-8000-000000000001',null,'fms','FMS work','pending',now(),'20840000-0000-4000-8000-000000000001'),
   ('20810000-0000-4000-8000-000000000002',null,'checklist','Other company task','pending',now(),'20840000-0000-4000-8000-000000000001');
+insert into work_supervisions(tenant_id, task_instance_id, doer_id, origin, gap_reason)
+select tenant_id, id, created_by, 'uncovered', 'no_mapping'
+from task_instances where title='Completed other store';
+create temp table reset_event_marker as select coalesce(max(id), 0) as id from tenant_realtime_events;
+grant select on reset_event_marker to authenticated;
 create temp table company_task_preview(value jsonb);
 grant all on company_task_preview to authenticated;
 set local role authenticated;
@@ -87,6 +92,8 @@ select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapsh
 select lives_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Test reset')$$,'company reset succeeds');
 select throws_ok($$select reset_company_tasks_with_audit((select value->>'snapshot' from company_task_preview),'DELETE ALL TASKS','Retry')$$,
   'PT409','Tasks changed. Close this dialog and preview the deletion again.','retrying a stale preview cannot delete new work');
+select is((select count(*) from tenant_realtime_events where topic='tasks' and id>(select id from reset_event_marker)),2::bigint,
+  'a company reset emits one refresh for the task update and the existing reset refresh');
 select is((select count(*)::integer from task_instances where task_type<>'fms'),0,'all non-FMS tasks are hidden across stores');
 select is((select count(*)::integer from task_templates),0,'no schedules remain active or visible');
 truncate reimport_batches;
@@ -95,6 +102,9 @@ select is((commit_task_bulk_import_chunk((select id from reimport_batches limit 
 reset role;
 select is((select count(*)::integer from task_instances where title in ('FMS work','Other company task') and deleted_at is null),2,'FMS work and the other tenant are untouched');
 select is((select count(*)::integer from task_instances where title='Completed other store' and deleted_at is not null),1,'completed work is soft-deleted');
+select is((select count(*) from work_supervisions w join task_instances t on t.id=w.task_instance_id
+  where t.title='Completed other store' and w.ended_at is not null and w.end_reason='work_deleted'),1::bigint,
+  'the bulk task update ends supervision with the existing reason');
 select is((select count(*)::integer from audit_logs where action='company_tasks_deleted' and new_value->>'reason'='Test reset'),1,'the reset is audited once');
 select is((select outcome from task_import_batches where safe_file_label='unfinished.csv'),'cancelled','the unfinished import cannot resume after the reset');
 update user_profiles set is_login_enabled=false where id='20840000-0000-4000-8000-000000000001';
