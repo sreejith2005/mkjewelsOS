@@ -171,6 +171,8 @@ Design: `docs/FMS_SHEET_WORKFLOWS.md`. Migration 0632 before the web app.
 
 - [ ] **New workflow** > **From Google Sheet**: the steps, days, people and routes match the sheet; **Create draft** opens it in the builder; no order was created.
 - [ ] Upload a test file with one order per status, then the same orders with a later status: each moves as its rule says, never back; **Status to check** lists the odd one; Sold or Issued on a new order starts nothing.
+- [ ] **Upload Data**: press **Invalid records** and **Requires review**: only those rows, each with its reason and order number; press again for all. A row without a phone, or with two numbers in one cell, still starts.
+- [ ] Client 360 > **Orders**: upload an order with a client's billing number: it is there with its step; another client does not have it; someone without CRM access cannot call `crm_v1_client_orders`.
 - [ ] A workflow with **Start with Data Upload** and no status rules behaves as before: existing records are skipped.
 - [ ] The client step goes to the salesperson in the file; an unknown or shared name goes to the fallback.
 

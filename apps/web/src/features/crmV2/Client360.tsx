@@ -14,11 +14,12 @@ import { Client360Timeline } from "./Client360Timeline";
 import { ContactTab, EnquiriesTab, FamilyTab, FollowUpsTab, PurchasesTab } from "./Client360Tabs";
 import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer } from "./Client360Consent";
+import { ClientOrdersTab } from "./ClientOrdersTab";
 import { ClientBriefCard } from "./ClientBriefCard";
 import { ClientFacts, ClientHead } from "./ClientHead";
 import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
-type Tab = "overview" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
+type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family";
 type Open = "follow_up" | "remark" | "consent" | "consent_history" | null;
 
 /** Whole days between two instants, at least 0. */
@@ -70,6 +71,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
           <ClientBriefCard data={data} key={code} />
           <Segmented historyKey="client360" label="Client 360 view" onChange={setTab} options={[
             { value: "overview", label: "Overview" },
+            { value: "orders", label: "Orders" },
             { value: "timeline", label: "Timeline", count: data.journey.total },
             { value: "visits", label: "Visits", count: data.journey.counts.visit },
             { value: "purchases", label: "Purchases", count: data.journey.counts.purchase },
@@ -80,6 +82,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
           ]} value={tab} />
           <div className="mt-4">
             {tab === "overview" ? <Overview data={data} onTimeline={() => setTab("timeline")} />
+              : tab === "orders" ? <ClientOrdersTab clientCode={code} key={code} navigate={navigate} />
               : tab === "timeline" ? <Client360Timeline branches={data.branches} clientCode={code} navigate={navigate} />
               : tab === "visits" || tab === "forms_fms" ? <ContactTab clientCode={code} key={tab} navigate={navigate} tab={tab} />
               : tab === "purchases" ? <PurchasesTab clientCode={code} navigate={navigate} />
