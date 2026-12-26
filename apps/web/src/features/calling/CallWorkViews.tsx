@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { indiaDaysAgo, indiaToday, useDebounced, useServerRead } from "@/features/crm/CrmShared";
+import { AddCallsDrawer } from "./AddCallsDrawer";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CalledToday, CallsByHour, MyDay, dueShort } from "./CallDay";
 import { openCallSheet, placeCall, showSheetInline, useCallSession } from "./callSession";
@@ -366,6 +367,8 @@ export function CallLogView({ navigate, options, search }: { navigate: (to: stri
   const q = useDebounced(text.trim());
   const [page, setPage] = useState(0);
   const [logging, setLogging] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
   // Delete calls (migration 0596): pick calls, then delete them.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   useEffect(() => { setPage(0); }, [kind, days, person, q]);
@@ -401,8 +404,13 @@ export function CallLogView({ navigate, options, search }: { navigate: (to: stri
           {options.can_make ? (
             <Button className="h-10 px-3 text-sm sm:h-9" data-testid="calls-log-a-call" onClick={() => setLogging(true)} type="button" variant="secondary"><Plus aria-hidden className="h-4 w-4" />Log a call</Button>
           ) : null}
+          {options.can_make ? (
+            <Button className="h-10 px-3 text-sm sm:h-9" data-testid="calls-add-calls" onClick={() => { setAdded(null); setAdding(true); }} type="button" variant="secondary"><Plus aria-hidden className="h-4 w-4" />Add calls</Button>
+          ) : null}
         </span>
       </Toolbar>
+      {added ? <p className="mt-3 px-1 text-sm text-task-text" role="status">{added}</p> : null}
+      {adding ? <AddCallsDrawer onAdded={(message) => { setAdding(false); setAdded(message); read.reload(); }} onClose={() => setAdding(false)} /> : null}
       {logging ? <LogCallDrawer onClose={() => setLogging(false)} /> : null}
       {read.error && !data ? <div className="mt-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div>
         : !data ? <div className="mt-3"><SkeletonRows label="Loading calls" rows={8} /></div> : (

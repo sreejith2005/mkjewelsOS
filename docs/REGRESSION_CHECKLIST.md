@@ -744,3 +744,6 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Users > Roles: add MIS (works like Staff) with **Upload calling lists**, give it to a test user; they can upload in Calls and nothing else changed. Set one right to off: it is gone. Set Salary to View only: they see salary and cannot change it. Remove the role: they are Staff again. An Admin does not see **Roles**.
 - [ ] Assigned FMS step: the form is open at once; on a computer earlier answers and remarks stand beside it, on a phone **Latest update** is above it and **See all** keeps what was typed.
 - [ ] Profile photo on a phone and a computer: drag, pinch, zoom and turn; the circle is what shows beside the name. A Super Admin opens it in full from Users; an Admin cannot.
+- [ ] Calls > Team > **Phones**: **Working** and **Not working** with reasons; a person without **Review calls** calling `calls_team_phones` directly is refused.
+- [ ] After a call with a client on Android: the form opens within a few seconds and can be saved while the recording still uploads.
+- [ ] Call log > **Add calls** on an iPhone width: two rows, a WhatsApp call and a missed call; both appear once, also after adding them again.

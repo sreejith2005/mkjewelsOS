@@ -7,13 +7,16 @@
  * the calls. This only remembers what is on screen.
  */
 import { useSyncExternalStore } from "react";
-import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
+import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallRecord, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
   callRecordingUploadUrl, finishCallRecording, loadCallLog, logWhatsAppMessage, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall, whatsAppNumber,
 } from "@jewelos/data/customers/calling";
 import { nativeCallsAvailable, nativeCallsVersion, onNativeCalls, sendNativeCalls, type NativeCallEntry } from "./nativeCalls";
+import { warmCallForm } from "./callFormData";
 
-export type CallSheetTarget = Readonly<{ callId: string; store: CrmStore; clientCode: string; clientName: string | null; fromQueue: boolean }>;
+export type CallSheetTarget = Readonly<{ callId: string; store: CrmStore; clientCode: string; clientName: string | null; fromQueue: boolean;
+  /** The call, when the server already answered with it (0633): the form shows without asking again. */
+  record?: CallRecord }>;
 export type CallCountdown = Readonly<{ item: CallListItem; listId: string | null; endsAt: number }>;
 export type CallRinging = Readonly<{ number: string; caller: CallerId | null; store: CrmStore | null }>;
 /**
@@ -32,9 +35,11 @@ export type CallSessionState = Readonly<{
   round: number;
   /** The page shows the after-call sheet itself (To call on a wide screen), so no panel opens over it. */
   inline: boolean;
+  /** A call just ended and the phone is still writing it down, so there may be a form to come. */
+  finishing: boolean;
 }>;
 
-let state: CallSessionState = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false };
+let state: CallSessionState = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false, finishing: false };
 const listeners = new Set<() => void>();
 function set(change: Partial<CallSessionState>) { state = { ...state, ...change }; listeners.forEach((listener) => listener()); }
 function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
@@ -70,6 +75,7 @@ export async function placeCall(request: Readonly<{ clientCode: string; clientNa
   const target: CallSheetTarget = { callId: started.call.id, store: crmStoreOfClient(code), clientCode: code,
     clientName: started.call.client?.name ?? request.clientName, fromQueue: !!request.fromQueue };
   set({ countdown: null });
+  warmCallForm();
   if (nativeCallsAvailable()) {
     const reply = await sendNativeCalls<{ placed?: string }>("calls.dial", { callId: target.callId, number: started.dial, store: target.store });
     // The sheet waits behind the dialler, so it is there the moment the call ends (owner 2026-12-22); it fills in the
@@ -128,6 +134,8 @@ let running: Promise<void> | null = null;
 let again = false;
 let timer: number | null = null;
 let canV2 = false;
+/** Until when a call that just ended is looked for twice a second; over as soon as one was handed over. */
+let quickUntil = 0;
 /**
  * Whether this person's phone history is taken (calls.phone_history, migration 0615: the CRM and Sales departments by
  * default). Without it only calls placed from JewelOS go up; what the phone found by itself is dropped on the phone.
@@ -154,12 +162,11 @@ function later(ms: number) {
 }
 
 /** Reports one CRM's entries. A CRM the person cannot open answers nothing, so its calls wait for someone who can. */
-async function report(entries: readonly NativeCallEntry[], store: CrmStore): Promise<CallReportResult[]> {
-  const results: CallReportResult[] = [];
+async function report(entries: readonly NativeCallEntry[], store: CrmStore, saved: (part: readonly NativeCallEntry[], results: readonly CallReportResult[], store: CrmStore) => void): Promise<void> {
   for (let index = 0; index < entries.length; index += 50) {
-    results.push(...await reportCalls(entries.slice(index, index + 50).map(reportEntryOf), store));
+    const part = entries.slice(index, index + 50);
+    saved(part, await reportCalls(part.map(reportEntryOf), store), store);
   }
-  return results;
 }
 
 async function upload(entry: NativeCallEntry, result: CallReportResult, store: CrmStore): Promise<boolean> {
@@ -175,12 +182,24 @@ async function upload(entry: NativeCallEntry, result: CallReportResult, store: C
 
 async function syncOnce(): Promise<void> {
   const pending = await sendNativeCalls<{ entries: NativeCallEntry[]; waiting: number; soon?: boolean }>("calls.pending");
+  if (state.finishing !== !!pending.soon) set({ finishing: !!pending.soon });
   const all = (pending.entries ?? []).filter((entry) => !(entry.recording_wait && reportedWaiting.has(entry.entry_id)));
   const done: string[] = [];
   // Not chosen for it (0615): calls the phone found by itself never leave the phone; only calls placed from JewelOS go up.
-  const entries = phoneHistory ? all : all.filter((entry) => placedFromJewelOS(entry));
+  const entries = phoneHistory ? [...all] : all.filter((entry) => placedFromJewelOS(entry));
   for (const entry of all) if (!entries.includes(entry)) done.push(entry.entry_id);
+  // Newest first: with a long backlog, the call that just ended is not the last to be saved.
+  entries.sort((a, b) => b.ended_ms - a.ended_ms);
   const outcomes: Array<{ entry: NativeCallEntry; result: CallReportResult; store: CrmStore }> = [];
+  // The form opens the moment its call is saved; recordings and housekeeping come after it (owner 2026-12-26).
+  const saved = (part: readonly NativeCallEntry[], results: readonly CallReportResult[], store: CrmStore) => {
+    for (const result of results) {
+      const entry = part.find((item) => item.entry_id === result.entry_id);
+      if (!entry) continue;
+      outcomes.push({ entry, result, store });
+      maybeOpenSheet(entry, result, store);
+    }
+  };
   // WhatsApp calls the app saw (app 2) belong to the Calls section, on CRM V1 (migration 0591).
   const whatsapp = entries.filter((entry) => entry.channel === "whatsapp");
   for (let index = 0; index < whatsapp.length; index += 50) {
@@ -189,26 +208,23 @@ async function syncOnce(): Promise<void> {
       entry_id: entry.entry_id, direction: entry.direction, phone: entry.phone || null, started_at: new Date(entry.started_ms).toISOString(),
       ended_at: new Date(entry.ended_ms).toISOString(), duration_seconds: entry.duration_seconds, answered: entry.answered === true,
     })));
-    for (const result of results) outcomes.push({ entry: part.find((entry) => entry.entry_id === result.entry_id)!, result, store: "v1" });
+    saved(part, results, "v1");
   }
   const sim = entries.filter((entry) => entry.channel !== "whatsapp");
   for (const store of ["v1", "v2"] as const) {
     const mine = sim.filter((entry) => entry.direction === "outbound" && entry.call_id && entry.store === store);
     if (!mine.length || (store === "v2" && !canV2)) continue;
-    const results = await report(mine, store);
-    for (const result of results) outcomes.push({ entry: mine.find((entry) => entry.entry_id === result.entry_id)!, result, store });
+    await report(mine, store, saved);
   }
   // Every other call on the phone (migration 0592): incoming, missed, rejected, and calls dialled from the phone's own
   // dialler. They belong to the Calls section, on CRM V1: a client's call goes on their Timeline, any other number is
   // kept in the person's own Call log only.
   const others = sim.filter((entry) => entry.direction === "inbound" || !entry.call_id);
   if (others.length) {
-    const results = await report(others, "v1");
-    for (const result of results) outcomes.push({ entry: others.find((entry) => entry.entry_id === result.entry_id)!, result, store: "v1" });
+    await report(others, "v1", saved);
   }
 
   for (const { entry, result, store } of outcomes) {
-    if (!entry) continue;
     if (result.action === "dropped") { done.push(entry.entry_id); continue; }
     if (result.client_code && entry.phone && !marked.has(entry.phone)) {
       marked.add(entry.phone);
@@ -220,10 +236,10 @@ async function syncOnce(): Promise<void> {
     if (result.action === "upload" && !(await upload(entry, result, store))) continue;
     done.push(entry.entry_id);
   }
-  for (const { entry, result, store } of outcomes) maybeOpenSheet(entry, result, store);
   if (done.length) await sendNativeCalls("calls.ack", { entryIds: done });
+  if (outcomes.length) quickUntil = 0;
   if (outcomes.length) set({ round: state.round + 1 });
-  if (pending.waiting > 0 || uploads.size > 0) later(pending.soon ? 1_500 : 15_000);
+  if (pending.waiting > 0 || uploads.size > 0) later(!pending.soon ? 15_000 : Date.now() < quickUntil ? 500 : 1_500);
 }
 
 /** A call the person placed with JewelOS's own Call button (not one the phone's history or WhatsApp showed). */
@@ -232,15 +248,16 @@ function placedFromJewelOS(entry: NativeCallEntry): boolean {
 }
 
 /** The call the person just made opens its sheet when the phone hands it over (also after the page was reloaded). */
-function maybeOpenSheet(entry: NativeCallEntry | undefined, result: CallReportResult, store: CrmStore) {
+function maybeOpenSheet(entry: NativeCallEntry, result: CallReportResult, store: CrmStore) {
   // The call placed from the app has ended and been handed over: its sheet (already open behind the dialler) stays.
   if (state.dialing && state.dialing.callId === result.call_id) { set({ sheet: state.sheet ?? state.dialing, dialing: null }); return; }
-  if (!entry || result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
+  if (result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
   // Every call with a client asks for its sheet as soon as it ends (migration 0591): calls made, answered calls from
   // clients and WhatsApp calls. A missed call waits under To fill in.
   if (entry.direction === "inbound" && entry.answered !== true) return;
   const recent = Date.now() - entry.ended_ms < 15 * 60_000;
-  if (recent && result.client_code) set({ sheet: { callId: result.call_id, store, clientCode: result.client_code, clientName: null, fromQueue: false } });
+  if (recent && result.client_code) set({ sheet: { callId: result.call_id, store, clientCode: result.client_code, clientName: result.call?.client?.name ?? null, fromQueue: false,
+    ...(result.call ? { record: result.call } : {}) } });
 }
 
 /** Hands over what the phone has. One run at a time; a request during a run runs once more after it. */
@@ -295,9 +312,12 @@ async function identify(number: string) {
 export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean }>): () => void {
   canV2 = options.canV2;
   phoneHistory = options.phoneHistory;
+  quickUntil = Date.now() + 12_000;
   if (!nativeCallsAvailable()) return () => {};
   const stop = onNativeCalls((event) => {
     if (event.kind === "calls.changed") {
+      warmCallForm();
+      quickUntil = Date.now() + 12_000;
       // The call just placed ended: its sheet opens now, before the phone has written its call log (migration 0591).
       if (state.dialing) set({ ringing: null, sheet: state.sheet ?? state.dialing, dialing: null });
       else set({ ringing: null });
@@ -331,8 +351,8 @@ export async function refreshCalls(me: string): Promise<void> {
 /** For tests: forget everything this page remembered. `phoneHistory` stands in for startCallSync's. */
 export function resetCallSessionForTests(options: Readonly<{ phoneHistory?: boolean }> = {}) {
   phoneHistory = options.phoneHistory ?? false;
-  state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false };
-  uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false;
+  state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false, finishing: false };
+  uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false; quickUntil = 0;
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
 }

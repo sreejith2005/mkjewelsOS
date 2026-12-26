@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { callFormSources, callPhoneAnswer, formatPhone, phoneKey, type CallAutofillMapping, type CrmStore, type FormAnswers, type FormCrmServices, type FormTemplateDefinition } from "@jewelos/core";
-import { loadFormDynamicOptions, loadTaskForms, submitForm } from "@/features/forms/api";
+import { callFormSources, callPhoneAnswer, formatPhone, phoneKey, type CallAutofillMapping, type CrmStore, type FormAnswers, type FormCrmServices } from "@jewelos/core";
+import { submitForm } from "@/features/forms/api";
 import { errorMessage } from "@/lib/format";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { FormRenderer } from "@/features/forms/FormRenderer";
 import { useFormCrmServices } from "@/features/forms/crmServicesContext";
-
-type Loaded = Readonly<{ definition: FormTemplateDefinition; options: Awaited<ReturnType<typeof loadFormDynamicOptions>> }>;
+import { callFormData, type CallFormData } from "./callFormData";
 
 /** The call that opened the form: its number, the client's name it already shows, and its CRM. */
 export type CallFormCall = Readonly<{ phone: string | null; clientName: string | null; store: CrmStore }>;
@@ -28,16 +27,14 @@ export function CallForm({ templateId, call, autofill, onSubmitted, onEdited }: 
   /** The person changed an answer: leaving now would lose it. */
   onEdited?: ((edited: boolean) => void) | undefined;
 }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<CallFormData | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all([loadTaskForms([templateId], []), loadFormDynamicOptions()])
-      .then(([forms, options]) => {
-        const bundle = forms.bundles.find((item) => item.id === templateId);
+    callFormData(templateId)
+      .then((form) => {
         if (!live) return;
-        if (!bundle) { setError("This form is no longer available."); return; }
-        setLoaded({ definition: { name: bundle.name, description: bundle.description ?? undefined, sections: bundle.sections, fields: bundle.fields }, options });
+        if (form) setLoaded(form); else setError("This form is no longer available.");
       })
       .catch((caught: unknown) => { if (live) setError(errorMessage(caught)); });
     return () => { live = false; };

@@ -39,7 +39,7 @@ maintained documents:
 | `docs/PERMISSION_MANAGEMENT.md` | How access is decided, Who has access, "Everyone, except" / "Only" and their save contract |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
-| `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report, phone setup, deploy and owner checklist |
+| `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report and whose phone sends calls, added calls, phone setup, deploy and owner checklist |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |
 

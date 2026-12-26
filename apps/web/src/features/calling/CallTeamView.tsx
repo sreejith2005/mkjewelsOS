@@ -4,6 +4,7 @@ import { loadCallTeam } from "@jewelos/data/customers/calling";
 import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
+import { CallPhones } from "./CallPhones";
 import { CallReportPanel } from "./CallReportPanel";
 import { Filter, ListHeading, Toolbar } from "./CallWorkViews";
 
@@ -13,7 +14,7 @@ const COLUMNS = [
 ] as const;
 
 /**
- * Team (migration 0591, "Review calls"): per person the clients assigned, called and still pending, calls, connected,
+ * Team (migration 0591, "Review calls"): whose phone sends its calls (0633); per person the clients assigned, called and still pending, calls, connected,
  * not connected, interested, talk time, WhatsApp, missed, not filled in and follow-ups due; then the calling report by
  * person and offer. The CSV only for "Download call reports".
  */
@@ -25,6 +26,7 @@ export function CallTeamView({ options }: { options: CallOptions }) {
   const reportFilters: CallFilters = team ? { from: team.period.from, to: team.period.to, offer: offer || undefined } : {};
   return (
     <div className="space-y-4" data-testid="calls-team">
+      <CallPhones />
       <Toolbar>
         <Filter label="Period" onChange={setPeriod} options={CALL_PERIODS} value={period} />
         {options.offers?.length ? <Filter label="Offer" onChange={setOffer} options={[{ value: "", label: "All offers" }, ...options.offers.map((item) => ({ value: item.id, label: item.name }))]} value={offer} /> : null}

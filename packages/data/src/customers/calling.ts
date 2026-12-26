@@ -13,6 +13,7 @@ import {
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
   parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
+  parseCallTeamPhones, type AddedCall, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -267,6 +268,28 @@ export async function loadCallTeam(filters: Readonly<Record<string, string | und
   const { data, error } = await retryInterruptedRead(() => db().rpc(crmRpc("crm_v2_call_team", CALLS_STORE), { p_filters: filters as Json }));
   if (error) throw error;
   return as<CallTeam>(data);
+}
+
+/** Whose phone hands over its calls and whose does not (migration 0633, "Review calls"). */
+export async function loadCallTeamPhones(): Promise<readonly CallTeamPhone[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_team_phones"));
+  if (error) throw error;
+  return parseCallTeamPhones(data);
+}
+
+/** Tells the server what this person's phone allows, for Team > Phones. Never a number. */
+export async function reportCallPhone(phone: Readonly<{ deviceId: string; kind: CallPhoneKind; appVersion: number | null; setup: Partial<Record<CallPhoneStep, boolean>> }>): Promise<void> {
+  const { error } = await db().rpc("calls_phone_seen", {
+    p_device_id: phone.deviceId, p_kind: phone.kind, p_setup: phone.setup, ...(phone.appVersion === null ? {} : { p_app_version: phone.appVersion }),
+  });
+  if (error) throw error;
+}
+
+/** Calls the person adds themselves, up to ADDED_CALL_LIMIT (CRM V1). */
+export async function addCalls(calls: readonly AddedCall[]): Promise<AddedCallsResult> {
+  const { data, error } = await db().rpc(crmRpc("crm_v2_call_add", CALLS_STORE), { p_calls: calls as unknown as Json });
+  if (error) throw error;
+  return as<AddedCallsResult>(data);
 }
 
 /** WhatsApp calls the Android app saw (CRM V1). */

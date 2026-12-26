@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   reportWhatsAppCalls: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
+vi.mock("./callFormData", () => ({ warmCallForm: vi.fn() }));
 import { answerWhatsAppCheck, callSessionState, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
 
 const NONCE = "b".repeat(64);
@@ -266,5 +267,32 @@ describe("the sheet at once, the recording later (migration 0595)", () => {
     await syncCalls();
     expect(mocks.reportCalls).toHaveBeenLastCalledWith([expect.objectContaining({ entry_id: "l-9", recording: { mime: "audio/mp4", bytes: 9000 } })], "v1");
     expect(sent.find((message) => message.kind === "calls.ack")).toMatchObject({ entryIds: ["l-9"] });
+  });
+});
+
+describe("the form the moment the call is saved (0633)", () => {
+  it("opens with the call the server answered, before the recording is handed over", async () => {
+    inApp(5);
+    const entry = { entry_id: "l-20", call_id: null, store: null, direction: "inbound", phone: "+919820058701", started_ms: Date.now() - 60_000,
+      ended_ms: Date.now() - 2_000, duration_seconds: 50, answered: true, uploaded: false, channel: "phone", recording: { mime: "audio/mp4", bytes: 9000 } };
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [entry], waiting: 0 } : {});
+    const record = { ...CALL, status: "ended", duration_seconds: 50 };
+    mocks.reportCalls.mockResolvedValue([{ entry_id: "l-20", action: "upload", call_id: CALL.id, upload_path: "t/main/y.m4a", mime: "audio/mp4", client_code: "MKC-101", needs_outcome: true, call: record }]);
+    // The upload address never arrives.
+    mocks.callRecordingUploadUrl.mockReturnValue(new Promise(() => undefined));
+    void syncCalls();
+    await settle(); await settle();
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id, clientName: "Zzq Ravi", record });
+  });
+
+  it("saves the call that just ended before an older backlog", async () => {
+    inApp(5);
+    const entries = Array.from({ length: 60 }, (_, index) => ({ entry_id: `b-${index}`, call_id: null, store: null, direction: "inbound", phone: "+919820058701",
+      started_ms: Date.now() - (60 - index) * 3_600_000 - 60_000, ended_ms: Date.now() - (60 - index) * 3_600_000, duration_seconds: 5, answered: true, uploaded: false, channel: "phone" }));
+    phone = (message) => (message.kind === "calls.pending" ? { entries, waiting: 0 } : {});
+    mocks.reportCalls.mockImplementation((part: Array<{ entry_id: string }>) => Promise.resolve(part.map((item) => ({ entry_id: item.entry_id, action: "done", call_id: item.entry_id, client_code: null, needs_outcome: false }))));
+    await syncCalls();
+    expect(mocks.reportCalls.mock.calls[0]![0][0]).toMatchObject({ entry_id: "b-59" });
+    expect(mocks.reportCalls).toHaveBeenCalledTimes(2);
   });
 });

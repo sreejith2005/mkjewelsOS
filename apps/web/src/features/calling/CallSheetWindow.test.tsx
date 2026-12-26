@@ -2,14 +2,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
-const api = vi.hoisted(() => ({ closeOverlay: vi.fn(), syncCalls: vi.fn(), startCallSync: vi.fn(() => () => {}), session: { sheet: null as null | { callId: string } } }));
+const api = vi.hoisted(() => ({ closeOverlay: vi.fn(), syncCalls: vi.fn(), startCallSync: vi.fn(() => () => {}), finishing: false, session: { sheet: null as null | { callId: string } } }));
 vi.mock("./nativeCalls", () => ({ closeOverlay: api.closeOverlay, nativeCallsAvailable: () => false }));
-vi.mock("./callSession", () => ({ syncCalls: api.syncCalls, startCallSync: api.startCallSync, useCallSession: () => api.session }));
+vi.mock("./callFormData", () => ({ warmCallForm: vi.fn() }));
+vi.mock("./callSession", () => ({ callSessionState: () => ({ round: 0, finishing: api.finishing }), syncCalls: api.syncCalls, startCallSync: api.startCallSync, useCallSession: () => api.session }));
 vi.mock("./AfterCallSheet", () => ({ AfterCallSheet: () => <div>After-call form</div> }));
 
 import { CallSheetWindow } from "./CallSheetWindow";
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); api.session.sheet = null; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); api.session.sheet = null; api.finishing = false; });
 
 describe("floating after-call card", () => {
   it("shows the call's form", () => {
@@ -28,6 +29,18 @@ describe("floating after-call card", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
     expect(screen.getByText("Nothing to fill in for this call.")).toBeTruthy();
     expect(api.closeOverlay).toHaveBeenCalled();
+  });
+
+  it("waits while the phone is still writing the call (0633)", async () => {
+    vi.useFakeTimers();
+    api.syncCalls.mockResolvedValue(undefined); api.finishing = true;
+    render(<CallSheetWindow allowed canV2={false} phoneHistory />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(7_000); });
+    expect(screen.getByText("Saving the call…")).toBeTruthy();
+    expect(api.closeOverlay).not.toHaveBeenCalled();
+    api.finishing = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    expect(screen.getByText("Nothing to fill in for this call.")).toBeTruthy();
   });
 
   it("does not start calls for an account without them", () => {
