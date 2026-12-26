@@ -65,3 +65,18 @@ Apply 0632 before the web app goes live: the old database ignores status rules.
 - **Totals are buttons**: a total lists its own rows.
 - **Speed.** `fms_upload_private.run_queue()` works in groups of 25 for up to 8 of the job's 10 seconds, saving each
   group, instead of 50 rows every 10 seconds.
+
+## The client of an order (migration 0636, owner 2026-12-26)
+
+- An uploaded column of type **Phone number** says whose order it is. `fms_upload_private.records.phones` keeps the
+  normalized numbers (a trigger; existing records were filled).
+- **Client 360 > Orders** (`crm_v1_client_orders` / `crm_v2_client_orders`, body `crm_client_orders__v2`) finds the orders
+  by the client's numbers when it is opened: nothing is copied, so the step is always the present one, a number added later
+  finds earlier orders, and a corrected number moves the order. Only within the client's franchise (one number may be two
+  people in Mumbai and Ahmedabad).
+- An upload never creates or changes a client, and an order is not a contact: it does not change "Last interaction".
+- **Access.** Whoever may open the client (`crm.view`, franchise) sees the order with the columns ticked **Show to User**;
+  numbers are masked without full-number access. **View order** only for those who may see the work. No new permission.
+- The upload's results say how many of its numbers are clients (`fms_upload_client_matches`, counts only, for people with
+  CRM access).
+- Kiara has no read tool for this; the app help describes it.

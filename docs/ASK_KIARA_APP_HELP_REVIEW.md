@@ -586,3 +586,7 @@ Replaces the matching lines of 2026-12-22.
 ## FMS uploads (2026-12-26, migration 0635)
 
 - [ ] Kiara says only the **Unique Key** and **Required** columns must be filled, that a total such as **Invalid records** shows its own rows, and that **Retry failed rows** follows a corrected cause.
+
+## Orders on Client 360 (2026-12-26, migration 0636)
+
+- [ ] Client 360 > **Orders** lists uploaded FMS orders by the client's numbers, with **View order** for those who may see the work. An upload creates no client. No Kiara read tool.

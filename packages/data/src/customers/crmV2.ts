@@ -9,6 +9,7 @@ import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
 import { currentCrmStore, customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
+import type { FmsImportedField } from "@jewelos/core";
 import { DIAL_PAGE_SIZE, dialPerson, dialQuery, type DialPage } from "@jewelos/core/walkinDial";
 import type { ClientPersona } from "@jewelos/core/clientPersona";
 import type { CustomerTimelineEntry, CustomerTimelineFilter } from "./api";
@@ -103,6 +104,21 @@ export async function loadCrmV2Client360(clientCode: string): Promise<CrmV2Clien
   if (error) throw error;
   // Shape fixed by migration 0532.
   return data as unknown as CrmV2Client360 | CrmV2Merged;
+}
+
+/** One of the client's orders, uploaded into an FMS workflow with their number (migration 0636). */
+export type CrmClientOrder = Readonly<{
+  id: string; title: string; reference: string; workflow: string; status: string; branch: string | null; imported_at: string; completed_at: string | null;
+  stage: string | null; assignee: string | null; due_at: string | null; late: boolean | null; can_open: boolean; values: readonly FmsImportedField[];
+}>;
+export type CrmClientOrders = Readonly<{ total: number; open: number; rows: readonly CrmClientOrder[] }>;
+export const CRM_ORDERS_PAGE_SIZE = 25;
+
+export async function loadCrmClientOrders(clientCode: string, offset = 0): Promise<CrmClientOrders> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc(clientRpc("crm_v2_client_orders", clientCode), { p_client_code: clientCode, p_offset: offset, p_limit: CRM_ORDERS_PAGE_SIZE }));
+  if (error) throw error;
+  // Shape fixed by migration 0636.
+  return data as unknown as CrmClientOrders;
 }
 
 export function isCrmV2Merged<T extends object>(value: T | CrmV2Merged): value is CrmV2Merged {

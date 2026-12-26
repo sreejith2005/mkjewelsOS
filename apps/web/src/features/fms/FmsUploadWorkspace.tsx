@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImportedFields } from "./FmsImportedFields";
 import { type FmsUploadSchema, formatKolkataDateTime } from "@jewelos/core";
-import { appendFmsUpload, beginFmsUpload, confirmFmsUpload, getFmsUploadBatch, listFmsUploadBatches, listFmsUploadRecords, prepareFmsUpload, retryFmsUpload } from "@jewelos/data/fms/upload";
+import { appendFmsUpload, beginFmsUpload, confirmFmsUpload, getFmsUploadBatch, getFmsUploadClientMatches, listFmsUploadBatches, listFmsUploadRecords, prepareFmsUpload, retryFmsUpload } from "@jewelos/data/fms/upload";
 import { Button, Modal, Notice } from "@/components/ui";
 import { FmsUploadFilePicker } from "./FmsUploadSchemaEditor";
 import { uploadHeaders, uploadRows, type UploadSheet } from "./uploadFile";
@@ -61,6 +61,17 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
   const [history, setHistory] = useState<Awaited<ReturnType<typeof listFmsUploadBatches>> | null>(null);
   const [records, setRecords] = useState<Awaited<ReturnType<typeof listFmsUploadRecords>> | null>(null);
   const attempt = useRef<string | null>(null);
+  // Which orders belong to clients (0636): beside the results, never in their way.
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof getFmsUploadClientMatches>>>(null);
+  const hasPhones = schema.fields.some(field => field.type === "phone");
+  const settled = batch?.status;
+  useEffect(() => {
+    setMatches(null);
+    if (!batchId || !hasPhones || !settled || settled === "queued" || settled === "draft") return;
+    let active = true;
+    getFmsUploadClientMatches(batchId).then(next => { if (active) setMatches(next); }, () => undefined);
+    return () => { active = false; };
+  }, [batchId, hasPhones, settled]);
 
   const mapping = useMemo(() => {
     if (!file) return null;
@@ -128,6 +139,7 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
         <p className="text-sm"><strong>{batch.total.toLocaleString()} rows</strong> · <span className="capitalize">{batch.status}</span>{batch.status === "queued" ? ` · ${(batch.total - (batch.counts.new ?? 0) - (batch.counts.update ?? 0)).toLocaleString()} done` : ""}</p>
         <Totals onSelect={changeFilter} selected={filter} counts={batch.status === "preview" ? Object.fromEntries(Object.keys(labels).slice(0,11).filter(key => schema.statusField || !["update", "skipped"].includes(key)).map(key => [key,batch.counts[key] ?? 0])) : batch.counts} />
         {batch.status === "preview" ? <p className="text-sm">{batch.counts.new ? batch.counts.new.toLocaleString() + (batch.counts.new === 1 ? " new workflow is expected to start." : " new workflows are expected to start.") : "No new records found."}{batch.counts.update ? " " + batch.counts.update.toLocaleString() + (batch.counts.update === 1 ? " running workflow will be updated." : " running workflows will be updated.") : ""}</p> : null}
+        {matches?.withPhone ? <p className="text-sm">{matches.clients.toLocaleString()} of {matches.withPhone.toLocaleString()} phone numbers are clients. Their orders show in Client 360.{matches.withoutPhone ? ` ${matches.withoutPhone.toLocaleString()} without a phone number.` : ""}</p> : null}
         {batch.status === "queued" ? <Notice>Processing continues after you close this window.</Notice> : null}
         {batch.status === "paused" ? <Notice>Processing is paused because this workflow version is inactive.</Notice> : null}
         {batch.status === "done" && (batch.counts.started || batch.counts.updated) ? <Notice>{schema.statusField ? "Upload finished." : "New records imported successfully."}</Notice> : null}
