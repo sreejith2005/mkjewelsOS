@@ -7,7 +7,7 @@ CRM V1 client database (the main store) in three ways that all produce one typed
 | Mode | What the person does | How it becomes a query |
 |---|---|---|
 | Ask | Types in English, Hindi or Hinglish | `interpretQueryText`: fixed rules, no AI. Shows what it understood, asks when a word has two meanings (gold), refuses change words (delete, hatao, badlo) |
-| Builder | Picks conditions, columns, sort, a row limit | The customer table filter editor (`GroupEditor`, `ColumnPicker`) |
+| Builder | Picks conditions, columns, sort, a row limit | The Clients filter editor (`GroupEditor`) and its own `ColumnPicker` |
 | SQL | Writes `SELECT … FROM customers WHERE … ORDER BY … LIMIT n` | `parseQuerySql`: a parser for a small read-only subset |
 
 ## Security model
