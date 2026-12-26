@@ -36,8 +36,8 @@ technical and computed fields out. Sensitive fields carry `restricted =
   letters): possible, only when asked.
 - One customer counts once, with the best level and the kinds of fact that matched.
 
-`customer.search_client_ids` is the one entry point: `customer_list`, `customer.table_where`
-(the Customer table) and exports all call it, so counts agree. The old hidden limit of
+`customer.search_client_ids` is the one entry point: every reader calls it through
+`customer.matching_sql` (0643), so counts agree. The old hidden limit of
 5,000 name matches is gone.
 
 ## Keeping it current
@@ -111,7 +111,7 @@ data problem is shown only with `include_data_problems = true`, a Data problems 
 "Search all data", codes, family codes) no longer bring them in. `customer_list` returns
 `data_problem_total` (shown customers with a problem); `customer_search_data_counts` takes
 `p_include_data_problems`; word counts and the list's value counts cover only customers shown
-by default; the table and exports read `customer.table_where`, which applies the same rule.
+by default; the list, Query Studio and exports read `customer.matching_sql` (0643), the one rule.
 
 ## Proof, topics and Match (migrations 0637-0639, owner 2026-12-26)
 
@@ -122,7 +122,7 @@ by default; the table and exports read `customer.table_where`, which applies the
 `customer.search_data_hits(terms, scopes, client_ids, else)` returns **one row per matching fact**: client, fact, scope,
 strength, how it matched, the plan row and (for a page of clients) the matched words. That row is the proof.
 `search_data_match` (best strength per client), `search_data_client_ids`, `customer_search_data_counts` and
-`customer_search_data_why` all read it; `customer_list` and `customer.table_where` (the table and exports) call those.
+`customer_search_data_why` all read it; `customer.matching_sql` (the list, Query Studio and exports) calls those.
 There is no second word list, so a client without a proof row cannot be returned. Do not add matching anywhere else: add a
 row to `customer.search_plan`, which turns each term into index conditions (`tsquery` or cleaned codes), strongest first.
 
