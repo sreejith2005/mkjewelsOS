@@ -9,7 +9,7 @@ import { fmsAiCatalogFromData } from "./ai/catalog";
 import type { FmsAiSettings } from "./ai/api";
 
 const mocks = vi.hoisted(() => ({ saveFmsDraft: vi.fn(), publishFmsFlow: vi.fn(), saveFmsContextAssigneeDefault: vi.fn(), askFmsAi: vi.fn() }));
-vi.mock("./api", () => ({ saveFmsDraft: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: mocks.saveFmsContextAssigneeDefault }));
+vi.mock("./api", () => ({ saveFmsDraftOrNewVersion: mocks.saveFmsDraft, publishFmsFlow: mocks.publishFmsFlow, saveFmsContextAssigneeDefault: mocks.saveFmsContextAssigneeDefault }));
 vi.mock("./ai/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("./ai/api")>()), askFmsAi: mocks.askFmsAi }));
 
 const FORM = "00000000-0000-4000-8000-000000000001";
