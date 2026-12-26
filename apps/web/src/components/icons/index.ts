@@ -228,6 +228,8 @@ export { Tags } from "./Tags";
 export { Target } from "./Target";
 export { TerminalSquare } from "./TerminalSquare";
 export { TestTube2 } from "./TestTube2";
+export { ThumbsDown } from "./ThumbsDown";
+export { ThumbsUp } from "./ThumbsUp";
 export { TimerOff } from "./TimerOff";
 export { Trash2 } from "./Trash2";
 export { TrendDown } from "./TrendDown";

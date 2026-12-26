@@ -1,7 +1,7 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Loader2, Pause, Play, RotateCcw, RotateCw } from "@/components/icons";
-import { EVIDENCE_PLAYBACK_MAX_MS, formatAudioOffset, type AnalysisTranscriptSegment } from "@jewelos/core";
-import { AnalysisActionError, fetchEvidenceAudio } from "@jewelos/data";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { Download, Loader2, Pause, Play, RotateCcw, RotateCw } from "@/components/icons";
+import { EVIDENCE_PLAYBACK_MAX_MS, formatAudioOffset, speechBars, type AnalysisTranscriptSegment } from "@jewelos/core";
+import { AnalysisActionError, DOWNLOAD_MAX_MS, downloadConversationAudio, fetchEvidenceAudio } from "@jewelos/data";
 import { cn } from "@/lib/utils";
 
 export type AudioPlayerHandle = { playFrom: (ms: number) => void };
@@ -14,8 +14,8 @@ type Clip = { url: string; startMs: number };
  * the player asks for the next window when one ends. Every listen is audited.
  */
 export const AudioPlayer = forwardRef<AudioPlayerHandle, {
-  sessionId: string; durationMs: number; segments: readonly AnalysisTranscriptSegment[]; onPosition?: (ms: number) => void;
-}>(function AudioPlayer({ sessionId, durationMs, segments, onPosition }, ref) {
+  sessionId: string; durationMs: number; segments: readonly AnalysisTranscriptSegment[]; onPosition?: (ms: number) => void; canDownload?: boolean;
+}>(function AudioPlayer({ sessionId, durationMs, segments, onPosition, canDownload = false }, ref) {
   const audio = useRef<HTMLAudioElement>(null);
   const [clip, setClip] = useState<Clip | null>(null);
   const pendingSeek = useRef<{ ms: number; play: boolean } | null>(null);
@@ -24,7 +24,9 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rate, setRate] = useState<(typeof RATES)[number]>(1);
+  const [volume, setVolume] = useState(1);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [saving, setSaving] = useState<number | null>(null);
   const requestToken = useRef(0);
 
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url); }, [clip]);
@@ -89,34 +91,42 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, {
     const end = clip.startMs + element.duration * 1000;
     if (end < durationMs - 500) void loadAt(end, true); else { setPlaying(false); setPosition(durationMs); }
   };
-  useEffect(() => { if (audio.current) audio.current.playbackRate = rate; }, [rate]);
+  useEffect(() => { if (audio.current) { audio.current.playbackRate = rate; audio.current.volume = volume; } }, [rate, volume, clip]);
+  const download = async () => {
+    setSaving(0); setError(null);
+    try {
+      const url = URL.createObjectURL(await downloadConversationAudio(sessionId, durationMs, setSaving));
+      const link = document.createElement("a"); link.href = url; link.download = `conversation-${sessionId.slice(0, 8)}.wav`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (cause) { setError(cause instanceof AnalysisActionError ? cause.message : "The audio could not be downloaded. Try again in ten minutes."); } finally { setSaving(null); }
+  };
 
-  const shown = scrub ?? position;
-  const known = segments.filter((segment) => segment.speaker !== "unknown");
-  return <div aria-label="Conversation audio" className="rounded-2xl border border-task-border bg-task-bg/95 p-3 shadow-lift backdrop-blur" role="region">
+  const shown = scrub ?? position; const share = shown / Math.max(durationMs, 1);
+  const bars = useMemo(() => speechBars(segments, durationMs), [segments, durationMs]);
+  const round = "flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text disabled:opacity-50";
+  return <div aria-label="Conversation audio" className="space-y-2" role="region">
     <audio className="hidden" onEnded={onEnded} onLoadedMetadata={onLoaded} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} onTimeUpdate={onTime} preload="auto" ref={audio} src={clip?.url} />
-    <div className="flex items-center gap-2">
-      <button aria-label={playing ? "Pause" : "Play"} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-on-gold shadow-gold transition active:scale-95 disabled:opacity-50" disabled={loading && !playing} onClick={toggle} type="button">
-        {loading && !playing ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : playing ? <Pause aria-hidden className="size-5" /> : <Play aria-hidden className="ml-0.5 size-5" />}
-      </button>
-      <button aria-label="Back 10 seconds" className="flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => seek(position - 10_000, playing)} type="button"><RotateCcw aria-hidden className="size-5" /></button>
-      <div className="min-w-0 flex-1">
-        <div aria-hidden className="relative mb-1 h-2 overflow-hidden rounded-full bg-task-muted">
-          {known.map((segment) => <span className={cn("absolute inset-y-0", segment.speaker === "employee" ? "bg-gold/50" : "bg-task-text-muted/40")} key={segment.segment_id}
-            style={{ left: `${(segment.start_ms / Math.max(durationMs, 1)) * 100}%`, width: `${Math.max(0.4, ((segment.end_ms - segment.start_ms) / Math.max(durationMs, 1)) * 100)}%` }} />)}
-          <span className="absolute inset-y-0 left-0 bg-gold" style={{ width: `${(shown / Math.max(durationMs, 1)) * 100}%`, opacity: 0.35 }} />
-        </div>
-        <input aria-label="Position in conversation" aria-valuetext={`${formatAudioOffset(shown)} of ${formatAudioOffset(durationMs)}`} className="block h-6 w-full cursor-pointer accent-gold" max={Math.max(durationMs, 1)} min={0}
-          onChange={(event) => { const value = Number(event.target.value); if (scrub === null) seek(value, playing); else setScrub(value); }}
-          onKeyUp={() => { if (scrub !== null) { seek(scrub, playing); setScrub(null); } }}
-          onPointerDown={() => setScrub(position)} onPointerUp={(event) => { seek(Number((event.target as HTMLInputElement).value), playing); setScrub(null); }}
-          step={1000} type="range" value={Math.min(shown, Math.max(durationMs, 1))} />
-        <div className="flex justify-between text-xs tabular-nums text-task-text-muted"><span>{formatAudioOffset(shown)}</span><span>{formatAudioOffset(durationMs)}</span></div>
-      </div>
-      <button aria-label="Forward 10 seconds" className="flex size-11 shrink-0 items-center justify-center rounded-full text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={() => seek(position + 10_000, playing)} type="button"><RotateCw aria-hidden className="size-5" /></button>
-      <button aria-label={`Playback speed ${rate} times. Change speed`} className="min-h-11 min-w-12 shrink-0 rounded-lg border border-task-border px-2 text-xs font-semibold tabular-nums text-task-text hover:border-gold/50" onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]!)} type="button">{rate}×</button>
+    {/* The bars are how much was said and by whom; the slider over them moves through the chat. */}
+    <div className="relative rounded-lg has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold">
+      <div aria-hidden className="flex h-14 items-center gap-0.5">{bars.map((bar, index) => <span className={cn("min-w-0 flex-1 rounded-full", bar.speaker === "customer" ? "bg-success" : bar.speaker === "employee" ? "bg-gold" : "bg-task-text-muted", (index + 0.5) / bars.length > share && "opacity-35")} key={index} style={{ height: `${Math.max(6, bar.level * 100)}%` }} />)}</div>
+      <span aria-hidden className="absolute inset-y-0 w-0.5 rounded-full bg-task-text" style={{ left: `${Math.min(99.5, share * 100)}%` }} />
+      <input aria-label="Position in conversation" aria-valuetext={`${formatAudioOffset(shown)} of ${formatAudioOffset(durationMs)}`} className="absolute inset-0 size-full cursor-pointer opacity-0" max={Math.max(durationMs, 1)} min={0}
+        onChange={(event) => { const value = Number(event.target.value); if (scrub === null) seek(value, playing); else setScrub(value); }}
+        onKeyUp={() => { if (scrub !== null) { seek(scrub, playing); setScrub(null); } }}
+        onPointerDown={() => setScrub(position)} onPointerUp={(event) => { seek(Number((event.target as HTMLInputElement).value), playing); setScrub(null); }}
+        step={1000} type="range" value={Math.min(shown, Math.max(durationMs, 1))} />
     </div>
-    {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
-    <p className="mt-1 text-xs text-task-text-muted">Gold marks the salesperson, grey the customer, where we are sure. Every listen is recorded.</p>
+    <div className="flex justify-between text-xs tabular-nums text-task-text-muted"><span>{formatAudioOffset(shown)}</span><span className="flex gap-3"><span><span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-gold" />Salesperson</span><span><span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-success" />Customer</span></span><span>{formatAudioOffset(durationMs)}</span></div>
+    <div className="flex items-center justify-center gap-1">
+      <button aria-label={`Playback speed ${rate} times. Change speed`} className="min-h-11 min-w-12 shrink-0 rounded-full text-sm font-bold tabular-nums text-task-text hover:bg-task-muted" onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]!)} type="button">{rate}×</button>
+      <button aria-label="Back 10 seconds" className={round} onClick={() => seek(position - 10_000, playing)} type="button"><RotateCcw aria-hidden className="size-5" /></button>
+      <button aria-label={playing ? "Pause" : "Play"} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gold-sheen text-on-gold transition active:scale-95 disabled:opacity-50" disabled={loading && !playing} onClick={toggle} type="button">
+        {loading && !playing ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : playing ? <Pause aria-hidden className="size-5" weight="fill" /> : <Play aria-hidden className="ml-0.5 size-5" weight="fill" />}
+      </button>
+      <button aria-label="Forward 10 seconds" className={round} onClick={() => seek(position + 10_000, playing)} type="button"><RotateCw aria-hidden className="size-5" /></button>
+      <input aria-label="Volume" className="w-16 accent-gold" max={1} min={0} onChange={(event) => setVolume(Number(event.target.value))} step={0.1} type="range" value={volume} />
+      {canDownload ? <button aria-label={saving === null ? "Download audio" : `Preparing the audio, ${Math.round(saving * 100)}%`} className={round} disabled={saving !== null || durationMs > DOWNLOAD_MAX_MS} onClick={() => void download()} title={durationMs > DOWNLOAD_MAX_MS ? "Chats over 55 minutes cannot be downloaded" : "Download audio"} type="button">{saving === null ? <Download aria-hidden className="size-5" /> : <span className="text-xs font-bold tabular-nums">{Math.round(saving * 100)}%</span>}</button> : null}
+    </div>
+    {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
   </div>;
 });

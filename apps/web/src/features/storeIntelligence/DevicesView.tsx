@@ -1,68 +1,73 @@
+import { useState } from "react";
+import { formatRecordedTotal, istDateKey, RECORDING_STATES_LABEL, relativeTime, type DeviceRecording, type DeviceRow } from "@jewelos/core";
+import { siAddDays, siPeriodRange } from "@jewelos/core/salesScore/analytics";
+import { fetchDeviceOverview, nameRecordingDevice, WorkspaceError } from "@jewelos/data";
+import { fetchSiOptions } from "@jewelos/data/recordingAnalytics";
+import { Pencil, Smartphone, Zap } from "@/components/icons";
+import { Chip, Dot, IconTile, Pills, type Tone } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
-import { useEffect, useRef, useState } from "react";
-import { Search } from "@/components/icons";
-import { DEVICE_STATUS, DEVICE_STATUSES, formatRecordedTotal, relativeTime, type DeviceStatus } from "@jewelos/core";
-import { fetchDevices } from "@jewelos/data";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { siPath } from "./routes";
-import { Disclosure, EmptyState, ErrorState, Panel, SkeletonRows } from "./ui";
+import { Drawer, EmptyState, ErrorState, Pager, PillSelect, SkeletonRows, StatStrip } from "./ui";
 import { useLoad } from "./useLoad";
 
-const PAGE = 25;
-const TONE: Readonly<Record<DeviceStatus, string>> = {
-  interrupted: "border-warning/50 bg-warning/10 text-task-text", recording: "border-danger/30 bg-tint-rose text-tint-rose-ink", paused: "border-gold/30 bg-gold/10 text-task-text",
-  saving: "border-gold/30 bg-gold/10 text-task-text", idle: "border-task-border bg-task-muted text-task-text-muted", not_seen: "border-task-border bg-task-bg text-task-text-muted",
-};
+const STATE_TONE: Readonly<Record<DeviceRecording, Tone>> = { recording: "green", paused: "amber", saving: "gold", interrupted: "rose", idle: "slate" };
+type When = "today" | "yesterday" | "week" | "custom";
+const LIMIT = 20;
 
+/** Every recorder: who has it, whether it is in contact, how long it recorded, and its battery. */
 export function DevicesView({ navigate }: { navigate: (path: string) => void }) {
-  const [status, setStatus] = useState<DeviceStatus | null>(null);
-  const [text, setText] = useState(""); const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [definitions, setDefinitions] = useState(false);
-  const typing = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(typing.current), []);
-  const page = useLoad(() => fetchDevices(status, search, offset, PAGE), [status, search, offset], 20_000);
-  const data = page.data;
-  const choose = (next: DeviceStatus | null) => { setStatus(next); setOffset(0); };
+  const today = istDateKey(new Date());
+  const [when, setWhen] = useState<When>("today");
+  const [custom, setCustom] = useState(today);
+  const [state, setState] = useState<"all" | "online" | "offline">("all");
+  const [store, setStore] = useState(""); const [offset, setOffset] = useState(0);
+  const [naming, setNaming] = useState<DeviceRow | null>(null);
+  const range = when === "today" ? { from: today, to: today } : when === "yesterday" ? { from: siAddDays(today, -1), to: siAddDays(today, -1) } : when === "week" ? siPeriodRange("week") : { from: custom, to: custom };
+  const page = useLoad(() => fetchDeviceOverview({ ...range, ...(store ? { branch_ids: [store] } : {}) }, state === "all" ? null : state, offset, LIMIT), [range.from, range.to, store, state, offset], 30_000);
+  const options = useLoad(fetchSiOptions, []);
+  const d = page.data; const s = d?.summary; const longest = Math.max(1, ...(d?.rows ?? []).map((row) => row.recorded_ms));
   return <div className="space-y-4">
-    <header><PageTitle>Devices</PageTitle>
-      <p className="mt-0.5 text-sm text-task-text-muted">Recorders in your branch. Refreshes every 20 seconds. No location or personal tracking.</p></header>
-    {data?.counts.interrupted ? <Notice tone="danger">{data.counts.interrupted} {data.counts.interrupted === 1 ? "phone has" : "phones have"} an open recording that stopped sending audio. Ask the salesperson to open JewelOS and check the recorder.</Notice> : null}
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div aria-label="Filter by status" className="scroll-x no-scrollbar -mx-1 flex gap-2 px-1" role="group">
-        <button aria-pressed={status === null} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === null ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} onClick={() => choose(null)} type="button">All</button>
-        {DEVICE_STATUSES.map((key) => <button aria-pressed={status === key} className={cn("min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold", status === key ? "border-transparent bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "border-task-border text-task-text")} key={key} onClick={() => choose(key)} type="button">
-          {DEVICE_STATUS[key].label}{data ? <span className="ml-1.5 tabular-nums opacity-70">{data.counts[key]}</span> : null}</button>)}
-      </div>
-      <label className="relative sm:ml-auto sm:w-64"><span className="sr-only">Search by salesperson</span>
-        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
-        <input className="field pl-9" onChange={(event) => { const value = event.target.value; setText(value); clearTimeout(typing.current); typing.current = setTimeout(() => { setSearch(value); setOffset(0); }, 300); }} placeholder="Salesperson" type="search" value={text} /></label>
+    <PageTitle>Device tracking</PageTitle>
+    {s ? <StatStrip items={[
+      { label: "Devices", value: s.devices }, { label: "Online now", value: s.online, dot: "bg-success" }, { label: "Recorded 1 h or more", value: s.active, dot: "bg-success" },
+      { label: "Under 1 h", value: s.moderate, dot: "bg-warning" }, { label: "Nothing recorded", value: s.none, dot: "bg-danger" }, { label: "Average recorded", value: formatRecordedTotal(s.average_recorded_ms) },
+      ...(s.top ? [{ label: "Most recorded", value: <span className="text-base">{s.top}</span> }] : []),
+    ]} label="Devices" /> : null}
+    <div className="flex flex-wrap items-center gap-2">
+      <Pills label="Day" onChange={(value) => { setWhen(value); setOffset(0); }} options={[{ value: "today", label: "Today" }, { value: "yesterday", label: "Yesterday" }, { value: "week", label: "This week" }, { value: "custom", label: "Other day" }]} value={when} />
+      {when === "custom" ? <input aria-label="Day" className="field w-auto" max={today} onChange={(event) => { if (event.target.value) { setCustom(event.target.value); setOffset(0); } }} type="date" value={custom} /> : null}
+      <PillSelect label="Contact" onChange={(value) => { setState(value || "all"); setOffset(0); }} options={[{ value: "all", label: "All devices" }, { value: "online", label: "Online" }, { value: "offline", label: "Offline" }]} value={state} />
+      {(options.data?.branches.length ?? 0) > 1 ? <PillSelect all="All stores" label="Store" onChange={(value) => { setStore(value); setOffset(0); }} options={options.data!.branches.map(({ id, name }) => ({ value: id, label: name }))} value={store} /> : null}
     </div>
-    {page.error && !data ? <ErrorState message={page.error} onRetry={page.reload} />
-      : !data ? <SkeletonRows label="Loading devices" rows={4} />
-      : !data.rows.length ? <EmptyState title={status || search ? "No devices match" : "No recorders yet"}>{status || search ? "Try another status or name." : "A phone appears here after its first recording."}</EmptyState>
-      : <Panel>
-        <ul className="divide-y divide-task-border">{data.rows.map((row) => <li className="flex flex-wrap items-start gap-3 py-3" key={row.device_id}>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-task-text">{row.employee_name ?? "Salesperson"}</p>
-            <p className="text-xs text-task-text-muted">{row.device_label} · last contact {relativeTime(row.last_seen_at)}</p>
-            <p className="mt-1 text-xs text-task-text-muted">Today: {row.sessions_today} {row.sessions_today === 1 ? "conversation" : "conversations"}{row.recorded_ms_today ? `, ${formatRecordedTotal(row.recorded_ms_today)}` : ""}</p>
-          </div>
-          <div className="flex flex-col items-end gap-1.5">
-            <span className={cn("inline-flex min-h-6 items-center rounded-full border px-2.5 text-xs font-semibold", TONE[row.status])} title={DEVICE_STATUS[row.status].meaning}>{DEVICE_STATUS[row.status].label}</span>
-            {row.open_session_id ? <Button className="min-h-11" onClick={() => navigate(siPath.conversation(row.open_session_id!))} type="button" variant="ghost">Open recording</Button> : null}
-          </div>
-        </li>)}</ul>
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-task-border pt-3 text-sm text-task-text-muted">
-          <span aria-live="polite">{offset + 1}–{offset + data.rows.length} of {data.total}</span>
-          <div className="flex gap-2"><Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} type="button" variant="secondary">Previous</Button>
-            <Button disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)} type="button" variant="secondary">Next</Button></div>
-        </div>
-      </Panel>}
-    <Disclosure onToggle={setDefinitions} open={definitions} summary="What the statuses mean">
-      <dl className="space-y-2 text-sm">{DEVICE_STATUSES.map((key) => <div key={key}><dt className="font-semibold text-task-text">{DEVICE_STATUS[key].label}</dt><dd className="text-task-text-muted">{DEVICE_STATUS[key].meaning}</dd></div>)}
-        <div><dt className="font-semibold text-task-text">Battery</dt><dd className="text-task-text-muted">The recorder does not report battery level, so it is not shown.</dd></div></dl>
-    </Disclosure>
+    {page.error && !d ? <ErrorState message={page.error} onRetry={page.reload} /> : !d ? <SkeletonRows label="Loading devices" rows={5} />
+      : !d.rows.length ? <EmptyState title={state === "all" ? "No devices yet" : `No devices ${state}`} />
+      : <><ul className="ds-card divide-y divide-task-border px-4">{d.rows.map((row) => <li className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_23rem]" key={row.device_id}>
+        <span className="flex min-w-0 flex-[1_1_14rem] items-center gap-3"><span className="relative"><IconTile icon={Smartphone} size={40} tone={row.online ? "green" : "slate"} /><Dot className={cn("absolute -bottom-0.5 -right-0.5 size-3 ring-2 ring-task-bg", row.online ? "bg-success" : "bg-task-text-muted")} /></span>
+          <span className="min-w-0"><span className="block truncate text-[15px] font-bold text-task-text">{row.employee_name}</span><span className="block truncate text-[13px] text-task-text-muted">{row.name ?? `Device ${row.code}`} · {row.branch_name}</span></span></span>
+        <span className="flex-[1_1_9rem]"><span className="flex justify-between text-[13px] text-task-text-muted">Recorded<b className="tabular-nums text-task-text">{formatRecordedTotal(row.recorded_ms)}</b></span>
+          <span aria-hidden className="mt-1 block h-2 rounded-full bg-tint-slate"><span className="block h-2 rounded-full bg-gold" style={{ width: `${(row.recorded_ms / longest) * 100}%` }} /></span>
+          <span className="mt-1 block text-xs text-task-text-muted">In contact {formatRecordedTotal(row.online_ms)} · {row.sessions} {row.sessions === 1 ? "chat" : "chats"}</span></span>
+        <span className="flex w-full flex-wrap items-center gap-2">
+          {row.open_session_id ? <button className="min-h-11 md:min-h-0" onClick={() => navigate(siPath.conversation(row.open_session_id!))} type="button"><Chip tone={STATE_TONE[row.recording]}>{RECORDING_STATES_LABEL[row.recording]}</Chip></button> : <Chip tone={STATE_TONE[row.recording]}>{RECORDING_STATES_LABEL[row.recording]}</Chip>}
+          {row.battery_percent === null ? null : <Chip tone={row.battery_percent <= 20 && !row.battery_charging ? "rose" : "slate"} {...(row.battery_charging ? { icon: Zap } : {})}><span title={row.battery_at ? `Battery, ${relativeTime(row.battery_at)}` : "Battery"}><span className="sr-only">Battery </span>{row.battery_percent}%</span></Chip>}
+          <span className="text-xs text-task-text-muted">{row.online ? "Online" : `Seen ${relativeTime(row.last_seen_at)}`}</span>
+          {row.can_manage ? <Button aria-label={`Name ${row.employee_name}'s device`} className="ml-auto size-11 p-0" onClick={() => setNaming(row)} type="button" variant="ghost"><Pencil aria-hidden className="size-4" /></Button> : null}
+        </span>
+      </li>)}</ul><Pager busy={page.loading} limit={LIMIT} offset={offset} onOffset={setOffset} total={d.total} /></>}
+    {naming ? <NameDrawer device={naming} onClose={() => setNaming(null)} onSaved={() => { setNaming(null); page.reload(); }} /> : null}
   </div>;
+}
+
+function NameDrawer({ device, onClose, onSaved }: { device: DeviceRow; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(device.name ?? "");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
+  const save = async () => { setBusy(true); try { await nameRecordingDevice(device.device_id, name.trim()); onSaved(); } catch (cause) { setError(cause instanceof WorkspaceError ? cause.message : "Not saved."); setBusy(false); } };
+  return <Drawer footer={<Button className="flex-1" disabled={busy} form="si-device" type="submit">Save</Button>} onClose={onClose} title={`${device.employee_name}'s device`}>
+    <form className="space-y-3" id="si-device" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+      <label className="block"><span className="label">Name</span><input className="field" data-autofocus maxLength={40} onChange={(event) => setName(event.target.value)} placeholder="Counter 2 phone" value={name} /></label>
+    </form>
+  </Drawer>;
 }

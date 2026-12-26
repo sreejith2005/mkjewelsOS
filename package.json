@@ -17,6 +17,7 @@
     "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
     "seed": "tsx supabase/seed.ts",
     "seed:local": "powershell -NoProfile -ExecutionPolicy Bypass -File supabase/seed-local.ps1",
+    "seed:store-intelligence": "powershell -NoProfile -ExecutionPolicy Bypass -File supabase/seed-store-intelligence.ps1",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
