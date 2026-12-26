@@ -65,6 +65,8 @@ export type PcReminderSettings = {
 
 export type PcHistoryEntry = { id: string; action: string; actor_name: string | null; created_at: string; old_value: unknown; new_value: unknown };
 export type PcOption = { id: string; name: string };
+/** A workflow to give to coordinators: `live` has a published version, `open_steps` waits for someone now (0641). */
+export type PcFlow = PcOption & { live?: boolean; open_steps?: number };
 
 export type PcManagement = {
   canManage: boolean;
@@ -72,7 +74,7 @@ export type PcManagement = {
   coordinators: PcCoordinator[];
   departments: PcDepartment[];
   branches: PcOption[];
-  flows: PcOption[];
+  flows: PcFlow[];
   employees: Array<PcOption & { department_id: string | null; branch_id: string | null }>;
   responsibilities: PcResponsibility[];
   coverages: PcCoverage[];
@@ -212,6 +214,27 @@ export function buildResponsibilityMatrix(departments: readonly PcDepartment[], 
     }
     return { department, cells, coverage: main > 0 ? "covered" : backups > 0 ? "backup_only" : "not_covered", coordinators: main };
   });
+}
+
+export type PcAssignment = { id: string; responsibility: PcResponsibilityKind; backup_rank: number | null };
+
+/** The workflows of one coordinator, for every branch (0641). */
+export function coordinatorWorkflows(rules: readonly PcResponsibility[], coordinatorId: string): PcAssignment[] {
+  return rules
+    .filter((r) => r.coordinator_id === coordinatorId && r.scope_kind === "workflow" && r.flow_family_id && !r.branch_id && r.state !== "expired")
+    .map((r) => ({ id: r.flow_family_id as string, responsibility: r.responsibility, backup_rank: r.backup_rank }));
+}
+
+/** One workflow's coordinators, from the FMS builder (`pc_get_flow_coordinators_v1`, 0641). */
+export type FlowCoordinators = {
+  canManage: boolean;
+  coordinators: Array<{ id: string; name: string; branch_name: string | null; available_now: boolean; responsibility: PcResponsibilityKind | null; backup_rank: number | null }>;
+};
+export function parseFlowCoordinators(v: unknown): FlowCoordinators {
+  if (!isObject(v) || typeof v.canManage !== "boolean"
+    || !listOf(v.coordinators, (c) => named(c) && (c.responsibility === null || ["primary", "shared", "backup"].includes(String(c.responsibility)))))
+    throw new Error("Invalid workflow coordinators");
+  return v as unknown as FlowCoordinators;
 }
 
 /** The department list (with responsibilities) to send when saving one coordinator's row. */

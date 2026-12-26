@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 const api = vi.hoisted(() => ({
   fetchPcManagement: vi.fn(), previewPcDepartments: vi.fn(), saveDepartmentResponsibilities: vi.fn(), fetchUncoveredWork: vi.fn(),
-  addResponsibility: vi.fn(), revokeResponsibility: vi.fn(), saveCoverage: vi.fn(), endCoverage: vi.fn(), assignCoordinatorToGap: vi.fn(), saveReminderSettings: vi.fn(),
+  addResponsibility: vi.fn(), saveWorkflowResponsibilities: vi.fn(), revokeResponsibility: vi.fn(), saveCoverage: vi.fn(), endCoverage: vi.fn(), assignCoordinatorToGap: vi.fn(), saveReminderSettings: vi.fn(),
 }));
 vi.mock("@jewelos/data/users/processCoordinators", () => api);
 
@@ -60,5 +60,38 @@ describe("Process Coordinator management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     await screen.findByRole("table");
     expect(screen.queryAllByRole("button", { name: "Departments" }).filter((b) => b.getAttribute("role") !== "tab")).toHaveLength(0);
+  });
+});
+
+describe("FMS workflows of a coordinator (0641)", () => {
+  const withFlows = (canManage = true) => ({
+    ...management(canManage), flows: [{ id: "f1", name: "Order to delivery", live: true, open_steps: 3 }, { id: "f2", name: "Instagram", live: true, open_steps: 1 }],
+    responsibilities: [rule("c1", "crm"), { ...rule("c1", "crm"), id: "w1", scope_kind: "workflow", department_id: null, flow_family_id: "f1" }],
+  });
+  it("shows who follows up each workflow and saves the ticks", async () => {
+    api.fetchPcManagement.mockResolvedValue(withFlows());
+    api.saveWorkflowResponsibilities.mockResolvedValue(undefined);
+    render(<ProcessCoordinatorManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "FMS workflows" }));
+    const table = screen.getByRole("table");
+    expect(within(within(table).getByRole("rowheader", { name: /Order to delivery/ }).closest("tr")!).getByText("Its coordinator")).toBeTruthy();
+    expect(within(within(table).getByRole("rowheader", { name: /Instagram/ }).closest("tr")!).getByText("Department coordinator")).toBeTruthy();
+    fireEvent.click(within(table).getByRole("button", { name: /Priya, Instagram/ }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Save workflows" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Instagram/ }));
+    fireEvent.change(within(dialog).getByLabelText("Instagram responsibility"), { target: { value: "backup" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.saveWorkflowResponsibilities).toHaveBeenCalledWith("c1", [
+      { id: "f1", responsibility: "primary", backup_rank: null }, { id: "f2", responsibility: "backup", backup_rank: 1 }]));
+  });
+  it("is read only without the permission", async () => {
+    api.fetchPcManagement.mockResolvedValue(withFlows(false));
+    render(<ProcessCoordinatorManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "FMS workflows" }));
+    expect(within(screen.getByRole("table")).queryAllByRole("button")).toHaveLength(0);
   });
 });

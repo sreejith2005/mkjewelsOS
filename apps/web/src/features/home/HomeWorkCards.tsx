@@ -1,7 +1,7 @@
 import {ArrowRight,CheckCircle2,ChevronRight,ClipboardList,Clock3,ListChecks,Workflow,type LucideIcon} from "@/components/icons";
 import {useMemo,useRef,useState} from "react";
 import {FMS_TASKS_BOARD_BASE,fmsAssignedWorkPath,fmsWorkTitle,taskListPath} from "@jewelos/core";
-import type {HomeSummary,HomeTask} from "@/features/analytics/types";
+import type {HomeFms,HomeSummary,HomeTask} from "@/features/analytics/types";
 
 /** get_home_summary caps each list; a full list may hide more work. */
 const TASK_LIMIT=10;
@@ -31,6 +31,22 @@ function taskItem(task:HomeTask,timezone:string,formByTask:Map<string,string>):W
   return {key:`task-${task.id}`,title:task.title,meta:`Due ${dueLabel(task.due_at,timezone)}`,tags,tone:task.overdue?"overdue":task.priority==="high"?"high":"normal",path:taskListPath({taskId:task.id,view:"mine"})};
 }
 
+const stageTitle=(stage:HomeFms)=>fmsWorkTitle(stage.record_name??`${stage.instance_title} — ${stage.stage_name}`,stage.reference_number,stage.record_name_generic??!stage.record_name);
+const stagePath=(stage:HomeFms)=>stage.form_template_id?fmsAssignedWorkPath({kind:"stage_form",instanceId:stage.instance_id,instanceStageId:stage.stage_id,formTemplateId:stage.form_template_id}):fmsAssignedWorkPath({kind:"stage",instanceId:stage.instance_id,instanceStageId:stage.stage_id});
+
+export type NextWork=Readonly<{key:string;title:string;due:string|null;overdue:boolean;high:boolean;path:string}>;
+/** "Do next": the person's open tasks and FMS steps together, late first, then high priority, then by due time. */
+export function nextWork(data:HomeSummary,limit=5):NextWork[]{
+  const now=Date.parse(data.generated_at);
+  const rows:NextWork[]=[
+    ...data.tasks.filter((task)=>task.status!=="completed").map((task)=>({key:task.id,title:task.title,due:task.due_at??null,overdue:task.overdue,high:task.priority==="high",path:taskListPath({taskId:task.id,view:"mine"})})),
+    ...data.fms_stages.map((stage)=>({key:stage.stage_id,title:stage.record_name&&!stage.record_name_generic?`${stageTitle(stage)} · ${stage.stage_name}`:stageTitle(stage),due:stage.planned_datetime,overdue:stage.sla_breached||(stage.planned_datetime!==null&&Date.parse(stage.planned_datetime)<now),high:false,path:stagePath(stage)})),
+    ...data.fms_starters.map((starter)=>({key:starter.id,title:starter.flow_name,due:null,overdue:false,high:false,path:fmsAssignedWorkPath({kind:"starter_form",starterAssignmentId:starter.id,formTemplateId:starter.form_template_id})})),
+  ];
+  const rank=(row:NextWork)=>row.overdue?0:row.high?1:2; const at=(row:NextWork)=>row.due?Date.parse(row.due):Number.POSITIVE_INFINITY;
+  return rows.sort((a,b)=>rank(a)-rank(b)||(at(a)===at(b)?0:at(a)-at(b))).slice(0,limit);
+}
+
 /** Splits the signed-in person's open work into the three Home cards. */
 export function buildWorkCards(data:HomeSummary):WorkCard[]{
   const tz=data.timezone; const formByTask=new Map(data.forms_awaiting_submission.map((form)=>[form.task_id,form.form_name]));
@@ -40,7 +56,7 @@ export function buildWorkCards(data:HomeSummary):WorkCard[]{
   const mine=data.tasks.filter((task)=>task.task_type!=="checklist"&&task.task_type!=="fms");
   const fms:WorkItem[]=[
     ...data.fms_starters.map((starter)=>({key:`starter-${starter.id}`,title:starter.flow_name,meta:`Assigned ${dueLabel(starter.assigned_at,tz)}`,tags:[`Starting form: ${starter.form_name}`],tone:"normal" as const,path:fmsAssignedWorkPath({kind:"starter_form",starterAssignmentId:starter.id,formTemplateId:starter.form_template_id})})),
-    ...data.fms_stages.map((stage)=>({key:`stage-${stage.stage_id}`,title:fmsWorkTitle(stage.record_name??`${stage.instance_title} — ${stage.stage_name}`,stage.reference_number,stage.record_name_generic??!stage.record_name),meta:`Due ${dueLabel(stage.planned_datetime,tz)}`,tags:[stage.sla_breached?"Overdue":null,stage.form_name?`Form: ${stage.form_name}`:null].filter((tag):tag is string=>!!tag),tone:stage.sla_breached?"overdue" as const:"normal" as const,path:stage.form_template_id?fmsAssignedWorkPath({kind:"stage_form",instanceId:stage.instance_id,instanceStageId:stage.stage_id,formTemplateId:stage.form_template_id}):fmsAssignedWorkPath({kind:"stage",instanceId:stage.instance_id,instanceStageId:stage.stage_id})})),
+    ...data.fms_stages.map((stage)=>({key:`stage-${stage.stage_id}`,title:stageTitle(stage),meta:`Due ${dueLabel(stage.planned_datetime,tz)}`,tags:[stage.sla_breached?"Overdue":null,stage.form_name?`Form: ${stage.form_name}`:null].filter((tag):tag is string=>!!tag),tone:stage.sla_breached?"overdue" as const:"normal" as const,path:stagePath(stage)})),
     ...fmsTasks.map((task)=>taskItem(task,tz,formByTask)),
   ];
   return [

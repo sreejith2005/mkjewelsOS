@@ -104,3 +104,13 @@ describe("Process Coordinator Home", () => {
     expect(await screen.findByText("A reminder was sent in the last 10 minutes")).toBeTruthy();
   });
 });
+
+it("shows how many FMS steps are the coordinator's own and opens them (0641)", async () => {
+  const data = page();
+  api.fetchPcHomeWork.mockResolvedValue({ ...data, categories: { ...data.categories, fms: { total: 81, overdue: 0, mine: 81, follow: { "1": 0, "2": 0, "3": 0 } } } });
+  const onNavigate = vi.fn();
+  render(<HomePcWork onNavigate={onNavigate} refreshSignal={0} />);
+  const own = await screen.findByRole("link", { name: /Your own tasks\s*81/ });
+  fireEvent.click(own);
+  expect(onNavigate).toHaveBeenCalledWith(expect.stringMatching(/type=fms&follow=mine$/));
+});

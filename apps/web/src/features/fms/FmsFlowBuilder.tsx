@@ -2,7 +2,7 @@ import { upgradeFmsAssignmentContract } from "@jewelos/core";
 import { FmsSimulation } from "./FmsSimulation";
 import { suggestFmsAssignment } from "@jewelos/core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDownUp, ArrowLeft, CheckCircle2, ChevronDown, FileText, FlaskConical, PanelLeftOpen, Plus, Redo2, Repeat, Save, Send, Sparkles, TestTube2, Undo2, UserRoundPlus, X, Zap } from "@/components/icons";
+import { ArrowDownUp, ArrowLeft, CheckCircle2, ChevronDown, FileText, FlaskConical, PanelLeftOpen, Plus, Redo2, Repeat, Save, Send, ShieldCheck, Sparkles, TestTube2, Undo2, UserRoundPlus, X, Zap } from "@/components/icons";
 import { remapFmsStatusMoves, validateFmsStatusMoves, validateFmsUploadSchema, describeFmsStartTrigger, validateFmsStartTrigger, type FmsStartMode, type FmsUploadSchema } from "@jewelos/core";
 import { FmsStartTriggerPanel, fmsTriggerFields, latestFormVersions } from "./FmsStartTriggerPanel";
 import { insertFmsFollowUpGroup, setFmsFollowUpGroupParent } from "@jewelos/core";
@@ -83,7 +83,7 @@ const COPY_OFFSET = { x: 40, y: 140 };
  * `persist`, which refuse, and the controls that change or save are not shown. The server refuses
  * any write regardless. `canPublish` false hides Publish (an Edit grant).
  */
-export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canManageForms = false, ai, readOnly = false, canPublish = true, canConfigureUpload = true }: { flow: FmsFlowRow | null; data: FmsData; duplicate?: boolean; onClose: () => void; onSaved: () => Promise<void>; canManageForms?: boolean; ai?: FmsBuilderAiOptions | undefined; readOnly?: boolean; canPublish?: boolean; canConfigureUpload?: boolean }) {
+export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canManageForms = false, ai, readOnly = false, canPublish = true, canConfigureUpload = true, onCoordinators }: { flow: FmsFlowRow | null; data: FmsData; duplicate?: boolean; onClose: () => void; onSaved: () => Promise<void>; canManageForms?: boolean; ai?: FmsBuilderAiOptions | undefined; readOnly?: boolean; canPublish?: boolean; canConfigureUpload?: boolean; /** Opens this workflow's Process Coordinators (0641). Left out when the person may not see them or the workflow is not saved yet. */ onCoordinators?: (() => void) | undefined }) {
   const initial = useMemo(() => { const value = flowToDefinition(flow, data); return duplicate ? { ...value, id: undefined, familyId: undefined, version: 1, lifecycle: "draft" as const, name: `${value.name} (Copy)` } : value; }, [data, duplicate, flow]);
   const [definition, setDefinition] = useState<FmsFlowDefinition>(initial);
   const [past, setPast] = useState<FmsFlowDefinition[]>([]);
@@ -554,6 +554,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
         <Button aria-label="Redo" className="shrink-0 px-3" disabled={!future.length} onClick={redo} variant="ghost"><Redo2 className="size-5" /></Button></>}
         {aiAvailable ? <Button aria-label="AI assistant" aria-pressed={aiOpen} className="shrink-0 px-3" onClick={toggleAi} variant={aiOpen ? "primary" : "ghost"}><Sparkles className="size-5" /></Button> : null}
         <Button aria-label="Start trigger" className="shrink-0 px-3" onClick={() => setTriggerOpen(true)} variant="ghost"><Zap className="size-5" /></Button>
+        {onCoordinators ? <Button aria-label="Process Coordinators" className="shrink-0 px-3" onClick={onCoordinators} variant="ghost"><ShieldCheck className="size-5" /></Button> : null}
         <Button aria-label="Simulate workflow" className="shrink-0 px-3" onClick={() => setSimulating(true)} variant="ghost"><FlaskConical className="size-5" /></Button>
         {readOnly ? null : <><Button aria-label="Import or export" className="shrink-0 px-3" onClick={() => setTransfer("import")} variant="ghost"><ArrowDownUp className="size-5" /></Button>
         <Button aria-label="Default assignees" className="ml-auto shrink-0 px-3" onClick={() => setAssigning(true)} variant="ghost"><UserRoundPlus className="size-5" /></Button></>}
@@ -595,6 +596,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
       <Button aria-label="Import or export" className={toolbarButton} onClick={() => setTransfer("import")} title="Import or export workflow" variant="ghost"><ArrowDownUp className="size-4" /><span className="hidden xl:inline">Import / Export</span></Button></>}
       {aiAvailable ? <Button aria-label="AI assistant" aria-pressed={showAi} className={toolbarButton} onClick={toggleAi} variant={showAi ? "primary" : "secondary"}><Sparkles className="size-4" /><span className="hidden md:inline">AI assistant</span></Button> : null}
       <Button aria-label="Start trigger" className={toolbarButton} onClick={() => setTriggerOpen(true)} title="How this workflow starts" variant="secondary"><Zap className="size-4" /><span className="hidden xl:inline">Start trigger</span></Button>
+      {onCoordinators ? <Button aria-label="Process Coordinators" className={toolbarButton} onClick={onCoordinators} title="Who follows up this workflow" variant="secondary"><ShieldCheck className="size-4" /><span className="hidden xl:inline">Coordinators</span></Button> : null}
       <Button aria-label="Check workflow" className={toolbarButton} onClick={checkWorkflow} variant="secondary"><TestTube2 className="size-4" /><span className="hidden xl:inline">Check workflow</span></Button>
       <Button aria-label="Simulate workflow" className={toolbarButton} onClick={() => setSimulating(true)} variant="secondary"><FlaskConical className="size-4" /><span className="hidden xl:inline">Simulate</span></Button>
       {readOnly ? null : <Button aria-label={busy === "save" ? "Saving..." : "Save draft"} className={toolbarButton} disabled={!!busy} onClick={() => void save()} variant="secondary"><Save className="size-4" /><span aria-hidden className="hidden lg:inline">{busy === "save" ? "Saving..." : "Save draft"}</span></Button>}
