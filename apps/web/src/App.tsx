@@ -89,6 +89,8 @@ const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module)
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
 // The page inside the after-call card that floats over other apps (app 4, 0600).
 const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/CallSheetWindow").then((module) => ({ default: module.CallSheetWindow })));
+// The card over other apps after a call: its code downloads together with the app, not after signing in.
+if (window.location.pathname === CALL_SHEET_PATH) void CallSheetWindow.preload();
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
@@ -603,7 +605,7 @@ function AppShell() {
   const voiceFloats = !classic || ["home", "dashboard", "checklist_tasks"].includes(currentPage);
   const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.
-  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} phoneHistory={phoneHistory} /></Suspense>;
+  if (path === CALL_SHEET_PATH) return <Suspense fallback={<PageLoading />}><CallSheetWindow allowed={callingAllowed} canV2={crmV2InMenu} phoneHistory={phoneHistory} person={profile?.id ?? null} /></Suspense>;
   return (
     <FeatureProvider open={featureOpen}>
     <FormCrmServicesContext.Provider value={crmLookupAllowed ? customerFormServices : undefined}>
@@ -645,7 +647,7 @@ function AppShell() {
       <DailyChecklistGate profileId={profile.id} />
       <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     </>}
-    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} phoneHistory={phoneHistory} /></Suspense> : null}
+    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>
   );

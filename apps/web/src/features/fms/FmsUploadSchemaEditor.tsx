@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "@/components/icons";
-import { FMS_UPLOAD_FIELD_TYPES, FMS_UPLOAD_MAPPINGS, normalizeFmsUploadHeader, validateFmsUploadSchema, type FmsUploadField, type FmsUploadSchema } from "@jewelos/core";
+import { FMS_UPLOAD_FIELD_TYPES, FMS_UPLOAD_MAPPINGS, normalizeFmsUploadHeader, validateFmsStatusMoves, validateFmsUploadSchema, type FmsStageDefinition, type FmsUploadField, type FmsUploadSchema } from "@jewelos/core";
 import { Button, Notice } from "@/components/ui";
+import { FmsStatusMovesEditor } from "./FmsStatusMovesEditor";
 import { detectUploadHeader, readFmsUploadFile, uploadHeaders, type UploadSheet } from "./uploadFile";
 
 export const uploadFieldLabels = {
@@ -65,7 +66,7 @@ export function FmsUploadFilePicker({ disabled, schema, onSelect }: {
   </div>;
 }
 
-export function FmsUploadSchemaEditor({ schema, onChange }: { schema: FmsUploadSchema; onChange: (schema: FmsUploadSchema) => void }) {
+export function FmsUploadSchemaEditor({ schema, stages = [], onChange }: { schema: FmsUploadSchema; stages?: readonly FmsStageDefinition[]; onChange: (schema: FmsUploadSchema) => void }) {
   const [sample, setSample] = useState<UploadSheet | null>(null);
   const [header, setHeader] = useState(0);
   const fields = schema.fields;
@@ -114,6 +115,7 @@ export function FmsUploadSchemaEditor({ schema, onChange }: { schema: FmsUploadS
         <Button aria-label={"Remove " + field.label} onClick={() => {
           const next = { ...schema, fields: fields.filter(item => item.id !== field.id) };
           for (const mapping of FMS_UPLOAD_MAPPINGS) if (next[mapping] === field.id) delete next[mapping];
+          if (next.statusField === field.id) { delete next.statusField; delete next.statusMoves; }
           onChange(next);
         }} variant="ghost"><Trash2 className="size-4" /></Button>
       </div>
@@ -126,6 +128,7 @@ export function FmsUploadSchemaEditor({ schema, onChange }: { schema: FmsUploadS
           mapping === "dueField" ? field.type === "date" || field.type === "datetime" : field.type === "text" || field.type === "identifier")
           .map(field => <option key={field.id} value={field.id}>{field.label || "Untitled header"}</option>)}
       </select></label>)}</div>
-    {validateFmsUploadSchema(schema).map(error => <Notice key={error}>{error}</Notice>)}
+    {stages.length ? <FmsStatusMovesEditor onChange={onChange} schema={schema} stages={stages} /> : null}
+    {[...new Set([...validateFmsUploadSchema(schema), ...(stages.length ? validateFmsStatusMoves(schema, stages) : [])])].map(error => <Notice key={error}>{error}</Notice>)}
   </section>;
 }

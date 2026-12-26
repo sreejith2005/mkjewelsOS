@@ -133,7 +133,7 @@ export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClos
         {mode !== "form" && firstIsStartForm ? <Notice>The current first step is a Form. Without a starting form it becomes an ordinary step that someone is assigned to fill. Give it an assignee in its settings.</Notice> : null}
       </fieldset>
 
-      {mode === "data_upload" && canConfigureUpload ? <FmsUploadSchemaEditor schema={uploadSchema} onChange={setUploadSchema} /> : null}
+      {mode === "data_upload" && canConfigureUpload ? <FmsUploadSchemaEditor schema={uploadSchema} stages={definition.stages} onChange={setUploadSchema} /> : null}
       {mode === "data_upload" && !canConfigureUpload ? <Notice>A Super Admin configures upload schemas.</Notice> : null}
       {mode === "automatic" ? <>
         <section className="space-y-3 rounded-2xl border border-gold/20 p-4">

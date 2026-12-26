@@ -643,3 +643,61 @@ app opens its own sheet as before.
 ## App 5: fake location check (migration 0620)
 
 The calling bridge also answers `location.check` (`LocationCheck.kt`) for Attendance: whether Android marks the phone's latest position as made up. Nothing about calls changed. See `docs/ATTENDANCE.md`, "Safeguards".
+
+## Phones, a faster form and added calls (migration 0633, owner 2026-12-26)
+
+**Phones (Team, "Review calls").** Everyone who can make calls (`calls.view` and `crm.make_calls`), in the franchises
+the reader sees, as **Working** or **Not working** with the reason. The page tells the server what the phone allows
+(`calls_phone_seen`: the steps of **Allow call logging**, the app version, or only "iPhone" / "Android browser"; never
+a number) four seconds after JewelOS opens and when the person comes back from Android's settings, only when it changed
+or every six hours. `customer.call_phones` keeps the ten newest devices per person, has row security and no grants, and
+is read only through `calls_team_phones` (Developer Mode part **Team**).
+
+| Shown | Why | What to do |
+|---|---|---|
+| Working | Everything allowed, or a call came from the phone in the last 7 days | Nothing |
+| Not allowed: ... | Calls come, but that step is missing | Open JewelOS on the phone, **Allow call logging** |
+| Call history not allowed on the phone | Android refuses the call history | The same; then **Open Android settings** |
+| Old app, needs the update | Calling app older than 3 | Install the latest app |
+| App not opened for 3 days | Nothing was handed over since | Open the app |
+| App not opened yet | The phone has not reported since 0633 | Open the app |
+| Uses the browser, app not installed | An Android phone's browser | Install the app |
+| iPhone, calls are added by hand | See "Added calls" | **Add calls** |
+| No office phone number in Users / Office number is the personal number / Shared office number, nobody named for it | 0616, 0628 | Correct it in Users |
+| Not chosen for call history | No **Take calls from the phone's history** | Permission management |
+
+**The form at once.** Before, seven steps ran one after another between the end of a call and its form. Now:
+- the server answers a reported call with the call itself (`call`, for calls of the last 15 minutes), so it is not read again;
+- the sheet opens when its call is saved, before recordings are uploaded and the phone is told to forget the call;
+- the phone history answer of last time (`on`, for the same person, on that device) is used while it is checked again;
+  the server still refuses calls it may not take;
+- the page code, the form's code and the linked form's questions download while the call is being saved;
+- the phone is asked twice a second for the first 12 seconds, the newest call goes up first, and the floating card waits
+  up to 12 seconds for a phone that is slow to write its call log instead of closing.
+Without **Call form over any screen** Android does not let the form open over other apps: it opens with JewelOS. The
+time Android takes to write its call log (usually one or two seconds) cannot be shortened from the page.
+
+**Added calls.** Neither Safari nor any iPhone app may read the iPhone's call history or WhatsApp's calls: Apple gives no
+permission to ask for. The same is true of every phone's browser. So **Call log > Add calls** adds up to 20 calls at
+once (`crm_v1_call_add`, `crm.make_calls`): number, Phone or WhatsApp, I called / They called / I missed it / They did
+not answer, minutes, date and time in the last 30 days, and a name only for a new client. A client's call goes on the
+Timeline and waits under **To fill in**; any other number stays a call with a number. A call within two minutes of one
+already in the person's log is not added twice. They are the person's own entries (`from_phone` false), so an office
+phone number is not needed. Each is audited (`crm_call_logged`, `added`). Calls started from JewelOS on an iPhone still
+open their form by themselves.
+
+**Permissions.** None added: Phones uses `crm.review_calls`, adding uses `crm.make_calls`. **Kiara**: no read tool; the
+app help describes both.
+
+### Deploy (owner)
+
+1. `supabase.cmd db push --linked --dry-run` lists only `0633`; then push.
+2. Merge the web app. No new Android app is needed.
+
+### Owner checklist (0633)
+
+- [ ] Calls > **Team** opens with **Phones**; after people open JewelOS once, each is under **Working** or **Not working** with the reason.
+- [ ] On an Android phone take back the call log permission in Android's settings and open JewelOS: the person moves to **Not working**; allow it again and they move back.
+- [ ] Call a client from the phone's own dialler and hang up: the form opens over the screen within a few seconds, with the linked form's questions already there.
+- [ ] On an iPhone: Calls > Call log > **Add calls**, two calls (one WhatsApp) with minutes: both are in the log and on the clients' Timelines; adding the same call again says it was already in the log.
+- [ ] Someone without **Review calls** has no **Team** tab.

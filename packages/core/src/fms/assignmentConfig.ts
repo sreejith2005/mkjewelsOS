@@ -40,6 +40,9 @@ export function validateFmsAssignmentConfig(flow: FmsFlowDefinition, context: Fm
     }
     if (config.mode === "hierarchy" && stage.assigneeRules.length === 0) fail("missing_assignment_rule", "Choose a role or hierarchy assignment rule.");
     if (config.mode === "configured_fallback" && !config.fallbackRule) fail("missing_assignment_fallback", "Choose an explicit fallback rule.");
+    if (config.uploadField && (flow.startMode !== "data_upload" || !flow.uploadSchema?.fields.some((field) => field.id === config.uploadField && ["text", "identifier"].includes(field.type)))) {
+      fail("invalid_upload_person", "Choose an upload column for this step's employee, or clear it.");
+    }
     if (config.mode === "previous_form") {
       if (config.sources.length === 0 && !config.fallbackRule) fail("missing_assignment_source", "Choose the previous form's User question or an explicit fallback.");
       for (const source of config.followFormAssignee ? [] : config.sources) {

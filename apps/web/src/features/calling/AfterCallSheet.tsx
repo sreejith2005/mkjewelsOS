@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Drawer, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { followUpLabel, formatDateTime } from "@/features/customers/format";
 import { indiaToday } from "@/features/crm/CrmShared";
+import { callFormData, rememberCallForm } from "./callFormData";
 import { closeCallSheet, startCountdown, useCallSession, type CallSheetTarget } from "./callSession";
 import { WhatsAppMessage } from "./WhatsAppButtons";
 
@@ -54,19 +55,21 @@ function Choice<T extends string>({ value, options, label, onChange, labelOf, ic
  * call next" counts down and dials the next client.
  */
 export function AfterCallSheet({ target, inline = false }: { target: CallSheetTarget; /** Part of the page instead of a panel over it. */ inline?: boolean }) {
-  const [call, setCall] = useState<CallRecord | null>(null);
+  // The server may have answered with the call already (0633): the form is there from the first moment.
+  const first = target.record ?? null;
+  const [call, setCall] = useState<CallRecord | null>(first);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
-  const [interest, setInterest] = useState<CallInterest | null>(null);
-  const [notes, setNotes] = useState("");
+  const [outcome, setOutcome] = useState<CallOutcome | null>(first ? first.outcome ?? suggestedOutcome(first) : null);
+  const [interest, setInterest] = useState<CallInterest | null>(first?.interest ?? null);
+  const [notes, setNotes] = useState(first?.notes ?? "");
   const [follow, setFollow] = useState(false);
   const [kind, setKind] = useState<CallFollowUpKind>("hot");
   const [day, setDay] = useState(indiaToday());
   const [time, setTime] = useState("11:00");
   const [touchedFollow, setTouchedFollow] = useState(false);
   const [editFollow, setEditFollow] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
-  const [submission, setSubmission] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(!!first && !first.form_submission_id && !!(first.list?.form_template_id ?? first.interaction_form));
+  const [submission, setSubmission] = useState<string | null>(first?.form_submission_id ?? null);
   // Answers typed in the form but not sent yet: leaving asks once (0624).
   const [formEdited, setFormEdited] = useState(false);
   const [leaveAsked, setLeaveAsked] = useState(false);
@@ -87,6 +90,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   }, [round]);
 
   useEffect(() => {
+    if (first) return;
     let live = true;
     loadCall(target.callId, target.store)
       .then((value) => {
@@ -115,6 +119,11 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   const connected = isConnectedOutcome(outcome);
   // A calling list's own form, else the interaction form linked for every call (migration 0595).
   const formId = call?.list?.form_template_id ?? call?.interaction_form?.id ?? null;
+  useEffect(() => {
+    if (!formId || submission) return;
+    void callFormData(formId).catch(() => undefined);
+    if (!call?.list?.form_template_id) rememberCallForm(formId);
+  }, [formId]);
   const formName = (call?.list?.form_template_id ? call.list.form_name : call?.interaction_form?.name) ?? "the form";
   const canNext = target.fromQueue && !!call?.list_item_id && !call.saved_at;
   // Choices saved in Calls > Settings belong to the linked form only, never to a list's own form.

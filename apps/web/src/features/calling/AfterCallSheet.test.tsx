@@ -50,6 +50,13 @@ describe("after-call sheet", () => {
     expect(callSessionState().sheet).toBeNull();
   });
 
+  it("shows the call the server already answered with at once, without reading it again (0633)", () => {
+    render(<AfterCallSheet target={{ ...target, record: call({ interaction_form: { id: "form-1", name: "Interaction Form" } }) }} />);
+    expect(screen.getByRole("button", { name: "Connected" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Save call" })).toBeTruthy();
+    expect(mocks.loadCall).not.toHaveBeenCalled();
+  });
+
   it("drops interest for a call that did not connect, and suggests trying again", async () => {
     mocks.loadCall.mockResolvedValue(call({ answered: false, duration_seconds: 0, device_outcome: "Not answered", recording_status: "none" }));
     render(<AfterCallSheet target={target} />);

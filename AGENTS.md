@@ -26,7 +26,7 @@ maintained documents:
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
 | `docs/architecture/` | Hosted data inventory and franchise scope |
-| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
+| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/FMS_SHEET_WORKFLOWS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence pilot rules, AWS processing build, secrets, device matrix and activation |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/TASK_COUNTS.md` | Task counts: the one counting rule, what Today and All time mean, why two screens can differ, the read-only check script, FMS deletion from Task Control |
@@ -39,7 +39,7 @@ maintained documents:
 | `docs/PERMISSION_MANAGEMENT.md` | How access is decided, Who has access, "Everyone, except" / "Only" and their save contract |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
-| `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report, phone setup, deploy and owner checklist |
+| `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report and whose phone sends calls, added calls, phone setup, deploy and owner checklist |
 | `docs/superpowers/specs/` | The designs that code comments cite (CRM embed, CRM two projects, task scores, Ask Kiara, CRM as a native section, customer master) |
 | `apps/mobile/README.md` | Android shell rules and toolchain |
 

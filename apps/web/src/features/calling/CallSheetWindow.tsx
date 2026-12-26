@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PhoneOff } from "@/components/icons";
 import { AfterCallSheet } from "./AfterCallSheet";
-import { startCallSync, syncCalls, useCallSession } from "./callSession";
+import { callSessionState, startCallSync, syncCalls, useCallSession } from "./callSession";
+import { warmCallForm } from "./callFormData";
 import { closeOverlay } from "./nativeCalls";
 import { usePhoneHistory } from "./phoneHistory";
 
@@ -10,19 +11,28 @@ import { usePhoneHistory } from "./phoneHistory";
  * ended calls to the server and shows the form of the call that just ended, exactly as in the app; when the form is
  * saved or skipped, or there is nothing to fill in, the card closes itself.
  */
-export function CallSheetWindow({ allowed, canV2, phoneHistory }: Readonly<{ allowed: boolean; canV2: boolean; phoneHistory: boolean }>) {
+export function CallSheetWindow({ allowed, canV2, phoneHistory, person = null }: Readonly<{ allowed: boolean; canV2: boolean; phoneHistory: boolean; person?: string | null }>) {
   const session = useCallSession();
   const [checked, setChecked] = useState(false);
   const hadSheet = useRef(false);
-  const history = usePhoneHistory(allowed && phoneHistory);
+  const history = usePhoneHistory(allowed && phoneHistory, person);
   const known = history !== null;
   const reading = history?.status === "on";
+  useEffect(() => { if (allowed) warmCallForm(); }, [allowed]);
   useEffect(() => (allowed && known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [allowed, known, canV2, reading]);
   useEffect(() => {
     if (!allowed || !known) return;
     let active = true;
-    // The phone may still be writing the call: look twice before deciding there is nothing to fill in.
-    void syncCalls().then(() => new Promise((resolve) => window.setTimeout(resolve, 2_500))).then(() => syncCalls()).finally(() => { if (active) setChecked(true); });
+    // The phone may still be writing the call: look twice, and while it says so for up to 12 seconds, before deciding
+    // there is nothing to fill in.
+    const until = Date.now() + 12_000;
+    const look = async (): Promise<void> => {
+      await new Promise((resolve) => window.setTimeout(resolve, 2_500));
+      await syncCalls();
+      const now = callSessionState();
+      if (active && now.finishing && now.round === 0 && Date.now() < until) await look();
+    };
+    void syncCalls().then(look).finally(() => { if (active) setChecked(true); });
     return () => { active = false; };
   }, [allowed, known]);
   useEffect(() => {

@@ -253,6 +253,8 @@ export type CallReportResult = Readonly<{
   upload_path?: string | null; mime?: string | null; client_code?: string; needs_outcome?: boolean;
   /** A colleague's number (migration 0595). */
   colleague?: boolean;
+  /** The call itself, for one that just ended and waits for its form (migration 0633), so the form opens without asking again. */
+  call?: CallRecord | null;
 }>;
 
 /** The after-call sheet as the server takes it. */
@@ -537,4 +539,54 @@ export function parseOfficePhoneMissing(value: unknown): ReadonlyMap<string, Off
     if (typeof row.id === "string") map.set(row.id, row.status === "same_as_personal" || row.status === "shared" ? row.status : "none");
   }
   return map;
+}
+
+/** What kind of phone or browser the person uses JewelOS on (migration 0633). */
+export type CallPhoneKind = "android_app" | "android_browser" | "iphone";
+/** The steps of "Allow call logging", in the order Android is asked. */
+export const CALL_PHONE_STEPS = ["calls", "recordings", "whatsapp", "popup", "recorder"] as const;
+export type CallPhoneStep = (typeof CALL_PHONE_STEPS)[number];
+export const CALL_PHONE_STEP_LABELS: Readonly<Record<CallPhoneStep, string>> = {
+  calls: "Call history", recordings: "Call recordings", whatsapp: "WhatsApp calls", popup: "Call form over any screen", recorder: "Phone app recording",
+};
+const CALL_PHONE_STATUS = {
+  ready: "Working", partly: "Working, not everything allowed",
+  not_allowed: "Call history not allowed on the phone", old_app: "Old app, needs the update", not_opened: "App not opened for 3 days",
+  iphone: "iPhone, calls are added by hand", browser_only: "Uses the browser, app not installed", not_seen: "App not opened yet",
+  no_office_number: "No office phone number in Users", same_as_personal: "Office number is the personal number",
+  shared_number: "Shared office number, nobody named for it", not_chosen: "Not chosen for call history",
+} as const;
+export type CallPhoneStatus = keyof typeof CALL_PHONE_STATUS;
+/** One person in Team > Phones: whether their phone hands over its calls, and if not, why. */
+export type CallTeamPhone = Readonly<{
+  id: string; name: string; department: string | null; status: CallPhoneStatus; missing: readonly CallPhoneStep[]; seen_at: string | null; last_call_at: string | null;
+}>;
+export function callPhoneWorks(phone: Pick<CallTeamPhone, "status">): boolean { return phone.status === "ready" || phone.status === "partly"; }
+/** What to show about a phone; for a phone with steps left, which ones. */
+export function callPhoneLabel(phone: Pick<CallTeamPhone, "status" | "missing">): string {
+  return phone.status === "partly" && phone.missing.length ? `Not allowed: ${phone.missing.map((step) => CALL_PHONE_STEP_LABELS[step]).join(", ")}` : CALL_PHONE_STATUS[phone.status];
+}
+/** Reads calls_team_phones; a status this app does not know yet is shown as not opened. */
+export function parseCallTeamPhones(value: unknown): readonly CallTeamPhone[] {
+  return (Array.isArray(value) ? value : []).flatMap((item: unknown) => {
+    const row = item !== null && typeof item === "object" ? item as Record<string, unknown> : {};
+    if (typeof row.id !== "string" || typeof row.name !== "string") return [];
+    const text = (key: string) => typeof row[key] === "string" ? row[key] : null;
+    const status = text("status");
+    return [{
+      id: row.id, name: row.name, department: text("department"), status: status && Object.hasOwn(CALL_PHONE_STATUS, status) ? status as CallPhoneStatus : "not_seen",
+      missing: CALL_PHONE_STEPS.filter((step) => Array.isArray(row.missing) && row.missing.includes(step)), seen_at: text("seen_at"), last_call_at: text("last_call_at"),
+    }];
+  });
+}
+
+/** Calls a person adds themselves (migration 0633), for a phone that cannot hand over its own. */
+export const ADDED_CALL_LIMIT = 20;
+export type AddedCallKind = "outgoing" | "incoming" | "missed" | "no_answer";
+export type AddedCall = Readonly<{ phone: string; name: string | null; kind: AddedCallKind; channel: "phone" | "whatsapp"; started_at: string; duration_seconds: number }>;
+export type AddedCallsResult = Readonly<{ added: number; known: number; new_clients: number }>;
+/** "Added 3 calls. 1 was already in the log." */
+export function addedCallsMessage(result: AddedCallsResult): string {
+  const known = result.known ? `${result.known} ${result.known === 1 ? "was" : "were"} already in the log.` : "";
+  return [result.added ? `Added ${result.added} ${result.added === 1 ? "call" : "calls"}.` : "", known].filter(Boolean).join(" ");
 }

@@ -9808,6 +9808,16 @@ export type Database = {
       form_library_fillable_ids: { Args: never; Returns: string[] }
       calls_save_form_autofill: { Args: { p_form_template_id: string; p_mapping: Json }; Returns: Json }
       calls_phone_history_status: { Args: never; Returns: Json }
+      calls_phone_seen: {
+        Args: {
+          p_app_version?: number
+          p_device_id: string
+          p_kind: string
+          p_setup?: Json
+        }
+        Returns: undefined
+      }
+      calls_team_phones: { Args: never; Returns: Json }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }
       pull_push_notifications_v1: {

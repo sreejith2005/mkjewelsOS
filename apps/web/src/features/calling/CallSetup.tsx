@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { Drawer } from "@/features/customers/crmUi";
+import { CALLS_APP_VERSION, callSetupSteps } from "./callSetupSteps";
 import { nativeCallsVersion, sendNativeCalls, type NativeCallsStatus } from "./nativeCalls";
 
 /**
@@ -10,20 +11,6 @@ import { nativeCallsVersion, sendNativeCalls, type NativeCallsStatus } from "./n
  * walks the person through what Android must allow. Once allowed, logging stays on (the app only switches it on). App 3
  * reads every call from Android's call history; an older app is left to its own update prompt.
  */
-export const CALLS_APP_VERSION = 3;
-
-export function callSetupSteps(status: NativeCallsStatus) {
-  return [
-    { key: "calls", label: "Call history", done: status.incoming && status.permissions.phone_state && status.permissions.call_log },
-    { key: "recordings", label: "Call recordings", done: status.permissions.recordings },
-    { key: "whatsapp", label: "WhatsApp calls", done: !!status.whatsapp && !!status.access?.notifications },
-    { key: "popup", label: "Call form over any screen", done: !!status.popup && !!status.access?.overlay },
-    // The Phone app's own auto recording: Android cannot read that switch, so the person is taken there once, and again
-    // when answered calls keep coming without a recording. Google's Phone app keeps its recordings: nothing to do.
-    { key: "recorder", label: "Phone app recording", done: !!status.google_dialer || status.recorder === "ok" || (!!status.recorder_confirmed && status.recorder !== "missing") },
-  ] as const;
-}
-
 /** In CallingHost, in the Android app only. */
 export function CallSetupPrompt({ officeNumber = null }: Readonly<{ officeNumber?: string | null }>) {
   const version = nativeCallsVersion();

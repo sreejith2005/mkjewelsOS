@@ -3,7 +3,7 @@ import { FmsSimulation } from "./FmsSimulation";
 import { suggestFmsAssignment } from "@jewelos/core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, ArrowLeft, CheckCircle2, ChevronDown, FileText, FlaskConical, PanelLeftOpen, Plus, Redo2, Repeat, Save, Send, Sparkles, TestTube2, Undo2, UserRoundPlus, X, Zap } from "@/components/icons";
-import { validateFmsUploadSchema, describeFmsStartTrigger, validateFmsStartTrigger, type FmsStartMode, type FmsUploadSchema } from "@jewelos/core";
+import { remapFmsStatusMoves, validateFmsStatusMoves, validateFmsUploadSchema, describeFmsStartTrigger, validateFmsStartTrigger, type FmsStartMode, type FmsUploadSchema } from "@jewelos/core";
 import { FmsStartTriggerPanel, fmsTriggerFields, latestFormVersions } from "./FmsStartTriggerPanel";
 import { insertFmsFollowUpGroup, setFmsFollowUpGroupParent } from "@jewelos/core";
 import { FmsFollowUpGroupPanel } from "./FmsFollowUpGroupPanel";
@@ -72,7 +72,7 @@ function revealControl(control: HTMLElement): () => void {
 }
 
 /** Optional FMS assistant wiring. Without it (or with every switch off) the builder is unchanged. */
-export type FmsBuilderAiOptions = Readonly<{ settings: FmsAiSettings; published?: FmsFlowDefinition | null | undefined }>;
+export type FmsBuilderAiOptions = Readonly<{ settings: FmsAiSettings; published?: FmsFlowDefinition | null | undefined; /** Opens a new workflow on the assistant instead of its name. */ start?: boolean | undefined }>;
 
 type Studio = Readonly<{ stageKey: string; seed?: FormTemplateDefinition | undefined }>;
 type PendingDelete = Readonly<{ keys: readonly string[]; connections: number }>;
@@ -99,8 +99,8 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
   const [future, setFuture] = useState<FmsFlowDefinition[]>([]);
   const aiAvailable = !!ai && (ai.settings.debuggerEnabled || ai.settings.builderEnabled);
   // A new workflow always starts by naming it; the AI assistant is available inside the builder after that.
-  const [screen, setScreen] = useState<"details" | "canvas">(flow ? "canvas" : "details");
-  const [aiOpen, setAiOpen] = useState(false);
+  const [screen, setScreen] = useState<"details" | "canvas">(flow || ai?.start ? "canvas" : "details");
+  const [aiOpen, setAiOpen] = useState(!flow && !!ai?.start);
   const isPhone = useIsMobile();
   /** The step open in the inspector. Nothing is open on entry, so the workflow is never covered. */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
    * assistant stays mounted (keeping its conversation) and returns when the
    * inspector closes or the assistant button is pressed again.
    */
-  const [rightPanel, setRightPanel] = useState<"inspector" | "ai">("inspector");
+  const [rightPanel, setRightPanel] = useState<"inspector" | "ai">(!flow && ai?.start ? "ai" : "inspector");
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<FmsCanvasHandle>(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
@@ -147,7 +147,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
   const triggerFields = useMemo(() => fmsTriggerFields(normalized.startTrigger, data), [data, normalized.startTrigger]);
   const issues = useMemo(() => {
     const stageIssues = validateFmsDefinition(normalized, { formFields: data.formFields, formSections: data.formSections, availableFormIds: data.forms.map((form) => form.id) });
-    if (normalized.startMode === "data_upload") return [...validateFmsUploadSchema(normalized.uploadSchema).map(message => ({ code: "invalid_upload_schema", message, stageKey: undefined })), ...stageIssues];
+    if (normalized.startMode === "data_upload") return [...[...validateFmsUploadSchema(normalized.uploadSchema), ...(normalized.uploadSchema ? validateFmsStatusMoves(normalized.uploadSchema, normalized.stages).filter(message => message.includes("no longer")) : [])].map(message => ({ code: "invalid_upload_schema", message, stageKey: undefined })), ...stageIssues];
     if (normalized.startMode !== "automatic") return stageIssues;
     return [...validateFmsStartTrigger(normalized.startTrigger, triggerFields, normalized.stages[0]?.type).map((issue) => ({ code: issue.code, message: `Start trigger: ${issue.message}`, stageKey: undefined })), ...stageIssues];
   }, [data.formFields, data.formSections, data.forms, normalized, triggerFields]);
@@ -294,7 +294,9 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
     const needsTrigger = (base.startMode ?? "form") === "form" && base.stages.length === 0 && ordered[0]?.type !== "form";
     const start = needsTrigger ? { ...newFmsStage("form", 0), key: "start_form", name: "Start form", position: { x: Math.max(0, anchor.x - 300), y: anchor.y }, sla: { ...newFmsStage("form", 0).sla, deadlineEnabled: false } } : null;
     const result = pasteFmsFragment(start ? { ...base, stages: [start] } : base, ordered, { anchor, newId: () => crypto.randomUUID(), availableFormIds: data.forms.map((form) => form.id), availableUserIds: activeUserIds, availableFlowIds: data.flows.map((item) => item.id) });
-    commit({ ...result.definition, ...(options.name && (options.replace || !normalized.name) ? { name: options.name } : {}), ...(options.description && (options.replace || !normalized.description) ? { description: options.description } : {}) });
+    // Status rules name steps by key, and pasted steps get new keys.
+    const pastedSchema = options.replace ? remapFmsStatusMoves(result.definition.uploadSchema, new Map(ordered.map((stage, index) => [stage.key, result.pastedKeys[index]!]))) : result.definition.uploadSchema;
+    commit({ ...result.definition, ...(pastedSchema ? { uploadSchema: pastedSchema } : {}), ...(options.name && (options.replace || !normalized.name) ? { name: options.name } : {}), ...(options.description && (options.replace || !normalized.description) ? { description: options.description } : {}) });
     setSelectedKeys(result.pastedKeys); setSelectedKey(null);
     const report = describeFmsPasteReport(result.report);
     setSuccess(`${options.verb ?? "Pasted"} ${result.pastedKeys.length} step${result.pastedKeys.length === 1 ? "" : "s"}.${report ? ` ${report}` : ""}${start ? " A Start form was added first; link its Form." : ""}`);
@@ -489,7 +491,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
   </aside> : null;
   const rightPanels = <>{aiPanel ? <div className={showAi ? "contents" : "hidden"}>{aiPanel}</div> : null}{showInspector ? isPhone ? inspector : desktopInspector : null}</>;
   const triggerFormName = normalized.startTrigger?.source.formFamilyId ? latestFormVersions(data.forms).find((form) => form.family_id === normalized.startTrigger?.source.formFamilyId)?.name : undefined;
-  const startLines = normalized.startMode === "automatic" ? describeFmsStartTrigger(normalized.startTrigger, triggerFields, normalized.name, triggerFormName) : normalized.startMode === "data_upload" ? ["START WITH DATA UPLOAD", "EXCEL / CSV", "CONFIGURED HEADERS: " + (normalized.uploadSchema?.fields.length ?? 0), "DUPLICATE IDENTIFICATION: " + (normalized.uploadSchema?.fields.filter(field => field.unique).map(field => field.label).join(" + ") || "CHOOSE KEY"), "NEW RECORDS ONLY", "NO STARTING FORM"] : normalized.startMode === "manual" ? ["MANUAL START", "STARTED FROM THE FMS LIST", "NO INTAKE FORM"] : [];
+  const startLines = normalized.startMode === "automatic" ? describeFmsStartTrigger(normalized.startTrigger, triggerFields, normalized.name, triggerFormName) : normalized.startMode === "data_upload" ? ["START WITH DATA UPLOAD", "EXCEL / CSV", "CONFIGURED HEADERS: " + (normalized.uploadSchema?.fields.length ?? 0), "DUPLICATE IDENTIFICATION: " + (normalized.uploadSchema?.fields.filter(field => field.unique).map(field => field.label).join(" + ") || "CHOOSE KEY"), normalized.uploadSchema?.statusField ? "NEW RECORDS AND STATUS CHANGES" : "NEW RECORDS ONLY", "NO STARTING FORM"] : normalized.startMode === "manual" ? ["MANUAL START", "STARTED FROM THE FMS LIST", "NO INTAKE FORM"] : [];
   /** Non-executable anchor: it never becomes a step, a task or a form, and it leads to the first real step. */
   const startAnchor = formStart || !normalized.stages.length ? null : <button aria-label="Edit start trigger" className="absolute left-3 top-3 z-20 max-w-[min(22rem,calc(100%-1.5rem))] rounded-2xl border border-dashed border-gold/60 bg-charcoal/95 p-3 text-left shadow-xl backdrop-blur hover:border-gold" data-testid="fms-start-anchor" onClick={() => setTriggerOpen(true)} type="button">
     <span className="flex items-center gap-2 text-xs font-semibold text-gold-secondary"><Zap className="size-3.5" />{normalized.startMode === "automatic" ? "Automatic start" : normalized.startMode === "data_upload" ? "Data upload" : "Manual start"}</span>

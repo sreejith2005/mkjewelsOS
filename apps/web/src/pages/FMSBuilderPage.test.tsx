@@ -84,6 +84,8 @@ describe("unified FMS console", () => {
     await screen.findByText("Sales intake");
     expect(mocks.loadFmsBuilderData).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: "New workflow" }));
+    expect(mocks.loadFmsBuilderData).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByRole("heading", { name: "Name this workflow" });
     expect(mocks.loadFmsBuilderData).toHaveBeenCalledTimes(1);
   });
@@ -105,9 +107,11 @@ describe("unified FMS console", () => {
     await screen.findByText("Sales intake");
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "New workflow" }));
+    await user.click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByText("Builder unavailable", { exact: false });
     expect(screen.getByText("Sales intake")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "New workflow" }));
+    await user.click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByRole("heading", { name: "Name this workflow" });
   });
 
@@ -118,6 +122,7 @@ describe("unified FMS console", () => {
     await screen.findByText("Sales intake");
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "New workflow" }));
+    await user.click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByText("Loading workflow editor...");
     await user.click(screen.getByRole("button", { name: /Back to FMS/ }));
     await act(async () => { finish?.({ ...data, formFields: {} }); });

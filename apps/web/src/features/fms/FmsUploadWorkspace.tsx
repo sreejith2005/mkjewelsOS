@@ -12,7 +12,8 @@ const labels = {
   new: "Valid new records", existing: "Previously imported", changed: "Existing Record – Data Changed",
   duplicate: "Duplicate rows in file", conflict: "Conflicting rows", invalid: "Invalid records",
   missing_key: "Missing unique key", out_of_scope: "Out of scope", blank: "Ignored blank rows",
-  started: "Workflows started", failed: "Requires review",
+  update: "Running orders to update", skipped: "Already finished",
+  started: "Workflows started", updated: "Updated", check: "Status to check", failed: "Requires review",
 };
 const stateLabel = (status: string) => labels[status as keyof typeof labels] ?? status.replaceAll("_", " ");
 const message = (error: unknown) => error instanceof Error ? error.message : "The upload request could not be completed.";
@@ -123,15 +124,16 @@ export function FmsUploadWorkspace({ flow, schema, view, onClose, onOpenRun }: {
       {batchId ? batch ? <>
         {view !== "upload" ? <Button onClick={reset} variant="ghost">Back to {view === "history" ? "upload history" : "imported records"}</Button> : null}
         <p className="text-sm"><strong>{batch.total.toLocaleString()} rows</strong> · <span className="capitalize">{batch.status}</span></p>
-        <Totals counts={batch.status === "preview" ? Object.fromEntries(Object.keys(labels).slice(0,9).map(key => [key,batch.counts[key] ?? 0])) : batch.counts} />
-        {batch.status === "preview" ? <p className="text-sm">{batch.counts.new ? batch.counts.new.toLocaleString() + (batch.counts.new === 1 ? " new workflow is expected to start." : " new workflows are expected to start.") : "No new records found."}</p> : null}
+        <Totals counts={batch.status === "preview" ? Object.fromEntries(Object.keys(labels).slice(0,11).filter(key => schema.statusField || !["update", "skipped"].includes(key)).map(key => [key,batch.counts[key] ?? 0])) : batch.counts} />
+        {batch.status === "preview" ? <p className="text-sm">{batch.counts.new ? batch.counts.new.toLocaleString() + (batch.counts.new === 1 ? " new workflow is expected to start." : " new workflows are expected to start.") : "No new records found."}{batch.counts.update ? " " + batch.counts.update.toLocaleString() + (batch.counts.update === 1 ? " running workflow will be updated." : " running workflows will be updated.") : ""}</p> : null}
         {batch.status === "queued" ? <Notice>Processing continues after you close this window.</Notice> : null}
         {batch.status === "paused" ? <Notice>Processing is paused because this workflow version is inactive.</Notice> : null}
-        {batch.status === "done" && batch.counts.started ? <Notice>New records imported successfully.</Notice> : null}
+        {batch.status === "done" && (batch.counts.started || batch.counts.updated) ? <Notice>{schema.statusField ? "Upload finished." : "New records imported successfully."}</Notice> : null}
+        {batch.status === "done" && batch.counts.check ? <Notice tone="danger">{batch.counts.check.toLocaleString()} {batch.counts.check === 1 ? "record has a status that does not fit its step." : "records have a status that does not fit their step."} <button className="underline" onClick={() => changeFilter("check")} type="button">Show</button></Notice> : null}
         {batch.counts.existing || batch.counts.changed ? <p className="text-xs text-soft-grey">Existing records skipped. No data overwritten.</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button disabled={waiting} onClick={() => setReload(value => value+1)} variant="secondary">Refresh results</Button>
-          {batch.status === "preview" && batch.mayWrite ? <Button disabled={waiting} onClick={() => void action(() => confirmFmsUpload(batchId))}>Import &amp; Start New Workflows</Button> : null}
+          {batch.status === "preview" && batch.mayWrite ? <Button disabled={waiting} onClick={() => void action(() => confirmFmsUpload(batchId))}>{schema.statusField ? "Import & Update" : "Import & Start New Workflows"}</Button> : null}
           {batch.status === "done" && batch.mayWrite && batch.counts.failed ? <Button disabled={waiting} onClick={() => void action(() => retryFmsUpload(batchId))}>Retry failed rows</Button> : null}
         </div>
         <label className="block"><span className="label">Row status</span><select className="field" value={filter} onChange={event => changeFilter(event.target.value)}><option value="">All rows</option>

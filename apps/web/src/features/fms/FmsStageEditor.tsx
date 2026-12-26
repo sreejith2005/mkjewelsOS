@@ -146,7 +146,7 @@ function FmsStepEditor({ stage, stages, data, onChange, onDelete, assignmentVers
     {canChooseNext ? <StageRouting uploadSchema={uploadSchema} key={stage.key} allFields={allFormFields} decision={decision} fields={formFields} others={others} stage={stage} changeRule={changeBranchRule} moveRule={moveBranchRule} update={update} updateSla={updateSla} /> : null}
 
     {human && fmsStageNeedsAssignment(stages, stage.key, startMode) && assignmentVersion === 2 ? <InspectorSection defaultOpen summary={assignedSummary} title="Assigned to">
-      <FmsAssignmentEditor stage={stage} stages={stages} data={data} onChange={onChange} />
+      <FmsAssignmentEditor {...(uploadSchema ? { uploadSchema } : {})} stage={stage} stages={stages} data={data} onChange={onChange} />
     </InspectorSection> : null}
 
     {human ? <InspectorSection summary={taskNamingSummary(stage, firstStage)} title="Task naming">

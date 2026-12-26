@@ -9,7 +9,7 @@ export type FmsHandedOverRecord = Readonly<{
 export async function loadFmsHandedOver(query: string, offset = 0): Promise<{ total: number; records: FmsHandedOverRecord[] }> {
   const result = await getSupabase().rpc("get_fms_handed_over_work", { p_query: query, p_offset: offset, p_limit: 50 });
   if (result.error) throw new Error(result.error.message);
-  // The shape is built by get_fms_handed_over_work (migration 0632) and covered by its database test.
+  // The shape is built by get_fms_handed_over_work (migration 0634) and covered by its database test.
   return result.data as unknown as { total: number; records: FmsHandedOverRecord[] };
 }
 

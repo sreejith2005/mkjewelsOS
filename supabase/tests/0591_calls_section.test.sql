@@ -57,7 +57,7 @@ select is((select kind || '|' || page_id || '|' || default_roles::text from perm
 select is((select default_roles::text from permission_catalog where key = 'crm.export_calls'), '{super_admin,admin,manager}', 'Download call reports: Super Admin, Admin, Manager');
 select ok(position('''calls''' in pg_get_functiondef('public.default_section_availability()'::regprocedure)) > 0
           and position('''calls''' in pg_get_functiondef('public.validated_section_availability(jsonb)'::regprocedure)) > 0, 'Calls can be switched off in Developer Mode');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 64, 'each calling function has a CRM V1 and a CRM V2 entry (28, 30 since 0592, 31 since 0595)');
+select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^crm_v[12]_call_'), 66, 'each calling function has a CRM V1 and a CRM V2 entry (28, 30 since 0592, 31 since 0595)');
 select ok(not has_function_privilege('authenticated', 'public.crm_call_home__v2(jsonb)', 'EXECUTE')
           and has_function_privilege('authenticated', 'public.crm_v1_call_home(jsonb)', 'EXECUTE'), 'the shared bodies are reached only through the entries');
 

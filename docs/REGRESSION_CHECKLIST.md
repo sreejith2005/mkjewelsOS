@@ -165,15 +165,24 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
       moving, the stage editor scrolls separately, and rotation/resume does not
       crash or lose the persisted node position.
 
+### FMS from a Google Sheet, and uploads that move work - 2026-12-26
+
+Design: `docs/FMS_SHEET_WORKFLOWS.md`. Migration 0632 before the web app.
+
+- [ ] **New workflow** > **From Google Sheet**: the steps, days, people and routes match the sheet; **Create draft** opens it in the builder; no order was created.
+- [ ] Upload a test file with one order per status, then the same orders with a later status: each moves as its rule says, never back; **Status to check** lists the odd one; Sold or Issued on a new order starts nothing.
+- [ ] A workflow with **Start with Data Upload** and no status rules behaves as before: existing records are skipped.
+- [ ] The client step goes to the salesperson in the file; an unknown or shared name goes to the fallback.
+
 ### FMS AI assistant (one chat inside the builder) - 2026-10-28
 
 Ships dark: off until an administrator ticks FMS -> **AI assistant** (settings)
 -> **Turn on the AI assistant**. Design and threat model: `docs/FMS_AI_ASSISTANT.md`.
 
 - [ ] Switched off (default): no **AI assistant** button anywhere; **New
-      workflow** opens the name/purpose step.
-- [ ] Switched on: **New workflow** still opens the name/purpose step (no
-      "Build with AI" choice). After **Open builder**, the toolbar shows **AI
+      workflow** shows no **Build with AI**, or shows it switched off to an administrator.
+- [ ] Switched on: **New workflow** > **Build with AI** opens the empty builder
+      on the assistant; **Manual** opens the name/purpose step. The toolbar shows **AI
       assistant**; live workflow cards show no **Ask AI** button.
 - [ ] One chat, no tabs: "Build this workflow: ..." returns **Review the
       changes**; **Apply to editor** once; one **Undo** removes everything,
@@ -735,3 +744,6 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Users > Roles: add MIS (works like Staff) with **Upload calling lists**, give it to a test user; they can upload in Calls and nothing else changed. Set one right to off: it is gone. Set Salary to View only: they see salary and cannot change it. Remove the role: they are Staff again. An Admin does not see **Roles**.
 - [ ] Assigned FMS step: the form is open at once; on a computer earlier answers and remarks stand beside it, on a phone **Latest update** is above it and **See all** keeps what was typed.
 - [ ] Profile photo on a phone and a computer: drag, pinch, zoom and turn; the circle is what shows beside the name. A Super Admin opens it in full from Users; an Admin cannot.
+- [ ] Calls > Team > **Phones**: **Working** and **Not working** with reasons; a person without **Review calls** calling `calls_team_phones` directly is refused.
+- [ ] After a call with a client on Android: the form opens within a few seconds and can be saved while the recording still uploads.
+- [ ] Call log > **Add calls** on an iPhone width: two rows, a WhatsApp call and a missed call; both appear once, also after adding them again.
