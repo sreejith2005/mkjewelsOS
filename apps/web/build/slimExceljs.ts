@@ -5,13 +5,28 @@ import type { Plugin } from "vite";
  * ExcelJS ships one browser file that contains a whole cryptography library, and its own CSV support with a CSV and a date
  * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). This leaves both
  * out of the build, with everything only they needed: over 100 KB gzip less to download. Reading and writing .xlsx is the
- * same code as before. Its library for random ids is replaced by the browser's own. An unknown file layout (a new ExcelJS version) is left exactly as it is.
+ * same code as before. Its library for random ids is replaced by the browser's own, and its copy of Node's streams by the few
+ * lines it needs of them. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
-const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid"]);
+const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream"]);
 const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
 
 /** ExcelJS asks this library only for v4 ids. */
 const UUID = 'function(e,t){t.exports={v4:function(){var a=crypto.getRandomValues(new Uint8Array(16));a[6]=a[6]&15|64;a[8]=a[8]&63|128;return Array.from(a,function(x,i){return([4,6,8,10].includes(i)?"-":"")+(x+256).toString(16).slice(1)}).join("")}}}';
+
+/**
+ * ExcelJS uses Node's streams for two things only: its own buffer inherits the events of one, and each file of an opened
+ * workbook is written to one, ended, and only then read or piped into that buffer. Anything else says so.
+ */
+const STREAMS = `function(e,t){var E=e("events").EventEmitter;class D extends E{}class P extends D{
+constructor(){super();this.q=[];this.over=false}
+write(c){if(this.over)throw new Error("write after end");this.q.push(c);return true}
+end(c){if(c!=null)this.write(c);this.over=true;return this}
+take(){if(!this.over)throw new Error("Live streams are not part of the JewelOS build");return this.q.splice(0)}
+async*[Symbol.asyncIterator](){yield*this.take()}
+pipe(d){Promise.resolve().then(()=>{for(const c of this.take())d.write(c);d.end()}).catch((x)=>this.emit("error",x));return d}
+}D.Duplex=D;D.PassThrough=P;t.exports=D}`;
+const STUBS: Readonly<Record<string, string>> = { uuid: UUID, "readable-stream": STREAMS };
 
 type Node = Readonly<{ type: string; start: number; end: number }> & Readonly<Record<string, unknown>>;
 type Module = Readonly<{ start: number; end: number; body: Node; needs: readonly (readonly [name: string, id: string])[] }>;
@@ -47,10 +62,13 @@ export function slimExceljs(code: string): string | null {
     const item = modules.get(id);
     if (!item) return null;
     kept.add(id);
-    for (const [name, target] of item.needs) if (modules.has(target)) { if (LEFT_OUT.has(name)) stubbed.set(target, name === "uuid" ? UUID : STUB); else waiting.push(target); }
+    for (const [name, target] of item.needs) if (modules.has(target)) { if (LEFT_OUT.has(name)) stubbed.set(target, STUBS[name] ?? STUB); else waiting.push(target); }
   }
   if (stubbed.size !== LEFT_OUT.size || [...stubbed.keys()].some((id) => kept.has(id))) return null;
-  const parts = [...modules].flatMap(([id, item]) => kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{}]`] : []);
+  // The small streams stand on the same events module as the rest of ExcelJS.
+  const events = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "events")?.[1];
+  if (!events || !kept.has(events)) return null;
+  const parts = [...modules].flatMap(([id, item]) => kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events}}]`] : []);
   return `${code.slice(0, list.start)}{${parts.join(",")}}${code.slice(list.end)}`;
 }
 
