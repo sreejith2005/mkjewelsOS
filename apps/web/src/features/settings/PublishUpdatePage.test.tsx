@@ -19,7 +19,14 @@ it("publishes the version the Super Admin is using, over the one they saw", asyn
   render(<PublishUpdatePage onBack={() => undefined} />);
   fireEvent.click(await screen.findByRole("button", { name: "Publish for everyone" }));
   await waitFor(() => expect(api.publishWebRelease).toHaveBeenCalledWith(next.id, old.id));
-  expect(await screen.findByText(/^Published\. Everyone is asked/)).toBeTruthy(); expect(screen.queryByRole("button", { name: "Publish for everyone" })).toBeNull();
+  expect(await screen.findByText(/^Published\. Everyone is asked/)).toBeTruthy(); expect((screen.getByRole("button", { name: "Publish for everyone" }) as HTMLButtonElement).disabled).toBe(true);
+});
+it("keeps the button in sight, switched off, while no version waits", async () => {
+  release.readReleases.mockResolvedValue({ everyone: next, newest: next, published: null }); release.isRunning.mockReturnValue(true);
+  render(<PublishUpdatePage onBack={() => undefined} />);
+  const button = await screen.findByRole("button", { name: "Publish for everyone" }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true); fireEvent.click(button); expect(api.publishWebRelease).not.toHaveBeenCalled();
+  expect(screen.getByText(/The next one waits here until you publish it/)).toBeTruthy();
 });
 it("a version not opened yet is opened first, not published", async () => {
   release.readReleases.mockResolvedValue({ everyone: old, newest: next, published: old.id }); release.isRunning.mockReturnValue(false);

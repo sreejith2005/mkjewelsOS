@@ -16,9 +16,9 @@ An employee whose designation (`dropdown_masters`, `master_type='designation'`) 
 
 | Table | Purpose |
 |---|---|
-| `pc_responsibilities` | Rules: `scope_kind` department / workflow / employee; `responsibility` primary / shared / backup (`backup_rank` 1–3); optional `branch_id`; `starts_on` / `ends_on` (temporary or permanent); revoked rows keep history. |
+| `pc_responsibilities` | Rules: `scope_kind` department / workflow / employee / recurring / delegation_by / delegation_to (0653); `responsibility` primary / shared / backup (`backup_rank` 1–3); optional `branch_id`; `starts_on` / `ends_on` (temporary or permanent); revoked rows keep history. |
 | `pc_coverages` | Explicit takeovers: absent PC, covering PC, optional department, `starts_at` / `ends_at` (≤ 92 days). Circular and overlapping takeovers are refused. |
-| `work_supervisions` | One row per Doer × PC × work item (`task_instance_id` or `fms_instance_stage_id`). `coordinator_id` null = **coverage required** (`gap_reason` `no_mapping` / `all_unavailable`). `origin` department / workflow / employee / backup / coverage / manual / uncovered. Rows are ended, never deleted (`ended_at`, `end_reason`). |
+| `work_supervisions` | One row per Doer × PC × work item (`task_instance_id` or `fms_instance_stage_id`). `coordinator_id` null = **coverage required** (`gap_reason` `no_mapping` / `all_unavailable`). `origin` department / workflow / employee / recurring / delegation_by / delegation_to / backup / coverage / manual / uncovered. Rows are ended, never deleted (`ended_at`, `end_reason`). |
 | `supervision_activities` | Follow-ups: reminder, remark, progress_request, flag, escalate, resolve_escalation, schedule_follow_up, auto_reminder. |
 | `supervision_settings` | Automatic reminders per tenant (off by default). |
 | `pc_sync_queue`, `pc_coordinator_state` | Re-resolution after organisation, mapping and availability changes. |
@@ -47,6 +47,23 @@ Resolved for the **receiving Doer**, never the creator, at the time of resolutio
 8. Nothing found → one **coverage required** row; work is never given to an arbitrary person.
 
 Primary and shared differ only in display order; both supervise.
+
+### Recurring tasks and delegations (0653, owner 2026-12-28)
+
+`pc_resolve_supervisors` also gets what the task is (`pc_task_work`, the same types as Task Control) and who gave it
+(`task_instances.created_by`). One kind of rule then decides alone, before the list above:
+
+1. a **one-time** task: the rules for the person who gave it (`delegation_by`), else for the person it was given to
+   (`delegation_to`);
+2. a **recurring** task: the Doer's employee rule, else the recurring rules of the Doer's department (`recurring`). A
+   coordinator's own recurring work skips their own rule and goes by department.
+
+The department's coordinator is replaced, not joined, and is **not** a fallback: when the named coordinator is away the
+takeover, the leave handover and a ticked backup follow, then coverage required. So a Director's delegations stay with the
+coordinator chosen for them. A backup ticked with no primary or shared beside it is only a further backup of the department's
+coordinator. CRM tasks and FMS steps do not use these rules. Saved per coordinator with `pc_save_task_rules_v1(coordinator, kind, list)`
+(`supervision.manage`), in Users › Process Coordinators › Recurring tasks and Delegations. The composer's preview asks for the
+signed-in person as giver.
 
 ## Every creation path
 

@@ -8,12 +8,13 @@ import {
 import {
   buildResponsibilityMatrix,
   coordinatorAssignments,
-  coordinatorWorkflows,
+  coordinatorRules,
   type PcAssignment,
   type PcCoordinator,
   type PcManagement,
   type PcReminderSettings,
   type PcResponsibilityKind,
+  type PcTaskRuleKind,
   type PcUncoveredRow,
 } from "@jewelos/core/processCoordinators";
 import {
@@ -27,6 +28,7 @@ import {
   saveCoverage,
   saveDepartmentResponsibilities,
   saveReminderSettings,
+  saveTaskRules,
   saveWorkflowResponsibilities,
   type DepartmentAssignment,
 } from "@jewelos/data/users/processCoordinators";
@@ -36,15 +38,17 @@ import { CoordinatorTicks, sameAssignments } from "./CoordinatorTicks";
 
 /**
  * Users › Process Coordinators (migration 0497). Department responsibility is the main path:
- * one click per coordinator opens their department list. Workflow and employee rules,
- * coverage, gaps and reminders sit behind their own tabs. Nothing here decides supervision;
+ * one click per coordinator opens their department list. Workflow (0641), recurring-task and
+ * delegation (0653) and employee rules, coverage, gaps and reminders sit behind their own tabs. Nothing here decides supervision;
  * every change goes through an audited RPC and the database re-resolves open work.
  */
 
-type Tab = "matrix" | "workflows" | "coverage" | "gaps" | "advanced" | "reminders" | "history";
+type Tab = "matrix" | "workflows" | "recurring" | "delegations" | "coverage" | "gaps" | "advanced" | "reminders" | "history";
 const TABS: ReadonlyArray<[Tab, string]> = [
   ["matrix", "Departments"],
   ["workflows", "FMS workflows"],
+  ["recurring", "Recurring tasks"],
+  ["delegations", "Delegations"],
   ["coverage", "Temporary coverage"],
   ["gaps", "Coverage required"],
   ["advanced", "Employee rules"],
@@ -60,9 +64,10 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "process-coordinators" ? "gaps" : "matrix"));
   // Each tab switch is one step: Back shows the previous tab (lib/backStack).
-  const selectTab = useBackTab<Tab>("process-coordinators", tab, setTab, ["matrix", "workflows", "coverage", "gaps", "advanced", "reminders", "history"]);
+  const selectTab = useBackTab<Tab>("process-coordinators", tab, setTab, TABS.map(([key]) => key));
   const [editing, setEditing] = useState<PcCoordinator | null>(null);
-  const [workflowsOf, setWorkflowsOf] = useState<PcCoordinator | null>(null);
+  const [rulesOf, setRulesOf] = useState<Readonly<{ kind: RuleKind; coordinator: PcCoordinator }> | null>(null);
+  const editRules = (kind: RuleKind) => (coordinator: PcCoordinator) => setRulesOf({ kind, coordinator });
   const [open, setOpen] = useState(() => !!onClose || new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -105,8 +110,10 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
                 ))}
               </div>
               {error ? <Notice tone="danger">{error}</Notice> : null}
-              {tab === "matrix" ? <Matrix data={data} onEdit={setEditing} onWorkflows={setWorkflowsOf} /> : null}
-              {tab === "workflows" ? <WorkflowMatrix data={data} onEdit={setWorkflowsOf} /> : null}
+              {tab === "matrix" ? <Matrix data={data} onEdit={setEditing} onRules={editRules} /> : null}
+              {tab === "workflows" ? <RuleMatrix data={data} kind="workflow" onEdit={editRules("workflow")} /> : null}
+              {tab === "recurring" ? <RuleMatrix data={data} kind="recurring" onEdit={editRules("recurring")} /> : null}
+              {tab === "delegations" ? <Delegations data={data} onRules={editRules} /> : null}
               {tab === "coverage" ? <Coverage data={data} onChanged={() => load()} /> : null}
               {tab === "gaps" ? <Gaps data={data} onChanged={() => load()} /> : null}
               {tab === "advanced" ? <Advanced data={data} onChanged={() => load()} /> : null}
@@ -117,7 +124,7 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
         </div>
       ) : null}
       {editing && data ? <DepartmentEditor coordinator={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
-      {workflowsOf && data ? <WorkflowEditor coordinator={workflowsOf} data={data} onClose={() => setWorkflowsOf(null)} onSaved={() => { setWorkflowsOf(null); void load(); }} /> : null}
+      {rulesOf && data ? <RuleEditor coordinator={rulesOf.coordinator} data={data} kind={rulesOf.kind} onClose={() => setRulesOf(null)} onSaved={() => { setRulesOf(null); void load(); }} /> : null}
     </section>
   );
 }
@@ -142,7 +149,7 @@ function Stat({ label, value, hint, tone, onClick }: { label: string; value: str
 
 // ------------------------------------------------------------------------------- department matrix
 
-function Matrix({ data, onEdit, onWorkflows }: { data: PcManagement; onEdit: (c: PcCoordinator) => void; onWorkflows: (c: PcCoordinator) => void }) {
+function Matrix({ data, onEdit, onRules }: { data: PcManagement; onEdit: (c: PcCoordinator) => void; onRules: (kind: RuleKind) => (c: PcCoordinator) => void }) {
   const [query, setQuery] = useState("");
   const coordinators = data.coordinators.filter((c) => c.designated && c.active);
   const rows = useMemo(() => buildResponsibilityMatrix(data.departments, coordinators, data.responsibilities), [data, coordinators]);
@@ -163,7 +170,7 @@ function Matrix({ data, onEdit, onWorkflows }: { data: PcManagement; onEdit: (c:
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${c.available_now ? "bg-tint-green text-tint-green-ink" : "bg-warning/15 text-warning"}`}>{c.available_now ? "Available" : "Away"}</span>
             </div>
             <p className="mt-2 text-xs text-soft-grey">{c.employees} employees · {c.open_work} open · <span className={c.overdue_work ? "text-danger" : ""}>{c.overdue_work} overdue</span>{c.covering_work ? ` · ${c.covering_work} covering` : ""}</p>
-            {data.canManage ? <div className="mt-2 flex flex-wrap gap-2"><Button className="h-9 min-h-9 px-3 text-xs" onClick={() => onEdit(c)} type="button" variant="secondary">Departments</Button><Button className="h-9 min-h-9 px-3 text-xs" onClick={() => onWorkflows(c)} type="button" variant="secondary">FMS workflows ({coordinatorWorkflows(data.responsibilities, c.id).length})</Button></div> : null}
+            {data.canManage ? <div className="mt-2 flex flex-wrap gap-2"><Button className="h-9 min-h-9 px-3 text-xs" onClick={() => onEdit(c)} type="button" variant="secondary">Departments</Button>{CARD_RULES.map(([kind, label]) => <Button className="h-9 min-h-9 px-3 text-xs" key={kind} onClick={() => onRules(kind)(c)} type="button" variant="secondary">{label} ({coordinatorRules(data.responsibilities, c.id, kind).length})</Button>)}</div> : null}
           </article>
         ))}
       </div>
@@ -318,32 +325,63 @@ function DepartmentEditor({ coordinator, data, onClose, onSaved }: { coordinator
   );
 }
 
-// ------------------------------------------------------------------------------- workflows (0641)
+// ------------------------------------------------- workflows (0641), recurring tasks and delegations (0653)
+
+type RuleKind = "workflow" | PcTaskRuleKind;
+type RuleItem = Readonly<{ id: string; name: string; hint: string }>;
+const CARD_RULES: ReadonlyArray<[RuleKind, string]> = [["workflow", "FMS workflows"], ["recurring", "Recurring tasks"], ["delegation_by", "Delegations"]];
+const away = (name: string) => `When ${name} is away, their cover or a ticked backup follows them up; otherwise they are under Coverage required.`;
+const RULES: Readonly<Record<RuleKind, Readonly<{ column: string; title: string; edit: string; empty: string; text: (name: string) => string }>>> = {
+  workflow: { column: "FMS workflow", title: "FMS workflows", edit: "workflows", empty: "No FMS workflows yet.",
+    text: (name) => `${name} follows up every step of a ticked workflow, whichever department does it. Steps ${name} does personally stay their own work.` },
+  recurring: { column: "Department", title: "recurring tasks", edit: "departments", empty: "No departments yet.",
+    text: (name) => `${name} follows up the recurring tasks of a ticked department, instead of the department's coordinator. ${away(name)}` },
+  delegation_by: { column: "Given by", title: "delegations given by", edit: "people", empty: "Nobody chosen: delegations go by the doer's department.",
+    text: (name) => `${name} follows up the one-time tasks a ticked person gives, whoever does them. No other coordinator sees them, unless ticked for the same person. ${away(name)}` },
+  delegation_to: { column: "Given to", title: "delegations given to", edit: "people", empty: "Nobody chosen: delegations go by the doer's department.",
+    text: (name) => `${name} follows up the one-time tasks given to a ticked person, instead of the department's coordinator. ${away(name)}` },
+};
 
 const stepsLabel = (n: number | undefined) => `${n ?? 0} open ${n === 1 ? "step" : "steps"}`;
 
-function WorkflowMatrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCoordinator) => void }) {
-  const coordinators = data.coordinators.filter((c) => c.designated && c.active);
-  const held = new Map(coordinators.map((c) => [c.id, new Map(coordinatorWorkflows(data.responsibilities, c.id).map((a) => [a.id, a]))]));
+/** What can be ticked. Somebody who left stays listed while a rule names them, so it can be removed. */
+function ruleItems(data: PcManagement, kind: RuleKind): RuleItem[] {
+  if (kind === "workflow") return data.flows.map((flow) => ({ id: flow.id, name: flow.name, hint: `${flow.live === false ? "Not live · " : ""}${stepsLabel(flow.open_steps)}` }));
+  if (kind === "recurring") return data.departments.map((d) => ({ id: d.id, name: d.name, hint: `${d.branch_name ?? "All branches"} · ${d.open_recurring ?? 0} open` }));
+  const departments = new Map(data.departments.map((d) => [d.id, d.name]));
+  const people = data.employees.map((e) => ({ id: e.id, name: e.name, hint: [departments.get(e.department_id ?? ""), `${(kind === "delegation_by" ? e.given : e.received) ?? 0} open`].filter(Boolean).join(" · ") }));
+  const known = new Set(people.map((person) => person.id));
+  for (const rule of data.responsibilities) if (rule.scope_kind === kind && rule.employee_id && !known.has(rule.employee_id)) { known.add(rule.employee_id); people.push({ id: rule.employee_id, name: rule.employee_name ?? "Unknown", hint: "Not active" }); }
+  return people;
+}
+
+const ruleCoordinators = (data: PcManagement, kind: RuleKind) => data.coordinators.filter((c) => (c.designated && c.active) || (kind !== "workflow" && coordinatorRules(data.responsibilities, c.id, kind).length > 0));
+
+function RuleMatrix({ data, kind, onEdit }: { data: PcManagement; kind: RuleKind; onEdit: (c: PcCoordinator) => void }) {
+  const coordinators = ruleCoordinators(data, kind);
+  const held = new Map(coordinators.map((c) => [c.id, new Map(coordinatorRules(data.responsibilities, c.id, kind).map((a) => [a.id, a]))]));
+  const people = kind === "delegation_by" || kind === "delegation_to";
+  const items = ruleItems(data, kind).filter((item) => !people || coordinators.some((c) => held.get(c.id)?.has(item.id)));
+  const { column, edit, empty } = RULES[kind];
   if (coordinators.length === 0) return <Notice>No active employee has the Process Coordinator designation.</Notice>;
-  if (data.flows.length === 0) return <Notice>No FMS workflows yet.</Notice>;
+  if (items.length === 0) return <Notice>{empty}</Notice>;
   return (
     <div className="overflow-x-auto rounded-lg border border-gold/15">
       <table className="w-full min-w-[640px] text-sm">
-        <caption className="sr-only">FMS workflow responsibility matrix</caption>
+        <caption className="sr-only">{column} responsibility matrix</caption>
         <thead className="text-left text-xs text-soft-grey">
-          <tr><th className="p-2 font-medium" scope="col">FMS workflow</th>{coordinators.map((c) => <th className="p-2 font-medium" key={c.id} scope="col">{c.name}</th>)}<th className="p-2 font-medium" scope="col">Followed up by</th></tr>
+          <tr><th className="p-2 font-medium" scope="col">{column}</th>{coordinators.map((c) => <th className="p-2 font-medium" key={c.id} scope="col">{c.name}{c.active ? "" : " (not active)"}</th>)}<th className="p-2 font-medium" scope="col">Followed up by</th></tr>
         </thead>
         <tbody>
-          {data.flows.map((flow) => {
-            const named = coordinators.some((c) => { const a = held.get(c.id)?.get(flow.id); return a && a.responsibility !== "backup"; });
+          {items.map((item) => {
+            const named = coordinators.some((c) => { const a = held.get(c.id)?.get(item.id); return a && a.responsibility !== "backup"; });
             return (
-              <tr className="border-t border-gold/10" key={flow.id}>
-                <th className="p-2 text-left font-normal text-white" scope="row">{flow.name}<span className="block text-[0.6875rem] text-soft-grey">{flow.live === false ? "Not live · " : ""}{stepsLabel(flow.open_steps)}</span></th>
+              <tr className="border-t border-gold/10" key={item.id}>
+                <th className="p-2 text-left font-normal text-white" scope="row">{item.name}<span className="block text-[0.6875rem] text-soft-grey">{item.hint}</span></th>
                 {coordinators.map((c) => {
-                  const cell = held.get(c.id)?.get(flow.id);
+                  const cell = held.get(c.id)?.get(item.id);
                   const label = cell ? `${SUPERVISION_RESPONSIBILITY_LABELS[cell.responsibility]}${cell.backup_rank ? ` ${cell.backup_rank}` : ""}` : "—";
-                  return <td className="p-2" key={c.id}>{data.canManage ? <button aria-label={`${c.name}, ${flow.name}: ${label}. Edit workflows`} className={`min-h-11 rounded-md px-2 text-left ${cell ? "text-champagne" : "text-soft-grey"} hover:bg-gold/10`} onClick={() => onEdit(c)} type="button">{label}</button> : <span className={cell ? "text-champagne" : "text-soft-grey"}>{label}</span>}</td>;
+                  return <td className="p-2" key={c.id}>{data.canManage ? <button aria-label={`${c.name}, ${item.name}: ${label}. Edit ${edit}`} className={`min-h-11 rounded-md px-2 text-left ${cell ? "text-champagne" : "text-soft-grey"} hover:bg-gold/10`} onClick={() => onEdit(c)} type="button">{label}</button> : <span className={cell ? "text-champagne" : "text-soft-grey"}>{label}</span>}</td>;
                 })}
                 <td className="p-2"><span className={`rounded-full px-2 py-0.5 text-xs ${named ? "bg-tint-green text-tint-green-ink" : "bg-gold/15 text-champagne"}`}>{named ? "Its coordinator" : "Department coordinator"}</span></td>
               </tr>
@@ -355,26 +393,48 @@ function WorkflowMatrix({ data, onEdit }: { data: PcManagement; onEdit: (c: PcCo
   );
 }
 
-function WorkflowEditor({ coordinator, data, onClose, onSaved }: { coordinator: PcCoordinator; data: PcManagement; onClose: () => void; onSaved: () => void }) {
-  const initial = useMemo(() => coordinatorWorkflows(data.responsibilities, coordinator.id), [data, coordinator.id]);
+function Delegations({ data, onRules }: { data: PcManagement; onRules: (kind: RuleKind) => (c: PcCoordinator) => void }) {
+  const [kind, setKind] = useState<"delegation_by" | "delegation_to">("delegation_by");
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {([["delegation_by", "Given by a person"], ["delegation_to", "Given to a person"]] as const).map(([value, label]) => <button aria-pressed={kind === value} className={`min-h-11 rounded-lg px-3 text-sm ${kind === value ? "bg-gold/15 font-semibold text-champagne ring-1 ring-gold/40" : "text-soft-grey hover:text-champagne"}`} key={value} onClick={() => setKind(value)} type="button">{label}</button>)}
+      </div>
+      {data.canManage ? <div className="flex flex-wrap gap-2">{ruleCoordinators(data, kind).map((c) => <Button key={c.id} onClick={() => onRules(kind)(c)} type="button" variant="secondary">Choose people for {c.name}</Button>)}</div> : null}
+      <RuleMatrix data={data} kind={kind} onEdit={onRules(kind)} />
+    </div>
+  );
+}
+
+function RuleEditor({ coordinator, data, kind, onClose, onSaved }: { coordinator: PcCoordinator; data: PcManagement; kind: RuleKind; onClose: () => void; onSaved: () => void }) {
+  const initial = useMemo(() => coordinatorRules(data.responsibilities, coordinator.id, kind), [data, coordinator.id, kind]);
   const [value, setValue] = useState<PcAssignment[]>(initial);
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { edit, empty, text, title } = RULES[kind];
+  // The rows ticked when it opened come first; a coordinator is never given their own work.
+  const items = useMemo(() => {
+    const ticked = new Set(initial.map((row) => row.id));
+    return ruleItems(data, kind).filter((item) => kind !== "delegation_to" || item.id !== coordinator.id).sort((a, b) => Number(ticked.has(b.id)) - Number(ticked.has(a.id)));
+  }, [coordinator.id, data, initial, kind]);
+  const search = query.trim().toLowerCase();
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    try { await saveWorkflowResponsibilities(coordinator.id, value); onSaved(); } catch (caught) { setError(errorText(caught)); setBusy(false); }
+    try { await (kind === "workflow" ? saveWorkflowResponsibilities(coordinator.id, value) : saveTaskRules(coordinator.id, kind, value)); onSaved(); } catch (caught) { setError(errorText(caught)); setBusy(false); }
   };
   return (
-    <Modal mobileFullscreen onClose={onClose} title={`${coordinator.name} — FMS workflows`} wide>
+    <Modal mobileFullscreen onClose={onClose} title={`${coordinator.name} — ${title}`} wide>
       <form className="space-y-4" onSubmit={submit}>
-        <p className="text-sm text-soft-grey">{coordinator.name} follows up every step of a ticked workflow, whichever department does it. Steps {coordinator.name} does personally stay their own work.</p>
-        {data.flows.length ? <CoordinatorTicks disabled={busy} items={data.flows.map((flow) => ({ id: flow.id, name: flow.name, hint: `${flow.live === false ? "Not live · " : ""}${stepsLabel(flow.open_steps)}` }))} label="FMS workflows" onChange={setValue} value={value} /> : <Notice>No FMS workflows yet.</Notice>}
+        <p className="text-sm text-soft-grey">{text(coordinator.name)}</p>
+        {items.length > 12 ? <Field label={`Search ${edit}`}><input className="field" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} value={query} /></Field> : null}
+        {items.length ? <CoordinatorTicks disabled={busy} items={items.filter((item) => !search || `${item.name} ${item.hint}`.toLowerCase().includes(search))} label={RULES[kind].column} onChange={setValue} value={value} /> : <Notice>{empty}</Notice>}
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <div className="flex justify-end gap-2">
+        <div className="sticky -bottom-5 -mx-5 flex justify-end gap-2 border-t border-task-border bg-task-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Button onClick={onClose} type="button" variant="ghost">Cancel</Button>
-          <Button disabled={busy || sameAssignments(value, initial)} type="submit">{busy ? "Saving…" : "Save workflows"}</Button>
+          <Button disabled={busy || sameAssignments(value, initial)} type="submit">{busy ? "Saving…" : `Save ${edit}`}</Button>
         </div>
       </form>
     </Modal>
@@ -598,6 +658,8 @@ const HISTORY_LABELS: Readonly<Record<string, string>> = {
   pc_department_responsibilities_saved: "Departments changed",
   pc_workflow_responsibilities_saved: "FMS workflows changed",
   pc_flow_coordinators_saved: "Coordinators of a workflow changed",
+  pc_recurring_rules_saved: "Recurring task departments changed",
+  pc_delegation_rules_saved: "Delegation people changed",
   pc_responsibility_added: "Rule added",
   pc_responsibility_revoked: "Rule removed",
   pc_coverage_created: "Takeover added",

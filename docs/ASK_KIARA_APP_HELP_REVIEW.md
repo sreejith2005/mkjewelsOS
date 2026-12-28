@@ -620,3 +620,10 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Publish update** below Settings (Super Admin): **Publish for everyone**; other people see new screens and **Update now** only after it.
 - [ ] Check-in reasons: Mispunch, Forgot to punch, Out for official reason, Work from office, Work from home, Work from field, Client visit, Exhibition or event, Others.
 - No new Kiara tool: these are Super Admin and team-lead screens.
+
+## 28 December 2026: recurring tasks and delegations per Process Coordinator (0653)
+
+- [ ] Users > **Process Coordinators** has the tabs **Recurring tasks** (departments per coordinator, **Save departments**) and **Delegations** (**Given by a person**, **Given to a person**, **Choose people for** a coordinator, **Save people**).
+- [ ] The ticked coordinator replaces the department's; away without a **Backup** the work is under **Coverage required**. The gap says "No Process Coordinator is set for this work".
+- [ ] **Publish update**: **Publish for everyone** is always there, grey while no new version waits.
+- No new Kiara tool: Kiara already reads supervised work through the same functions, so she sees what the person sees.

@@ -6,20 +6,20 @@ import { previewSupervisors } from "@jewelos/data/users/processCoordinators";
 
 /**
  * Who will supervise the chosen doers (migration 0497). Informational: the database assigns
- * Process Coordinators itself when the task is saved, from each doer's own department. A failed
+ * Process Coordinators itself when the task is saved, by its rules for recurring tasks, delegations and departments. A failed
  * preview is hidden rather than blocking the task.
  */
-export function SupervisorPreview({ doerIds }: Readonly<{ doerIds: readonly string[] }>) {
+export function SupervisorPreview({ doerIds, recurring = false }: Readonly<{ doerIds: readonly string[]; recurring?: boolean }>) {
   const [rows, setRows] = useState<Preview[] | null>(null);
   const key = [...doerIds].sort().join(",");
   useEffect(() => {
     if (!key) { setRows(null); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      previewSupervisors(key.split(","), controller.signal).then(setRows).catch(() => { if (!controller.signal.aborted) setRows(null); });
+      previewSupervisors(key.split(","), recurring, controller.signal).then(setRows).catch(() => { if (!controller.signal.aborted) setRows(null); });
     }, 400);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [key]);
+  }, [key, recurring]);
   if (!rows?.length) return null;
   const covered = rows.filter((r) => r.coordinators.length);
   const gaps = rows.filter((r) => !r.coordinators.length);

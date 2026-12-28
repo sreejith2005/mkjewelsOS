@@ -267,6 +267,7 @@ corrected by a reviewed forward migration, not by changing history.
 8. A web deploy reaches Super Admins first (migration 0651, owner 2026-12-26). `apps/web/build/release.mjs` runs after the
    Vite build on Vercel: it copies the version everyone has from the live site, adds the new one, and writes `/release.json`.
    Everyone else gets it when a Super Admin presses **Publish update** > **Publish for everyone** (`web_release`, audited).
+   Nothing publishes by itself; the button stays in sight, grey while no version waits.
    - Vercel > Project Settings > Environment Variables must have **Automatically expose System Environment Variables** on.
      Without it a build cannot tell it is production and goes to everyone, as before. The build log says which happened.
    - The first deploy with this step goes to everyone. A build that cannot copy the published version fails and the live site

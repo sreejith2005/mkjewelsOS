@@ -20,13 +20,15 @@ export type PcCoordinator = {
   employees: number;
 };
 
-export type PcDepartment = { id: string; name: string; branch_id: string | null; branch_name: string | null; employees: number };
+export type PcDepartment = { id: string; name: string; branch_id: string | null; branch_name: string | null; employees: number; /** Open recurring tasks (0653). */ open_recurring?: number };
 
 export type PcResponsibilityKind = "primary" | "shared" | "backup";
+/** Rules for one type of task (0653): a department's recurring tasks, the one-time tasks a person gives, those a person is given. */
+export type PcTaskRuleKind = "recurring" | "delegation_by" | "delegation_to";
 export type PcResponsibility = {
   id: string;
   coordinator_id: string;
-  scope_kind: "department" | "workflow" | "employee";
+  scope_kind: "department" | "workflow" | "employee" | PcTaskRuleKind;
   department_id: string | null;
   flow_family_id: string | null;
   employee_id: string | null;
@@ -75,7 +77,8 @@ export type PcManagement = {
   departments: PcDepartment[];
   branches: PcOption[];
   flows: PcFlow[];
-  employees: Array<PcOption & { department_id: string | null; branch_id: string | null }>;
+  /** `given` and `received` are open one-time tasks (0653). */
+  employees: Array<PcOption & { department_id: string | null; branch_id: string | null; given?: number; received?: number }>;
   responsibilities: PcResponsibility[];
   coverages: PcCoverage[];
   uncovered: number;
@@ -218,11 +221,12 @@ export function buildResponsibilityMatrix(departments: readonly PcDepartment[], 
 
 export type PcAssignment = { id: string; responsibility: PcResponsibilityKind; backup_rank: number | null };
 
-/** The workflows of one coordinator, for every branch (0641). */
-export function coordinatorWorkflows(rules: readonly PcResponsibility[], coordinatorId: string): PcAssignment[] {
-  return rules
-    .filter((r) => r.coordinator_id === coordinatorId && r.scope_kind === "workflow" && r.flow_family_id && !r.branch_id && r.state !== "expired")
-    .map((r) => ({ id: r.flow_family_id as string, responsibility: r.responsibility, backup_rank: r.backup_rank }));
+/** The workflows (0641), recurring departments or people (0653) of one coordinator, for every branch. */
+export function coordinatorRules(rules: readonly PcResponsibility[], coordinatorId: string, kind: "workflow" | PcTaskRuleKind): PcAssignment[] {
+  return rules.flatMap((r) => {
+    const id = r.flow_family_id ?? r.department_id ?? r.employee_id;
+    return r.coordinator_id === coordinatorId && r.scope_kind === kind && id && !r.branch_id && r.state !== "expired" ? [{ id, responsibility: r.responsibility, backup_rank: r.backup_rank }] : [];
+  });
 }
 
 /** One workflow's coordinators, from the FMS builder (`pc_get_flow_coordinators_v1`, 0641). */

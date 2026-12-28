@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResponsibilityMatrix, coordinatorAssignments, type PcDepartment, type PcResponsibility } from "./processCoordinators";
+import { buildResponsibilityMatrix, coordinatorAssignments, coordinatorRules, type PcDepartment, type PcResponsibility } from "./processCoordinators";
 import { decodeSupervisionSearch, encodeSupervisionSearch, parseSupervisionPayload, supervisionContext, supervisionSelectorCount } from "./analytics/supervision";
 
 const dept = (id: string, name: string): PcDepartment => ({ id, name, branch_id: null, branch_name: null, employees: 3 });
@@ -76,5 +76,17 @@ describe("supervision payload", () => {
   it("rejects a response with a missing count instead of showing zero", () => {
     expect(() => parseSupervisionPayload({ ...payload, summary: { ...payload.summary, followed_up: undefined } })).toThrow();
     expect(() => parseSupervisionPayload({ ...payload, callEvidence: undefined })).toThrow();
+  });
+});
+
+describe("rules for one type of work (0641, 0653)", () => {
+  const other = (scope_kind: PcResponsibility["scope_kind"], target: Partial<PcResponsibility>): PcResponsibility => ({ ...rule("pc1", "crm", "primary"), scope_kind, department_id: null, ...target });
+  const rules = [rule("pc1", "crm", "primary"), other("workflow", { flow_family_id: "f1" }), other("recurring", { department_id: "sal", responsibility: "backup", backup_rank: 2 }), other("delegation_by", { employee_id: "boss" }),
+    other("delegation_to", { employee_id: "clerk" }), other("recurring", { department_id: "fin", state: "expired" }), other("recurring", { department_id: "hr", coordinator_id: "pc2" })];
+  it("lists each kind on its own, and leaves the department list as it was", () => {
+    expect((["workflow", "recurring", "delegation_by", "delegation_to"] as const).map((kind) => coordinatorRules(rules, "pc1", kind))).toEqual([
+      [{ id: "f1", responsibility: "primary", backup_rank: null }], [{ id: "sal", responsibility: "backup", backup_rank: 2 }], [{ id: "boss", responsibility: "primary", backup_rank: null }], [{ id: "clerk", responsibility: "primary", backup_rank: null }]]);
+    expect(coordinatorAssignments(rules, "pc1", null).map((row) => row.department_id)).toEqual(["crm"]);
+    expect(buildResponsibilityMatrix([dept("sal", "Sales")], [{ id: "pc1" }], rules)[0]!.coverage).toBe("not_covered");
   });
 });
