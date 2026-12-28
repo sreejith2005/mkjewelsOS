@@ -14,6 +14,7 @@ import { Drawer, EmptyState, ErrorPanel, Pager, Panel, Pill, Segmented, Skeleton
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { CallUploadDrawer } from "./CallUploadDrawer";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 export { CallInsightsView } from "./CallInsightsView";
 
@@ -130,7 +131,7 @@ function ListDetail({ list, canManage, options, navigate, onChanged, onEdit }: {
                 <li className="flex items-center gap-2 py-2" key={item.id}>
                   {canManage ? <input aria-label={`Choose ${item.client.name ?? item.client.code}`} checked={picked.has(item.id)} className="h-4 w-4 shrink-0" onChange={() => toggle(item.id)} type="checkbox" /> : null}
                   <button className="min-w-0 flex-1 text-left" onClick={() => navigate(crmCustomerPath(item.client.code))} type="button">
-                    <span className="block truncate font-semibold text-task-text hover:text-gold-secondary">{item.client.name ?? item.client.code}</span>
+                    <span className="block truncate font-semibold text-task-text hover:text-gold-secondary">{item.client.name ?? item.client.code}<KeptOutTag className="ml-1.5" code={item.client.code} /></span>
                     <span className="block truncate text-xs text-task-text-muted">
                       {[item.client.code, item.offer?.name, item.assigned_to_name, item.attempts ? `${item.attempts} tried, last ${callOutcomeLabel(item.last_outcome)}` : null,
                         item.next_attempt_at && item.status === "pending" ? `again ${formatDateTime(item.next_attempt_at)}` : null, item.skip_reason].filter(Boolean).join(" · ")}

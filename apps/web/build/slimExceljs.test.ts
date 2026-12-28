@@ -52,21 +52,25 @@ describe("the slim ExcelJS build", () => {
     expect((results[0] as { rows: unknown[][] }).rows[1]!.slice(1)).toEqual(["Ünïcode ₹ गहने", "2026-12-17T00:00:00.000Z", 1234.5, { formula: "C2*2", result: 2469 }]);
   });
 
-  it("still makes the random ids ExcelJS needs (a data bar has one)", async () => {
-    const book = new (load(slim).Workbook)();
-    const sheet = book.addWorksheet("Bars"); sheet.addRow([1]); sheet.addRow([2]);
-    sheet.addConditionalFormatting({ ref: "A1:A2", rules: [{ type: "dataBar", priority: 1, gradient: false, cfvo: [{ type: "min" }, { type: "max" }], color: { argb: "FFF59E0B" } } as unknown as ExcelJSType.DataBarRuleType] });
-    const again = new (load(original).Workbook)();
-    await again.xlsx.load(await book.xlsx.writeBuffer());
-    // The rules of a sheet are not in ExcelJS' types.
-    const read = again.getWorksheet("Bars") as unknown as { conditionalFormattings: { rules: { type: string; x14Id?: string }[] }[] };
-    expect(read.conditionalFormattings[0]!.rules[0]).toMatchObject({ type: "dataBar", x14Id: expect.stringMatching(/^\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-/) as unknown });
-  });
-
   it("says so when a part that was left out is used", async () => {
     const book = new (load(slim).Workbook)();
     expect(() => book.csv).toThrow("not part of the JewelOS build");
     await expect(book.addWorksheet("A").protect("secret", {})).rejects.toThrow("not part of the JewelOS build");
+  });
+
+  it("still makes the ids of coloured cells itself", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const book = new (load(slim).Workbook)();
+      const sheet = book.addWorksheet("A"); sheet.addRow([1, 2]);
+      sheet.addConditionalFormatting({ ref: "A1:B1", rules: [{ type: "dataBar", priority: 1, cfvo: [{ type: "min" }, { type: "max" }], gradient: false } as never] });
+      const again = new (load(original).Workbook)();
+      await again.xlsx.load(await book.xlsx.writeBuffer());
+      const found = /"x14Id":"\{?([0-9A-Fa-f-]{36})/.exec(JSON.stringify((again.getWorksheet("A") as unknown as { conditionalFormattings: unknown }).conditionalFormattings))?.[1];
+      ids.push(found ?? "none");
+    }
+    expect(ids[0]).toMatch(/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-4[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$/);
+    expect(ids[1]).not.toBe(ids[0]);
   });
 
   it("leaves a file it does not recognise alone", () => {

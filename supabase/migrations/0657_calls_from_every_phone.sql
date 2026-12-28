@@ -1,4 +1,4 @@
--- 0656: Calls from every phone, without opening JewelOS (owner 2026-12-28, docs/CALLING.md "Calls in the background").
+-- 0657: Calls from every phone, without opening JewelOS (owner 2026-12-28, docs/CALLING.md "Calls in the background").
 --
 -- Until now the phone wrote down every call but handed it over only while a JewelOS page was open, so calls came hours or
 -- days late, or not at all from a person who did not open the app. The Sales department was chosen for call history but
@@ -27,7 +27,7 @@ declare v_def text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '')
 begin
   p_old := replace(p_old, E'\r', ''); p_new := replace(p_new, E'\r', '');
   n := (length(v_def) - length(replace(v_def, p_old, ''))) / length(p_old);
-  if n <> 1 then raise exception '0656: % has changed (found % times: %)', p_fn, n, left(p_old, 60); end if;
+  if n <> 1 then raise exception '0657: % has changed (found % times: %)', p_fn, n, left(p_old, 60); end if;
   execute replace(v_def, p_old, p_new);
 end $$;
 

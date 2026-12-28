@@ -222,7 +222,7 @@ describe("calling bridge (migration 0588)", () => {
     // App 5 (0620): nothing from the page but the question itself.
     expect(parseWebShellMessage(message({ kind: "location.check", requestId: "r15", mock: false }))).toEqual({ kind: "location.check", requestId: "r15" });
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r14", what: "battery" }))).toEqual({ kind: "calls.access", requestId: "r14", what: "battery" });
-    // App 6 (0656): the phone maker's own background list.
+    // App 6 (0657): the phone maker's own background list.
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r16", what: "autostart" }))).toEqual({ kind: "calls.access", requestId: "r16", what: "autostart" });
   });
   it("needs the calling nonce, not the recorder's", () => {

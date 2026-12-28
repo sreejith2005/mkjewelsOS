@@ -14,6 +14,7 @@ import { EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/featur
 import { channelLabel, formatDate } from "@/features/customers/format";
 import { ClientFacts, ClientHead, dueLabel } from "./ClientHead";
 import { FollowUpDrawer, RemarkDrawer } from "./Client360Actions";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /** The earliest due first within the page; the server decides which clients are due. */
 export function byDue(rows: readonly CustomerListRow[]): CustomerListRow[] {
@@ -33,7 +34,7 @@ export function CrmFollowUpsView({ store, navigate }: { store: CrmStore; navigat
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => { setPage(0); }, [query, segment]);
-  const read = useServerRead(() => loadCustomerList({ ...EMPTY_CUSTOMER_LIST_FILTERS, followUpDue: true, sort: "least_recent", query, segment }, page, store === "v2" ? "v2" : "main"), [query, segment, page, store]);
+  const read = useServerRead(() => loadCustomerList({ ...EMPTY_CUSTOMER_LIST_FILTERS, followUpDue: true, showKeptOut: true, sort: "least_recent", query, segment }, page, store === "v2" ? "v2" : "main"), [query, segment, page, store]);
   const data = read.data;
   // The other counts are optional: a tile without its number is left out.
   const walkins = useServerRead(async () => (await loadCrmWalkinList({ period: "today", status: "all" }, 0)).counts.all, [store]).data;
@@ -67,7 +68,7 @@ export function CrmFollowUpsView({ store, navigate }: { store: CrmStore; navigat
               const name = row.primary_name ?? row.client_code;
               const type = row.segment === "buyer" ? "Client" : "Lead";
               return <li key={row.client_id}><button aria-pressed={wide ? chosen === row.client_code : undefined} className={cn("grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-2 py-2 text-left md:grid-cols-[minmax(0,2.2fr)_5rem_minmax(0,1fr)_minmax(0,1fr)_7.5rem]", wide && chosen === row.client_code ? "bg-tint-gold" : "hover:bg-task-muted")} onClick={() => open(row.client_code)} type="button">
-                <span className="flex min-w-0 items-center gap-3"><Avatar name={name} size={44} /><span className="min-w-0"><span className="block break-words text-[15px] font-bold leading-5 text-task-text">{name}</span><span className="block truncate text-[13px] text-task-text-muted"><span className="md:hidden">{[type, place].filter(Boolean).join(", ")}</span><span className="max-md:hidden">{[row.primary_phone ? formatPhone(row.primary_phone) : null, row.client_code].filter(Boolean).join(", ")}</span></span></span></span>
+                <span className="flex min-w-0 items-center gap-3"><Avatar name={name} size={44} /><span className="min-w-0"><span className="block break-words text-[15px] font-bold leading-5 text-task-text">{name}<KeptOutTag className="ml-1.5 align-middle" code={row.client_code} /></span><span className="block truncate text-[13px] text-task-text-muted"><span className="md:hidden">{[type, place].filter(Boolean).join(", ")}</span><span className="max-md:hidden">{[row.primary_phone ? formatPhone(row.primary_phone) : null, row.client_code].filter(Boolean).join(", ")}</span></span></span></span>
                 <span className="max-md:hidden"><Chip tone={type === "Client" ? "green" : "slate"}>{type}</Chip></span>
                 <span className="truncate text-sm text-task-text max-md:hidden">{place ?? ""}</span>
                 <span className="truncate text-sm text-task-text-muted max-md:hidden">{met}</span>

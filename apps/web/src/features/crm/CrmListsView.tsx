@@ -12,6 +12,7 @@ import { formatDate, formatDateTime } from "@/features/customers/format";
 import { CrmPageHeader, EmptyState, Pager, Pill, Segmented } from "@/features/customers/crmUi";
 import { CRM_PAGE_SIZE, loadCrmNotBought, loadCrmPurchaseShifted, type CrmNotBoughtFilters } from "./api";
 import { AppLink, LifecycleExtra, ReadState, VisitRows, formatPhone, useCrmWorkspace, useDebounced, useServerRead } from "./CrmShared";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /**
  * Purchase Shifted (owner brief 2026-12-07): visits where the client chose to
@@ -66,7 +67,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
               <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_auto] lg:items-center lg:gap-3" key={row.interaction_id}>
                 <span className="flex min-w-0 items-center gap-3"><Avatar name={row.client_name || row.client_code} size={42} /><span className="min-w-0">
                   <AppLink className="text-[15px] font-bold" href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
-                  <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
+                  <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} /><KeptOutTag className="ml-1.5 align-middle" code={row.client_code} />
                   <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span></span>
                 </span>
                 <span className="min-w-0 text-task-text-muted">

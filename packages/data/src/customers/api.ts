@@ -1,6 +1,7 @@
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360, type CrmV2Merged } from "./crmV2";
 import type { CustomerColumnSet, CustomerFieldCounts } from "@jewelos/core/customerColumns";
+import type { CustomerKeptOutMatch, CustomerSavedFilter, CustomerSavedFilters, CustomerSavedPage, CustomerSavedPreview } from "@jewelos/core/customerSavedFilters";
 import type { CustomerFoundPlace, CustomerFoundPlaces } from "@jewelos/core/customerSearchPlaces";
 import type { CustomerExportFileType, CustomerExportPurpose, CustomerExportRow, CustomerExportSettings, CustomerMasterExportColumn } from "@jewelos/core/customerExport";
 import { getSupabase as db } from "@jewelos/api-client/client";
@@ -96,8 +97,9 @@ export async function loadCustomerList(filters: CustomerListFilters, page: numbe
 }
 
 /** Counts for the list's filters, for the chosen franchise ("" = own, "all", or an id; migration 0433). */
-export async function loadCustomerListFilters(franchise = "", store: CustomerStore = "main"): Promise<CustomerListFilterOptions> {
-  const args = { p_franchise: franchise || null };
+export async function loadCustomerListFilters(franchise = "", store: CustomerStore = "main", everyone = false): Promise<CustomerListFilterOptions> {
+  // Everyone, also the clients kept out by a saved filter (0653); the older database does not know the word, so it is sent only when asked.
+  const args = { p_franchise: franchise || null, ...(everyone && store !== "v2" ? { p_everyone: true } : {}) };
   const { data, error } = await retryInterruptedRead(() => store === "v2" ? db().rpc("crm_v2_customer_list_filters", args) : db().rpc("customer_list_filters", args));
   if (error) throw error;
   // Shape fixed by migration 0408.
@@ -974,13 +976,76 @@ export async function rejectCustomerSearchWord(typed: string, word: string, undo
 }
 
 /** Exact counts for the chosen terms: customers, per kind of fact and per level. */
-export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[], franchise = "", includeDataProblems = false): Promise<CustomerDataCounts> {
+export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[], franchise = "", includeDataProblems = false, within: CustomerListFilters | null = null): Promise<CustomerDataCounts> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_data_counts", {
     p_terms: terms.map(customerDataTermPayload), p_franchise: franchise || null, p_include_data_problems: includeDataProblems,
+    // Inside a saved filter, or among everyone (0653).
+    ...(within ? { p_request: customerListFilterPayload(within) as unknown as Json } : {}),
   }));
   if (error) throw error;
   // Shape fixed by migration 0543.
   return data as unknown as CustomerDataCounts;
+}
+
+/* ---------------------------------------------------------------------------
+ * Saved filters (migration 0653).
+ * ------------------------------------------------------------------------- */
+export async function loadCustomerSavedFilters(): Promise<CustomerSavedFilters> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_saved_filters", {}));
+  if (error) throw error;
+  // Shapes below are fixed by migration 0653.
+  return data as unknown as CustomerSavedFilters;
+}
+/** Today's counts of up to five; null for one that does not work any more. */
+export async function loadCustomerSavedCounts(ids: readonly string[], franchise = ""): Promise<Record<string, number | null>> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_saved_filter_counts", { p_ids: [...ids].slice(0, 5), p_franchise: franchise || null }));
+  if (error) throw error;
+  return data as unknown as Record<string, number | null>;
+}
+/** What saving this request would do; with an id, what changing that filter would. */
+export async function previewCustomerSavedFilter(request: Readonly<Record<string, unknown>>, id: string | null = null): Promise<CustomerSavedPreview> {
+  const { data, error } = await db().rpc("customer_saved_filter_preview", { p_request: request as unknown as Json, p_id: id });
+  if (error) throw error;
+  return data as unknown as CustomerSavedPreview;
+}
+export type CustomerSavedInput = Readonly<{ id?: string; version?: number; name?: string; request?: Readonly<Record<string, unknown>>; shared?: boolean; keep_out?: boolean; keep_buyers?: boolean; /** Clients counted just now: a small filter takes effect at once. */ expect?: number }>;
+export async function saveCustomerSavedFilter(input: CustomerSavedInput): Promise<CustomerSavedFilter> {
+  const { data, error } = await db().rpc("customer_saved_filter_save", { p_filter: input as unknown as Json });
+  if (error) throw error;
+  return data as unknown as CustomerSavedFilter;
+}
+/** Deletes it, or puts back the version given. */
+export async function revertCustomerSavedFilter(id: string, version: number, to: number | null = null): Promise<CustomerSavedFilter> {
+  const { data, error } = await db().rpc("customer_saved_filter_revert", { p_id: id, p_version: version, p_to: to });
+  if (error) throw error;
+  return data as unknown as CustomerSavedFilter;
+}
+export async function loadCustomerSavedPage(id: string): Promise<CustomerSavedPage> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_saved_filter_page", { p_id: id }));
+  if (error) throw error;
+  return data as unknown as CustomerSavedPage;
+}
+export async function acceptCustomerSavedPlaces(id: string): Promise<void> {
+  const { error } = await db().rpc("customer_saved_filter_accept", { p_id: id });
+  if (error) throw error;
+}
+/** "Add to" (true), "Remove from" (false), or take that back (null), for single clients. */
+export async function chooseCustomerSavedFilter(id: string, codes: readonly string[], added: boolean | null): Promise<number> {
+  const { data, error } = await db().rpc("customer_saved_filter_choose", { p_id: id, p_codes: [...codes], p_added: added });
+  if (error) throw error;
+  return (data as unknown as { changed: number }).changed;
+}
+/** Matches of this search that saved filters keep out of All clients. */
+export async function loadCustomerKeptOutMatches(filters: CustomerListFilters): Promise<CustomerKeptOutMatch[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_kept_out_matches", { p_request: customerListFilterPayload(filters) as unknown as Json }));
+  if (error) throw error;
+  return data as unknown as CustomerKeptOutMatch[];
+}
+/** The saved filters that keep these clients out, by client ID; null stands for a name this person may not see. */
+export async function loadCustomerKeptOutTags(codes: readonly string[]): Promise<Record<string, (string | null)[]>> {
+  const { data, error } = await db().rpc("customer_kept_out_tags", { p_codes: [...codes].slice(0, 200) });
+  if (error) throw error;
+  return data as unknown as Record<string, (string | null)[]>;
 }
 
 /** "Found in" (0652): every place the search matched among the clients of the list, with who is only there. */

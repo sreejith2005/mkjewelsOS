@@ -34,8 +34,8 @@ sheet waits; **Call log > Log a call** records any other call. JewelOS has no di
 | `crm.review_calls` (Review calls) | Super Admin, Admin, Manager | Everyone's calls on the dashboard and call log; play anyone's recording |
 | `crm.upload_calls` (Upload calling lists) | Super Admin (0590) | **Upload CSV** on Lists, into a new or an open list; give it to a department such as MIS or to single people |
 | `crm.call_insights` (See call insights) | Super Admin (0590) | The **Insights** tab: switch recording reading on or off, see transcripts and readings |
-| `calls.phone_history` (Take calls from the phone's history) | Super Admin, CRM department; the CRM and Sales departments by 0615 | The Android app takes every call on the person's phone (see "Whose phone is read"). Since 0656 without **Make calls** too |
-| `calls.phone_alerts` (Told when a phone's calls stop) | Super Admin (0656) | An alert and a pop-up when somebody's calls stop coming (see "Calls in the background") |
+| `calls.phone_history` (Take calls from the phone's history) | Super Admin, CRM department; the CRM and Sales departments by 0615 | The Android app takes every call on the person's phone (see "Whose phone is read"). Since 0657 without **Make calls** too |
+| `calls.phone_alerts` (Told when a phone's calls stop) | Super Admin (0657) | An alert and a pop-up when somebody's calls stop coming (see "Calls in the background") |
 
 Since 0591 they sit under **Calls** in Permission Management, with `calls.view` (Open Calls) and `crm.export_calls`
 (Download call reports, Super Admin, Admin, Manager). CRM V1 calls need the Calls section (`calls.view`, its Developer
@@ -713,9 +713,9 @@ app help describes both.
 - [ ] On an iPhone: Calls > Call log > **Add calls**, two calls (one WhatsApp) with minutes: both are in the log and on the clients' Timelines; adding the same call again says it was already in the log.
 - [ ] Someone without **Review calls** has no **Team** tab.
 
-## Calls in the background (migration 0656, Android app 6, 2026-12-28)
+## Calls in the background (migration 0657, Android app 6, 2026-12-28)
 
-Until 0656 a phone handed its calls over only while a JewelOS page was open: they came 2 to 20 hours late, or not at all. Sales
+Until 0657 a phone handed its calls over only while a JewelOS page was open: they came 2 to 20 hours late, or not at all. Sales
 was chosen for call history but refused, because reporting also asked for **Make calls**.
 
 **How it works**

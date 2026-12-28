@@ -13,7 +13,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Hands the phone's calls to JewelOS by itself (app 6, migration 0656): every call within a minute of its end, without a
+ * Hands the phone's calls to JewelOS by itself (app 6, migration 0657): every call within a minute of its end, without a
  * page being open. It runs in AlertsService, after each call, on the 15-minute alarm and after a restart, and proves
  * itself with the phone's own device id and secret, like the alerts: the app never holds the person's session.
  *

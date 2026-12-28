@@ -1,4 +1,4 @@
--- 0654: who can see each form: everyone, chosen departments, chosen people (synthetic data only).
+-- 0655: who can see each form: everyone, chosen departments, chosen people (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -7,8 +7,8 @@ select no_plan();
 insert into auth.users(id, aud, role, email, created_at, updated_at)
 select ('65300000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'authenticated', 'authenticated', 'fau-' || n || '@example.invalid', now(), now()
 from generate_series(1, 8) n;
-insert into tenants(id, name, slug) values ('65310000-0000-4000-8000-000000000001', 'Form audience', 'form-audience-0654'),
-  ('65310000-0000-4000-8000-000000000002', 'Other company', 'form-audience-0654-b');
+insert into tenants(id, name, slug) values ('65310000-0000-4000-8000-000000000001', 'Form audience', 'form-audience-0655'),
+  ('65310000-0000-4000-8000-000000000002', 'Other company', 'form-audience-0655-b');
 insert into branches(id, tenant_id, name, code) values
   ('65320000-0000-4000-8000-000000000001', '65310000-0000-4000-8000-000000000001', 'Head office', 'FAU-HO'),
   ('65320000-0000-4000-8000-000000000002', '65310000-0000-4000-8000-000000000002', 'Elsewhere', 'FAU-EL');
@@ -22,7 +22,7 @@ insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id,
 select ('65340000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('65300000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid,
   ('65310000-0000-4000-8000-00000000000' || f.t)::uuid, ('65320000-0000-4000-8000-00000000000' || f.t)::uuid,
   ('65330000-0000-4000-8000-00000000000' || f.dep)::uuid,
-  f.name, '00065400' || lpad(f.n::text, 2, '0'), 'fau-' || f.n || '@example.invalid', 'FAU-' || f.n, f.role::user_role, f.st::working_status, 'active', true
+  f.name, '00065500' || lpad(f.n::text, 2, '0'), 'fau-' || f.n || '@example.invalid', 'FAU-' || f.n, f.role::user_role, f.st::working_status, 'active', true
 from (values (1, 'ZZQ OWNER', 'super_admin', 3, 1, 'active'), (2, 'ZZQASHA CRM', 'staff', 1, 1, 'active'), (3, 'ZZQBINA CRM', 'staff', 1, 1, 'active'), (4, 'ZZQCHIRAG SALES', 'staff', 2, 1, 'active'),
   (5, 'ZZQDEV SALES', 'staff', 2, 1, 'active'), (6, 'ZZQ ELSEWHERE', 'super_admin', 4, 2, 'active'), (7, 'ZZQFARAH OFFICE', 'staff', 3, 1, 'active'), (8, 'ZZQ LEFT', 'staff', 2, 1, 'inactive')) as f(n, name, role, dep, t, st);
 

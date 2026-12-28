@@ -9,6 +9,7 @@ import { Pill, type PillTone } from "@/features/customers/crmUi";
 import type { CrmWorkspaceInfo } from "@/features/crm/api";
 import { formatPhone } from "@/features/crm/CrmShared";
 import { SameDayVisits, useWalkinRegister } from "./walkinRegister";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 const LOOKUP_DELAY_MS = 250;
 const TYPE_TONE: Record<CrmV2LookupPerson["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
@@ -95,7 +96,7 @@ export function WalkinBox({ stores, initial, branch, onBranch, origin, canRegist
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate font-semibold text-task-text">{person.name ?? "No name"}</span>
-                    <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill>
+                    <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill><KeptOutTag code={person.client_code} />
                   </span>
                   <span className="block truncate text-sm text-task-text-muted">
                     {[phone ? formatPhone(phone) : null, person.client_code, person.city, last ? `Last visit ${last.toLowerCase()}` : null].filter(Boolean).join(" · ")}

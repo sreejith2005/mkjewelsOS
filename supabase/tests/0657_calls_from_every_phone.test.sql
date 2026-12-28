@@ -1,4 +1,4 @@
--- 0656: the phone hands its calls over by itself, nothing is skipped, and problems are told (synthetic data only).
+-- 0657: the phone hands its calls over by itself, nothing is skipped, and problems are told (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,20 +8,20 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; t2 uuid; m uuid; b uuid; d_sales uuid; d_office uuid; v_auth uuid; v_id uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0656 test', 'calls-0656') returning id into t;
+  insert into tenants(name, slug) values ('0657 test', 'calls-0657') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK655') returning id into m;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 655', 'S0656', m) returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0656S') returning id into d_sales;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Accounts', 'D0656A') returning id into d_office;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Bandra 655', 'S0657', m) returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0657S') returning id into d_sales;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Accounts', 'D0657A') returning id into d_office;
   -- As on the live site: Sales is chosen for call history and sees Calls, but may not call from JewelOS.
   insert into department_permission_overrides(tenant_id, department_id, permission_key, effect) values (t, d_sales, 'calls.phone_history', 'grant'), (t, d_sales, 'calls.view', 'grant'), (t, d_sales, 'crm.make_calls', 'deny');
-  for p in select * from (values ('asha', 'staff', d_sales, 'ZZQASHA SELLER', '9820065601', '9720065601'), ('bina', 'staff', d_sales, 'ZZQBINA SELLER', '9820065602', null),
-      ('clerk', 'manager', d_office, 'ZZQ CLERK', '9820065603', '9720065603'), ('boss', 'super_admin', d_office, 'ZZQ BOSS', '9820065609', '9720065609')) as x(name, role, dept, full_name, mobile, office) loop
+  for p in select * from (values ('asha', 'staff', d_sales, 'ZZQASHA SELLER', '9820065701', '9720065701'), ('bina', 'staff', d_sales, 'ZZQBINA SELLER', '9820065702', null),
+      ('clerk', 'manager', d_office, 'ZZQ CLERK', '9820065703', '9720065703'), ('boss', 'super_admin', d_office, 'ZZQ BOSS', '9820065709', '9720065709')) as x(name, role, dept, full_name, mobile, office) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0656@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0657@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled, personal_mobile, official_mobile, week_off)
-    values (t, v_auth, b, p.dept, p.full_name, 'E0656-' || p.name, p.name || '-0656@test.local', p.role::user_role, 'active', 'active', true, p.mobile, p.office, '{}') returning id into v_id;
+    values (t, v_auth, b, p.dept, p.full_name, 'E0657-' || p.name, p.name || '-0657@test.local', p.role::user_role, 'active', 'active', true, p.mobile, p.office, '{}') returning id into v_id;
     insert into fx values (p.name, v_auth), ('p_' || p.name, v_id);
   end loop;
   insert into fx values ('tenant', t), ('mumbai', m), ('branch', b);
@@ -32,7 +32,7 @@ create function pg_temp.sign_in(p_who text) returns void language sql as $$
 create function pg_temp.sign_out() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claim.role', 'anon', true) $$;
 select set_config('customer.current_franchise', pg_temp.fid('mumbai')::text, true), set_config('customer.book', 'main', true);
-insert into fx select 'client', customer.find_or_create_client(pg_temp.fid('tenant'), '9820065611', 'Zzq Client', 'walkin', now() - interval '50 days');
+insert into fx select 'client', customer.find_or_create_client(pg_temp.fid('tenant'), '9820065711', 'Zzq Client', 'walkin', now() - interval '50 days');
 select set_config('customer.current_franchise', '', true), set_config('customer.book', '', true);
 
 -- Each phone registers as the app does; only the secret's hash is on the server.
@@ -69,65 +69,65 @@ select throws_ok($$select pg_temp.sync('asha', '[]', null, '{"app":null}')$$, '2
 select throws_ok($$select pg_temp.sync('asha', (select jsonb_agg(n) from generate_series(1, 26) n))$$, '22023', null, 'so are too many calls at once');
 
 -- ------------------------------------------------------------------ calls arrive without a page
-select is(pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-1', '+919820065611', '20 minutes'), pg_temp.call('l-2', '+919820065699', '19 minutes'))) - 'need',
+select is(pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-1', '+919820065711', '20 minutes'), pg_temp.call('l-2', '+919820065799', '19 minutes'))) - 'need',
   '{"take":true,"reason":null,"results":[{"entry_id":"l-1","ok":true,"action":"done","reason":null},{"entry_id":"l-2","ok":true,"action":"done","reason":null}]}'::jsonb, 'a seller''s phone hands over two calls with nobody signed in on a page');
 select is((select string_agg(phone || ':' || (client_id is not null) || ':' || book || ':' || from_phone || ':' || recording_status, ', ' order by phone) from customer.calls_all where staff_user_id = pg_temp.fid('p_asha')),
-  '919820065611:true:main:true:none, 919820065699:false:main:true:none', 'they are the seller''s calls, the client''s one with the client, their recordings still to come');
+  '919820065711:true:main:true:none, 919820065799:false:main:true:none', 'they are the seller''s calls, the client''s one with the client, their recordings still to come');
 select is((select count(*)::int from customer.interactions_all where client_id = pg_temp.fid('client') and staff_user_id = pg_temp.fid('p_asha')), 1, '... and on the client''s Timeline');
 select is(current_setting('request.jwt.claim.sub', true) || current_setting('customer.phone_sync', true), '', 'the phone is nobody again afterwards');
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-1', '+919820065611', '20 minutes')));
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-1', '+919820065711', '20 minutes')));
 select is(pg_temp.calls('asha'), 2, 'the same call sent again is one call');
 select pg_temp.sign_in('asha');
-select is(public.crm_v1_call_report(jsonb_build_array(pg_temp.call('l-1', '+919820065611', '20 minutes', '{"recording":{"mime":"audio/mp4","bytes":1000}}'))) #>> '{results,0,action}', 'upload', 'the page still adds the recording later, also for a seller who cannot call from JewelOS');
+select is(public.crm_v1_call_report(jsonb_build_array(pg_temp.call('l-1', '+919820065711', '20 minutes', '{"recording":{"mime":"audio/mp4","bytes":1000}}'))) #>> '{results,0,action}', 'upload', 'the page still adds the recording later, also for a seller who cannot call from JewelOS');
 select pg_temp.sign_out();
-select is(pg_temp.sync('asha', jsonb_build_array('{"entry_id":"l-3","direction":"sideways"}'::jsonb, pg_temp.call('l-4', '+919820065698', '18 minutes'))) #>> '{results}',
+select is(pg_temp.sync('asha', jsonb_build_array('{"entry_id":"l-3","direction":"sideways"}'::jsonb, pg_temp.call('l-4', '+919820065798', '18 minutes'))) #>> '{results}',
   '[{"ok": false, "entry_id": "l-3"}, {"ok": true, "action": "done", "reason": null, "entry_id": "l-4"}]', 'an unreadable call does not hold the next one back');
 
 -- ------------------------------------------------------------------ every row is its own call
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-10', '+919820065697', '10 minutes', '{"answered":false,"duration_seconds":0}'), pg_temp.call('l-11', '+919820065697', '9 minutes')));
-select is((select count(*)::int from customer.calls_all where phone = '919820065697'), 2, 'busy and dialled again a minute later are two calls');
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('r-aaaa', '+919820065696', '8 minutes', '{"direction":"inbound"}'), pg_temp.call('l-12', '+919820065696', '8 minutes', '{"direction":"inbound"}'), pg_temp.call('l-13', '+919820065696', '7 minutes', '{"direction":"inbound"}')));
-select is((select string_agg(device_entry_id || '=' || coalesce(phone_log_id, '-'), ', ' order by device_entry_id) from customer.calls_all where phone = '919820065696'), 'l-13=-, r-aaaa=l-12',
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-10', '+919820065797', '10 minutes', '{"answered":false,"duration_seconds":0}'), pg_temp.call('l-11', '+919820065797', '9 minutes')));
+select is((select count(*)::int from customer.calls_all where phone = '919820065797'), 2, 'busy and dialled again a minute later are two calls');
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('r-aaaa', '+919820065796', '8 minutes', '{"direction":"inbound"}'), pg_temp.call('l-12', '+919820065796', '8 minutes', '{"direction":"inbound"}'), pg_temp.call('l-13', '+919820065796', '7 minutes', '{"direction":"inbound"}')));
+select is((select string_agg(device_entry_id || '=' || coalesce(phone_log_id, '-'), ', ' order by device_entry_id) from customer.calls_all where phone = '919820065796'), 'l-13=-, r-aaaa=l-12',
   'a call seen ringing and its row in the history are one; the next ring is another');
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-15', '+919820065695', '5 minutes', '{"direction":"inbound"}'), pg_temp.call('r-bbbb', '+919820065695', '6 minutes', '{"direction":"inbound","log_id":"l-14"}')));
-select is((select string_agg(device_entry_id || '=' || coalesce(phone_log_id, '-'), ', ' order by device_entry_id) from customer.calls_all where phone = '919820065695'), 'l-15=-, r-bbbb=l-14', '... also when the phone joined them itself');
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-15', '+919820065795', '5 minutes', '{"direction":"inbound"}'), pg_temp.call('r-bbbb', '+919820065795', '6 minutes', '{"direction":"inbound","log_id":"l-14"}')));
+select is((select string_agg(device_entry_id || '=' || coalesce(phone_log_id, '-'), ', ' order by device_entry_id) from customer.calls_all where phone = '919820065795'), 'l-15=-, r-bbbb=l-14', '... also when the phone joined them itself');
 update customer.calls_all set dialed_at = now() - interval '60 days', started_at = now() - interval '60 days' where staff_user_id = pg_temp.fid('p_asha') and device_entry_id = 'l-4';
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-4', '+919820065694', '4 minutes')));
-select is((select count(*)::int from customer.calls_all where phone in ('919820065694', '919820065698')), 2, 'a new phone counts from 1 again: the same row number later is a new call');
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-4', '+919820065694', '4 minutes')));
-select is((select count(*)::int from customer.calls_all where phone = '919820065694'), 1, '... once');
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-4', '+919820065794', '4 minutes')));
+select is((select count(*)::int from customer.calls_all where phone in ('919820065794', '919820065798')), 2, 'a new phone counts from 1 again: the same row number later is a new call');
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-4', '+919820065794', '4 minutes')));
+select is((select count(*)::int from customer.calls_all where phone = '919820065794'), 1, '... once');
 
 -- ------------------------------------------------------------------ nothing is skipped
-select is(pg_temp.sync('asha', '[]', jsonb_build_array(pg_temp.listed('l-1', '+919820065611', '20 minutes'), pg_temp.listed('l-4', '+919820065694', '4 minutes'), pg_temp.listed('l-12', '+919820065696', '8 minutes', 'inbound'),
-  pg_temp.listed('l-13', '+919820065696', '7 minutes', 'inbound'), pg_temp.listed('l-20', '+919820065693', '3 minutes'), pg_temp.listed('l-21', '198', '3 minutes'), pg_temp.listed('l-22', '+919820065697', '10 minutes 30 seconds'))) -> 'need',
+select is(pg_temp.sync('asha', '[]', jsonb_build_array(pg_temp.listed('l-1', '+919820065711', '20 minutes'), pg_temp.listed('l-4', '+919820065794', '4 minutes'), pg_temp.listed('l-12', '+919820065796', '8 minutes', 'inbound'),
+  pg_temp.listed('l-13', '+919820065796', '7 minutes', 'inbound'), pg_temp.listed('l-20', '+919820065793', '3 minutes'), pg_temp.listed('l-21', '198', '3 minutes'), pg_temp.listed('l-22', '+919820065797', '10 minutes 30 seconds'))) -> 'need',
   '["l-22", "l-20"]'::jsonb, 'the phone''s own list is compared: only calls that are not here are asked for (a service number is not a call to log)');
 select is((select missing_calls || ' of ' || calls_on_phone from customer.call_phone_sync where user_profile_id = pg_temp.fid('p_asha')), '2 of 7', '... and counted');
 select is(pg_temp.issue('asha'), null, 'just now is no problem yet: the phone sends them again');
-select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-20', '+919820065693', '3 minutes'), pg_temp.call('l-22', '+919820065697', '10 minutes 30 seconds')), jsonb_build_array(pg_temp.listed('l-20', '+919820065693', '3 minutes'), pg_temp.listed('l-22', '+919820065697', '10 minutes 30 seconds')));
+select pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-20', '+919820065793', '3 minutes'), pg_temp.call('l-22', '+919820065797', '10 minutes 30 seconds')), jsonb_build_array(pg_temp.listed('l-20', '+919820065793', '3 minutes'), pg_temp.listed('l-22', '+919820065797', '10 minutes 30 seconds')));
 select is((select missing_calls || ':' || coalesce(missing_since::text, 'none') from customer.call_phone_sync where user_profile_id = pg_temp.fid('p_asha')), '0:none', 'sent again, nothing is missing');
 delete from customer.calls_all where staff_user_id = pg_temp.fid('p_asha') and device_entry_id in ('l-20', 'r-aaaa');
-select is(pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-20', '+919820065693', '3 minutes'), pg_temp.call('l-12', '+919820065696', '8 minutes', '{"direction":"inbound"}')),
-  jsonb_build_array(pg_temp.listed('l-20', '+919820065693', '3 minutes'), pg_temp.listed('l-12', '+919820065696', '8 minutes', 'inbound'))) #>> '{need}', '[]', 'a call deleted on purpose is not asked for');
-select is((select count(*)::int from customer.calls_all where device_entry_id = 'l-20' or (phone = '919820065696')), 1, '... and does not come back');
+select is(pg_temp.sync('asha', jsonb_build_array(pg_temp.call('l-20', '+919820065793', '3 minutes'), pg_temp.call('l-12', '+919820065796', '8 minutes', '{"direction":"inbound"}')),
+  jsonb_build_array(pg_temp.listed('l-20', '+919820065793', '3 minutes'), pg_temp.listed('l-12', '+919820065796', '8 minutes', 'inbound'))) #>> '{need}', '[]', 'a call deleted on purpose is not asked for');
+select is((select count(*)::int from customer.calls_all where device_entry_id = 'l-20' or (phone = '919820065796')), 1, '... and does not come back');
 
 -- ------------------------------------------------------------------ whose calls are taken
 select pg_temp.register('clerk', '22222222-2222-4222-8222-222222222222');
-select is(pg_temp.sync('clerk', jsonb_build_array(pg_temp.call('l-1', '+919820065692', '5 minutes'))), '{"take":false,"reason":"phone_history_off","results":[],"need":[]}'::jsonb, 'a person not chosen for call history: nothing is taken');
+select is(pg_temp.sync('clerk', jsonb_build_array(pg_temp.call('l-1', '+919820065792', '5 minutes'))), '{"take":false,"reason":"phone_history_off","results":[],"need":[]}'::jsonb, 'a person not chosen for call history: nothing is taken');
 select is(pg_temp.calls('clerk'), 0, '... and nothing kept');
 select is(pg_temp.issue('clerk'), null, '... and that is no problem');
 select pg_temp.sign_in('clerk');
-select is(public.crm_v1_call_report(jsonb_build_array(pg_temp.call('l-1', '+919820065692', '5 minutes'))) #>> '{results,0,reason}', 'phone_history_off', 'their page is refused as before');
+select is(public.crm_v1_call_report(jsonb_build_array(pg_temp.call('l-1', '+919820065792', '5 minutes'))) #>> '{results,0,reason}', 'phone_history_off', 'their page is refused as before');
 select pg_temp.sign_out();
 select pg_temp.register('bina', '33333333-3333-4333-8333-333333333333');
-select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-1', '+919820065692', '5 minutes'))) ->> 'reason', 'no_office_number', 'chosen but without an office number: not taken');
+select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-1', '+919820065792', '5 minutes'))) ->> 'reason', 'no_office_number', 'chosen but without an office number: not taken');
 select is(pg_temp.issue('bina'), 'no_office_number', '... and told at once');
 select is(pg_temp.alerts(), 1, '... with one alert');
 select is((select payload ->> 'alert_title' || '|' || (payload ->> 'alert_message') || '|' || (payload -> '_assigned_user_ids')::text from notification_events where tenant_id = pg_temp.fid('tenant') and idempotency_key like 'call_phones:%'),
   'Calls are not coming from ZZQBINA SELLER''s phone|ZZQBINA SELLER: no office phone number in Users|["' || pg_temp.fid('p_boss') || '"]', 'the alert names the person and the reason, to the Super Admin only');
 select pg_temp.sync('bina'); select customer.watch_call_phones();
 select is(pg_temp.alerts(), 1, 'the same problem is told once');
-update user_profiles set official_mobile = '9720065602' where id = pg_temp.fid('p_bina');
-select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-1', '+919820065692', '5 minutes'))) ->> 'take', 'true', 'with an office number the waiting call is taken');
+update user_profiles set official_mobile = '9720065702' where id = pg_temp.fid('p_bina');
+select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-1', '+919820065792', '5 minutes'))) ->> 'take', 'true', 'with an office number the waiting call is taken');
 select is(coalesce(pg_temp.issue('bina'), 'none') || pg_temp.calls('bina'), 'none1', '... and the problem is over');
 
 -- ------------------------------------------------------------------ problems
@@ -141,7 +141,7 @@ select customer.watch_call_phones();
 select is(pg_temp.issue('asha'), 'refused', 'a call that keeps being refused is a problem');
 select pg_temp.sync('asha');
 select is(pg_temp.issue('asha'), null, '... until nothing waits');
-select pg_temp.sync('asha', '[]', jsonb_build_array(pg_temp.listed('l-91', '+919820065691', '3 minutes')));
+select pg_temp.sync('asha', '[]', jsonb_build_array(pg_temp.listed('l-91', '+919820065791', '3 minutes')));
 update customer.call_phone_sync set missing_since = now() - interval '21 minutes' where user_profile_id = pg_temp.fid('p_asha');
 select pg_temp.sync('asha');
 select is(pg_temp.issue('asha'), 'missing', 'a call the phone has and JewelOS does not is a problem');
@@ -174,8 +174,8 @@ insert into user_permission_overrides(tenant_id, user_profile_id, permission_key
 select pg_temp.register('clerk');
 update push_devices set created_at = now() - interval '1 hour', revoked_at = now() - interval '3 minutes' where id = (select id from device where who = 'asha');
 update push_devices set created_at = now() - interval '3 minutes' where id = (select id from device where who = 'clerk');
-select is(pg_temp.sync('clerk', jsonb_build_array(pg_temp.call('l-92', '+919820065690', '20 minutes'), pg_temp.call('l-93', '+919820065690', '1 minute')),
-    jsonb_build_array(pg_temp.listed('l-92', '+919820065690', '20 minutes'), pg_temp.listed('l-93', '+919820065690', '1 minute'))) - 'take' - 'reason',
+select is(pg_temp.sync('clerk', jsonb_build_array(pg_temp.call('l-92', '+919820065790', '20 minutes'), pg_temp.call('l-93', '+919820065790', '1 minute')),
+    jsonb_build_array(pg_temp.listed('l-92', '+919820065790', '20 minutes'), pg_temp.listed('l-93', '+919820065790', '1 minute'))) - 'take' - 'reason',
   '{"need":[],"results":[{"entry_id":"l-92","ok":true,"action":"dropped","reason":"other_person"},{"entry_id":"l-93","ok":true,"action":"done","reason":null}]}'::jsonb, 'calls from before the next person signed in on the phone are not theirs');
 select pg_temp.register('asha');
 select is(customer.phone_was_anothers('11111111-1111-4111-8111-111111111111', pg_temp.fid('p_asha'), now() - interval '20 minutes')::text || customer.phone_was_anothers('11111111-1111-4111-8111-111111111111', pg_temp.fid('p_asha'), now() - interval '1 minute'),
@@ -203,7 +203,7 @@ reset role;
 -- ------------------------------------------------------------------ switches
 select pg_temp.sign_out();
 insert into tenant_section_controls(tenant_id, section_availability) values (pg_temp.fid('tenant'), '{"calls": false}') on conflict (tenant_id) do update set section_availability = excluded.section_availability;
-select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-50', '+919820065692', '2 minutes'))) ->> 'reason', 'calls_off', 'with Calls switched off nothing is taken');
+select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-50', '+919820065792', '2 minutes'))) ->> 'reason', 'calls_off', 'with Calls switched off nothing is taken');
 select is(pg_temp.calls('bina'), 1, '... the call waits on the phone');
 select is(pg_temp.issue('bina'), null, '... and nobody is troubled');
 update tenant_section_controls set section_availability = '{}' where tenant_id = pg_temp.fid('tenant');
@@ -213,7 +213,7 @@ insert into attendance.people(user_profile_id, tenant_id, check_mode) values (pg
 select pg_temp.sign_in('bina');
 select is(public.module_accessible('calls', false), false, 'before the check-in the section is closed to the person');
 select pg_temp.sign_out();
-select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-50', '+919820065692', '2 minutes'))) #>> '{results,0,ok}', 'true', 'calls before the check-in come in too');
+select is(pg_temp.sync('bina', jsonb_build_array(pg_temp.call('l-50', '+919820065792', '2 minutes'))) #>> '{results,0,ok}', 'true', 'calls before the check-in come in too');
 update user_profiles set account_status = 'suspended' where id = pg_temp.fid('p_bina');
 select throws_ok($$select pg_temp.sync('bina')$$, '28000', null, 'a suspended person''s phone is refused');
 select * from finish();

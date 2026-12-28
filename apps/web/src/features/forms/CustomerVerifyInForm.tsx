@@ -6,6 +6,7 @@ import {
 } from "@jewelos/core";
 import { lookupCustomerForVerify } from "@jewelos/data/customers/api";
 import { cn } from "@/lib/utils";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /**
  * "Verify customer (optional)" under a customer phone question (migration 0529), for people allowed to verify.
@@ -151,6 +152,7 @@ function Candidate({ item }: { item: CustomerVerifyCandidate }) {
       <span className="font-semibold">{item.name ?? "No name"}</span>
       <span className="text-task-text-muted"> · {item.client_code}{item.franchise ? ` · ${item.franchise}` : ""}</span>
       {item.status ? <span className="ml-1.5 text-xs font-semibold text-success">{CUSTOMER_VERIFY_STATUS_LABELS[item.status]}</span> : null}
+      <KeptOutTag className="ml-1.5" code={item.client_code} />
       {item.other_names.length ? <span className="block text-xs text-task-text-muted">Also written as {item.other_names.join(", ")}</span> : null}
     </span>
   );

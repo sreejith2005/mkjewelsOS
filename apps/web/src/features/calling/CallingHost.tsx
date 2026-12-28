@@ -8,12 +8,13 @@ import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
 import { NoOfficePhoneNotice, usePhoneHistory } from "./phoneHistory";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
  * when a call ends, counts down before a calling list dials the next client, and names a client who is calling.
  * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615)
- * and who have an office phone in Users (0616); a person chosen without one is told so instead. `canCall` false (0656):
+ * and who have an office phone in Users (0616); a person chosen without one is told so instead. `canCall` false (0657):
  * the phone's calls are taken, but the person does not call from JewelOS, so no form is asked for.
  */
 export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, person = null }: { canCall?: boolean; canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null }) {
@@ -104,7 +105,7 @@ function CallerBanner({ navigate }: { navigate: (to: string) => void }) {
     <Bar label="Incoming call">
       <PhoneIncoming aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{caller.client.name ?? caller.client.code} · {caller.client.code}</span>
+        <span className="block truncate font-semibold">{caller.client.name ?? caller.client.code} · {caller.client.code}<KeptOutTag className="ml-1.5" code={caller.client.code} /></span>
         <span className="block truncate text-xs text-task-text-muted">
           {[caller.client.city, last ? `Last contact ${formatDate(last.occurred_at)}${last.outcome ? `: ${last.outcome}` : ""}` : null,
             caller.open_follow_up ? `Follow-up due ${formatDate(caller.open_follow_up.due_at)}` : null].filter(Boolean).join(" · ")}

@@ -84,7 +84,7 @@ const OPS: Record<CustomerFieldType, readonly CustomerFilterOperator[]> = {
   text: ["is_any_of", "is_none_of", "contains", "not_contains", "is_empty", "is_not_empty"],
   list: ["has_any_of", "has_none_of", "contains", "is_empty", "is_not_empty"],
   number: ["eq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty"],
-  date: ["in_last_days", "more_than_days_ago", "in_next_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
+  date: ["in_last_days", "more_than_days_ago", "in_next_days", "in_this_month", "in_next_month", "comes_in_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
   datetime: ["in_last_days", "more_than_days_ago", "in_next_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
   boolean: ["is_true", "is_false"],
 };
@@ -99,12 +99,13 @@ function operatorsFor(type: CustomerFieldType): readonly CustomerFilterOperator[
  *         | column [NOT] IN ( value {, value} ) | column [NOT] LIKE '%text%'
  *         | column IS [NOT] NULL | column BETWEEN value AND value
  *         | column WITHIN ( LAST | NEXT ) n DAYS | column OLDER THAN n DAYS
+ *         | column YEARLY WITHIN ( THIS MONTH | NEXT MONTH | NEXT n DAYS )
  *   value := 'text' | number | TRUE | FALSE | DATE 'YYYY-MM-DD' | 'YYYY-MM-DD'
  * ---------------------------------------------------------------------------------------------- */
 
 type Token = Readonly<{ kind: "word" | "string" | "number" | "symbol"; text: string; at: number }>;
 
-const KEYWORDS = new Set(["select", "from", "where", "order", "by", "asc", "desc", "limit", "and", "or", "not", "in", "like", "is", "null", "between", "true", "false", "within", "last", "next", "days", "day", "older", "than", "date"]);
+const KEYWORDS = new Set(["select", "from", "where", "order", "by", "asc", "desc", "limit", "and", "or", "not", "in", "like", "is", "null", "between", "true", "false", "within", "last", "next", "days", "day", "older", "than", "date", "yearly", "this", "month"]);
 const FORBIDDEN = new Set(["insert", "update", "delete", "drop", "alter", "create", "truncate", "grant", "revoke", "copy", "execute", "exec", "call", "do", "union", "intersect", "except", "join", "with", "into", "returning", "set", "vacuum", "analyze", "listen", "notify", "lock", "pg_sleep", "group", "having", "offset", "fetch", "window", "over"]);
 
 export function tokenizeQuerySql(source: string): Token[] {
@@ -224,6 +225,14 @@ export function parseQuerySql(source: string, fields: readonly CustomerTableFiel
       if (negate) throw new QueryError("NOT BETWEEN is not supported.", where);
       position += 1; const from = value(); expectWord("and"); const to = value();
       return condition(field, "between", [from, to], where);
+    }
+    if (isWord("yearly")) {
+      position += 1; expectWord("within");
+      const now = isWord("this"); if (!now && !isWord("next")) throw new QueryError("Write YEARLY WITHIN THIS MONTH, NEXT MONTH or NEXT n DAYS.", at());
+      position += 1;
+      if (isWord("month")) { position += 1; return condition(field, now ? "in_this_month" : "in_next_month", null, where); }
+      if (now) throw new QueryError("Expected MONTH.", at());
+      return condition(field, "comes_in_days", days(), where);
     }
     if (isWord("within")) {
       position += 1;
@@ -356,6 +365,9 @@ export function querySpecToSql(spec: QuerySpec): string {
       case "after": return `${item.field} > ${quote(String(value))}`;
       case "in_last_days": return `${item.field} WITHIN LAST ${String(value)} DAYS`;
       case "in_next_days": return `${item.field} WITHIN NEXT ${String(value)} DAYS`;
+      case "in_this_month": return `${item.field} YEARLY WITHIN THIS MONTH`;
+      case "in_next_month": return `${item.field} YEARLY WITHIN NEXT MONTH`;
+      case "comes_in_days": return `${item.field} YEARLY WITHIN NEXT ${String(value)} DAYS`;
       case "more_than_days_ago": return `${item.field} OLDER THAN ${String(value)} DAYS`;
     }
   };

@@ -1,4 +1,4 @@
--- 0653: Which Process Coordinator follows up recurring tasks and delegations (owner 2026-12-28).
+-- 0654: Which Process Coordinator follows up recurring tasks and delegations (owner 2026-12-28).
 --
 -- Users > Process Coordinators decided by the doer's department for every kind of task. Two kinds now have rules of their own,
 -- each a tick list per coordinator like FMS workflows (0641), in pc_responsibilities:
@@ -18,13 +18,13 @@
 -- counts do not change.
 set search_path = public, extensions;
 
-create function pg_temp.patch_0653(sig text, old_text text, new_text text, expected int default 1)
+create function pg_temp.patch_0654(sig text, old_text text, new_text text, expected int default 1)
 returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body := replace(pg_get_functiondef(sig::regprocedure), E'\r', '');
   matches := (length(body) - length(replace(body, old_text, ''))) / length(old_text);
-  if matches <> expected then raise exception '0653: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
+  if matches <> expected then raise exception '0654: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
   execute replace(body, old_text, new_text);
 end $$;
 
@@ -70,7 +70,7 @@ begin
     and x.scope_kind='workflow' and x.flow_family_id=p_flow and x.responsibility<>'backup' and x.coordinator_id<>p_doer
     and (x.branch_id is null or x.branch_id=d.branch_id) and x.starts_on<=v_day and (x.ends_on is null or x.ends_on>=v_day));
 
-  -- 0653: the kind of rule that alone decides this task, if any. Who gave it comes before who does it ('_by' sorts before '_to').
+  -- 0654: the kind of rule that alone decides this task, if any. Who gave it comes before who does it ('_by' sorts before '_to').
   select x.scope_kind into v_task_rule from pc_responsibilities x
   where x.tenant_id=p_tenant and x.revoked_at is null and x.responsibility<>'backup' and x.starts_on<=v_day and (x.ends_on is null or x.ends_on>=v_day)
     and (x.branch_id is null or x.branch_id=d.branch_id)
@@ -147,16 +147,16 @@ begin
 end $$;
 
 -- Every task says what it is and who gave it.
-select pg_temp.patch_0653('public.pc_sync_work(uuid,uuid)', $o$declare v_tenant uuid;$o$, $n$declare v_tenant uuid; v_work text; v_giver uuid;$n$);
-select pg_temp.patch_0653('public.pc_sync_work(uuid,uuid)',
+select pg_temp.patch_0654('public.pc_sync_work(uuid,uuid)', $o$declare v_tenant uuid;$o$, $n$declare v_tenant uuid; v_work text; v_giver uuid;$n$);
+select pg_temp.patch_0654('public.pc_sync_work(uuid,uuid)',
   $o$t.deleted_at is not null,t.title,'/tasks?task_id='||t.id
       into v_tenant,v_open,v_deleted,v_title,v_link from$o$,
   $n$t.deleted_at is not null,t.title,'/tasks?task_id='||t.id,
         pc_task_work(t.task_type::text,t.source,t.task_template_id),t.created_by
       into v_tenant,v_open,v_deleted,v_title,v_link,v_work,v_giver from$n$);
-select pg_temp.patch_0653('public.pc_sync_work(uuid,uuid)',
+select pg_temp.patch_0654('public.pc_sync_work(uuid,uuid)',
   $o$pc_resolve_supervisors(v_tenant,dr.doer,v_flow,v_at)$o$, $n$pc_resolve_supervisors(v_tenant,dr.doer,v_flow,v_at,v_work,v_giver)$n$);
-select pg_temp.patch_0653('public.pc_task_attestation_doers(task_instances,uuid)',
+select pg_temp.patch_0654('public.pc_task_attestation_doers(task_instances,uuid)',
   $o$pc_resolve_supervisors(p_task.tenant_id,d.user_profile_id,null,now())$o$,
   $n$pc_resolve_supervisors(p_task.tenant_id,d.user_profile_id,null,now(),
             pc_task_work(p_task.task_type::text,p_task.source,p_task.task_template_id),p_task.created_by)$n$);
@@ -199,7 +199,7 @@ begin
 end $$;
 
 -- A coordinator who goes away or comes back: their departments and people were queued already, what those people give was not.
-select pg_temp.patch_0653('public.pc_enqueue_coordinator(uuid,uuid,text)', $o$      ||p_coordinator,p_reason);$o$,
+select pg_temp.patch_0654('public.pc_enqueue_coordinator(uuid,uuid,text)', $o$      ||p_coordinator,p_reason);$o$,
   $n$      ||p_coordinator,p_reason);
   v_count:=v_count+pc_enqueue_task_rule(p_tenant,'delegation_by',array(select r.employee_id from pc_responsibilities r
     where r.coordinator_id=p_coordinator and r.revoked_at is null and r.scope_kind='delegation_by'),p_reason);$n$);
@@ -280,19 +280,19 @@ begin
 end $$;
 
 -- What each department and person has open, beside their name; recurring departments count towards a coordinator's employees.
-select pg_temp.patch_0653('public.pc_get_management_v1()', $o$(select * from pc_active_open_rows(a.tenant_id))$o$,
+select pg_temp.patch_0654('public.pc_get_management_v1()', $o$(select * from pc_active_open_rows(a.tenant_id))$o$,
   $n$(select * from pc_active_open_rows(a.tenant_id)),
   task_rows as materialized (select t.id,t.created_by,u.id doer_id,u.department_id,pc_task_work(t.task_type::text,t.source,t.task_template_id) work
     from task_instances t join task_assignees x on x.task_instance_id=t.id and x.is_active and (x.role_at_task='doer' or x.role_at_task is null)
     join user_profiles u on u.id=x.user_profile_id where t.tenant_id=a.tenant_id and t.deleted_at is null and t.status::text not in ('completed','rejected'))$n$);
-select pg_temp.patch_0653('public.pc_get_management_v1()', $o$'name',d.name,'branch_id',d.branch_id,'branch_name',b.name,$o$,
+select pg_temp.patch_0654('public.pc_get_management_v1()', $o$'name',d.name,'branch_id',d.branch_id,'branch_name',b.name,$o$,
   $n$'name',d.name,'branch_id',d.branch_id,'branch_name',b.name,
         'open_recurring',(select count(distinct w.id) from task_rows w where w.work='recurring' and w.department_id=d.id),$n$);
-select pg_temp.patch_0653('public.pc_get_management_v1()', $o$'department_id',e.department_id,'branch_id',e.branch_id) order by e.employee_name)$o$,
+select pg_temp.patch_0654('public.pc_get_management_v1()', $o$'department_id',e.department_id,'branch_id',e.branch_id) order by e.employee_name)$o$,
   $n$'department_id',e.department_id,'branch_id',e.branch_id,
         'given',(select count(distinct w.id) from task_rows w where w.work='one_time' and w.created_by=e.id),
         'received',(select count(distinct w.id) from task_rows w where w.work='one_time' and w.doer_id=e.id)) order by e.employee_name)$n$);
-select pg_temp.patch_0653('public.pc_get_management_v1()', $o$(x.scope_kind='department' and x.department_id=e.department_id$o$,
+select pg_temp.patch_0654('public.pc_get_management_v1()', $o$(x.scope_kind='department' and x.department_id=e.department_id$o$,
   $n$(x.scope_kind in ('department','recurring') and x.department_id=e.department_id$n$);
 
 revoke all on function pc_task_work(text, text, uuid), pc_resolve_supervisors(uuid, uuid, uuid, timestamptz, text, uuid),

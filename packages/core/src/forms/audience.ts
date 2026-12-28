@@ -1,4 +1,4 @@
-// Who can see a form (owner request 2026-12-28, migration 0654): everyone, or chosen departments and people. What wins is
+// Who can see a form (owner request 2026-12-28, migration 0655): everyone, or chosen departments and people. What wins is
 // the person's own rule, then their department's, then "everyone": form_seen_by in the database decides, this mirrors it
 // for the screens that set it.
 

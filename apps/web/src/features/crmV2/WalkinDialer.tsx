@@ -10,6 +10,7 @@ import { CrmV2ClientContext } from "./CrmV2ClientContext";
 import { useWalkinDial, type WalkinDial } from "./useWalkinDial";
 import { SameDayVisits, useWalkinRegister } from "./walkinRegister";
 import { useBackLayer } from "@/lib/backStack";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const TYPE_TONE: Record<DialResult["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
@@ -166,6 +167,7 @@ function MatchRow({ person, digits, withFranchise, onChoose }: { person: DialRes
           <span className="truncate text-sm font-semibold text-task-text">{person.name ?? "No name"}</span>
           <Pill className="shrink-0" tone={TYPE_TONE[person.type]}>{person.type}</Pill>
           {exact ? <Pill className="shrink-0" icon={<CheckCircle2 />} tone="gold">Exact match</Pill> : null}
+          <KeptOutTag className="min-w-0" code={person.client_code} />
         </span>
         <span className="block text-sm tabular-nums text-task-text-muted">
           {parts ? <><strong className="font-semibold text-task-text">{parts.typed}</strong>{parts.rest}</> : formatPhone(person.phone)}
@@ -187,7 +189,7 @@ function ChosenClient({ person, onBack, focusRef }: { person: DialResult; onBack
       <section aria-label="Chosen client" className="rounded-xl border border-gold/40 bg-gold/5 px-4 py-3 outline-none" ref={focusRef} tabIndex={-1}>
         <p className="flex flex-wrap items-center gap-2">
           <Pill icon={<CheckCircle2 />} tone="success">Existing client</Pill>
-          <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill>
+          <Pill tone={TYPE_TONE[person.type]}>{person.type}</Pill><KeptOutTag code={person.client_code} />
         </p>
         <h3 className="mt-2 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{person.name ?? "No name"}</h3>
         <p className="text-sm tabular-nums text-task-text">{person.phone ? formatPhone(person.phone) : "No mobile number"}{isMaskedPhone(person.phone) ? <span className="text-task-text-muted"> (hidden number)</span> : null}</p>

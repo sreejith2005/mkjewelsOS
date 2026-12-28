@@ -63,3 +63,10 @@ salary access.
 
 Tabs and pages that only have a Developer Mode switch (one switch for everyone) have no per-person permission yet; they
 need one in `catalog.ts` and the database catalog before they can be given to some people only.
+
+## Shared client filters (migration 0653)
+
+**Manage shared client filters** (`customers.manage_saved_filters`, section CRM) is a Super Admin's by default and can be
+given like any other action. It covers sharing, changing and deleting shared saved filters, keeping clients out of All
+clients, and adding or removing single clients by hand. Without it a person keeps filters of their own and uses shared
+ones. It gives no sight of clients or fields a person may not see.

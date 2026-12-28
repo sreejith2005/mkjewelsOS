@@ -20,7 +20,7 @@ const PERMISSIONS = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.RECEIVE_BOOT_COMPLETED',
-  // Calls go up without a page (migration 0656): Android's question to run without battery limits, and a moment awake
+  // Calls go up without a page (migration 0657): Android's question to run without battery limits, and a moment awake
   // after a call to send it.
   'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
   'android.permission.WAKE_LOCK',

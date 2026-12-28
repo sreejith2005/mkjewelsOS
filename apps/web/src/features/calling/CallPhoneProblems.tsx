@@ -15,7 +15,7 @@ function remember(person: string, ids: readonly string[]) {
 }
 
 /**
- * A pop-up on any page the moment somebody's calls stop coming (migration 0656, "Told when a phone's calls stop"): who, why
+ * A pop-up on any page the moment somebody's calls stop coming (migration 0657, "Told when a phone's calls stop"): who, why
  * and what to do. Each problem opens it once; a new one opens it again with everything that is still wrong.
  */
 export function CallPhoneProblems({ navigate, person }: Readonly<{ navigate: (to: string) => void; person: string }>) {

@@ -39,7 +39,7 @@ import { CoordinatorTicks, sameAssignments } from "./CoordinatorTicks";
 /**
  * Users › Process Coordinators (migration 0497). Department responsibility is the main path:
  * one click per coordinator opens their department list. Workflow (0641), recurring-task and
- * delegation (0653) and employee rules, coverage, gaps and reminders sit behind their own tabs. Nothing here decides supervision;
+ * delegation (0654) and employee rules, coverage, gaps and reminders sit behind their own tabs. Nothing here decides supervision;
  * every change goes through an audited RPC and the database re-resolves open work.
  */
 
@@ -325,7 +325,7 @@ function DepartmentEditor({ coordinator, data, onClose, onSaved }: { coordinator
   );
 }
 
-// ------------------------------------------------- workflows (0641), recurring tasks and delegations (0653)
+// ------------------------------------------------- workflows (0641), recurring tasks and delegations (0654)
 
 type RuleKind = "workflow" | PcTaskRuleKind;
 type RuleItem = Readonly<{ id: string; name: string; hint: string }>;
