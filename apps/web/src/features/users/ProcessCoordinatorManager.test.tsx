@@ -96,7 +96,7 @@ describe("FMS workflows of a coordinator (0641)", () => {
   });
 });
 
-describe("recurring tasks and delegations of a coordinator (0653)", () => {
+describe("recurring tasks and delegations of a coordinator (0654)", () => {
   const taskRule = (kind: string, coordinatorId: string, target: string, name: string | null = null) => ({ ...rule(coordinatorId, "crm"), id: `${kind}-${coordinatorId}-${target}`, scope_kind: kind, department_id: kind === "recurring" ? target : null, employee_id: kind === "recurring" ? null : target, employee_name: name });
   const withRules = (canManage = true) => ({
     ...management(canManage), departments: management(canManage).departments.map((d) => ({ ...d, open_recurring: 7 })),
