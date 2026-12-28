@@ -94,6 +94,9 @@ export type CustomerMasterFunctions = {
   customer_search_reject_word: { Args: { p_typed: string; p_word: string; p_undo?: boolean }; Returns: Json };
   customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean }; Returns: Json };
   customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
+  // Migration 0652: "Found in".
+  customer_search_places: { Args: { p_request: Json }; Returns: Json };
+  customer_search_place: { Args: { p_request: Json; p_term: number; p_place: string; p_source?: string | null }; Returns: Json };
   // Migration 0648: both halves of the CRM V1 client profile, one opening.
   // Migration 0649: undo of one save, and what a place lies in.
   customer_undo_save: { Args: { p_client_code: string; p_saved: number; p_version: number }; Returns: Json };

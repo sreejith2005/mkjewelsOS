@@ -10,6 +10,7 @@
  *   is written there (migrations 0637-0639, owner 2026-12-26). Several terms: a customer
  *   matching any of them, counted once with its strongest match.
  */
+import type { CustomerSearchOff } from "./searchPlaces";
 
 export const CUSTOMER_SEARCH_SCOPES = ["current", "earlier", "event", "remark", "sheet"] as const;
 export type CustomerSearchScope = (typeof CUSTOMER_SEARCH_SCOPES)[number];
@@ -72,10 +73,12 @@ export type CustomerDataTerm = Readonly<{
   match?: CustomerSearchMatch;
   /** Show those with the word only outside the fields looked in, as Possible. */
   leftOut?: boolean;
+  /** Places of "Found in" switched off for this term (0652). */
+  off?: readonly CustomerSearchOff[];
 }>;
 export type CustomerDataTermWire = {
   q?: string; mode?: "like" | "word" | "value"; value?: string; exclude?: string[]; include?: string[]; similar?: boolean;
-  topic?: CustomerSearchTopic; match?: CustomerSearchMatch; left_out?: boolean;
+  topic?: CustomerSearchTopic; match?: CustomerSearchMatch; left_out?: boolean; label?: string; off?: { place: string; label: string; source?: string; text?: string; written?: string }[];
 };
 
 export function customerDataTermMatch(term: CustomerDataTerm): CustomerSearchMatch {
@@ -91,7 +94,7 @@ export function withCustomerSearchTopic<T extends { topic?: CustomerSearchTopic;
 }
 
 export function customerDataTermPayload(term: CustomerDataTerm): CustomerDataTermWire {
-  const wire: CustomerDataTermWire = term.mode === "value" ? { mode: "value", value: term.value ?? "", ...(term.label && term.q.trim() && term.q !== term.label ? { q: term.q.trim() } : {}) } : { q: term.q.trim() };
+  const wire: CustomerDataTermWire = term.mode === "value" ? { mode: "value", value: term.value ?? "", ...(term.label && term.q.trim() && term.q !== term.label ? { q: term.q.trim() } : {}), ...(term.label ? { label: term.label } : {}) } : { q: term.q.trim() };
   if (term.mode === "word") wire.mode = "word";
   if (term.mode !== "value") {
     if (term.exclude?.length) wire.exclude = [...term.exclude];
@@ -101,6 +104,7 @@ export function customerDataTermPayload(term: CustomerDataTerm): CustomerDataTer
   if (term.topic) wire.topic = term.topic;
   if (term.match) wire.match = term.match;
   if (term.topic && term.leftOut) wire.left_out = true;
+  if (term.off?.length) wire.off = term.off.map((off) => ({ ...off }));
   return wire;
 }
 
