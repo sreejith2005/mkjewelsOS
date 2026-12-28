@@ -13,7 +13,7 @@ import {
   type CallListItem, type CallLogPage, type CallOptions, type CallQueue, type CallRecord, type CallReportEntry, type CallReportResult,
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
   parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
-  parseCallTeamPhones, type AddedCall, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
+  parseCallPhoneProblems, parseCallTeamPhones, type AddedCall, type CallPhoneProblem, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -275,6 +275,13 @@ export async function loadCallTeamPhones(): Promise<readonly CallTeamPhone[]> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("calls_team_phones"));
   if (error) throw error;
   return parseCallTeamPhones(data);
+}
+
+/** People whose calls do not come and why (migration 0655), for "Told when a phone's calls stop". */
+export async function loadCallPhoneProblems(): Promise<readonly CallPhoneProblem[]> {
+  const { data, error } = await db().rpc("calls_phone_problems_v1");
+  if (error) throw error;
+  return parseCallPhoneProblems(data);
 }
 
 /** Tells the server what this person's phone allows, for Team > Phones. Never a number. */

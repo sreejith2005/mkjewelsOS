@@ -246,6 +246,8 @@ export type CallReportEntry = Readonly<{
   recording?: Readonly<{ mime: string; bytes: number }> | null;
   /** The phone still looks for the recording (migration 0595): the call is not "without recording" yet. */
   recording_wait?: boolean;
+  /** The row of the phone's history that is this call (migration 0655), so no other row is taken for it. */
+  log_id?: string;
 }>;
 
 export type CallReportResult = Readonly<{
@@ -555,7 +557,7 @@ const CALL_PHONE_STATUS = {
   iphone: "iPhone, calls are added by hand", browser_only: "Uses the browser, app not installed", not_seen: "App not opened yet",
   no_office_number: "No office phone number in Users", same_as_personal: "Office number is the personal number",
   shared_number: "Shared office number, nobody named for it", not_chosen: "Not chosen for call history",
-  no_right: "No right to make calls", not_reported: "Has the app, waiting for it to be opened again",
+  no_right: "Not set up for calls", not_reported: "Has the app, waiting for it to be opened again",
 } as const;
 export type CallPhoneStatus = keyof typeof CALL_PHONE_STATUS;
 /** Where a person uses JewelOS (migration 0651): the Android app, a phone's browser, only a computer, signed in from an unknown place, or never. */
@@ -566,8 +568,33 @@ export type CallTeamPhone = Readonly<{
   id: string; name: string; department: string | null; status: CallPhoneStatus; missing: readonly CallPhoneStep[]; seen_at: string | null; last_call_at: string | null; place: CallPhonePlace;
   /** Alerts are allowed on a phone or browser of theirs. */
   alerts: boolean;
+  /** What stops the calls now, and what the app in the background said last (migration 0655); null before app 6. */
+  issue: CallPhoneIssueKind | null; battery: boolean | null; checked_at: string | null; calls_on_phone: number | null; missing_calls: number | null;
 }>;
-export function callPhoneWorks(phone: Pick<CallTeamPhone, "status">): boolean { return phone.status === "ready" || phone.status === "partly"; }
+
+/** What stops a person's calls (migration 0655, customer.call_phone_issues), and what to do about it. */
+export const CALL_PHONE_ISSUES = {
+  no_office_number: ["The office phone number is not right", "Set the office number in Users."],
+  signed_out: ["Signed out of the app", "Ask them to sign in on their phone again."],
+  old_app: ["Old app", "Ask them to open JewelOS and install the update."],
+  not_allowed: ["Call history is not allowed on the phone", "Ask them to open JewelOS and press Allow."],
+  silent: ["The phone has not answered for an hour", "It is off, has no internet, or the phone stopped JewelOS. Ask them to open JewelOS."],
+  refused: ["Some calls could not be saved", "The phone keeps trying by itself."],
+  missing: ["Some calls are missing", "The phone is sending them again."],
+} as const satisfies Readonly<Record<string, readonly [problem: string, remedy: string]>>;
+export type CallPhoneIssueKind = keyof typeof CALL_PHONE_ISSUES;
+export type CallPhoneProblem = Readonly<{ id: string; person_id: string; name: string; department: string | null; kind: CallPhoneIssueKind; since: string }>;
+const phoneIssueKind = (value: unknown): CallPhoneIssueKind | null => typeof value === "string" && Object.hasOwn(CALL_PHONE_ISSUES, value) ? value as CallPhoneIssueKind : null;
+/** Reads calls_phone_problems_v1; a kind this app does not know yet is left out. */
+export function parseCallPhoneProblems(value: unknown): readonly CallPhoneProblem[] {
+  return (Array.isArray(value) ? value : []).flatMap((item: unknown) => {
+    const row = item !== null && typeof item === "object" ? item as Record<string, unknown> : {};
+    const kind = phoneIssueKind(row.kind);
+    return kind && typeof row.id === "string" && typeof row.person_id === "string" && typeof row.name === "string" && typeof row.since === "string"
+      ? [{ id: row.id, person_id: row.person_id, name: row.name, department: typeof row.department === "string" ? row.department : null, kind, since: row.since }] : [];
+  });
+}
+export function callPhoneWorks(phone: Pick<CallTeamPhone, "status"> & Partial<Pick<CallTeamPhone, "issue">>): boolean { return (phone.status === "ready" || phone.status === "partly") && !phone.issue; }
 /** What to show about a phone; for a phone with steps left, which ones. */
 export function callPhoneLabel(phone: Pick<CallTeamPhone, "status" | "missing">): string {
   return phone.status === "partly" && phone.missing.length ? `Not allowed: ${phone.missing.map((step) => CALL_PHONE_STEP_LABELS[step]).join(", ")}` : CALL_PHONE_STATUS[phone.status];
@@ -583,6 +610,8 @@ export function parseCallTeamPhones(value: unknown): readonly CallTeamPhone[] {
       id: row.id, name: row.name, department: text("department"), status: status && Object.hasOwn(CALL_PHONE_STATUS, status) ? status as CallPhoneStatus : "not_seen",
       missing: CALL_PHONE_STEPS.filter((step) => Array.isArray(row.missing) && row.missing.includes(step)), seen_at: text("seen_at"), last_call_at: text("last_call_at"),
       place: placed && Object.hasOwn(CALL_PHONE_PLACES, placed) ? placed as CallPhonePlace : "unknown", alerts: row.alerts === true,
+      issue: phoneIssueKind(row.issue), battery: typeof row.battery === "boolean" ? row.battery : null, checked_at: text("checked_at"),
+      calls_on_phone: typeof row.calls_on_phone === "number" ? row.calls_on_phone : null, missing_calls: typeof row.missing_calls === "number" ? row.missing_calls : null,
     }];
   });
 }

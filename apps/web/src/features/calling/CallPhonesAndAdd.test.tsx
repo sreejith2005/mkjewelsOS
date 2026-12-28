@@ -25,7 +25,7 @@ describe("Team > Phones (migrations 0633, 0651)", () => {
     expect(within(list()).getAllByRole("listitem")).toHaveLength(6);
     expect(list().textContent).toContain("iPhone, calls are added by hand"); expect(list().textContent).toContain("Not allowed: Call recordings");
     expect(list().textContent).toContain("Never signed in"); expect(list().textContent).toContain("Computer only");
-    expect(screen.getByText(/^3 people have no right to make calls/)).toBeTruthy();
+    expect(screen.getByText(/^3 people are not set up for calls/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Calls coming in/ }));
     expect(within(list()).getAllByRole("listitem")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /^App, no calls/ }));
@@ -35,6 +35,16 @@ describe("Team > Phones (migrations 0633, 0651)", () => {
     expect(within(list()).getAllByRole("listitem")).toHaveLength(3);
     fireEvent.change(screen.getByLabelText("Find a person"), { target: { value: "esha" } });
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+  });
+  it("says what stops a phone, and that every call of the last days is here (0655)", async () => {
+    const told = { battery: true, checked_at: "2026-12-28T08:35:00Z", calls_on_phone: 84, missing_calls: 0, issue: null };
+    api.loadCallTeamPhones.mockResolvedValue([{ ...phone("a", "Zzq Anu", "ready", "app"), ...told }, { ...phone("b", "Zzq Binu", "ready", "app"), ...told, battery: false, missing_calls: 2 },
+      { ...phone("c", "Zzq Charu", "not_allowed", "app"), ...told, issue: "not_allowed" }]);
+    render(<CallPhones />);
+    const rows = within(await screen.findByRole("list", { name: "Phones" })).getAllByRole("listitem");
+    expect(rows[0]!.textContent).toContain("All 84 calls of the last 3 days are here · checked"); expect(rows[0]!.textContent).not.toContain("background");
+    expect(rows[1]!.textContent).toContain("2 of the phone's last 84 calls are missing"); expect(rows[1]!.textContent).toContain("The phone limits JewelOS in the background");
+    expect(rows[2]!.textContent).toContain("Call history is not allowed on the phone. Ask them to open JewelOS and press Allow."); expect(rows[2]!.textContent).not.toContain("last 3 days");
   });
 });
 

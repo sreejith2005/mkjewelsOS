@@ -141,6 +141,8 @@ let quickUntil = 0;
  * default). Without it only calls placed from JewelOS go up; what the phone found by itself is dropped on the phone.
  */
 let phoneHistory = false;
+/** Whether the person may call from JewelOS (crm.make_calls). Without it their phone's calls are saved, but nothing asks them to fill in a call. */
+let canCall = true;
 /** Calls already reported while the phone still looks for their recording (migration 0595): not sent again until it ends. */
 const reportedWaiting = new Set<string>();
 /** Clients' numbers the phone was told about, so JewelOS opens when a call with them ends. */
@@ -152,7 +154,7 @@ export function reportEntryOf(entry: NativeCallEntry): CallReportEntry {
     entry_id: entry.entry_id, call_id: entry.call_id, direction: entry.direction, phone: entry.phone,
     started_at: new Date(entry.started_ms).toISOString(), ended_at: new Date(entry.ended_ms).toISOString(),
     duration_seconds: entry.duration_seconds, ...(entry.answered === null ? {} : { answered: entry.answered }),
-    ...(entry.rejected ? { rejected: true } : {}), ...(entry.recording_wait ? { recording_wait: true } : {}), recording: entry.recording ?? null,
+    ...(entry.rejected ? { rejected: true } : {}), ...(entry.recording_wait ? { recording_wait: true } : {}), ...(entry.log_id ? { log_id: entry.log_id } : {}), recording: entry.recording ?? null,
   };
 }
 
@@ -228,7 +230,7 @@ async function syncOnce(): Promise<void> {
 
   for (const { entry, result, store } of outcomes) {
     if (result.action === "dropped") { done.push(entry.entry_id); continue; }
-    if (result.client_code && entry.phone && !marked.has(entry.phone)) {
+    if (canCall && result.client_code && entry.phone && !marked.has(entry.phone)) {
       marked.add(entry.phone);
       void sendNativeCalls("calls.mark", { number: entry.phone }).catch(() => undefined);
     }
@@ -253,7 +255,7 @@ function placedFromJewelOS(entry: NativeCallEntry): boolean {
 function maybeOpenSheet(entry: NativeCallEntry, result: CallReportResult, store: CrmStore) {
   // The call placed from the app has ended and been handed over: its sheet (already open behind the dialler) stays.
   if (state.dialing && state.dialing.callId === result.call_id) { set({ sheet: state.sheet ?? state.dialing, dialing: null }); return; }
-  if (result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
+  if (!canCall || result.action === "dropped" || !result.needs_outcome || !result.call_id || state.sheet) return;
   // Every call with a client asks for its sheet as soon as it ends (migration 0591): calls made, answered calls from
   // clients and WhatsApp calls. A missed call waits under To fill in.
   if (entry.direction === "inbound" && entry.answered !== true) return;
@@ -295,7 +297,7 @@ async function finishUpload(entryId: string, ok: boolean) {
 }
 
 async function identify(number: string) {
-  if (!phoneHistory) return;
+  if (!phoneHistory || !canCall) return;
   set({ ringing: { number, caller: null, store: null } });
   for (const store of canV2 ? (["v1", "v2"] as const) : (["v1"] as const)) {
     try {
@@ -311,8 +313,9 @@ async function identify(number: string) {
 }
 
 /** Starts listening to the phone. Returns the stop. */
-export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean }>): () => void {
+export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean; canCall?: boolean }>): () => void {
   canV2 = options.canV2;
+  canCall = options.canCall ?? true;
   phoneHistory = options.phoneHistory;
   quickUntil = Date.now() + 12_000;
   if (!nativeCallsAvailable()) return () => {};
@@ -354,7 +357,7 @@ export async function refreshCalls(me: string): Promise<void> {
 export function resetCallSessionForTests(options: Readonly<{ phoneHistory?: boolean }> = {}) {
   phoneHistory = options.phoneHistory ?? false;
   state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false, finishing: false };
-  uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false; quickUntil = 0;
+  uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false; canCall = true; quickUntil = 0;
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
 }

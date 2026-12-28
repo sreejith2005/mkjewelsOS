@@ -625,3 +625,11 @@ Replaces the matching lines of 2026-12-22.
 - [ ] The ticked coordinator replaces the department's; away without a **Backup** the work is under **Coverage required**. The gap says "No Process Coordinator is set for this work".
 - [ ] **Publish update**: **Publish for everyone** is always there, grey while no new version waits.
 - No new Kiara tool: Kiara already reads supervised work through the same functions, so she sees what the person sees.
+
+## 28 December 2026: who sees a form, FMS forms filled from the call, calls in the background (0653 to 0655)
+
+- [ ] Forms Library > **Versions & actions** says **Who can see it** with **Choose who sees it** (**Everyone**, **Only the ones I tick**, departments and their people). Users has **Form access** (a person's forms, **Use the form's setting**).
+- [ ] An FMS step's form opens with the call: "Filled from your call at ...", or **Fill from the call** when the person was already typing.
+- [ ] Android: **Keep JewelOS running** > **Allow**, **One more switch** > **Open the list**, the notice "JewelOS is on".
+- [ ] The pop-up "Calls are not coming from 1 phone" with **Open Phones** and **OK**; Calls > Team > **Phones** says "All ... calls of the last 3 days are here".
+- No new Kiara tool: Kiara reads calls and forms through the same functions as the person, so hidden forms stay hidden from her too.

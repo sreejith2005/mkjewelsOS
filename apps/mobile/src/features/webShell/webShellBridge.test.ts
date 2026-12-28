@@ -222,6 +222,8 @@ describe("calling bridge (migration 0588)", () => {
     // App 5 (0620): nothing from the page but the question itself.
     expect(parseWebShellMessage(message({ kind: "location.check", requestId: "r15", mock: false }))).toEqual({ kind: "location.check", requestId: "r15" });
     expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r14", what: "battery" }))).toEqual({ kind: "calls.access", requestId: "r14", what: "battery" });
+    // App 6 (0655): the phone maker's own background list.
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r16", what: "autostart" }))).toEqual({ kind: "calls.access", requestId: "r16", what: "autostart" });
   });
   it("needs the calling nonce, not the recorder's", () => {
     const nonce = "c".repeat(64);
@@ -231,7 +233,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 5");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 6");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

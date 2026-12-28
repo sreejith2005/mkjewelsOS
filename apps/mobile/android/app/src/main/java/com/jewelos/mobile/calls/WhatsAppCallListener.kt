@@ -111,6 +111,7 @@ object WhatsAppCalls {
       .put("finalized", true).put("callStartedAt", connectedAt ?: startedAt)
       .put("durationSeconds", if (connectedAt == null) 0 else ((endedAt - connectedAt) / 1000).toInt().coerceIn(0, 86_400))
       .put("answered", connectedAt != null))
+    AlertsService.poke(1_000)
   }
 
   /** The number WhatsApp shows, or the saved contact's number for the name it shows; empty when neither is known. */

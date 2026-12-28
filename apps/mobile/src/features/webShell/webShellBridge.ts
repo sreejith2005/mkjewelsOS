@@ -107,8 +107,9 @@ export type CallsCommand =
   // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
   // App 3 (migration 0594): "app" opens the app's own Android settings, for a permission refused for good.
   // "recorder": the Phone app's call settings, to switch auto call recording on (owner 2026-12-21).
-  // App 4 (migration 0600): "battery" opens Android's list of apps allowed to run without battery limits.
-  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" }>
+  // App 4 (migration 0600): "battery" asks Android to let the app run without battery limits. App 6 (migration 0655):
+  // "autostart" opens the phone maker's own list of apps that may run in the background (Xiaomi, Oppo, Vivo...).
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" | "autostart" }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
   | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>
   // App 4 (migration 0600): phone alerts without Firebase. The page registers the phone with JewelOS and hands the app
@@ -121,9 +122,10 @@ export type CallsCommand =
 /**
  * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
  * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
- * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620).
+ * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
+ * 6 the phone hands its calls over by itself, without a page (0655; the same number is CallSync.kt's APP_VERSION).
  */
-export const CALLS_BRIDGE_VERSION = 5;
+export const CALLS_BRIDGE_VERSION = 6;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -412,7 +414,7 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
       return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
     }
     case "calls.access":
-      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder" || message.what === "battery"
+      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder" || message.what === "battery" || message.what === "autostart"
         ? { kind: "calls.access", requestId, what: message.what } : null;
     case "alerts.status":
     case "alerts.unregister":

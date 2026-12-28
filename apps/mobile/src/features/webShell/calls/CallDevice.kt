@@ -101,6 +101,21 @@ object CallDevice {
     } catch (error: SecurityException) { null }
   }
 
+  /** The newest rows of the phone's call history since `since` (at most `limit`), to compare with JewelOS. Null without permission. */
+  fun recentHistory(context: Context, since: Long, limit: Int): List<HistoryRow>? {
+    if (!granted(context, Manifest.permission.READ_CALL_LOG)) return null
+    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    return try {
+      context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection, "${CallLog.Calls.DATE} >= ?", arrayOf(since.toString()), "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+        val rows = ArrayList<HistoryRow>()
+        while (rows.size < limit && cursor.moveToNext()) {
+          rows.add(HistoryRow(cursor.getLong(0), cursor.getString(1)?.trim().orEmpty(), cursor.getLong(2), cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4)))
+        }
+        rows
+      } ?: emptyList()
+    } catch (error: SecurityException) { null }
+  }
+
   /** The audio type the call-recordings bucket takes, or null for anything else. */
   fun recordingMime(name: String, reported: String?): String? {
     val byName = when (name.substringAfterLast('.', "").lowercase()) {
