@@ -81,7 +81,7 @@ export async function saveWorkflowResponsibilities(coordinatorId: string, workfl
   fail("Save workflows", error);
 }
 
-/** All the departments or people of one coordinator for one type of task (0652). */
+/** All the departments or people of one coordinator for one type of task (0653). */
 export async function saveTaskRules(coordinatorId: string, kind: PcTaskRuleKind, items: readonly PcAssignment[]): Promise<void> {
   const { error } = await db().rpc("pc_save_task_rules_v1", { p_coordinator: coordinatorId, p_kind: kind, p_assignments: assignmentsPayload("id", items) });
   fail("Save rules", error);
@@ -166,7 +166,7 @@ export async function saveReminderSettings(settings: PcReminderSettings): Promis
   fail("Save reminder settings", error);
 }
 
-/** Who will follow up work the signed-in person gives these people: a one-time task, or a recurring one (0652). */
+/** Who will follow up work the signed-in person gives these people: a one-time task, or a recurring one (0653). */
 export async function previewSupervisors(doerIds: readonly string[], recurring = false, signal?: AbortSignal): Promise<SupervisorPreview[]> {
   if (doerIds.length === 0) return [];
   const request = db().rpc("pc_preview_supervisors_v1", { p_doer_ids: [...doerIds], ...(recurring ? { p_recurring: true } : {}) });

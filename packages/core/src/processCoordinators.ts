@@ -20,10 +20,10 @@ export type PcCoordinator = {
   employees: number;
 };
 
-export type PcDepartment = { id: string; name: string; branch_id: string | null; branch_name: string | null; employees: number; /** Open recurring tasks (0652). */ open_recurring?: number };
+export type PcDepartment = { id: string; name: string; branch_id: string | null; branch_name: string | null; employees: number; /** Open recurring tasks (0653). */ open_recurring?: number };
 
 export type PcResponsibilityKind = "primary" | "shared" | "backup";
-/** Rules for one type of task (0652): a department's recurring tasks, the one-time tasks a person gives, those a person is given. */
+/** Rules for one type of task (0653): a department's recurring tasks, the one-time tasks a person gives, those a person is given. */
 export type PcTaskRuleKind = "recurring" | "delegation_by" | "delegation_to";
 export type PcResponsibility = {
   id: string;
@@ -77,7 +77,7 @@ export type PcManagement = {
   departments: PcDepartment[];
   branches: PcOption[];
   flows: PcFlow[];
-  /** `given` and `received` are open one-time tasks (0652). */
+  /** `given` and `received` are open one-time tasks (0653). */
   employees: Array<PcOption & { department_id: string | null; branch_id: string | null; given?: number; received?: number }>;
   responsibilities: PcResponsibility[];
   coverages: PcCoverage[];
@@ -221,7 +221,7 @@ export function buildResponsibilityMatrix(departments: readonly PcDepartment[], 
 
 export type PcAssignment = { id: string; responsibility: PcResponsibilityKind; backup_rank: number | null };
 
-/** The workflows (0641), recurring departments or people (0652) of one coordinator, for every branch. */
+/** The workflows (0641), recurring departments or people (0653) of one coordinator, for every branch. */
 export function coordinatorRules(rules: readonly PcResponsibility[], coordinatorId: string, kind: "workflow" | PcTaskRuleKind): PcAssignment[] {
   return rules.flatMap((r) => {
     const id = r.flow_family_id ?? r.department_id ?? r.employee_id;
