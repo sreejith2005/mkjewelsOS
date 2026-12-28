@@ -28,7 +28,7 @@ describe("what this phone allows, for Team > Phones (migration 0633)", () => {
     await reportThisPhone("p2");
     expect(api.reportCallPhone).toHaveBeenCalledTimes(3);
   });
-  it("an old app and phone browsers say only what they are; a computer says nothing", async () => {
+  it("an old app and phone browsers say only what they are; a computer is a computer", async () => {
     agent("Mozilla/5.0 (Linux; Android 12) JewelOSApp/1"); api.version = 2;
     await reportThisPhone("p1");
     expect(api.status).not.toHaveBeenCalled();
@@ -42,7 +42,7 @@ describe("what this phone allows, for Team > Phones (migration 0633)", () => {
     expect(api.reportCallPhone).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "android_browser" }));
     agent("Mozilla/5.0 (Windows NT 10.0) Chrome/130");
     await reportThisPhone("p1");
-    expect(api.reportCallPhone).toHaveBeenCalledTimes(3);
+    expect(api.reportCallPhone).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "computer", appVersion: null, setup: {} }));
   });
   it("tries again next time when it could not be sent, and never fails the page", async () => {
     agent("Mozilla/5.0 (iPhone) Safari/604.1");

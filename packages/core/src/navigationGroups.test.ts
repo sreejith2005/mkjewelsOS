@@ -55,3 +55,8 @@ it("orders only accessible sidebar sections and appends newly available ones", (
     items[2], items[0], items[1], items[3],
   ]);
 });
+
+it("keeps an entry the saved order does not know right after its section", () => {
+  const items = [{ id: "home" as const }, { id: "settings" as const }, { id: "settings" as const, navKey: "publish_update" }, { id: "reports" as const }];
+  expect(orderSidebarItems(items, ["reports", "settings", "home"]).map((item) => ("navKey" in item ? item.navKey : item.id))).toEqual(["reports", "settings", "publish_update", "home"]);
+});

@@ -294,5 +294,11 @@ describe("the form the moment the call is saved (0633)", () => {
     await syncCalls();
     expect(mocks.reportCalls.mock.calls[0]![0][0]).toMatchObject({ entry_id: "b-59" });
     expect(mocks.reportCalls).toHaveBeenCalledTimes(2);
+    // Ended just now: it goes by itself, and the backlog after it.
+    mocks.reportCalls.mockClear();
+    entries.push({ ...entries[0]!, entry_id: "now", ended_ms: Date.now() - 3_000 });
+    await syncCalls();
+    expect(mocks.reportCalls.mock.calls.map(([part]) => part.length)).toEqual([1, 50, 10]);
+    expect(mocks.reportCalls.mock.calls[0]![0][0]).toMatchObject({ entry_id: "now" });
   });
 });

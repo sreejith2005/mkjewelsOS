@@ -14,7 +14,7 @@ JewelOS off for everyone except the people who manage it. It never grants or rem
   choices below it, so switching it on again brings back exactly what was there.
 - `developer_mode_enabled` only shows or hides the Developer Mode strip. It does not change any switch.
 - People with `developer_mode.manage` keep every section and part open, so the owner always reaches Developer Mode
-  and Permission management. Account, Password, My preferences, Permission management and Developer Mode are not parts
+  and Permission management. Account, Password, My preferences, Permission management, Publish update and Developer Mode are not parts
   and cannot be switched off.
 - Sections and parts are saved together by `save_section_controls_with_audit` (one version, `PT409` when stale, one
   `audit_logs` row). The older `save_section_availability_with_audit` still works and leaves the parts as they are.

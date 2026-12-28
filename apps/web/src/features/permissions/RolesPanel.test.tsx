@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PermissionAdminContext } from "./api";
-const api = vi.hoisted(() => ({ saveCustomRole: vi.fn(), removeCustomRole: vi.fn(), setUserCustomRole: vi.fn(), saveRolePermissions: vi.fn() }));
+const api = vi.hoisted(() => ({ saveCustomRole: vi.fn(), removeCustomRole: vi.fn(), setUserCustomRole: vi.fn(), setUserSystemRole: vi.fn(), saveRolePermissions: vi.fn() }));
 vi.mock("@jewelos/data/users/customRoles", () => api);
 vi.mock("./api", () => ({ fetchPermissionAdminContext: vi.fn(), saveRolePermissions: api.saveRolePermissions }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
@@ -68,4 +68,22 @@ it("finds a right by words and has no Add role before the database update", () =
   fireEvent.click(screen.getByRole("button", { name: /^Staff/ }));
   fireEvent.change(screen.getByLabelText("Find a right"), { target: { value: "upload calling" } });
   expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+});
+
+it("shows who has a system role, adds a person to it and takes one out", async () => {
+  api.setUserSystemRole.mockResolvedValue("manager");
+  render(<RolesPanel context={{ ...context, roles: ["super_admin", "manager", "staff"], users: [...context.users, user("c", "Chitra", { role: "manager", departmentId: "sales" }), user("d", "Dev", { role: "crm" }), user("e", "Esha", { role: "manager", accountStatus: "inactive" })] }} onSaved={saved} />);
+  fireEvent.click(screen.getByRole("button", { name: /^Manager/ }));
+  expect(screen.getByRole("button", { name: /^Manager/ }).textContent).toContain("1 person");
+  expect(screen.getByText("Chitra")).toBeTruthy(); expect(screen.queryByText("Esha")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Give Manager to"), { target: { value: "d" } });
+  await waitFor(() => expect(api.setUserSystemRole).toHaveBeenCalledWith("d", "manager"));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Take Manager from Chitra" }).disabled).toBe(false));
+  api.setUserSystemRole.mockRejectedValueOnce(new Error("The last Super Admin must stay"));
+  fireEvent.click(screen.getByRole("button", { name: "Take Manager from Chitra" }));
+  await waitFor(() => expect(api.setUserSystemRole).toHaveBeenLastCalledWith("c", "staff"));
+  expect(await screen.findByText("The last Super Admin must stay")).toBeTruthy();
+  // Staff is where people go back to: nobody is taken out of it. CRM staff are Staff.
+  fireEvent.click(screen.getByRole("button", { name: /^Staff/ }));
+  expect(screen.getByText("Dev")).toBeTruthy(); expect(screen.queryByRole("button", { name: /^Take Staff/ })).toBeNull();
 });

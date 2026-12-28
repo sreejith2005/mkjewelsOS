@@ -306,6 +306,12 @@ scope and authorization map below.
    default, where access can be edited, and what was tested. If the review
    found no access change, record which existing permission covers the work.
 
+### Staged web updates (owner 2026-12-26)
+
+A web deploy reaches Super Admins first and everyone else after **Publish update** > **Publish for everyone**
+(`apps/web/build/release.mjs`, `apps/web/src/lib/release.ts`, playbook section 5). So a migration or Edge Function must work
+with the published web version as well as the new one: add, do not replace, until the new version is published.
+
 ## Working safely
 
 1. Inspect `git status --short --branch` first. Other sessions may be editing

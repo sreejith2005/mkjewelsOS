@@ -96,7 +96,7 @@ export function AllApps({ badges, branchName, currentPage, descriptions, extra, 
           <div className="mt-3 flex flex-wrap gap-2">{onNewTask && !computer ? <button className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gold px-3 text-sm font-bold text-on-gold hover:brightness-105" onClick={() => { onClose(); onNewTask(); }} type="button"><Plus size={18} />New task</button> : null}{computer ? null : <button className={footButton} onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")} type="button">{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{theme === "dark" ? "Light mode" : "Dark mode"}</button>}<button className={cn(footButton, "bg-tint-rose text-tint-rose-ink")} onClick={() => void onLogout()} type="button"><LogOut size={18} />Sign out</button></div>
         </footer>
       </section>
-      {editing && sidebarOrder?.save ? <SidebarOrderEditor drawerModal items={all} onClose={() => showEditor(false)} preference={sidebarOrder} saveOrder={sidebarOrder.save} /> : null}
+      {editing && sidebarOrder?.save ? <SidebarOrderEditor drawerModal items={all.filter((item) => !item.fixed)} onClose={() => showEditor(false)} preference={sidebarOrder} saveOrder={sidebarOrder.save} /> : null}
     </div>
   );
 }

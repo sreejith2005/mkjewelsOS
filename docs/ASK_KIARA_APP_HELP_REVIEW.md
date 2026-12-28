@@ -610,3 +610,11 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Edit** beside the name edits the page itself; the **Edit profile** drawer is gone. Per value: **Remove**, **Save**, **Confirm as final and remove the others**, **Use "…" as written**; names also **This is a family member**.
 - [ ] The bar says **Editing** with **Undo** / **Undo last** and **Done**. Hidden values are under **Sources & history** > **Removed and confirmed**, with **Bring back**.
 - No new Kiara tool. Kiara's customer tools read the same functions, so a removed value is not told as the client's.
+
+## 26 December 2026: roles, phones and publishing (0651)
+
+- [ ] **26 Dec Roles**: **People with this role** on every role, **Add a person…**, and the cross that takes the role away (back to Staff).
+- [ ] Calls > Team > **Phones** lists every employee: **Everyone**, **Calls coming in**, **App, no calls**, **Browser only**, **App not opened**; **No right to make calls**.
+- [ ] **Publish update** below Settings (Super Admin): **Publish for everyone**; other people see new screens and **Update now** only after it.
+- [ ] Check-in reasons: Mispunch, Forgot to punch, Out for official reason, Work from office, Work from home, Work from field, Client visit, Exhibition or event, Others.
+- No new Kiara tool: these are Super Admin and team-lead screens.

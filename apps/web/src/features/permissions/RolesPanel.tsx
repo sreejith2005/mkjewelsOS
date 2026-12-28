@@ -4,7 +4,7 @@ import {
   PERMISSION_CATALOG, PERMISSION_CATEGORIES, USER_ROLES, explainPermission, getPermissionDefinition, isDepartmentConfigurablePermission, isStaleSaveError, isViewPermission,
   type PermissionDefinition, type PermissionKey, type UserRole,
 } from "@jewelos/core";
-import { removeCustomRole, saveCustomRole, setUserCustomRole, type SalaryAccessLevel } from "@jewelos/data/users/customRoles";
+import { removeCustomRole, saveCustomRole, setUserCustomRole, setUserSystemRole, type SalaryAccessLevel } from "@jewelos/data/users/customRoles";
 import { ArrowLeft, Lock, Plus, RotateCcw, Save, Search, Trash2, X } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { Chip, Segmented } from "@/components/kit";
@@ -62,7 +62,7 @@ export function RolesPanel({ context, onSaved }: Readonly<{ context: PermissionA
   const people = useMemo(() => {
     const system = new Map<string, number>(); const custom = new Map<string, number>();
     for (const user of context.users) {
-      if (user.accountStatus === "left") continue;
+      if (user.accountStatus !== "active") continue;
       if (user.customRoleId) custom.set(user.customRoleId, (custom.get(user.customRoleId) ?? 0) + 1);
       else { const role = user.role === "crm" ? "staff" : user.role; system.set(role, (system.get(role) ?? 0) + 1); }
     }
@@ -107,6 +107,7 @@ function SystemRole({ context, role, onSaved, onDirty }: Readonly<{ context: Per
   };
   return <div className="flex flex-col gap-4">
     <Panel title={roleTitle(role)}><p className="text-sm text-task-text-muted">{role === "super_admin" ? "Super Admin has every section and action." : `${SEES[role] ?? ""} A person's own setting, their designation and their department come before the role.`}</p></Panel>
+    <SystemRolePeople context={context} onSaved={onSaved} role={role} waiting={changes.length > 0} />
     {feedback ? <Notice tone={feedback.tone}>{feedback.text}</Notice> : null}
     <PermissionGroups locked={role === "super_admin"} name={roleTitle(role)} onChange={(next) => setDraft((current) => ({ ...current, ...next }))} role={role} valueFor={valueFor}
       extra={(key) => role === "super_admin" ? null : <><span className="hidden text-xs text-task-text-muted sm:inline">{isCustomised(key) ? "Customised" : "Default"}</span>
@@ -135,7 +136,7 @@ function CustomRoleEditor({ context, role, onSaved, onDirty }: Readonly<{ contex
     toast.success(role ? `${name.trim()} saved` : `${name.trim()} added. Give it to people here or in Edit user.`);
     await onSaved(id);
   });
-  const members = role ? context.users.filter((user) => user.customRoleId === role.id && user.accountStatus !== "left") : [];
+  const members = role ? context.users.filter((user) => user.customRoleId === role.id && user.accountStatus === "active") : [];
   const remove = () => {
     if (!role || !window.confirm(`Remove the role ${role.name}?${members.length ? ` Its ${members.length} ${members.length === 1 ? "person goes" : "people go"} back to ${roleTitle(role.baseRole)}.` : ""} This cannot be undone.`)) return;
     void run(async () => { await removeCustomRole(role.id); toast.success(`${role.name} removed`); await onSaved(null); });
@@ -168,17 +169,51 @@ function Members({ context, role, members, busy, waiting, onChange }: Readonly<{
     const parts = [user.overrideCount ? `${user.overrideCount} set for the person` : "", designation ? `${designation} by designation ${context.designations.find((item) => item.id === user.designationId)?.label ?? ""}` : "", department ? `${department} by department ${context.departments.find((item) => item.id === user.departmentId)?.name ?? ""}` : ""].filter(Boolean);
     return parts.length ? [{ id: user.id, name: user.employeeName, text: parts.join(", ") }] : [];
   });
-  const names = new Map((context.customRoles ?? []).map((item) => [item.id, item.name]));
+  return <RolePeople busy={busy} context={context} name={role.name} members={members} onAdd={(id) => onChange(id, true)} onRemove={(id) => onChange(id, false)} others={others} then={roleTitle(role.baseRole)} waiting={waiting}>
+    {first.length ? <div className="mb-3"><Notice><p className="font-semibold">Rights decided before this role</p><ul className="mt-1 space-y-0.5 normal-case">{first.map((item) => <li key={item.id}>{item.name}: {item.text}</li>)}</ul></Notice></div> : null}
+  </RolePeople>;
+}
+
+/** The people of a role on its page: each can be taken out, and others given the role. `then` is the role they go back to; without it nobody is taken out here. */
+function RolePeople({ context, name, members, others, then, busy, waiting, onAdd, onRemove, children }: Readonly<{ context: PermissionAdminContext; name: string; members: PermissionAdminContext["users"]; others: PermissionAdminContext["users"]; then: string | null; busy: boolean; waiting: boolean; onAdd: (id: string) => void; onRemove: (id: string) => void; children?: React.ReactNode }>) {
+  const [query, setQuery] = useState("");
+  const departments = new Map(context.departments.map((item) => [item.id, item.name]));
+  const roles = new Map((context.customRoles ?? []).map((item) => [item.id, item.name]));
+  const has = (user: PermissionAdminContext["users"][number]) => roles.get(user.customRoleId ?? "") ?? roleTitle(user.role);
+  const sorted = [...members].sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? sorted.filter((user) => `${user.employeeName} ${departments.get(user.departmentId ?? "") ?? ""}`.toLowerCase().includes(needle)) : sorted;
   const give = (id: string) => {
     const person = others.find((user) => user.id === id);
-    if (person && window.confirm(`Give ${person.employeeName} the role ${role.name}? They have ${names.get(person.customRoleId ?? "") ?? roleTitle(person.role)} now.`)) onChange(id, true);
+    if (person && window.confirm(`Give ${person.employeeName} the role ${name}? They have ${has(person)} now.`)) onAdd(id);
   };
   return <Panel title="People with this role" description={waiting ? "Save the role first to change its people." : undefined}>
-    {members.length ? <ul className="mb-3 flex flex-wrap gap-2">{members.map((user) => <li className="inline-flex max-w-full items-center gap-1 rounded-full border border-task-border bg-task-bg py-1 pl-3 pr-1 text-sm" key={user.id}><span className="truncate">{user.employeeName}</span>
-      <button aria-label={`Take ${role.name} from ${user.employeeName}`} className="rounded-full p-1.5 text-task-text-muted hover:bg-task-muted disabled:opacity-40" disabled={busy || waiting} onClick={() => { if (window.confirm(`Take the role ${role.name} from ${user.employeeName}? They go back to ${roleTitle(role.baseRole)}.`)) onChange(user.id, false); }} type="button"><X className="size-3.5" /></button></li>)}</ul> : <p className="mb-3 text-sm text-task-text-muted">Nobody yet.</p>}
-    {first.length ? <div className="mb-3"><Notice><p className="font-semibold">Rights decided before this role</p><ul className="mt-1 space-y-0.5 normal-case">{first.map((item) => <li key={item.id}>{item.name}: {item.text}</li>)}</ul></Notice></div> : null}
-    <select aria-label={`Give ${role.name} to`} className="field max-w-sm" disabled={busy || waiting} onChange={(event) => give(event.target.value)} value=""><option value="">Give this role to…</option>{others.map((user) => <option key={user.id} value={user.id}>{user.employeeName}{user.employeeCode ? ` (${user.employeeCode})` : ""}</option>)}</select>
+    <div className="mb-3 flex flex-wrap gap-2">
+      <select aria-label={`Give ${name} to`} className="field min-w-0 flex-1 basis-56 sm:max-w-sm" disabled={busy || waiting} onChange={(event) => give(event.target.value)} value=""><option value="">Add a person…</option>{[...others].sort((a, b) => a.employeeName.localeCompare(b.employeeName)).map((user) => <option key={user.id} value={user.id}>{`${user.employeeName} (${has(user)})`}</option>)}</select>
+      {members.length > 8 ? <input aria-label={`Find a person with ${name}`} className="field min-w-0 flex-1 basis-40 sm:max-w-xs" onChange={(event) => setQuery(event.target.value)} placeholder="Find a person" type="search" value={query} /> : null}
+    </div>
+    {children}
+    {shown.length ? <ul className="flex max-h-72 flex-wrap gap-2 overflow-y-auto">{shown.map((user) => <li className={`inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-task-border bg-task-bg py-1 pl-3 text-sm ${then ? "pr-1" : "pr-3"}`} key={user.id}><span className="truncate">{user.employeeName}{departments.has(user.departmentId ?? "") ? <span className="text-task-text-muted"> · {departments.get(user.departmentId ?? "")}</span> : null}</span>
+      {then ? <button aria-label={`Take ${name} from ${user.employeeName}`} className="rounded-full p-1.5 text-task-text-muted hover:bg-task-muted disabled:opacity-40" disabled={busy || waiting} onClick={() => { if (window.confirm(`Take the role ${name} from ${user.employeeName}? They go back to ${then}.`)) onRemove(user.id); }} type="button"><X className="size-3.5" /></button> : null}</li>)}</ul> : <p className="text-sm text-task-text-muted">{members.length ? `Nobody matches “${query.trim()}”.` : "Nobody yet."}</p>}
   </Panel>;
+}
+
+/** The people of a system role (0651). Someone with one of the company's own roles is on that role's page, not here. */
+function SystemRolePeople({ context, role, waiting, onSaved }: Readonly<{ context: PermissionAdminContext; role: UserRole; waiting: boolean; onSaved: () => Promise<void> }>) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isIn = (user: PermissionAdminContext["users"][number]) => !user.customRoleId && (user.role === "crm" ? "staff" : user.role) === role;
+  const active = context.users.filter((user) => user.accountStatus === "active");
+  const change = (id: string, next: UserRole) => {
+    setBusy(true); setError(null);
+    void (async () => {
+      try { await setUserSystemRole(id, next); toast.success(next === role ? `${roleTitle(role)} given` : `${roleTitle(role)} taken away`); await onSaved(); }
+      catch (cause) { setError(errorMessage(cause)); } finally { setBusy(false); }
+    })();
+  };
+  return <RolePeople busy={busy} context={context} members={active.filter(isIn)} name={roleTitle(role)} onAdd={(id) => change(id, role)} onRemove={(id) => change(id, "staff")} others={active.filter((user) => !isIn(user))} then={role === "staff" ? null : roleTitle("staff")} waiting={waiting}>
+    {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
+  </RolePeople>;
 }
 
 /** Every section: one choice for the whole section, and each permission on its own. */
