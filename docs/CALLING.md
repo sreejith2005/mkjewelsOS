@@ -653,7 +653,7 @@ a number) four seconds after JewelOS opens and when the person comes back from A
 or every six hours. `customer.call_phones` keeps the ten newest devices per person, has row security and no grants, and
 is read only through `calls_team_phones` (Developer Mode part **Team**).
 
-**Every employee (migration 0649, owner 2026-12-26).** The list showed only people with **Make calls**, so the Sales team was
+**Every employee (migration 0650, owner 2026-12-26).** The list showed only people with **Make calls**, so the Sales team was
 missing. It now has everyone active who may sign in and whom the reader may see, with where they use JewelOS: **On the app**,
 **Phone browser**, **Computer only**, **Signed in, device not known yet**, **Never signed in**. The page reports the device for
 everyone (`DeviceReport`, `calls_phone_seen`), callers or not; before a page has reported, the sign-ins (`auth.sessions`) say it

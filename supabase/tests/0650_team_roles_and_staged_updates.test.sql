@@ -1,4 +1,4 @@
--- 0649: system role from Roles, every employee in Team > Phones, calls answer first, updates published by a Super Admin (synthetic data only).
+-- 0650: system role from Roles, every employee in Team > Phones, calls answer first, updates published by a Super Admin (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -7,17 +7,17 @@ create temp table fx(label text primary key, id uuid); grant all on fx to authen
 do $$
 declare t uuid; m uuid; b uuid; d uuid; v_auth uuid; v_id uuid; p record; r uuid;
 begin
-  insert into tenants(name, slug) values ('0649 test', 'roles-0649') returning id into t;
+  insert into tenants(name, slug) values ('0650 test', 'roles-0650') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK649') returning id into m;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Store 649', 'S0649', m) returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Zzq Sales 649', 'D0649S') returning id into d;
-  for p in select * from (values ('boss', 'super_admin', true, '9700064901'), ('boss2', 'super_admin', true, '9700064902'), ('admin', 'admin', true, '9700064903'),
-      ('sales', 'staff', true, '9700064904'), ('web', 'staff', true, null), ('never', 'staff', true, null), ('off', 'staff', false, null), ('caller', 'admin', true, '9700064908')) as x(name, role, login, office) loop
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, 'Zzq Store 649', 'S0650', m) returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Zzq Sales 649', 'D0650S') returning id into d;
+  for p in select * from (values ('boss', 'super_admin', true, '9700065001'), ('boss2', 'super_admin', true, '9700065002'), ('admin', 'admin', true, '9700065003'),
+      ('sales', 'staff', true, '9700065004'), ('web', 'staff', true, null), ('never', 'staff', true, null), ('off', 'staff', false, null), ('caller', 'admin', true, '9700065008')) as x(name, role, login, office) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0649@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0650@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled, personal_mobile, official_mobile)
-    values (t, v_auth, b, d, 'Zzq ' || p.name, 'E0649-' || p.name, p.name || '-0649@test.local', p.role::user_role, 'active', 'active', p.login, null, p.office) returning id into v_id;
+    values (t, v_auth, b, d, 'Zzq ' || p.name, 'E0650-' || p.name, p.name || '-0650@test.local', p.role::user_role, 'active', 'active', p.login, null, p.office) returning id into v_id;
     insert into fx values (p.name, v_auth), ('p_' || p.name, v_id);
   end loop;
   insert into custom_roles(tenant_id, name, base_role, created_by, updated_by) values (t, 'Zzq MIS', 'admin', (select id from fx where label = 'p_boss'), (select id from fx where label = 'p_boss')) returning id into r;
@@ -66,18 +66,18 @@ reset role;
 
 -- ------------------------------------------------------------------ 3. a call answers first
 select set_config('customer.book', 'main', true);
-select customer.find_or_create_client(pg_temp.fid('tenant'), '9820064955', 'Zzq Kavya', 'app_call', now(), '{}', null, pg_temp.fid('p_boss'));
+select customer.find_or_create_client(pg_temp.fid('tenant'), '9820065055', 'Zzq Kavya', 'app_call', now(), '{}', null, pg_temp.fid('p_boss'));
 insert into user_permission_overrides(tenant_id, user_profile_id, permission_key, effect, updated_by) values (pg_temp.fid('tenant'), pg_temp.fid('p_caller'), 'calls.phone_history', 'grant', pg_temp.fid('p_boss'));
 delete from customer.client_stats_queue;
 select pg_temp.act('caller');
-create temp table rep as select crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'zz-1', 'direction', 'inbound', 'phone', '9820064955',
+create temp table rep as select crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'zz-1', 'direction', 'inbound', 'phone', '9820065055',
   'started_at', now() - interval '3 minutes', 'ended_at', now() - interval '1 minute', 'duration_seconds', 90, 'answered', true))) -> 'results' -> 0 as v;
 select ok((select v -> 'call' is not null and (v ->> 'needs_outcome')::boolean from rep), 'the answer carries the call for its form');
 select is((select count(*)::int from customer.interactions_all i join customer.calls_all c on c.interaction_id = i.id where c.device_entry_id = 'zz-1'), 1, 'its timeline entry is written');
 select is((select count(*)::int from customer.client_stats_queue), 1, 'the client''s figures wait');
 select is((select customer.client_stats_job()), 1, 'the job works them out');
 select is((select k.interaction_count from customer.clients_all k join customer.calls_all c on c.client_id = k.id where c.device_entry_id = 'zz-1'), 1, 'and they are right');
-select lives_ok($$select crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'zz-1', 'direction', 'inbound', 'phone', '9820064955', 'started_at', now() - interval '3 minutes', 'duration_seconds', 90, 'answered', true)))$$, 'the phone sends it again');
+select lives_ok($$select crm_v1_call_report(jsonb_build_array(jsonb_build_object('entry_id', 'zz-1', 'direction', 'inbound', 'phone', '9820065055', 'started_at', now() - interval '3 minutes', 'duration_seconds', 90, 'answered', true)))$$, 'the phone sends it again');
 select is((select count(*)::int from customer.client_stats_queue), 0, 'and nothing is worked out twice');
 select is(coalesce(current_setting('customer.stats_later', true), ''), '', 'other writers are not affected');
 

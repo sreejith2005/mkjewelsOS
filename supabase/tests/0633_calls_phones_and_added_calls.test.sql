@@ -130,7 +130,7 @@ insert into r select 'fast', public.crm_v1_call_report(jsonb_build_array(
 select is(pg_temp.row_of('fast', 'l-1701') -> 'call', (select public.crm_v1_call_get((pg_temp.row_of('fast', 'l-1701') ->> 'call_id')::uuid)), 'the answer carries the call as it would be loaded');
 select is(jsonb_typeof(coalesce(pg_temp.row_of('fast', 'l-1702') -> 'call', 'null')), 'null', 'an older call does not');
 
--- Switched off for the person: the page still says where they use JewelOS (0649), their calls are not taken.
+-- Switched off for the person: the page still says where they use JewelOS (0650), their calls are not taken.
 insert into user_permission_overrides (tenant_id, user_profile_id, permission_key, effect) select pg_temp.fid('tenant'), pg_temp.fid('profile_same'), 'crm.make_calls', 'deny';
 select pg_temp.sign_in('same');
 select lives_ok($$ select public.calls_phone_seen(gen_random_uuid(), 'iphone') $$, 'someone who may not make calls still says where they use JewelOS');

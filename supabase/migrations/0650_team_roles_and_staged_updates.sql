@@ -1,4 +1,4 @@
--- 0649 (owner 2026-12-26):
+-- 0650 (owner 2026-12-26):
 --
 -- 1. A person can be given a system role, or taken out of one, from Permission management > Roles.
 -- 2. Calls > Team > Phones lists every employee: whose app sends its calls, who has the app, who uses only a browser, and
@@ -38,7 +38,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 alter table customer.call_phones drop constraint call_phones_kind_check;
 alter table customer.call_phones add constraint call_phones_kind_check check (kind in ('android_app', 'android_browser', 'iphone', 'computer'));
-comment on table customer.call_phones is 'The devices each signed-in person opened JewelOS on, and in the Android app what the phone allows (0633, everyone since 0649). Never a number.';
+comment on table customer.call_phones is 'The devices each signed-in person opened JewelOS on, and in the Android app what the phone allows (0633, everyone since 0650). Never a number.';
 
 create or replace function public.calls_phone_seen(p_device_id uuid, p_kind text, p_app_version integer default null, p_setup jsonb default '{}'::jsonb)
 returns void language plpgsql volatile security definer set search_path = '' as $$
@@ -129,7 +129,7 @@ begin
   -- The timeline entry is written as before; only the client's worked-out figures wait, and only for calls.
   d := replace(pg_get_functiondef('customer.record_interaction(uuid,jsonb)'::regprocedure), E'\r', '');
   if (length(d) - length(replace(d, '  perform customer.refresh_client_stats(v_client.id);', ''))) <> length('  perform customer.refresh_client_stats(v_client.id);') then
-    raise exception '0649: record_interaction has changed'; end if;
+    raise exception '0650: record_interaction has changed'; end if;
   execute replace(d, '  perform customer.refresh_client_stats(v_client.id);', $n$  if current_setting('customer.stats_later', true) = 'on' then
     insert into customer.client_stats_queue (client_id) values (v_client.id) on conflict (client_id) do nothing;
   else
@@ -138,7 +138,7 @@ begin
 
   d := replace(pg_get_functiondef('customer.call_record_contact(customer.calls_all)'::regprocedure), E'\r', '');
   if position('  v_id := customer.record_interaction(' in d) = 0 or position('  update customer.calls_all set interaction_id = v_id' in d) = 0 then
-    raise exception '0649: call_record_contact has changed'; end if;
+    raise exception '0650: call_record_contact has changed'; end if;
   d := replace(d, '  v_id := customer.record_interaction(', E'  perform set_config(''customer.stats_later'', ''on'', true);\n  v_id := customer.record_interaction(');
   d := replace(d, '  update customer.calls_all set interaction_id = v_id', E'  perform set_config(''customer.stats_later'', '''', true);\n  update customer.calls_all set interaction_id = v_id');
   execute d;
@@ -147,11 +147,11 @@ begin
   d := replace(pg_get_functiondef('public.crm_call_report__v2(jsonb)'::regprocedure), E'\r', '');
   if position(E'          -- Already logged: the recording, if any, came with the first report.\n          v_later := true;' in d) = 0
      or (length(d) - length(replace(d, '    perform customer.call_record_contact(c);', ''))) <> length('    perform customer.call_record_contact(c);')
-     or position('    v_later := false;' in d) = 0 or position('v_later boolean;' in d) = 0 then raise exception '0649: crm_call_report__v2 has changed'; end if;
+     or position('    v_later := false;' in d) = 0 or position('v_later boolean;' in d) = 0 then raise exception '0650: crm_call_report__v2 has changed'; end if;
   d := replace(d, 'v_later boolean;', 'v_later boolean; v_known boolean;');
   d := replace(d, '    v_later := false;', '    v_later := false; v_known := false;');
   d := replace(d, E'came with the first report.\n          v_later := true;', E'came with the first report.\n          v_later := true; v_known := not coalesce((e ->> ''rejected'')::boolean, false) and c.interaction_id is not null;');
-  if (length(d) - length(replace(d, 'and device_entry_id = v_entry;', ''))) <> length('and device_entry_id = v_entry;') then raise exception '0649: crm_call_report__v2 has changed'; end if;
+  if (length(d) - length(replace(d, 'and device_entry_id = v_entry;', ''))) <> length('and device_entry_id = v_entry;') then raise exception '0650: crm_call_report__v2 has changed'; end if;
   d := replace(d, 'and device_entry_id = v_entry;', E'and device_entry_id = v_entry;\n      v_known := c.id is not null and c.interaction_id is not null and not coalesce((e ->> ''rejected'')::boolean, false);');
   d := replace(d, '    perform customer.call_record_contact(c);', '    if not v_known then perform customer.call_record_contact(c); end if;');
   execute d;

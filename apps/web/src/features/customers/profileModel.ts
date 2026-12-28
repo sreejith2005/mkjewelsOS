@@ -204,7 +204,7 @@ export const CLIENT_TECHNICAL: Readonly<Record<string, string>> = {
 /** Keys of the record itself that are placed or only steer the page. */
 const RECORD_PLACED: ReadonlySet<string> = new Set([
   "client", "family", "phones", "names", "identifiers", "referred_by", "field_sources", "needs_review_count", "franchise", "answers", "follow_ups", "appointments", "products",
-  "sheet_rows", "possibly_same_as", "tags", "data_problems", "data_review", "data_reviewed_at", "data_reviewed_by", "can_review_data", "archived", "archive_reason", "standards", "verification",
+  "sheet_rows", "possibly_same_as", "decisions", "tags", "data_problems", "data_review", "data_reviewed_at", "data_reviewed_by", "can_review_data", "archived", "archive_reason", "standards", "verification",
 ]);
 
 const plain = (key: string, label: string, value: unknown): ProfileFact => ({ key, label, value: factText(value), current: null, earlier: [] });
@@ -233,6 +233,8 @@ export function otherValues(page: Pick<CustomerClientPage, "answers" | "standard
   } else if (shown) seen.add(same(answerValue(shown as CustomerAnswer)));
   const out: EarlierValue[] = [];
   const add = (value: string, source: string, at: string) => { if (!value.trim() || seen.has(same(value))) return; seen.add(same(value)); out.push({ value, source, date: formatDate(at) }); };
+  // Another way of writing the value shown ("Bombay" for Mumbai) is not another value.
+  for (const reading of standard?.readings ?? []) if (reading.value && seen.has(same(reading.value))) seen.add(same(reading.raw));
   for (const answer of page.answers) if (answer.field_key === key) add(answerValue(answer), answer.source_label, answer.observed_at);
   // Taken from another field ("MUMBAI 50" in the address): the reading is the only record of it.
   for (const reading of standard?.readings ?? []) add(reading.raw, reading.source ?? "", reading.observed_at);

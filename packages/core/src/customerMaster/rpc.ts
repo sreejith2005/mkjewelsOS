@@ -95,6 +95,9 @@ export type CustomerMasterFunctions = {
   customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean }; Returns: Json };
   customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
   // Migration 0648: both halves of the CRM V1 client profile, one opening.
+  // Migration 0649: undo of one save, and what a place lies in.
+  customer_undo_save: { Args: { p_client_code: string; p_saved: number; p_version: number }; Returns: Json };
+  customer_place_levels: { Args: { p_code: string | null; p_pincode: string | null }; Returns: Json };
   customer_client_profile: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0645: choosing columns.
   customer_field_counts: { Args: { p_request: Json }; Returns: Json };

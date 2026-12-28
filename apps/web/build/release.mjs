@@ -1,5 +1,5 @@
 /**
- * Runs after `vite build` (owner 2026-12-26, migration 0649): a new version is shown to Super Admins first, and to
+ * Runs after `vite build` (owner 2026-12-26, migration 0650): a new version is shown to Super Admins first, and to
  * everyone once one of them publishes it. The live site therefore carries two versions side by side: the one everyone
  * has, copied from the live site itself, and the new one. index.html starts the version chosen on the device
  * (src/lib/release.ts), otherwise the one everyone has. /release.json lists them.
@@ -63,7 +63,7 @@ async function read(fetcher, url, options) {
   }
 }
 
-/** What is published: an id, null for nothing yet, undefined when the database does not have 0649. */
+/** What is published: an id, null for nothing yet, undefined when the database does not have 0650. */
 async function publishedBuild(fetcher, env) {
   const response = await read(fetcher, `${env.VITE_SUPABASE_URL}/rest/v1/rpc/web_release_published`, { method: "POST", headers: { apikey: env.VITE_SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
   if (response.status === 404) return undefined;
@@ -83,7 +83,7 @@ export async function stageRelease({ dist, env, fetcher = fetch, now = new Date(
   if (env.RELEASE_TO_EVERYONE === "1") return alone("RELEASE_TO_EVERYONE is set");
 
   const published = await publishedBuild(fetcher, env);
-  if (published === undefined) return alone("Migration 0649 is not applied");
+  if (published === undefined) return alone("Migration 0650 is not applied");
   if (published === id) return alone("Already published");
   const site = `https://${env.VERCEL_PROJECT_PRODUCTION_URL || "mkjewels-os.vercel.app"}`;
   const answer = await read(fetcher, `${site}/release.json`, { headers: { Accept: "application/json" } });

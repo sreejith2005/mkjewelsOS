@@ -480,7 +480,7 @@ function AppShell() {
     { key: "reports", label: "Reports", path: "/reports", Icon: FileSpreadsheet, selected: path === "/reports" },
     { key: "query_studio", label: "Query Studio", path: QUERY_STUDIO_PATH, Icon: TerminalSquare, selected: path === QUERY_STUDIO_PATH },
   ] : null, [canQueryStudio, path]);
-  // Publish update (0649): the newest version is the Super Admins' until one of them publishes it.
+  // Publish update (0650): the newest version is the Super Admins' until one of them publishes it.
   const publishes = managesControls && !waitsForCheckIn;
   const release = useReleaseState();
   useEffect(() => { setReleaseAudience(access ? hasPermission(access, "developer_mode.manage") ? "super_admin" : "everyone" : null); }, [access]);
