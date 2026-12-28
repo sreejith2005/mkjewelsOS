@@ -6,6 +6,8 @@ import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { customerDataTermLabel, type CustomerListFilters, type CustomerTableField } from "@jewelos/core";
 import { customerColumns, withFixedCustomerColumns } from "@jewelos/core/customerColumns";
+import { customerListFiltersFromRequest } from "@jewelos/core/customerRequest";
+import { customerSearchOffSummary } from "@jewelos/core/customerSearchPlaces";
 import {
   CUSTOMER_EXPORT_FILE_LABELS, CUSTOMER_EXPORT_FILE_TYPES, CUSTOMER_EXPORT_PHONE_LABELS, CUSTOMER_EXPORT_PHONE_STYLES, CUSTOMER_EXPORT_PROOF_LABELS,
   customerExportBatch, customerExportFirstBatch, customerExportNextBatch, customerExportCsvLines, customerExportFilename, customerExportFitsExcel, customerExportNeedsPhone, customerExportSheet, customerExportXlsx,
@@ -78,8 +80,10 @@ type Part = "who" | "file" | "columns" | "phones" | "use" | "history";
  * Export from the Clients list. It opens ready: who the list shows (or the ticked ones), Excel, and the columns on
  * screen; only the reason is asked for. The server decides who is in the file and records every export (migration 0480).
  */
-export function CustomerExportDialog({ filters, columns: onScreen, fields, total, tick, onClose }: {
+export function CustomerExportDialog({ filters, columns: onScreen, fields, total, tick, onClose, onFilters }: {
   filters: CustomerListFilters; columns: readonly string[]; fields: readonly CustomerTableField[]; total: number; tick: CustomerTick; onClose: () => void;
+  /** Show the clients an earlier export asked for, with its search and the places that were off. */
+  onFilters?: (filters: CustomerListFilters) => void;
 }) {
   const known = new Set(fields.map((field) => field.key));
   const [settings, setSettings] = useState<CustomerExportSettings>(() => ({ ...DEFAULT_CUSTOMER_EXPORT_SETTINGS, phoneStyle: readPhoneStyle() }));
@@ -193,6 +197,7 @@ export function CustomerExportDialog({ filters, columns: onScreen, fields, total
           ["Exported by", exporter ?? "—"], ["Reason", reason.trim()],
           ["Clients", n(read)], ["Rows in the file", n(fileRows)],
           ["Search", filters.query.trim() || "None"], ["Search all data", dataTerms.map(customerDataTermLabel).join(", ") || "None"],
+          ...(customerSearchOffSummary(dataTerms) ? [["Places switched off", customerSearchOffSummary(dataTerms)!] as [string, string]] : []),
           ["Data problems included", filters.includeDataProblems || filters.dataProblem ? "Yes" : "No"],
           ["Do not call left out", effective.skipDoNotCall ? "Yes" : "No"], ["Only clients with a number", effective.onlyWithPhone ? "Yes" : "No"],
           ["Every number on its own row", effective.everyNumber ? "Yes" : "No"],
@@ -306,7 +311,10 @@ export function CustomerExportDialog({ filters, columns: onScreen, fields, total
                       {item.purpose === "list" ? " · kept as a list" : ""}{item.status !== "downloaded" ? " · not downloaded" : ""}
                     </span>
                   </span>
-                  <Button onClick={() => reuse(item)} variant="ghost">Use these settings</Button>
+                  <span className="flex flex-wrap gap-1">
+                    <Button onClick={() => reuse(item)} variant="ghost">Use these settings</Button>
+                    {onFilters && Object.keys(item.request).length ? <Button onClick={() => { reuse(item); onFilters(customerListFiltersFromRequest(item.request)); }} variant="ghost">Use its search too</Button> : null}
+                  </span>
                 </li>
               ))}
             </ul>

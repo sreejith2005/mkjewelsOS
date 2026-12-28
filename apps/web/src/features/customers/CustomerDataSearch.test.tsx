@@ -45,17 +45,15 @@ it("adds a chosen value as its own term", async () => {
   expect(onChange).toHaveBeenCalledWith([{ mode: "like", q: "thane" }, { mode: "value", q: "Ulhasnagar", value: "place:ulhasnagar", label: "Ulhasnagar" }]);
 });
 
-it("shows exact counts, changes the scope and leaves a spelling out", async () => {
+it("shows exact counts and leaves a spelling out", async () => {
   mocks.counts.mockResolvedValue(counts);
   mocks.suggest.mockResolvedValue(suggest);
   mocks.words.mockResolvedValue([{ word: "ulhasnagar", how: "exact", customers: 1903 }, { word: "ulashnagar", how: "similar", customers: 278 }]);
   const terms: CustomerDataTerm[] = [{ mode: "like", q: "ulhasnagar" }];
-  const onTerms = vi.fn(); const onScope = vi.fn();
-  render(<CustomerDataSearchSummary franchise="all" onScope={onScope} onTerms={onTerms} scope="" terms={terms} />);
-  expect(await screen.findByRole("button", { name: /Everywhere\s*2,650/ })).toBeTruthy();
-  expect(screen.getByText(/40 with a data problem left out/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Calls and visits/ }));
-  expect(onScope).toHaveBeenCalledWith("event");
+  const onTerms = vi.fn();
+  render(<CustomerDataSearchSummary franchise="all" onTerms={onTerms} scope="" terms={terms} />);
+  expect(await screen.findByText(/40 with a data problem left out/)).toBeTruthy();
+  expect(screen.queryByText("Calls and visits")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Change ulhasnagar · Broad" }));
   const box = await screen.findByLabelText(/ulashnagar/);
   fireEvent.click(box);
@@ -65,7 +63,7 @@ it("shows exact counts, changes the scope and leaves a spelling out", async () =
 it("says while the index is still being built", async () => {
   mocks.counts.mockResolvedValue(counts);
   mocks.suggest.mockResolvedValue({ ...suggest, index: { total: 1000, left: 400, done_at: null, words_at: null } });
-  render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onTerms={vi.fn()} scope="" terms={[{ mode: "like", q: "ul" }]} />);
+  render(<CustomerDataSearchSummary franchise="all" onTerms={vi.fn()} scope="" terms={[{ mode: "like", q: "ul" }]} />);
   expect(await screen.findByText(/being refreshed \(600 of 1,000 customers\)/)).toBeTruthy();
 });
 
@@ -107,12 +105,12 @@ it("counts each strength, filters by a press, and offers what Exact did not find
   mocks.suggest.mockResolvedValue(suggest);
   mocks.counts.mockResolvedValue(counts);
   const onStrength = vi.fn(); const onTerms = vi.fn();
-  const view = render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onStrength={onStrength} onTerms={onTerms} scope="" terms={terms} />);
+  const view = render(<CustomerDataSearchSummary franchise="all" onStrength={onStrength} onTerms={onTerms} scope="" terms={terms} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Spelling\s*150/ }));
   expect(onStrength).toHaveBeenCalledWith("spelling");
   view.unmount();
   mocks.counts.mockResolvedValue({ ...counts, total: 0, by_strength: {}, instead: [{ term: 0, q: "Jewellista", words: [{ word: "jewelista", customers: 1498 }] }] });
-  render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onStrength={onStrength} onTerms={onTerms} scope="" terms={[{ mode: "like", q: "Jewellista", match: "exact" }]} />);
+  render(<CustomerDataSearchSummary franchise="all" onStrength={onStrength} onTerms={onTerms} scope="" terms={[{ mode: "like", q: "Jewellista", match: "exact" }]} />);
   expect(await screen.findByText(/No client has exactly "Jewellista"/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Search that instead" }));
   expect(onTerms).toHaveBeenCalledWith([{ mode: "like", q: "jewelista", match: "exact" }]);
@@ -122,7 +120,7 @@ it("says who was left out and adds them back", async () => {
   mocks.suggest.mockResolvedValue(suggest);
   mocks.counts.mockResolvedValue({ ...counts, left_out: { total: 420, only: { place: 420 } } });
   const onTerms = vi.fn();
-  render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onTerms={onTerms} scope="" terms={[{ mode: "like", q: "jewellers", topic: "occupation", match: "close" }]} />);
+  render(<CustomerDataSearchSummary franchise="all" onTerms={onTerms} scope="" terms={[{ mode: "like", q: "jewellers", topic: "occupation", match: "close" }]} />);
   expect(await screen.findByText(/420 left out: the word is only in an address/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Show" }));
   expect(onTerms).toHaveBeenCalledWith([{ mode: "like", q: "jewellers", topic: "occupation", match: "close", leftOut: true }]);
@@ -131,9 +129,9 @@ it("says who was left out and adds them back", async () => {
 it("says when the counts fail, and asks again", async () => {
   mocks.suggest.mockResolvedValue(suggest);
   mocks.counts.mockRejectedValueOnce(new Error("x")).mockResolvedValue(counts);
-  render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onTerms={vi.fn()} scope="" terms={terms} />);
+  render(<CustomerDataSearchSummary franchise="all" onTerms={vi.fn()} scope="" terms={terms} />);
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("button", { name: /Everywhere\s*2,650/ })).toBeTruthy();
+  expect(await screen.findByText(/40 with a data problem left out/)).toBeTruthy();
 });
 
 it("a short word's spelling is unticked until chosen, and Not the same is saved for everyone", async () => {
@@ -141,7 +139,7 @@ it("a short word's spelling is unticked until chosen, and Not the same is saved 
   mocks.words.mockResolvedValue([{ word: "thane", how: "exact", customers: 900 }, { word: "thank", how: "similar", auto: false, customers: 1028 }]);
   mocks.rejected.mockResolvedValue({ can_save: true, words: [{ word: "thanu", by: "Boss", at: "2026-12-26" }] });
   const onTerms = vi.fn();
-  render(<CustomerDataSearchSummary franchise="all" onScope={vi.fn()} onTerms={onTerms} scope="" terms={[{ mode: "like", q: "thane" }]} />);
+  render(<CustomerDataSearchSummary franchise="all" onTerms={onTerms} scope="" terms={[{ mode: "like", q: "thane" }]} />);
   fireEvent.click(screen.getByRole("button", { name: "Change thane · Broad" }));
   const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: /^thank/ });
   expect(box.checked).toBe(false);
