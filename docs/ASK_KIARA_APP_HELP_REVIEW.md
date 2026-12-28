@@ -621,9 +621,22 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Check-in reasons: Mispunch, Forgot to punch, Out for official reason, Work from office, Work from home, Work from field, Client visit, Exhibition or event, Others.
 - No new Kiara tool: these are Super Admin and team-lead screens.
 
-## 28 December 2026: recurring tasks and delegations per Process Coordinator (0653)
+## 28 December 2026: recurring tasks and delegations per Process Coordinator (0654)
 
 - [ ] Users > **Process Coordinators** has the tabs **Recurring tasks** (departments per coordinator, **Save departments**) and **Delegations** (**Given by a person**, **Given to a person**, **Choose people for** a coordinator, **Save people**).
 - [ ] The ticked coordinator replaces the department's; away without a **Backup** the work is under **Coverage required**. The gap says "No Process Coordinator is set for this work".
 - [ ] **Publish update**: **Publish for everyone** is always there, grey while no new version waits.
 - No new Kiara tool: Kiara already reads supervised work through the same functions, so she sees what the person sees.
+
+## 28 December 2026: who sees a form, FMS forms filled from the call, calls in the background (0655 to 0657)
+
+- [ ] Forms Library > **Versions & actions** says **Who can see it** with **Choose who sees it** (**Everyone**, **Only the ones I tick**, departments and their people). Users has **Form access** (a person's forms, **Use the form's setting**).
+- [ ] An FMS step's form opens with the call: "Filled from your call at ...", or **Fill from the call** when the person was already typing.
+- [ ] Android: **Keep JewelOS running** > **Allow**, **One more switch** > **Open the list**, the notice "JewelOS is on".
+- [ ] The pop-up "Calls are not coming from 1 phone" with **Open Phones** and **OK**; Calls > Team > **Phones** says "All ... calls of the last 3 days are here".
+- No new Kiara tool: Kiara reads calls and forms through the same functions as the person, so hidden forms stay hidden from her too.
+
+## 28 December 2026: choosing people by department or designation
+
+- [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.
+- No new Kiara tool and no new permission: "Manage Process Coordinators" still decides who may change it.

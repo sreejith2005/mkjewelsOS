@@ -180,12 +180,12 @@ for new notifications itself.
 - **Delivery.** `pull_push_notifications_v1(device, secret)` (granted to the public key; refused for a wrong secret,
   a revoked device or an inactive account) returns up to 20 unread notifications created since the last pull, once
   each; a pull within 20 seconds of the last gets nothing. A foreground service (`AlertsService`, type
-  `specialUse`, quiet notification "JewelOS alerts are on") pulls every minute; an inexact alarm every 15 minutes, a
+  `specialUse`, quiet notification "JewelOS is on" since app 6, which also hands over calls: `docs/CALLING.md`) pulls every minute; an inexact alarm every 15 minutes, a
   phone restart and an app update (`AlertsReceiver`) pull and start it again. Each notification shows in the
   channel *JewelOS alerts* (high); tapping it opens its page through `jewelos://`.
 - **Limits.** Without Google push, a sleeping phone (Doze) delays checks to Android's maintenance windows; some phone
   makers stop background apps unless JewelOS is allowed to run without battery limits (asked when the app starts:
-  **Keep reminders coming**). Typical delay: about a minute while the phone is in use.
+  **Keep JewelOS running**; app 6 also opens the maker's own list, **One more switch**). Typical delay: about a minute while the phone is in use.
 - **Owner steps.** Apply 0600; publish the next APK with `scripts/release-mobile.ps1`; on each phone open the new app
   once, sign in and allow notifications.
 

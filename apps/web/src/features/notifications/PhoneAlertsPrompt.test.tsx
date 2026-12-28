@@ -37,3 +37,18 @@ it("in the Android app registers by itself and takes the person straight to the 
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open settings" })); });
   expect(api.send).toHaveBeenCalledWith("calls.access", { what: "app" });
 });
+
+it("asks to run in the background, then for the phone maker's own list where there is one (app 6)", async () => {
+  api.app.mockReturnValue(true); api.send.mockResolvedValue({});
+  api.start.mockResolvedValue({ notifications: true, battery: false, autostart: "ask" });
+  await open();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Allow" })); });
+  expect(api.send).toHaveBeenLastCalledWith("calls.access", { what: "battery" });
+  api.start.mockResolvedValue({ notifications: true, battery: true, autostart: "ask" });
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(1); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open the list" })); });
+  expect(api.send).toHaveBeenLastCalledWith("calls.access", { what: "autostart" });
+  api.start.mockResolvedValue({ notifications: true, battery: true, autostart: "opened" });
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(1); });
+  expect(screen.queryByRole("heading")).toBeNull();
+});

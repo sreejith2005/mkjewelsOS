@@ -79,7 +79,7 @@ describe("supervision payload", () => {
   });
 });
 
-describe("rules for one type of work (0641, 0653)", () => {
+describe("rules for one type of work (0641, 0654)", () => {
   const other = (scope_kind: PcResponsibility["scope_kind"], target: Partial<PcResponsibility>): PcResponsibility => ({ ...rule("pc1", "crm", "primary"), scope_kind, department_id: null, ...target });
   const rules = [rule("pc1", "crm", "primary"), other("workflow", { flow_family_id: "f1" }), other("recurring", { department_id: "sal", responsibility: "backup", backup_rank: 2 }), other("delegation_by", { employee_id: "boss" }),
     other("delegation_to", { employee_id: "clerk" }), other("recurring", { department_id: "fin", state: "expired" }), other("recurring", { department_id: "hr", coordinator_id: "pc2" })];

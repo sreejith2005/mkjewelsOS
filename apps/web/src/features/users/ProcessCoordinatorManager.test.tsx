@@ -96,20 +96,21 @@ describe("FMS workflows of a coordinator (0641)", () => {
   });
 });
 
-describe("recurring tasks and delegations of a coordinator (0653)", () => {
+describe("recurring tasks and delegations of a coordinator (0654)", () => {
   const taskRule = (kind: string, coordinatorId: string, target: string, name: string | null = null) => ({ ...rule(coordinatorId, "crm"), id: `${kind}-${coordinatorId}-${target}`, scope_kind: kind, department_id: kind === "recurring" ? target : null, employee_id: kind === "recurring" ? null : target, employee_name: name });
   const withRules = (canManage = true) => ({
     ...management(canManage), departments: management(canManage).departments.map((d) => ({ ...d, open_recurring: 7 })),
-    employees: [{ id: "c1", name: "Priya", department_id: "hr", branch_id: null, given: 0, received: 0 }, { id: "boss", name: "Zzq Director", department_id: "hr", branch_id: null, given: 4, received: 1 }, { id: "clerk", name: "Zzq Clerk", department_id: "acc", branch_id: null, given: 0, received: 2 }],
+    employees: [{ id: "c1", name: "Priya", department_id: "hr", branch_id: null, given: 0, received: 0 }, { id: "boss", name: "Zzq Director", department_id: "hr", branch_id: null, given: 4, received: 1 }, { id: "peon", name: "Zzq Peon", department_id: "hr", branch_id: null, given: 0, received: 3 }, { id: "clerk", name: "Zzq Clerk", department_id: "acc", branch_id: null, given: 0, received: 2 }],
     responsibilities: [rule("c1", "crm"), rule("c2", "crm"), taskRule("recurring", "c1", "crm"), taskRule("delegation_by", "c2", "gone", "Zzq Left")],
   });
   const open = async (tab: string, canManage = true) => {
     api.fetchPcManagement.mockResolvedValue(withRules(canManage));
     api.saveTaskRules.mockResolvedValue(undefined);
-    render(<ProcessCoordinatorManager />);
+    render(<ProcessCoordinatorManager designations={new Map([["boss", "Director"], ["clerk", "Office Assistant"], ["peon", "Office Assistant"]])} />);
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     fireEvent.click(await screen.findByRole("tab", { name: tab }));
   };
+  const person = (id: string, responsibility = "primary") => ({ id, responsibility, backup_rank: null });
   const row = (name: RegExp) => within(within(screen.getByRole("table")).getByRole("rowheader", { name }).closest("tr")!);
 
   it("shows which department's recurring tasks have a coordinator of their own, and saves them", async () => {
@@ -131,7 +132,9 @@ describe("recurring tasks and delegations of a coordinator (0653)", () => {
     expect(within(screen.getByRole("table")).queryByText("Zzq Clerk")).toBeNull(); // Only people with a rule are in the table.
     fireEvent.click(screen.getByRole("button", { name: "Choose people for Ravi" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Director.*HR · 4 open/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "People in HR" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Director.*HR · Director · 4 open/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "People in Not active" }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Left/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
     await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c2", "delegation_by", [{ id: "boss", responsibility: "primary", backup_rank: null }]));
@@ -143,10 +146,47 @@ describe("recurring tasks and delegations of a coordinator (0653)", () => {
     expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Choose people for Priya" }));
     const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Everyone in HR" }));
     expect(within(dialog).queryByRole("checkbox", { name: /Priya/ })).toBeNull();
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Clerk.*Accounts · 2 open/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Everyone in HR" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "People in Accounts" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Clerk.*Accounts · Office Assistant · 2 open/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
     await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c1", "delegation_to", [{ id: "clerk", responsibility: "primary", backup_rank: null }]));
+  });
+
+  it("ticks everybody of a department, then lets anyone be unticked or held differently", async () => {
+    await open("Delegations");
+    fireEvent.click(screen.getByRole("button", { name: "Choose people for Priya" }));
+    const dialog = await screen.findByRole("dialog");
+    const hr = within(dialog).getByRole<HTMLInputElement>("checkbox", { name: "Everyone in HR" });
+    expect(within(dialog).queryByRole("checkbox", { name: /Zzq/ })).toBeNull(); // Departments first, people under them.
+    fireEvent.click(hr);
+    expect(hr.checked).toBe(true);
+    expect(within(dialog).getByRole("button", { name: "People in HR" }).textContent).toBe("3 of 3");
+    expect(within(dialog).getByRole("status").textContent).toBe("3 ticked");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /^Zzq Peon/ }));
+    expect([hr.checked, hr.indeterminate]).toEqual([false, true]);
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Zzq Director responsibility" }), { target: { value: "shared" } });
+    fireEvent.click(hr); // The rest again: the Director stays shared.
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /^Priya/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
+    await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c1", "delegation_by", [person("boss", "shared"), person("peon")]));
+  });
+
+  it("ticks everybody with a designation, across departments, and keeps the ticks when the grouping changes", async () => {
+    await open("Delegations");
+    fireEvent.click(screen.getByRole("button", { name: "Choose people for Priya" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "By designation" }));
+    expect(within(within(dialog).getByRole("list", { name: "Designations" })).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["People in Director", "People in Office Assistant", "People in No designation", "People in Not active"]);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Everyone in Office Assistant" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "By department" }));
+    expect(within(dialog).getByRole("button", { name: "People in HR" }).textContent).toBe("1 of 3");
+    expect(within(dialog).getByRole<HTMLInputElement>("checkbox", { name: "Everyone in Accounts" }).checked).toBe(true);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Everyone in Accounts" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
+    await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c1", "delegation_by", [person("peon")]));
   });
 
   it("is read only without the permission", async () => {

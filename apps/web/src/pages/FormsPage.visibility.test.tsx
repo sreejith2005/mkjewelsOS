@@ -6,7 +6,7 @@ import type { FormBundle } from "@/features/forms/api";
 import type { UserProfile } from "@/types";
 import { FormsPage } from "./FormsPage";
 
-const mocks = vi.hoisted(() => ({ loadForms: vi.fn(), setFormLibraryVisibility: vi.fn(), role: "super_admin", fillable: null as ReadonlySet<string> | null }));
+const mocks = vi.hoisted(() => ({ loadForms: vi.fn(), setFormLibraryVisibility: vi.fn(), hidden: new Set<string>() as ReadonlySet<string>, role: "super_admin", fillable: null as ReadonlySet<string> | null }));
 vi.mock("@/auth/AuthContext", async () => {
   const { builtinAccessContext } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
   return { useAuth: () => { const profile = { id: "user", tenant_id: "tenant", user_role: mocks.role } as UserProfile; return { profile, access: builtinAccessContext(profile) }; } };
@@ -19,8 +19,9 @@ vi.mock("@/features/forms/api", () => ({
   loadFormDynamicOptions: async () => ({ users: [], branches: [], departments: [], masters: [] }),
   deletedFormBundle: () => null,
 }));
+vi.mock("@jewelos/data/forms/audience", () => ({ loadHiddenFormFamilies: async () => mocks.hidden, loadFormAudience: async () => ({ audience: { everyone: true, departments: {}, people: {} }, departments: [] }) }));
 const bundle = { id: "work", family_id: "family", name: "Work and Upload", version: 1, lifecycle: "published", library_visible: false, permissions: { roles: ["staff"] }, fields: [], sections: [], submissionCount: 0 } as unknown as FormBundle;
-beforeEach(() => { mocks.fillable = null; mocks.role = "super_admin"; /* 0397: form authoring is Super Admin's by default */ mocks.loadForms.mockResolvedValue({ bundles: [bundle], submissions: [] }); mocks.setFormLibraryVisibility.mockResolvedValue(undefined); window.history.replaceState({}, "", "/forms"); });
+beforeEach(() => { mocks.fillable = null; mocks.hidden = new Set(); mocks.role = "super_admin"; /* 0397: form authoring is Super Admin's by default */ mocks.loadForms.mockResolvedValue({ bundles: [bundle], submissions: [] }); mocks.setFormLibraryVisibility.mockResolvedValue(undefined); window.history.replaceState({}, "", "/forms"); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe("Form library visibility", () => {
@@ -59,6 +60,17 @@ describe("Form library visibility", () => {
     render(<FormsPage />);
     expect(await screen.findByText("Work and Upload")).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+  it("leaves out a form that is not for this person, and shows it to people who manage forms (0655)", async () => {
+    const other = { ...bundle, id: "order", family_id: "order-family", name: "Order form", library_visible: true };
+    mocks.loadForms.mockResolvedValue({ bundles: [{ ...bundle, library_visible: true }, other], submissions: [] });
+    mocks.role = "staff"; mocks.hidden = new Set(["family"]);
+    const { unmount } = render(<FormsPage />);
+    expect(await screen.findByText("Order form")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Work and Upload")).toBeNull());
+    unmount(); mocks.role = "super_admin";
+    render(<FormsPage />);
+    expect(await screen.findByText("Work and Upload")).toBeTruthy();
   });
   it("opens an exact assigned starter even when its form is hidden from the library", async () => {
     mocks.role = "staff"; window.history.replaceState({}, "", "/forms?fmsStarter=assignment&form=work");

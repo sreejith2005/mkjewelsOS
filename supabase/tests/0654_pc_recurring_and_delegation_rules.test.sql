@@ -1,4 +1,4 @@
--- 0653: Process Coordinators for recurring tasks and delegations (synthetic data only).
+-- 0654: Process Coordinators for recurring tasks and delegations (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -7,8 +7,8 @@ select no_plan();
 insert into auth.users(id, aud, role, email, created_at, updated_at)
 select ('65200000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'authenticated', 'authenticated', 'ptr-' || n || '@example.invalid', now(), now()
 from generate_series(1, 9) n;
-insert into tenants(id, name, slug) values ('65210000-0000-4000-8000-000000000001', 'Task rules', 'pc-task-rules-0653'),
-  ('65210000-0000-4000-8000-000000000002', 'Other company', 'pc-task-rules-0653-b');
+insert into tenants(id, name, slug) values ('65210000-0000-4000-8000-000000000001', 'Task rules', 'pc-task-rules-0654'),
+  ('65210000-0000-4000-8000-000000000002', 'Other company', 'pc-task-rules-0654-b');
 insert into branches(id, tenant_id, name, code) values
   ('65220000-0000-4000-8000-000000000001', '65210000-0000-4000-8000-000000000001', 'Head office', 'PTR-HO'),
   ('65220000-0000-4000-8000-000000000002', '65210000-0000-4000-8000-000000000002', 'Elsewhere', 'PTR-EL');
@@ -22,7 +22,7 @@ insert into dropdown_masters(id, tenant_id, master_type, label, value, is_active
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, personal_mobile, email, employee_code, user_role, designation_id, working_status, account_status, is_login_enabled, week_off)
 select ('65240000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('65200000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid,
   ('65210000-0000-4000-8000-00000000000' || f.t)::uuid, ('65220000-0000-4000-8000-00000000000' || f.t)::uuid, ('65230000-0000-4000-8000-00000000000' || f.dep)::uuid,
-  f.name, '00065300' || lpad(f.n::text, 2, '0'), 'ptr-' || f.n || '@example.invalid', 'PTR-' || f.n, f.role::user_role,
+  f.name, '00065400' || lpad(f.n::text, 2, '0'), 'ptr-' || f.n || '@example.invalid', 'PTR-' || f.n, f.role::user_role,
   case when f.pc then '65250000-0000-4000-8000-000000000001'::uuid end, 'active', 'active', true, '{}'
 from (values (1, 'Zzq Admin', 'super_admin', 2, false, 1), (2, 'ZZQDEPT PC', 'staff', 2, true, 1), (3, 'ZZQRULE PC', 'staff', 2, true, 1),
   (4, 'ZZQBACKUP PC', 'staff', 2, true, 1), (5, 'ZZQ DIRECTOR', 'admin', 3, false, 1), (6, 'Zzq Seller', 'staff', 1, false, 1),

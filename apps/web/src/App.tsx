@@ -96,6 +96,8 @@ const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/c
 if (window.location.pathname === CALL_SHEET_PATH) void CallSheetWindow.preload();
 const PublishUpdatePage = lazyPage("publish-update", () => import("@/features/settings/PublishUpdatePage").then((module) => ({ default: module.PublishUpdatePage })));
 const DeviceReport = lazyPage("device-report", () => import("@/features/calling/DeviceReport").then((module) => ({ default: module.DeviceReport })));
+// "Calls are not coming": for people told when a phone's calls stop (0657).
+const CallPhoneProblems = lazyPage("call-problems", () => import("@/features/calling/CallPhoneProblems").then((module) => ({ default: module.CallPhoneProblems })));
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
@@ -524,9 +526,11 @@ function AppShell() {
   // from the customer master database since 2026-11-20).
   const crmLookupAllowed = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed";
   // JewelOS Calling: calls made from the phone are saved from any page, for people in the Calls section (migration 0591).
-  const callingAllowed = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed" && hasPermission(effectiveAccess, "crm.make_calls");
+  const callsOpen = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed";
+  const callingAllowed = callsOpen && hasPermission(effectiveAccess, "crm.make_calls");
   // The phone's own call history is taken only for people chosen for it (migration 0615; the server checks too).
-  const phoneHistory = callingAllowed && hasPermission(effectiveAccess, "calls.phone_history");
+  // Also of people who do not call from JewelOS themselves (0657).
+  const phoneHistory = callsOpen && hasPermission(effectiveAccess, "calls.phone_history");
   // The tour opens by itself once per person on a new installation, and again from Training Videos.
   const [tourReplay, setTourReplay] = useState(false);
   const [tourDone, setTourDone] = useState(false);
@@ -660,7 +664,8 @@ function AppShell() {
       <Suspense fallback={null}><PhoneAlertsPrompt key={profile.id} profileId={profile.id} /></Suspense>
     </>}
     <Suspense fallback={null}><DeviceReport key={profile.id} person={profile.id} /></Suspense>
-    {callingAllowed ? <Suspense fallback={null}><CallingHost canV2={crmV2InMenu} navigate={navigate} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
+    {callsOpen && hasPermission(effectiveAccess, "calls.phone_alerts") ? <Suspense fallback={null}><CallPhoneProblems key={profile.id} navigate={navigate} person={profile.id} /></Suspense> : null}
+    {callingAllowed || phoneHistory ? <Suspense fallback={null}><CallingHost canCall={callingAllowed} canV2={crmV2InMenu} navigate={navigate} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>
   );

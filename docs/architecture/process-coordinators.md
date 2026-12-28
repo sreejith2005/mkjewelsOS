@@ -16,7 +16,7 @@ An employee whose designation (`dropdown_masters`, `master_type='designation'`) 
 
 | Table | Purpose |
 |---|---|
-| `pc_responsibilities` | Rules: `scope_kind` department / workflow / employee / recurring / delegation_by / delegation_to (0653); `responsibility` primary / shared / backup (`backup_rank` 1–3); optional `branch_id`; `starts_on` / `ends_on` (temporary or permanent); revoked rows keep history. |
+| `pc_responsibilities` | Rules: `scope_kind` department / workflow / employee / recurring / delegation_by / delegation_to (0654); `responsibility` primary / shared / backup (`backup_rank` 1–3); optional `branch_id`; `starts_on` / `ends_on` (temporary or permanent); revoked rows keep history. |
 | `pc_coverages` | Explicit takeovers: absent PC, covering PC, optional department, `starts_at` / `ends_at` (≤ 92 days). Circular and overlapping takeovers are refused. |
 | `work_supervisions` | One row per Doer × PC × work item (`task_instance_id` or `fms_instance_stage_id`). `coordinator_id` null = **coverage required** (`gap_reason` `no_mapping` / `all_unavailable`). `origin` department / workflow / employee / recurring / delegation_by / delegation_to / backup / coverage / manual / uncovered. Rows are ended, never deleted (`ended_at`, `end_reason`). |
 | `supervision_activities` | Follow-ups: reminder, remark, progress_request, flag, escalate, resolve_escalation, schedule_follow_up, auto_reminder. |
@@ -48,7 +48,7 @@ Resolved for the **receiving Doer**, never the creator, at the time of resolutio
 
 Primary and shared differ only in display order; both supervise.
 
-### Recurring tasks and delegations (0653, owner 2026-12-28)
+### Recurring tasks and delegations (0654, owner 2026-12-28)
 
 `pc_resolve_supervisors` also gets what the task is (`pc_task_work`, the same types as Task Control) and who gave it
 (`task_instances.created_by`). One kind of rule then decides alone, before the list above:

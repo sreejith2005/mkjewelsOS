@@ -47,8 +47,14 @@ class CallStateReceiver : BroadcastReceiver() {
             Thread.sleep(2_000)
             CallsModule.emit(JSONObject().put("kind", "calls.changed"))
           } catch (error: InterruptedException) {
-            // The process is going away; the calls are read the next time JewelOS opens.
-          } finally { result.finish() }
+            // The process is going away; the service or the alarm hands the calls over.
+          } finally {
+            // Without a page (app 6): the call goes up now, from the service or, when Android has stopped it, from here.
+            val running = AlertsService.poke()
+            if (!running) AlertsService.start(context)
+            result.finish()
+            if (!running) CallSync.run(context)
+          }
         }.start()
       }
     }

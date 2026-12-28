@@ -14,14 +14,15 @@ import { KeptOutTag } from "@/features/customers/KeptOutTag";
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
  * when a call ends, counts down before a calling list dials the next client, and names a client who is calling.
  * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615)
- * and who have an office phone in Users (0616); a person chosen without one is told so instead.
+ * and who have an office phone in Users (0616); a person chosen without one is told so instead. `canCall` false (0657):
+ * the phone's calls are taken, but the person does not call from JewelOS, so no form is asked for.
  */
-export function CallingHost({ canV2, navigate, phoneHistory, person = null }: { canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null }) {
+export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, person = null }: { canCall?: boolean; canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null }) {
   const session = useCallSession();
   const history = usePhoneHistory(phoneHistory, person);
   const known = history !== null;
   const reading = history?.status === "on";
-  useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [known, canV2, reading]);
+  useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading, ...(canCall ? {} : { canCall }) }) : undefined), [known, canCall, canV2, reading]);
   const noOffice = history?.status === "no_office_number" || history?.status === "same_as_personal" ? history.status : null;
   return (
     <>

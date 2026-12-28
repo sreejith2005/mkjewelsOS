@@ -97,6 +97,8 @@ create function customer.company_run() returns uuid language sql stable security
 create function customer.run_tenant() returns uuid language sql stable security definer set search_path to '' as $$ select coalesce(customer.company_run(), public.current_tenant_id()); $$;
 create function customer.run_may(p_permission text) returns boolean language sql stable security definer set search_path to '' as $$ select customer.company_run() is not null or public.has_permission(p_permission); $$;
 
+-- One push runs every waiting file in one session, where 0652 has already made this helper.
+drop function if exists pg_temp.edit(text, text, text);
 create function pg_temp.edit(p_name text, p_from text, p_to text) returns void language plpgsql as $$
 declare v text; w text;
 begin

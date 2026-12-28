@@ -19,6 +19,8 @@ crm-migration-*.json
 .claude/
 .vscode/
 jewelos/
+# ... but not the Android app's own package: the release is built from these files.
+!apps/mobile/android/app/src/main/java/com/jewelos/
 
 # Android native build output. The relocated subproject directories come from
 # apps/mobile/plugins/withAndroidBuildBudget.js; the rest is standard Gradle.

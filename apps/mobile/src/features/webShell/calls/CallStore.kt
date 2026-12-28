@@ -1,5 +1,6 @@
 package com.jewelos.mobile.calls
 
+import android.Manifest
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,7 +17,9 @@ import java.util.UUID
  */
 object CallStore {
   private const val PREFS = "jewelos_calls"
-  private const val MAX_ENTRIES = 200
+  /** Calls kept for the page (their recordings, the after-call form) once JewelOS has them; and calls still to be handed over. */
+  private const val MAX_ENTRIES = 300
+  private const val MAX_WAITING = 2_000
   private const val DAY = 86_400_000L
   /** How many history rows are taken at a time. */
   const val HISTORY_BATCH = 100
@@ -74,10 +77,14 @@ object CallStore {
   }
 
   fun saveEntries(context: Context, entries: JSONArray) = synchronized(lock) {
-    // Oldest go first when the phone has more than it can keep.
+    // Oldest go first when the phone has more than it can keep; a call JewelOS does not have yet only when there are far too many.
     val kept = JSONArray()
-    val start = maxOf(0, entries.length() - MAX_ENTRIES)
-    for (i in start until entries.length()) kept.put(entries.getJSONObject(i))
+    var extra = entries.length() - MAX_ENTRIES
+    for (i in 0 until entries.length()) {
+      val entry = entries.getJSONObject(i)
+      if (extra > 0 && (entry.optBoolean("synced") || entries.length() - i > MAX_WAITING)) { extra--; continue }
+      kept.put(entry)
+    }
     prefs(context).edit().putString("entries", kept.toString()).apply()
   }
 
@@ -108,6 +115,100 @@ object CallStore {
     all.put(entry)
     saveEntries(context, all)
   }
+
+  // Handing calls over without a page (CallSync, app 6): `synced` once JewelOS has the call, `retryAt` after a refusal.
+
+  private fun isWaiting(entry: JSONObject): Boolean = !entry.optBoolean("synced") &&
+    // A call placed from CRM V2 belongs to that CRM's own store: only its page hands it over.
+    !(entry.optString("store") == "v2" && entry.optString("callId").isNotEmpty())
+
+  fun waitingCount(context: Context): Int { val all = entries(context); return (0 until all.length()).count { isWaiting(all.getJSONObject(it)) } }
+
+  /**
+   * Up to `limit` calls to hand over, newest first, as calls_phone_sync_v1 takes them. Calls that know their row of the
+   * history go before all others, so JewelOS never takes another row for theirs.
+   */
+  fun waiting(context: Context, now: Long, limit: Int): JSONArray {
+    val all = entries(context)
+    val out = JSONArray()
+    for (entry in (all.length() - 1 downTo 0).map { all.getJSONObject(it) }.sortedBy { !it.has("logId") }) {
+      if (out.length() >= limit) break
+      if (!isWaiting(entry) || entry.optLong("retryAt") > now) continue
+      if (!entry.optBoolean("finalized")) {
+        if (!finalize(context, entry, now)) continue
+        update(context, entry.getString("entryId")) { stored -> for (key in entry.keys()) if (key != "synced") stored.put(key, entry.get(key)) }
+      }
+      val answered = !entry.isNull("answered") && entry.optBoolean("answered")
+      val call = JSONObject().put("entry_id", entry.getString("entryId")).put("direction", entry.optString("direction")).put("phone", entry.optString("number"))
+        .put("channel", entry.optString("channel").ifEmpty { "phone" })
+        .put("started_at", CallSync.iso(entry.optLong("callStartedAt", entry.optLong("startedAt")))).put("ended_at", CallSync.iso(entry.optLong("endedAt")))
+        .put("duration_seconds", entry.optInt("durationSeconds")).put("rejected", entry.optBoolean("rejected"))
+        // The page looks for the recording and sends it; until then JewelOS does not call it missing.
+        .put("recording_wait", answered && (!entry.optBoolean("recordingDone") || entry.has("recording")))
+      if (!entry.isNull("answered")) call.put("answered", answered)
+      entry.optString("callId").takeIf { it.isNotEmpty() }?.let { call.put("call_id", it) }
+      entry.optString("logId").takeIf { it.isNotEmpty() }?.let { call.put("log_id", it) }
+      out.put(call)
+    }
+    return out
+  }
+
+  /** What the server said of each call: it has it, or it refused it (tried again later and later, at most every six hours). */
+  fun markSent(context: Context, taken: Set<String>, refused: Set<String>, now: Long) = synchronized(lock) {
+    if (taken.isEmpty() && refused.isEmpty()) return@synchronized
+    val all = entries(context)
+    for (i in 0 until all.length()) {
+      val entry = all.getJSONObject(i)
+      val id = entry.optString("entryId")
+      if (id in taken) { entry.put("synced", true); entry.remove("retryAt"); entry.remove("refusals") }
+      else if (id in refused) {
+        val refusals = entry.optInt("refusals") + 1
+        entry.put("refusals", refusals).put("retryAt", now + minOf(300_000L shl minOf(refusals - 1, 6), 21_600_000L))
+      }
+    }
+    saveEntries(context, all)
+  }
+
+  /** Rows of the phone's history JewelOS does not have, also ones handed over before. */
+  fun sendAgain(context: Context, rows: List<CallDevice.HistoryRow>) = synchronized(lock) {
+    val all = entries(context)
+    val known = (0 until all.length()).map { all.getJSONObject(it) }.associateBy { it.optString("entryId") }
+    for (row in rows) {
+      val entry = known["l-" + row.id]
+      if (entry == null) all.put(historyEntry(row)) else { entry.put("synced", false); entry.remove("retryAt") }
+    }
+    saveEntries(context, all)
+  }
+
+  /** From when on this phone's calls are logged: a day before it was allowed. */
+  fun logSince(context: Context, now: Long): Long = prefs(context).getLong("logSince", now - DAY)
+
+  /** The call log's answer and talk time. False while Android has not written the call yet. */
+  fun finalize(context: Context, entry: JSONObject, now: Long): Boolean {
+    // A call from the history already has its answer.
+    if (entry.optBoolean("fromHistory")) { entry.put("finalized", true); return true }
+    val inbound = entry.optString("direction") == "inbound"
+    val number = entry.optString("number")
+    val started = entry.optLong("startedAt")
+    val ended = entry.optLong("endedAt")
+    val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
+    val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
+    if (row == null && now - ended < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
+    val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
+    entry.put("callStartedAt", row?.startedAt ?: started)
+    entry.put("durationSeconds", row?.durationSeconds ?: if (inbound && offhook != null) ((ended - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
+    entry.put("answered", answered ?: JSONObject.NULL)
+    entry.put("rejected", row?.rejected ?: false)
+    entry.put("finalized", true)
+    return true
+  }
+
+  private fun historyEntry(row: CallDevice.HistoryRow): JSONObject = JSONObject()
+    .put("entryId", "l-" + row.id)
+    .put("direction", if (row.inbound) "inbound" else "outbound").put("number", row.number)
+    .put("startedAt", row.startedAt).put("callStartedAt", row.startedAt)
+    .put("endedAt", row.startedAt + row.durationSeconds * 1000L).put("durationSeconds", row.durationSeconds)
+    .put("answered", row.answered).put("rejected", row.rejected).put("offhookAt", JSONObject.NULL).put("fromHistory", true)
 
   /** A call placed from JewelOS. A previous one that never connected is closed first, so the page hears of it. */
   fun startOutgoing(context: Context, callId: String, store: String, number: String, now: Long) = synchronized(lock) {
@@ -200,8 +301,9 @@ object CallStore {
 
   /**
    * Android's call history since the last row taken (migration 0594), as entries `l-<row id>`: every outgoing,
-   * incoming, missed and rejected call, once each. A call placed from JewelOS is already its own entry and is skipped
-   * (the server also joins the two). Returns whether more rows wait.
+   * incoming, missed and rejected call, once each. A call placed from JewelOS or seen ringing is already its own entry:
+   * the one row that is the same call is noted on it (`logId`) and skipped. A second row, also seconds later to the same
+   * number (busy, dialled again), is another call. Returns whether more rows wait.
    */
   fun importHistory(context: Context, now: Long): Boolean = synchronized(lock) {
     if (!incomingEnabled(context)) return@synchronized false
@@ -212,21 +314,22 @@ object CallStore {
     if (rows.isEmpty()) return@synchronized false
     val all = entries(context)
     // Calls already handed over by themselves: placed from JewelOS, or seen ringing.
-    val placed = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optString("callId").isNotEmpty() || it.optBoolean("fromRinging") } +
-      listOfNotNull(read(context, "active"))
+    val active = read(context, "active")
+    val placed = (0 until all.length()).map { all.getJSONObject(it) }
+      .filter { it.optString("channel") != "whatsapp" && (it.optString("callId").isNotEmpty() || it.optBoolean("fromRinging")) } + listOfNotNull(active)
+    fun startOf(call: JSONObject) = call.optLong("startedAt", call.optLong("dialedAt"))
     var maxId = lastId
     for (row in rows) {
       maxId = maxOf(maxId, row.id)
       if (row.number.isEmpty()) continue // a hidden number: nothing to log it by
-      if (placed.any { (it.optString("direction", "outbound") == "inbound") == row.inbound && CallDevice.sameNumber(it.optString("number"), row.number) &&
-            Math.abs(row.startedAt - it.optLong("startedAt", it.optLong("dialedAt"))) < 180_000 }) continue
-      val entry = JSONObject()
-        .put("entryId", "l-" + row.id)
-        .put("direction", if (row.inbound) "inbound" else "outbound").put("number", row.number)
-        .put("startedAt", row.startedAt).put("callStartedAt", row.startedAt)
-        .put("endedAt", row.startedAt + row.durationSeconds * 1000L).put("durationSeconds", row.durationSeconds)
-        .put("answered", row.answered).put("rejected", row.rejected).put("offhookAt", JSONObject.NULL).put("fromHistory", true)
-      all.put(entry)
+      val same = placed.filter { !it.has("logId") && (it.optString("direction", "outbound") == "inbound") == row.inbound &&
+          CallDevice.sameNumber(it.optString("number"), row.number) && Math.abs(row.startedAt - startOf(it)) < 180_000 }
+        .minByOrNull { Math.abs(row.startedAt - startOf(it)) }
+      if (same == null) { all.put(historyEntry(row)); continue }
+      same.put("logId", "l-" + row.id)
+      // JewelOS has the call already: it is told which row it is.
+      if (same.optBoolean("synced")) same.put("synced", false)
+      if (same === active) write(context, "active", active)
     }
     saveEntries(context, all)
     prefs.edit().putLong("logLastId", maxId).apply()
@@ -268,6 +371,7 @@ object CallStore {
       .put("callId", active.optString("callId")).put("store", active.optString("store"))
       .put("direction", "outbound").put("number", active.optString("number"))
       .put("startedAt", active.optLong("dialedAt")).put("endedAt", now)
-      .put("offhookAt", if (active.has("offhookAt")) active.optLong("offhookAt") else JSONObject.NULL))
+      .put("offhookAt", if (active.has("offhookAt")) active.optLong("offhookAt") else JSONObject.NULL)
+      .apply { active.optString("logId").takeIf { it.isNotEmpty() }?.let { put("logId", it) } })
   }
 }
