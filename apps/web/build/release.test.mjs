@@ -74,3 +74,10 @@ it("cannot be broken out of by a tag", () => {
   const text = twoBuildHtml(page("new"), [build(OLD, "old"), build(NEW, "new")]);
   expect(text.slice(text.indexOf("data-release"), text.indexOf("</script>", text.indexOf("data-release")))).not.toContain("<script");
 });
+it("does the same on Cloudflare Pages, and only for main", async () => {
+  const pages = { VERCEL_ENV: undefined, VERCEL_GIT_COMMIT_SHA: undefined, CF_PAGES: "1", CF_PAGES_BRANCH: "main", CF_PAGES_COMMIT_SHA: NEW, RELEASE_SITE: "https://live.example" };
+  expect(await run({ ...pages, CF_PAGES_BRANCH: "feat/x" })).toContain("one version"); expect(await readdir(dist)).not.toContain("release.json");
+  await expect(run({ ...pages, RELEASE_SITE: undefined })).rejects.toThrow("Set RELEASE_SITE"); expect(await readdir(dist)).not.toContain("release.json");
+  expect(await run(pages)).toContain("Super Admins see bbbbbbb first");
+  expect(await release()).toMatchObject({ default: OLD, builds: [{ id: OLD }, { id: NEW }] });
+});

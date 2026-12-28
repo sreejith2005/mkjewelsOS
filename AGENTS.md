@@ -22,6 +22,7 @@ maintained documents:
 | Document | Use it for |
 |---|---|
 | `PRODUCTION_SWITCH_PLAYBOOK.md` | Every hosted action: migration, function deploy, secret, web deploy |
+| `docs/HOSTING.md` | Moving the web app from Vercel to Cloudflare Pages at app.mkjewels.net: settings, order, what must change before Vercel goes |
 | `docs/MOBILE_RELEASE_GUIDE.md` | Android releases (`scripts/release-mobile.ps1` only) |
 | `docs/GOOGLE_PLAY.md` | The Google Play bundle (`scripts/build-play.ps1`), what it leaves out and its signing key |
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
