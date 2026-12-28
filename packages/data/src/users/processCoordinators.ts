@@ -13,6 +13,7 @@ import {
   type PcManagement,
   type PcReminderSettings,
   type PcResponsibilityKind,
+  type PcTaskRuleKind,
   type PcUncoveredRow,
   type SupervisorPreview,
   type WorkSupervision,
@@ -71,13 +72,19 @@ export async function saveDepartmentResponsibilities(input: {
   return { added: value.added ?? 0, removed: value.removed ?? 0, queued: value.queued ?? 0 };
 }
 
-const assignmentsPayload = (key: "flow_family_id" | "coordinator_id", items: readonly PcAssignment[]) =>
+const assignmentsPayload = (key: "flow_family_id" | "coordinator_id" | "id", items: readonly PcAssignment[]) =>
   items.map((item) => ({ [key]: item.id, responsibility: item.responsibility, backup_rank: item.backup_rank }));
 
 /** All the FMS workflows of one coordinator (0641). The same rows as `saveFlowCoordinators`. */
 export async function saveWorkflowResponsibilities(coordinatorId: string, workflows: readonly PcAssignment[]): Promise<void> {
   const { error } = await db().rpc("pc_save_workflow_responsibilities_v1", { p_coordinator: coordinatorId, p_assignments: assignmentsPayload("flow_family_id", workflows) });
   fail("Save workflows", error);
+}
+
+/** All the departments or people of one coordinator for one type of task (0652). */
+export async function saveTaskRules(coordinatorId: string, kind: PcTaskRuleKind, items: readonly PcAssignment[]): Promise<void> {
+  const { error } = await db().rpc("pc_save_task_rules_v1", { p_coordinator: coordinatorId, p_kind: kind, p_assignments: assignmentsPayload("id", items) });
+  fail("Save rules", error);
 }
 
 /** The coordinators of one FMS workflow, and who can be chosen. */
@@ -159,9 +166,10 @@ export async function saveReminderSettings(settings: PcReminderSettings): Promis
   fail("Save reminder settings", error);
 }
 
-export async function previewSupervisors(doerIds: readonly string[], signal?: AbortSignal): Promise<SupervisorPreview[]> {
+/** Who will follow up work the signed-in person gives these people: a one-time task, or a recurring one (0652). */
+export async function previewSupervisors(doerIds: readonly string[], recurring = false, signal?: AbortSignal): Promise<SupervisorPreview[]> {
   if (doerIds.length === 0) return [];
-  const request = db().rpc("pc_preview_supervisors_v1", { p_doer_ids: [...doerIds] });
+  const request = db().rpc("pc_preview_supervisors_v1", { p_doer_ids: [...doerIds], ...(recurring ? { p_recurring: true } : {}) });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   fail("Load Process Coordinators", error);
   return parseSupervisorPreview(data);

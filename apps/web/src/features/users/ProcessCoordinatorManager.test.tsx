@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 const api = vi.hoisted(() => ({
   fetchPcManagement: vi.fn(), previewPcDepartments: vi.fn(), saveDepartmentResponsibilities: vi.fn(), fetchUncoveredWork: vi.fn(),
-  addResponsibility: vi.fn(), saveWorkflowResponsibilities: vi.fn(), revokeResponsibility: vi.fn(), saveCoverage: vi.fn(), endCoverage: vi.fn(), assignCoordinatorToGap: vi.fn(), saveReminderSettings: vi.fn(),
+  addResponsibility: vi.fn(), saveWorkflowResponsibilities: vi.fn(), saveTaskRules: vi.fn(), revokeResponsibility: vi.fn(), saveCoverage: vi.fn(), endCoverage: vi.fn(), assignCoordinatorToGap: vi.fn(), saveReminderSettings: vi.fn(),
 }));
 vi.mock("@jewelos/data/users/processCoordinators", () => api);
 
@@ -93,5 +93,65 @@ describe("FMS workflows of a coordinator (0641)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     fireEvent.click(await screen.findByRole("tab", { name: "FMS workflows" }));
     expect(within(screen.getByRole("table")).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("recurring tasks and delegations of a coordinator (0652)", () => {
+  const taskRule = (kind: string, coordinatorId: string, target: string, name: string | null = null) => ({ ...rule(coordinatorId, "crm"), id: `${kind}-${coordinatorId}-${target}`, scope_kind: kind, department_id: kind === "recurring" ? target : null, employee_id: kind === "recurring" ? null : target, employee_name: name });
+  const withRules = (canManage = true) => ({
+    ...management(canManage), departments: management(canManage).departments.map((d) => ({ ...d, open_recurring: 7 })),
+    employees: [{ id: "c1", name: "Priya", department_id: "hr", branch_id: null, given: 0, received: 0 }, { id: "boss", name: "Zzq Director", department_id: "hr", branch_id: null, given: 4, received: 1 }, { id: "clerk", name: "Zzq Clerk", department_id: "acc", branch_id: null, given: 0, received: 2 }],
+    responsibilities: [rule("c1", "crm"), rule("c2", "crm"), taskRule("recurring", "c1", "crm"), taskRule("delegation_by", "c2", "gone", "Zzq Left")],
+  });
+  const open = async (tab: string, canManage = true) => {
+    api.fetchPcManagement.mockResolvedValue(withRules(canManage));
+    api.saveTaskRules.mockResolvedValue(undefined);
+    render(<ProcessCoordinatorManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    fireEvent.click(await screen.findByRole("tab", { name: tab }));
+  };
+  const row = (name: RegExp) => within(within(screen.getByRole("table")).getByRole("rowheader", { name }).closest("tr")!);
+
+  it("shows which department's recurring tasks have a coordinator of their own, and saves them", async () => {
+    await open("Recurring tasks");
+    expect(row(/CRM.*7 open/).getByText("Its coordinator")).toBeTruthy();
+    expect(row(/CRM/).getByRole("button", { name: /Ravi, CRM: —/ })).toBeTruthy(); // Ravi still has the department, not its recurring tasks.
+    expect(row(/Accounts/).getByText("Department coordinator")).toBeTruthy();
+    fireEvent.click(row(/Accounts/).getByRole("button", { name: /Priya, Accounts/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Accounts/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save departments" }));
+    await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c1", "recurring", [{ id: "crm", responsibility: "primary", backup_rank: null }, { id: "acc", responsibility: "primary", backup_rank: null }]));
+    expect(api.saveDepartmentResponsibilities).not.toHaveBeenCalled();
+  });
+
+  it("gives a Director's delegations to one coordinator; somebody who left can still be removed", async () => {
+    await open("Delegations");
+    expect(row(/Zzq Left.*Not active/).getByRole("button", { name: /Ravi, Zzq Left: Primary/ })).toBeTruthy();
+    expect(within(screen.getByRole("table")).queryByText("Zzq Clerk")).toBeNull(); // Only people with a rule are in the table.
+    fireEvent.click(screen.getByRole("button", { name: "Choose people for Ravi" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Director.*HR · 4 open/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Left/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
+    await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c2", "delegation_by", [{ id: "boss", responsibility: "primary", backup_rank: null }]));
+  });
+
+  it("keeps what a person gives and what a person is given apart, and never offers a coordinator themselves", async () => {
+    await open("Delegations");
+    fireEvent.click(screen.getByRole("button", { name: "Given to a person" }));
+    expect(screen.queryByRole("table")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose people for Priya" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("checkbox", { name: /Priya/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Zzq Clerk.*Accounts · 2 open/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save people" }));
+    await waitFor(() => expect(api.saveTaskRules).toHaveBeenCalledWith("c1", "delegation_to", [{ id: "clerk", responsibility: "primary", backup_rank: null }]));
+  });
+
+  it("is read only without the permission", async () => {
+    await open("Delegations", false);
+    expect(within(screen.getByRole("table")).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Choose people/ })).toBeNull();
   });
 });

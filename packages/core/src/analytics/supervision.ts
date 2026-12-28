@@ -58,6 +58,9 @@ export const SUPERVISION_ORIGIN_LABELS: Readonly<Record<string, string>> = {
   department: "Department",
   workflow: "Workflow",
   employee: "Employee rule",
+  recurring: "Recurring tasks",
+  delegation_by: "Delegation rule",
+  delegation_to: "Delegation rule",
   backup: "Backup",
   coverage: "Covering",
   manual: "Assigned by a manager",
@@ -65,7 +68,7 @@ export const SUPERVISION_ORIGIN_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const SUPERVISION_GAP_LABELS: Readonly<Record<string, string>> = {
-  no_mapping: "No Process Coordinator is set for this employee's department",
+  no_mapping: "No Process Coordinator is set for this work",
   all_unavailable: "Every Process Coordinator and backup for this work is away",
 };
 

@@ -83,6 +83,8 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 - [ ] FMS builder: publish a workflow, press **Edit draft** or **Edit** at once, change a step and **Save draft**: it saves as the next version, never "Only a tenant draft can be saved".
 - [ ] Tasks › FMS with hundreds of open runs opens in about a second for a leader and for a staff member (0647).
 - [ ] Users › **Process Coordinators** › **FMS workflows** (0641): tick a workflow for a coordinator and save; FMS › the workflow's ⋯ › **Process Coordinators** shows the same tick, and the other way round. Open steps move from the department's coordinator to this one; untick, and they go back. Someone without **Manage Process Coordinators** cannot save.
+- [ ] Users › **Process Coordinators** › **Recurring tasks** (0652): tick a department for one coordinator and save; that department's recurring tasks leave the other coordinator's Home and **Supervising**, its one-time tasks stay.
+- [ ] Users › **Process Coordinators** › **Delegations** › **Given by a person** (0652): tick a Director for one coordinator; a task that Director gives to any department shows only that coordinator, and the other coordinator cannot open its link. The composer already names the right coordinator.
 - [ ] A coordinator with FMS steps of their own due next week: Home › **FMS Tasks** › Today lists them first, **Your own tasks** opens them, and **Do next** shows them after late work.
 - [ ] Reports › **Supervision**: a coordinator sees only their supervised work; Admin can pick any coordinator; every number opens matching records; **Attempt Status Unknown** note shows.
 - [ ] Dashboard › Employee performance shows **EM REPORT RATES**; the Task Not Done and Delayed scores are unchanged.
@@ -746,5 +748,5 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Call log > **Add calls** on an iPhone width: two rows, a WhatsApp call and a missed call; both appear once, also after adding them again.
 - [ ] Permission management > Roles > a system role: its people are listed; add one and take one out; their menu follows; an Admin calling `set_user_system_role_with_audit` directly is refused.
 - [ ] Tick a one-step task: the tick shows at once with "Saving…"; offline it goes back with a message. The list follows without blocking.
-- [ ] After a web deploy: a Super Admin gets the new version, Staff do not and see no "Update now"; after **Publish update** > **Publish for everyone** Staff are asked within minutes.
+- [ ] After a web deploy: a Super Admin gets the new version, Staff do not and see no "Update now"; after **Publish update** > **Publish for everyone** Staff are asked within minutes. While nothing waits the button is grey.
 - [ ] Check in from another place: the reasons are the nine of docs/ATTENDANCE.md.

@@ -9751,7 +9751,7 @@ export type Database = {
         Returns: Json
       }
       pc_preview_supervisors_v1: {
-        Args: { p_doer_ids: string[] }
+        Args: { p_doer_ids: string[]; p_recurring?: boolean }
         Returns: Json
       }
       pc_revise_task_v1: {
@@ -9797,6 +9797,7 @@ export type Database = {
       }
       pc_save_flow_coordinators_v1: { Args: { p_assignments: Json; p_flow_family: string }; Returns: Json }
       pc_save_workflow_responsibilities_v1: { Args: { p_assignments: Json; p_coordinator: string }; Returns: Json }
+      pc_save_task_rules_v1: { Args: { p_assignments: Json; p_coordinator: string; p_kind: string }; Returns: Json }
       pc_save_settings_v1: {
         Args: {
           p_before_minutes: number
