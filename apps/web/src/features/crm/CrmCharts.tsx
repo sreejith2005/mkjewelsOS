@@ -39,7 +39,7 @@ export function LegendRow({ items }: { items: readonly Readonly<{ label: string;
       {items.map((item) => (
         <li key={item.label}>
           {item.onOpen ? (
-            <button className="flex items-center gap-1.5 rounded text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={item.onOpen} type="button">
+            <button className="press-area flex items-center gap-1.5 rounded text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={item.onOpen} type="button">
               <Swatch style={item.style} />{item.label} <span className="font-semibold tabular-nums text-task-text">{nf(item.value)}</span>
             </button>
           ) : (

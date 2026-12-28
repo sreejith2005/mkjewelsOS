@@ -21,7 +21,9 @@ export function ClientSummary({ data, facts, source, onProof }: { data: CrmV2Cli
         <p className="read-summary mt-1.5">
           {sentences.map((sentence) => (
             <span key={sentence.key}>{sentence.parts.map((part, index) => typeof part === "string" ? part : (
-              <button className="rounded font-extrabold underline decoration-tint-gold-ink/40 decoration-2 underline-offset-4 hover:decoration-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" key={index} onClick={() => onProof(part.proof)} title="Show where this comes from" type="button">{part.text}</button>
+// A span, because a button never breaks over two lines and would tear the sentence apart on a phone.
+              <span className="cursor-pointer rounded font-extrabold underline decoration-tint-gold-ink/40 decoration-2 underline-offset-4 hover:decoration-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" key={index} onClick={() => onProof(part.proof)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onProof(part.proof); } }} role="button" tabIndex={0} title="Show where this comes from">{part.text}</span>
             ))}{" "}</span>
           ))}
         </p>

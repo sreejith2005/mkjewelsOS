@@ -224,8 +224,10 @@
 .reading :is(.text-\[13px\], .md\:text-\[13px\]) { font-size: var(--read-13); }
 .reading .text-\[15px\] { font-size: var(--read-15); }
 .reading .text-\[1\.0625rem\] { font-size: var(--read-heading); line-height: 1.625rem; }
+.reading :is(td, [role="cell"]) { --read-13: 1rem; }
+.reading [role="cell"].truncate { white-space: normal; }
 .reading .label { font-size: 0.875rem; line-height: 1.25rem; }
-.reading :is(button, a, summary, select, .field):is(.min-h-8, .min-h-9, .min-h-10, .md\:min-h-10, .md\:min-h-8):not(.reading-keep *) { min-height: 2.75rem; }
+.reading :is(button, a, summary, select, .field):is(.min-h-8, .min-h-9, .min-h-10, .md\:min-h-10, .md\:min-h-9, .md\:min-h-8, .sm\:min-h-9, .sm\:min-h-8, .sm\:min-h-0):not(.reading-keep *) { min-height: 2.75rem; }
 /* The profile's own type scale (docs/architecture/client-profile.md). */
 .read-title { font-size: 1.25rem; font-weight: 800; line-height: 1.75rem; letter-spacing: -0.02em; color: rgb(var(--color-task-text)); }
 .read-summary { max-width: 75ch; font-size: 1.125rem; font-weight: 500; line-height: 1.75rem; color: rgb(var(--color-task-text)); }

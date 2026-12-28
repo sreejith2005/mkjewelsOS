@@ -17,6 +17,26 @@ same opening. At the limit the refusal undoes that line, so trying again is refu
 Every tab reads its own data when it is opened. `customer_relationships` is slow on large families, so only
 Family & referrals reads it.
 
+## Order and words (owner, 2026-12-28)
+
+Most useful first, for someone about to speak to the client. Left: the head and Contact. Middle: notices, why they
+matched, the summary, four tiles, the tabs. Right: What they like, latest purchase, products looked at, recent visit,
+remarks, next follow-up. Then every other field under Details, and four closed parts at the bottom: marketing consent,
+verification, channels and preferences, where the data came from. A card with nothing to say is left out.
+
+- **Nothing important hides in a closed part.** `ClientAttention.tsx` says a refusal, a number to check and a failed
+  consent read at the top. Consent is read with the page, not when its part is opened.
+- **Summary:** `@jewelos/core/clientSummary`, rules over recorded facts, no AI. "Likes" needs a purchase or two looks;
+  "usually" needs two visits and a clear first; a wish ends with the next purchase; gender decides the pronoun only
+  when it is recorded. Each bold part carries its proof. A new sentence needs a test in `clientSummary.test.ts`.
+- **Plain words:** `@jewelos/core/plainWords` and `PlainNote.tsx` change what is shown, never what is stored. A long
+  form question gets its short name in `SHORT`.
+- **Fields with a better place than Details** are in `LIFTED` (`ClientProfileCards.tsx`). An empty one stays in
+  Details, so nothing moves when editing starts.
+- With a long right column Details stands beside it; otherwise it takes the whole width.
+- Type: `.read-title`, `.read-summary`, `.read-value`, `.read-text`, `.read-label` in `index.css`, on the CRM's
+  reading scale (`DESIGN_SYSTEM.md`, "Reading comfort").
+
 ## Where a field goes
 
 `features/customers/profileModel.ts` decides. `PROFILE_GROUPS` are the cards of Details; what the page places by
@@ -37,16 +57,16 @@ Adding a field: add its key to the SQL list, its value to the fixture, and its p
 | Old customer page | Now |
 |---|---|
 | Header: tags, Family ID, stage, store | Under the name |
-| Contact | On record |
-| Details, Other details | Overview, Details |
-| Identifiers | On record; sources in Sources & history |
+| Contact | Contact; names and IDs in Details |
+| Details, Other details | Who they are, What they like, Details |
+| Identifiers | Details, Names and IDs; sources in Sources & history |
 | Where this comes from, Sources and evidence | Sources & history |
-| Verified | Right column |
+| Verified | Bottom, Verification; said at the top when it needs a look |
 | Follow-ups, Appointments | Follow-ups, with the contact each came from |
 | Family and referrals | Family & referrals |
-| Visits and purchases | Overview (Store and sales, Calling) and On record |
+| Visits and purchases | Details (Store and sales, Calling) and the tiles |
 | Recent activity, Activity tab | Timeline |
-| Products looked at | Enquiries |
+| Products looked at | Right column |
 | Merges, Edit history | Sources & history, with "Removed and confirmed" |
 | Edit profile | Edit, on the page itself (`client-editing.md`) |
 | Merge | More |
