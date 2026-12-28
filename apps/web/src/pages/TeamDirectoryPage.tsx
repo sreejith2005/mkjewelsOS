@@ -2,7 +2,7 @@ import { PageTitle } from "@/components/shell/sectionChrome";
 import { UserSectionAccess } from "@/features/permissions/UserSectionAccess";
 import { SectionAccessMatrix } from "@/features/permissions/SectionAccessMatrix";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Building2, KeyRound, Network, Pencil, Phone, Plus, Search, ShieldCheck, UserCog } from "@/components/icons";
+import { ArrowLeft, Building2, FileText, KeyRound, Network, Pencil, Phone, Plus, Search, ShieldCheck, UserCog } from "@/components/icons";
 import { hasPermission, isActiveEmployee, isFormerEmployee, isSharedAdminAccount, type MyOrgScope } from "@jewelos/core";
 import { supabase } from "@jewelos/api-client";
 import { loadOrganization, type OrganizationData } from "@jewelos/data/users/organization";
@@ -20,6 +20,7 @@ import { AddUserForm, EditUser, type Data as UserManagementData } from "@/pages/
 import { OrganizationManager } from "@/features/users/OrganizationManager";
 import { ProcessCoordinatorManager } from "@/features/users/ProcessCoordinatorManager";
 import { OfficialNumbers } from "@/features/users/OfficialNumbers";
+import { FormAccessManager } from "@/features/users/FormAccessManager";
 import { FranchiseManager, LocationsManager } from "@/features/users/FranchiseManager";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
 import { useFeature } from "@/lib/features";
@@ -121,6 +122,9 @@ export function TeamDirectoryPage() {
   const [coordinatorsOpen, setCoordinatorsOpen] = useState(() => new URLSearchParams(window.location.search).get("tab") === "process-coordinators");
   const numbersPart = useFeature("users.numbers");
   const [numbersOpen, setNumbersOpen] = useState(false);
+  // Which forms one person sees (0653); the server checks forms.manage again.
+  const canSetForms = useFeature("users.forms") && hasPermission(access, "forms.manage");
+  const [formsOpen, setFormsOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
   // Edit is the one entry point. People who may edit or delete open the employee editor, which
   // carries Section access as a tab when they may also manage sections; people who may only
@@ -136,12 +140,13 @@ export function TeamDirectoryPage() {
   // The Users section reads in capitals (owner, 2026-12-09); emails keep their real case.
   return <section className="w-full uppercase [&_button]:uppercase [&_select]:uppercase">{sectionAccessEmployee && profile && access && canManageSections ? <UserSectionAccess key={sectionAccessEmployee.id} profileId={sectionAccessEmployee.id} selfId={access.profileId} tenantId={profile.tenant_id} onClose={() => setSectionAccessEmployee(null)} onSaved={load} /> : null}
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="min-w-0"><PageTitle>Employee Directory</PageTitle><p className="text-sm text-soft-grey tabular-nums">{activeCount} active employees{employees.length !== activeCount ? ` · ${employees.length} shown` : ""}</p></div></div>
-      <div className="scroll-x no-scrollbar -mx-4 flex max-w-[100vw] items-center gap-2 px-4 [&>button]:shrink-0 md:mx-0 md:flex-wrap md:px-0">{canManageSections && profile && access ? <Button aria-pressed={sectionMatrixOpen} onClick={() => setWholePage(sectionMatrixOpen ? null : "sections")} type="button" variant="secondary">{sectionMatrixOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><KeyRound className="size-4" />Section access</>}</Button> : null}{canManageSections && rolesPart ? <Button aria-pressed={rolesOpen} onClick={() => setWholePage(rolesOpen ? null : "roles")} type="button" variant="secondary">{rolesOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><UserCog className="size-4" />Roles</>}</Button> : null}{canManageFranchises || canAddLocations ? <Button aria-expanded={franchisesOpen} onClick={() => setFranchisesOpen((open) => !open)} type="button" variant="secondary"><Network className="size-4" />Franchises</Button> : null}{canSeeCoordinators ? <Button aria-expanded={coordinatorsOpen} onClick={() => setCoordinatorsOpen((open) => !open)} type="button" variant="secondary"><ShieldCheck className="size-4" />Process Coordinators</Button> : null}{numbersPart ? <Button aria-expanded={numbersOpen} onClick={() => setNumbersOpen((open) => !open)} type="button" variant="secondary"><Phone className="size-4" />Official numbers</Button> : null}{canManageOrganization && organizationData ? <Button aria-expanded={organizationOpen} onClick={() => setOrganizationOpen((open) => !open)} type="button" variant="secondary"><Building2 className="size-4" />Branches &amp; departments</Button> : null}{canManage ? <Button onClick={() => setInviting(true)}><Plus className="size-4" />Add user</Button> : null}</div></header>
+      <div className="scroll-x no-scrollbar -mx-4 flex max-w-[100vw] items-center gap-2 px-4 [&>button]:shrink-0 md:mx-0 md:flex-wrap md:px-0">{canManageSections && profile && access ? <Button aria-pressed={sectionMatrixOpen} onClick={() => setWholePage(sectionMatrixOpen ? null : "sections")} type="button" variant="secondary">{sectionMatrixOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><KeyRound className="size-4" />Section access</>}</Button> : null}{canManageSections && rolesPart ? <Button aria-pressed={rolesOpen} onClick={() => setWholePage(rolesOpen ? null : "roles")} type="button" variant="secondary">{rolesOpen ? <><ArrowLeft className="size-4" />Back to employees</> : <><UserCog className="size-4" />Roles</>}</Button> : null}{canManageFranchises || canAddLocations ? <Button aria-expanded={franchisesOpen} onClick={() => setFranchisesOpen((open) => !open)} type="button" variant="secondary"><Network className="size-4" />Franchises</Button> : null}{canSeeCoordinators ? <Button aria-expanded={coordinatorsOpen} onClick={() => setCoordinatorsOpen((open) => !open)} type="button" variant="secondary"><ShieldCheck className="size-4" />Process Coordinators</Button> : null}{numbersPart ? <Button aria-expanded={numbersOpen} onClick={() => setNumbersOpen((open) => !open)} type="button" variant="secondary"><Phone className="size-4" />Official numbers</Button> : null}{canSetForms ? <Button aria-expanded={formsOpen} onClick={() => setFormsOpen((open) => !open)} type="button" variant="secondary"><FileText className="size-4" />Form access</Button> : null}{canManageOrganization && organizationData ? <Button aria-expanded={organizationOpen} onClick={() => setOrganizationOpen((open) => !open)} type="button" variant="secondary"><Building2 className="size-4" />Branches &amp; departments</Button> : null}{canManage ? <Button onClick={() => setInviting(true)}><Plus className="size-4" />Add user</Button> : null}</div></header>
     {error ? <div className="mb-4"><Notice tone="danger">{error}</Notice></div> : null}
     {canManageFranchises && franchisesOpen ? <FranchiseManager onChanged={load} people={data.employees} /> : null}
     {canAddLocations && franchisesOpen ? <LocationsManager onChanged={load} people={data.employees} /> : null}
     {canManageOrganization && organizationData && organizationOpen ? <OrganizationManager data={organizationData} onChanged={refreshOrganization} /> : null}
     {numbersPart && numbersOpen ? <OfficialNumbers canAdd={canManage} lists={{ people: roster, departments: data.departments, designations: data.designations, branches: data.branches }} /> : null}
+    {canSetForms && formsOpen ? <FormAccessManager branchNames={branchNames} departmentNames={departmentNames} onClose={() => setFormsOpen(false)} people={roster.filter(isActiveEmployee)} /> : null}
     {canSeeCoordinators && coordinatorsOpen ? <ProcessCoordinatorManager onClose={() => setCoordinatorsOpen(false)} /> : null}
     {/* Section access replaces the employee list so it uses the whole page, with no inner scroll box. */}
     {canManageSections && profile && access && sectionMatrixOpen ? <SectionAccessMatrix branches={data.branches} departments={data.departments} onSaved={load} selfId={access.profileId} tenantId={profile.tenant_id} /> : rolesOpen ? <RolesManager onChanged={load} /> : <>

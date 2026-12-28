@@ -8,6 +8,7 @@ import { deriveFmsTransitionCapability, describeDue, fmsPlannedRuleFormSectionKe
 import { FmsWorkOutcome } from "./FmsWorkOutcome";
 import { useFmsHandoffConfirmation } from "./useFmsHandoffConfirmation";
 import { useFmsEarlierAnswers } from "./earlierAnswers";
+import { useFmsStepCall } from "./useFmsStepCall";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { AssigneePicker } from "@/components/assignees/AssigneePicker";
 import { loadFmsWorkContext } from "@jewelos/data/fms/work";
@@ -47,6 +48,8 @@ export function runtimeDecisionOptions(plannedRule: Record<string, unknown>): re
   }
   return plannedRule.decisionMode === "yes_no" ? [{ key: "yes", label: "Yes" }, { key: "no", label: "No" }] : [];
 }
+
+const callTime = (at: string) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(at));
 
 export function FmsStageRunner({ instance, instanceStages, stage, definition, definitions, checklist, evidence, users, branches, departments, profile, forms, formOptions, onRefresh, requestedFormTemplateId, onResult, compact = false }: {
   instance: FmsInstance;
@@ -142,6 +145,8 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     }).catch(() => { if (active) setUploadPrefill({ visitId: stage.id, answers: {} }); });
     return () => { active = false; };
   }, [hasUpload, instance.id, showForm, stage.id, stageForm]);
+  const stepCall = useFmsStepCall({ stageId: stage.id, open: showForm && !stage.form_submission_id, fields: stageForm?.fields, masters: formOptions.masters,
+    base: hasUpload && uploadPrefill?.visitId === stage.id ? uploadPrefill.answers : undefined });
   const sectionUnavailable = !!linkedForm && !stageForm;
   const sectionTitle = fmsPlannedRuleFormSectionKey(definition.planned_time_rule) ? stageForm?.sections?.[0]?.title : undefined;
   const formTitle = linkedForm ? `${linkedForm.name}${sectionTitle ? ` · ${sectionTitle}` : ""}` : "";
@@ -247,18 +252,21 @@ export function FmsStageRunner({ instance, instanceStages, stage, definition, de
     </details> : null}
     {showForm && linkedForm && stageForm ? (() => {
       const title = requiresLinkedForm ? formTitle : `Optional form: ${formTitle}`;
+      const fromCall = stepCall.offer ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold/30 p-3 text-sm text-task-text"><span>A call with this client came in.</span><Button className="min-h-11" onClick={stepCall.offer} type="button" variant="secondary">Fill from the call</Button></div>
+        : stepCall.source ? <Notice tone="success">Filled from {stepCall.source.staff ? `${stepCall.source.staff}'s` : "your"} call at {callTime(stepCall.source.at)}. Check it before you submit.</Notice> : null;
       const renderer = hasUpload && uploadPrefill?.visitId !== stage.id
         ? <p role="status" className="p-3 text-sm text-soft-grey">Loading imported form values?</p>
-        : <FormRenderer definition={stageForm} {...(hasUpload && uploadPrefill ? { initialAnswers: uploadPrefill.answers } : {})} dynamicOptions={formOptions} templateId={linkedForm.id} onSubmit={async (answers) => {
+        : <FormRenderer key={`${stage.id}:${stepCall.version}`} definition={stageForm} {...(stepCall.answers ? { initialAnswers: stepCall.answers } : {})} onAnswersChange={stepCall.onAnswersChange} dynamicOptions={formOptions} templateId={linkedForm.id} onSubmit={async (answers) => {
         if (!await completeWork({ kind: "stage_form", formTemplateId: linkedForm.id, answers, instanceStageId: stage.id, outcome, remark, checklist: checklistPayload, ...(nextAssignee ? { nextAssigneeId: nextAssignee } : {}) })) return false;
         setShowForm(false); await onRefresh(); return true;
       }} {...(inlineForm && openEarlier ? { extraAction: <Button aria-label="See what happened before" className="min-h-12 shrink-0 px-3" onClick={openEarlier} title="What happened before" type="button" variant="secondary"><History aria-hidden="true" className="size-5" /><span className="hidden sm:inline">What happened before</span></Button> } : {})} />;
       return inlineForm
         ? <section aria-label={`Your form: ${title}`} className="scroll-mt-24 space-y-3 rounded-2xl border border-gold/30 bg-task-muted/40 p-3 sm:p-5" ref={inlineFormRef}>
             <header className="flex flex-wrap items-start justify-between gap-2 px-1"><h2 className="min-w-0 flex-1 break-words text-lg font-extrabold tracking-[-0.02em] text-task-text">{title}</h2>{openEarlier ? <Button className="min-h-11" onClick={openEarlier} type="button" variant="ghost"><History aria-hidden="true" className="size-4" />What happened before</Button> : null}</header>
+            {fromCall}
             {renderer}
           </section>
-        : <Modal onClose={() => setShowForm(false)} title={title} mobileFullscreen wide>{renderer}</Modal>;
+        : <Modal onClose={() => setShowForm(false)} title={title} mobileFullscreen wide>{fromCall ? <div className="mb-3">{fromCall}</div> : null}{renderer}</Modal>;
     })() : null}
     {confirmation}
     {managedAction ? <Modal onClose={() => setManagedAction(null)} title={managedAction.replace("_", " ")}>

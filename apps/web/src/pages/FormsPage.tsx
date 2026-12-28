@@ -10,6 +10,8 @@ import { Button, Modal, Notice } from "@/components/ui";
 import { archiveForm, deletedFormBundle, deleteForm, formDeletionImpact, loadFillableFormIds, loadFmsBuiltForms, loadFormDynamicOptions, loadForms, publishAsNewForm, publishForm, reviseForm, reviewSubmission, type FormBundle, type FormDeletionImpact, type FormSubmission } from "@/features/forms/api";
 import {loadFormSubmissionDetail} from "@jewelos/data/forms/api";
 import { FormLibraryVisibility, FormPlacementControl } from "@/features/forms/FormLibraryVisibility";
+import { FormAudienceControl } from "@/features/forms/FormAudienceControl";
+import { loadHiddenFormFamilies } from "@jewelos/data/forms/audience";
 import type { FmsFormPlace } from "@/features/forms/FmsWorkflowFormList";
 import { FormBuilder } from "@/features/forms/FormBuilder";
 import { type DynamicOptions } from "@/features/forms/FormRenderer";
@@ -28,13 +30,15 @@ export function FormsPage() {
   /** Form families built inside FMS workflow steps; null until known, and the split is hidden if they cannot be loaded. */
   const [built, setBuilt] = useState<ReadonlyMap<string, FmsBuiltForm> | null>(null);
   const [source, setSource] = useState<"library" | "fms">("library");
+  /** Forms that are not for this person (0653). The database refuses them too, so without the list they are only listed. */
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   /** The form family whose versions and actions are open; wide screens show it beside the list. */
   const [selectedFamily, setSelectedFamily] = useState<string | null>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const sideDetails = useMediaQuery("(min-width: 1280px)");
   const starter = useMemo(() => { const params = new URLSearchParams(window.location.search); const id = params.get("fmsStarter"); const formTemplateId = params.get("form"); return id && formTemplateId ? { id, formTemplateId } : null; }, []);
   const selectedSubmissionId=new URLSearchParams(window.location.search).get("submission_id");
-  const refresh = useCallback(async () => { try { setError(null); const [forms, dynamic, fmsBuilt, canFill] = await Promise.all([loadForms(), loadFormDynamicOptions(), Promise.resolve().then(() => loadFmsBuiltForms()).catch(() => null), loadFillableFormIds()]); setBuilt(fmsBuilt); setFillable(canFill); if(selectedSubmissionId){const detail=await loadFormSubmissionDetail(selectedSubmissionId);if(!detail)throw new Error("Submission unavailable in your authorized scope");forms.submissions=[detail.submission,...forms.submissions.filter(row=>row.id!==detail.submission.id)];if(detail.bundle&&!forms.bundles.some(bundle=>bundle.id===detail.bundle?.id))forms.bundles.push(detail.bundle);setView(detail.submission);setTab("submissions");}setData(forms); setOptions(dynamic); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Forms"); } }, [selectedSubmissionId]); useEffect(() => { void refresh(); }, [refresh]);
+  const refresh = useCallback(async () => { try { setError(null); const [forms, dynamic, fmsBuilt, canFill, notForMe] = await Promise.all([loadForms(), loadFormDynamicOptions(), Promise.resolve().then(() => loadFmsBuiltForms()).catch(() => null), loadFillableFormIds(), Promise.resolve().then(() => loadHiddenFormFamilies()).catch(() => new Set<string>())]); setBuilt(fmsBuilt); setHidden(notForMe); setFillable(canFill); if(selectedSubmissionId){const detail=await loadFormSubmissionDetail(selectedSubmissionId);if(!detail)throw new Error("Submission unavailable in your authorized scope");forms.submissions=[detail.submission,...forms.submissions.filter(row=>row.id!==detail.submission.id)];if(detail.bundle&&!forms.bundles.some(bundle=>bundle.id===detail.bundle?.id))forms.bundles.push(detail.bundle);setView(detail.submission);setTab("submissions");}setData(forms); setOptions(dynamic); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Forms"); } }, [selectedSubmissionId]); useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (!starter || !data) return; const pinned = data.bundles.find((bundle) => bundle.id === starter.formTemplateId); if (pinned) setFill(pinned); }, [data, starter]);
   useTenantRealtimeRefresh({ tenantId: profile?.tenant_id, topics: ["forms", "tasks", "fms", "organization"], refresh });
   const author = hasPermission(access, "forms.manage");
@@ -47,7 +51,7 @@ export function FormsPage() {
     replaceUrl(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
     const target = versions.find((bundle) => bundle.lifecycle === "draft") ?? versions[0];
     if (target) setEdit(target);
-  }, [author, data, editFamily]); const families = useMemo(() => { const groups = new Map<string, FormBundle[]>(); for (const item of data?.bundles ?? []) { if (!author && item.library_visible === false) continue; groups.set(item.family_id, [...(groups.get(item.family_id) ?? []), item]); } return [...groups.values()].filter((items) => author || fillable === null || items.some((item) => canFillFromLibrary(fillable, item)) || built?.has(items[0]!.family_id)).map((items) => items.sort((a, b) => b.version - a.version)).filter((items) => items.some((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query.toLowerCase()) && formMatchesLifecycle(item.lifecycle, life))).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name)); }, [data, life, query, author, fillable, built]);
+  }, [author, data, editFamily]); const families = useMemo(() => { const groups = new Map<string, FormBundle[]>(); for (const item of data?.bundles ?? []) { if (!author && (item.library_visible === false || hidden.has(item.family_id))) continue; groups.set(item.family_id, [...(groups.get(item.family_id) ?? []), item]); } return [...groups.values()].filter((items) => author || fillable === null || items.some((item) => canFillFromLibrary(fillable, item)) || built?.has(items[0]!.family_id)).map((items) => items.sort((a, b) => b.version - a.version)).filter((items) => items.some((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query.toLowerCase()) && formMatchesLifecycle(item.lifecycle, life))).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name)); }, [data, life, query, author, fillable, built, hidden]);
   const libraryFamilies = useMemo(() => families.filter((versions) => !built?.has(versions[0]!.family_id)), [built, families]);
   const fillForm = (form: FormBundle) => setFill(form);
   const fmsFamilies = useMemo(() => built ? families.filter((versions) => built.has(versions[0]!.family_id)) : [], [built, families]);
@@ -203,6 +207,7 @@ function FormFamilyDetails({ versions, placeText, author, built, canFill, onVisi
     {latest.description ? <p className="whitespace-pre-wrap break-words text-sm text-task-text-muted">{latest.description}</p> : null}
     {placeText ? <p className="inline-flex max-w-full items-start gap-1.5 rounded-lg bg-gold/10 px-2 py-1 text-xs text-gold-secondary"><Workflow aria-hidden="true" className="mt-px size-3.5 shrink-0" /><span className="min-w-0 break-words">{placeText}</span></p> : null}
     {built ? <FormPlacementControl inFms={built.has(latest.family_id)} onError={onVisibilityError} onSaved={onVisibilitySaved} templateId={latest.id} /> : null}
+    <FormAudienceControl familyId={latest.family_id} name={latest.name} onSaved={onVisibilitySaved} />
     <ul aria-label={`${latest.name} versions`} className="space-y-2">{versions.map((item) => {
       const badge = LIFECYCLE_BADGE[item.lifecycle] ?? { label: item.lifecycle, tone: "bg-task-muted text-task-text-muted" };
       return <li className="space-y-2.5 ds-card p-3" key={item.id}>
