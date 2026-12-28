@@ -10,7 +10,7 @@ import { errorMessage } from "@/lib/format";
 import { chooseBuild, isRunning, readReleases, releaseWaiting, setReleaseWaiting, type Releases, type WebBuild } from "@/lib/release";
 
 /**
- * Publish update (owner 2026-12-26, migration 0650), below Settings for Super Admins: a new version reaches them first; everyone else
+ * Publish update (owner 2026-12-26, migration 0651), below Settings for Super Admins: a new version reaches them first; everyone else
  * gets it, with "Update now", once it is published here. Only the version the Super Admin is using can be published.
  */
 export function PublishUpdatePage({ onBack, reload = () => window.location.reload() }: Readonly<{ onBack: () => void; reload?: () => void }>) {

@@ -229,7 +229,7 @@ export const QUERY_STUDIO_PATH = "/reports/query-studio";
 export const CALL_SHEET_PATH = "/calls/sheet";
 /** Developer Mode is a Settings page of its own (owner 2026-12-19); developer_mode.manage opens it. */
 export const DEVELOPER_MODE_PATH = "/settings/developer";
-/** Publish update (0650): a new version goes from Super Admins to everyone. */
+/** Publish update (0651): a new version goes from Super Admins to everyone. */
 export const PUBLISH_UPDATE_PATH = "/settings/updates";
 
 export function getPageForPath(path: string): PageId | undefined {

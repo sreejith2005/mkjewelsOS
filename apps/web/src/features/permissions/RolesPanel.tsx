@@ -198,7 +198,7 @@ function RolePeople({ context, name, members, others, then, busy, waiting, onAdd
   </Panel>;
 }
 
-/** The people of a system role (0650). Someone with one of the company's own roles is on that role's page, not here. */
+/** The people of a system role (0651). Someone with one of the company's own roles is on that role's page, not here. */
 function SystemRolePeople({ context, role, waiting, onSaved }: Readonly<{ context: PermissionAdminContext; role: UserRole; waiting: boolean; onSaved: () => Promise<void> }>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

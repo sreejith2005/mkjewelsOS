@@ -558,7 +558,7 @@ const CALL_PHONE_STATUS = {
   no_right: "No right to make calls", not_reported: "Has the app, waiting for it to be opened again",
 } as const;
 export type CallPhoneStatus = keyof typeof CALL_PHONE_STATUS;
-/** Where a person uses JewelOS (migration 0650): the Android app, a phone's browser, only a computer, signed in from an unknown place, or never. */
+/** Where a person uses JewelOS (migration 0651): the Android app, a phone's browser, only a computer, signed in from an unknown place, or never. */
 export const CALL_PHONE_PLACES = { app: "On the app", phone_browser: "Phone browser", computer: "Computer only", unknown: "Signed in, device not known yet", none: "Never signed in" } as const;
 export type CallPhonePlace = keyof typeof CALL_PHONE_PLACES;
 /** One employee in Team > Phones: where they use JewelOS, whether their phone hands over its calls, and if not, why. */

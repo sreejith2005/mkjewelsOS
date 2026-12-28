@@ -1,6 +1,6 @@
 import { getSupabase } from "@jewelos/api-client/client";
 
-/** Who published the version everyone has, and when (0650); nulls when nothing was published yet. */
+/** Who published the version everyone has, and when (0651); nulls when nothing was published yet. */
 export type WebReleaseStatus = Readonly<{ buildId: string | null; publishedAt: string | null; publishedBy: string | null }>;
 export async function loadWebReleaseStatus(): Promise<WebReleaseStatus> {
   const { data, error } = await getSupabase().rpc("web_release_status");

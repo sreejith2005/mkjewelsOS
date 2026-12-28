@@ -14,7 +14,7 @@ designation or department decides nothing; CRM departments share one setting), t
 built-in default, using the dashboard authority when one is set), and franchise scope defaults. A section switched off in
 Developer Mode stays closed to everyone but Super Admins whatever is set here.
 
-## People of a role (migration 0650, owner 2026-12-26)
+## People of a role (migration 0651, owner 2026-12-26)
 
 Every role's page has **People with this role**: **Add a person…** and a cross to take the role away. For a system role this is
 `set_user_system_role_with_audit` (`permissions.manage`), which changes the role through `update_user_profile_with_audit`, so its

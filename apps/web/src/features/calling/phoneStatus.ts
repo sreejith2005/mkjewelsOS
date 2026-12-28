@@ -1,5 +1,5 @@
 /**
- * Where this person uses JewelOS, told to the server for Team > Phones (migrations 0633, 0650): in the Android app also
+ * Where this person uses JewelOS, told to the server for Team > Phones (migrations 0633, 0651): in the Android app also
  * the steps of "Allow call logging", elsewhere only that it is an iPhone, an Android browser or a computer.
  */
 import type { CallPhoneKind, CallPhoneStep } from "@jewelos/core";

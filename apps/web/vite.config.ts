@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { slimExceljsPlugin } from "./build/slimExceljs.ts";
+import { slimRrulePlugin } from "./build/slimRrule.ts";
 
 const webSource = fileURLToPath(new URL("./src", import.meta.url));
 
@@ -29,7 +30,7 @@ export default defineConfig({
   // ExcelJS without its shims for browsers too old to run this app (20 KB gzip less). Tests keep its Node build.
   // SheetJS as its own small build: .xlsx and .csv, the only files the app opens with it (59 KB gzip less than with .xls, .xlsb and others).
   resolve: { alias: process.env.VITEST ? [] : [{ find: /^exceljs$/, replacement: "exceljs/dist/exceljs.bare.min.js" }, { find: /^xlsx$/, replacement: "xlsx/dist/xlsx.mini.min.js" }] },
-  plugins: [sourceRootAlias(), slimExceljsPlugin(), react()],
+  plugins: [sourceRootAlias(), slimExceljsPlugin(), slimRrulePlugin(), react()],
   test: {
     setupFiles: ["./src/test/historySetup.ts"],
     env: {

@@ -15,7 +15,7 @@ import { CallPhones } from "./CallPhones";
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const phone = (id: string, name: string, status: string, place: string, missing: string[] = [], department = "CRM") => ({ id, name, department, status, missing, place, alerts: false, seen_at: null, last_call_at: null });
 
-describe("Team > Phones (migrations 0633, 0650)", () => {
+describe("Team > Phones (migrations 0633, 0651)", () => {
   it("lists every employee with where they use JewelOS and why calls are not coming", async () => {
     api.loadCallTeamPhones.mockResolvedValue([phone("a", "Zzq Anu", "ready", "app"), phone("b", "Zzq Binu", "partly", "app", ["recordings"]), phone("c", "Zzq Charu", "iphone", "phone_browser"),
       phone("d", "Zzq Dev", "no_right", "app", ["calls"], "Sales"), phone("e", "Zzq Esha", "no_right", "computer", [], "Sales"), phone("f", "Zzq Farid", "no_right", "none", [], "Sales")]);

@@ -39,7 +39,7 @@ export async function setUserCustomRole(profileId: string, roleId: string | null
   const { error } = await db().rpc("set_user_custom_role_with_audit", { p_profile_id: profileId, p_role_id: roleId });
   if (error) throw error;
 }
-/** Gives a person a system role (0650); Staff takes them out of the one they have. Answers the role they have now: Staff of a CRM department are CRM. */
+/** Gives a person a system role (0651); Staff takes them out of the one they have. Answers the role they have now: Staff of a CRM department are CRM. */
 export async function setUserSystemRole(profileId: string, role: UserRole): Promise<UserRole> {
   const { data, error } = await db().rpc("set_user_system_role_with_audit", { p_profile_id: profileId, p_role: role });
   if (error) throw error;

@@ -611,7 +611,7 @@ Replaces the matching lines of 2026-12-22.
 - [ ] The bar says **Editing** with **Undo** / **Undo last** and **Done**. Hidden values are under **Sources & history** > **Removed and confirmed**, with **Bring back**.
 - No new Kiara tool. Kiara's customer tools read the same functions, so a removed value is not told as the client's.
 
-## 26 December 2026: roles, phones and publishing (0650)
+## 26 December 2026: roles, phones and publishing (0651)
 
 - [ ] **26 Dec Roles**: **People with this role** on every role, **Add a person…**, and the cross that takes the role away (back to Staff).
 - [ ] Calls > Team > **Phones** lists every employee: **Everyone**, **Calls coming in**, **App, no calls**, **Browser only**, **App not opened**; **No right to make calls**.

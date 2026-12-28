@@ -19,7 +19,7 @@ const GROUPS = [
 type Group = (typeof GROUPS)[number][0];
 const PLACE_ICON: Readonly<Record<CallTeamPhone["place"], IconType>> = { app: Smartphone, phone_browser: Smartphone, computer: Monitor, unknown: PhoneOff, none: PhoneOff };
 
-/** Team > Phones (migrations 0633, 0650): every employee, where they use JewelOS, and whose phone sends its calls or why not. */
+/** Team > Phones (migrations 0633, 0651): every employee, where they use JewelOS, and whose phone sends its calls or why not. */
 export function CallPhones() {
   const read = useServerRead(loadCallTeamPhones, []);
   const phones = read.data;

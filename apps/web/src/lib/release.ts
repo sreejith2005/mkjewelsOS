@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { getSupabase } from "@jewelos/api-client/client";
 
 /**
- * Which version of JewelOS this device runs (owner 2026-12-26, migration 0650). The site carries the version everyone has
+ * Which version of JewelOS this device runs (owner 2026-12-26, migration 0651). The site carries the version everyone has
  * and, until it is published, a newer one that only Super Admins see (build/release.mjs writes /release.json). The choice is
  * kept on the device and read by index.html. This decides what is shown, never what anyone may do: the server checks that.
  */
@@ -19,7 +19,7 @@ export function parseBuilds(value: unknown): Readonly<{ builds: readonly WebBuil
   return builds.length && text(file.default) ? { builds, start: file.default } : null;
 }
 
-/** /release.json and what is published; null where the site has only one version (local, preview, before 0650) or it cannot be read now. */
+/** /release.json and what is published; null where the site has only one version (local, preview, before 0651) or it cannot be read now. */
 export async function readReleases(): Promise<Releases | null> {
   const response = await fetch(`/release.json?at=${Date.now()}`, { cache: "no-store", headers: { Accept: "application/json" } });
   if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return null;
