@@ -8,6 +8,7 @@ import { loadCustomerInteractionPage, type CustomerInteractionPage } from "./api
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, SkeletonRows } from "./crmUi";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime, RESULT_LABEL, RESULT_TONE } from "./format";
 import { InfoRow } from "./parts";
+import { PlainNote } from "./PlainNote";
 
 const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => <Panel count={count} title={title}>{children}</Panel>;
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <InfoRow label={label}>{children}</InfoRow>;
@@ -118,7 +119,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
             <dl>{facts.filter(([, value]) => value).map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}</dl>
           </Section>
           <Section title="Remark">
-            {item.notes ? <p className="whitespace-pre-wrap break-words py-2 text-sm text-task-text">{item.notes}</p> : <p className="py-2 text-sm text-task-text-muted">No remark was written.</p>}
+            {item.notes ? <PlainNote className="py-2 text-sm text-task-text" text={item.notes} /> : <p className="py-2 text-sm text-task-text-muted">No remark was written.</p>}
           </Section>
           <Section count={led} title="What it led to">
             {led === 0 ? <p className="py-2 text-sm text-task-text-muted">Nothing was scheduled or closed by this interaction.</p> : (

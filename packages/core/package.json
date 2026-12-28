@@ -62,6 +62,14 @@
       "types": "./src/customerMaster/request.ts",
       "import": "./src/customerMaster/request.ts"
     },
+    "./clientSummary": {
+      "types": "./src/customerMaster/clientSummary.ts",
+      "import": "./src/customerMaster/clientSummary.ts"
+    },
+    "./plainWords": {
+      "types": "./src/customerMaster/plainWords.ts",
+      "import": "./src/customerMaster/plainWords.ts"
+    },
     "./customerSavedFilters": {
       "types": "./src/customerMaster/savedFilters.ts",
       "import": "./src/customerMaster/savedFilters.ts"

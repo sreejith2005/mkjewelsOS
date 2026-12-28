@@ -3,6 +3,7 @@ import { crmLegacyWalkinRedirect, hasPermission, parseCrmWorkspacePath, type Crm
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { lazyPage } from "@/lib/lazyPage";
 import { EmptyState, SkeletonRows } from "@/features/customers/crmUi";
+import { Reading } from "@/components/reading";
 import { CustomerWatermark } from "@/features/customers/CustomerWatermark";
 import { replaceUrl } from "@/lib/backStack";
 
@@ -15,7 +16,7 @@ const CrmV2Workspace = lazyPage("crm-v2", () => import("@/features/crmV2/CrmV2Wo
  */
 export function CrmWorkspacePage(props: { path: string; search: string; navigate: (to: string) => void }) {
   // Every CRM and customer page carries the viewer's watermark (CRM data protection, step E).
-  return <><CustomerWatermark /><CrmWorkspaceContent {...props} /></>;
+  return <><CustomerWatermark /><Reading><CrmWorkspaceContent {...props} /></Reading></>;
 }
 
 function CrmWorkspaceContent({ path, search, navigate }: { path: string; search: string; navigate: (to: string) => void }) {

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, History, Minus, ShieldCheck, X } from "@/components/icons";
+import { Check, History, Minus, X } from "@/components/icons";
 import {
   MARKETING_CONSENT_CHANNELS, MARKETING_CONSENT_CHANNEL_LABELS, MARKETING_CONSENT_METHODS, MARKETING_CONSENT_METHOD_LABELS,
   MARKETING_CONSENT_PURPOSES, MARKETING_CONSENT_PURPOSE_LABELS, MARKETING_CONSENT_PURPOSE_SHORT_LABELS, MARKETING_CONSENT_STATUS_LABELS,
@@ -30,40 +30,43 @@ function toggle<T>(list: readonly T[], item: T): T[] {
  * of message, Agreed, Opted out or Not asked. Not asked is never a yes, and a
  * customer on the do not contact list is never allowed.
  */
-export function ConsentCard({ clientCode, round, onRecord, onHistory }: { clientCode: string; round: number; onRecord: () => void; onHistory: () => void }) {
+export type ConsentRead = Readonly<{ data: CrmV2Consent | null; error: string | null; loading: boolean; reload: () => void }>;
+/** Read with the page, not when its closed part is opened: a refusal is said at the top. */
+export function useConsent(clientCode: string, round: number): ConsentRead {
   const read = useServerRead(() => loadCrmV2Consent(clientCode), [clientCode, round]);
-  const data = read.data && !isCrmV2Merged(read.data) ? read.data : null;
+  return { ...read, data: read.data && !isCrmV2Merged(read.data) ? read.data : null };
+}
+
+export function ConsentCard({ read, onRecord, onHistory }: { read: ConsentRead; onRecord: () => void; onHistory: () => void }) {
+  const { data } = read;
   return (
-    <section aria-labelledby="crm-v2-consent" className="rounded-xl border border-task-border bg-task-bg p-3" data-testid="crm-v2-consent">
-      <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-task-text-muted" id="crm-v2-consent">
-        <ShieldCheck aria-hidden className="h-3.5 w-3.5" />Marketing consent
-      </h2>
-      {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /> : null}
+    <div data-testid="crm-v2-consent">
+      {read.error && !data ? <ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /> : null}
       {!data && !read.error ? <p className="text-sm text-task-text-muted">Loading…</p> : null}
       {data ? (
         <>
           {data.do_not_contact ? (
-            <p className="mb-2 rounded-lg border border-danger/40 bg-danger/10 px-2 py-1.5 text-xs font-semibold text-danger" role="note">
+            <p className="mb-2 rounded-xl bg-tint-rose px-3 py-2 text-sm font-semibold text-tint-rose-ink" role="note">
               On the do not contact list: no marketing on any channel, whatever is recorded.
             </p>
           ) : null}
-          <ConsentTable statuses={data.statuses} />
-          <p className="mt-2 text-xs text-task-text-muted">
-            <span className="whitespace-nowrap"><Check aria-hidden className="inline h-3 w-3 text-success" /> Agreed</span>{" · "}
-            <span className="whitespace-nowrap"><X aria-hidden className="inline h-3 w-3 text-danger" /> Opted out</span>{" · "}
-            <span className="whitespace-nowrap"><Minus aria-hidden className="inline h-3 w-3" /> Not asked</span>
+          <div className="max-w-xl"><ConsentTable statuses={data.statuses} /></div>
+          <p className="mt-3 text-sm text-task-text-muted">
+            <span className="whitespace-nowrap"><Check aria-hidden className="inline h-4 w-4 text-success" /> Agreed</span>{" · "}
+            <span className="whitespace-nowrap"><X aria-hidden className="inline h-4 w-4 text-danger" /> Opted out</span>{" · "}
+            <span className="whitespace-nowrap"><Minus aria-hidden className="inline h-4 w-4" /> Not asked</span>
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <Button className="min-h-9 px-2 text-xs" onClick={onRecord} type="button" variant="secondary">Record consent</Button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={onRecord} type="button" variant="secondary">Record consent</Button>
             {data.history_total ? (
-              <Button className="min-h-9 px-2 text-xs" onClick={onHistory} type="button" variant="ghost">
-                <History aria-hidden className="h-3.5 w-3.5" />History ({data.history_total})
+              <Button onClick={onHistory} type="button" variant="ghost">
+                <History aria-hidden className="h-4 w-4" />History ({data.history_total})
               </Button>
             ) : null}
           </div>
         </>
       ) : null}
-    </section>
+    </div>
   );
 }
 

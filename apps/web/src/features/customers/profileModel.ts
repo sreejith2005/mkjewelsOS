@@ -243,8 +243,18 @@ export function otherValues(page: Pick<CustomerClientPage, "answers" | "standard
 
 export type RecordGroup = Readonly<{ id: string; title: string; facts: readonly ProfileFact[] }>;
 
-/** Details: every remaining field in its group, then what belongs to none. Other values replace the "earlier" list. */
-export function recordGroups(page: CustomerClientPage): RecordGroup[] {
+/** One field of the record with its other values, under the name the page uses for it. */
+export function recordFact(page: CustomerClientPage, key: string): ProfileFact {
+  const label = PROFILE_GROUPS.flatMap((group) => group.fields).find((field) => field.key === key)?.label ?? page.answers.find((answer) => answer.field_key === key)?.label ?? titleCase(key);
+  return { ...profileFact(page, { key, label }), earlier: otherValues(page, key) };
+}
+export const factHeld = (fact: ProfileFact): boolean => fact.value !== null || fact.earlier.length > 0;
+
+/**
+ * Details: every remaining field in its group, then what belongs to none. Other values replace the "earlier" list.
+ * `placed` are the fields with a better place on the page; an empty one stays here, where it can be added.
+ */
+export function recordGroups(page: CustomerClientPage, placed: ReadonlySet<string> = new Set()): RecordGroup[] {
   const withOthers = (fact: ProfileFact): ProfileFact => ({ ...fact, earlier: otherValues(page, fact.key) });
   const day = (key: string, label: string) => plain(key, label, clientText(page, key) ? formatDate(clientText(page, key)) : null);
   const extra: Record<string, ProfileFact[]> = {
@@ -255,7 +265,8 @@ export function recordGroups(page: CustomerClientPage): RecordGroup[] {
     checks: [plain("needs_review_count", "Values to check", page.needs_review_count)],
   };
   const groups = PROFILE_GROUPS.map((group) => ({ id: group.id, title: group.title, facts: [...(extra[group.id] ?? []), ...group.fields.map((field) => withOthers(profileFact(page, field)))] }));
-  return [...groups, { id: "other", title: "Other details", facts: [...otherFacts(page).map(withOthers), ...unplacedFacts(page)] }];
+  return [...groups, { id: "other", title: "Other details", facts: [...otherFacts(page).map(withOthers), ...unplacedFacts(page)] }]
+    .map((group) => ({ ...group, facts: group.facts.filter((fact) => !placed.has(fact.key) || !factHeld(fact)) }));
 }
 
 /** What decided how a value was read. */

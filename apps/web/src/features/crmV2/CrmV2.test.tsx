@@ -421,14 +421,17 @@ describe("Client 360", () => {
     expect(await screen.findByRole("heading", { name: "Asha Mehta" })).toBeTruthy();
     expect(mocks.client360).toHaveBeenCalledWith("MKV-000123");
     const identity = screen.getByRole("complementary", { name: "Customer identity" });
-    for (const text of ["MKV-000123", "+91 98200 53101", "Khar, Mumbai, Maharashtra, 400052", "Instagram FMS", "Verified"]) expect(identity.textContent).toContain(text);
-    const journey = screen.getByTestId("crm-v2-journey");
-    expect(journey.textContent).toContain("Total interactions4");
-    expect(journey.textContent).toContain("Branches visited2");
-    expect(journey.textContent).toContain("1 (1 open)");
-    expect(screen.getByText("Conversion branch").nextSibling?.textContent).toBe("Bandra");
+    for (const text of ["MKV-000123", "+91 98200 53101", "Verified"]) expect(identity.textContent).toContain(text);
+    expect(screen.getByRole("region", { name: "Contact" }).textContent).toContain("Khar, Mumbai, Maharashtra, 400052");
+    const journey = screen.getByRole("region", { name: "History with us" });
+    for (const text of ["All contacts4", "Branches visited2", "1 (1 open)"]) expect(journey.textContent).toContain(text);
+    fireEvent.click(screen.getByRole("button", { name: "Where the data came from" }));
+    expect(screen.getByText("Store of the first purchase").nextSibling?.textContent).toBe("Bandra");
+    expect(screen.getByText("Original source").nextSibling?.textContent).toBe("Instagram FMS");
+    const likes = screen.getByRole("region", { name: "What they like" });
+    for (const text of ["Bangles", "Seen 1, bought 1"]) expect(likes.textContent).toContain(text);
     const related = screen.getByRole("complementary", { name: "Related information" });
-    for (const text of ["Andheri", "Liked bangles", "Hot", "Show the new necklace", "Bangles", "1 seen · 1 bought"]) expect(related.textContent).toContain(text);
+    for (const text of ["Andheri", "Liked bangles", "Hot", "Show the new necklace"]) expect(related.textContent).toContain(text);
     fireEvent.click(within(identity).getByRole("button", { name: "Add walk-in" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2?q=9820053101");
   });
@@ -443,12 +446,15 @@ describe("Client 360", () => {
     });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     const card = await screen.findByRole("region", { name: "Client summary" });
-    expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
-    expect(card.textContent).toContain("4 contacts · Bought 1 time, last on 5 Dec 2026 · Last contact 5 Dec 2026");
-    const facts: Record<string, string> = { "Last remark": "demo", "Last visit": "Did not buy", "Looking for": "Chain Gold", "Why not bought": "Price too high", "Beverage & snack": "Masala tea", Instagram: "Follows us" };
-    for (const [label, value] of Object.entries(facts)) expect((await within(card).findByText(label)).nextElementSibling?.textContent).toBe(value);
-    expect(card.textContent).toContain("Some entries could not be read");
-    fireEvent.click(screen.getByRole("button", { name: "View full timeline" }));
+    expect(screen.getByTestId("client-tiles")).toBeTruthy();
+    await waitFor(() => expect(card.textContent).toContain("Asha has bought once, on 5 Dec 2026."));
+    // What the visits say, each in its own place.
+    const facts: Record<string, string> = { "Why not bought": "Price too high", "Offer them": "Masala tea", Instagram: "Follows us" };
+    for (const [label, value] of Object.entries(facts)) expect((await screen.findByText(label)).nextElementSibling?.textContent).toContain(value);
+    expect(screen.getByRole("region", { name: "What they like" }).textContent).toContain("Chain Gold");
+    expect(screen.getByRole("region", { name: "Last remark" }).textContent).toContain("demo");
+    expect(card.textContent).toContain("Some contacts could not be read");
+    fireEvent.click(screen.getByRole("button", { name: /^Timeline/ }));
     expect(screen.getByRole("region", { name: "Client summary" })).toBeTruthy();
   });
 
@@ -457,7 +463,7 @@ describe("Client 360", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     const card = await screen.findByRole("region", { name: "Client summary" });
     await waitFor(() => expect(card.textContent).toContain("Timeline is down"));
-    expect(screen.getByTestId("crm-v2-journey")).toBeTruthy();
+    expect(screen.getByTestId("client-tiles")).toBeTruthy();
   });
 
   it("opens the customer who absorbed a merged code", async () => {
@@ -474,7 +480,7 @@ describe("Client 360", () => {
 
   it("groups the timeline by day, filters on the server, and expands every contact", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
-    fireEvent.click(await screen.findByRole("button", { name: "View full timeline" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Timeline/ }));
     const journey = await screen.findByRole("region", { name: "Customer journey" });
     await waitFor(() => expect(within(journey).getByText("Showing 2 of 2")).toBeTruthy());
     expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
@@ -531,7 +537,7 @@ describe("someone without walk-in access", () => {
 describe("client persona on the timeline", () => {
   const openTimeline = async (code = "MKV-000123") => {
     render(<CrmWorkspacePage navigate={navigate} path={code.startsWith("MKC-") ? `/crm/clients/${code}` : `/crm/v2/clients/${code}`} search="" />);
-    fireEvent.click(await screen.findByRole("button", { name: "View full timeline" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Timeline/ }));
     return screen.findByRole("region", { name: "Customer journey" });
   };
 
@@ -616,6 +622,8 @@ describe("Client 360 phase 2", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     await screen.findByRole("heading", { name: "Asha Mehta" });
   }
+  /** Closed at the bottom of the page. */
+  const openConsent = () => { fireEvent.click(screen.getByRole("button", { name: /^Marketing consent/ })); return screen.findByTestId("crm-v2-consent"); };
 
   it("does not show a CRM V1 customer, even by address (0566)", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKC-000123" search="" />);
@@ -634,11 +642,10 @@ describe("Client 360 phase 2", () => {
   it("keeps purchases and orders apart and marks visits that bought", async () => {
     await open360();
     fireEvent.click(screen.getByRole("button", { name: /^Visits/ }));
-    const workspace = screen.getByRole("main", { name: "Customer workspace" });
+    const workspace = screen.getByRole("region", { name: "Client views" });
     await waitFor(() => expect(within(workspace).getByText("Looked only")).toBeTruthy());
     expect(within(workspace).getByText("Bought")).toBeTruthy();
-    // The client summary above the tabs says it too; the tab marks its own row.
-    expect(within(workspace).getAllByText("Did not buy").filter((item) => !item.closest("[aria-label='Client summary']"))).toHaveLength(1);
+    expect(within(workspace).getAllByText("Did not buy")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: /^Purchases/ }));
     const purchases = await screen.findByRole("heading", { name: /^Purchases/ });
     expect(purchases.textContent).toContain("1");
@@ -720,7 +727,7 @@ describe("Client 360 phase 2", () => {
   it("shows marketing consent per channel and kind of message, Not asked by default", async () => {
     mocks.consent.mockResolvedValue(consent({ agreed: ["whatsapp.greetings", "sms.greetings"], optedOut: ["whatsapp.offers"] }));
     await open360();
-    const card = await screen.findByTestId("crm-v2-consent");
+    const card = await openConsent();
     await waitFor(() => expect(within(card).getByRole("table")).toBeTruthy());
     expect(within(card).getByText(/WhatsApp Offers: Opted out on/)).toBeTruthy();
     expect(within(card).getByText(/WhatsApp Greetings: Agreed on/)).toBeTruthy();
@@ -731,14 +738,14 @@ describe("Client 360 phase 2", () => {
   it("warns when the customer is on the do not contact list", async () => {
     mocks.consent.mockResolvedValue(consent({ doNotContact: true, agreed: ["whatsapp.offers"] }));
     await open360();
-    const card = await screen.findByTestId("crm-v2-consent");
+    const card = await openConsent();
     await waitFor(() => expect(card.textContent).toContain("On the do not contact list: no marketing on any channel"));
   });
 
   it("records a decision for the chosen channels and kinds of message, then reads again", async () => {
     mocks.recordConsent.mockResolvedValue(consent());
     await open360();
-    const card = await screen.findByTestId("crm-v2-consent");
+    const card = await openConsent();
     await waitFor(() => expect(within(card).getByRole("button", { name: "Record consent" })).toBeTruthy());
     const before = mocks.consent.mock.calls.length;
     fireEvent.click(within(card).getByRole("button", { name: "Record consent" }));
@@ -759,7 +766,7 @@ describe("Client 360 phase 2", () => {
 
   it("does not send a decision without a channel, nor Other without a note", async () => {
     await open360();
-    const card = await screen.findByTestId("crm-v2-consent");
+    const card = await openConsent();
     await waitFor(() => expect(within(card).getByRole("button", { name: "Record consent" })).toBeTruthy());
     fireEvent.click(within(card).getByRole("button", { name: "Record consent" }));
     const dialog = screen.getByRole("dialog");
@@ -776,7 +783,7 @@ describe("Client 360 phase 2", () => {
 
   it("lists the history, one line per saved decision", async () => {
     await open360();
-    const card = await screen.findByTestId("crm-v2-consent");
+    const card = await openConsent();
     await waitFor(() => expect(within(card).getByRole("button", { name: "History (3)" })).toBeTruthy());
     fireEvent.click(within(card).getByRole("button", { name: "History (3)" }));
     const list = await screen.findByTestId("crm-v2-consent-history");

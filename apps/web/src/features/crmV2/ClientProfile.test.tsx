@@ -13,12 +13,12 @@ import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTi
 
 const mocks = vi.hoisted(() => ({
   access: { permissions: {} as Record<string, boolean> },
-  read: vi.fn(), overview: vi.fn(), timeline: vi.fn(), tab: vi.fn(), family: vi.fn(), persona: vi.fn(), relations: vi.fn(), sources: vi.fn(), merges: vi.fn(), history: vi.fn(), review: vi.fn(),
+  read: vi.fn(), overview: vi.fn(), timeline: vi.fn(), tab: vi.fn(), family: vi.fn(), persona: vi.fn(), relations: vi.fn(), sources: vi.fn(), merges: vi.fn(), history: vi.fn(), review: vi.fn(), consent: vi.fn(),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", async (original) => ({
   ...await original<object>(), loadCrmV2Client360: mocks.overview, loadCrmV2Timeline: mocks.timeline, loadCrmV2Tab: mocks.tab, loadCrmV2Family: mocks.family, loadCrmClientPersona: mocks.persona,
-  loadCrmV2Consent: () => Promise.resolve({ statuses: [], history: [] }), loadCrmClientOrders: () => Promise.resolve({ total: 0, rows: [] }), loadCrmV2Activity: () => Promise.reject(new Error("Not read here")),
+  loadCrmV2Consent: mocks.consent, loadCrmClientOrders: () => Promise.resolve({ total: 0, rows: [] }), loadCrmV2Activity: () => Promise.reject(new Error("Not read here")),
 }));
 vi.mock("@/features/customers/api", async (original) => ({
   ...await original<object>(), loadCustomerProfileRead: mocks.read, loadCustomerRelationships: mocks.relations, loadCustomerFamilyLinks: () => Promise.resolve({ can_edit: false, links: [] }),
@@ -112,6 +112,7 @@ function serve(profile: Loose) {
   mocks.relations.mockResolvedValue({ client_code: record.client.client_code, household_code: record.family?.household_code ?? null, can_edit: false, members: [], counts: { total: 0, others: 0, confirmed: 0, imported: 0, possible: 0, archived_hidden: 0 }, possible: [], family_ids: [], referred_by: [], referred: [], history: [] });
   mocks.sources.mockResolvedValue([]); mocks.merges.mockResolvedValue([]); mocks.history.mockResolvedValue({ version: "1", items: [] });
 }
+const noConsent = { do_not_contact: false, statuses: [], history_total: 0, history: [] };
 const allow = (...keys: string[]) => { mocks.access = { permissions: Object.fromEntries(keys.map((key) => [key, true])) }; };
 const CODE = String(full.record.client.client_code);
 const navigate = vi.fn((to: string) => window.history.pushState(null, "", to));
@@ -132,7 +133,7 @@ async function readWholePage(container: HTMLElement): Promise<string> {
   return text;
 }
 
-beforeEach(() => { resetCrmSessionState(); allow("crm.view", "customers.edit", "customers.merge", "customers.verify"); serve(clone(full) as unknown as Loose); });
+beforeEach(() => { mocks.consent.mockResolvedValue(noConsent); resetCrmSessionState(); allow("crm.view", "customers.edit", "customers.merge", "customers.verify"); serve(clone(full) as unknown as Loose); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("the client profile holds every field", () => {
@@ -185,7 +186,9 @@ describe("the client profile", () => {
     expect(within(personal).getByText("Gender")).toBeTruthy();
     fireEvent.click(all);
     expect(screen.getByRole("button", { name: "Hide all empty fields", pressed: true })).toBeTruthy();
-    const others = within(personal).getByRole("button", { name: /^Occupation: show \d+ other values?$/ });
+    // Its best place is with who they are, once on the page.
+    expect(within(personal).queryByText("Occupation")).toBeNull();
+    const others = within(screen.getByRole("region", { name: "Who they are" })).getByRole("button", { name: /^Occupation: show \d+ other values?$/ });
     fireEvent.click(others);
     expect(others.closest("dd")!.textContent).toMatch(/zqp occupation .*(Runo calling|Store walk-in form), \d+ \w+ 20\d\d/i);
   });
@@ -277,6 +280,40 @@ describe("the client profile", () => {
     mocks.read.mockRejectedValue(new Error("Client not found"));
     open("/crm/clients/MKC-404404");
     expect(await screen.findByText("Customer not found")).toBeTruthy();
+  });
+
+  it("says at the top what the closed parts would hide: do not call, refusals, a wrong number", async () => {
+    edited((profile) => { profile.record.client.do_not_call = true; profile.record.verification.phones = [{ ...profile.record.verification.phones[0], outcome: "wrong_number" }]; });
+    mocks.consent.mockResolvedValue({ ...noConsent, statuses: [{ channel: "whatsapp", purpose: "offers", status: "opted_out" }, { channel: "sms", purpose: "offers", status: "opted_in" }] });
+    open(); await heading();
+    const top = await screen.findByTestId("client-attention");
+    expect([...top.querySelectorAll("li > span")].map((item) => item.textContent)).toEqual(["Asked for no WhatsApp offers.", "A number was found wrong."]);
+    const summary = screen.getByRole("region", { name: "Client summary" });
+    for (const notice of [top, screen.getByText("Do not call this customer.")]) expect(notice.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The table itself is closed at the bottom; "See" opens it.
+    expect(screen.queryByTestId("crm-v2-consent")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See more: Asked for no WhatsApp offers." }));
+    expect(screen.getByTestId("crm-v2-consent")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Marketing consent/ }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("warns when it is not known whether they refused, and asks again", async () => {
+    mocks.consent.mockRejectedValue(new Error("Away"));
+    open(); await heading();
+    const line = await screen.findByText(/Do not send offers until it is/);
+    mocks.consent.mockResolvedValue(noConsent);
+    fireEvent.click(within(line.closest("li")!).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/Do not send offers until it is/)).toBeNull());
+  });
+
+  it("opens what a tile and a bold part of the summary rest on", async () => {
+    open(); await heading();
+    const tiles = screen.getByTestId("client-tiles");
+    fireEvent.click(within(tiles).getByRole("button", { name: /^Calls/ }));
+    expect(tabButton("Timeline").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(mocks.timeline).toHaveBeenCalledWith(CODE, expect.objectContaining({ kind: "call" }), 0));
+    fireEvent.click(await within(screen.getByRole("region", { name: "Client summary" })).findByRole("button", { name: /^bought/ }));
+    expect(tabButton("Purchases").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("has its headings in order", async () => {

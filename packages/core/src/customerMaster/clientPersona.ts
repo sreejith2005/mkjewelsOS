@@ -51,12 +51,15 @@ const daysSince = (at: string | null, today: string): number | null => at === nu
 
 const CHANNELS: Readonly<Record<string, string>> = { call: "Phone calls", video_call: "Video calls", whatsapp: "WhatsApp", instagram: "Instagram", instagram_ads: "Instagram", website: "Website" };
 
-/** When they usually come, only when most of at least three timed visits agree. */
+/** The part of the day and the days they usually come on, only when most of at least three timed visits agree. */
+export function usualHabit(t: ClientPersona["times"]): Readonly<{ part: "evening" | "afternoon" | "morning" | null; days: "weekends" | "weekdays" | null }> {
+  const most = (count: number) => t.n >= 3 && count / t.n >= 0.6;
+  return { part: most(t.evening) ? "evening" : most(t.afternoon) ? "afternoon" : most(t.morning) ? "morning" : null, days: most(t.weekend) ? "weekends" : most(t.n - t.weekend) ? "weekdays" : null };
+}
 function usualTime(t: ClientPersona["times"]): string | null {
-  if (t.n < 3) return null;
-  const most = (count: number) => count / t.n >= 0.6;
-  const part = most(t.evening) ? "Evenings (after 5 pm)" : most(t.afternoon) ? "Afternoons (1 to 5 pm)" : most(t.morning) ? "Before 1 pm" : null;
-  const days = most(t.weekend) ? "weekends" : most(t.n - t.weekend) ? "weekdays" : null;
+  const habit = usualHabit(t);
+  const part = habit.part ? { evening: "Evenings (after 5 pm)", afternoon: "Afternoons (1 to 5 pm)", morning: "Before 1 pm" }[habit.part] : null;
+  const days = habit.days;
   if (!part && !days) return null;
   return part && days ? `${part}, ${days}` : part ?? (days === "weekends" ? "Weekends" : "Weekdays");
 }

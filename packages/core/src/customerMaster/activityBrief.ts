@@ -202,8 +202,8 @@ export function activityBrief(activity: ActivityBriefInput, answers: readonly Ac
   return ORDER.flatMap((key) => values[key] ? [{ key, label: LABELS[key], value: values[key] }] : []);
 }
 
-export type ClientBriefEntry = Readonly<{ at: string; date_given?: boolean | undefined; visit: boolean; purchase: boolean; rows: readonly ActivityBriefRow[] }>;
-export type ClientBriefRow = ActivityBriefRow & Readonly<{ at: string | null }>;
+export type ClientBriefEntry = Readonly<{ /** The contact, so a fact can be traced to it. */ code?: string | undefined; at: string; date_given?: boolean | undefined; visit: boolean; purchase: boolean; rows: readonly ActivityBriefRow[] }>;
+export type ClientBriefRow = ActivityBriefRow & Readonly<{ at: string | null; code?: string | undefined }>;
 
 const CLIENT_LABELS: Partial<Record<ActivityBriefKey, string>> = { remark: "Last remark", result: "Last visit", attended_by: "Last attended by" };
 /** Facts about one contact, not about the client. */
@@ -231,7 +231,7 @@ export function clientBrief(entries: readonly ClientBriefEntry[]): readonly Clie
     const value = key === "bought"
       ? unique(entries.flatMap((item) => item.rows.filter((found) => found.key === "bought").map((found) => found.value))).slice(0, BOUGHT_SHOWN).join("; ")
       : row.value;
-    return [{ key, label: CLIENT_LABELS[key] ?? row.label, value, at: entry.date_given === false ? null : entry.at }];
+    return [{ key, label: CLIENT_LABELS[key] ?? row.label, value, at: entry.date_given === false ? null : entry.at, ...(entry.code ? { code: entry.code } : {}) }];
   });
 }
 
