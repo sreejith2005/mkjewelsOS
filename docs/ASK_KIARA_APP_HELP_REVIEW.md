@@ -635,3 +635,8 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Android: **Keep JewelOS running** > **Allow**, **One more switch** > **Open the list**, the notice "JewelOS is on".
 - [ ] The pop-up "Calls are not coming from 1 phone" with **Open Phones** and **OK**; Calls > Team > **Phones** says "All ... calls of the last 3 days are here".
 - No new Kiara tool: Kiara reads calls and forms through the same functions as the person, so hidden forms stay hidden from her too.
+
+## 28 December 2026: choosing people by department or designation
+
+- [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.
+- No new Kiara tool and no new permission: "Manage Process Coordinators" still decides who may change it.

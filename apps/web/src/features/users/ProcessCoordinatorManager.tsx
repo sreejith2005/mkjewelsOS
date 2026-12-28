@@ -35,6 +35,7 @@ import {
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { useBackTab } from "@/lib/backStack";
 import { CoordinatorTicks, sameAssignments } from "./CoordinatorTicks";
+import { ChoiceButtons, NOT_ACTIVE, PeopleTicks, type GroupedPerson } from "./PeopleTicks";
 
 /**
  * Users › Process Coordinators (migration 0497). Department responsibility is the main path:
@@ -43,6 +44,8 @@ import { CoordinatorTicks, sameAssignments } from "./CoordinatorTicks";
  * every change goes through an audited RPC and the database re-resolves open work.
  */
 
+type Designations = ReadonlyMap<string, string>;
+const NO_DESIGNATIONS: Designations = new Map();
 type Tab = "matrix" | "workflows" | "recurring" | "delegations" | "coverage" | "gaps" | "advanced" | "reminders" | "history";
 const TABS: ReadonlyArray<[Tab, string]> = [
   ["matrix", "Departments"],
@@ -59,7 +62,8 @@ const TABS: ReadonlyArray<[Tab, string]> = [
 const dateTime = (value: string | null) => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—");
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong");
 
-export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () => void }> = {}) {
+/** `designations`: each person's designation, from the people list of the Users page. */
+export function ProcessCoordinatorManager({ designations = NO_DESIGNATIONS, onClose }: Readonly<{ designations?: Designations; onClose?: () => void }> = {}) {
   const [data, setData] = useState<PcManagement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "process-coordinators" ? "gaps" : "matrix"));
@@ -124,7 +128,7 @@ export function ProcessCoordinatorManager({ onClose }: Readonly<{ onClose?: () =
         </div>
       ) : null}
       {editing && data ? <DepartmentEditor coordinator={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
-      {rulesOf && data ? <RuleEditor coordinator={rulesOf.coordinator} data={data} kind={rulesOf.kind} onClose={() => setRulesOf(null)} onSaved={() => { setRulesOf(null); void load(); }} /> : null}
+      {rulesOf && data ? <RuleEditor coordinator={rulesOf.coordinator} data={data} designations={designations} kind={rulesOf.kind} onClose={() => setRulesOf(null)} onSaved={() => { setRulesOf(null); void load(); }} /> : null}
     </section>
   );
 }
@@ -328,7 +332,8 @@ function DepartmentEditor({ coordinator, data, onClose, onSaved }: { coordinator
 // ------------------------------------------------- workflows (0641), recurring tasks and delegations (0654)
 
 type RuleKind = "workflow" | PcTaskRuleKind;
-type RuleItem = Readonly<{ id: string; name: string; hint: string }>;
+type RuleItem = GroupedPerson & Readonly<{ hint: string }>;
+const isPeople = (kind: RuleKind) => kind === "delegation_by" || kind === "delegation_to";
 const CARD_RULES: ReadonlyArray<[RuleKind, string]> = [["workflow", "FMS workflows"], ["recurring", "Recurring tasks"], ["delegation_by", "Delegations"]];
 const away = (name: string) => `When ${name} is away, their cover or a ticked backup follows them up; otherwise they are under Coverage required.`;
 const RULES: Readonly<Record<RuleKind, Readonly<{ column: string; title: string; edit: string; empty: string; text: (name: string) => string }>>> = {
@@ -345,13 +350,16 @@ const RULES: Readonly<Record<RuleKind, Readonly<{ column: string; title: string;
 const stepsLabel = (n: number | undefined) => `${n ?? 0} open ${n === 1 ? "step" : "steps"}`;
 
 /** What can be ticked. Somebody who left stays listed while a rule names them, so it can be removed. */
-function ruleItems(data: PcManagement, kind: RuleKind): RuleItem[] {
+function ruleItems(data: PcManagement, kind: RuleKind, designations = NO_DESIGNATIONS): RuleItem[] {
   if (kind === "workflow") return data.flows.map((flow) => ({ id: flow.id, name: flow.name, hint: `${flow.live === false ? "Not live · " : ""}${stepsLabel(flow.open_steps)}` }));
   if (kind === "recurring") return data.departments.map((d) => ({ id: d.id, name: d.name, hint: `${d.branch_name ?? "All branches"} · ${d.open_recurring ?? 0} open` }));
   const departments = new Map(data.departments.map((d) => [d.id, d.name]));
-  const people = data.employees.map((e) => ({ id: e.id, name: e.name, hint: [departments.get(e.department_id ?? ""), `${(kind === "delegation_by" ? e.given : e.received) ?? 0} open`].filter(Boolean).join(" · ") }));
+  const people = data.employees.map((e): RuleItem => {
+    const department = departments.get(e.department_id ?? ""); const designation = designations.get(e.id);
+    return { id: e.id, name: e.name, department, designation, hint: [department, designation, `${(kind === "delegation_by" ? e.given : e.received) ?? 0} open`].filter(Boolean).join(" · ") };
+  });
   const known = new Set(people.map((person) => person.id));
-  for (const rule of data.responsibilities) if (rule.scope_kind === kind && rule.employee_id && !known.has(rule.employee_id)) { known.add(rule.employee_id); people.push({ id: rule.employee_id, name: rule.employee_name ?? "Unknown", hint: "Not active" }); }
+  for (const rule of data.responsibilities) if (rule.scope_kind === kind && rule.employee_id && !known.has(rule.employee_id)) { known.add(rule.employee_id); people.push({ id: rule.employee_id, name: rule.employee_name ?? "Unknown", hint: NOT_ACTIVE, department: NOT_ACTIVE, designation: NOT_ACTIVE }); }
   return people;
 }
 
@@ -360,8 +368,7 @@ const ruleCoordinators = (data: PcManagement, kind: RuleKind) => data.coordinato
 function RuleMatrix({ data, kind, onEdit }: { data: PcManagement; kind: RuleKind; onEdit: (c: PcCoordinator) => void }) {
   const coordinators = ruleCoordinators(data, kind);
   const held = new Map(coordinators.map((c) => [c.id, new Map(coordinatorRules(data.responsibilities, c.id, kind).map((a) => [a.id, a]))]));
-  const people = kind === "delegation_by" || kind === "delegation_to";
-  const items = ruleItems(data, kind).filter((item) => !people || coordinators.some((c) => held.get(c.id)?.has(item.id)));
+  const items = ruleItems(data, kind).filter((item) => !isPeople(kind) || coordinators.some((c) => held.get(c.id)?.has(item.id)));
   const { column, edit, empty } = RULES[kind];
   if (coordinators.length === 0) return <Notice>No active employee has the Process Coordinator designation.</Notice>;
   if (items.length === 0) return <Notice>{empty}</Notice>;
@@ -397,16 +404,14 @@ function Delegations({ data, onRules }: { data: PcManagement; onRules: (kind: Ru
   const [kind, setKind] = useState<"delegation_by" | "delegation_to">("delegation_by");
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {([["delegation_by", "Given by a person"], ["delegation_to", "Given to a person"]] as const).map(([value, label]) => <button aria-pressed={kind === value} className={`min-h-11 rounded-lg px-3 text-sm ${kind === value ? "bg-gold/15 font-semibold text-champagne ring-1 ring-gold/40" : "text-soft-grey hover:text-champagne"}`} key={value} onClick={() => setKind(value)} type="button">{label}</button>)}
-      </div>
+      <ChoiceButtons<typeof kind> onChange={setKind} options={[["delegation_by", "Given by a person"], ["delegation_to", "Given to a person"]]} value={kind} />
       {data.canManage ? <div className="flex flex-wrap gap-2">{ruleCoordinators(data, kind).map((c) => <Button key={c.id} onClick={() => onRules(kind)(c)} type="button" variant="secondary">Choose people for {c.name}</Button>)}</div> : null}
       <RuleMatrix data={data} kind={kind} onEdit={onRules(kind)} />
     </div>
   );
 }
 
-function RuleEditor({ coordinator, data, kind, onClose, onSaved }: { coordinator: PcCoordinator; data: PcManagement; kind: RuleKind; onClose: () => void; onSaved: () => void }) {
+function RuleEditor({ coordinator, data, designations, kind, onClose, onSaved }: { coordinator: PcCoordinator; data: PcManagement; designations: Designations; kind: RuleKind; onClose: () => void; onSaved: () => void }) {
   const initial = useMemo(() => coordinatorRules(data.responsibilities, coordinator.id, kind), [data, coordinator.id, kind]);
   const [value, setValue] = useState<PcAssignment[]>(initial);
   const [query, setQuery] = useState("");
@@ -416,9 +421,10 @@ function RuleEditor({ coordinator, data, kind, onClose, onSaved }: { coordinator
   // The rows ticked when it opened come first; a coordinator is never given their own work.
   const items = useMemo(() => {
     const ticked = new Set(initial.map((row) => row.id));
-    return ruleItems(data, kind).filter((item) => kind !== "delegation_to" || item.id !== coordinator.id).sort((a, b) => Number(ticked.has(b.id)) - Number(ticked.has(a.id)));
-  }, [coordinator.id, data, initial, kind]);
+    return ruleItems(data, kind, designations).filter((item) => kind !== "delegation_to" || item.id !== coordinator.id).sort((a, b) => Number(ticked.has(b.id)) - Number(ticked.has(a.id)));
+  }, [coordinator.id, data, designations, initial, kind]);
   const search = query.trim().toLowerCase();
+  const ticks = { disabled: busy, items: useMemo(() => items.filter((item) => !search || `${item.name} ${item.hint}`.toLowerCase().includes(search)), [items, search]), label: RULES[kind].column, onChange: setValue, value };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -430,9 +436,10 @@ function RuleEditor({ coordinator, data, kind, onClose, onSaved }: { coordinator
       <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-soft-grey">{text(coordinator.name)}</p>
         {items.length > 12 ? <Field label={`Search ${edit}`}><input className="field" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} value={query} /></Field> : null}
-        {items.length ? <CoordinatorTicks disabled={busy} items={items.filter((item) => !search || `${item.name} ${item.hint}`.toLowerCase().includes(search))} label={RULES[kind].column} onChange={setValue} value={value} /> : <Notice>{empty}</Notice>}
+        {!items.length ? <Notice>{empty}</Notice> : isPeople(kind) ? <PeopleTicks {...ticks} searching={!!search} /> : <CoordinatorTicks {...ticks} />}
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <div className="sticky -bottom-5 -mx-5 flex justify-end gap-2 border-t border-task-border bg-task-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="sticky -bottom-5 -mx-5 flex items-center justify-end gap-2 border-t border-task-border bg-task-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <span className="mr-auto text-sm text-soft-grey" role="status">{value.length} ticked</span>
           <Button onClick={onClose} type="button" variant="ghost">Cancel</Button>
           <Button disabled={busy || sameAssignments(value, initial)} type="submit">{busy ? "Saving…" : `Save ${edit}`}</Button>
         </div>
