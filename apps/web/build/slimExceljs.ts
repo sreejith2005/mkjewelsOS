@@ -8,7 +8,7 @@ import type { Plugin } from "vite";
  * same code as before. Its library for random ids is replaced by the browser's own, and its copy of Node's streams by the few
  * lines it needs of them. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
-const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream"]);
+const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream", "xmlchars/xml/1.1/ed2"]);
 const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
 
 /** ExcelJS asks this library only for v4 ids. */
@@ -26,7 +26,9 @@ take(){if(!this.over)throw new Error("Live streams are not part of the JewelOS b
 async*[Symbol.asyncIterator](){yield*this.take()}
 pipe(d){Promise.resolve().then(()=>{for(const c of this.take())d.write(c);d.end()}).catch((x)=>this.emit("error",x));return d}
 }D.Duplex=D;D.PassThrough=P;t.exports=D}`;
-const STUBS: Readonly<Record<string, string>> = { uuid: UUID, "readable-stream": STREAMS };
+/** Excel files are XML 1.0. One that calls itself 1.1 is read by the same letters, without its extra control characters. */
+const XML_11 = 'function(e,t){t.exports=e("xmlchars/xml/1.0/ed5")}';
+const STUBS: Readonly<Record<string, string>> = { uuid: UUID, "readable-stream": STREAMS, "xmlchars/xml/1.1/ed2": XML_11 };
 
 type Node = Readonly<{ type: string; start: number; end: number }> & Readonly<Record<string, unknown>>;
 type Module = Readonly<{ start: number; end: number; body: Node; needs: readonly (readonly [name: string, id: string])[] }>;
@@ -67,9 +69,17 @@ export function slimExceljs(code: string): string | null {
   if (stubbed.size !== LEFT_OUT.size || [...stubbed.keys()].some((id) => kept.has(id))) return null;
   // The small streams stand on the same events module as the rest of ExcelJS.
   const events = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "events")?.[1];
-  if (!events || !kept.has(events)) return null;
-  const parts = [...modules].flatMap(([id, item]) => kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events}}]`] : []);
-  return `${code.slice(0, list.start)}{${parts.join(",")}}${code.slice(list.end)}`;
+  const letters = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "xmlchars/xml/1.0/ed5")?.[1];
+  if (!events || !kept.has(events) || !letters || !kept.has(letters)) return null;
+  const parts = [...modules].flatMap(([id, item]) => kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events},"xmlchars/xml/1.0/ed5":${letters}}]`] : []);
+  return withoutOldPromise(`${code.slice(0, list.start)}{${parts.join(",")}}${code.slice(list.end)}`);
+}
+
+/** The zip library brings a Promise of its own for browsers without one, and takes the browser's when it is there: always, here. */
+function withoutOldPromise(code: string): string {
+  const start = code.search(/,36:\[function\(e,t,r\)\{\(function\(e\)\{var r,i,s=e\.MutationObserver/), close = "{immediate:36}]", end = code.indexOf(close, start);
+  if (!code.includes('"undefined"!=typeof Promise?Promise:e("lie")') || start < 0 || end < start || end - start > 6_000) return code;
+  return `${code.slice(0, start)},37:[function(e,t){t.exports=Promise},{}]${code.slice(end + close.length)}`;
 }
 
 export function slimExceljsPlugin(): Plugin {
