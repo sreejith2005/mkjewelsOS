@@ -15,7 +15,8 @@ import { LegendRow, RankRow, ShareRing, SplitBar, share, type TrendPoint } from 
 import {
   Card, ClientsCard, DrillDrawer, NotBoughtCard, TrendCard, monthEnd, nf, outcomeParts, periodText, trendPoints, type Breakdown, type Drill,
 } from "@/features/crm/crmDashboardParts";
-import { ReadState, VisitRows, useServerRead } from "@/features/crm/CrmShared";
+import { ReadState, useServerRead } from "@/features/crm/CrmShared";
+import { VisitRows } from "@/features/crm/VisitRows";
 import { Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import type { AnalyticsTab } from "./CrmV2Analytics";
 import { FilterCard, useCrmV2Filters } from "./CrmV2Filters";

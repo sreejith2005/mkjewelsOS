@@ -1,18 +1,15 @@
-import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
-import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useEffect, useState } from "react";
 import { Phone } from "@/components/icons";
 import {
-  crmStoreWalkinPath, currentCrmStore, crmInteractionPath, crmCustomerPath, hasPermission, isMaskedPhone,
+  crmStoreWalkinPath, currentCrmStore, hasPermission, isMaskedPhone,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
-import { Avatar } from "@/components/kit";
 import { Button } from "@/components/ui";
-import { formatDate, formatDateTime } from "@/features/customers/format";
+import { formatDate } from "@/features/customers/format";
 import { CrmPageHeader, EmptyState, Pager, Pill, Segmented } from "@/features/customers/crmUi";
 import { CRM_PAGE_SIZE, loadCrmNotBought, loadCrmPurchaseShifted, type CrmNotBoughtFilters } from "./api";
-import { AppLink, LifecycleExtra, ReadState, VisitRows, formatPhone, useCrmWorkspace, useDebounced, useServerRead } from "./CrmShared";
-import { KeptOutTag } from "@/features/customers/KeptOutTag";
+import { LifecycleExtra, ReadState, useCrmWorkspace, useDebounced, useServerRead } from "./CrmShared";
+import { VisitRows } from "./VisitRows";
 
 /**
  * Purchase Shifted (owner brief 2026-12-07): visits where the client chose to
@@ -34,7 +31,6 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
   useEffect(() => { setPage(0); }, [branchId, from, to, q]);
   const read = useServerRead(() => loadCrmPurchaseShifted({ destination: branchId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(q ? { q } : {}) }, page), [branchId, from, to, q, page]);
   const data = read.data;
-  const verified = useVerifyStatuses(data?.rows.map((row) => row.client_code) ?? []);
   const register = (row: { client_name: string | null; client_code?: string | null; phone: string | null; destination_branch_id: string; interaction_id: string }) => {
     // The walk-in box of the same CRM opens with the number, the store and the earlier visit.
     // A masked number (0557) cannot be looked up, so the box opens with the Client ID instead.
@@ -62,31 +58,14 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
       </div>
       <ReadState error={read.error} hasData={!!data} label="Loading" loading={read.loading} onRetry={read.reload}>
         {data && data.rows.length ? (
-          <ul className="divide-y divide-task-border">
-            {data.rows.map((row) => (
-              <li className="grid gap-1 py-2.5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_auto] lg:items-center lg:gap-3" key={row.interaction_id}>
-                <span className="flex min-w-0 items-center gap-3"><Avatar name={row.client_name || row.client_code} size={42} /><span className="min-w-0">
-                  <AppLink className="text-[15px] font-bold" href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
-                  <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} /><KeptOutTag className="ml-1.5 align-middle" code={row.client_code} />
-                  <span className="block truncate text-xs text-task-text-muted">{row.client_code} · {formatPhone(row.phone)}</span></span>
-                </span>
-                <span className="min-w-0 text-task-text-muted">
-                  <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink>
-                  <span className="block truncate text-xs">{row.source_branch} → <span className="font-semibold text-task-text">{row.destination_branch}</span></span>
-                </span>
-                <span className="line-clamp-2 min-w-0 break-words text-task-text-muted" title={row.requirement ?? undefined}>{row.requirement || row.wanted}</span>
-                <span className="truncate text-task-text-muted">CRM {row.crm} · {row.salesperson}</span>
-                <span className="flex flex-wrap items-center gap-1.5 lg:justify-end">
-                  {row.visited_code ? <Pill tone="success">Came {row.visited_at ? formatDate(row.visited_at) : ""}</Pill>
-                    : row.queue_status === "pending" ? <Pill tone="warning">In today's queue</Pill>
-                    : <Pill tone="muted">Not yet</Pill>}
-                  {row.follow_up && !row.visited_code ? <Pill tone="gold">Follow-up {formatDate(row.follow_up.due_at)}{row.follow_up.assigned_to ? ` · ${row.follow_up.assigned_to}` : ""}</Pill> : null}
-                  {row.phone && !row.visited_code && !isMaskedPhone(row.phone) ? <a aria-label={`Call ${row.client_name || row.client_code}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 bg-task-bg px-4 text-sm font-semibold text-task-text lg:hidden" href={`tel:+${row.phone.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
-                  {canRegister && !row.visited_code && row.queue_status !== "pending" ? <Button className="min-h-11 lg:min-h-9" onClick={() => register(row)} variant="secondary">Register walk-in</Button> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <VisitRows empty="No shifted purchases" navigate={navigate} need={(row) => row.requirement || row.wanted} result={(row) => <>
+            {row.visited_code ? <Pill tone="success">Came {row.visited_at ? formatDate(row.visited_at) : ""}</Pill>
+              : row.queue_status === "pending" ? <Pill tone="warning">In today's queue</Pill>
+              : <Pill tone="muted">Not yet</Pill>}
+            {row.follow_up && !row.visited_code ? <Pill tone="gold">Follow-up {formatDate(row.follow_up.due_at)}{row.follow_up.assigned_to ? ` · ${row.follow_up.assigned_to}` : ""}</Pill> : null}
+            {row.phone && !row.visited_code && !isMaskedPhone(row.phone) ? <a aria-label={`Call ${row.client_name || row.client_code}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/40 bg-task-bg px-4 text-sm font-semibold text-task-text lg:hidden" href={`tel:+${row.phone.replace(/\D/g, "")}`}><Phone aria-hidden className="h-4 w-4" />Call</a> : null}
+            {canRegister && !row.visited_code && row.queue_status !== "pending" ? <Button className="min-h-11 lg:min-h-9" onClick={() => register(row)} variant="secondary">Register walk-in</Button> : null}
+          </>} rows={data.rows.map((row) => ({ ...row, branch: row.source_branch, status: null }))} store={(row) => <>{row.source_branch} → <span className="font-semibold">{row.destination_branch}</span></>} />
         ) : <EmptyState title="No shifted purchases">Nothing matches these choices.</EmptyState>}
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={data?.total ?? 0} />
       </ReadState>
@@ -133,12 +112,7 @@ export function CrmNotBoughtView({ navigate, statusLabel }: { navigate: (to: str
         <label className="block"><span className="label">To</span><input aria-label="To" className="field" min={from || undefined} onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
       </div>
       <ReadState error={read.error} hasData={!!data} label="Loading" loading={read.loading} onRetry={read.reload}>
-        <VisitRows empty="No Not Bought visits match." extra={(row) => (
-          <>
-            <LifecycleExtra row={row} />
-            {"reasons" in row && row.reasons ? <span className="w-full truncate text-xs text-task-text-muted" title={String(row.reasons)}>{String(row.reasons)}</span> : null}
-          </>
-        )} navigate={navigate} rows={data?.rows ?? []} statusLabel={statusLabel} />
+        <VisitRows empty="No Not Bought visits match." extra={(row) => <LifecycleExtra row={row} />} navigate={navigate} rows={data?.rows ?? []} statusLabel={statusLabel} />
         <Pager loading={read.loading} onPage={setPage} page={page} size={CRM_PAGE_SIZE} total={data?.total ?? 0} />
       </ReadState>
       </div>

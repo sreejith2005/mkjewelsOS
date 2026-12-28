@@ -59,7 +59,7 @@ const PILL: Record<PillTone, string> = {
 /** A short status word. Its meaning is always in the text, never only in the colour. */
 export function Pill({ tone = "neutral", children, title, className, icon }: { tone?: PillTone; children: ReactNode; title?: string; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold leading-none", PILL[tone], className)} title={title}>
+    <span className={cn("inline-flex h-6 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold leading-4", PILL[tone], className)} title={title}>
       {icon ? <span aria-hidden className="inline-flex shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span> : null}
       <span className="min-w-0 truncate">{children}</span>
     </span>

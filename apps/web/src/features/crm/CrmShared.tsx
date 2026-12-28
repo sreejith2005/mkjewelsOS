@@ -1,14 +1,10 @@
-import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
-import { useVerifyStatuses } from "@/features/customers/useVerifyStatuses";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { crmInteractionPath, crmCustomerPath, currentCrmStore, isMaskedPhone, type CrmStore } from "@jewelos/core";
+import { currentCrmStore, isMaskedPhone, type CrmStore } from "@jewelos/core";
 import { errorMessage } from "@/lib/format";
-import { Avatar } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDateTime } from "@/features/customers/format";
-import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
+import { formatDate } from "@/features/customers/format";
+import { ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { loadCrmWorkspace, type CrmVisitRow, type CrmWorkspaceInfo } from "./api";
-import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /** Each CRM's opening read, shared by its pages for this visit. */
 const cached = new Map<CrmStore, Promise<CrmWorkspaceInfo>>();
@@ -97,38 +93,6 @@ export function AppLink({ href, navigate, children, className }: { href: string;
         event.preventDefault();
         navigate(href);
       }}>{children}</a>
-  );
-}
-
-/** A visit as one row on a computer and a card on a phone, with the client and visit links. */
-export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
-  rows: readonly CrmVisitRow[]; navigate: (to: string) => void; extra?: (row: CrmVisitRow) => ReactNode; empty: string;
-  /** The visit status in plain words; as recorded without it. */
-  statusLabel?: ((status: string) => string | null) | undefined;
-}) {
-  const verified = useVerifyStatuses(rows.map((row) => row.client_code));
-  if (!rows.length) return <EmptyState title={empty} />;
-  return (
-    <ul className="divide-y divide-task-border">
-      {rows.map((row) => (
-        <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" key={`${row.interaction_code}-${row.client_code}`}>
-          <span className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1"><Avatar name={row.client_name || row.client_code} size={42} /><span className="min-w-0">
-            <AppLink className="text-[15px] font-bold" href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
-            <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} /><KeptOutTag className="ml-1.5 align-middle" code={row.client_code} />
-            <span className="block truncate text-xs text-task-text-muted">{row.client_code}{row.phone ? ` · ${formatPhone(row.phone)}` : ""}</span></span>
-          </span>
-          <span className="text-task-text-muted lg:text-task-text">
-            {row.interaction_code ? <AppLink className="font-normal" href={crmInteractionPath(row.interaction_code, row.client_code)} navigate={navigate}>{formatDateTime(row.occurred_at)}</AppLink> : <>Added {formatDate(row.occurred_at)}</>}
-          </span>
-          <span className="truncate text-task-text-muted">{row.branch}</span>
-          <span className="col-span-2 truncate text-task-text-muted lg:col-span-1">CRM {row.crm} · {row.salesperson}</span>
-          <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-1">
-            {row.status ? <Pill tone="neutral">{statusLabel?.(row.status) ?? row.status}</Pill> : row.interaction_code ? <Pill tone="muted">No status</Pill> : null}
-            {extra?.(row)}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
