@@ -4,7 +4,7 @@
  * has, copied from the live site itself, and the new one. index.html starts the version chosen on the device
  * (src/lib/release.ts), otherwise the one everyone has. /release.json lists them.
  *
- * Only for a production build on Vercel. If the version everyone has cannot be copied, the build fails and the live
+ * Only for a production build on Vercel or Cloudflare Pages (docs/HOSTING.md). If the version everyone has cannot be copied, the build fails and the live
  * site stays as it is: an unpublished version must never reach everyone by accident.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -52,6 +52,17 @@ export function twoBuildHtml(html, builds) {
   return html.replace(TAG, () => { if (placed) return ""; placed = true; return start; });
 }
 
+/** The production build this is, or null. RELEASE_SITE is the live site to copy from; Cloudflare does not tell its own address. */
+export function productionBuild(env) {
+  if (env.CF_PAGES === "1") {
+    if (env.CF_PAGES_BRANCH !== "main") return null;
+    if (env.RELEASE_TO_EVERYONE !== "1" && !/^https:\/\/[a-z0-9.-]+$/.test(env.RELEASE_SITE ?? "")) throw new Error("Set RELEASE_SITE to the address of the live site, for example https://app.mkjewels.net");
+    return { id: env.CF_PAGES_COMMIT_SHA ?? "", site: env.RELEASE_SITE };
+  }
+  if (env.VERCEL_ENV !== "production") return null;
+  return { id: env.VERCEL_GIT_COMMIT_SHA ?? "", site: env.RELEASE_SITE || `https://${env.VERCEL_PROJECT_PRODUCTION_URL || "mkjewels-os.vercel.app"}` };
+}
+
 async function read(fetcher, url, options) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -73,8 +84,9 @@ async function publishedBuild(fetcher, env) {
 }
 
 export async function stageRelease({ dist, env, fetcher = fetch, now = new Date() }) {
-  const id = env.VERCEL_GIT_COMMIT_SHA ?? "";
-  if (env.VERCEL_ENV !== "production" || !ID.test(id)) return "Not a production build: one version.";
+  const build = productionBuild(env);
+  if (!build || !ID.test(build.id)) return "Not a production build: one version.";
+  const { id, site } = build;
   const html = await readFile(path.join(dist, "index.html"), "utf8");
   const files = buildFiles(JSON.parse(await readFile(path.join(dist, ".vite/manifest.json"), "utf8")));
   const next = { id, at: now.toISOString(), ...startTags(html), files };
@@ -85,7 +97,6 @@ export async function stageRelease({ dist, env, fetcher = fetch, now = new Date(
   const published = await publishedBuild(fetcher, env);
   if (published === undefined) return alone("Migration 0651 is not applied");
   if (published === id) return alone("Already published");
-  const site = `https://${env.VERCEL_PROJECT_PRODUCTION_URL || "mkjewels-os.vercel.app"}`;
   const answer = await read(fetcher, `${site}/release.json`, { headers: { Accept: "application/json" } });
   const text = answer.ok ? await answer.text() : null;
   // Before this feature every unknown address answered with index.html.

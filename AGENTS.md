@@ -22,6 +22,7 @@ maintained documents:
 | Document | Use it for |
 |---|---|
 | `PRODUCTION_SWITCH_PLAYBOOK.md` | Every hosted action: migration, function deploy, secret, web deploy |
+| `docs/HOSTING.md` | Moving the web app from Vercel to Cloudflare Pages at app.mkjewels.net: settings, order, what must change before Vercel goes |
 | `docs/MOBILE_RELEASE_GUIDE.md` | Android releases (`scripts/release-mobile.ps1` only) |
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
