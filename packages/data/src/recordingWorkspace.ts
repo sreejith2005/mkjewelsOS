@@ -6,7 +6,7 @@ import {
 } from "@jewelos/core";
 
 /**
- * Store Intelligence reads and writes (migrations 0383, 0384, 0649).
+ * Store Intelligence reads and writes (migrations 0383, 0384, 0650).
  * Errors carry a fixed message and a `kind` the screen can act on; server text is never shown.
  */
 export type WorkspaceErrorKind = "denied" | "invalid" | "expired" | "unavailable";
@@ -33,7 +33,7 @@ const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
   recording_invalid_config: ["Enter an amount above zero, or leave it blank.", "invalid"],
   // 0389: analytics.
   recording_branch_denied: ["You can only see analytics for your own branch.", "denied"],
-  // 0649: outcomes, notes, deletion, downloads and devices.
+  // 0650: outcomes, notes, deletion, downloads and devices.
   recording_invalid_outcome: ["Choose Converted, Follow up or Lost.", "invalid"],
   recording_still_open: ["This conversation is still being recorded.", "invalid"],
   recording_note_not_found: ["That note is no longer available.", "invalid"],

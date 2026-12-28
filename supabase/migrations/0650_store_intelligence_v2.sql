@@ -373,7 +373,7 @@ create trigger recording_coaching_alert after insert on recording_analyses for e
 -- lease (active, listed, still allowed to record) is checked here once a minute of audio instead.
 do $$ declare d text:=pg_get_functiondef('recorder_ingest(text,jsonb)'::regprocedure); at text:='if p_action=''check_chunk'' then return jsonb_build_object(''allowed'',true,''next_sequence'',s.next_sequence); end if;
     insert into recorder_chunks'; begin
- if (length(d)-length(replace(d,at,'')))<>length(at) then raise exception '0649: recorder_ingest is not the version this was written for'; end if;
+ if (length(d)-length(replace(d,at,'')))<>length(at) then raise exception '0650: recorder_ingest is not the version this was written for'; end if;
  execute replace(d,at,'if seq%30=0 and not exists(select 1 from user_profiles u join recorder_config c on c.tenant_id=u.tenant_id where u.id=s.employee_id and u.tenant_id=s.tenant_id and u.branch_id=s.branch_id
       and u.working_status=''active'' and u.account_status=''active'' and u.is_login_enabled and c.enabled and u.id=any(c.employee_ids) and u.branch_id=any(c.branch_ids) and permission_effective_for(u.id,''recording.capture'')) then
      raise exception ''recorder_session_denied'' using errcode=''42501''; end if;

@@ -69,7 +69,7 @@ keep their past exports downloadable, and stay available to Ask Kiara.
 …_AND_BUYING_NEW_PRODUCT, or a saved visit form saying the customer bought). A store visit,
 a price check, or a completed FMS negotiation step is never a sale.
 
-**Store Intelligence analytics (migrations 0389 and 0649).** Store Intelligence > Analytics, for managers with
+**Store Intelligence analytics (migrations 0389 and 0650).** Store Intelligence > Analytics, for managers with
 *Review branch recordings*. It is not a report key and has no export. The rules are in
 `packages/core/src/salesScore/analytics.ts`; the counts come from `recording_analytics`.
 - Source: `recording_session_facts`, one row per recorded chat, kept current by a queue

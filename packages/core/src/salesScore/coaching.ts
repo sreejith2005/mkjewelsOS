@@ -27,7 +27,7 @@ export function strengthsOf(output: SalesAnalysisOutput): readonly Readonly<{ te
   return [...output.coaching_strengths, ...done.map((check) => ({ text: check.label, evidence: check.evidence }))].slice(0, 6);
 }
 
-/** Values the analysis may use for each fact (0649 recording_output_v2_ok), in words. */
+/** Values the analysis may use for each fact (0650 recording_output_v2_ok), in words. */
 export const VISIT_LABEL: Readonly<Record<VisitFact, Readonly<Record<string, string>>>> = {
   visit: { first_visit: "First visit", returning: "Been here before" },
   buying_for: { self: "For self", partner: "For partner", family: "For family", gift: "A gift", other: "Someone else" },

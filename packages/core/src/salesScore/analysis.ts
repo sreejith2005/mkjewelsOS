@@ -32,7 +32,7 @@ export type SalesAnalysisOutput = Readonly<{
   signals: Readonly<Record<SalesSignalKey, SalesSignal> & { sales_outcome: Readonly<{ value: SalesOutcome; confidence: number; reason: string; evidence: readonly EvidenceRef[] }> }>;
   policy_findings: readonly Readonly<{ severity: "low" | "medium" | "high"; clause_id: string; statement: string; evidence: readonly EvidenceRef[] }>[];
   analyzer_confidence: number;
-  // Output v2 (0649). Absent on an analysis written by an older worker.
+  // Output v2 (0650). Absent on an analysis written by an older worker.
   title?: string;
   tip?: string;
   customer?: Readonly<Record<VisitFact, (EvidencedClaim & Readonly<{ value: string }>) | null>>;

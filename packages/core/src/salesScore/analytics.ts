@@ -1,7 +1,7 @@
 import { scoreBand, istDateKey, type ChatOutcome, type NamedRef, type ScoreBand } from "./workspace";
 
 /**
- * Store Intelligence analytics (migrations 0389, 0649): the period and store filter, the server contract, and every rule
+ * Store Intelligence analytics (migrations 0389, 0650): the period and store filter, the server contract, and every rule
  * that turns counts into a figure (rates, minimum samples, ranks, tiers, estimates, next steps). Screens only format
  * what is decided here; docs/REPORTS.md "Store Intelligence analytics" describes it.
  */

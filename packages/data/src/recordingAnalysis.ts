@@ -122,7 +122,7 @@ export async function fetchEvidenceAudio(sessionId: string, startMs: number, end
 
 /** The server grants 60 windows of a minute in ten minutes; a longer chat cannot be put together at once. */
 export const DOWNLOAD_MAX_MS = 55 * 60_000;
-/** The whole conversation as one WAV file, window by window (0649: needs recording.download_audio and is audited). */
+/** The whole conversation as one WAV file, window by window (0650: needs recording.download_audio and is audited). */
 export async function downloadConversationAudio(sessionId: string, durationMs: number, onProgress: (share: number) => void): Promise<Blob> {
   const { error } = await supabase.rpc("recording_download_audio", { p_session_id: sessionId });
   if (error) throw new AnalysisActionError("You are not allowed to download this audio.");

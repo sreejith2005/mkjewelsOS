@@ -73,7 +73,7 @@ capture pauses before capacity exhaustion. Unacknowledged audio is not evicted.
 After a crash, open the same account/device, inspect the interruption, and
 deliberately Resume or Stop. Credentials are memory-only, so native recovery may
 need JewelOS open to renew a ticket. One upload permission lasts the longest recording
-(0649), so a locked phone keeps uploading; the database checks the person again every minute of audio. Do not clear browser/app data or uninstall
+(0650), so a locked phone keeps uploading; the database checks the person again every minute of audio. Do not clear browser/app data or uninstall
 before queued audio is saved. An abrupt process/device failure can interrupt the
 current unflushed hardware buffer; recovery must remain marked interrupted.
 
@@ -142,14 +142,14 @@ image that has `POST /v1/playback`.
 
 `recording.delete` erases a chat: text, review and notes at once, the audio by the worker within
 minutes; the outcome a person set and an audit row with the reason stay. `recording.download_audio`
-saves the audio through the same audited one-minute windows. Both default to Super Admin (0649).
+saves the audio through the same audited one-minute windows. Both default to Super Admin (0650).
 
 Enable order: apply 0379, deploy `recorder-ingest`, set
 `RECORDER_FINALIZE_TRANSCRIPTS=true` on the recorder worker, load and approve an
 SOP version, start the analysis worker, run the evaluation report with the chosen
 analyzer, then enable analysis for the pilot tenant.
 
-## Store Intelligence workspace (migrations 0383 and 0649)
+## Store Intelligence workspace (migrations 0383 and 0650)
 
 Menu entry **Store Intelligence** (page id `sales_recording`, path `/sales-recording`). Tabs: Home, Customer
 chats, Device tracking, Action items, Analytics and Settings; a chat opens at

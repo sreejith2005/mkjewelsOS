@@ -54,7 +54,7 @@ section. The section has one Developer Mode switch, which also closes the journe
 
 ## To record again
 
-- Store Intelligence (`store_intelligence`, phone and computer): the tabs and the chat page changed on 2026-12-26 (0649).
+- Store Intelligence (`store_intelligence`, phone and computer): the tabs and the chat page changed on 2026-12-26 (0650).
   `pnpm.cmd seed:store-intelligence` fills a local database with invented chats for it.
 
 ## Limits

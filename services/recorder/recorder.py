@@ -50,7 +50,7 @@ class Objects(Protocol):
 class Settings:
     allow_loopback_http: bool = False  # Test injection only; never enabled by environment factory.
     origins: tuple[str, ...] = ()
-    lease_seconds: float = 4 * 3600 + 900  # The longest recording and a little more: a locked phone cannot fetch a new ticket. SQL checks the person again every minute of audio (0649).
+    lease_seconds: float = 4 * 3600 + 900  # The longest recording and a little more: a locked phone cannot fetch a new ticket. SQL checks the person again every minute of audio (0650).
     max_leases: int = 2048
     max_inflight: int = 32
     max_connections: int = 128

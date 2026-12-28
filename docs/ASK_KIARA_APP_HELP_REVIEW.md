@@ -21,7 +21,7 @@ Tasks entry updated against the screens: 2026-10-21 (Anytime duties, task order)
 ---
 
 ## Store Intelligence (menu: Store Intelligence; path /sales-recording; needs the server and permission)
-Updated 2026-12-26 for the second version (migration 0649): new tabs, outcomes set by people, action items, device tracking and shorter pages. The CRM links and CRM outcomes are gone with the old CRM.
+Updated 2026-12-26 for the second version (migration 0650): new tabs, outcomes set by people, action items, device tracking and shorter pages. The CRM links and CRM outcomes are gone with the old CRM.
 - [ ] Tabs: **Home**, **Customer chats**, **Action items** for everyone; **Device tracking**, **Analytics** for managers; **Settings** for managers and admins.
 - [ ] **Home**: **Start conversation**, this month's **Average score** / **Chats** / **Average length**, **Chats this month** (**Score** / **Length**), **Recorded today**, **Being prepared**, **Need attention**, **Ready today** or **To review** (managers), **Latest chats**, **Next actions**, **See all**.
 - [ ] Recording: consent tick box, then the time, **Microphone level**, **Pause** / **Resume** / **Finish**, **Retry upload**, **Saved** with **Open conversation**.
@@ -34,7 +34,7 @@ Updated 2026-12-26 for the second version (migration 0649): new tabs, outcomes s
 - [ ] **Analytics**: **Sales & demand**, **Coaching**, **Customer insights**, **Leadership**, **Rankings**; **Today** / **This week** / **This month** / **Last 4 weeks** / **Last 90 days** / **Other dates**; **Store**, **Associate**; tap a figure for its chats; **Too few** under 5.
 - [ ] **Device tracking**: online / offline, battery, recorded time, last contact, name, day timeline. No location.
 - [ ] **Settings**: **Recording** (**Change**, Super Admin), **Average sale**, **Sales score settings**, **Processing**.
-- [ ] No Kiara read tool (decided again 2026-12-26 for migration 0649): recordings, transcripts, scores, outcomes and action items are sensitive customer conversations, so Kiara only explains the section. Follow-ups assigned from it are ordinary Tasks, which Kiara's task tools already show to their owners.
+- [ ] No Kiara read tool (decided again 2026-12-26 for migration 0650): recordings, transcripts, scores, outcomes and action items are sensitive customer conversations, so Kiara only explains the section. Follow-ups assigned from it are ordinary Tasks, which Kiara's task tools already show to their owners.
 ## Home (menu: Home)
 **What it is:** your own work for today: open and overdue tasks, your FMS stages, forms to
 fill. Overdue and high-priority tasks appear under **Needs attention now** (2026-11-04: the Recent Activity panel was removed from Home).

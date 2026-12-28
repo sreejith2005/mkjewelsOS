@@ -1,6 +1,6 @@
 import type { SalesRubricDimension } from "./score";
 
-/** MK Sales Score v2: the areas and weights of v1 with the steps each is judged on. Seeded by migration 0649 (salesScore.test.ts checks parity). */
+/** MK Sales Score v2: the areas and weights of v1 with the steps each is judged on. Seeded by migration 0650 (salesScore.test.ts checks parity). */
 export const MK_SALES_RUBRIC: readonly SalesRubricDimension[] = [
   { key: "greeting_sop", label: "Greeting & SOP", weight: 15, description: "Welcome, introduction, hospitality and the MK Jewels opening steps.",
     checks: [{ key: "warm_greeting", label: "Warm greeting at the start" }, { key: "brand_intro", label: "Introduced self and MK Jewels" }, { key: "hospitality", label: "Offered water or seating" }, { key: "farewell", label: "Polite goodbye" }] },

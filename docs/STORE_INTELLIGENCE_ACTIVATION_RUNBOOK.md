@@ -30,23 +30,21 @@ AWS never gets a Supabase service key; Supabase never gets an AWS key. They shar
 
 ## 1. Release the code
 
-Nothing is recorded yet: recording stays off until step 7. Apply the migration before merging, because Vercel publishes
-`main` by itself within minutes of the merge.
+Vercel publishes `main` by itself within minutes of a merge. Until the migration is applied, only Store Intelligence shows an
+error; the rest of JewelOS is not affected.
 
-1. Open the pull request of `feat/store-intelligence-v2`, wait for the green check, read the change.
-2. On the PC, in the repository folder:
+1. After the merge, on the PC in the repository folder:
 
    ```powershell
-   git fetch origin
-   git switch feat/store-intelligence-v2
-   git pull
+   git switch main
+   git pull --ff-only origin main
    supabase.cmd migration list --linked          # the project must be yimafxhuwgfhvzczqqdd
    supabase.cmd db push --linked --dry-run
    ```
 
-   The dry run must name exactly one file, `0649_store_intelligence_v2.sql`. If another branch took 0649 first, stop: the
-   file needs the next free number.
-3. Apply it and deploy the two functions:
+   The dry run must end with `0650_store_intelligence_v2.sql`. On 2026-12-28 production was at 0647, so it also names 0648 and
+   0649 (the client profile, #360 and #362). If it names anything else, stop.
+2. Apply them and deploy the two functions:
 
    ```powershell
    supabase.cmd db push --linked
@@ -54,10 +52,12 @@ Nothing is recorded yet: recording stays off until step 7. Apply the migration b
    supabase.cmd functions deploy recorder-session --use-api
    ```
 
-4. Merge the pull request. PR #64 is contained in it and can be closed.
-
 **You should see:** in JewelOS, Store Intelligence with the tabs Home, Customer chats, Device tracking, Action items,
-Analytics and Settings, all empty, and "Recording is switched off for the business."
+Analytics and Settings, all empty.
+
+Recording and analysis are already on in production (seen 2026-12-28: 69 people listed, 6 of them with the permission to
+record). Nothing can be recorded before step 6, because the upload server does not exist yet. To keep people from trying,
+turn **Recording on** off until step 7.
 
 ## 2. Look at it with sample data (optional)
 
@@ -167,12 +167,13 @@ In JewelOS as Super Admin:
    sales conversations**. Nobody has the second one by default. For the first test, only yourself. Managers can already
    review their own store. **Delete a recorded conversation** and **Download recorded audio** belong to the Super Admin only,
    until you give them to someone.
-2. **Store Intelligence > Settings > Recording > Change**: **Recording on**, tick the people and their stores, **Keep audio for
+2. **Store Intelligence > Settings > Recording > Change**: **Recording on**, tick only the people and stores that start (the list
+   already has 69 names; take out those who should not record yet), **Keep audio for
    (days)** = the number from step 4, **Save**.
 3. **Sales score settings**: **New SOP version**, choose the clauses file, **Save draft SOP**, read it, **Approve**. Without an
    approved SOP the reviews still work but make no SOP findings. A Super Admin may approve their own draft; anyone else
    needs a second person.
-4. The same place: **Turn analysis on**.
+4. The same place: the analysis must say **on**; press **Turn analysis on** if it does not.
 5. **Average sale**: a typical bill in ₹, if you want estimated sales in Analytics.
 
 ## 8. First recording and what to check on each tab
@@ -296,7 +297,7 @@ The model figures assume 15,000 tokens read and 3,000 written for a half-hour ch
   audio. Everything saved stays.
 - **Stop the reviews:** **Turn analysis off**.
 - **Cut the server off:** delete `RECORDER_INGEST_SECRET` in Supabase.
-- **Undo the screens:** revert the merge commit on `main`. Migration 0649 stays; it only adds, and corrections go in a new migration.
+- **Undo the screens:** revert the merge commit on `main`. Migration 0650 stays; it only adds, and corrections go in a new migration.
 - **Stop paying:** EC2 > stop the server, or delete the stack. The audio bucket and its key stay until you empty and delete them.
 
 ## 14. Not built

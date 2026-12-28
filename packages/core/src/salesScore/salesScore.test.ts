@@ -7,7 +7,7 @@ import {
   type AnalysisTranscriptSegment, type SalesDimensionInput, type SalesDimensionStatus, type StoredSalesAnalysis,
 } from "./index";
 
-const migration = readFileSync(fileURLToPath(new URL("../../../../supabase/migrations/0649_store_intelligence_v2.sql", import.meta.url)), "utf8");
+const migration = readFileSync(fileURLToPath(new URL("../../../../supabase/migrations/0650_store_intelligence_v2.sql", import.meta.url)), "utf8");
 const vectors = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../services/recorder/contracts/redaction_vectors.json", import.meta.url)), "utf8")) as { vectors: [string, string][] };
 
 const KEYS = MK_SALES_RUBRIC.map((d) => d.key);

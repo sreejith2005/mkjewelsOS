@@ -46,7 +46,7 @@ in canonical chunks. All five UUID fields are bound by the redeemed ticket:
   through Edge. Ingestion keeps only a token hash plus scope, for the
   longest recording (4 h 15 min), because the web page of a locked phone sleeps and cannot
   fetch another ticket. The database checks the person, the allowlist and the permission
-  again every minute of audio (0649).
+  again every minute of audio (0650).
 - HTTPS `POST /v1/chunks`, Bearer ingest token, JSON with all five UUID fields,
   `sequence`, lowercase raw PCM `sha256`, and base64 `data`. Preflight checks
   canonical scope/order/limits; conditionally persist encrypted private object;
@@ -102,7 +102,7 @@ Edge + backend replacement; existing upload clients need no broad credential.
 
 `recorder-ingest` receives `{action,payload}` and its dedicated secret. Allowlisted
 production actions used here are `redeem`, `check_chunk`, `chunk`, `commit`,
-`claim_job`, `event`, `alert`, `finish_job`, `health`, `reconcile`, and for the worker (0649)
+`claim_job`, `event`, `alert`, `finish_job`, `health`, `reconcile`, and for the worker (0650)
 `claim_final`, `event_batch`, `lease_extend`, `purge_claim`, `purge_done`. The Edge alone calls
 narrow `recorder_ingest(text,jsonb)` and `recording_worker_ingest(text,jsonb)`; there is no arbitrary SQL/table adapter.
 Worker claim returns `{job:null}` or `{job:{id,kind,sequence,lease_token,session,

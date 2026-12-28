@@ -511,7 +511,7 @@ without a second page scroll bar.
 - Dropdown Master: lists and options panes scroll independently (1280 px+);
   New list in the header, Add item on the open list; phones: All lists.
 
-### Store Intelligence (0379, 0649) - 2026-12-26
+### Store Intelligence (0379, 0650) - 2026-12-26
 
 - Tabs: a salesperson has Home, Customer chats and Action items; a manager also Device tracking, Analytics and
   Settings. A manager's address opened by a salesperson opens Home. Old `/coaching` links open Analytics > Coaching.

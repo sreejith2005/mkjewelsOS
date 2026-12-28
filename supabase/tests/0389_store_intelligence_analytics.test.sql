@@ -142,7 +142,7 @@ select is((select (j#>>'{current,not_analysed}')::int from res),2,'queued and un
 select is((select (j#>>'{current,unreviewed}')::int from res),1,'one review waiting');
 select is((select (j#>>'{current,with_audio}')::int from res),1,'average duration counts only conversations with audio');
 select is((select (j#>>'{current,average_duration_ms}')::bigint from res),6031::bigint,'duration from captured audio (193000 bytes / 32)');
--- Outcomes (0649): the retired CRM decides nothing any more; what was said does, until a person sets it.
+-- Outcomes (0650): the retired CRM decides nothing any more; what was said does, until a person sets it.
 select is((select j#>'{current,outcome}' from res),'{"known":2,"converted":1,"follow_up":1,"lost":0,"unknown":2,"staff":0}'::jsonb,'a purchase said is converted, a follow-up is not, and the rest are unknown, not lost');
 -- Evidence-based stages.
 select is((select (j#>>'{current,funnel,engaged}')::int from res),2,'engaged = analysed with enough speech');

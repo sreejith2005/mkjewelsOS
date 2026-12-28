@@ -13,7 +13,7 @@ export const STAGE_LABEL: Readonly<Record<ConversationStage, string>> = {
   recording: "Recording", saving: "Saving", processing: "Processing", ready: "Ready", needs_attention: "Needs attention",
 };
 export const SALES_OUTCOMES = ["reported_purchase", "follow_up", "enquiry", "no_purchase", "unknown"] as const satisfies readonly SalesOutcome[];
-/** How a conversation ended (0649). The AI suggests it from what was said; what a person sets always wins. */
+/** How a conversation ended (0650). The AI suggests it from what was said; what a person sets always wins. */
 export const CHAT_OUTCOMES = ["converted", "follow_up", "lost"] as const;
 export type ChatOutcome = (typeof CHAT_OUTCOMES)[number];
 export const CHAT_OUTCOME_LABEL: Readonly<Record<ChatOutcome, string>> = { converted: "Converted", follow_up: "Follow up", lost: "Lost" };
@@ -226,7 +226,7 @@ export function parseToday(raw: unknown): TodayView {
 }
 
 // ---------------------------------------------------------------------------
-// Action items (0649): every suggested next action and what happened to it.
+// Action items (0650): every suggested next action and what happened to it.
 export const ACTION_STATES = ["open", "assigned", "done"] as const;
 export type ActionState = (typeof ACTION_STATES)[number];
 export const ACTION_STATE_LABEL: Readonly<Record<ActionState, string>> = { open: "To do", assigned: "Assigned", done: "Done" };
@@ -254,7 +254,7 @@ export function parseActionPage(raw: unknown): ActionPage {
 }
 
 // ---------------------------------------------------------------------------
-// Device tracking (0649). Online = in contact within 15 minutes; a quiet phone may simply be closed.
+// Device tracking (0650). Online = in contact within 15 minutes; a quiet phone may simply be closed.
 export const RECORDING_STATES_LABEL = { recording: "Recording", paused: "Paused", saving: "Saving", interrupted: "Interrupted", idle: "Not recording" } as const;
 export type DeviceRecording = keyof typeof RECORDING_STATES_LABEL;
 export type DeviceRow = Readonly<{

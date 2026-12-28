@@ -5,7 +5,7 @@ export interface RecorderBoundaryConfig {
 const actions = new Set(['redeem','check_chunk','chunk','commit','event','alert','heartbeat','claim_job','finish_job','health','reconcile']);
 // Store Intelligence analysis (migration 0379): routed to recording_analysis_ingest.
 const analysisActions = new Set(['transcript_finalize','analysis_claim','analysis_submit','analysis_fail','analysis_reconcile','analysis_health']);
-// Long conversations, live text off and erased audio (migration 0649): routed to recording_worker_ingest.
+// Long conversations, live text off and erased audio (migration 0650): routed to recording_worker_ingest.
 const workerActions = new Set(['claim_final','event_batch','lease_extend','purge_claim','purge_done']);
 // Only these carry a whole transcript or analysis; everything else keeps the small limit.
 const largeBodyActions = new Set(['transcript_finalize','analysis_submit','event_batch']);
