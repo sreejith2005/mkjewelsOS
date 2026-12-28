@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "@/components/icons";
 import { useBackLayer } from "@/lib/backStack";
 import { cn } from "@/lib/utils";
+import { useReadingClass } from "@/components/reading";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "danger" | "ghost";
@@ -65,6 +66,7 @@ export function Modal({
   useBackLayer(onClose);
   const titleId = useId();
   const depth = useContext(ModalDepth) + 1;
+  const reading = useReadingClass();
   const dialogRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -164,6 +166,7 @@ export function Modal({
         className={cn(
           "max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[1.75rem] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl duration-300 ease-out animate-in slide-in-from-bottom-8 sm:max-h-[90dvh] sm:rounded-[1.75rem] sm:duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95",
           tone === "light" ? "border border-task-border bg-task-bg text-task-text" : "glass-card",
+          reading,
           wide ? "sm:max-w-4xl" : "sm:max-w-lg",
           // Duration utilities otherwise transition every property, including
           // height: that delay hides the focused field during keyboard resize.

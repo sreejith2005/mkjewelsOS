@@ -13,7 +13,7 @@ export default {
         "on-gold": themeColor("on-gold"),
         // Premium design: `bg-tint-green text-tint-green-ink` always go together.
         ...Object.fromEntries(["tint-gold", "tint-gold-ink", "tint-green", "tint-green-ink", "tint-rose", "tint-rose-ink", "tint-amber", "tint-amber-ink", "tint-slate", "tint-slate-ink", "chart-gold-soft", "chart-green-soft", "hero", "hero-text", "hero-muted", "hero-gold", "hero-green", "hero-on-green", "hero-danger"].map((name) => [name, `rgb(var(--${name}) / <alpha-value>)`])),
-        "task-bg": themeColor("task-bg"), "task-muted": themeColor("task-muted"), "task-border": themeColor("task-border"), "task-text": themeColor("task-text"), "task-text-muted": themeColor("task-text-muted"), "task-accent": themeColor("task-accent"), "task-accent-soft": themeColor("task-accent-soft"), "task-overdue": themeColor("task-overdue"), "task-warning": themeColor("task-warning"),
+        "task-bg": themeColor("task-bg"), "task-muted": themeColor("task-muted"), "task-border": themeColor("task-border"), "task-text": themeColor("task-text"), "task-text-muted": themeColor("task-text-muted"), "task-text-label": themeColor("task-text-label"), "task-accent": themeColor("task-accent"), "task-accent-soft": themeColor("task-accent-soft"), "task-overdue": themeColor("task-overdue"), "task-warning": themeColor("task-warning"),
       },
       fontFamily: {
         sans: [...fonts.sans],
@@ -21,6 +21,8 @@ export default {
         mono: [...fonts.mono],
       },
       spacing,
+      // Variables, so .reading (index.css) can enlarge them for a whole page; the defaults are Tailwind's own sizes.
+      fontSize: { xs: ["var(--text-xs)", { lineHeight: "var(--leading-xs)" }], sm: ["var(--text-sm)", { lineHeight: "var(--leading-sm)" }], base: ["var(--text-base)", { lineHeight: "var(--leading-base)" }] },
       borderRadius: {
         lg: "0.75rem",
         md: "0.625rem",
