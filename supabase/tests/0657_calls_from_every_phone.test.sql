@@ -124,6 +124,12 @@ select is(pg_temp.issue('bina'), 'no_office_number', '... and told at once');
 select is(pg_temp.alerts(), 1, '... with one alert');
 select is((select payload ->> 'alert_title' || '|' || (payload ->> 'alert_message') || '|' || (payload -> '_assigned_user_ids')::text from notification_events where tenant_id = pg_temp.fid('tenant') and idempotency_key like 'call_phones:%'),
   'Calls are not coming from ZZQBINA SELLER''s phone|ZZQBINA SELLER: no office phone number in Users|["' || pg_temp.fid('p_boss') || '"]', 'the alert names the person and the reason, to the Super Admin only');
+-- 0658: production has no rule for system alerts, so the alert must not depend on one.
+create function pg_temp.told() returns text language sql security definer as $$ select string_agg(u.employee_name || '|' || n.title || '|' || n.link_url || '|' || n.is_read, ', ' order by u.employee_name)
+  from notifications n join user_profiles u on u.id = n.user_profile_id where n.tenant_id = pg_temp.fid('tenant') and n.link_url = '/calls?tab=team' $$;
+select is(pg_temp.told(), (select employee_name from user_profiles where id = pg_temp.fid('p_boss')) || '|Calls are not coming from ZZQBINA SELLER''s phone|/calls?tab=team|false', 'the alert is in the Super Admin''s Notifications at once, and in nobody else''s');
+select process_notification_events(200);
+select is((select count(*)::int from notifications where tenant_id = pg_temp.fid('tenant') and link_url = '/calls?tab=team'), 1, '... and the minute job adds no second one');
 select pg_temp.sync('bina'); select customer.watch_call_phones();
 select is(pg_temp.alerts(), 1, 'the same problem is told once');
 update user_profiles set official_mobile = '9720065702' where id = pg_temp.fid('p_bina');

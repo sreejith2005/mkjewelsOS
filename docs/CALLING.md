@@ -733,7 +733,8 @@ was chosen for call history but refused, because reporting also asked for **Make
 `not_allowed` (call history), `signed_out`, `old_app` (a day after the first phone has app 6), `refused` (10 minutes), `missing`
 (20 minutes), `silent` (no word for an hour in the person's shift, else 12:00 to 20:00; not on a day off, holiday, leave or
 after check-out). It is asked at every report and every 5 minutes (`calls-phone-watch`). A new one is kept in
-`customer.call_phone_issues` and told once: one alert for all that started together (Android alerts arrive within a minute) and
+`customer.call_phone_issues` and told once: one alert for all that started together, written straight into Notifications since 0658
+(production has no rule for `system_alert`, so 0657's queued event reached nobody; Android alerts arrive within a minute), and
 the pop-up `CallPhoneProblems` (`calls_phone_problems_v1`, every 2 minutes on an open page).
 
 **On the phone.** "Keep JewelOS running" asks Android to lift the battery limit; "One more switch" opens the maker's own list on
