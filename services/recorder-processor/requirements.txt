@@ -1,0 +1,12 @@
+# Runtime for the GPU image (CUDA 12 + cuDNN 9). The image installs requirements.lock. To renew it:
+# uv pip compile --no-annotate --exclude-newer 2025-03-01 --python-version 3.11 --python-platform x86_64-manylinux_2_28 requirements.txt -o requirements.lock
+fastapi==0.115.6
+uvicorn==0.34.0
+httpx==0.28.1
+numpy==1.26.4
+faster-whisper==1.1.1
+torch==2.5.1
+torchaudio==2.5.1
+pyannote.audio==3.3.2
+# pyannote 3.3 passes use_auth_token, which huggingface_hub 1.0 removed.
+huggingface_hub<1

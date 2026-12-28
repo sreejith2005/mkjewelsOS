@@ -72,3 +72,10 @@ Revisit Scheduled -> Revisit Done -> Converted / Lost (branch)
 - SUPABASE_URL           (already established convention from apps/*/.env)
 - SEED_SUPABASE_SERVICE_ROLE_KEY  (service_role key, dev-session-only,
   never committed, never logged)
+
+## Store Intelligence sample conversations (local only)
+`pnpm.cmd seed:store-intelligence`, after `seed:local`, adds seven synthetic salespeople
+(`demo1` to `demo7@mkjewels.local`, no login) and about 150 invented conversations with
+scores, action items and recorder phones, so every Store Intelligence page has something to
+show without AWS. There is no audio behind them. Both the wrapper and the SQL refuse any
+database that is not the local seeded one. Running it again replaces the sample.

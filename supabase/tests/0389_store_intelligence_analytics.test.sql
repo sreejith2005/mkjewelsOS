@@ -142,24 +142,19 @@ select is((select (j#>>'{current,not_analysed}')::int from res),2,'queued and un
 select is((select (j#>>'{current,unreviewed}')::int from res),1,'one review waiting');
 select is((select (j#>>'{current,with_audio}')::int from res),1,'average duration counts only conversations with audio');
 select is((select (j#>>'{current,average_duration_ms}')::bigint from res),6031::bigint,'duration from captured audio (193000 bytes / 32)');
--- CRM outcomes: one purchase visit credited once.
-select is((select (j#>>'{current,crm,confirmed}')::int from res),1,'one confirmed purchase, not two');
-select is((select (j#>>'{current,crm,credited_elsewhere}')::int from res),1,'the earlier conversation is credited elsewhere');
-select is((select (j#>>'{current,crm,lost}')::int from res),1,'closed window without purchase is lost');
-select is((select (j#>>'{current,crm,eligible}')::int from res),3,'eligible = verified, checked links');
-select is((select (j#>>'{current,crm,not_linked}')::int from res),1,'unlinked conversations are unknown');
-select is((select (j#>>'{current,outcomes,follow_up}')::int from res),1,'AI follow-up kept apart from CRM');
+-- Outcomes (0650): the retired CRM decides nothing any more; what was said does, until a person sets it.
+select is((select j#>'{current,outcome}' from res),'{"known":2,"converted":1,"follow_up":1,"lost":0,"unknown":2,"staff":0}'::jsonb,'a purchase said is converted, a follow-up is not, and the rest are unknown, not lost');
 -- Evidence-based stages.
 select is((select (j#>>'{current,funnel,engaged}')::int from res),2,'engaged = analysed with enough speech');
 select is((select (j#>>'{current,funnel,interest}')::int from res),1,'interest needs an evidenced product (s2 had none)');
 select is((select (j#>>'{current,funnel,price}')::int from res),1,'price discussed needs evidence');
-select is((select (j#>>'{current,funnel,confirmed}')::int from res),1,'confirmed stage is CRM-verified');
+select is((select (j#>>'{current,funnel,converted}')::int from res),1,'converted stage');
 select is((select (c->>'sessions')::int from res,jsonb_array_elements(j->'categories') c where c->>'key'='chain'),1,'product category from the words used');
-select is((select (c->>'confirmed')::int from res,jsonb_array_elements(j->'categories') c where c->>'key'='chain'),1,'category conversion counts the confirmed purchase');
+select is((select (c->>'converted')::int from res,jsonb_array_elements(j->'categories') c where c->>'key'='chain'),1,'category conversion counts the converted conversation');
 select is((select p->>'text' from res,jsonb_array_elements(j->'products') p where p->>'text' like 'gold%'),'gold chain','product text normalised');
 select is((select (b->>'sessions')::int from res,jsonb_array_elements(j->'price_bands') b where b->>'key'='50k_1l'),1,'budget band');
-select is((select (b->>'sessions')::int from res,jsonb_array_elements(j->'price_bands') b where b->>'key'='not_stated'),1,'no budget is "not stated"');
-select is((select (j#>>'{current,at_risk}')::int from res),0,'confirmed purchases are not at risk');
+select is((select jsonb_array_length(j->'price_bands') from res),1,'a conversation without a stated budget is in no band');
+select is((select (j#>>'{current,at_risk}')::int from res),0,'converted conversations are not at risk');
 -- Prior period and retention.
 select is((select (j#>>'{prior,sessions}')::int from res),1,'prior period has one conversation');
 select is((select (j#>>'{prior,retention_removed}')::int from res),1,'expired recording counted as removed after retention');
@@ -172,7 +167,7 @@ select is((select (j#>>'{meta,freshness,queued}')::int from res),0,'nothing left
 select is((select (e->>'sessions')::int from res,jsonb_array_elements(j->'by_employee') e where (e->>'employee_id')::uuid=pg_temp.aid('rep')),4,'rep has four conversations');
 select is((select (e->>'prior_sessions')::int from res,jsonb_array_elements(j->'by_employee') e where (e->>'employee_id')::uuid=pg_temp.aid('rep')),1,'and one in the prior period');
 select is((select jsonb_array_length(j->'by_branch') from res),1,'one branch row');
-select is((select (j#>>'{correlation,sessions,n}')::int from res),2,'score vs conversion uses scored, eligible conversations');
+select is((select (j#>>'{correlation,sessions,n}')::int from res),2,'score vs conversion uses scored conversations with a known outcome');
 select is((select (j#>>'{correlation,employees,n}')::int from res),0,'too few to correlate people');
 
 -- Empty period: zero conversations, no division errors, averages unknown.
@@ -180,17 +175,18 @@ select is((select (recording_analytics('{"from":"2026-01-01","to":"2026-01-02"}'
 select is((select recording_analytics('{"from":"2026-01-01","to":"2026-01-02"}')#>>'{current,average_score}'),null,'empty period has no average');
 
 -- Filters.
-select is((select (recording_analytics(pg_temp.period()||'{"crm":"confirmed"}')#>>'{current,sessions}')::int),1,'CRM filter');
+select is((select (recording_analytics(pg_temp.period()||'{"outcome":"converted"}')#>>'{current,sessions}')::int),1,'outcome filter');
+select throws_ok($$select recording_analytics(pg_temp.period()||'{"crm":"confirmed"}')$$,'22023',null,'the retired CRM filter is refused');
 select is((select (recording_analytics(pg_temp.period()||'{"category":"chain"}')#>>'{current,sessions}')::int),1,'category filter');
 select is((select (recording_analytics(pg_temp.period()||'{"product":"CHAIN"}')#>>'{current,sessions}')::int),1,'product filter is case-insensitive');
 select is((select (recording_analytics(pg_temp.period()||jsonb_build_object('device_id',pg_temp.aid('dev')))#>>'{current,sessions}')::int),4,'device filter');
 
 -- Drill-down returns exactly the conversations behind a figure.
-select is(pg_temp.drill(pg_temp.period(),'crm:confirmed'),array[pg_temp.aid('s1')],'confirmed drill-down');
+select is(pg_temp.drill(pg_temp.period(),'outcome:converted'),array[pg_temp.aid('s1')],'converted drill-down');
 select is(pg_temp.drill(pg_temp.period(),'scored'),pg_temp.sorted(pg_temp.aid('s1'),pg_temp.aid('s2')),'scored drill-down');
 select is(pg_temp.drill(pg_temp.period(),'not_analysed'),pg_temp.sorted(pg_temp.aid('s3'),pg_temp.aid('s6')),'not analysed drill-down');
 select is(pg_temp.drill('{"from":"2026-10-06","to":"2026-10-06"}','sessions'),array[pg_temp.aid('s3')],'day drill-down honours India time');
-select is(pg_temp.drill(pg_temp.period(),'slot:1-23'),array[pg_temp.aid('s2')],'Monday 11pm slot');
+select is(pg_temp.drill(pg_temp.period(),'hour:23'),array[pg_temp.aid('s2')],'11pm drill-down');
 select is(pg_temp.drill(pg_temp.period(),'category:chain'),array[pg_temp.aid('s1')],'category drill-down');
 select is((recording_analytics_sessions(pg_temp.period(),'sessions',null,null,1)->>'total')::int,4,'drill-down total equals the figure');
 select is(recording_analytics_sessions(pg_temp.period(),'sessions',null,null,1)->>'has_more','true','first page says there is more');
@@ -203,7 +199,7 @@ select is((select count(distinct id) from (
 select is((recording_analytics_sessions(pg_temp.period(),'sessions',null,null,1)->'rows'->0->>'can_open'),'true','own-branch rows can be opened');
 select ok(not (recording_analytics_sessions(pg_temp.period(),'sessions',null,null,1)->'rows'->0 ? 'summary'),'drill-down carries no summary text');
 select throws_ok($$select recording_analytics_sessions(pg_temp.period(),'drop table',null,null,5)$$,'22023',null,'unknown metric is refused');
-select throws_ok($$select recording_analytics_sessions(pg_temp.period(),'slot:9-99',null,null,5)$$,'22023',null,'malformed slot is refused');
+select throws_ok($$select recording_analytics_sessions(pg_temp.period(),'hour:99',null,null,5)$$,'22023',null,'malformed hour is refused');
 select throws_ok($$select recording_analytics_sessions(pg_temp.period(),'category',null,null,5)$$,'22023',null,'metric without its value is refused');
 
 -- Source changes are picked up on the next read.

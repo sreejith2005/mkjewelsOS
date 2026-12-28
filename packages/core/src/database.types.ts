@@ -764,6 +764,73 @@ export type Database = {
           },
         ]
       }
+      recording_action_marks: {
+        Row: {
+          action_key: string
+          marked_at: string
+          marked_by: string
+          session_id: string
+          tenant_id: string
+        }
+        Insert: {
+          action_key: string
+          marked_at?: string
+          marked_by: string
+          session_id: string
+          tenant_id: string
+        }
+        Update: {
+          action_key?: string
+          marked_at?: string
+          marked_by?: string
+          session_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_action_marks_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "leave_handover_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_action_marks_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "leave_summary_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_action_marks_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_action_marks_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_action_marks_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "recorder_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_action_marks_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recording_action_tasks: {
         Row: {
           action_index: number
@@ -1457,13 +1524,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "recording_follow_ups_analysis_id_fkey"
-            columns: ["analysis_id"]
-            isOneToOne: false
-            referencedRelation: "recording_analyses"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "recording_follow_ups_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -1584,6 +1644,146 @@ export type Database = {
           },
           {
             foreignKeyName: "recording_follow_ups_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recording_note_feedback: {
+        Row: {
+          actor_id: string
+          analysis_id: string
+          check_key: string
+          created_at: string
+          helpful: boolean
+          tenant_id: string
+        }
+        Insert: {
+          actor_id: string
+          analysis_id: string
+          check_key: string
+          created_at?: string
+          helpful: boolean
+          tenant_id: string
+        }
+        Update: {
+          actor_id?: string
+          analysis_id?: string
+          check_key?: string
+          created_at?: string
+          helpful?: boolean
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_note_feedback_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "leave_handover_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_note_feedback_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "leave_summary_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_note_feedback_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_note_feedback_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_note_feedback_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "recording_analyses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_note_feedback_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recording_outcomes: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          outcome: string
+          session_id: string
+          tenant_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          outcome: string
+          session_id: string
+          tenant_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          outcome?: string
+          session_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_outcomes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "leave_handover_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_outcomes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "leave_summary_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_outcomes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_outcomes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "v_task_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_outcomes_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "recorder_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_outcomes_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -2101,12 +2301,16 @@ export type Database = {
       }
       recorder_sessions: {
         Row: {
+          audio_erased_at: string | null
           branch_id: string
           capture_ended_at: string | null
           consent_version: string
           consented_at: string
           created_at: string
           customer_ref: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           device_id: string
           employee_id: string
           error_reason: string | null
@@ -2121,12 +2325,16 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          audio_erased_at?: string | null
           branch_id: string
           capture_ended_at?: string | null
           consent_version: string
           consented_at?: string
           created_at?: string
           customer_ref?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           device_id: string
           employee_id: string
           error_reason?: string | null
@@ -2141,12 +2349,16 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          audio_erased_at?: string | null
           branch_id?: string
           capture_ended_at?: string | null
           consent_version?: string
           consented_at?: string
           created_at?: string
           customer_ref?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           device_id?: string
           employee_id?: string
           error_reason?: string | null
@@ -2302,26 +2514,38 @@ export type Database = {
       }
       recorder_devices: {
         Row: {
+          battery_at: string | null
+          battery_charging: boolean | null
+          battery_percent: number | null
           branch_id: string
           employee_id: string
           health: string
           id: string
+          label: string | null
           last_seen_at: string
           tenant_id: string
         }
         Insert: {
+          battery_at?: string | null
+          battery_charging?: boolean | null
+          battery_percent?: number | null
           branch_id: string
           employee_id: string
           health?: string
           id: string
+          label?: string | null
           last_seen_at?: string
           tenant_id: string
         }
         Update: {
+          battery_at?: string | null
+          battery_charging?: boolean | null
+          battery_percent?: number | null
           branch_id?: string
           employee_id?: string
           health?: string
           id?: string
+          label?: string | null
           last_seen_at?: string
           tenant_id?: string
         }
@@ -11377,6 +11601,52 @@ export type Database = {
       org_branch_in_data_scope: {
         Args: { p_branch_id: string }
         Returns: boolean
+      }
+      recorder_report_device: {
+        Args: { p_battery: number; p_charging?: boolean; p_device_id: string }
+        Returns: undefined
+      }
+      recording_action_items: {
+        Args: { p_filters?: Json; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      recording_chats_page: {
+        Args: { p_filters?: Json; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      recording_delete_session: {
+        Args: { p_reason: string; p_session_id: string }
+        Returns: undefined
+      }
+      recording_devices_overview: {
+        Args: {
+          p_filters: Json
+          p_limit?: number
+          p_offset?: number
+          p_state?: string
+        }
+        Returns: Json
+      }
+      recording_download_audio: { Args: { p_session_id: string }; Returns: undefined }
+      recording_mark_action: {
+        Args: { p_action_index: number; p_analysis_id: string; p_done: boolean }
+        Returns: undefined
+      }
+      recording_name_device: {
+        Args: { p_device_id: string; p_label: string }
+        Returns: undefined
+      }
+      recording_worker_ingest: {
+        Args: { p_action: string; p_payload: Json }
+        Returns: Json
+      }
+      recording_rate_note: {
+        Args: { p_analysis_id: string; p_check_key: string; p_helpful: boolean }
+        Returns: undefined
+      }
+      recording_set_outcome: {
+        Args: { p_outcome: string; p_session_id: string }
+        Returns: Json
       }
       recording_activate_rubric_version: {
         Args: { p_rubric_version_id: string }

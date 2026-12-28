@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseConversationIntegration, type AnalysisSnapshot, type ConversationCard, type StoredSalesAnalysis } from "@jewelos/core";
+import type { ActionItem, AnalysisSnapshot, ConversationCard, SalesAnalysisOutput, StoredSalesAnalysis } from "@jewelos/core";
 import {
-  correctTranscript, createFollowUp, fetchAnalysisSnapshot, fetchConversationCard, fetchConversationIntegration, fetchConversationPage, fetchEvidenceAudio,
-  fetchToday, requestRescore, reviewAnalysis,
+  correctTranscript, createFollowUp, deleteConversation, fetchActionItems, fetchAnalysisSnapshot, fetchChatPage, fetchConversationCard, fetchDeviceOverview, fetchEvidenceAudio, fetchToday,
+  markActionDone, rateCoachingNote, requestRescore, reviewAnalysis, setChatOutcome, WorkspaceError,
 } from "@jewelos/data";
 import { StoreIntelligencePage } from "@/pages/StoreIntelligencePage";
-import { BarChart } from "./charts";
-import { ConversationDetail } from "./ConversationDetail";
-import { ConversationsView } from "./ConversationsView";
+import { ActionsView } from "./ActionsView";
+import { ChatDetail } from "./ChatDetail";
+import { ChatsView } from "./ChatsView";
+import { DevicesView } from "./DevicesView";
+import { HomeView } from "./HomeView";
 import { RecordFlow } from "./RecordFlow";
-import { TodayView } from "./TodayView";
+import { chatNeighbours, parseSiRoute, rememberChats } from "./routes";
 
 const auth = vi.hoisted(() => ({ role: "staff", perms: new Set<string>() }));
 const rec = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
@@ -21,19 +23,18 @@ vi.mock("@jewelos/core", async (original) => {
   return { ...actual, hasPermission: (access: { perms: Set<string> } | null, key: string) => Boolean(access?.perms.has(key)) };
 });
 vi.mock("@/features/recording/useRecorder", () => ({ useRecorder: () => rec.value }));
+vi.mock("@jewelos/data/recordingAnalytics", () => ({ fetchSiAnalytics: vi.fn(() => new Promise(() => undefined)), fetchSiOptions: vi.fn(async () => ({ branches: [], employees: [] })), fetchSiSessions: vi.fn() }));
 vi.mock("@jewelos/data", () => {
   class AnalysisActionError extends Error {}
-  class WorkspaceError extends Error { kind = "unavailable"; }
+  class WorkspaceError extends Error { constructor(message: string, readonly kind = "unavailable") { super(message); } }
   return {
-    AnalysisActionError, WorkspaceError,
-    fetchToday: vi.fn(), fetchConversationPage: vi.fn(), fetchConversationCard: vi.fn(), fetchAnalysisSnapshot: vi.fn(), fetchActionTasks: vi.fn(async () => []),
-    createActionTask: vi.fn(async () => ({ taskId: "t1", alreadyCreated: false })), fetchEvidenceAudio: vi.fn(async () => ({ url: "blob:clip", clipStartMs: 58000 })),
+    AnalysisActionError, WorkspaceError, CHATS_PER_PAGE: 20, DOWNLOAD_MAX_MS: 3_300_000,
+    fetchToday: vi.fn(), fetchChatPage: vi.fn(), fetchConversationCard: vi.fn(), fetchAnalysisSnapshot: vi.fn(), fetchActionItems: vi.fn(), fetchDeviceOverview: vi.fn(),
+    fetchEvidenceAudio: vi.fn(async () => ({ url: "blob:clip", clipStartMs: 58000 })), downloadConversationAudio: vi.fn(), recordingSnapshot: vi.fn(async () => ({ session: {}, segments: [], alerts: [] })),
     reviewAnalysis: vi.fn(), requestRescore: vi.fn(async () => ({ alreadyRequested: false })), requestReprocess: vi.fn(), correctTranscript: vi.fn(),
-    recordingSnapshot: vi.fn(async () => ({ session: {}, segments: [], alerts: [] })), linkRecordingWalkin: vi.fn(),
-    fetchWorkspaceSettings: vi.fn(async () => ({ config: { employees: [] } })), fetchInsights: vi.fn(), fetchCoachingLists: vi.fn(), fetchDevices: vi.fn(),
-    fetchConversationIntegration: vi.fn(),
-    createFollowUp: vi.fn(async () => ({ followUpId: "f1", taskId: "t1", fmsInstanceId: null, fmsReference: null, alreadyCreated: false })),
-    fetchFollowUpOptions: vi.fn(async () => ({ owners: [{ id: "me", name: "Asha", is_salesperson: true }], supervisors: [], flows: [], default_due: null })),
+    setChatOutcome: vi.fn(async () => undefined), rateCoachingNote: vi.fn(async () => undefined), markActionDone: vi.fn(async () => undefined), deleteConversation: vi.fn(async () => undefined), nameRecordingDevice: vi.fn(),
+    fetchWorkspaceSettings: vi.fn(() => new Promise(() => undefined)), createFollowUp: vi.fn(async () => ({ followUpId: "f1", taskId: "t1", fmsInstanceId: null, fmsReference: null, alreadyCreated: false })),
+    fetchFollowUpOptions: vi.fn(async () => ({ owners: [{ id: "me", name: "Asha", is_salesperson: true }, { id: "boss", name: "Meera", is_salesperson: false }], supervisors: [], flows: [] })),
   };
 });
 
@@ -46,91 +47,96 @@ const today = (patch: Record<string, unknown> = {}) => ({
   today: { total: 0, recording: 0, saving: 0, processing: 0, ready: 0, needs_attention: 0, recorded_ms: 0 }, recent: [],
   coaching: { reviewed: 0, average_score: null, strength: null, focus: null, tip: null }, next_actions: [], review_queue: null, ...patch,
 });
+const ID = "11111111-1111-4111-8111-111111111111";
 const card = (patch: Partial<ConversationCard> = {}): ConversationCard => ({
-  id: "sess", employee_id: "me", employee_name: "Asha", branch_name: "Store", created_at: "2026-11-05T06:00:00Z", capture_ended_at: null, status: "ready", stage: "ready",
-  error_reason: null, expires_at: "2099-01-01T00:00:00Z", retention_expired: false, duration_ms: 240_000, customer_linked: false, transcript_ready: true, awaiting_review: false,
-  analysis: { id: "a1", status: "scored", review_state: null, score: 76, manager_scored: false, outcome: "follow_up", summary: "Bridal enquiry.", action_count: 1, status_reasons: [] },
-  is_reviewer: true, is_own: false, ...patch,
+  id: ID, employee_id: "me", employee_name: "Asha", branch_name: "Store", created_at: "2026-11-05T06:00:00Z", capture_ended_at: "2026-11-05T06:04:00Z", status: "ready", stage: "ready",
+  error_reason: null, expires_at: "2099-01-01T00:00:00Z", retention_expired: false, duration_ms: 240_000, transcript_ready: true, awaiting_review: false, outcome: "follow_up", outcome_source: "ai", outcome_by: null,
+  analysis: { id: "a1", status: "scored", review_state: null, score: 76, manager_scored: false, title: "Bridal set", summary: "Bridal enquiry.", tip: "Call on Friday.", visit: "first_visit", buying_for: null, occasion: "wedding", products: ["Necklace"], stock_gap: null, blocker: "Price", action_count: 1, status_reasons: [] },
+  is_reviewer: true, is_own: false, my_notes: {}, ...patch,
 });
 const seg = (id: string, start: number, speaker: "employee" | "customer" | "unknown", raw: string) => ({
   segment_id: id, ordinal: start, source_sequence: 0, source_offset_ms: 0, start_ms: start * 1000, end_ms: start * 1000 + 900, speaker, speaker_confidence: null,
   speaker_source: "diarization" as const, language: "hi", raw_text: raw, display_text: null, translation_en: null, stt_confidence: 0.9,
 });
 const no = { detected: false, confidence: 0.8, reason: "Not observed.", evidence: [] };
+const said = [{ segment_id: "s2", quote: "bridal necklace" }];
+const output: SalesAnalysisOutput = {
+  title: "Bridal set", tip: "Call on Friday.", summary: "Bridal enquiry.", key_points: [], product_interests: [{ text: "Bridal necklace", evidence: said }], customer_requirements: { budget: null, occasion: null, requirements: [] },
+  customer: { visit: { value: "first_visit", text: "First time", evidence: said }, buying_for: null, occasion: { value: "wedding", text: "Wedding", evidence: said }, how_found: null },
+  customer_questions: [{ text: "Is it hallmarked?", evidence: said }], customer_concerns: [], competitor_mentions: [], purchase_blockers: [{ text: "Above the budget", evidence: said }],
+  coaching_strengths: [], coaching_gaps: [], coaching_interventions: [], policy_findings: [], analyzer_confidence: 0.8,
+  checks: [{ area: "greeting_sop", key: "budget_asked", label: "Asked the budget", rating: 2, gap: "Never asked the budget.", coach: "Ask for a range early.", evidence: said },
+    { area: "greeting_sop", key: "farewell", label: "Polite goodbye", rating: 5, gap: "No goodbye.", coach: null, evidence: [] }],
+  next_best_actions: [{ action: "Call back with designs", reason: "Asked for options", evidence: [], channel: "call", timing: "today" }],
+  signals: { objection: no, price_concern: no, stock_gap: no, competitor_mention: no, customer_questions: no, conversion_signal: no, next_step: no, drop_off: no, upsell_opportunity: no,
+    sales_outcome: { value: "follow_up", confidence: 0.8, reason: "Visit.", evidence: said } },
+};
 const analysis: StoredSalesAnalysis = {
   id: "a1", transcript_revision_id: "r1", rubric_version_id: "rb", rubric_version: 1, sop_version_id: null, sop_version: null, job_version: "mk-sales-v1",
-  analyzer_provider: "p", analyzer_model: "model-1", prompt_version: "mk-sales-prompt-v1", fallback_used: false, fallback_reason: null,
+  analyzer_provider: "p", analyzer_model: "model-1", prompt_version: "mk-sales-prompt-v2", fallback_used: false, fallback_reason: null,
   status: "scored", status_reasons: [], raw_total: 76, assessed_weight: 75, supersedes_id: null, created_at: "2026-11-05T10:00:00Z", review_state: null, reviews: [],
-  quality: { words: 60, spoken_segments: 6, mean_stt_confidence: 0.9, unknown_speaker_share: 0.1 },
+  quality: { words: 60, spoken_segments: 6, mean_stt_confidence: 0.9, unknown_speaker_share: 0.1 }, output,
   dimensions: [{ dimension_key: "greeting_sop", label: "Greeting & SOP", configured_weight: 15, effective_weight: 20, points: 16, status: "assessed", rating: 8, reason: "Warm welcome.", evidence: [{ segment_id: "s1", quote: "aapka swagat hai" }] }],
-  output: {
-    summary: "Bridal enquiry.", key_points: [{ text: "Bridal necklace", evidence: [{ segment_id: "s2", quote: "bridal necklace" }] }],
-    product_interests: [], customer_requirements: { budget: null, occasion: null, requirements: [] }, customer_concerns: [], competitor_mentions: [], purchase_blockers: [],
-    coaching_strengths: [], coaching_gaps: [], coaching_interventions: [{ text: "Tell the value story", reason: "Price reaction", evidence: [] }],
-    next_best_actions: [{ action: "Call back with designs", reason: "Asked for options", evidence: [] }], policy_findings: [], analyzer_confidence: 0.8,
-    signals: { objection: no, price_concern: no, stock_gap: no, competitor_mention: no, customer_questions: no, conversion_signal: no, next_step: no, drop_off: no, upsell_opportunity: no,
-      sales_outcome: { value: "follow_up", confidence: 0.8, reason: "Visit.", evidence: [{ segment_id: "s2", quote: "bridal necklace" }] } },
-  },
 };
 const snapshot = (over: Partial<AnalysisSnapshot> = {}): AnalysisSnapshot => ({
-  session_id: "sess", is_reviewer: true, revision_id: "r1",
-  revisions: [{ id: "r1", revision: 1, source: "machine", base_revision_id: null, stt_provider: "gpu", stt_model: "m", diarization_provider: null, created_by: null, reason: null, created_at: "2026-11-05T10:00:00Z" }],
-  segments: [seg("s1", 1, "employee", "Namaste ji, aapka swagat hai"), seg("s2", 61, "unknown", "bridal necklace chahiye")],
-  analyses: [analysis], jobs: [], ...over,
+  session_id: ID, is_reviewer: true, revision_id: "r1", revisions: [{ id: "r1", revision: 1, source: "machine", base_revision_id: null, stt_provider: null, stt_model: null, diarization_provider: null, created_by: null, reason: null, created_at: "" }],
+  segments: [seg("s1", 0, "employee", "aapka swagat hai"), seg("s2", 60, "customer", "mujhe bridal necklace chahiye")], analyses: [analysis], jobs: [], ...over,
 });
-const navigate = vi.fn();
-const integration = (patch: Record<string, unknown> = {}) => parseConversationIntegration({
-  can_link: true, can_create_follow_up: true, is_reviewer: true, customer: null, history: [],
-  outcome: { ai_label: "converted", crm: { state: "pending_crm_confirmation", reason: "not_linked" } }, follow_ups: [],
-  suggestions: [{ analysis_id: "a1", action_index: 0, action: "Call back with designs", reason: "Asked for options", existing: null }],
-  readiness: { client_match: "not_linked", crm_sync: "not_linked", crm_outcome: "pending_crm_confirmation", work: "none", notifications: "none" }, outcome_window_days: 30, ...patch,
+const action = (patch: Partial<ActionItem> = {}): ActionItem => ({
+  session_id: ID, created_at: "2026-11-05T06:00:00Z", employee_name: "Asha", branch_name: "Store", title: "Bridal set", analysis_id: "a1", action_index: 0, action: "Call back with designs", reason: "Asked for options",
+  channel: "whatsapp", timing: "today", state: "open", marked: false, task_id: null, fms_instance_id: null, owner_name: null, due_at: null, ...patch,
 });
+const actionPage = (rows: readonly ActionItem[] = [action()]) => ({ is_reviewer: true, counts: { open: 1, assigned: 2, done: 3, overdue: 1 }, rows });
+const chatPage = (rows: readonly ConversationCard[] = [card()], total = rows.length) => ({ rows, is_reviewer: true, summary: { total, average_score: 76, converted: 0, follow_up: 1, lost: 0, not_scored: 0 }, top: null });
+const as = (role: string, ...perms: string[]) => { auth.role = role; auth.perms = new Set(perms); };
 
 beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn(); URL.revokeObjectURL = vi.fn();
-  HTMLMediaElement.prototype.play = vi.fn(async () => undefined); HTMLMediaElement.prototype.pause = vi.fn();
-  auth.role = "staff"; auth.perms = new Set(["recording.capture"]);
-  rec.value = recorder();
-  vi.mocked(fetchToday).mockResolvedValue(today());
-  vi.mocked(fetchConversationIntegration).mockResolvedValue(integration());
+  as("manager", "recording.review"); rec.value = recorder(); Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  vi.mocked(fetchToday).mockResolvedValue(today() as never); vi.mocked(fetchConversationCard).mockResolvedValue(card()); vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot());
+  vi.mocked(fetchActionItems).mockResolvedValue(actionPage()); vi.mocked(fetchChatPage).mockResolvedValue(chatPage());
+  HTMLMediaElement.prototype.play = vi.fn(async () => undefined); HTMLMediaElement.prototype.pause = vi.fn(); HTMLMediaElement.prototype.load = vi.fn(); URL.revokeObjectURL = vi.fn();
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Store Intelligence navigation", () => {
-  it("shows a salesperson only Today and Conversations", async () => {
-    render(<StoreIntelligencePage navigate={navigate} path="/sales-recording" search="" />);
-    const nav = screen.getByRole("navigation", { name: "Store Intelligence" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Today", "Conversations"]);
-    expect(within(nav).getByRole("link", { name: "Today" }).getAttribute("aria-current")).toBe("page");
+  it("shows a salesperson only their own pages, and keeps manager pages closed when opened by URL", async () => {
+    as("staff", "recording.capture");
+    render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "Customer chats", "Action items"]);
     expect(await screen.findByRole("button", { name: "Start conversation" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Analytics" })).toBeNull();
   });
-  it("gives managers every tab, and keeps a salesperson out of manager views opened by URL", async () => {
-    auth.role = "manager"; auth.perms = new Set(["recording.review"]);
-    const { unmount } = render(<StoreIntelligencePage navigate={navigate} path="/sales-recording" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent))
-      .toEqual(["Today", "Conversations", "Coaching", "Insights", "Devices", "Settings"]);
-    unmount();
-    auth.role = "staff"; auth.perms = new Set();
-    render(<StoreIntelligencePage navigate={navigate} path="/sales-recording/insights" search="" />);
-    expect(screen.getByText(/That view is for managers/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
+  it("gives managers every page", () => {
+    render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "Customer chats", "Device tracking", "Action items", "Analytics", "Settings"]);
+    expect(screen.getByRole("heading", { name: "Analytics" })).toBeTruthy();
   });
   it("moves between tabs with arrow keys", () => {
-    auth.role = "manager"; auth.perms = new Set(["recording.review"]);
-    render(<StoreIntelligencePage navigate={navigate} path="/sales-recording" search="" />);
+    render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording" search="" />);
     const links = within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link");
     links[0]!.focus(); fireEvent.keyDown(links[0]!, { key: "ArrowRight" });
     expect(document.activeElement).toBe(links[1]);
   });
+  it("still opens old Coaching links and old detail tabs", () => {
+    expect(parseSiRoute("/sales-recording/coaching", "?range=7")).toMatchObject({ view: "insights", insight: "coaching" });
+    expect(parseSiRoute(`/sales-recording/conversations/${ID}`, "?tab=transcript")).toMatchObject({ view: "conversation", sessionId: ID, tab: "transcript" });
+    expect(parseSiRoute(`/sales-recording/conversations/${ID}`, "?tab=actions")).toMatchObject({ view: "conversation", tab: "review" });
+    expect(parseSiRoute("/sales-recording/conversations/nope", "")).toMatchObject({ view: "conversations" });
+  });
+  it("steps through the chats last listed", () => {
+    rememberChats(["a", "b", "c"]);
+    expect([chatNeighbours("a"), chatNeighbours("b"), chatNeighbours("x")]).toEqual([{ previous: null, next: "b" }, { previous: "a", next: "c" }, { previous: null, next: null }]);
+  });
 });
 
 describe("Recording flow", () => {
+  const navigate = vi.fn();
   it("needs consent before Start, and explains blocked microphones and offline", async () => {
     render(<RecordFlow navigate={navigate} />);
     const start = screen.getByRole("button", { name: /Start recording/ }) as HTMLButtonElement;
     expect(start.disabled).toBe(true);
     expect(screen.getByText("Asha")).toBeTruthy();
-    expect(screen.getByText(/cannot be changed/)).toBeTruthy();
+    expect(screen.getByText("Asha")).toBeTruthy(); expect(screen.queryByRole("combobox")).toBeNull(); // The salesperson is the one signed in.
     fireEvent.click(screen.getByRole("checkbox"));
     await waitFor(() => expect(start.disabled).toBe(false));
     fireEvent.click(start);
@@ -169,143 +175,131 @@ describe("Recording flow", () => {
   });
 });
 
-describe("Conversation detail", () => {
-  beforeEach(() => { vi.mocked(fetchConversationCard).mockResolvedValue(card()); vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot()); });
-
-  it("shows the score and outcome, and plays from a quoted moment for managers", async () => {
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="summary" />);
-    expect(await screen.findByText("Bridal enquiry.", { selector: "p" })).toBeTruthy();
-    expect(screen.getByText("76")).toBeTruthy();
-    expect(screen.getAllByText(/Follow-up agreed/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole("button", { name: /1:01 · “bridal necklace”/ })[0]!);
-    await waitFor(() => expect(fetchEvidenceAudio).toHaveBeenCalledWith("sess", 59500, 119500));
-    expect(screen.getByRole("region", { name: "Conversation audio" })).toBeTruthy();
-  });
-  it("hides audio and review tools from the salesperson", async () => {
-    vi.mocked(fetchConversationCard).mockResolvedValue(card({ is_reviewer: false, is_own: true, analysis: null, awaiting_review: true }));
-    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot({ is_reviewer: false, analyses: [] }));
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="coaching" />);
-    expect(await screen.findAllByText(/manager reviews the summary and coaching/)).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Conversation audio" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-  });
-  it("needs a reason to flag, approves, and requests a rescore", async () => {
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="coaching" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Flag" }));
-    expect(await screen.findByText("Add a short reason first.")).toBeTruthy();
-    expect(reviewAnalysis).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(reviewAnalysis).toHaveBeenCalledWith("a1", "approve", null));
-    fireEvent.change(screen.getByLabelText(/Reason or note/), { target: { value: "Speaker fixed" } });
-    fireEvent.click(screen.getByRole("button", { name: "Request rescore" }));
-    await waitFor(() => expect(requestRescore).toHaveBeenCalledWith("sess", "Speaker fixed"));
-  });
-  it("expands and collapses every scored area at once", async () => {
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="coaching" />);
-    const toggle = await screen.findByRole("button", { name: /Greeting & SOP/ });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  });
-  it("searches the transcript and saves only changed lines as a correction", async () => {
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="transcript" />);
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Search transcript" }), { target: { value: "necklace" } });
-    expect(screen.getByText("1 of 1")).toBeTruthy();
-    expect(screen.getByText("Salesperson")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Correct transcript" }));
-    fireEvent.change(screen.getAllByRole("combobox", { name: "Speaker" })[1]!, { target: { value: "customer" } });
-    fireEvent.change(screen.getByLabelText(/Reason \(needed/), { target: { value: "Customer voice" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save correction" }));
-    await waitFor(() => expect(correctTranscript).toHaveBeenCalledWith("sess", "r1", [{ segment_id: "s2", speaker: "customer" }], "Customer voice"));
-  });
-  it("reviews a follow-up before creating it, on a first-half / second-half deadline, and then shows it instead of the button", async () => {
-    // Keep the fixture's deadline in the future without faking async UI timers.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-06T06:00:00Z"));
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="actions" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review follow-up" }));
-    expect(screen.getAllByText(/Nothing is sent to the customer from here/).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Recommended follow-up"), { target: { value: "whatsapp" } });
-    fireEvent.change(screen.getByLabelText("Due day"), { target: { value: "2026-11-09" } });
-    fireEvent.click(screen.getByRole("radio", { name: /First half \(3 PM\)/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
-    await waitFor(() => expect(createFollowUp).toHaveBeenCalledWith(expect.objectContaining({ analysisId: "a1", actionIndex: 0, channel: "whatsapp", dueDate: "2026-11-09", dueHalf: "first_half", fmsFlowId: null, title: "Follow up: Call back with designs" })));
-    const firstKey = vi.mocked(createFollowUp).mock.calls[0]![0].requestKey;
-    expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
-    vi.mocked(fetchConversationIntegration).mockResolvedValue(integration({
-      suggestions: [{ analysis_id: "a1", action_index: 0, action: "Call back with designs", reason: "Asked for options", existing: { task_id: "t1" } }],
-      follow_ups: [{ follow_up_id: "f1", title: "Follow up: Call back with designs", created_at: "2026-11-06T06:00:00Z", channel: "whatsapp", status: "pending", task_id: "t1", due_at: "2026-11-09T09:30:00Z", due_half: "first_half", owner_name: "Asha" }],
-    }));
-    cleanup();
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="actions" />);
-    expect(await screen.findByText(/Follow-up created/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Review follow-up" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/tasks?task_id=t1");
-    expect(screen.getByText(/WhatsApp message · Asha/)).toBeTruthy();
-  });
-  it("keeps the AI's reading apart from the CRM result and shows readiness for each integration", async () => {
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="summary" />);
-    expect(await screen.findByText("Converted (AI-suggested)")).toBeTruthy();
-    expect(screen.getByText("Pending CRM confirmation")).toBeTruthy();
-    const ready = screen.getByRole("list", { name: "Integration status" });
-    expect(within(ready).getAllByRole("listitem").map((item) => item.firstChild?.textContent)).toEqual(["Client match", "CRM activity", "Task / FMS", "Notification"]);
-  });
-  it("explains a missing score instead of guessing, and notes retention expiry", async () => {
-    vi.mocked(fetchConversationCard).mockResolvedValue(card({ retention_expired: true }));
-    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot({ analyses: [{ ...analysis, status: "insufficient_evidence", raw_total: null, status_reasons: ["too_little_speech"], dimensions: [], output: {} }] }));
-    render(<ConversationDetail navigate={navigate} sessionId="sess" tab="coaching" />);
-    expect(await screen.findByText("No score", { selector: "p" })).toBeTruthy();
-    expect(screen.getByText("Too little speech to judge")).toBeTruthy();
-    expect(screen.getByText(/removed after the retention period/)).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Conversation audio" })).toBeNull();
-  });
-});
-
-describe("Today", () => {
-  it("sends suggested next actions to review instead of creating work with a preset time", async () => {
-    vi.mocked(fetchToday).mockResolvedValue(today({ next_actions: [{ session_id: "sess", analysis_id: "a1", action_index: 0, action: "Call back with designs", reason: null, created_at: "2026-11-05T06:00:00Z" }] }));
-    render(<TodayView canRecordUi navigate={navigate} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review follow-up" }));
-    expect(navigate).toHaveBeenCalledWith("/sales-recording/conversations/sess?tab=actions");
+describe("Home", () => {
+  it("lists what is suggested next and opens its chat instead of creating work", async () => {
+    vi.mocked(fetchToday).mockResolvedValue(today({ next_actions: [{ session_id: ID, analysis_id: "a1", action_index: 0, action: "Send photos", reason: null, created_at: "2026-11-05T06:00:00Z" }] }) as never);
+    const navigate = vi.fn(); render(<HomeView canRecordUi navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send photos" }));
+    expect(navigate).toHaveBeenCalledWith(`/sales-recording/conversations/${ID}`);
     expect(createFollowUp).not.toHaveBeenCalled();
   });
+  it("offers Start only to someone who may record", async () => {
+    vi.mocked(fetchToday).mockResolvedValue(today({ can_record: false }) as never);
+    render(<HomeView canRecordUi navigate={vi.fn()} />);
+    await screen.findByText("No chats yet");
+    expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
+  });
 });
 
-describe("Conversations list", () => {
-  it("sends URL filters to the server and pages with a cursor", async () => {
-    vi.mocked(fetchConversationPage).mockResolvedValueOnce({ rows: [card({ id: "a" })], has_more: true, is_reviewer: false })
-      .mockResolvedValueOnce({ rows: [card({ id: "b", created_at: "2026-11-04T06:00:00Z" })], has_more: false, is_reviewer: false });
-    render(<ConversationsView isReviewer={false} navigate={navigate} search="?stage=ready&q=ring" />);
-    await waitFor(() => expect(fetchConversationPage).toHaveBeenCalledWith({ q: "ring", stage: "ready" }));
-    expect(screen.getByRole("button", { name: "Remove filter: Ready" })).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    await waitFor(() => expect(fetchConversationPage).toHaveBeenLastCalledWith({ q: "ring", stage: "ready" }, { before: "2026-11-05T06:00:00Z", beforeId: "a" }));
-    expect(await screen.findByText(/That is everything that matches/)).toBeTruthy();
+describe("Customer chats", () => {
+  it("sends the filters in the address to the server and pages by position", async () => {
+    vi.mocked(fetchChatPage).mockResolvedValue(chatPage([card()], 45));
+    render(<ChatsView isReviewer navigate={vi.fn()} search="?outcome=follow_up&min_score=65&max_score=79.99&evil=1" />);
+    await waitFor(() => expect(fetchChatPage).toHaveBeenCalledWith({ outcome: "follow_up", min_score: 65, max_score: 79.99 }, 0));
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetchChatPage).toHaveBeenLastCalledWith({ outcome: "follow_up", min_score: 65, max_score: 79.99 }, 20));
   });
-  it("tells people when nothing matches and offers to clear filters", async () => {
-    vi.mocked(fetchConversationPage).mockResolvedValue({ rows: [], has_more: false, is_reviewer: false });
-    render(<ConversationsView isReviewer={false} navigate={navigate} search="?outcome=no_purchase" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+  it("puts a chosen filter in the address and filters by outcome from the figures", async () => {
+    const navigate = vi.fn(); render(<ChatsView isReviewer navigate={navigate} search="" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Converted/ }));
+    expect(navigate).toHaveBeenLastCalledWith("/sales-recording/conversations?outcome=converted");
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "review:waiting" } });
+    expect(navigate).toHaveBeenLastCalledWith("/sales-recording/conversations?review=waiting");
+  });
+  it("says when nothing matches and clears the filters", async () => {
+    vi.mocked(fetchChatPage).mockResolvedValue(chatPage([]));
+    const navigate = vi.fn(); render(<ChatsView isReviewer={false} navigate={navigate} search="?q=ring" />);
+    await screen.findByText("No chats match"); fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(navigate).toHaveBeenCalledWith("/sales-recording/conversations");
-  });
-  it("opens filters in a focus-managed drawer that closes with Escape", async () => {
-    vi.mocked(fetchConversationPage).mockResolvedValue({ rows: [], has_more: false, is_reviewer: false });
-    render(<ConversationsView isReviewer={false} navigate={navigate} search="" />);
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    expect(screen.getByRole("dialog", { name: "Filters" })).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByLabelText("Associate")).toBeNull();
   });
 });
 
-describe("Charts", () => {
-  it("offers the exact numbers as a table", () => {
-    render(<BarChart points={[{ key: "a", label: "1 Nov", value: 3 }, { key: "b", label: "2 Nov", value: 5 }]} title="Conversations per day" valueLabel="Conversations" />);
-    expect(screen.getByText(/Highest: 2 Nov, 5/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
-    expect(screen.getByRole("table")).toBeTruthy();
-    expect(screen.getByRole("rowheader", { name: "2 Nov" })).toBeTruthy();
+describe("One chat", () => {
+  const open = async (navigate = vi.fn(), tab: "review" | "transcript" = "review") => { render(<ChatDetail navigate={navigate} sessionId={ID} tab={tab} />); await screen.findByRole("heading", { name: "Bridal set" }); return navigate; };
+  it("shows who, what and why, and plays from a quoted moment for managers", async () => {
+    await open();
+    for (const text of ["First visit", "Bridal necklace", "Above the budget", "Never asked the budget.", "Ask for a range early.", "Is it hallmarked?"]) expect(await screen.findByText(text)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: /1:00 bridal necklace/ })[0]!);
+    await waitFor(() => expect(fetchEvidenceAudio).toHaveBeenCalledWith(ID, 58500, expect.any(Number)));
+  });
+  it("keeps audio, review tools, deletion and download from the salesperson", async () => {
+    as("staff"); vi.mocked(fetchConversationCard).mockResolvedValue(card({ is_reviewer: false, is_own: true })); vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot({ is_reviewer: false, analyses: [{ ...analysis, review_state: "approve", reviews: null }] }));
+    await open(); await screen.findByText("Never asked the budget.");
+    for (const name of ["Play", "Approve", "Delete chat", "Download audio", "Correct transcript"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByLabelText("Outcome")).toBeTruthy();
+  });
+  it("offers deletion and download only with their own permissions", async () => {
+    as("super_admin", "recording.review", "recording.delete", "recording.download_audio");
+    const navigate = await open(); expect(await screen.findByRole("button", { name: "Download audio" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete chat" }));
+    const dialog = within(screen.getByRole("dialog")); const confirm = dialog.getByRole("button", { name: "Delete chat" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Customer asked" } }); fireEvent.click(confirm);
+    await waitFor(() => expect(deleteConversation).toHaveBeenCalledWith(ID, "Customer asked"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sales-recording/conversations"));
+  });
+  it("marks the AI's outcome as a suggestion and saves the one a person sets", async () => {
+    await open(); expect(screen.getByText("AI suggestion")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "converted" } });
+    await waitFor(() => expect(setChatOutcome).toHaveBeenCalledWith(ID, "converted"));
+  });
+  it("steps through the coaching notes, weakest first, and takes back a mark that was not saved", async () => {
+    await open(); await screen.findByText("Never asked the budget."); expect(screen.getByText("Missed")).toBeTruthy();
+    vi.mocked(rateCoachingNote).mockRejectedValueOnce(new WorkspaceError("No.", "denied"));
+    fireEvent.click(screen.getByRole("button", { name: "Useful" })); expect(rateCoachingNote).toHaveBeenCalledWith("a1", "budget_asked", true);
+    await screen.findByText("No."); expect(screen.getByRole("button", { name: "Useful" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Next note" })); expect(screen.getByText("No goodbye.")).toBeTruthy();
+  });
+  it("approves, needs a reason to flag, and asks for a new score", async () => {
+    await open(); fireEvent.click(await screen.findByRole("button", { name: "Approve" })); await waitFor(() => expect(reviewAnalysis).toHaveBeenCalledWith("a1", "approve", null));
+    fireEvent.click(screen.getByRole("button", { name: "More" })); await waitFor(() => expect((screen.getByRole("button", { name: "Flag" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Flag" })); await screen.findByText("Write a short reason first."); expect(reviewAnalysis).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Note or reason"), { target: { value: "Check the price talk" } }); await waitFor(() => expect((screen.getByRole("button", { name: "Score again" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Score again" })); await waitFor(() => expect(requestRescore).toHaveBeenCalledWith(ID, "Check the price talk"));
+  });
+  it("expands and collapses every scored area at once", async () => {
+    await open(); fireEvent.click(await screen.findByRole("button", { name: "Expand all" }));
+    expect(screen.getByRole("button", { name: /Greeting & SOP/ }).getAttribute("aria-expanded")).toBe("true"); expect(screen.getByText("Asked the budget")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" })); expect(screen.getByRole("button", { name: /Greeting & SOP/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+  it("searches the transcript and saves only the lines that changed", async () => {
+    await open(vi.fn(), "transcript"); fireEvent.change(await screen.findByLabelText("Search transcript"), { target: { value: "bridal" } }); expect(screen.getByText("1 of 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Correct transcript" })); fireEvent.change(screen.getAllByLabelText("Words spoken")[1]!, { target: { value: "mujhe bridal set chahiye" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save correction" })); await screen.findByText("Write a short reason first."); expect(correctTranscript).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Misheard" } }); fireEvent.click(screen.getByRole("button", { name: "Save correction" }));
+    await waitFor(() => expect(correctTranscript).toHaveBeenCalledWith(ID, "r1", [{ segment_id: "s2", raw_text: "mujhe bridal set chahiye" }], "Misheard"));
+  });
+  it("says why there is no review, and that an old chat was removed", async () => {
+    vi.mocked(fetchConversationCard).mockResolvedValue(card({ analysis: null, retention_expired: true })); vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot({ analyses: [], segments: [], revisions: [], revision_id: null }));
+    render(<ChatDetail navigate={vi.fn()} sessionId={ID} tab="review" />);
+    expect(await screen.findByText(/removed after the retention period/)).toBeTruthy(); expect(screen.queryByLabelText("Outcome")).toBeNull(); expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+  });
+});
+
+describe("Action items", () => {
+  it("counts each state, marks one done, and asks before it becomes a task", async () => {
+    render(<ActionsView isReviewer navigate={vi.fn()} />); await screen.findByText("Call back with designs"); expect(screen.getByRole("button", { name: /Assigned.*2/ })).toBeTruthy(); expect(screen.getByText("1 overdue")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done: Call back with designs" })); await waitFor(() => expect(markActionDone).toHaveBeenCalledWith("a1", 0, true));
+    fireEvent.click(screen.getByRole("button", { name: "Assign: Call back with designs" })); expect(createFollowUp).not.toHaveBeenCalled();
+    const dialog = within(screen.getByRole("dialog")); fireEvent.change(dialog.getByLabelText("Due day"), { target: { value: "2099-01-02" } }); fireEvent.change(dialog.getByLabelText("By"), { target: { value: "first_half" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(createFollowUp).toHaveBeenCalledWith(expect.objectContaining({ analysisId: "a1", actionIndex: 0, channel: "whatsapp", dueDate: "2099-01-02", dueHalf: "first_half", ownerId: null })));
+    expect(await screen.findByText("Task created.")).toBeTruthy();
+  });
+  it("links to the task once there is one instead of offering another", async () => {
+    vi.mocked(fetchActionItems).mockResolvedValue(actionPage([action({ state: "assigned", task_id: "t9", owner_name: "Meera" })]));
+    const navigate = vi.fn(); render(<ActionsView isReviewer navigate={navigate} />); fireEvent.click(await screen.findByRole("button", { name: "Open task" }));
+    expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t9"); expect(screen.queryByRole("button", { name: /^Assign:/ })).toBeNull();
+  });
+});
+
+describe("Device tracking", () => {
+  it("shows contact, recording and battery, and leaves an unknown battery out", async () => {
+    const row = { device_id: "d1", name: null, code: "AB12CD", employee_name: "Asha", branch_name: "Store", can_manage: false, online: true, recording: "recording", online_ms: 3_600_000, recorded_ms: 1_800_000, sessions: 2, battery_percent: 18, battery_charging: false, battery_at: null, last_seen_at: "2026-11-05T06:00:00Z", open_session_id: null } as const;
+    vi.mocked(fetchDeviceOverview).mockResolvedValue({ total: 2, summary: { devices: 2, active: 0, moderate: 1, none: 1, average_recorded_ms: 900_000, online: 1, interrupted: 0, top: "Asha" }, rows: [row, { ...row, device_id: "d2", employee_name: "Rohan", battery_percent: null, recording: "idle", online: false }] });
+    render(<DevicesView navigate={vi.fn()} />); expect((await screen.findAllByText("Device AB12CD · Store")).length).toBe(2);
+    expect(screen.getByText("18%")).toBeTruthy(); expect(screen.getAllByText(/^Battery/).length).toBe(1); expect(screen.queryByRole("button", { name: /Name .* device/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Contact"), { target: { value: "offline" } }); await waitFor(() => expect(fetchDeviceOverview).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.any(String) }), "offline", 0, 20));
   });
 });

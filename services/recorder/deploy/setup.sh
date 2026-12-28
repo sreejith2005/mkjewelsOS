@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Sets up, updates and checks the Store Intelligence server. On the server:  sudo bash setup.sh
+# Run it again after changing .env or getting newer code: it asks only what is missing (sudo bash setup.sh ask = everything again).
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
+cd "$(dirname "$0")"
+umask 077
+touch .env
+again=${1:-}
+backup=/jewelos/recorder/env # AWS Parameter Store, encrypted: a new server gets its settings back from here.
+
+value() { sed -n "s/^$1=//p" .env | tail -1; }
+put() { # name value: replaces the line or adds it
+  local rest; rest=$(grep -v "^$1=" .env || true)
+  printf '%s\n%s=%s\n' "$rest" "$1" "$2" | sed '/^$/d' > .env.new && mv .env.new .env
+}
+ask() { # name question default [secret]
+  local now answer; now=$(value "$1")
+  if [ -n "$now" ] && [ "$again" != ask ]; then return; fi
+  now=${now:-$3}
+  if [ "${4:-}" = secret ]; then read -r -s -p "$2 ${now:+[Enter keeps the saved one] }: " answer; echo
+  else read -r -p "$2 ${now:+[$now] }: " answer; fi
+  answer=${answer:-$now}
+  [ -n "$answer" ] || { echo "This one is needed."; exit 1; }
+  put "$1" "$(printf %s "$answer" | tr -d '[:space:]')"
+}
+
+echo "== 1. Settings"
+# Bucket, key and region come from the CloudFormation stack (aws.yaml).
+region=$(sed -n 's/^AWS_DEFAULT_REGION=//p' /opt/jewelos/aws.env 2>/dev/null || true); region=${region:-ap-south-1}
+if [ -z "$(value RECORDER_BACKEND_SECRET)" ]; then
+  if aws ssm get-parameter --region "$region" --name "$backup" --with-decryption --query Parameter.Value --output text > .env.new 2>/dev/null; then mv .env.new .env; echo "Settings of the earlier server restored."; else rm -f .env.new; fi
+fi
+if [ -f /opt/jewelos/aws.env ]; then while IFS='=' read -r name found; do [ -z "$name" ] || put "$name" "$found"; done < /opt/jewelos/aws.env; fi
+[ -n "$(value AWS_DEFAULT_REGION)" ] || put AWS_DEFAULT_REGION "$region"
+ask RECORDER_DOMAIN "Address of this server, such as rec.yourdomain.com" ""
+ask RECORDER_ORIGINS "Address of JewelOS" "https://mkjewels-os.vercel.app"
+ask RECORDER_EDGE_URL "Supabase function" "https://yimafxhuwgfhvzczqqdd.supabase.co/functions/v1/recorder-ingest"
+ask RECORDER_BUCKET "Audio bucket (CloudFormation output Bucket)" ""
+ask RECORDER_KMS_KEY_ARN "Key ARN (CloudFormation output KeyArn)" ""
+ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret
+[ -n "$(value RECORDER_GPU_TOKEN)" ] || put RECORDER_GPU_TOKEN "$(openssl rand -hex 32)"
+[ -n "$(value RECORDER_BACKEND_SECRET)" ] || put RECORDER_BACKEND_SECRET "$(openssl rand -hex 32)"
+# Settings that were never set start with their defaults from .env.example.
+while IFS='=' read -r name found; do grep -q "^$name=" .env || put "$name" "$found"; done < <(grep -E '^[A-Z_]+=' .env.example)
+aws ssm put-parameter --region "$region" --name "$backup" --type SecureString --overwrite --value file://.env >/dev/null 2>&1 || echo "Note: the settings could not be backed up to AWS. Everything else goes on."
+
+echo "== 2. Programs"
+command -v docker >/dev/null || { echo "Docker is missing. Use the server image named in aws.yaml."; exit 1; }
+docker compose version >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y -qq docker-compose-plugin || apt-get install -y -qq docker-compose-v2; }
+docker run --rm --gpus all ubuntu:22.04 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || { echo "The GPU is not visible to Docker."; exit 1; }
+
+echo "== 3. Build and start (the first time downloads several GB)"
+docker compose build --pull
+docker compose up -d --remove-orphans
+docker image prune -f >/dev/null
+if [ "$(value RECORDER_ANALYZER_KIND)" = ollama ]; then docker compose exec -T ollama ollama pull "$(value RECORDER_ANALYZER_MODEL)"; fi
+
+if [ ! -f .supabase-saved ]; then # Shown until it has been confirmed once; delete the file to see it again.
+  cat <<TEXT
+
+== 4. Copy these into Supabase now
+   Supabase > jewelos-prod > Edge Functions > Secrets. Add these four:
+     RECORDER_INGEST_SECRET     $(value RECORDER_BACKEND_SECRET)
+     RECORDER_UPLOAD_URL        https://$(value RECORDER_DOMAIN)
+     RECORDER_STREAM_URL        wss://$(value RECORDER_DOMAIN)
+     RECORDER_ALLOWED_ORIGINS   $(value RECORDER_ORIGINS)
+   The first one is a password: paste it only there.
+TEXT
+  read -r -p "   Press Enter when all four are saved. " _
+  touch .supabase-saved
+fi
+
+echo "== 5. Check"
+docker compose run --rm analysis python check.py

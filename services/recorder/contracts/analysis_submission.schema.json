@@ -1,129 +1,5 @@
 {
   "$defs": {
-    "AnalysisOutput": {
-      "additionalProperties": false,
-      "description": "No field exists for age, gender, emotion, religion, caste or other sensitive attributes.",
-      "properties": {
-        "analyzer_confidence": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Analyzer Confidence",
-          "type": "number"
-        },
-        "coaching_gaps": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 5,
-          "title": "Coaching Gaps",
-          "type": "array"
-        },
-        "coaching_interventions": {
-          "items": {
-            "$ref": "#/$defs/Intervention"
-          },
-          "maxItems": 3,
-          "minItems": 1,
-          "title": "Coaching Interventions",
-          "type": "array"
-        },
-        "coaching_strengths": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 5,
-          "title": "Coaching Strengths",
-          "type": "array"
-        },
-        "competitor_mentions": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 10,
-          "title": "Competitor Mentions",
-          "type": "array"
-        },
-        "customer_concerns": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 10,
-          "title": "Customer Concerns",
-          "type": "array"
-        },
-        "customer_requirements": {
-          "$ref": "#/$defs/Requirements"
-        },
-        "key_points": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 5,
-          "minItems": 3,
-          "title": "Key Points",
-          "type": "array"
-        },
-        "next_best_actions": {
-          "items": {
-            "$ref": "#/$defs/NextAction"
-          },
-          "maxItems": 5,
-          "title": "Next Best Actions",
-          "type": "array"
-        },
-        "policy_findings": {
-          "items": {
-            "$ref": "#/$defs/PolicyFinding"
-          },
-          "maxItems": 10,
-          "title": "Policy Findings",
-          "type": "array"
-        },
-        "product_interests": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 10,
-          "title": "Product Interests",
-          "type": "array"
-        },
-        "purchase_blockers": {
-          "items": {
-            "$ref": "#/$defs/Claim"
-          },
-          "maxItems": 10,
-          "title": "Purchase Blockers",
-          "type": "array"
-        },
-        "signals": {
-          "$ref": "#/$defs/Signals"
-        },
-        "summary": {
-          "maxLength": 600,
-          "minLength": 1,
-          "title": "Summary",
-          "type": "string"
-        }
-      },
-      "required": [
-        "summary",
-        "key_points",
-        "product_interests",
-        "customer_requirements",
-        "customer_concerns",
-        "competitor_mentions",
-        "purchase_blockers",
-        "coaching_strengths",
-        "coaching_gaps",
-        "coaching_interventions",
-        "next_best_actions",
-        "signals",
-        "policy_findings",
-        "analyzer_confidence"
-      ],
-      "title": "AnalysisOutput",
-      "type": "object"
-    },
     "AnalyzerInfo": {
       "additionalProperties": false,
       "properties": {
@@ -171,6 +47,44 @@
       "title": "AnalyzerInfo",
       "type": "object"
     },
+    "BuyingFor": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "enum": [
+            "self",
+            "partner",
+            "family",
+            "gift",
+            "other"
+          ],
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "evidence",
+        "value"
+      ],
+      "title": "BuyingFor",
+      "type": "object"
+    },
     "Claim": {
       "additionalProperties": false,
       "properties": {
@@ -195,6 +109,60 @@
         "evidence"
       ],
       "title": "Claim",
+      "type": "object"
+    },
+    "CustomerFacts": {
+      "additionalProperties": false,
+      "description": "What the customer said about the visit; null when it was not said. No personal traits.",
+      "properties": {
+        "buying_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuyingFor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "how_found": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HowFound"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "occasion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Occasion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "visit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Visit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "visit",
+        "buying_for",
+        "occasion",
+        "how_found"
+      ],
+      "title": "CustomerFacts",
       "type": "object"
     },
     "DimensionResult": {
@@ -275,6 +243,47 @@
       "title": "EvidenceRef",
       "type": "object"
     },
+    "HowFound": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "enum": [
+            "walked_by",
+            "referral",
+            "existing_customer",
+            "social_media",
+            "online_search",
+            "advertisement",
+            "event",
+            "other"
+          ],
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "evidence",
+        "value"
+      ],
+      "title": "HowFound",
+      "type": "object"
+    },
     "Intervention": {
       "additionalProperties": false,
       "properties": {
@@ -317,6 +326,16 @@
           "title": "Action",
           "type": "string"
         },
+        "channel": {
+          "enum": [
+            "call",
+            "whatsapp",
+            "visit",
+            "other"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
         "evidence": {
           "items": {
             "$ref": "#/$defs/EvidenceRef"
@@ -331,14 +350,67 @@
           "minLength": 1,
           "title": "Reason",
           "type": "string"
+        },
+        "timing": {
+          "enum": [
+            "today",
+            "this_week",
+            "later"
+          ],
+          "title": "Timing",
+          "type": "string"
         }
       },
       "required": [
         "action",
         "reason",
-        "evidence"
+        "evidence",
+        "channel",
+        "timing"
       ],
       "title": "NextAction",
+      "type": "object"
+    },
+    "Occasion": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "enum": [
+            "wedding",
+            "engagement",
+            "anniversary",
+            "birthday",
+            "festival",
+            "baby",
+            "daily_wear",
+            "investment",
+            "other"
+          ],
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "evidence",
+        "value"
+      ],
+      "title": "Occasion",
       "type": "object"
     },
     "PolicyFinding": {
@@ -552,6 +624,289 @@
       ],
       "title": "Signals",
       "type": "object"
+    },
+    "SubmittedCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "area": {
+          "pattern": "^[a-z][a-z0-9_]{1,39}$",
+          "title": "Area",
+          "type": "string"
+        },
+        "coach": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Coach"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 3,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gap"
+        },
+        "key": {
+          "pattern": "^[a-z][a-z0-9_]{1,39}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rating"
+        }
+      },
+      "required": [
+        "key",
+        "rating",
+        "gap",
+        "coach",
+        "evidence",
+        "area",
+        "label"
+      ],
+      "title": "SubmittedCheck",
+      "type": "object"
+    },
+    "SubmittedOutput": {
+      "additionalProperties": false,
+      "description": "What the database stores: each step carries its area and label from the rubric that was used.",
+      "properties": {
+        "analyzer_confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Analyzer Confidence",
+          "type": "number"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SubmittedCheck"
+          },
+          "maxItems": 60,
+          "title": "Checks",
+          "type": "array"
+        },
+        "coaching_gaps": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 5,
+          "title": "Coaching Gaps",
+          "type": "array"
+        },
+        "coaching_interventions": {
+          "items": {
+            "$ref": "#/$defs/Intervention"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Coaching Interventions",
+          "type": "array"
+        },
+        "coaching_strengths": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 5,
+          "title": "Coaching Strengths",
+          "type": "array"
+        },
+        "competitor_mentions": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 10,
+          "title": "Competitor Mentions",
+          "type": "array"
+        },
+        "customer": {
+          "$ref": "#/$defs/CustomerFacts"
+        },
+        "customer_concerns": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 10,
+          "title": "Customer Concerns",
+          "type": "array"
+        },
+        "customer_questions": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 10,
+          "title": "Customer Questions",
+          "type": "array"
+        },
+        "customer_requirements": {
+          "$ref": "#/$defs/Requirements"
+        },
+        "key_points": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 5,
+          "minItems": 3,
+          "title": "Key Points",
+          "type": "array"
+        },
+        "next_best_actions": {
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          },
+          "maxItems": 5,
+          "title": "Next Best Actions",
+          "type": "array"
+        },
+        "policy_findings": {
+          "items": {
+            "$ref": "#/$defs/PolicyFinding"
+          },
+          "maxItems": 10,
+          "title": "Policy Findings",
+          "type": "array"
+        },
+        "preferences": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 8,
+          "title": "Preferences",
+          "type": "array"
+        },
+        "product_interests": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 10,
+          "title": "Product Interests",
+          "type": "array"
+        },
+        "purchase_blockers": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 10,
+          "title": "Purchase Blockers",
+          "type": "array"
+        },
+        "signals": {
+          "$ref": "#/$defs/Signals"
+        },
+        "summary": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "tip": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Tip",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "tip",
+        "customer",
+        "preferences",
+        "customer_questions",
+        "checks",
+        "key_points",
+        "product_interests",
+        "customer_requirements",
+        "customer_concerns",
+        "competitor_mentions",
+        "purchase_blockers",
+        "coaching_strengths",
+        "coaching_gaps",
+        "coaching_interventions",
+        "next_best_actions",
+        "signals",
+        "policy_findings",
+        "analyzer_confidence"
+      ],
+      "title": "SubmittedOutput",
+      "type": "object"
+    },
+    "Visit": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "enum": [
+            "first_visit",
+            "returning"
+          ],
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "evidence",
+        "value"
+      ],
+      "title": "Visit",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -570,7 +925,7 @@
     "output": {
       "anyOf": [
         {
-          "$ref": "#/$defs/AnalysisOutput"
+          "$ref": "#/$defs/SubmittedOutput"
         },
         {
           "additionalProperties": {

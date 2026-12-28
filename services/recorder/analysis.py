@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from contracts import ModelResponse
 from prompts import PROMPT_VERSION, REPAIR_PROMPT, SYSTEM_PROMPT, build_user_prompt
+from lease import keep_lease
 from recorder import Boundary, Fault
 from redact import quote_in
 
@@ -114,12 +115,38 @@ async def run_analyzer(analyzer: Analyzer, job: dict[str, Any], repair_attempts:
     raise Fault(422, 'invalid_model_output')
 
 
-def submission(response: ModelResponse | None, analyzer: Analyzer | None, fallback_reason: str | None) -> dict[str, Any]:
+def complete_output(response: ModelResponse, job: dict[str, Any]) -> dict[str, Any]:
+    """The output as the database stores it.
+
+    The parts below help the reader but do not make the score, so a quote that is not in the
+    transcript only drops that part; the parts above were already refused and repaired.
+    """
+    output = response.output.model_dump(mode='json') if response.output else {}
+    segments = {s['segment_id']: s for s in job['segments']}
+
+    def verified(refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [ref for ref in refs if (segment := segments.get(ref['segment_id'])) is not None
+                and quote_in(ref['quote'], segment.get('raw_text'), segment.get('display_text'), segment.get('translation_en'))]
+    for name in ('preferences', 'customer_questions'):
+        output[name] = [{**claim, 'evidence': refs} for claim in output[name] if (refs := verified(claim['evidence']))]
+    output['customer'] = {name: ({**fact, 'evidence': refs} if fact and (refs := verified(fact['evidence'])) else None) for name, fact in output['customer'].items()}
+    steps = {step['key']: (dimension['key'], step['label']) for dimension in job['rubric']['dimensions'] for step in dimension.get('checks') or []}
+    checks: dict[str, dict[str, Any]] = {}
+    for check in output['checks']:
+        if check['key'] in steps and check['key'] not in checks:
+            area, label = steps[check['key']]
+            low = check['rating'] is not None and check['rating'] < 7
+            checks[check['key']] = {**check, 'area': area, 'label': label[:80], 'gap': check['gap'] if low else None, 'coach': check['coach'] if low else None, 'evidence': verified(check['evidence'])}
+    output['checks'] = [checks[key] for key in steps if key in checks]
+    return output
+
+
+def submission(response: ModelResponse | None, analyzer: Analyzer | None, fallback_reason: str | None, job: dict[str, Any]) -> dict[str, Any]:
     if response is None or response.status_hint == 'insufficient_evidence':
         status, output, dimensions = 'insufficient_evidence', {}, []
     else:
         status = 'scored'
-        output = response.output.model_dump(mode='json') if response.output else {}
+        output = complete_output(response, job)
         dimensions = [d.model_dump(mode='json') for d in response.dimensions]
     return {
         'status_hint': status,
@@ -138,14 +165,14 @@ def submission(response: ModelResponse | None, analyzer: Analyzer | None, fallba
 async def analyze_job(job: dict[str, Any], primary: Analyzer, fallback: Analyzer | None = None, repair_attempts: int = 2) -> dict[str, Any]:
     """Returns the analysis_submit `result`. A fallback is used only when configured and is always recorded."""
     if insufficient_speech(job):
-        return submission(None, None, None)
+        return submission(None, None, None, job)
     try:
-        return submission(await run_analyzer(primary, job, repair_attempts), primary, None)
+        return submission(await run_analyzer(primary, job, repair_attempts), primary, None, job)
     except Fault as exc:
         if fallback is None:
             raise
         reason = 'primary_invalid_output' if exc.code == 'invalid_model_output' else 'primary_unavailable'
-    return submission(await run_analyzer(fallback, job, repair_attempts), fallback, reason)
+    return submission(await run_analyzer(fallback, job, repair_attempts), fallback, reason, job)
 
 
 class AnalysisWorker:
@@ -155,7 +182,7 @@ class AnalysisWorker:
         self.worker_id = worker_id or str(uuid4())
         self.supported = supported_job_versions
         self.repair_attempts = repair_attempts
-        self.timeout = timeout_seconds  # Below the 5-minute database lease.
+        self.timeout = timeout_seconds  # The database lease (5 minutes) is kept while the model works.
 
     async def once(self) -> bool:
         job = (await self.boundary.call('analysis_claim', {'worker_id': self.worker_id})).get('job')
@@ -168,7 +195,7 @@ class AnalysisWorker:
                 # Explicit versioning: an unknown pipeline version is never run with today's prompt.
                 code, retryable = 'unsupported_job_version', False
                 raise Fault(422, code)
-            async with asyncio.timeout(self.timeout):
+            async with keep_lease(self.boundary, lease, 'analysis', 60), asyncio.timeout(self.timeout):
                 result = await analyze_job(job, self.primary, self.fallback, self.repair_attempts)
             await self.boundary.call('analysis_submit', {**lease, 'result': result})
             return True

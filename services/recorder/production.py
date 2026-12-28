@@ -1,7 +1,7 @@
 """Production entry points. No local/test backend or plaintext mode can be selected here."""
 import asyncio
 import os
-from adapters import EdgeBoundary,S3Objects,PrivateGPU,PrivateAnalyzer
+from adapters import EdgeBoundary,S3Objects,PrivateGPU,PrivateAnalyzer,BedrockAnalyzer,OllamaAnalyzer
 from analysis import AnalysisWorker
 from recorder import Settings,create_app
 from worker import Worker
@@ -24,21 +24,39 @@ async def worker_main():
     # Worker refuses startup until optional private processor is explicitly configured.
     processor=PrivateGPU(os.environ['RECORDER_GPU_URL'],os.environ['RECORDER_GPU_TOKEN'],tuple(os.environ['RECORDER_GPU_HOSTS'].split(',')))
     worker=Worker(*dependencies(),processor,coaching_enabled=os.environ.get('RECORDER_COACHING_ENABLED')=='true',
-                  finalize_transcripts=os.environ.get('RECORDER_FINALIZE_TRANSCRIPTS')=='true')
+                  finalize_transcripts=os.environ.get('RECORDER_FINALIZE_TRANSCRIPTS')=='true',
+                  live_text=os.environ.get('RECORDER_LIVE_TEXT','true')=='true')
     await worker.run()
 
 
-def _analyzer(prefix: str) -> PrivateAnalyzer:
-    return PrivateAnalyzer(os.environ[prefix+'_URL'],os.environ[prefix+'_TOKEN'],tuple(os.environ[prefix+'_HOSTS'].split(',')),
-                           os.environ[prefix+'_PROVIDER'],os.environ[prefix+'_MODEL'])
+def _hosts(prefix: str) -> tuple[str,...]:
+    return tuple(v.strip() for v in os.environ[prefix+'_HOSTS'].split(',') if v.strip())
+
+
+def _analyzer(prefix: str):
+    """The model that reads transcripts. Changing it is configuration only: <prefix>_KIND and <prefix>_MODEL."""
+    kind=os.environ.get(prefix+'_KIND','gateway')
+    if kind=='bedrock':
+        return BedrockAnalyzer(os.environ[prefix+'_REGION'],os.environ[prefix+'_MODEL'],os.environ.get(prefix+'_EFFORT',''))
+    if kind=='ollama':
+        think={'true':True,'false':False}.get(os.environ.get(prefix+'_THINK',''))
+        return OllamaAnalyzer(os.environ[prefix+'_URL'],_hosts(prefix),os.environ[prefix+'_MODEL'],int(os.environ.get(prefix+'_CONTEXT') or 32768),think)
+    if kind!='gateway':
+        raise ValueError(prefix+'_KIND must be bedrock, ollama or gateway')
+    return PrivateAnalyzer(os.environ[prefix+'_URL'],os.environ[prefix+'_TOKEN'],_hosts(prefix),os.environ[prefix+'_PROVIDER'],os.environ[prefix+'_MODEL'])
+
+
+def fallback_analyzer():
+    configured=os.environ.get('RECORDER_ANALYZER_FALLBACK_KIND') or os.environ.get('RECORDER_ANALYZER_FALLBACK_URL')
+    return _analyzer('RECORDER_ANALYZER_FALLBACK') if configured else None
 
 
 async def analysis_main():
     # Separate process. Refuses startup without an explicit primary analyzer; fallback only if fully configured.
     edge=EdgeBoundary(os.environ['RECORDER_EDGE_URL'],os.environ['RECORDER_BACKEND_SECRET'])
-    fallback=_analyzer('RECORDER_ANALYZER_FALLBACK') if os.environ.get('RECORDER_ANALYZER_FALLBACK_URL') else None
     versions=frozenset(v.strip() for v in os.environ.get('RECORDER_ANALYSIS_JOB_VERSIONS','mk-sales-v1').split(',') if v.strip())
-    await AnalysisWorker(edge,_analyzer('RECORDER_ANALYZER'),fallback,supported_job_versions=versions).run()
+    await AnalysisWorker(edge,_analyzer('RECORDER_ANALYZER'),fallback_analyzer(),supported_job_versions=versions,
+                         timeout_seconds=float(os.environ.get('RECORDER_ANALYSIS_TIMEOUT_SECONDS') or 900)).run()
 
 
 if __name__=='__main__':

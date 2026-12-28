@@ -5,8 +5,10 @@ export interface RecorderBoundaryConfig {
 const actions = new Set(['redeem','check_chunk','chunk','commit','event','alert','heartbeat','claim_job','finish_job','health','reconcile']);
 // Store Intelligence analysis (migration 0379): routed to recording_analysis_ingest.
 const analysisActions = new Set(['transcript_finalize','analysis_claim','analysis_submit','analysis_fail','analysis_reconcile','analysis_health']);
-// Only these two carry a whole transcript or analysis; everything else keeps the small limit.
-const largeBodyActions = new Set(['transcript_finalize','analysis_submit']);
+// Long conversations, live text off and erased audio (migration 0650): routed to recording_worker_ingest.
+const workerActions = new Set(['claim_final','event_batch','lease_extend','purge_claim','purge_done']);
+// Only these carry a whole transcript or analysis; everything else keeps the small limit.
+const largeBodyActions = new Set(['transcript_finalize','analysis_submit','event_batch']);
 // Evidence playback (migration 0381): the recorder service redeems a reviewer's single-use ticket.
 const playbackActions = new Set(['playback_redeem']);
 const SMALL_BODY = 40000;
@@ -43,9 +45,9 @@ export async function handleRecorder(req:Request,kind:'session'|'ingest',c:Recor
   if(body.action==='playback'){rpc='recording_playback_ticket';args={p_session_id:body.session_id,p_start_ms:body.start_ms,p_end_ms:body.end_ms};}
   else {rpc='recorder_issue_ticket';args={p_device_id:body.device_id,p_request_id:body.action==='start'?body.request_id:null,p_session_id:body.action==='ticket'?body.session_id:null,p_consent:body.action==='start'&&body.consent===true,p_consent_version:body.consent_version??null};}
  }else{
-  if(typeof body.action!=='string'||!(actions.has(body.action)||analysisActions.has(body.action)||playbackActions.has(body.action))||!body.payload||typeof body.payload!=='object'||Array.isArray(body.payload)) return json({error:'invalid_action'},400);
+  if(typeof body.action!=='string'||!(actions.has(body.action)||analysisActions.has(body.action)||playbackActions.has(body.action)||workerActions.has(body.action))||!body.payload||typeof body.payload!=='object'||Array.isArray(body.payload)) return json({error:'invalid_action'},400);
   if(requested!==null&&requested!==body.action) return json({error:'invalid_action'},400);
-  rpc=analysisActions.has(body.action)?'recording_analysis_ingest':playbackActions.has(body.action)?'recording_playback_ingest':'recorder_ingest';args={p_action:body.action,p_payload:body.payload};
+  rpc=analysisActions.has(body.action)?'recording_analysis_ingest':playbackActions.has(body.action)?'recording_playback_ingest':workerActions.has(body.action)?'recording_worker_ingest':'recorder_ingest';args={p_action:body.action,p_payload:body.payload};
  }
  try {
   const key=kind==='session'?c.anonKey:c.serviceKey;

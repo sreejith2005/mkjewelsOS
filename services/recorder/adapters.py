@@ -21,6 +21,17 @@ def https_endpoint(url: str) -> str:
     return url
 
 
+def private_endpoint(url: str, allowed_hosts: tuple[str,...]) -> str:
+    """HTTPS to a host on the list. Plain HTTP only inside one machine: loopback, or a container name (no dot, so never public DNS)."""
+    parsed=urlsplit(url)
+    host=parsed.hostname or ''
+    if host not in allowed_hosts:
+        raise ValueError('Endpoint host is not on the allowed list')
+    if parsed.scheme=='http' and (host in ('localhost','127.0.0.1') or '.' not in host) and not (parsed.username or parsed.password or parsed.query or parsed.fragment):
+        return url
+    return https_endpoint(url)
+
+
 async def read_json(response: httpx.Response, maximum: int) -> dict[str, Any]:
     data=bytearray()
     async for part in response.aiter_bytes():
@@ -62,7 +73,8 @@ class S3Objects:
         if not bucket or not kms_key:
             raise ValueError('private bucket and KMS key required')
         self.bucket,self.kms_key=bucket,kms_key
-        self.client=client or boto3.client('s3',config=Config(connect_timeout=3,read_timeout=10,retries={'max_attempts':2,'mode':'standard'},signature_version='s3v4'))
+        self.client=client or boto3.client('s3',config=Config(connect_timeout=3,read_timeout=10,retries={'max_attempts':2,'mode':'standard'},signature_version='s3v4',
+                                                         s3={'addressing_style':'virtual'}))  # Signed links name the bucket's own region: <bucket>.s3.<region>.amazonaws.com.
 
     def key(self, key: str) -> str:
         if not key.startswith('recordings/') or '..' in key or '\\' in key or len(key)>512:
@@ -106,6 +118,16 @@ class S3Objects:
             raise Fault(409,'audio_integrity')
         return data
 
+    async def delete(self, keys: list[str]) -> None:
+        scoped=[self.key(key) for key in keys]
+        for at in range(0,len(scoped),1000):
+            try:
+                result=await asyncio.to_thread(self.client.delete_objects,Bucket=self.bucket,Delete={'Objects':[{'Key':key} for key in scoped[at:at+1000]],'Quiet':True})
+            except Exception:
+                raise Fault(503,'object_unavailable') from None
+            if result.get('Errors'):
+                raise Fault(503,'object_not_erased')
+
     async def health(self) -> bool:
         try:
             await asyncio.to_thread(self.client.head_bucket,Bucket=self.bucket)
@@ -116,24 +138,27 @@ class S3Objects:
 
 class PrivateGPU:
     def __init__(self, url: str, token: str, allowed_hosts: tuple[str,...], client: httpx.AsyncClient | None = None):
-        self.url=https_endpoint(url)
-        if urlsplit(url).hostname not in allowed_hosts or not token:
+        self.url=private_endpoint(url,allowed_hosts)
+        if not token:
             raise ValueError('Explicit private GPU hostname and credential required')
         self.token=token
         self.client=client or httpx.AsyncClient(timeout=85,follow_redirects=False,limits=httpx.Limits(max_connections=2))
 
-    async def transcribe(self, job: dict[str,Any], manifest: list[dict[str,Any]]) -> list[dict[str,Any]]:
+    async def transcribe(self, job: dict[str,Any], manifest: list[dict[str,Any]]) -> dict[str,Any]:
         # Verified private adapter fetches signed objects, resamples/context-trims, and returns per-chunk text.
         # No legacy public endpoint, manager password, identity-by-name, or legacy database access.
+        # A finished conversation may take about as long as it lasted (worker.final_deadline cuts it off).
+        timeout=httpx.Timeout(10,read=60+2*len(manifest)+60) if job['kind']=='final' else 85
         try:
-            async with self.client.stream('POST',self.url,headers={'Authorization':'Bearer '+self.token},json={'job_id':job['id'],'session_id':job['session']['id'],'kind':job['kind'],'format':{'encoding':'pcm_s16le','sample_rate':16000,'channels':1},'chunks':manifest}) as response:
+            async with self.client.stream('POST',self.url,timeout=timeout,headers={'Authorization':'Bearer '+self.token},json={'job_id':job['id'],'session_id':job['session']['id'],'kind':job['kind'],'format':{'encoding':'pcm_s16le','sample_rate':16000,'channels':1},'chunks':manifest}) as response:
                 if response.status_code!=200:
                     raise Fault(503,'processor_unavailable')
-                result=await read_json(response,4*1024*1024)
+                result=await read_json(response,16*1024*1024)
                 segments=result.get('segments')
                 if not isinstance(segments,list):
                     raise Fault(422,'invalid_processor_response')
-                return segments
+                # Keep provider/model/diarization labels: they are stored on the transcript revision.
+                return {'segments':segments,**{k:result[k] for k in ('provider','model','diarization_provider') if isinstance(result.get(k),str)}}
         except httpx.HTTPError:
             raise Fault(503,'processor_unavailable') from None
 
@@ -145,8 +170,8 @@ class PrivateAnalyzer:
     The model label is configuration, recorded on every analysis.
     """
     def __init__(self, url: str, token: str, allowed_hosts: tuple[str,...], provider: str, model: str, client: httpx.AsyncClient | None = None):
-        self.url=https_endpoint(url)
-        if urlsplit(url).hostname not in allowed_hosts or not token or not provider or not model:
+        self.url=private_endpoint(url,allowed_hosts)
+        if not token or not provider or not model:
             raise ValueError('Explicit analyzer hostname, credential, provider and model required')
         self.token,self.provider,self.model=token,provider[:80],model[:120]
         self.client=client or httpx.AsyncClient(timeout=120,follow_redirects=False,limits=httpx.Limits(max_connections=2))
@@ -162,3 +187,76 @@ class PrivateAnalyzer:
                 return content
         except httpx.HTTPError:
             raise Fault(503,'analyzer_unavailable') from None
+
+
+class BedrockAnalyzer:
+    """Any chat model in Amazon Bedrock (Claude, or an open model) through the Converse API and the server's own AWS role.
+
+    `model` is a model id or an inference profile. In Mumbai, profiles that start with `in.` keep the request in India.
+    `effort` is for Claude models that take it; leave it empty for others.
+    """
+    provider='amazon-bedrock'
+
+    def __init__(self, region: str, model: str, effort: str = '', timeout_seconds: float = 220, client=None):
+        if not region or not model or effort not in ('','low','medium','high','xhigh','max'):
+            raise ValueError('Bedrock region, model and a valid effort required')
+        self.model=model[:120]
+        self.extra={'additionalModelRequestFields':{'output_config':{'effort':effort}}} if effort else {}
+        self.client=client or boto3.client('bedrock-runtime',region_name=region,config=Config(connect_timeout=5,read_timeout=timeout_seconds,retries={'max_attempts':1,'mode':'standard'}))
+
+    async def complete(self, system: str, user: str) -> str:
+        try:
+            result=await asyncio.to_thread(self.client.converse,modelId=self.model,system=[{'text':system}],messages=[{'role':'user','content':[{'text':user}]}],inferenceConfig={'maxTokens':16000},**self.extra)
+        except ClientError as exc:
+            # Never reflect the provider's words: they may echo the transcript.
+            code=exc.response.get('Error',{}).get('Code','')
+            raise Fault(503,{'ThrottlingException':'analyzer_rate_limited','AccessDeniedException':'analyzer_access_denied','ValidationException':'analyzer_request_invalid','ResourceNotFoundException':'analyzer_model_not_found'}.get(code,'analyzer_unavailable')) from None
+        except Exception:
+            raise Fault(503,'analyzer_unavailable') from None
+        stop=result.get('stopReason')
+        if stop=='max_tokens':
+            raise Fault(503,'analyzer_truncated')
+        if stop not in ('end_turn','stop_sequence'):
+            raise Fault(503,'analyzer_refused')
+        text=''.join(block.get('text','') for block in result.get('output',{}).get('message',{}).get('content',[]))
+        if not text.strip():
+            raise Fault(503,'analyzer_unavailable')
+        return text
+
+
+def loose_schema(schema: Any) -> Any:
+    """The JSON shape without lengths and patterns: local servers turn the schema into a grammar and choke on long limits. contracts.py still checks them."""
+    if isinstance(schema,dict):
+        return {key:loose_schema(value) for key,value in schema.items() if key not in ('minLength','maxLength','pattern','format','title','description')
+                or not isinstance(value,(str,int))}
+    return [loose_schema(item) for item in schema] if isinstance(schema,list) else schema
+
+
+class OllamaAnalyzer:
+    """An open model on the same machine or private network (https://ollama.com), such as qwen3:8b."""
+    provider='ollama'
+
+    def __init__(self, url: str, allowed_hosts: tuple[str,...], model: str, context_tokens: int = 32768, think: bool | None = None, timeout_seconds: float = 900, client: httpx.AsyncClient | None = None):
+        self.url=private_endpoint(url,allowed_hosts).rstrip('/')+'/api/chat'
+        if not model:
+            raise ValueError('Ollama model required')
+        self.model,self.context,self.think=model[:120],context_tokens,think
+        self.client=client or httpx.AsyncClient(timeout=httpx.Timeout(10,read=timeout_seconds),follow_redirects=False,limits=httpx.Limits(max_connections=2))
+
+    async def complete(self, system: str, user: str) -> str:
+        from contracts import ModelResponse
+        body={'model':self.model,'stream':False,'format':loose_schema(ModelResponse.model_json_schema()),'options':{'temperature':0,'num_ctx':self.context},
+              'messages':[{'role':'system','content':system},{'role':'user','content':user}],**({} if self.think is None else {'think':self.think})}
+        try:
+            async with self.client.stream('POST',self.url,json=body) as response:
+                if response.status_code!=200:
+                    raise Fault(503,'analyzer_model_not_found' if response.status_code==404 else 'analyzer_unavailable')
+                result=await read_json(response,4*1024*1024)
+        except httpx.HTTPError:
+            raise Fault(503,'analyzer_unavailable') from None
+        if result.get('done_reason')=='length':
+            raise Fault(503,'analyzer_truncated')
+        content=(result.get('message') or {}).get('content')
+        if not isinstance(content,str) or not content.strip():
+            raise Fault(503,'analyzer_unavailable')
+        return content

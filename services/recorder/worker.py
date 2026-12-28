@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 import math
 import time
-from typing import Any, Protocol
+from contextlib import nullcontext
+from typing import Any, Iterator, Protocol
 from uuid import uuid4, uuid5
+from lease import keep_lease
 from recorder import Boundary, Objects, Fault, integer, object_key, scope_from_session
 from transcript import SEGMENT_NAMESPACE, build_revision_segments, processor_metadata
 
@@ -24,29 +26,58 @@ def critical_signal(segment: dict[str, Any]) -> str | None:
     return signal['code']
 
 
+CHUNK_SECONDS = 2
+EVENT_BATCH = 200
+EVENT_BATCH_BYTES = 1_000_000
+
+
+def final_deadline(chunks: int) -> int:
+    """Time for a whole conversation: its own length and two minutes, at most an hour."""
+    return min(3600, 120 + chunks * CHUNK_SECONDS)
+
+
 class Processor(Protocol):
     # A list of per-chunk segments, or {segments, provider, model, diarization_provider}.
     async def transcribe(self, job: dict[str, Any], manifest: list[dict[str, Any]]) -> list[dict[str, Any]] | dict[str, Any]: ...
 
 
+def batches(events: list[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
+    """Split by count and size, so each call stays far below the boundary's body limit."""
+    batch: list[dict[str, Any]] = []
+    size = 0
+    for event in events:
+        length = len(event['text'].encode())+300
+        if batch and (len(batch)>=EVENT_BATCH or size+length>EVENT_BATCH_BYTES):
+            yield batch
+            batch, size = [], 0
+        batch.append(event)
+        size += length
+    if batch:
+        yield batch
+
+
 class Worker:
     def __init__(self, boundary: Boundary, objects: Objects, processor: Processor, worker_id: str | None = None, coaching_enabled: bool = False,
-                 finalize_transcripts: bool = False):
+                 finalize_transcripts: bool = False, live_text: bool = True):
         self.boundary,self.objects,self.processor=boundary,objects,processor
         self.worker_id = worker_id or str(uuid4())
         self.coaching_enabled = coaching_enabled
         # Off until migration 0379 and the matching recorder-ingest are deployed.
         self.finalize_transcripts = finalize_transcripts
+        # Without live text the GPU works only on finished conversations.
+        self.live_text = live_text
 
     async def once(self) -> bool:
-        job = (await self.boundary.call('claim_job', {'worker_id':self.worker_id})).get('job')
+        job = (await self.boundary.call('claim_job' if self.live_text else 'claim_final', {'worker_id':self.worker_id})).get('job')
         if not job:
             return False
         success = False
         reason = 'processing_failed'
+        lease = {'job_id':job['id'],'worker_id':self.worker_id,'lease_token':job['lease_token']}
         try:
-            # Less than DB job lease; no duplicate active processors after a slow GPU call.
-            async with asyncio.timeout(100):
+            # Live text stays under the two-minute lease. A finished conversation takes as long as it needs, with its lease kept.
+            final = job['kind']=='final'
+            async with (keep_lease(self.boundary,lease,'recording',45) if final else nullcontext()), asyncio.timeout(final_deadline(len(job.get('chunks') or [])) if final else 100):
                 claims = scope_from_session(job['session'])
                 chunks = job['chunks']
                 if not isinstance(chunks,list) or len(chunks)>7200:
@@ -64,6 +95,7 @@ class Worker:
                 if not isinstance(result,list) or len(result)>7200:
                     raise Fault(422,'invalid_processor_response')
                 seen=set()
+                events=[]
                 for segment in result:
                     seq=integer(segment.get('sequence'),0,7199)
                     if seq in seen or seq not in {c['sequence'] for c in manifest}:
@@ -76,14 +108,20 @@ class Worker:
                         raise Fault(422,'invalid_processor_text')
                     start=integer(segment.get('started_ms'),0,14400000)
                     end=integer(segment.get('ended_ms'),start,14400000)
-                    await self.boundary.call('event',{**claims,'job_id':job['id'],'worker_id':self.worker_id,'lease_token':job['lease_token'],'segment_id':str(uuid5(SEGMENT_NAMESPACE,f"{claims['session_id']}:{seq}")),'sequence':seq,'revision':2 if job['kind']=='final' else 1,'is_final':job['kind']=='final','text':text,'started_ms':start,'ended_ms':end})
+                    event={'segment_id':str(uuid5(SEGMENT_NAMESPACE,f"{claims['session_id']}:{seq}")),'sequence':seq,'revision':2 if final else 1,'is_final':final,'text':text,'started_ms':start,'ended_ms':end}
+                    if final:
+                        events.append(event)
+                    else:
+                        await self.boundary.call('event',{**claims,**lease,**event})
+                for batch in batches(events):
+                    await self.boundary.call('event_batch',{**claims,**lease,'events':batch})
                 expected={c['sequence'] for c in manifest} if job['kind']=='final' else {job['sequence']}
                 if not expected.issubset(seen):
                     raise Fault(422,'incomplete_processor_result')
                 if job['kind']=='final' and self.finalize_transcripts:
                     # Immutable machine revision with speakers, offsets and confidence;
                     # idempotent on identical content, so a retried job is safe.
-                    await self.boundary.call('transcript_finalize',{**claims,'job_id':job['id'],'worker_id':self.worker_id,'lease_token':job['lease_token'],**stt_meta,
+                    await self.boundary.call('transcript_finalize',{**claims,**lease,**stt_meta,
                         'segments':build_revision_segments(claims['session_id'],result)})
                 # No alerts until the complete final result and canonical event writes
                 # have succeeded. SQL independently checks opt-in, final evidence,
@@ -92,13 +130,22 @@ class Worker:
                     for segment in result:
                         code = critical_signal(segment)
                         if code is not None:
-                            await self.boundary.call('alert', {**claims,'job_id':job['id'],'worker_id':self.worker_id,'lease_token':job['lease_token'],'segment_id':str(uuid5(SEGMENT_NAMESPACE,f"{claims['session_id']}:{segment['sequence']}")),'code':code,'unambiguous':True,'confidence':segment['critical_signal']['confidence'],'evidence_text':segment['text'].strip()})
+                            await self.boundary.call('alert', {**claims,**lease,'segment_id':str(uuid5(SEGMENT_NAMESPACE,f"{claims['session_id']}:{segment['sequence']}")),'code':code,'unambiguous':True,'confidence':segment['critical_signal']['confidence'],'evidence_text':segment['text'].strip()})
                 success=True
         except Fault as exc:
             reason=exc.code
         except Exception:
             pass
-        await self.boundary.call('finish_job',{'job_id':job['id'],'worker_id':self.worker_id,'lease_token':job['lease_token'],'success':success,'error_reason':None if success else reason})
+        await self.boundary.call('finish_job',{**lease,'success':success,'error_reason':None if success else reason})
+        return True
+
+    async def purge_once(self) -> bool:
+        """Erases the audio of one deleted conversation. The receipt is sent only after storage confirmed."""
+        claim = await self.boundary.call('purge_claim', {})
+        if not claim.get('session_id'):
+            return False
+        await self.objects.delete(claim.get('keys') or [])
+        await self.boundary.call('purge_done', {'session_id': claim['session_id']})
         return True
 
     async def run(self) -> None:
@@ -108,6 +155,7 @@ class Worker:
                 if time.monotonic() >= next_reconcile:
                     await self.boundary.call('reconcile', {})
                     next_reconcile = time.monotonic() + 60
+                    await self.purge_once()
                 worked=await self.once()
             except Exception:
                 # DB lease recovery handles failures; do not log sensitive dependency exceptions.
