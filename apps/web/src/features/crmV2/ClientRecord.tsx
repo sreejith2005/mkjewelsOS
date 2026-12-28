@@ -186,13 +186,15 @@ function RecordIds({ record }: { record: CustomerClientPage }) {
   const name = clientText(record, "primary_name");
   const names = record.names.filter((item) => item.name !== name);
   const email = profileFact(record, { key: "email", label: "Email" });
+  // An empty address is only something to look at while the page is edited.
+  const editable = useEditable({ kind: "field", key: "email" });
   return (
     <DetailsGroup title="Names and IDs">
       {names.length ? <RecordFact className="col-span-full" edit={{ kind: "name" }} label="Other names">{names.map((item) => <span className="block" key={item.name}>{item.name}</span>)}</RecordFact> : null}
       <RecordFact edit={{ kind: "field", key: "identifier" }} label="Referral ID">{clientText(record, "referral_code")}</RecordFact>
       {record.identifiers.filter((item) => !(item.type === "email" && item.value === email.value)).map((item) => <RecordFact className="min-w-0" edit={{ kind: "field", key: "identifier" }} key={`${item.type}:${item.value}`} label={titleCase(item.type)}>{item.value}</RecordFact>)}
       <RecordFact edit={{ kind: "segment" }} label="Customer type">{clientText(record, "segment") ? titleCase(clientText(record, "segment")!) : null}</RecordFact>
-      {email.value === null && !recordFact(record, "email").earlier.length ? <RecordFact edit={{ kind: "field", key: "email" }} label="Email">{null}</RecordFact> : null}
+      {editable && email.value === null && !recordFact(record, "email").earlier.length ? <RecordFact edit={{ kind: "field", key: "email" }} label="Email">{null}</RecordFact> : null}
     </DetailsGroup>
   );
 }
@@ -209,12 +211,13 @@ export function RecordOrigin({ record, source }: { record: CustomerClientPage; s
   </>;
 }
 
-const ShowEmpty = createContext(false);
+/** Whether the empty fields of every card are shown. */
+export const ShowEmpty = createContext(false);
 
 /** One group of Details: a title and its facts, in as many columns as fit. */
 export function DetailsGroup({ title, children, foot }: { title: string; children: ReactNode; foot?: ReactNode }) {
   return (
-    <section aria-label={title} className="ds-card mb-4 min-w-0 break-inside-avoid p-5">
+    <section aria-label={title} className="ds-card min-w-0 p-5">
       <h3 className="read-title">{title}</h3>
       <dl className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-x-5 gap-y-4">{children}</dl>
       {foot}
@@ -239,26 +242,14 @@ function DetailsCard({ title, facts, record }: { title: string; facts: readonly 
   );
 }
 
-/** All other details, full width under the page: `lead` are the groups the page adds itself. A filled field is always visible; empty ones are counted. */
-export function RecordDetails({ record, placed, lead }: { record: CustomerClientPage | null; placed: ReadonlySet<string>; lead: ReactNode }) {
-  const [showEmpty, setShowEmpty] = useState(false);
-  const groups = record ? recordGroups(record, placed) : [];
-  const empty = groups.reduce((sum, group) => sum + group.facts.filter((fact) => !factHeld(fact)).length, 0);
-  return (
-    <section aria-labelledby="client-details" className="mt-6">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-3">
-        <h2 className="read-title" id="client-details">Details</h2>
-        {empty ? (
-          <button aria-pressed={showEmpty} className="min-h-9 rounded-md text-sm font-semibold text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => setShowEmpty((value) => !value)} type="button">
-            {showEmpty ? "Hide all empty fields" : `Show all ${empty} empty fields`}
-          </button>
-        ) : null}
-      </header>
-      <ShowEmpty.Provider value={showEmpty}>
-        <div className="gap-4 md:columns-2 2xl:columns-3">{lead}{record ? <RecordIds record={record} /> : null}{record ? groups.map((group) => <DetailsCard facts={group.facts} key={group.id} record={record} title={group.title} />) : null}</div>
-      </ShowEmpty.Provider>
-    </section>
-  );
+/** The groups of Details, each a card of its own. A filled field is always visible; empty ones are counted. */
+export function recordDetailCards(record: CustomerClientPage | null, placed: ReadonlySet<string>): Readonly<{ cards: readonly Readonly<{ key: string; node: ReactNode }>[]; empty: number }> {
+  if (!record) return { cards: [], empty: 0 };
+  const groups = recordGroups(record, placed);
+  return {
+    cards: [{ key: "ids", node: <RecordIds record={record} /> }, ...groups.map((group) => ({ key: `group-${group.id}`, node: <DetailsCard facts={group.facts} record={record} title={group.title} /> }))],
+    empty: groups.reduce((sum, group) => sum + group.facts.filter((fact) => !factHeld(fact)).length, 0),
+  };
 }
 
 /** Who referred them, and who may be the same person. */

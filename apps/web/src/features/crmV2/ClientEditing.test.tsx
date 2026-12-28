@@ -79,8 +79,9 @@ describe("editing a client in place", () => {
     }
     expect(serverForm.fields.filter((field) => !opened.has(field.label)).map((field) => field.key)).toEqual([]);
     // Nothing in the details is left without an answer.
-    const details = screen.getByRole("region", { name: "Details" });
-    expect([...details.querySelectorAll("dl > div")].filter((item) => !item.querySelector('button[aria-label^="Edit "], button[aria-label^="About "]')).map((item) => item.textContent)).toEqual([]);
+    const details = [...document.querySelectorAll("section:has(> h3) > dl > div")];
+    expect(details.length).toBeGreaterThan(20);
+    expect(details.filter((item) => !item.querySelector('button[aria-label^="Edit "], button[aria-label^="About "]')).map((item) => item.textContent)).toEqual([]);
   }, 30_000);
 
   it("corrects a name in three presses: the pencil, the right name, confirm", async () => {

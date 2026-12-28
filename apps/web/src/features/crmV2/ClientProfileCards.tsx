@@ -7,10 +7,12 @@ import { calmName, calmText, daysAway, nearDay, plainDate, wantedThings } from "
 import type { CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import type { CustomerClientPage } from "@/features/customers/api";
 import { Pill } from "@/features/customers/crmUi";
-import { followUpLabel } from "@/features/customers/format";
+import { channelLabel, followUpLabel } from "@/features/customers/format";
 import { PlainNote } from "@/features/customers/PlainNote";
 import { factHeld, recordFact, type ProfileFact } from "@/features/customers/profileModel";
 import { formatPhone, indiaToday } from "@/features/crm/CrmShared";
+import { useVisitExtras, VisitPhotos } from "@/features/crm/VisitRows";
+import type { CrmVisitExtras } from "@/features/crm/api";
 import { cn } from "@/lib/utils";
 import { titleCase } from "@/lib/format";
 import { EditSpot } from "./clientEdit";
@@ -22,7 +24,7 @@ export function ProfileCard({ title, icon, action, children, className, id, labe
   return (
     <section aria-label={label ?? title} className={cn("ds-card min-w-0 scroll-mt-24 p-5", className)} id={id}>
       <header className="mb-3 flex items-center gap-2.5">
-        {icon ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint-gold text-tint-gold-ink [&>svg]:size-5">{icon}</span> : null}
+        {icon ? <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-xl bg-tint-gold text-tint-gold-ink [&>svg]:size-[1.125rem]">{icon}</span> : null}
         <h2 className="read-title min-w-0 flex-1">{title}</h2>{action}
       </header>
       {children}
@@ -35,8 +37,8 @@ export function ProfileFold({ title, note, open, onToggle, children, id }: { tit
   const body = useId();
   return (
     <section className="ds-card min-w-0 scroll-mt-24" id={id}>
-      <h2><button aria-controls={body} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 rounded-[1.375rem] px-5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onToggle} type="button">
-        <span className="min-w-0 flex-1"><span className="block text-[1.1875rem] font-extrabold leading-7 tracking-[-0.02em] text-task-text">{title}</span>{note ? <span className="block text-sm text-task-text-muted">{note}</span> : null}</span>
+      <h2><button aria-controls={body} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 rounded-[1.375rem] px-5 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onToggle} type="button">
+        <span className="min-w-0 flex-1"><span className="block text-[1.0625rem] font-extrabold leading-6 tracking-[-0.02em] text-task-text">{title}</span>{note ? <span className="block text-sm text-task-text-muted">{note}</span> : null}</span>
         <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button></h2>
       {open ? <div className="px-5 pb-5" id={body}>{children}</div> : null}
@@ -90,7 +92,7 @@ export function LikesCard({ data, facts, record }: { data: CrmV2Client360; facts
           {(all ? categories : categories.slice(0, 5)).map((item) => (
             <li key={item.category}>
               <span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="read-value min-w-0 break-words">{calmText(item.category)}</span>
-                <span className="text-[0.9375rem] tabular-nums text-task-text">{[item.seen ? `Seen ${item.seen}` : null, item.bought ? `${item.seen ? "b" : "B"}ought ${item.bought}` : null].filter(Boolean).join(", ")}</span></span>
+                <span className="text-sm tabular-nums text-task-text">{[item.seen ? `Seen ${item.seen}` : null, item.bought ? `${item.seen ? "b" : "B"}ought ${item.bought}` : null].filter(Boolean).join(", ")}</span></span>
               <span aria-hidden className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full bg-tint-slate">
                 {item.bought ? <span className="rounded-full bg-success" style={{ width: `${(item.bought / most) * 100}%` }} /> : null}
                 {item.seen > item.bought ? <span className="rounded-full bg-gold" style={{ width: `${((item.seen - item.bought) / most) * 100}%` }} /> : null}
@@ -99,7 +101,7 @@ export function LikesCard({ data, facts, record }: { data: CrmV2Client360; facts
           ))}
         </ul>
       ) : null}
-      {categories.length > 5 ? <button aria-expanded={all} className="mt-2 min-h-11 text-[0.9375rem] font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setAll(!all)} type="button">{all ? "Show fewer" : `Show ${categories.length - 5} more`}</button> : null}
+      {categories.length > 5 ? <button aria-expanded={all} className="mt-2 min-h-9 text-sm font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setAll(!all)} type="button">{all ? "Show fewer" : `Show ${categories.length - 5} more`}</button> : null}
       {wants || fields.length || more.length || derived.length ? (
         <dl className={cn(FACTS, categories.length && "mt-4 border-t border-task-border pt-4")}>
           {wants ? <Fact className="col-span-full" label="Looking for">{wantedThings(wants.value).map((item, index) => <span className="block" key={index}>{item.words || "Item"}{item.codes.length ? <span className="ml-2 text-sm font-normal text-task-text-muted">{item.codes.join(", ")}</span> : null}</span>)}{said(wants)}</Fact> : null}
@@ -125,7 +127,7 @@ export function WhoCard({ facts, record, source, empty }: { facts: ClientFactsRe
   return (
     <section aria-labelledby="client-who">
       <h2 className="read-title mb-3 flex items-center gap-2" id="client-who"><UserRound aria-hidden className="size-5 text-gold" />Who they are</h2>
-      {tags.length ? <ul className="mb-3 space-y-1.5">{tags.map((tag) => <li className="flex flex-wrap items-center gap-x-2 text-[0.9375rem] text-task-text" key={tag.key}><Pill tone={tag.tone}>{tag.label}</Pill>{tag.why}</li>)}</ul> : null}
+      {tags.length ? <ul className="mb-3 space-y-1.5">{tags.map((tag) => <li className="flex flex-wrap items-center gap-x-2 text-sm text-task-text" key={tag.key}><Pill tone={tag.tone}>{tag.label}</Pill>{tag.why}</li>)}</ul> : null}
       <dl className={FACTS}>
         {record ? <LiftedFacts facts={fields.filter((fact) => fact.key === "occupation" || fact.key === "acquisition_source")} record={record} /> : null}
         {came ? <Fact label="Came through">{calmText(came)}</Fact> : null}
@@ -151,50 +153,68 @@ export function LastRemark({ facts, names, onOpen }: { facts: ClientFactsRead; n
   );
 }
 
-function Moment({ at, branch, outcome, onOpen }: { at: string; branch: string | null; outcome: string | null; onOpen: () => void }) {
+/** A visit or purchase that stands out: when and where, who was there, how it ended, why, what was written, and its photos. */
+function MomentCard({ title, icon, event, more, onOpen, children }: { title: string; icon: ReactNode; event: NonNullable<CrmV2Client360["recent_visit"]>; more: CrmVisitExtras | undefined; onOpen: (code: string) => void; children?: ReactNode }) {
+  const result = event.outcome ? calmText(visitResultLabel(event.outcome) ?? event.outcome) : null;
   return (
-    <button className="block w-full rounded-lg text-left hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onOpen} type="button">
-      <span className="read-value block">{plainDate(at)}{branch ? `, ${branch}` : ""}</span>
-      {outcome ? <span className="read-text block">{calmText(visitResultLabel(outcome) ?? outcome)}</span> : null}
-    </button>
+    <ProfileCard icon={icon} title={title}>
+      <button className="read-value block w-full rounded-lg text-left hover:text-gold-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => onOpen(event.interaction_code)} type="button">{plainDate(event.occurred_at)}{event.branch ? `, ${event.branch}` : ""}</button>
+      <p className="mt-1 flex flex-wrap gap-1.5">{more?.channel ? <Pill tone="gold">{channelLabel(more.channel)}</Pill> : null}{result ? <Pill tone="neutral">{result}</Pill> : null}</p>
+      {more?.crm || more?.salesperson || more?.reason ? (
+        <dl className={cn(FACTS, "mt-3")}>
+          {more.crm ? <Fact label="CRM person">{calmName(more.crm)}</Fact> : null}
+          {more.salesperson ? <Fact label="Salesperson">{calmName(more.salesperson)}</Fact> : null}
+          {more.reason ? <Fact className="col-span-full" label="Why not bought">{calmText(more.reason)}</Fact> : null}
+        </dl>
+      ) : null}
+      {more?.files?.length ? <div className="mt-3"><VisitPhotos files={more.files} /></div> : null}
+      {children}
+    </ProfileCard>
   );
 }
 
-/** The right column after what they like: what happened last and what comes next. */
-export function MomentCards({ data, facts, record, onOpen, remarks }: { data: CrmV2Client360; facts: ClientFactsRead; record: CustomerClientPage | null; onOpen: (code: string) => void; remarks: ReactNode }) {
-  const today = indiaToday();
-  const { latest_purchase: purchase, recent_visit: visit, next_follow_up: next } = data;
+/** What happened last. */
+export function VisitCard({ data, onOpen }: { data: CrmV2Client360; onOpen: (code: string) => void }) {
+  const visit = data.recent_visit;
+  const more = useVisitExtras([visit?.interaction_code], data.client.client_code);
+  return visit ? <MomentCard event={visit} icon={<Store />} more={more[visit.interaction_code]} onOpen={onOpen} title="Recent visit" /> : null;
+}
+export function PurchaseCard({ data, facts, onOpen }: { data: CrmV2Client360; facts: ClientFactsRead; onOpen: (code: string) => void }) {
+  const purchase = data.latest_purchase;
+  const more = useVisitExtras([purchase?.interaction_code], data.client.client_code);
   const bought = briefRow(facts, "bought");
-  const [allProducts, setAllProducts] = useState(false);
+  return purchase ? <MomentCard event={purchase} icon={<ShoppingBag />} more={more[purchase.interaction_code]} onOpen={onOpen} title="Latest purchase">
+    {bought ? <p className="read-text mt-3"><span className="text-task-text-muted">Bought so far: </span>{wantedThings(bought.value).map((item) => [item.words, ...item.codes].filter(Boolean).join(" ")).join(", ")}</p> : null}</MomentCard> : null;
+}
+export function ProductsCard({ record, onOpen }: { record: CustomerClientPage | null; onOpen: (code: string) => void }) {
+  const [all, setAll] = useState(false);
   const products = record?.products ?? [];
+  if (!products.length) return null;
   return (
-    <>
-      {purchase ? <ProfileCard icon={<ShoppingBag />} title="Latest purchase"><Moment at={purchase.occurred_at} branch={purchase.branch} onOpen={() => onOpen(purchase.interaction_code)} outcome={purchase.outcome} />
-        {bought ? <p className="read-text mt-1">Bought so far: {bought.value.split("; ").map((item) => calmText(item)).join("; ")}</p> : null}</ProfileCard> : null}
-      {products.length ? (
-        <ProfileCard icon={<Gem />} title="Products looked at">
-          <ul className="space-y-2.5">
-            {(allProducts ? products : products.slice(0, 4)).map((product, index) => (
-              <li key={`${product.interaction_code}:${index}`}>
-                <span className="read-value block break-words">{product.category ? calmText(product.category) : product.code ?? "Product not named"}{product.category && product.code ? <span className="ml-2 text-sm font-normal text-task-text-muted">{product.code}</span> : null}</span>
-                <span className="block text-sm text-task-text-muted">{titleCase(product.interest)}, {plainDate(product.occurred_at)}, <RecordLink label={`Open interaction ${product.interaction_code}`} onClick={() => onOpen(product.interaction_code)}>{product.interaction_code}</RecordLink></span>
-              </li>
-            ))}
-          </ul>
-          {products.length > 4 ? <button aria-expanded={allProducts} className="mt-2 min-h-11 text-[0.9375rem] font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setAllProducts(!allProducts)} type="button">{allProducts ? "Show fewer" : `Show ${products.length - 4} more`}</button> : null}
-        </ProfileCard>
-      ) : null}
-      {visit ? <ProfileCard icon={<Store />} title="Recent visit"><Moment at={visit.occurred_at} branch={visit.branch} onOpen={() => onOpen(visit.interaction_code)} outcome={visit.outcome} /></ProfileCard> : null}
-      {remarks}
-      {next ? (
-        <ProfileCard icon={<CalendarClock />} title="Next follow-up">
-          <p className="read-value">{followUpLabel(next.kind)}</p>
-          <p className={cn("read-text", daysAway(next.due_at, today) < 0 && "font-semibold text-danger")}>{daysAway(next.due_at, today) < 0 ? `Late since ${plainDate(next.due_at)}` : nearDay(next.due_at, today) === plainDate(next.due_at) ? `On ${plainDate(next.due_at)}` : `${nearDay(next.due_at, today).replace(/^in/, "In")}, ${plainDate(next.due_at)}`}</p>
-          {next.assigned_to ? <p className="read-text">With {calmName(next.assigned_to)}</p> : null}
-          {next.reason ? <PlainNote className="read-text mt-1" text={next.reason} /> : null}
-        </ProfileCard>
-      ) : null}
-    </>
+    <ProfileCard icon={<Gem />} title="Products looked at">
+      <ul className="space-y-2.5">
+        {(all ? products : products.slice(0, 4)).map((product, index) => (
+          <li key={`${product.interaction_code}:${index}`}>
+            <span className="read-value block break-words">{product.category ? calmText(product.category) : product.code ?? "Product not named"}{product.category && product.code ? <span className="ml-2 text-sm font-normal text-task-text-muted">{product.code}</span> : null}</span>
+            <span className="block text-sm text-task-text-muted">{titleCase(product.interest)}, {plainDate(product.occurred_at)}, <RecordLink label={`Open interaction ${product.interaction_code}`} onClick={() => onOpen(product.interaction_code)}>{product.interaction_code}</RecordLink></span>
+          </li>
+        ))}
+      </ul>
+      {products.length > 4 ? <button aria-expanded={all} className="mt-2 min-h-9 text-sm font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setAll(!all)} type="button">{all ? "Show fewer" : `Show ${products.length - 4} more`}</button> : null}
+    </ProfileCard>
+  );
+}
+/** What comes next. */
+export function NextCard({ data }: { data: CrmV2Client360 }) {
+  const today = indiaToday(), next = data.next_follow_up;
+  if (!next) return null;
+  return (
+    <ProfileCard icon={<CalendarClock />} title="Next follow-up">
+      <p className="read-value">{followUpLabel(next.kind)}</p>
+      <p className={cn("read-text", daysAway(next.due_at, today) < 0 && "font-semibold text-danger")}>{daysAway(next.due_at, today) < 0 ? `Late since ${plainDate(next.due_at)}` : nearDay(next.due_at, today) === plainDate(next.due_at) ? `On ${plainDate(next.due_at)}` : `${nearDay(next.due_at, today).replace(/^in/, "In")}, ${plainDate(next.due_at)}`}</p>
+      {next.assigned_to ? <p className="read-text">With {calmName(next.assigned_to)}</p> : null}
+      {next.reason ? <PlainNote className="read-text mt-1" text={next.reason} /> : null}
+    </ProfileCard>
   );
 }
 
@@ -236,11 +256,11 @@ const ON_CARDS: ReadonlySet<string> = new Set(["birthday", "anniversary", "famil
 const BRIEF_ON_CARDS: ReadonlySet<ActivityBriefKey> = new Set(["remark", "result", "looking_for", "wants_more", "bought", "ordered", "not_bought_reason", "budget", "occasion", "potential", "refreshments", "attended_by"]);
 
 /** What the visits and calls show beyond the cards: two groups of Details, so nothing the old summary said is lost. */
-export function HabitGroups({ facts, record }: { facts: ClientFactsRead; record: CustomerClientPage | null }) {
+export function habitCards(facts: ClientFactsRead, record: CustomerClientPage | null): readonly Readonly<{ key: string; node: ReactNode }>[] {
   const rows = facts.persona ? clientPersonaGroups(facts.persona, indiaToday()).flatMap((group) => group.rows).filter((row) => !ON_CARDS.has(row.key) && !(record && IN_RECORD.has(row.key))) : [];
   const said = facts.brief.filter((row) => !BRIEF_ON_CARDS.has(row.key) && !rows.some((item) => item.key === row.key));
-  return <>
-    {rows.length ? <DetailsGroup title="How they shop and answer">{rows.map((row) => <Fact key={row.key} label={row.label}>{calmText(row.value)}</Fact>)}</DetailsGroup> : null}
-    {said.length ? <DetailsGroup title="From their last contacts">{said.map((row) => <Fact key={row.key} label={row.label}>{calmText(row.value)}{row.at ? <span className="block text-sm font-normal text-task-text-muted">{plainDate(row.at)}</span> : null}</Fact>)}</DetailsGroup> : null}
-  </>;
+  return [
+    { key: "habits", node: rows.length ? <DetailsGroup title="How they shop and answer">{rows.map((row) => <Fact key={row.key} label={row.label}>{calmText(row.value)}</Fact>)}</DetailsGroup> : null },
+    { key: "last-contacts", node: said.length ? <DetailsGroup title="From their last contacts">{said.map((row) => <Fact key={row.key} label={row.label}>{calmText(row.value)}{row.at ? <span className="block text-sm font-normal text-task-text-muted">{plainDate(row.at)}</span> : null}</Fact>)}</DetailsGroup> : null },
+  ];
 }

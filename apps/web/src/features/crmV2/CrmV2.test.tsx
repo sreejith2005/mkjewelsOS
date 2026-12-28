@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(), client360: vi.fn(), timeline: vi.fn(), persona: vi.fn(),
   tab: vi.fn(), family: vi.fn(), createFollowUp: vi.fn(), closeFollowUp: vi.fn(), addRemark: vi.fn(), withdrawRemark: vi.fn(), workspace: vi.fn(),
   consent: vi.fn(), recordConsent: vi.fn(), clients: vi.fn(),
-  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(), walkins: vi.fn(),
+  lookup: vi.fn(), activity: vi.fn(), register: vi.fn(), queue: vi.fn(), list: vi.fn(), listFilters: vi.fn(), shifted: vi.fn(), availability: vi.fn(), dashboard: vi.fn(), drill: vi.fn(), walkins: vi.fn(), extras: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
 }));
 vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => ({ access: mocks.access }) }));
 vi.mock("@jewelos/data/customers/crmV2", () => ({
@@ -23,7 +23,7 @@ vi.mock("@jewelos/data/customers/crmV2", () => ({
   loadCrmV2Consent: mocks.consent, recordCrmV2Consent: mocks.recordConsent, loadCrmV2Clients: mocks.clients, lookupCrmV2Walkin: mocks.lookup, dialCrmV2Clients: vi.fn(), loadCrmV2Activity: mocks.activity,
 }));
 vi.mock("@/features/crm/api", () => ({
-  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill, loadCrmWalkinList: mocks.walkins,
+  loadCrmWorkspace: mocks.workspace, registerCrmWalkin: mocks.register, loadCrmQueue: mocks.queue, requestKey: () => "key", CRM_PAGE_SIZE: 25, loadCrmDashboard: mocks.dashboard, loadCrmDashboardDrill: mocks.drill, loadCrmWalkinList: mocks.walkins, loadCrmVisitExtras: mocks.extras,
   loadCrmPurchaseShifted: mocks.shifted, loadCrmAvailability: mocks.availability,
 }));
 vi.mock("@/features/customers/api", async (importOriginal) => ({
@@ -303,25 +303,27 @@ describe("CRM V2 walk-in tabs and CRM's lists (2026-12-14)", () => {
     expect((within(panel).getByLabelText("Status") as HTMLSelectElement).value).toBe("pending");
   });
 
-  it("lists every walk-in of the period with search, status counts, a table and phone cards (0577)", async () => {
+  it("lists every walk-in of the period with search, status counts, and everything about each visit (0577, 0659)", async () => {
     mocks.workspace.mockResolvedValue({ ...workspaceInfo, register_branches: [{ id: BANDRA, name: "Bandra" }] });
     mocks.queue.mockResolvedValue({ total: 0, rows: [], counts: { pending: 0, completed: 0, cancelled: 0, unassigned: 0 }, can_manage: false });
     const row = { interaction_code: "MKI-000077", client_code: "MKV-100021", client_name: "Asha", phone: "919820012345", occurred_at: "2026-12-10T05:00:00Z",
       branch: "Bandra", crm: "Riya", salesperson: "Neha", status: "Bought", bought: true, not_bought: false, is_new: false, follow_up: true };
     mocks.walkins.mockResolvedValue({ total: 1, rows: [row], counts: { all: 7, bought: 3, not_bought: 4, new: 5, repeat: 2, follow_up: 1 }, period: { from: "2026-12-01", to: "2026-12-31" } });
+    mocks.extras.mockResolvedValueOnce({ "MKI-000077": { channel: "walk_in", reason: "PRICING ISSUE", remark: "- REMARK: WANTS CZ SETS", files: [{ field: "upload", url: "https://docs.google.com/document/d/a/edit" }] } });
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2" search="" />);
     const list = await screen.findByRole("region", { name: "All walk-ins" });
     const chips = within(list).getByRole("group", { name: "Walk-in status" });
     await waitFor(() => expect(within(chips).getByRole("button", { name: /^Repeat Clients/ }).textContent).toBe("Repeat Clients2"));
-    const table = within(list).getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Walk-in ID", "Client Name", "Mobile", "Branch", "Salesperson", "Status", "Date & Time", "Actions"]);
-    expect(within(table).getByText("MKI-000077")).toBeTruthy();
-    expect(within(table).getByText("Follow-up")).toBeTruthy();
+    const visit = (await within(list).findByText("Asha")).closest("li")!;
+    for (const text of ["+91 98200 12345", "MKV-100021", "10 Dec 2026", "Store visit", "MKI-000077", "Bandra", "Riya", "Neha", "Bought", "Follow-up"]) expect(visit.textContent).toContain(text);
+    await waitFor(() => expect(visit.textContent).toContain("Reason: Pricing issue"));
+    expect(visit.textContent).toContain("Remark: Wants CZ sets");
+    expect(within(visit).getByRole("link", { name: "Photo" }).getAttribute("href")).toBe("https://docs.google.com/document/d/a/edit");
     fireEvent.click(within(chips).getByRole("button", { name: /^Not Bought/ }));
     await waitFor(() => expect(mocks.walkins).toHaveBeenLastCalledWith(expect.objectContaining({ status: "not_bought", period: "this_month" }), 0));
     fireEvent.change(within(list).getByLabelText("Search walk-ins"), { target: { value: "  9820 " } });
     await waitFor(() => expect(mocks.walkins).toHaveBeenLastCalledWith(expect.objectContaining({ status: "not_bought", search: "9820" }), 0));
-    fireEvent.click(within(list).getAllByRole("button", { name: /Asha/ }).at(-1)!);
+    fireEvent.click(await within(list).findByRole("link", { name: "Asha" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2/clients/MKV-100021");
   });
 
@@ -420,7 +422,7 @@ describe("Client 360", () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     expect(await screen.findByRole("heading", { name: "Asha Mehta" })).toBeTruthy();
     expect(mocks.client360).toHaveBeenCalledWith("MKV-000123");
-    const identity = screen.getByRole("complementary", { name: "Customer identity" });
+    const identity = screen.getByRole("region", { name: "Client" });
     for (const text of ["MKV-000123", "+91 98200 53101", "Verified"]) expect(identity.textContent).toContain(text);
     expect(screen.getByRole("region", { name: "Contact" }).textContent).toContain("Khar, Mumbai, Maharashtra, 400052");
     const journey = screen.getByRole("region", { name: "History with us" });
@@ -430,8 +432,8 @@ describe("Client 360", () => {
     expect(screen.getByText("Original source").nextSibling?.textContent).toBe("Instagram FMS");
     const likes = screen.getByRole("region", { name: "What they like" });
     for (const text of ["Bangles", "Seen 1, bought 1"]) expect(likes.textContent).toContain(text);
-    const related = screen.getByRole("complementary", { name: "Related information" });
-    for (const text of ["Andheri", "Liked bangles", "Hot", "Show the new necklace"]) expect(related.textContent).toContain(text);
+    for (const text of ["Andheri", "Liked bangles"]) expect(screen.getByRole("region", { name: "Recent visit" }).textContent).toContain(text);
+    for (const text of ["Hot", "Show the new necklace"]) expect(screen.getByRole("region", { name: "Next follow-up" }).textContent).toContain(text);
     fireEvent.click(within(identity).getByRole("button", { name: "Add walk-in" }));
     expect(navigate).toHaveBeenCalledWith("/crm/v2?q=9820053101");
   });
@@ -634,7 +636,7 @@ describe("Client 360 phase 2", () => {
   it("opens the Timeline from the recent visit card, not a Client database page", async () => {
     await open360();
     const card = screen.getByText("Recent visit").closest("section")!;
-    fireEvent.click(within(card).getByRole("button", { name: /Liked bangles/ }));
+    fireEvent.click(within(card).getByRole("button", { name: /Andheri/ }));
     await waitFor(() => expect(mocks.timeline).toHaveBeenCalled());
     expect(navigate).not.toHaveBeenCalledWith(expect.stringMatching(/^\/crm\/master\/i\//));
   });
@@ -676,7 +678,7 @@ describe("Client 360 phase 2", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
     await screen.findByText("Show bridal set");
     const before = mocks.tab.mock.calls.filter((call) => call[1] === "follow_ups").length;
-    fireEvent.click(within(screen.getByRole("main", { name: "Customer workspace" })).getByRole("button", { name: "Create follow-up" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Client views" })).getByRole("button", { name: "Create follow-up" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Kind"), { target: { value: "call_later" } });
     fireEvent.change(within(dialog).getByLabelText("Date"), { target: { value: "2030-12-12" } });
@@ -692,7 +694,7 @@ describe("Client 360 phase 2", () => {
 
   it("does not send a follow-up without a reason", async () => {
     await open360();
-    fireEvent.click(within(screen.getByRole("complementary", { name: "Customer identity" })).getByRole("button", { name: "Create follow-up" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Client" })).getByRole("button", { name: "Create follow-up" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save follow-up" }));
     expect(screen.getByText("Say what the follow-up is for.")).toBeTruthy();
     expect(mocks.createFollowUp).not.toHaveBeenCalled();

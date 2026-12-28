@@ -318,7 +318,7 @@ describe("the client profile", () => {
 
   it("has its headings in order", async () => {
     const { container } = open(); await heading();
-    await screen.findByText("Details");
+    await screen.findByText("History with us");
     const levels = [...container.querySelectorAll("h1,h2,h3,h4")].map((item) => Number(item.tagName[1]));
     expect(levels[0]).toBe(1);
     levels.forEach((level, index) => { if (index) expect(level - levels[index - 1]!).toBeLessThanOrEqual(1); });

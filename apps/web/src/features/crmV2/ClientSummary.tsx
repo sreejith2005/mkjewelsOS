@@ -11,22 +11,27 @@ import type { ClientFactsRead } from "./clientFacts";
 
 export type ProfileTile = "follow_ups" | "purchases" | "visits" | "timeline";
 
-/** Two to four plain sentences about the client, by rules from recorded facts (@jewelos/core/clientSummary). A bold part opens what it rests on. */
+const TITLES = { relationship: "Who they are", likes: "What they want", shops: "Visits and calls", said: "Last said", next: "Do next" } as const;
+
+/** The client in a few plain paragraphs, by rules from recorded facts (@jewelos/core/clientSummary). A bold part opens what it rests on. */
 export function ClientSummary({ data, facts, source, onProof }: { data: CrmV2Client360; /** Where they came from, as the record knows it. */ source: string | null; facts: ClientFactsRead; onProof: (proof: SummaryProof) => void }) {
   const sentences = clientSummary({ ...data, client: { ...data.client, original_source: source }, persona: facts.persona, brief: facts.brief }, indiaToday());
   return (
-    <section aria-label="Client summary" className="rounded-[1.375rem] bg-tint-gold px-5 py-4 sm:px-6 sm:py-5">
-      <h2 className="flex items-center gap-2 text-[1.1875rem] font-extrabold leading-7 tracking-[-0.02em] text-tint-gold-ink"><Sparkles aria-hidden size={22} weight="duotone" />Summary</h2>
+    <section aria-label="Client summary" className="rounded-[1.375rem] bg-tint-gold px-5 py-4">
+      <h2 className="flex items-center gap-2 text-[1.0625rem] font-extrabold leading-6 tracking-[-0.015em] text-tint-gold-ink"><Sparkles aria-hidden size={20} weight="duotone" />Summary</h2>
       {facts.ready ? (
-        <p className="read-summary mt-1.5">
+        <dl className="read-summary mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
           {sentences.map((sentence) => (
-            <span key={sentence.key}>{sentence.parts.map((part, index) => typeof part === "string" ? part : (
-// A span, because a button never breaks over two lines and would tear the sentence apart on a phone.
-              <span className="cursor-pointer rounded font-extrabold underline decoration-tint-gold-ink/40 decoration-2 underline-offset-4 hover:decoration-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" key={index} onClick={() => onProof(part.proof)}
-                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onProof(part.proof); } }} role="button" tabIndex={0} title="Show where this comes from">{part.text}</span>
-            ))}{" "}</span>
+            <div className="sm:contents" key={sentence.key}>
+              <dt className="text-[0.8125rem] font-bold leading-6 text-tint-gold-ink">{TITLES[sentence.key]}</dt>
+              <dd className="max-w-[90ch] text-pretty">{sentence.parts.map((part, index) => typeof part === "string" ? part : (
+                // A span, because a button never breaks over two lines and would tear the sentence apart on a phone.
+                <span className="cursor-pointer rounded font-extrabold underline decoration-tint-gold-ink/40 decoration-2 underline-offset-4 hover:decoration-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" key={index} onClick={() => onProof(part.proof)}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onProof(part.proof); } }} role="button" tabIndex={0} title="Show where this comes from">{part.text}</span>
+              ))}</dd>
+            </div>
           ))}
-        </p>
+        </dl>
       ) : <div className="mt-1.5"><SkeletonRows label="Loading the client summary" rows={2} /></div>}
       {facts.ready && (facts.error || facts.unread) ? (
         <p className="mt-2 text-sm text-task-text" role={facts.error ? "alert" : undefined}>Some contacts could not be read, so something may be missing.{facts.error ? ` ${facts.error}` : ""} <button className="font-semibold underline underline-offset-2" onClick={facts.reload} type="button">Read again</button></p>
@@ -37,10 +42,10 @@ export function ClientSummary({ data, facts, source, onProof }: { data: CrmV2Cli
 
 function Tile({ icon: Icon, label, value, sub, alert, onOpen }: { icon: IconType; label: string; value: string; sub: string | null; alert?: boolean; onOpen: () => void }) {
   return (
-    <button className={cn("flex min-h-24 min-w-0 flex-col rounded-[1.375rem] px-4 py-3.5 text-left shadow-card transition-shadow hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none", alert ? "bg-tint-rose text-tint-rose-ink" : "bg-task-bg text-task-text")} onClick={onOpen} type="button">
-      <span className={cn("flex items-center gap-1.5 text-[0.875rem] font-medium leading-5", !alert && "text-task-text-muted")}><Icon aria-hidden className="shrink-0" size={18} weight="duotone" />{label}</span>
-      <span className="mt-1 break-words text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em] tabular-nums">{value}</span>
-      {sub ? <span className={cn("break-words text-[0.875rem] leading-5", !alert && "text-task-text-muted")}>{sub}</span> : null}
+    <button className={cn("flex min-w-0 flex-col rounded-[1.375rem] px-4 py-3 text-left shadow-card transition-shadow hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none", alert ? "bg-tint-rose text-tint-rose-ink" : "bg-task-bg text-task-text")} onClick={onOpen} type="button">
+      <span className={cn("flex items-center gap-1.5 text-[0.8125rem] font-medium leading-5", !alert && "text-task-text-muted")}><Icon aria-hidden className="shrink-0" size={18} weight="duotone" />{label}</span>
+      <span className="mt-1 break-words text-xl font-extrabold leading-7 tracking-[-0.02em] tabular-nums">{value}</span>
+      {sub ? <span className={cn("break-words text-[0.8125rem] leading-5", !alert && "text-task-text-muted")}>{sub}</span> : null}
     </button>
   );
 }

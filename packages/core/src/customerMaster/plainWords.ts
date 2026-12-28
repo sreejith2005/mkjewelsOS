@@ -37,7 +37,9 @@ const nameMap = (names: readonly (string | null | undefined)[]) => new Map(names
 /** "LIKED THE NEW COLLECTION" as "Liked the new collection". Text already written normally stays as it is. */
 export function calmText(text: string, names: readonly (string | null | undefined)[] = []): string {
   const known = nameMap(names);
-  return text.split("\n").map((line) => {
+  return text.split("\n").map((raw) => {
+    // "Client_not_interested" is a stored choice, not a word people write.
+    const line = raw.replace(/\b[A-Za-z]+(?:_[A-Za-z]+)+\b/g, (word) => word.replaceAll("_", " "));
     if (!shouts(line)) return line;
     const calm = line.split(/(\s+)/).map((word) => calmWord(word, known)).join("");
     // A sentence starts with a capital: at the beginning, and after a full stop or a question mark.

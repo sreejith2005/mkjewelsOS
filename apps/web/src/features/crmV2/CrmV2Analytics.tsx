@@ -8,7 +8,8 @@ import { loadCrmAnalyticsDrill, type CrmAnalytics, type CrmAnalyticsRow, type Cr
 import { cn } from "@/lib/utils";
 import { CRM_PAGE_SIZE } from "@/features/crm/api";
 import { LegendRow, SplitBar, outcomeStyle } from "@/features/crm/CrmCharts";
-import { AppLink, LifecycleExtra, ReadState, VisitRows, useServerRead } from "@/features/crm/CrmShared";
+import { AppLink, LifecycleExtra, ReadState, useServerRead } from "@/features/crm/CrmShared";
+import { VisitRows } from "@/features/crm/VisitRows";
 import { Card, nf } from "@/features/crm/crmDashboardParts";
 import { Drawer, Pager, Segmented } from "@/features/customers/crmUi";
 

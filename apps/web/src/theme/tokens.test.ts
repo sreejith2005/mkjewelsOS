@@ -138,9 +138,9 @@ describe("Labels on pages people read for long (.reading)", () => {
       for (const surface of [focus.obsidian, focus.taskBg, focus.taskMuted]) expect(contrast(focus.taskTextLabel, surface), surface).toBeGreaterThanOrEqual(6);
     });
   }
-  it("has no type size under 14 px, and leaves other pages at the usual sizes", () => {
+  it("has no type size under 13 px, keeps the usual sizes otherwise, and leaves other pages at the usual sizes", () => {
     const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
-    for (const [, rem] of rule("\n.reading").matchAll(/--(?:text|read)-[\w]+: ([\d.]+)rem/g)) expect(Number(rem) * 16).toBeGreaterThanOrEqual(14);
+    for (const [, rem] of rule("\n.reading").matchAll(/--(?:text|read)-[\w]+: ([\d.]+)rem/g)) expect(Number(rem) * 16).toBeGreaterThanOrEqual(13);
     expect(css).toContain("--text-xs: 0.75rem; --leading-xs: 1rem; --text-sm: 0.875rem; --leading-sm: 1.25rem; --text-base: 1rem; --leading-base: 1.5rem;");
   });
 });

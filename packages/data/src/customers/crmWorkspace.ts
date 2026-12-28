@@ -58,6 +58,18 @@ export type CrmVisitRow = Readonly<{
   previous_day?: string | null; gap_days?: number | null; age_days?: number | null;
 }>;
 
+/** A picture of a visit: a private file of the app, or a link to Google Drive from the sheets. */
+export type CrmVisitFile = Readonly<{ field: string; id?: string; name?: string; mime?: string; url?: string }>;
+/** What a visit row says besides its columns (migration 0659). Nothing recorded is left out. */
+export type CrmVisitExtras = Readonly<{
+  phone?: string; channel?: string; purpose?: string; branch?: string; crm?: string; salesperson?: string; reason?: string; remark?: string; files?: readonly CrmVisitFile[];
+}>;
+export async function loadCrmVisitExtras(codes: readonly string[], store?: CrmStore): Promise<Readonly<Record<string, CrmVisitExtras>>> {
+  const { data, error } = await db().rpc(crmRpc("crm_visit_extras", store), { p_codes: [...codes] });
+  if (error) throw error;
+  return (data ?? {}) as unknown as Record<string, CrmVisitExtras>;
+}
+
 export type CrmDashboard = Readonly<{
   period: Readonly<{ from: string | null; to: string | null; today: string }>;
   totals: Readonly<Record<string, number>>;

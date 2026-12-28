@@ -25,6 +25,7 @@ describe("the slim ExcelJS build", () => {
     expect(slim).toBeTruthy();
     expect(slim).not.toContain("secp256k1");
     expect(original).toContain("customParseFormat"); expect(slim).not.toContain("customParseFormat");
+    expect(original).toContain("REJECTED"); expect(slim).not.toContain("REJECTED");
     expect(gzipSync(slim).length).toBeLessThan(gzipSync(original).length - 60_000);
   });
 

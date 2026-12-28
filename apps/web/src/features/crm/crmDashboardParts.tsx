@@ -6,7 +6,8 @@ import { formatDate } from "@/features/customers/format";
 import { Drawer, Pager } from "@/features/customers/crmUi";
 import { CRM_PAGE_SIZE, loadCrmDashboard, loadCrmDashboardDrill, type CrmBreakdownRow, type CrmDashboard, type CrmDashboardFilters } from "./api";
 import { LegendRow, OUTCOME_LABEL, ShareRing, SplitBar, TrendColumns, ageStyle, outcomeStyle, share, type TrendPoint } from "./CrmCharts";
-import { LifecycleExtra, ReadState, VisitRows, useServerRead } from "./CrmShared";
+import { LifecycleExtra, ReadState, useServerRead } from "./CrmShared";
+import { VisitRows } from "./VisitRows";
 
 /*
  * What the CRM dashboard and the CRM V2 dashboard share: the filters and the one read behind every figure
