@@ -107,7 +107,7 @@ export type CallsCommand =
   // App 2 (migration 0591): Android's permission screens, a ringing client, and WhatsApp calls placed from JewelOS.
   // App 3 (migration 0594): "app" opens the app's own Android settings, for a permission refused for good.
   // "recorder": the Phone app's call settings, to switch auto call recording on (owner 2026-12-21).
-  // App 4 (migration 0600): "battery" asks Android to let the app run without battery limits. App 6 (migration 0655):
+  // App 4 (migration 0600): "battery" asks Android to let the app run without battery limits. App 6 (migration 0656):
   // "autostart" opens the phone maker's own list of apps that may run in the background (Xiaomi, Oppo, Vivo...).
   | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" | "autostart" }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
@@ -123,7 +123,7 @@ export type CallsCommand =
  * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
  * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
  * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
- * 6 the phone hands its calls over by itself, without a page (0655; the same number is CallSync.kt's APP_VERSION).
+ * 6 the phone hands its calls over by itself, without a page (0656; the same number is CallSync.kt's APP_VERSION).
  */
 export const CALLS_BRIDGE_VERSION = 6;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */

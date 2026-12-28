@@ -20,7 +20,7 @@ export function parseFmsStepCall(raw: unknown): FmsStepCall | null {
   };
 }
 
-/** The newest call with the client of this FMS step, for the step's form (migration 0654); null when there is none. */
+/** The newest call with the client of this FMS step, for the step's form (migration 0655); null when there is none. */
 export async function loadFmsStepCall(instanceStageId: string): Promise<FmsStepCall | null> {
   const result = await getSupabase().rpc("fms_step_call_v1", { p_instance_stage_id: instanceStageId });
   if (result.error) throw new Error(result.error.message);

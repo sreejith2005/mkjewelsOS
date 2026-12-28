@@ -96,7 +96,7 @@ const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/c
 if (window.location.pathname === CALL_SHEET_PATH) void CallSheetWindow.preload();
 const PublishUpdatePage = lazyPage("publish-update", () => import("@/features/settings/PublishUpdatePage").then((module) => ({ default: module.PublishUpdatePage })));
 const DeviceReport = lazyPage("device-report", () => import("@/features/calling/DeviceReport").then((module) => ({ default: module.DeviceReport })));
-// "Calls are not coming": for people told when a phone's calls stop (0655).
+// "Calls are not coming": for people told when a phone's calls stop (0656).
 const CallPhoneProblems = lazyPage("call-problems", () => import("@/features/calling/CallPhoneProblems").then((module) => ({ default: module.CallPhoneProblems })));
 const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
@@ -529,7 +529,7 @@ function AppShell() {
   const callsOpen = !waitsForCheckIn && effectiveAccess !== null && resolvePageAccess(effectiveAccess, sectionControls, "calls") === "allowed";
   const callingAllowed = callsOpen && hasPermission(effectiveAccess, "crm.make_calls");
   // The phone's own call history is taken only for people chosen for it (migration 0615; the server checks too).
-  // Also of people who do not call from JewelOS themselves (0655).
+  // Also of people who do not call from JewelOS themselves (0656).
   const phoneHistory = callsOpen && hasPermission(effectiveAccess, "calls.phone_history");
   // The tour opens by itself once per person on a new installation, and again from Training Videos.
   const [tourReplay, setTourReplay] = useState(false);

@@ -61,7 +61,7 @@ describe("Form library visibility", () => {
     expect(await screen.findByText("Work and Upload")).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
   });
-  it("leaves out a form that is not for this person, and shows it to people who manage forms (0653)", async () => {
+  it("leaves out a form that is not for this person, and shows it to people who manage forms (0654)", async () => {
     const other = { ...bundle, id: "order", family_id: "order-family", name: "Order form", library_visible: true };
     mocks.loadForms.mockResolvedValue({ bundles: [{ ...bundle, library_visible: true }, other], submissions: [] });
     mocks.role = "staff"; mocks.hidden = new Set(["family"]);

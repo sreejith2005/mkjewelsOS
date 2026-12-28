@@ -1,4 +1,4 @@
--- 0654: the call just made with a run's client, for the form of its FMS step (synthetic data only).
+-- 0655: the call just made with a run's client, for the form of its FMS step (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -6,14 +6,14 @@ select no_plan();
 
 insert into auth.users(id, aud, role, email, created_at, updated_at)
 select ('65400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'authenticated', 'authenticated', 'fca-' || n || '@example.invalid', now(), now() from generate_series(1, 5) n;
-insert into tenants(id, name, slug) values ('65410000-0000-4000-8000-000000000001', 'Call answers', 'call-answers-0654'), ('65410000-0000-4000-8000-000000000002', 'Other company', 'call-answers-0654-b');
+insert into tenants(id, name, slug) values ('65410000-0000-4000-8000-000000000001', 'Call answers', 'call-answers-0655'), ('65410000-0000-4000-8000-000000000002', 'Other company', 'call-answers-0655-b');
 insert into customer.ingest_settings(tenant_id) values ('65410000-0000-4000-8000-000000000001') on conflict do nothing;
 insert into branches(id, tenant_id, name, code) values ('65420000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', 'Head office', 'FCA-HO'), ('65420000-0000-4000-8000-000000000002', '65410000-0000-4000-8000-000000000002', 'Elsewhere', 'FCA-EL');
 insert into departments(id, tenant_id, branch_id, name, code) values ('65430000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', null, 'Zzq Desk', 'FCA-DSK'), ('65430000-0000-4000-8000-000000000002', '65410000-0000-4000-8000-000000000002', null, 'Elsewhere', 'FCA-OTH');
 -- 1 does the step, 2 does it with them, 3 is a colleague with no part in it, 4 the owner, 5 another company's owner.
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, personal_mobile, email, employee_code, user_role, working_status, account_status, is_login_enabled)
 select ('65440000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('65400000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('65410000-0000-4000-8000-00000000000' || f.t)::uuid,
-  ('65420000-0000-4000-8000-00000000000' || f.t)::uuid, ('65430000-0000-4000-8000-00000000000' || f.t)::uuid, f.name, '00065400' || lpad(f.n::text, 2, '0'), 'fca-' || f.n || '@example.invalid', 'FCA-' || f.n, f.role::user_role, 'active', 'active', true
+  ('65420000-0000-4000-8000-00000000000' || f.t)::uuid, ('65430000-0000-4000-8000-00000000000' || f.t)::uuid, f.name, '00065500' || lpad(f.n::text, 2, '0'), 'fca-' || f.n || '@example.invalid', 'FCA-' || f.n, f.role::user_role, 'active', 'active', true
 from (values (1, 'ZZQASHA CALLER', 'staff', 1), (2, 'ZZQBINA CALLER', 'staff', 1), (3, 'ZZQCHIRAG DESK', 'staff', 1), (4, 'ZZQ OWNER', 'super_admin', 1), (5, 'ZZQ ELSEWHERE', 'super_admin', 2)) as f(n, name, role, t);
 create function pg_temp.person(n int) returns uuid language sql as $$ select ('65440000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 
@@ -32,8 +32,8 @@ insert into fms_stages(id, fms_flow_id, name, step_type, sort_order, stage_key, 
   ('65480000-0000-4000-8000-000000000002', '65470000-0000-4000-8000-000000000001', 'Call the client', 'task', 2, 'call', '65450000-0000-4000-8000-000000000002');
 update fms_flows set status = 'published' where id = '65470000-0000-4000-8000-000000000001';
 insert into form_submissions(id, tenant_id, branch_id, form_template_id, data, submitted_by) values
-  ('65490000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65450000-0000-4000-8000-000000000001', '{"mobile":"+919820065401"}', pg_temp.person(4)),
-  ('65490000-0000-4000-8000-000000000003', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65450000-0000-4000-8000-000000000003', '{"number":"+919820065401","reason":"r1","remark":"Asked for a ring"}', pg_temp.person(1));
+  ('65490000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65450000-0000-4000-8000-000000000001', '{"mobile":"+919820065501"}', pg_temp.person(4)),
+  ('65490000-0000-4000-8000-000000000003', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65450000-0000-4000-8000-000000000003', '{"number":"+919820065501","reason":"r1","remark":"Asked for a ring"}', pg_temp.person(1));
 insert into fms_instances(id, tenant_id, branch_id, fms_flow_id, flow_family_id, reference_number, title, started_by, context) values
   ('654a0000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65470000-0000-4000-8000-000000000001', '65470000-0000-4000-8000-000000000001', 'ZZQ-1', 'Zzq run', pg_temp.person(4), '{}'),
   ('654a0000-0000-4000-8000-000000000002', '65410000-0000-4000-8000-000000000001', '65420000-0000-4000-8000-000000000001', '65470000-0000-4000-8000-000000000001', '65470000-0000-4000-8000-000000000001', 'ZZQ-2', 'Zzq run without a number', pg_temp.person(4), '{}');
@@ -53,25 +53,25 @@ grant select on made to authenticated;
 grant execute on function pg_temp.act(int), pg_temp.step(int), pg_temp.person(int) to authenticated, anon;
 
 select set_config('request.jwt.claim.role', 'authenticated', true);
-select is(fms_run_phones('654a0000-0000-4000-8000-000000000001'), array['919820065401'], 'the run''s number is the one typed in its form');
-insert into made select 'old', pg_temp.call(1, '919820065401', interval '50 hours');
-insert into made select 'other', pg_temp.call(1, '919820065499', interval '1 hour');
-insert into made select 'outsider', pg_temp.call(3, '919820065401', interval '30 minutes');
+select is(fms_run_phones('654a0000-0000-4000-8000-000000000001'), array['919820065501'], 'the run''s number is the one typed in its form');
+insert into made select 'old', pg_temp.call(1, '919820065501', interval '50 hours');
+insert into made select 'other', pg_temp.call(1, '919820065599', interval '1 hour');
+insert into made select 'outsider', pg_temp.call(3, '919820065501', interval '30 minutes');
 set local role authenticated;
 select pg_temp.act(1);
 select is(pg_temp.step(), null, 'no call yet: one before the last step was done, one to another number and an outsider''s do not count');
 reset role;
-insert into made select 'missed', pg_temp.call(1, '919820065401', interval '20 minutes');
+insert into made select 'missed', pg_temp.call(1, '919820065501', interval '20 minutes');
 set local role authenticated;
 select is(pg_temp.step() ->> 'id', (select id::text from made where label = 'missed'), 'the person''s own call to the client is found');
 select is((pg_temp.step() ->> 'answered') || ' ' || (pg_temp.step() ->> 'mine') || ' ' || coalesce(pg_temp.step() ->> 'outcome', '-') || ' ' || (pg_temp.step() ->> 'direction'), 'false true - outbound', '... with what the phone knows');
-select ok(pg_temp.step()::text !~ '9820065401', 'the answer never carries the number');
+select ok(pg_temp.step()::text !~ '9820065501', 'the answer never carries the number');
 select is(pg_temp.step(3), null, 'a run without a number has no call');
 reset role;
-insert into made select 'dialing', pg_temp.call(1, '919820065401', interval '1 minute', false, 'dialing');
-insert into made select 'colleague', pg_temp.call(2, '919820065401', interval '10 minutes', true, 'ended', 'v2');
+insert into made select 'dialing', pg_temp.call(1, '919820065501', interval '1 minute', false, 'dialing');
+insert into made select 'colleague', pg_temp.call(2, '919820065501', interval '10 minutes', true, 'ended', 'v2');
 select set_config('customer.book', 'main', true);
-insert into made select 'client', customer.find_or_create_client('65410000-0000-4000-8000-000000000001', '9820065402', 'Zzq Client', 'walkin', now() - interval '50 days');
+insert into made select 'client', customer.find_or_create_client('65410000-0000-4000-8000-000000000001', '9820065502', 'Zzq Client', 'walkin', now() - interval '50 days');
 insert into customer.follow_ups_all(id, tenant_id, book, client_id, kind, due_at) select '654d0000-0000-4000-8000-000000000001', '65410000-0000-4000-8000-000000000001', 'main', id, 'hot', '2030-01-05 05:30+00' from made where label = 'client';
 update customer.calls_all set status = 'saved', outcome = 'connected', interest = 'hot', notes = 'Wants a ring', form_submission_id = '65490000-0000-4000-8000-000000000003', follow_up_id = '654d0000-0000-4000-8000-000000000001'
   where id = (select id from made where label = 'colleague');
@@ -103,7 +103,7 @@ reset role;
 delete from customer.calls_all where id in (select id from made where label in ('missed', 'dialing', 'colleague'));
 update fms_instance_stages set activated_at = now() where id = '654b0000-0000-4000-8000-000000000002';
 update fms_instance_stages set actual_datetime = now() - interval '40 days' where id = '654b0000-0000-4000-8000-000000000001';
-insert into made select 'today', pg_temp.call(1, '919820065401', least(interval '1 minute', now() - date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'));
+insert into made select 'today', pg_temp.call(1, '919820065501', least(interval '1 minute', now() - date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'));
 set local role authenticated;
 select pg_temp.act(1);
 select is(pg_temp.step() ->> 'id', (select id::text from made where label = 'today'), 'a call earlier the same day counts for a step that was only just given');

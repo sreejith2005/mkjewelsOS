@@ -627,7 +627,7 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Publish update**: **Publish for everyone** is always there, grey while no new version waits.
 - No new Kiara tool: Kiara already reads supervised work through the same functions, so she sees what the person sees.
 
-## 28 December 2026: who sees a form, FMS forms filled from the call, calls in the background (0653 to 0655)
+## 28 December 2026: who sees a form, FMS forms filled from the call, calls in the background (0654 to 0656)
 
 - [ ] Forms Library > **Versions & actions** says **Who can see it** with **Choose who sees it** (**Everyone**, **Only the ones I tick**, departments and their people). Users has **Form access** (a person's forms, **Use the form's setting**).
 - [ ] An FMS step's form opens with the call: "Filled from your call at ...", or **Fill from the call** when the person was already typing.

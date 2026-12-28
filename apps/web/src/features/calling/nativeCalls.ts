@@ -50,7 +50,7 @@ export type NativeCallEntry = Readonly<{
   rejected?: boolean;
   /** The phone still looks for the recording (app 3, migration 0595). */
   recording_wait?: boolean;
-  /** The row of the phone's history that is this call (app 6, migration 0655). */
+  /** The row of the phone's history that is this call (app 6, migration 0656). */
   log_id?: string;
 }>;
 
@@ -66,7 +66,7 @@ export type NativeCallsStatus = Readonly<{
 /**
  * What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591),
  * 3 every call from the phone's history (0594), 4 the floating after-call card and phone alerts (0600), 5 whether the
- * position is a fake one (0620), 6 handing calls over by itself while JewelOS is closed (0655).
+ * position is a fake one (0620), 6 handing calls over by itself while JewelOS is closed (0656).
  */
 export function nativeCallsVersion(): number {
   return channel()?.version ?? 0;

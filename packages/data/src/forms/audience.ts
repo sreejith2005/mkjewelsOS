@@ -3,13 +3,13 @@ import { getSupabase } from "@jewelos/api-client/client";
 
 const fail = (message: string): never => { throw new Error(message); };
 type Rule = Readonly<{ id: string; visible: boolean }>;
-// The shapes below are built by migration 0653 and covered by its database test.
+// The shapes below are built by migration 0654 and covered by its database test.
 const audienceOf = (raw: { everyone: boolean; departments: readonly Rule[]; people: readonly Rule[] }): FormAudience => ({
   everyone: raw.everyone, departments: Object.fromEntries(raw.departments.map((rule) => [rule.id, rule.visible])), people: Object.fromEntries(raw.people.map((rule) => [rule.id, rule.visible])),
 });
 const rulesOf = (rules: Readonly<Record<string, boolean>>): { id: string; visible: boolean }[] => Object.entries(rules).map(([id, visible]) => ({ id, visible }));
 
-/** Form families the signed-in person is not shown (0653). */
+/** Form families the signed-in person is not shown (0654). */
 export async function loadHiddenFormFamilies(): Promise<ReadonlySet<string>> {
   const { data, error } = await getSupabase().rpc("form_hidden_families");
   if (error) return fail(error.message);

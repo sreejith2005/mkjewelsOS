@@ -246,7 +246,7 @@ export type CallReportEntry = Readonly<{
   recording?: Readonly<{ mime: string; bytes: number }> | null;
   /** The phone still looks for the recording (migration 0595): the call is not "without recording" yet. */
   recording_wait?: boolean;
-  /** The row of the phone's history that is this call (migration 0655), so no other row is taken for it. */
+  /** The row of the phone's history that is this call (migration 0656), so no other row is taken for it. */
   log_id?: string;
 }>;
 
@@ -568,11 +568,11 @@ export type CallTeamPhone = Readonly<{
   id: string; name: string; department: string | null; status: CallPhoneStatus; missing: readonly CallPhoneStep[]; seen_at: string | null; last_call_at: string | null; place: CallPhonePlace;
   /** Alerts are allowed on a phone or browser of theirs. */
   alerts: boolean;
-  /** What stops the calls now, and what the app in the background said last (migration 0655); null before app 6. */
+  /** What stops the calls now, and what the app in the background said last (migration 0656); null before app 6. */
   issue: CallPhoneIssueKind | null; battery: boolean | null; checked_at: string | null; calls_on_phone: number | null; missing_calls: number | null;
 }>;
 
-/** What stops a person's calls (migration 0655, customer.call_phone_issues), and what to do about it. */
+/** What stops a person's calls (migration 0656, customer.call_phone_issues), and what to do about it. */
 export const CALL_PHONE_ISSUES = {
   no_office_number: ["The office phone number is not right", "Set the office number in Users."],
   signed_out: ["Signed out of the app", "Ask them to sign in on their phone again."],

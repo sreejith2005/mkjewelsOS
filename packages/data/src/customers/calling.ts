@@ -277,7 +277,7 @@ export async function loadCallTeamPhones(): Promise<readonly CallTeamPhone[]> {
   return parseCallTeamPhones(data);
 }
 
-/** People whose calls do not come and why (migration 0655), for "Told when a phone's calls stop". */
+/** People whose calls do not come and why (migration 0656), for "Told when a phone's calls stop". */
 export async function loadCallPhoneProblems(): Promise<readonly CallPhoneProblem[]> {
   const { data, error } = await db().rpc("calls_phone_problems_v1");
   if (error) throw error;

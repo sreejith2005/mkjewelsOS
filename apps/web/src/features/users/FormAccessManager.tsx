@@ -8,7 +8,7 @@ import { FileText } from "@/components/icons";
 const text = (error: unknown) => error instanceof Error ? error.message : "Something went wrong";
 type Access = Awaited<ReturnType<typeof loadPersonFormAccess>>;
 
-/** Users > Form access: the forms one person sees (migration 0653). The same setting as "Choose who sees it" on the form. */
+/** Users > Form access: the forms one person sees (migration 0654). The same setting as "Choose who sees it" on the form. */
 export function FormAccessManager({ people, branchNames, departmentNames, onClose }: {
   people: readonly AssigneePerson[]; branchNames: ReadonlyMap<string, string>; departmentNames: ReadonlyMap<string, string>; onClose: () => void;
 }) {

@@ -1,4 +1,4 @@
--- 0653: Who can see each form (owner 2026-12-28).
+-- 0654: Who can see each form (owner 2026-12-28).
 --
 -- A form in Forms Library, or an FMS workflow form, was offered to everybody whose role it names. Now it is for everyone, or only
 -- for chosen departments and people:
@@ -71,7 +71,7 @@ returns boolean language sql stable security definer set search_path = public as
            -- 0623: the CRM department's staff are Staff (0572 only renamed their stored role).
            or (current_role_level() = 'crm' and (ft.permissions->'roles') ? 'staff'))
       and org_definition_visible(ft.branch_id, ft.owner_franchise_group_id)
-      -- 0653: for everyone, or for this person.
+      -- 0654: for everyone, or for this person.
       and (form_seen_by_me(ft.family_id) or form_opens_after_my_calls(ft.id))
   );
 $$;
