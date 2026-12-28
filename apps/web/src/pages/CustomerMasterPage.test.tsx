@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerListFilterOptions, CustomerListPage, CustomerListRow } from "@jewelos/core";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), filters: vi.fn(), clientPage: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), filters: vi.fn(), clientPage: vi.fn(), places: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn() }));
 vi.mock("@/features/customers/api", () => ({
   CUSTOMER_LIST_PAGE_SIZE: 50,
   loadCustomerList: mocks.list, loadCustomerListFilters: mocks.filters, loadCustomerClientPage: mocks.clientPage,
   loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimeline: mocks.timeline,
   loadCustomerTableFields: () => Promise.resolve([]),
   loadCustomerDataSuggest: () => Promise.resolve({ text: "", words: [], values: [], index: null }), loadCustomerDataWords: () => Promise.resolve([]),
-  loadCustomerDataCounts: () => Promise.resolve(null), loadCustomerDataWhy: () => Promise.resolve({}),
+  loadCustomerDataCounts: () => Promise.resolve(null), loadCustomerDataWhy: () => Promise.resolve({}), loadCustomerFoundPlaces: mocks.places, loadCustomerFoundPlace: () => new Promise(() => undefined),
 }));
 vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => true }));
 
@@ -209,4 +209,24 @@ it("keeps data problems out until Include data problems is ticked, and marks the
   await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ includeDataProblems: true }), 0));
   expect(await screen.findByText("Data problem: Wrong number (wrong person)")).toBeTruthy();
   expect(screen.getByText("(1 shown)")).toBeTruthy();
+});
+
+it("opens Found in beside the list, and a switched-off place reaches the list with a chip and Undo", async () => {
+  mocks.places.mockResolvedValue({ total: 120, lines: [{ term: 0, place: "email", label: "Email", clients: 80, only: 70, on: true, sources: [] }, { term: 0, place: "name", label: "Name", clients: 50, only: 40, on: true, sources: [] }] });
+  render(<CustomerMasterPage onOpenCrm={() => undefined} />);
+  await screen.findByRole("link", { name: "Open Asha Jain" });
+  expect(screen.queryByRole("button", { name: "Found in" })).toBeNull();
+  const box = screen.getByLabelText("Search all data");
+  fireEvent.change(box, { target: { value: "zqexpo" } }); fireEvent.keyDown(box, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("button", { name: "Found in" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Email" }));
+  expect(await screen.findByText("1 place off")).toBeTruthy();
+  await waitFor(() => expect(mocks.list.mock.calls.at(-1)![0].dataTerms[0].off).toEqual([{ place: "email", label: "Email" }]));
+  fireEvent.click(screen.getByRole("switch", { name: "Name" }));
+  expect(await screen.findByText("2 places off")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo the last switch" }));
+  expect(await screen.findByText("1 place off")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo the last switch" }));
+  await waitFor(() => expect(screen.queryByText(/places? off/)).toBeNull());
+  expect(mocks.list.mock.calls.at(-1)![0].dataTerms[0].off).toBeUndefined();
 });

@@ -1,6 +1,7 @@
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360, type CrmV2Merged } from "./crmV2";
 import type { CustomerColumnSet, CustomerFieldCounts } from "@jewelos/core/customerColumns";
+import type { CustomerFoundPlace, CustomerFoundPlaces } from "@jewelos/core/customerSearchPlaces";
 import type { CustomerExportFileType, CustomerExportPurpose, CustomerExportRow, CustomerExportSettings, CustomerMasterExportColumn } from "@jewelos/core/customerExport";
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { crmRpc } from "./crmStore";
@@ -980,6 +981,22 @@ export async function loadCustomerDataCounts(terms: readonly CustomerDataTerm[],
   if (error) throw error;
   // Shape fixed by migration 0543.
   return data as unknown as CustomerDataCounts;
+}
+
+/** "Found in" (0652): every place the search matched among the clients of the list, with who is only there. */
+export async function loadCustomerFoundPlaces(filters: CustomerListFilters): Promise<CustomerFoundPlaces> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_places", { p_request: customerListFilterPayload(filters) as unknown as Json }));
+  if (error) throw error;
+  // Shape fixed by migration 0652.
+  return data as unknown as CustomerFoundPlaces;
+}
+
+/** One place opened: a few examples and, for one sheet, the different texts when they are few. */
+export async function loadCustomerFoundPlace(filters: CustomerListFilters, term: number, place: string, source: string | null = null): Promise<CustomerFoundPlace> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_search_place", { p_request: customerListFilterPayload(filters) as unknown as Json, p_term: term, p_place: place, p_source: source }));
+  if (error) throw error;
+  // Shape fixed by migration 0652.
+  return data as unknown as CustomerFoundPlace;
 }
 
 /** Why each shown customer matched the chosen terms (up to 100 codes). */

@@ -194,3 +194,14 @@ it("promises the number that will be in the file: Do not call is taken off", asy
   fireEvent.click(screen.getByRole("checkbox", { name: /Do not call/ }));
   expect(screen.getByTestId("export-summary").textContent).toContain("787 clients");
 });
+
+it("names the places that were off in the file, and an old export brings its search back with them", async () => {
+  const off = [{ place: "email", label: "Email", source: "Runo calling" }];
+  mocks.history.mockResolvedValue([{ id: "old", name: "Expo list", purpose: "file", file_type: "csv", customers: 5, file_rows: 5, status: "downloaded", requested_at: "2026-12-01T10:00:00Z", requested_by: "Someone", mine: true, reason: "Calling list",
+    request: { data: [{ q: "zqexpo", off }], sort: "best", franchise: "all" }, columns: ["city"], options: {} }]);
+  const onFilters = vi.fn();
+  render(<CustomerExportDialog columns={["city"]} fields={fields} filters={EMPTY_CUSTOMER_LIST_FILTERS} onClose={vi.fn()} onFilters={onFilters} tick={{ mode: "none" }} total={5} />);
+  change("recent exports");
+  fireEvent.click(await screen.findByRole("button", { name: "Use its search too" }));
+  expect(onFilters.mock.calls[0]![0]).toMatchObject({ sort: "best", dataTerms: [{ mode: "like", q: "zqexpo", off }] });
+});

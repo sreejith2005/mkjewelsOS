@@ -54,6 +54,14 @@
       "types": "./src/customerMaster/columns.ts",
       "import": "./src/customerMaster/columns.ts"
     },
+    "./customerSearchPlaces": {
+      "types": "./src/customerMaster/searchPlaces.ts",
+      "import": "./src/customerMaster/searchPlaces.ts"
+    },
+    "./customerRequest": {
+      "types": "./src/customerMaster/request.ts",
+      "import": "./src/customerMaster/request.ts"
+    },
     "./customerExport": {
       "types": "./src/customerMaster/export.ts",
       "import": "./src/customerMaster/export.ts"
