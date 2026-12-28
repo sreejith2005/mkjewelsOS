@@ -1,116 +1,71 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type ChartPoint = Readonly<{ key: string; label: string; value: number | null }>;
+export type ChartLine = Readonly<{ name: string; values: readonly (number | null)[]; /** A stroke colour class. */ className: string; dashed?: boolean }>;
 
-function niceMax(values: readonly number[]): number {
-  const max = Math.max(0, ...values);
-  if (max <= 0) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(max));
-  return Math.ceil(max / magnitude) * magnitude;
-}
-
-/** Table twin of a chart: the exact numbers, for screen readers and careful reading. */
-function ChartTable({ points, valueLabel, format }: { points: readonly ChartPoint[]; valueLabel: string; format: (value: number) => string }) {
-  return <div className="max-h-64 overflow-y-auto rounded-lg border border-task-border">
-    <table className="w-full text-sm">
-      <thead className="sticky top-0 bg-task-muted text-left text-xs text-task-text-muted"><tr><th className="px-3 py-2 font-semibold" scope="col">When</th><th className="px-3 py-2 text-right font-semibold" scope="col">{valueLabel}</th></tr></thead>
-      <tbody>{points.map((point) => <tr className="border-t border-task-border" key={point.key}><th className="px-3 py-1.5 text-left font-normal text-task-text" scope="row">{point.label}</th><td className="px-3 py-1.5 text-right tabular-nums text-task-text">{point.value === null ? "—" : format(point.value)}</td></tr>)}</tbody>
-    </table>
-  </div>;
-}
-
-function ChartFrame({ title, summary, points, valueLabel, format, children }: {
-  title: string; summary: string; points: readonly ChartPoint[]; valueLabel: string; format: (value: number) => string; children: ReactNode;
+/** Bars for how many, lines for how well, over time. A line passes over a day without chats; only real days get a dot. */
+export function ComboChart({ label, labels, bars, barName = "Chats", lines, domain, format = String, height = 230 }: {
+  label: string; labels: readonly string[]; bars?: readonly number[]; barName?: string; lines: readonly ChartLine[]; domain?: readonly [number, number]; format?: (value: number) => string; height?: number;
 }) {
-  const [asTable, setAsTable] = useState(false);
-  const id = useId();
-  return <figure aria-labelledby={id} className="space-y-3">
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <figcaption className="text-sm font-semibold text-task-text" id={id}>{title}</figcaption>
-      <button aria-pressed={asTable} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-task-text-muted underline-offset-2 hover:text-task-text hover:underline" onClick={() => setAsTable((value) => !value)} type="button">{asTable ? "Show chart" : "Show as table"}</button>
-    </div>
-    <p className="sr-only">{summary}</p>
-    {asTable ? <ChartTable format={format} points={points} valueLabel={valueLabel} /> : children}
+  const figure = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(640);
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => {
+    const node = figure.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    // Drawn at its real width, so the words keep their size on a phone.
+    const observer = new ResizeObserver(() => { if (node.clientWidth) setWidth(Math.max(260, node.clientWidth)); });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const [left, right, top, bottom] = [44, 10, 18, 24];
+  const known = lines.flatMap((line) => line.values.filter((value): value is number => value !== null));
+  const low = domain?.[0] ?? 0; const high = Math.max(domain?.[1] ?? 0, ...known, low + 1);
+  const slot = (width - left - right) / Math.max(labels.length, 1);
+  const x = (index: number) => left + slot * (index + 0.5);
+  const y = (value: number) => height - bottom - ((value - low) / (high - low)) * (height - top - bottom);
+  const topBar = Math.max(1, ...(bars ?? []));
+  // Bars take the lower part, so a line above them stays readable.
+  const tall = (value: number) => (value / topBar) * (height - top - bottom) * (lines.length ? 0.55 : 0.9);
+  const path = (values: readonly (number | null)[]) => values.flatMap((value, index) => (value === null ? [] : [`${x(index).toFixed(1)} ${y(value).toFixed(1)}`])).join("L").replace(/^(?=.)/, "M");
+  const step = Math.max(1, Math.ceil(labels.length / Math.max(3, Math.floor(width / 72))));
+  const words = (index: number) => [...(bars ? [`${barName} ${bars[index] ?? 0}`] : []), ...lines.flatMap((line) => (line.values[index] == null ? [] : [`${line.name} ${format(line.values[index] as number)}`]))].join(", ") || "Nothing yet"; // Checked for null just before.
+  return <figure className="m-0" ref={figure}>
+    <svg aria-label={`${label}: ${labels.map((name, index) => `${name}: ${words(index)}`).join("; ")}`} className="block w-full touch-pan-y" height={height} onPointerLeave={() => setHover(null)} role="img" viewBox={`0 0 ${width} ${height}`}
+      onPointerMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(labels.length - 1, Math.floor((((event.clientX - box.left) / box.width) * width - left) / slot)))); }}>
+      {lines.length ? [low, (low + high) / 2, high].map((value) => <g key={value}><line className="stroke-task-border" strokeDasharray="2 5" x1={left} x2={width - right} y1={y(value)} y2={y(value)} /><text className="fill-task-text-muted" fontSize="12" x="0" y={y(value) + 4}>{format(value)}</text></g>) : null}
+      {bars?.map((value, index) => value ? <g key={index}><rect className={index === hover ? "fill-gold" : "fill-chart-gold-soft"} height={tall(value)} rx="4" width={Math.min(30, slot * 0.66)} x={x(index) - Math.min(30, slot * 0.66) / 2} y={height - bottom - tall(value)} />
+        {slot >= 20 ? <text className="fill-task-text font-semibold" fontSize="11" textAnchor="middle" x={x(index)} y={height - bottom - tall(value) - 4}>{value}</text> : null}</g> : null)}
+      {lines.map((line) => <g key={line.name}><path className={line.className} d={path(line.values)} fill="none" strokeDasharray={line.dashed ? "3 6" : undefined} strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
+        {line.dashed ? null : line.values.map((value, index) => value !== null && (index === hover || labels.length <= 31) ? <circle className={cn("fill-task-bg", line.className)} cx={x(index)} cy={y(value)} key={index} r={index === hover ? 5 : labels.length > 14 ? 2.5 : 3.5} strokeWidth="2.5" /> : null)}</g>)}
+      {labels.map((name, index) => index % step === 0 ? <text className="fill-task-text-muted" fontSize="12" key={index} textAnchor="middle" x={x(index)} y={height - 6}>{name}</text> : null)}
+    </svg>
+    <figcaption className="min-h-5 text-[13px] text-task-text-muted">{hover !== null && labels[hover] !== undefined ? <><b className="text-task-text">{labels[hover]}</b> {words(hover)}</> : null}</figcaption>
   </figure>;
 }
 
-/** Vertical bars for counts over time or by hour. One series, one colour, no legend. */
-export function BarChart({ title, points, valueLabel, format = (value) => String(value), height = 160 }: {
-  title: string; points: readonly ChartPoint[]; valueLabel: string; format?: (value: number) => string; height?: number;
-}) {
-  const values = points.map((point) => point.value ?? 0);
-  const max = niceMax(values);
-  const [active, setActive] = useState<string | null>(null);
-  const peak = points.reduce<ChartPoint | null>((best, point) => (point.value !== null && (!best || point.value > (best.value ?? 0)) ? point : best), null);
-  const summary = points.length ? `${points.length} bars. Highest: ${peak ? `${peak.label}, ${format(peak.value ?? 0)}` : "none"}.` : "No data.";
-  const showEvery = Math.max(1, Math.ceil(points.length / 7));
-  return <ChartFrame format={format} points={points} summary={summary} title={title} valueLabel={valueLabel}>
-    <div aria-hidden className="relative" style={{ height }}>
-      <span className="absolute -top-1 left-0 text-xs tabular-nums text-task-text-muted">{format(max)}</span>
-      <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-task-border" />
-      <div className="absolute inset-0 flex items-end gap-0.5 border-b border-task-border pt-4">
-        {points.map((point) => {
-          const value = point.value ?? 0;
-          return <div className="group relative flex h-full min-w-0 flex-1 items-end justify-center" key={point.key}
-            onBlur={() => setActive(null)} onFocus={() => setActive(point.key)} onMouseEnter={() => setActive(point.key)} onMouseLeave={() => setActive(null)} tabIndex={-1}>
-            <div className={cn("w-full max-w-6 rounded-t-[4px] bg-gold transition-[filter] motion-reduce:transition-none", active === point.key && "brightness-90")} style={{ height: `${(value / max) * 100}%`, minHeight: value > 0 ? 2 : 0 }} />
-            {active === point.key ? <div className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-task-border bg-task-bg px-2 py-1 text-xs text-task-text shadow-lift">
-              <span className="font-semibold">{point.label}</span> · {point.value === null ? "—" : format(point.value)}</div> : null}
-          </div>;
-        })}
-      </div>
-    </div>
-    {points.length > 13
-      ? <div aria-hidden className="flex justify-between text-xs text-task-text-muted"><span>{points[0]?.label}</span><span>{points[Math.floor(points.length / 2)]?.label}</span><span>{points.at(-1)?.label}</span></div>
-      : <div aria-hidden className="flex gap-0.5">{points.map((point, index) => <span className="min-w-0 flex-1 truncate text-center text-xs text-task-text-muted" key={point.key}>{index % showEvery === 0 ? point.label : ""}</span>)}</div>}
-  </ChartFrame>;
+/** Parts of a whole around their total. The legend beside it carries the numbers. */
+export function Donut({ parts, label, children, size = 132 }: { parts: readonly Readonly<{ value: number; className: string }>[]; label: string; children: ReactNode; size?: number }) {
+  const stroke = 16; const radius = (size - stroke) / 2; const length = 2 * Math.PI * radius;
+  const total = parts.reduce((sum, part) => sum + part.value, 0); let start = 0;
+  return <span aria-label={label} className="relative grid shrink-0 place-items-center" role="img" style={{ width: size, height: size }}>
+    <svg aria-hidden className="absolute inset-0 -rotate-90" fill="none" strokeWidth={stroke} viewBox={`0 0 ${size} ${size}`}>
+      <circle className="stroke-tint-slate" cx={size / 2} cy={size / 2} r={radius} />
+      {parts.map((part, index) => { const share = total ? part.value / total : 0; const offset = start; start += share; return share ? <circle className={part.className} cx={size / 2} cy={size / 2} key={index} r={radius} strokeDasharray={`${Math.max(0, share * length - 2)} ${length}`} strokeDashoffset={-offset * length} /> : null; })}
+    </svg><span className="relative text-center">{children}</span>
+  </span>;
 }
 
-/** A 2px line for a rate over time; gaps stay gaps (days with no scored conversations). */
-export function LineChart({ title, points, valueLabel, format = (value) => String(value), min = 0, max = 100, height = 160 }: {
-  title: string; points: readonly ChartPoint[]; valueLabel: string; format?: (value: number) => string; min?: number; max?: number; height?: number;
-}) {
-  const [active, setActive] = useState<number | null>(null);
-  const known = points.filter((point) => point.value !== null);
-  const summary = known.length ? `From ${format(known[0]!.value ?? 0)} on ${known[0]!.label} to ${format(known.at(-1)!.value ?? 0)} on ${known.at(-1)!.label}.` : "No scored days."; // known is non-empty here.
-  const x = (index: number) => (points.length <= 1 ? 50 : (index / (points.length - 1)) * 100);
-  const y = (value: number) => 100 - ((value - min) / (max - min)) * 100;
-  const segments: string[] = []; let current = "";
-  points.forEach((point, index) => {
-    if (point.value === null) { if (current) segments.push(current); current = ""; return; }
-    current += `${current ? "L" : "M"}${x(index)},${y(point.value)}`;
-  });
-  if (current) segments.push(current);
-  const activePoint = active === null ? null : points[active];
-  return <ChartFrame format={format} points={points} summary={summary} title={title} valueLabel={valueLabel}>
-    <div aria-hidden className="relative" onMouseLeave={() => setActive(null)}
-      onMouseMove={(event) => { const box = event.currentTarget.getBoundingClientRect(); const ratio = (event.clientX - box.left) / box.width; setActive(Math.max(0, Math.min(points.length - 1, Math.round(ratio * (points.length - 1))))); }}
-      style={{ height }}>
-      <span className="absolute -top-1 left-0 text-xs tabular-nums text-task-text-muted">{format(max)}</span>
-      <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-task-border" />
-      <svg className="absolute inset-0 size-full overflow-visible border-b border-task-border" preserveAspectRatio="none" viewBox="0 0 100 100">
-        {segments.map((path) => <path className="stroke-gold" d={path} fill="none" key={path} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
-      </svg>
-      {points.map((point, index) => point.value === null ? null : <span className={cn("absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold ring-2 ring-task-bg", active === index && "size-3")} key={point.key} style={{ left: `${x(index)}%`, top: `${y(point.value)}%` }} />)}
-      {activePoint ? <>
-        <div className="absolute inset-y-0 border-l border-task-text-muted/40" style={{ left: `${x(active!)}%` }} />
-        <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-task-border bg-task-bg px-2 py-1 text-xs text-task-text shadow-lift" style={{ left: `clamp(3rem, ${x(active!)}%, calc(100% - 3rem))` }}>
-          <span className="font-semibold">{activePoint.label}</span> · {activePoint.value === null ? "No score" : format(activePoint.value)}</div>
-      </> : null}
+/** Score across, conversion up, one dot a person. */
+export function Scatter({ points }: { points: readonly Readonly<{ key: string; label: string; x: number; y: number }>[] }) {
+  const top = Math.max(20, Math.ceil(Math.max(...points.map((point) => point.y)) / 20) * 20);
+  const low = Math.min(40, Math.floor(Math.min(...points.map((point) => point.x)) / 10) * 10);
+  return <figure className="m-0">
+    <div aria-label={points.map((point) => `${point.label}: score ${Math.round(point.x)}, converts ${Math.round(point.y)}%`).join("; ")} className="relative ml-10 h-52 border-b border-l border-task-border" role="img">
+      <span aria-hidden className="absolute -left-10 -top-1.5 text-xs text-task-text-muted">{top}%</span><span aria-hidden className="absolute -left-10 bottom-0 text-xs text-task-text-muted">0%</span>
+      {points.map((point) => <span aria-hidden className="absolute -translate-x-1/2 translate-y-1/2" key={point.key} style={{ left: `${((point.x - low) / (100 - low)) * 100}%`, bottom: `${(point.y / top) * 100}%` }} title={`${point.label}: score ${Math.round(point.x)}, converts ${Math.round(point.y)}%`}>
+        <span className="block size-3 rounded-full bg-gold ring-2 ring-task-bg" /><span className="absolute left-1/2 top-3.5 -translate-x-1/2 whitespace-nowrap text-xs text-task-text-muted">{point.label.split(" ")[0]}</span></span>)}
     </div>
-    <div aria-hidden className="flex justify-between text-xs text-task-text-muted"><span>{points[0]?.label}</span><span>{points.at(-1)?.label}</span></div>
-  </ChartFrame>;
-}
-
-/** Ranked horizontal bars for "top N" lists; the count is printed, the bar only helps comparison. */
-/** `scaleMax` fixes the scale (for example 10 for ratings out of 10) so bars are not stretched to the largest item. */
-export function RankedBars({ items, label, format = (value: number) => String(value), scaleMax }: { items: readonly Readonly<{ label: string; value: number }>[]; label: string; format?: (value: number) => string; scaleMax?: number }) {
-  const max = scaleMax ?? Math.max(1, ...items.map((item) => item.value));
-  return <ol aria-label={label} className="space-y-2">
-    {items.map((item) => <li className="space-y-1" key={item.label}>
-      <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate text-task-text">{item.label}</span><span className="shrink-0 tabular-nums text-task-text-muted">{format(item.value)}</span></div>
-      <div aria-hidden className="h-1.5 rounded-full bg-task-muted"><div className="h-full rounded-full bg-gold" style={{ width: `${(item.value / max) * 100}%` }} /></div>
-    </li>)}
-  </ol>;
+    <figcaption className="ml-10 mt-1 flex justify-between text-xs text-task-text-muted"><span>Score {low}</span><span>100</span></figcaption>
+  </figure>;
 }

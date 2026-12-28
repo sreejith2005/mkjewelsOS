@@ -65,12 +65,12 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
       <div aria-live="polite" className="flex flex-col items-center gap-3 py-6 text-center" role="status">
         <CheckCircle2 aria-hidden className="size-12 text-success" />
         <PageTitle>Saved</PageTitle>
-        <p className="max-w-sm text-sm text-task-text-muted">{rec.state === "ready" ? "Your conversation is ready to open." : "Your conversation is safely saved. We are turning it into text and preparing the summary. This page updates on its own."}</p>
+        <p className="max-w-sm text-sm text-task-text-muted">{rec.state === "ready" ? "Your conversation is ready to open." : "Your conversation is safely saved. The review follows in a few minutes."}</p>
         <p className="font-mono text-lg tabular-nums text-task-text">{clock(rec.elapsedMs)}</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Button className="min-h-12 text-base" onClick={() => navigate(siPath.conversation(rec.activeId!))} type="button">Open conversation</Button>
-        <Button className="min-h-12" onClick={() => navigate(siPath.today())} type="button" variant="secondary">Back to Today</Button>
+        <Button className="min-h-12" onClick={() => navigate(siPath.today())} type="button" variant="secondary">Back to Home</Button>
       </div>
     </Panel>
   </div>;
@@ -134,9 +134,8 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
     <Panel>
       <ol className="space-y-5">
         <li>
-          <p className="text-xs font-semiboldr text-task-text-muted">Salesperson</p>
+          <p className="text-xs font-semibold text-task-text-muted">Salesperson</p>
           <p className="mt-1 text-base font-semibold text-task-text">{profile?.employee_name ?? "You"}</p>
-          <p className="text-xs text-task-text-muted">Recorded under your sign-in. This cannot be changed.</p>
         </li>
         <li>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-task-border p-3 has-[:checked]:border-gold/60 has-[:checked]:bg-gold/5">

@@ -1,14 +1,12 @@
 import { supabase, type Json } from "@jewelos/api-client";
 import {
-  followUpPayload, parseActionTaskLinks, parseCoachingLists, parseConversationCard, parseConversationIntegration, parseConversationPage, parseDevicePage,
-  parseFollowUpOptions, parseInsights, parseIntegrationHealth, parseToday, parseWorkspaceSettings,
-  type ActionTaskLink, type CoachingLists, type ConversationCard, type ConversationFilters, type ConversationIntegration, type ConversationPage,
-  type DevicePage, type DeviceStatus, type FollowUpInput, type FollowUpOptions, type Insights, type IntegrationHealth,
+  followUpPayload, parseActionPage, parseChatPage, parseConversationCard, parseDevicePage, parseFollowUpOptions, parseToday, parseWorkspaceSettings,
+  type ActionPage, type ActionState, type ChatFilters, type ChatOutcome, type ChatPage, type ConversationCard, type DevicePage, type FollowUpInput, type FollowUpOptions,
   type TodayView, type WorkspaceSettings,
 } from "@jewelos/core";
 
 /**
- * Store Intelligence workspace reads and the follow-up task write (migration 0383).
+ * Store Intelligence reads and writes (migrations 0383, 0384, 0650).
  * Errors carry a fixed message and a `kind` the screen can act on; server text is never shown.
  */
 export type WorkspaceErrorKind = "denied" | "invalid" | "expired" | "unavailable";
@@ -25,18 +23,23 @@ const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
   recording_action_not_found: ["That suggestion is no longer available.", "invalid"],
   recording_invalid_due: ["Choose a due date within the next 90 days.", "invalid"],
   recording_retention_expired: ["This conversation has passed its retention period.", "expired"],
-  // 0384: customer links and follow-ups.
-  recording_link_denied: ["Only the salesperson or a branch manager with CRM access can change this conversation's customer.", "denied"],
-  recording_invalid_link: ["That customer could not be used. Search again and choose from the list.", "invalid"],
+  // 0384: follow-ups.
   recording_reason_required: ["Write a short reason for the change.", "invalid"],
   recording_request_reused: ["That request was already used for something else. Refresh and try again.", "invalid"],
   recording_owner_denied: ["You can give a follow-up only to yourself or the salesperson.", "denied"],
   recording_supervisor_denied: ["Choose a branch manager other than yourself and the owner for the coaching reminder.", "denied"],
   recording_flow_not_startable: ["That workflow cannot be started by hand. Choose another or create a task.", "invalid"],
   recording_invalid_follow_up: ["Check the follow-up details and try again.", "invalid"],
-  recording_invalid_config: ["Use 1 to 90 days and a positive average ticket, or leave the ticket blank.", "invalid"],
+  recording_invalid_config: ["Enter an amount above zero, or leave it blank.", "invalid"],
   // 0389: analytics.
   recording_branch_denied: ["You can only see analytics for your own branch.", "denied"],
+  // 0650: outcomes, notes, deletion, downloads and devices.
+  recording_invalid_outcome: ["Choose Converted, Follow up or Lost.", "invalid"],
+  recording_still_open: ["This conversation is still being recorded.", "invalid"],
+  recording_note_not_found: ["That note is no longer available.", "invalid"],
+  recording_delete_denied: ["You are not allowed to delete this conversation.", "denied"],
+  recording_download_denied: ["You are not allowed to download audio.", "denied"],
+  recording_invalid_label: ["Use up to 40 characters for the name.", "invalid"],
 };
 /** Maps a server error to a WorkspaceError (shared with recordingAnalytics). */
 export function recordingFail(error: { message?: string; code?: string } | null): never {
@@ -50,14 +53,14 @@ export function recordingParsed<T>(parse: (raw: unknown) => T, data: unknown): T
   try { return parse(data); } catch { throw new WorkspaceError("The server sent something unexpected. Refresh and try again.", "unavailable"); }
 }
 
-export type ConversationCursor = Readonly<{ before: string; beforeId: string }>;
-export async function fetchConversationPage(filters: ConversationFilters, cursor?: ConversationCursor, limit = 25): Promise<ConversationPage> {
-  const { data, error } = await supabase.rpc("recording_conversations_page", {
-    p_filters: filters as Json, // Plain JSON built from validated filter fields; the server re-validates every key.
-    p_limit: limit, ...(cursor ? { p_before: cursor.before, p_before_id: cursor.beforeId } : {}),
-  });
+export const CHATS_PER_PAGE = 20;
+export type ChatSort = "newest" | "best" | "lowest";
+/** One page with the figures for everything the filters match. */
+export async function fetchChatPage(filters: ChatFilters, offset = 0, limit = CHATS_PER_PAGE, sort: ChatSort = "newest"): Promise<ChatPage> {
+  // Plain JSON built from validated filter fields; the server re-validates every key.
+  const { data, error } = await supabase.rpc("recording_chats_page", { p_filters: { ...filters, ...(sort === "newest" ? {} : { sort }) } as Json, p_offset: offset, p_limit: limit });
   if (error) recordingFail(error);
-  return recordingParsed(parseConversationPage, data);
+  return recordingParsed(parseChatPage, data);
 }
 export async function fetchConversationCard(sessionId: string): Promise<ConversationCard> {
   const { data, error } = await supabase.rpc("recording_conversation_card", { p_session_id: sessionId });
@@ -69,36 +72,33 @@ export async function fetchToday(): Promise<TodayView> {
   if (error) recordingFail(error);
   return recordingParsed(parseToday, data);
 }
-export async function fetchActionTasks(sessionId: string): Promise<readonly ActionTaskLink[]> {
-  const { data, error } = await supabase.rpc("recording_session_action_tasks", { p_session_id: sessionId });
+export type ActionQuery = Readonly<{ state?: ActionState; branch_id?: string; employee_id?: string; session_id?: string }>;
+export async function fetchActionItems(query: ActionQuery, offset = 0, limit = 20): Promise<ActionPage> {
+  const { data, error } = await supabase.rpc("recording_action_items", { p_filters: query as Json, p_offset: offset, p_limit: limit });
   if (error) recordingFail(error);
-  return recordingParsed(parseActionTaskLinks, data);
+  return recordingParsed(parseActionPage, data);
 }
-/** Creates the follow-up task once; a repeat tap returns the same task. */
-export async function createActionTask(analysisId: string, actionIndex: number, plannedAt: string): Promise<{ taskId: string; alreadyCreated: boolean }> {
-  const { data, error } = await supabase.rpc("recording_create_action_task", { p_analysis_id: analysisId, p_action_index: actionIndex, p_planned_at: plannedAt });
-  if (error) {
-    // The task contract's own refusal (section off, authoring rules) has no recording code.
-    if (!Object.keys(MESSAGES).some((code) => error.message?.includes(code))) throw new WorkspaceError("The task could not be created. You may not be allowed to create tasks.", "denied");
-    recordingFail(error);
-  }
-  if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.task_id !== "string") throw new WorkspaceError("The task could not be confirmed. Refresh to check.", "unavailable");
-  return { taskId: data.task_id, alreadyCreated: data.already_created === true };
-}
-export async function fetchDevices(status: DeviceStatus | null, search: string, offset: number, limit = 25): Promise<DevicePage> {
-  const { data, error } = await supabase.rpc("recording_devices_page", { ...(status ? { p_status: status } : {}), ...(search.trim() ? { p_q: search.trim() } : {}), p_offset: offset, p_limit: limit });
+/** from, to, and optionally branch_ids and employee_ids. */
+export type DeviceQuery = Readonly<Record<string, string | readonly string[]>>;
+export async function fetchDeviceOverview(query: DeviceQuery, state: "online" | "offline" | null, offset = 0, limit = 20): Promise<DevicePage> {
+  const { data, error } = await supabase.rpc("recording_devices_overview", { p_filters: query as Json, ...(state ? { p_state: state } : {}), p_offset: offset, p_limit: limit });
   if (error) recordingFail(error);
   return recordingParsed(parseDevicePage, data);
 }
-export async function fetchInsights(from: string, to: string, employeeId?: string): Promise<Insights> {
-  const { data, error } = await supabase.rpc("recording_insights", { p_from: from, p_to: to, ...(employeeId ? { p_employee_id: employeeId } : {}) });
+async function write(call: PromiseLike<{ error: { message?: string; code?: string } | null }>): Promise<void> {
+  const { error } = await call;
   if (error) recordingFail(error);
-  return recordingParsed(parseInsights, data);
 }
-export async function fetchCoachingLists(from: string, to: string): Promise<CoachingLists> {
-  const { data, error } = await supabase.rpc("recording_coaching_lists", { p_from: from, p_to: to });
-  if (error) recordingFail(error);
-  return recordingParsed(parseCoachingLists, data);
+export const setChatOutcome = (sessionId: string, outcome: ChatOutcome) => write(supabase.rpc("recording_set_outcome", { p_session_id: sessionId, p_outcome: outcome }));
+export const markActionDone = (analysisId: string, index: number, done: boolean) => write(supabase.rpc("recording_mark_action", { p_analysis_id: analysisId, p_action_index: index, p_done: done }));
+/** Whether a coaching note helped; null clears the answer. */
+export const rateCoachingNote = (analysisId: string, checkKey: string, helpful: boolean | null) =>
+  write(supabase.rpc("recording_rate_note", { p_analysis_id: analysisId, p_check_key: checkKey, p_helpful: helpful as boolean })); // The SQL argument accepts NULL; the generated type marks it required.
+export const deleteConversation = (sessionId: string, reason: string) => write(supabase.rpc("recording_delete_session", { p_session_id: sessionId, p_reason: reason }));
+export const nameRecordingDevice = (deviceId: string, label: string) => write(supabase.rpc("recording_name_device", { p_device_id: deviceId, p_label: label }));
+/** The phone's own battery, sent while the recorder is open. Never blocks or fails a recording. */
+export async function reportDeviceBattery(deviceId: string, percent: number, charging: boolean): Promise<void> {
+  await supabase.rpc("recorder_report_device", { p_device_id: deviceId, p_battery: Math.round(percent), p_charging: charging });
 }
 export async function fetchWorkspaceSettings(): Promise<WorkspaceSettings> {
   const { data, error } = await supabase.rpc("recording_workspace_settings");
@@ -113,15 +113,6 @@ export async function saveRecordingAccess(input: Readonly<{ enabled: boolean; em
   if (error) throw new WorkspaceError(error.message?.includes("recorder_invalid_config") ? "Check the people, branches and retention days (1 to 90)." : "Only a Super Admin can change recording access.", error.message?.includes("recorder_invalid_config") ? "invalid" : "denied");
 }
 
-// ---------------------------------------------------------------------------
-// 0384: CRM customer link, outcomes, follow-ups and readiness.
-
-/** Customer link, AI vs CRM outcome, suggestions with their work, and readiness for one conversation. */
-export async function fetchConversationIntegration(sessionId: string): Promise<ConversationIntegration> {
-  const { data, error } = await supabase.rpc("recording_session_integration", { p_session_id: sessionId });
-  if (error) recordingFail(error);
-  return recordingParsed(parseConversationIntegration, data);
-}
 export async function fetchFollowUpOptions(sessionId: string): Promise<FollowUpOptions> {
   const { data, error } = await supabase.rpc("recording_follow_up_options", { p_session_id: sessionId });
   if (error) recordingFail(error);
@@ -141,17 +132,9 @@ export async function createFollowUp(input: FollowUpInput): Promise<FollowUpResu
   if (!text(data.task_id) && !text(data.fms_instance_id)) throw new WorkspaceError("The follow-up could not be confirmed. Refresh to check.", "unavailable");
   return { followUpId: text(data.follow_up_id), taskId: text(data.task_id), fmsInstanceId: text(data.fms_instance_id), fmsReference: text(data.fms_reference), alreadyCreated: data.already_created === true };
 }
-export async function fetchIntegrationHealth(): Promise<IntegrationHealth> {
-  const { data, error } = await supabase.rpc("recording_integration_health");
-  if (error) recordingFail(error);
-  return recordingParsed(parseIntegrationHealth, data);
-}
-/** Attribution window and the optional average ticket for estimates (Super Admin / Admin; audited). */
-export async function saveCrmOutcomeSettings(attributionDays: number, estimatedTicketInr: number | null): Promise<void> {
-  const { error } = await supabase.rpc("recording_configure_crm_outcomes", {
-    p_attribution_days: attributionDays,
-    // The SQL argument accepts NULL ("no estimate"); the generated type marks it required.
-    p_estimated_ticket_inr: estimatedTicketInr as number,
-  });
+/** The average sale value behind the estimated figures (Super Admin / Admin; audited). */
+export async function saveAverageSale(inr: number | null): Promise<void> {
+  // The attribution window belonged to the CRM comparison that is gone; its stored value stays as it was by default.
+  const { error } = await supabase.rpc("recording_configure_crm_outcomes", { p_attribution_days: 30, p_estimated_ticket_inr: inr as number }); // Accepts NULL ("no estimate").
   if (error) recordingFail(error);
 }

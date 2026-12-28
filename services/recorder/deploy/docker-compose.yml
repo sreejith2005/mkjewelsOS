@@ -1,0 +1,99 @@
+# Everything Store Intelligence needs, on one GPU server. setup.sh writes .env and starts it.
+# Only Caddy (443, and 80 for its certificate) is reachable from outside; the rest talk inside this machine.
+name: jewelos-recorder
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-recorder: &recorder
+  build: ..
+  image: jewelos-recorder
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    RECORDER_GPU_URL: http://processor:8443/v1/transcribe
+    RECORDER_GPU_HOSTS: processor
+    RECORDER_FINALIZE_TRANSCRIPTS: "true"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      RECORDER_DOMAIN: ${RECORDER_DOMAIN:?run setup.sh first}
+      RECORDER_UPSTREAM: ingest:8080
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks:
+      default: { ipv4_address: 172.30.77.2 }
+    logging: *logging
+
+  # Receives audio from the phones.
+  ingest:
+    <<: *recorder
+    command: ["uvicorn", "production:app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "172.30.77.2",
+              "--no-access-log", "--ws-max-size", "90000", "--ws-max-queue", "2", "--limit-concurrency", "128", "--timeout-keep-alive", "5"]
+
+  # Turns finished conversations into text, and erases the audio of deleted ones.
+  worker:
+    <<: *recorder
+    command: ["python", "production.py"]
+    depends_on: [processor]
+
+  # Reviews and scores transcripts.
+  analysis:
+    <<: *recorder
+    command: ["python", "production.py", "analysis"]
+
+  # Speech to text and speakers, on the GPU. Audio reaches it as short-lived signed links; it is given no JewelOS secret.
+  processor:
+    build: { context: ../../recorder-processor, args: { ENGINE: "${PROCESSOR_ENGINE:-whisper}" } }
+    image: jewelos-recorder-processor
+    restart: unless-stopped
+    environment:
+      PROCESSOR_TOKEN: ${RECORDER_GPU_TOKEN:?run setup.sh first}
+      PROCESSOR_AUDIO_HOSTS: ${RECORDER_BUCKET:?}.s3.${AWS_DEFAULT_REGION:?}.amazonaws.com
+      PROCESSOR_ENGINE: ${PROCESSOR_ENGINE:-whisper}
+      PROCESSOR_WHISPER_MODEL: ${PROCESSOR_WHISPER_MODEL:-large-v3}
+      PROCESSOR_LANGUAGES: ${PROCESSOR_LANGUAGES:-hi,en}
+      PROCESSOR_LANGUAGE: ${PROCESSOR_LANGUAGE:-hi}
+      PROCESSOR_TRANSLATE: ${PROCESSOR_TRANSLATE:-false}
+      PROCESSOR_BATCH_SIZE: ${PROCESSOR_BATCH_SIZE:-8}
+      PROCESSOR_COMPUTE_TYPE: ${PROCESSOR_COMPUTE_TYPE:-float16}
+      PROCESSOR_DIARIZATION: ${PROCESSOR_DIARIZATION:-true}
+      PROCESSOR_HF_TOKEN: ${PROCESSOR_HF_TOKEN:-}
+    volumes: [models:/models]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy: &gpu
+      resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } }
+    logging: *logging
+
+  # Only with an open model for the reviews (COMPOSE_PROFILES=ollama in .env).
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes: [ollama:/root/.ollama]
+    deploy: *gpu
+    logging: *logging
+
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.77.0/24 }] }
+
+volumes:
+  caddy_data:
+  models:
+  ollama:

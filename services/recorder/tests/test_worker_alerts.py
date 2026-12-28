@@ -64,8 +64,60 @@ def test_worker_reconciles_before_claiming():
         async def call(self, action, payload):
             self.calls.append(action)
             if action == 'claim_job': raise asyncio.CancelledError()
-            return {}
+            return {'session_id': None}
     boundary = Boundary()
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(Worker(boundary, None, None).run())
-    assert boundary.calls == ['reconcile', 'claim_job']
+    assert boundary.calls == ['reconcile', 'purge_claim', 'claim_job']
+
+
+def test_a_finished_conversation_is_sent_in_batches_and_without_live_text_only_it_is_claimed():
+    from recorder import object_key, scope_from_session
+    from worker import batches, final_deadline
+    session = {key: str(uuid4()) for key in ('id','device_id','employee_id','branch_id','tenant_id')}
+    digest = 'a' * 64
+    chunks = [dict(sequence=n, sha256=digest, object_key=object_key(scope_from_session(session), n, digest)) for n in range(450)]
+    job = dict(id=str(uuid4()), lease_token=str(uuid4()), session=session, kind='final', sequence=-1, chunks=chunks)
+
+    class Boundary:
+        calls = []
+        async def call(self, action, payload):
+            self.calls.append((action, payload))
+            return {'job': job} if action == 'claim_final' else {}
+
+    class Objects:
+        async def signed_read(self, key): return 'https://private.invalid/object'
+
+    class Processor:
+        async def transcribe(self, job, manifest): return [dict(sequence=c['sequence'], text='x', started_ms=0, ended_ms=1) for c in manifest]
+
+    boundary = Boundary()
+    asyncio.run(Worker(boundary, Objects(), Processor(), live_text=False).once())
+    assert [action for action, _ in boundary.calls] == ['claim_final', 'event_batch', 'event_batch', 'event_batch', 'finish_job']
+    assert [len(payload['events']) for action, payload in boundary.calls if action == 'event_batch'] == [200, 200, 50]
+    assert boundary.calls[-1][1]['success'] is True
+    assert [len(batch) for batch in batches([{'text': 'x' * 600_000}] * 3)] == [1, 1, 1]
+    assert (final_deadline(0), final_deadline(900), final_deadline(7200)) == (120, 1920, 3600)
+
+
+def test_deleted_audio_is_reported_only_after_storage_confirmed():
+    from recorder import Fault
+
+    class Boundary:
+        def __init__(self): self.calls = []
+        async def call(self, action, payload):
+            self.calls.append(action)
+            return {'session_id': 's', 'keys': ['recordings/a']} if action == 'purge_claim' else {}
+
+    class Objects:
+        def __init__(self, fails): self.fails = fails
+        async def delete(self, keys):
+            assert keys == ['recordings/a']
+            if self.fails: raise Fault(503, 'object_not_erased')
+
+    boundary = Boundary()
+    assert asyncio.run(Worker(boundary, Objects(False), None).purge_once()) is True
+    assert boundary.calls == ['purge_claim', 'purge_done']
+    boundary = Boundary()
+    with pytest.raises(Fault): asyncio.run(Worker(boundary, Objects(True), None).purge_once())
+    assert boundary.calls == ['purge_claim']

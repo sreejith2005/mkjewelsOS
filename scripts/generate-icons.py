@@ -41,14 +41,15 @@ PhonePause=phone-pause Power=power Prohibit=prohibit Fire=fire Snowflake=snowfla
 PlaneTakeoff=airplane-takeoff Receipt=receipt BellRinging=bell-ringing Cake=cake ChartLine=chart-line-up CalendarCheck=calendar-check
 UsersThree=users-three DiamondsFour=diamonds-four Waveform=waveform IdCard=identification-badge Kanban=kanban ListBullets=list-bullets
 CheckSquareOffset=check-square-offset TrendDown=trend-down Hash=hash Megaphone=megaphone CalendarBlank=calendar-dots NotePencil=note-pencil
-Hourglass=hourglass-medium CircleHalf=circle-half Question=question SquaresFour=squares-four PhoneSlash=phone-slash ClockClockwise=clock-clockwise"""
+Hourglass=hourglass-medium CircleHalf=circle-half Question=question SquaresFour=squares-four PhoneSlash=phone-slash ClockClockwise=clock-clockwise
+ThumbsUp=thumbs-up ThumbsDown=thumbs-down"""
 FULL = set("""Home CheckCircle2 Bell DotsNine LayoutGrid ClockUser PhoneCall Phone UsersThree Users UserPlus BarChart3 Workflow ClipboardList
 CalendarDays CalendarCheck FileText PlaneTakeoff History PhoneOutgoing BellRinging Store ChartLine Gift Diamond DiamondsFour Megaphone
 Settings Sparkles IdCard Receipt Waveform SquaresFour LayoutDashboard Send MessageCircle WhatsApp Fire Sun Snowflake CloseCircle
 PhoneSlash PhoneEnded PhonePause Power Prohibit ClockClockwise SkipForward SignIn SignOut MapPin CheckSquareOffset FileSpreadsheet TerminalSquare
 CalendarClock CalendarPlus ShoppingBag Cake Mic Repeat ListChecks SlidersHorizontal Wallet Package Star Clock Clock3 Hourglass
 UserRound Tag Database Gauge Kanban Lightbulb ShieldCheck Contact Camera Trophy Target UserCheck Building2 MoreHorizontal AlertTriangle
-Radio ListTree Inbox Layers BriefcaseBusiness Zap Mail Repeat2 Archive MessageSquareText Play Pause CalendarOff PhoneIncoming PhoneMissed Smartphone Gem""".split())
+Radio ListTree Inbox Layers BriefcaseBusiness Zap Mail Repeat2 Archive MessageSquareText ThumbsUp ThumbsDown Play Pause CalendarOff PhoneIncoming PhoneMissed Smartphone Gem""".split())
 
 root = sys.argv[1]
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

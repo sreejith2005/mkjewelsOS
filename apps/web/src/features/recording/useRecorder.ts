@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RecordingSession } from "@jewelos/core";
-import { controlRecordingSession, listRecordingSessions, recordingSnapshot, renewRecordingTicket, startRecordingSession } from "@jewelos/data";
+import { controlRecordingSession, listRecordingSessions, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
+import { useBatteryReport } from "./battery";
 import { browserRecorder, webCaptureSupported } from "./browserRecorder";
 import { isJewelOSWebShell, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
 
@@ -59,6 +60,9 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
 
   const state = (capture.state === "processing" && completed && completed.id === activeId ? completed.status : capture.state) as RecorderState;
   const canControl = isNative ? Boolean(ownNative) : browser.session?.employee_id === profileId;
+
+  // Device tracking shows the battery of a phone that is recording.
+  useBatteryReport(Boolean(activeId) && canControl && (state === "recording" || state === "paused"), (percent, charging) => reportDeviceBattery(deviceId(), percent, charging));
 
   const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return; setBusy(true); setError(null);

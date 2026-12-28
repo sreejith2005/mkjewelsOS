@@ -52,6 +52,11 @@ section. The section has one Developer Mode switch, which also closes the journe
 2. A new section needs a lesson, and its recordings; `features/training/training.test.tsx` fails while a file is missing.
 3. Update `training` in `appHelp.ts` if a label on the page changes.
 
+## To record again
+
+- Store Intelligence (`store_intelligence`, phone and computer): the tabs and the chat page changed on 2026-12-26 (0650).
+  `pnpm.cmd seed:store-intelligence` fills a local database with invented chats for it.
+
 ## Limits
 
 - The narration and captions are in English.
