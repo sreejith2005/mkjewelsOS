@@ -21,6 +21,7 @@ import { AfterCallSheet } from "./AfterCallSheet";
 import { CalledToday, CallsByHour, MyDay, dueShort } from "./CallDay";
 import { openCallSheet, placeCall, showSheetInline, useCallSession } from "./callSession";
 import { WhatsAppMessage } from "./WhatsAppButtons";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /*
  * Calls, the work screens (redesign 2026-12-22, owner: clean, no cards, filters where they are needed, easy for people
@@ -87,7 +88,7 @@ export function NextCall({ item, position, busy, onCall, onSkip, onOpen }: {
       <div className="mt-2.5 flex items-center gap-4">
         <Avatar className="max-sm:!size-16" name={name} size={84} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em] sm:text-[1.75rem] sm:leading-9">{onOpen ? <button className="text-left hover:underline" onClick={onOpen} type="button">{name}</button> : name}</p>
+          <p className="break-words text-[1.375rem] font-extrabold leading-7 tracking-[-0.02em] sm:text-[1.75rem] sm:leading-9">{onOpen ? <button className="text-left hover:underline" onClick={onOpen} type="button">{name}</button> : name}<KeptOutTag className="ml-2 align-middle" code={item.client.code} /></p>
           <p className="break-words text-sm text-hero-muted sm:text-base">{[item.client.phone, item.client.code, item.client.city].filter(Boolean).join(", ")}</p>
         </div>
       </div>
@@ -270,7 +271,7 @@ function AllocationRow({ item, busy, canOpen, navigate, onCall, onMessage, onSki
         <Avatar name={item.client.name ?? item.client.code} size={44} />
         <button aria-expanded={open} className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} type="button">
           <span className="flex items-center gap-1">
-            <span className="truncate text-[15px] font-bold text-task-text">{name}</span>
+            <span className="truncate text-[15px] font-bold text-task-text">{name}</span><KeptOutTag code={item.client.code} />
             <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-task-text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </span>
           <span className="block truncate text-[13px] text-task-text-muted">
@@ -485,7 +486,7 @@ function CallRow({ call, me, canOpen, navigate, onChanged, onPick, picked }: {
         <CallIcon call={call} />
         <button className="min-w-0 flex-1 text-left disabled:cursor-default" disabled={!onPick && (!client || (!mine && !canOpen))} onClick={open} type="button">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] font-bold text-task-text">{callPartyName(call)}</span>
+            <span className="truncate text-[15px] font-bold text-task-text">{callPartyName(call)}</span><KeptOutTag code={client?.code} />
             {call.channel === "whatsapp" ? <span className="shrink-0 text-xs font-semibold text-success">WhatsApp</span> : null}
           </span>
           <span className="block truncate text-[13px] text-task-text-muted">
@@ -615,7 +616,7 @@ export function CallFollowUpsView() {
                 <li className="flex flex-wrap items-center gap-x-3 py-2.5" key={row.id}>
                   <Avatar name={name} size={44} />
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-[15px] font-bold leading-5 text-task-text">{name}</span>
+                    <span className="block break-words text-[15px] font-bold leading-5 text-task-text">{name}<KeptOutTag className="ml-1.5 align-middle" code={row.client.code} /></span>
                     <span className="block break-words text-[13px]">
                       <span className={row.overdue ? "font-semibold text-danger" : "text-task-text-muted"}>{row.overdue ? "Overdue, " : ""}{formatDateTime(row.due_at)}</span>
                       <span className="text-task-text-muted"> · {followUpLabel(row.kind)}{row.reason ? ` · ${row.reason}` : ""}</span>

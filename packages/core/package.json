@@ -62,6 +62,10 @@
       "types": "./src/customerMaster/request.ts",
       "import": "./src/customerMaster/request.ts"
     },
+    "./customerSavedFilters": {
+      "types": "./src/customerMaster/savedFilters.ts",
+      "import": "./src/customerMaster/savedFilters.ts"
+    },
     "./customerExport": {
       "types": "./src/customerMaster/export.ts",
       "import": "./src/customerMaster/export.ts"

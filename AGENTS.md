@@ -40,6 +40,7 @@ maintained documents:
 | `docs/architecture/client-profile.md` | The client's page: one page at two addresses, one read, where every field goes and the two tests that keep it complete |
 | `docs/architecture/client-editing.md` | Correcting a client in place: removed and final values, which view to read, every reader and writer, undo |
 | `docs/architecture/client-list.md` | The Clients tab: the one rule for who is shown, choosing columns, exports and their limits, where each Table view feature went |
+| `docs/architecture/client-saved-filters.md` | Saved filters of the Clients tab: what is stored, how new clients join, keeping clients out of All clients, limits, undo |
 | `docs/architecture/marketing.md` | Marketing: pages, how campaigns and agency work are recorded, access, how figures are counted, release and undo steps, limits |
 | `docs/NOTIFICATIONS.md` | Notification pipeline, task reminder rules, activation runbook, emergency stop, push phases |
 | `docs/CALLING.md` | JewelOS Calling: the Calls section (/calls, CRM V1), SIM and WhatsApp calls from the Android app, call log and recordings, after-call sheet, allocations and calling lists, Team report and whose phone sends calls, added calls, phone setup, deploy and owner checklist |

@@ -15,6 +15,10 @@ table and an export for 25 requests.
 `customer_list` answers `rules: 1`. A list without it comes from a database before 0643, which would ignore
 conditions and columns, so the app says an update is needed instead of showing the wrong clients.
 
+Saved filters (0653) are part of the same rule: `saved`, `saved_not`, `show_kept_out` in a request, see
+`client-saved-filters.md`. Clients a saved filter keeps out are left out unless one of those, a phone number or a
+code asks for them. A screen that is not All clients passes `showKeptOut` (follow-ups, the walk-in dialer).
+
 CRM V2's list is the same function and component with `store="v2"`; it has none of the new abilities.
 
 ## Columns

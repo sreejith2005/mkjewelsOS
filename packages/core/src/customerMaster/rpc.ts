@@ -45,7 +45,18 @@ export type CustomerMasterFunctions = {
   customer_verification_overview: { Args: { p_filters?: Json }; Returns: Json };
   customer_get_interaction_page: { Args: { p_interaction_code: string }; Returns: Json };
   customer_list: { Args: { p_filters?: Json; p_limit?: number; p_offset?: number }; Returns: Json };
-  customer_list_filters: { Args: { p_franchise?: string | null }; Returns: Json };
+  customer_list_filters: { Args: { p_franchise?: string | null; p_everyone?: boolean }; Returns: Json };
+  // Migration 0653: saved filters.
+  customer_saved_filters: { Args: Record<string, never>; Returns: Json };
+  customer_saved_filter_counts: { Args: { p_ids: string[]; p_franchise?: string | null }; Returns: Json };
+  customer_saved_filter_preview: { Args: { p_request: Json; p_id?: string | null }; Returns: Json };
+  customer_saved_filter_save: { Args: { p_filter: Json }; Returns: Json };
+  customer_saved_filter_revert: { Args: { p_id: string; p_version: number; p_to?: number | null }; Returns: Json };
+  customer_saved_filter_page: { Args: { p_id: string }; Returns: Json };
+  customer_saved_filter_accept: { Args: { p_id: string }; Returns: Json };
+  customer_saved_filter_choose: { Args: { p_id: string; p_codes: string[]; p_added: boolean | null }; Returns: Json };
+  customer_kept_out_matches: { Args: { p_request: Json }; Returns: Json };
+  customer_kept_out_tags: { Args: { p_codes: string[] }; Returns: Json };
   customer_review_list: { Args: Record<string, never>; Returns: Json };
   customer_form_lookup: { Args: { p_phone: string }; Returns: Json };
   customer_pincode_lookup: { Args: { p_pincode: string }; Returns: Json };
@@ -92,7 +103,7 @@ export type CustomerMasterFunctions = {
   customer_search_data_words: { Args: { p_text: string }; Returns: Json };
   customer_search_rejected_words: { Args: { p_text: string }; Returns: Json };
   customer_search_reject_word: { Args: { p_typed: string; p_word: string; p_undo?: boolean }; Returns: Json };
-  customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean }; Returns: Json };
+  customer_search_data_counts: { Args: { p_terms: Json; p_franchise?: string | null; p_include_data_problems?: boolean; p_request?: Json }; Returns: Json };
   customer_search_data_why: { Args: { p_terms: Json; p_codes: string[]; p_scopes?: Json | null }; Returns: Json };
   // Migration 0652: "Found in".
   customer_search_places: { Args: { p_request: Json }; Returns: Json };

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Columns3, Download, ListFilter, Search, SlidersHorizontal, X } from "@/components/icons";
+import { ChevronDown, Columns3, Download, ListFilter, Search, SlidersHorizontal, Star, X } from "@/components/icons";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Avatar } from "@/components/kit";
 import { Button } from "@/components/ui";
@@ -20,19 +20,24 @@ import { CustomerStandardsView } from "@/features/customers/CustomerStandardsVie
 import { CustomerVerifiedView } from "@/features/customers/CustomerVerifiedView";
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { DataHealth } from "@/features/customers/SheetReadProblems";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
+import { savedInUse, savedTerms, useKeptOutMatches, useSavedFilters } from "@/features/customers/savedFilters";
+import type { SavedDialog } from "@/features/customers/CustomerSavedFilters";
 import { CrmHomeView, CrmSectionNav, useCrmSectionInfo, type CrmSectionInfo } from "@/features/customers/CrmSection";
-import { clearCrmSession, crmReturnFor, goCrmBack, loadSharedListFilters, openFromCrm, takePendingScroll } from "@/features/customers/crmSession";
+import { clearCrmSession, crmReturnFor, goCrmBack, invalidateSharedListFilters, loadSharedListFilters, openFromCrm, takePendingScroll } from "@/features/customers/crmSession";
 import { onCrmSessionReset } from "@/features/customers/crmSessionReset";
 import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
   activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
   CUSTOMER_MASTER_PATH, CUSTOMER_TABLE_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
-  CUSTOMER_SEARCH_SCOPE_LABELS, customerConditionComplete, customerFilterCount, customerFilterText, EMPTY_CUSTOMER_FILTER, hasPermission, parseCustomerMasterPath, withoutCustomerFilterItem,
+  CUSTOMER_SEARCH_SCOPE_LABELS, customerConditionComplete, customerFilterCount, customerFilterText, customerListFilterPayload, EMPTY_CUSTOMER_FILTER, hasPermission, isCustomerLookup, parseCustomerMasterPath, withoutCustomerFilterItem,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerDataTerm, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
   type CustomerListPage, type CustomerListSort, type CustomerSegment, type CustomerTableField, type CustomerTableSort, type CustomerVerificationFilter,
 } from "@jewelos/core";
 import { DEFAULT_CLIENT_COLUMNS, sameCustomerColumns } from "@jewelos/core/customerColumns";
+import { customerListFiltersFromRequest } from "@jewelos/core/customerRequest";
+import { customerCanSave, customerKeptOutText, customerRequestQuestion, customerRuleParts, mergeCustomerRule, type CustomerSavedFilter } from "@jewelos/core/customerSavedFilters";
 import { customerSearchOffCount, customerSearchOffSummary } from "@jewelos/core/customerSearchPlaces";
 
 // Opened by a press, so they stay out of the page until then.
@@ -40,15 +45,22 @@ const GroupEditor = lazy(() => import("@/features/customers/CustomerFilterBuilde
 const CustomerColumnsDrawer = lazy(() => import("@/features/customers/CustomerColumnPicker").then((module) => ({ default: module.CustomerColumnsDrawer })));
 const CustomerFoundIn = lazy(() => import("@/features/customers/CustomerFoundIn").then((module) => ({ default: module.CustomerFoundIn })));
 const CustomerExportDialog = lazy(() => import("@/features/customers/CustomerExportDialog").then((module) => ({ default: module.CustomerExportDialog })));
+const savedScreens = () => import("@/features/customers/CustomerSavedFilters");
+const SavedFiltersMenu = lazy(() => savedScreens().then((module) => ({ default: module.SavedFiltersMenu })));
+const SaveFilterDialog = lazy(() => savedScreens().then((module) => ({ default: module.SaveFilterDialog })));
+const SavedFilterDetails = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterDetails })));
+const SavedFilterByHand = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterByHand })));
 
 const SEARCH_DEBOUNCE_MS = 350;
+const SAVE = "inline-flex min-h-8 items-center gap-1 rounded-full border border-gold px-3 text-xs font-semibold text-task-text hover:bg-tint-gold hover:text-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
+const INLINE = "min-h-8 rounded-md font-semibold text-gold-secondary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
 
 /**
  * The list a person left is the list they come back to: filters, search text,
  * columns, ticks and page are kept in memory while the app is open (never stored), and
  * forgotten on sign-out.
  */
-type RememberedList = { filters: CustomerListFilters; searchText: string; page: number; columns?: readonly string[]; tick?: CustomerTick; foundIn?: boolean; scroll?: { left: number; top: number } };
+type RememberedList = { filters: CustomerListFilters; searchText: string; page: number; columns?: readonly string[]; tick?: CustomerTick; foundIn?: boolean; changing?: CustomerSavedFilter | null; scroll?: { left: number; top: number } };
 let remembered: RememberedList | null = null;
 /** CRM V2's Client database keeps its own (0556): the two lists are different customers. */
 let rememberedV2: RememberedList | null = null;
@@ -108,7 +120,7 @@ function CrmSectionPage({ view, navigate, onOpenClient, info }: { view: "home" |
       {view === "home" ? <CrmHomeView info={info} navigate={navigate} onOpenList={openListWith} />
         : view === "review" ? <CustomerReviewView onOpenClient={onOpenClient} />
         : view === "standards" ? <CustomerStandardsView onOpenClient={onOpenClient} />
-        : view === "verified" ? <CustomerVerifiedView onOpenList={openListWith} />
+        : view === "verified" ? <CustomerVerifiedView onOpenList={(preset) => openListWith({ ...preset, showKeptOut: true })} />
         : <CustomerMasterList onOpenClient={onOpenClient} />}
     </>
   );
@@ -136,11 +148,19 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   // What only the Clients tab does (CRM V1): choose columns, build conditions, tick and export.
   const auth = useOptionalAuth();
   const canExport = !v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.export"));
+  // Saved filters (0653): Clients tab only. Someone who manages them may tick clients to add or remove by hand.
+  const canTick = canExport || (!v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.manage_saved_filters")));
   const [columns, setColumns] = useState<readonly string[]>(() => (v2 ? null : remembered?.columns) ?? DEFAULT_CLIENT_COLUMNS);
   const [tick, setTick] = useState<CustomerTick>(() => (v2 ? null : remembered?.tick) ?? { mode: "none" });
   const [panel, setPanel] = useState<"columns" | "export" | null>(null);
   // "Found in" (0652): open beside the list, or over it; and the switches before the last ones, for Undo.
   const [foundIn, setFoundIn] = useState(() => (v2 ? false : remembered?.foundIn) ?? false);
+  const [savedPanel, setSavedPanel] = useState<"menu" | null>(null);
+  const [savedDialog, setSavedDialog] = useState<SavedDialog | null>(null);
+  const [savedDetails, setSavedDetails] = useState<CustomerSavedFilter | null>(null);
+  /** The saved filter whose search is open in the list to be changed. */
+  const [changing, setChanging] = useState<CustomerSavedFilter | null>(() => (v2 ? null : remembered?.changing) ?? null);
+  const [optionsRound, setOptionsRound] = useState(0);
   const [offBefore, setOffBefore] = useState<readonly (readonly CustomerDataTerm[])[]>([]);
   const [fields, setFields] = useState<readonly CustomerTableField[] | null>(null);
   const [fieldsError, setFieldsError] = useState<string | null>(null);
@@ -148,8 +168,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const [barRef, barHeight] = useElementHeight<HTMLDivElement>();
   useEffect(() => {
     if (v2) rememberedV2 = { filters, searchText, page };
-    else remembered = { ...remembered, filters, searchText, page, columns, tick, foundIn };
-  }, [v2, filters, searchText, page, columns, tick, foundIn]);
+    else remembered = { ...remembered, filters, searchText, page, columns, tick, foundIn, changing };
+  }, [v2, filters, searchText, page, columns, tick, foundIn, changing]);
   const [result, setResult] = useState<CustomerListPage | null>(null);
   const [options, setOptions] = useState<CustomerListFilterOptions | null>(null);
   const [loading, setLoading] = useState(true);
@@ -192,10 +212,10 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   // and the read is shared with the section bar's (same franchise, same moment).
   useEffect(() => {
     let current = true;
-    (v2 ? loadCustomerListFilters(filters.franchise, "v2") : loadSharedListFilters(filters.franchise))
+    (v2 ? loadCustomerListFilters(filters.franchise, "v2") : loadSharedListFilters(filters.franchise, filters.showKeptOut))
       .then((value) => { if (current) setOptions(value); }).catch(() => undefined);
     return () => { current = false; };
-  }, [v2, filters.franchise]);
+  }, [v2, filters.franchise, filters.showKeptOut, optionsRound]);
 
   useEffect(() => {
     // Nothing to do when the box already matches the applied search (first load, or coming back to the list).
@@ -209,7 +229,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
 
   // The names and kinds of the fields, once something on the page needs them.
   const conditions = filters.filter ?? EMPTY_CUSTOMER_FILTER;
-  const needsFields = !v2 && (custom || filtersOpen || panel !== null || conditions.items.length > 0);
+  const needsFields = !v2 && (custom || filtersOpen || panel !== null || savedPanel !== null || savedDetails !== null || conditions.items.length > 0);
   const loadFields = useCallback(() => {
     setFieldsError(null);
     loadCustomerTableFields().then(setFields).catch((reason: unknown) => setFieldsError(errorMessage(reason)));
@@ -222,7 +242,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
     // Ticks belong to one set of matches: another order keeps them, anything else starts again.
     if (Object.keys(patch).some((key) => key !== "sort" && key !== "columnSort")) setTick({ mode: "none" });
   };
-  const clear = () => { setSearchText(""); setOffBefore([]); setFilters(EMPTY_CUSTOMER_LIST_FILTERS); setPage(0); setTick({ mode: "none" }); };
+  const clear = () => { setChanging(null); setSearchText(""); setOffBefore([]); setFilters(EMPTY_CUSTOMER_LIST_FILTERS); setPage(0); setTick({ mode: "none" }); };
   const total = result?.total ?? 0;
   const first = total === 0 ? 0 : page * CUSTOMER_LIST_PAGE_SIZE + 1;
   const last = Math.min(total, (page + 1) * CUSTOMER_LIST_PAGE_SIZE);
@@ -240,11 +260,16 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
     setOffBefore(offBefore.slice(0, -1));
     change({ dataTerms: before ?? dataTerms.map(({ off: _off, ...term }) => term) });
   };
-  const showFoundIn = !v2 && foundIn && dataTerms.length > 0;
-  const why = useCustomerDataWhy(dataTerms, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "");
+  const { saved, reload: reloadSaved } = useSavedFilters(!v2 && result !== null);
+  const inUse = savedInUse(filters, saved);
+  // With a saved filter on and no search on top, where it was found is about the saved search.
+  const shownTerms = dataTerms.length ? dataTerms : savedTerms(inUse);
+  const foundFilters = dataTerms.length ? filters : { ...filters, dataTerms: shownTerms };
+  const showFoundIn = !v2 && foundIn && shownTerms.length > 0;
+  const why = useCustomerDataWhy(shownTerms, result?.rows.map((row) => row.client_code) ?? [], filters.searchScope ?? "");
 
   // The search goes with the client, in memory only, so the page can say why they matched.
-  const openClient = (code: string) => { if (!v2) rememberMatchedSearch(code, dataTerms, filters.searchScope ?? ""); if (!v2 && remembered) remembered.scroll = { left: tableRef.current?.scrollLeft ?? 0, top: tableRef.current?.scrollTop ?? 0 }; onOpenClient(code); };
+  const openClient = (code: string) => { if (!v2) rememberMatchedSearch(code, shownTerms, filters.searchScope ?? ""); if (!v2 && remembered) remembered.scroll = { left: tableRef.current?.scrollLeft ?? 0, top: tableRef.current?.scrollTop ?? 0 }; onOpenClient(code); };
 
   const pageCodes = result?.rows.map((row) => row.client_code) ?? [];
   const isTicked = (code: string) => tick.mode === "some" ? tick.codes.includes(code) : tick.mode === "all" ? !tick.except.includes(code) : false;
@@ -282,6 +307,29 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
     chips.push({ label: customerFilterText(item, (key) => byKey.get(key)?.label ?? titleCase(key), customerValueLabel), clear: { filter: withoutCustomerFilterItem(conditions, item.id) } });
   }
   const panelFilters = chips.length;
+  for (const id of filters.saved ?? []) chips.push({ label: saved?.filters.find((item) => item.id === id)?.name ?? "Saved filter", clear: { saved: filters.saved!.filter((item) => item !== id) } });
+  for (const id of filters.savedNot ?? []) chips.push({ label: `Without ${saved?.filters.find((item) => item.id === id)?.name ?? "a saved filter"}`, clear: { savedNot: filters.savedNot!.filter((item) => item !== id) } });
+  const fieldLabel = (key: string) => byKey.get(key)?.label ?? titleCase(key.replace(/_/g, " "));
+  if (filters.inside) chips.push({ label: customerRuleParts(filters.inside, fieldLabel, customerValueLabel, (id) => franchises.find((item) => item.id === id)?.name ?? null).join(" · "), clear: { inside: {} } });
+  if (filters.showKeptOut && !changing && saved?.filters.some((item) => item.keep_out)) chips.push({ label: "Everyone, also kept out", clear: { showKeptOut: false } });
+
+  const request = customerListFilterPayload(filters);
+  const onTop = Object.keys(customerRequestQuestion(request)).some((key) => key !== "include_data_problems");
+  const plainSaved = inUse !== null && !filters.savedNot?.length;
+  const canSave = saved !== null && !changing && customerCanSave(request) && !(plainSaved && !onTop);
+  /** Shows another question from its start. */
+  const show = (next: CustomerListFilters) => { setSearchText(next.query); setOffBefore([]); setFilters(next); setPage(0); setTick({ mode: "none" }); };
+  const showSaved = (ids: readonly string[]) => show({ ...EMPTY_CUSTOMER_LIST_FILTERS, franchise: filters.franchise, saved: ids });
+  const pickSaved = (ids: readonly string[], close: boolean) => {
+    setChanging(null);
+    // A name starts its own question, so the list is the number beside it; ticking a second one adds to what is there.
+    if (ids.length && (close || !filters.saved?.length)) showSaved(ids); else change({ saved: ids });
+    if (close) setSavedPanel(null);
+  };
+  const refreshSaved = () => { invalidateSharedListFilters(); setOptionsRound((value) => value + 1); void reloadSaved(); void load(); };
+  const keptOut = filters.saved?.length || filters.showKeptOut ? null : options?.kept_out ?? null;
+  const keptOutText = customerKeptOutText(keptOut);
+  const keptOutMatches = useKeptOutMatches(filters, keptOutText !== null && onTop && !loading && !isCustomerLookup(filters.query));
 
   const columnSort: CustomerTableSort | undefined = filters.columnSort?.[0];
   const sortBy = (sort: CustomerTableSort) => change({ columnSort: [sort] });
@@ -289,7 +337,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const table = desktop && !v2;
   const scrolls = table && custom;
   const beside = showFoundIn && roomy;
-  const fullGrid = canExport ? GRID_TICKS : GRID;
+  const fullGrid = canTick ? GRID_TICKS : GRID;
   const grid = beside ? besideGrid(fullGrid) : fullGrid;
   const extra = beside ? "hidden" : "hidden xl:block";
   const context = { options, today, severalFranchises: showingSeveralFranchises, fields: byKey };
@@ -363,23 +411,38 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           </select>
         </label>
         {v2 ? null : (
-          <button aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 text-sm font-semibold sm:gap-2 sm:px-4", canExport ? "col-span-1" : "col-span-3",
+          <>
+          <span className="relative col-span-2 flex min-w-0">
+            <button aria-expanded={savedPanel !== null} aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold sm:gap-2 sm:px-4",
+              filters.saved?.length || filters.savedNot?.length ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} data-saved-filters-button onClick={() => setSavedPanel(savedPanel ? null : "menu")} type="button">
+              Saved filters<ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
+            </button>
+            {savedPanel ? <Suspense fallback={null}><SavedFiltersMenu chosen={filters.saved ?? []} fieldLabel={fieldLabel} franchise={filters.franchise} left={filters.savedNot ?? []}
+              onChange={(filter) => { setSavedPanel(null); setChanging(filter); show({ ...customerListFiltersFromRequest(filter.rule ?? {}), ...(filter.keep_out ? { showKeptOut: true } : {}) }); }}
+              onClose={() => setSavedPanel(null)} onDeleted={(id) => { if (filters.saved?.includes(id) || filters.savedNot?.includes(id)) change({ saved: (filters.saved ?? []).filter((item) => item !== id), savedNot: (filters.savedNot ?? []).filter((item) => item !== id) }); }}
+              onDetails={(filter) => { setSavedPanel(null); setSavedDetails(filter); }} onDialog={(dialog) => { setSavedPanel(null); setSavedDialog(dialog); }}
+              onLeaveOut={(id) => { setSavedPanel(null); change({ saved: (filters.saved ?? []).filter((item) => item !== id), savedNot: [...new Set([...(filters.savedNot ?? []), id])] }); }}
+              onReloaded={refreshSaved} onUse={pickSaved} wide={wide} /></Suspense> : null}
+          </span>
+          <button aria-haspopup="dialog" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 text-sm font-semibold sm:gap-2 sm:px-4",
             custom ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")} onClick={() => setPanel("columns")} type="button">
             <Columns3 aria-hidden className={cn("h-4 w-4 shrink-0", custom && "hidden sm:block")} />Columns
             {custom ? <span className="rounded-full bg-gold px-1.5 text-xs text-on-gold">{columns.length}</span> : null}
           </button>
+          </>
         )}
         {canExport ? (
-          <Button className="col-span-2 min-h-10 rounded-full" disabled={total === 0} onClick={() => setPanel("export")}>
+          <Button className="col-span-3 min-h-10 rounded-full" disabled={total === 0} onClick={() => setPanel("export")}>
             <Download aria-hidden className="h-4 w-4 shrink-0" />Export{tickedCount ? ` (${tickedCount.toLocaleString("en-IN")} ticked)` : ""}
           </Button>
         ) : null}
       </div>
 
       {v2 ? null : (
-        <CustomerDataSearchSummary franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false}
+        <CustomerDataSearchSummary elsewhere={keptOutMatches.length > 0} franchise={filters.franchise} includeDataProblems={filters.includeDataProblems ?? false}
           onStrength={(searchStrength) => change({ searchStrength })} onTerms={setTerms} scope={filters.searchScope ?? ""}
-          strength={filters.searchStrength ?? ""} terms={dataTerms} />
+          strength={filters.searchStrength ?? ""} terms={dataTerms}
+          within={filters.saved?.length || filters.savedNot?.length || filters.showKeptOut ? { ...EMPTY_CUSTOMER_LIST_FILTERS, franchise: filters.franchise, saved: filters.saved ?? [], savedNot: filters.savedNot ?? [], showKeptOut: filters.showKeptOut ?? false } : null} />
       )}
 
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
@@ -387,7 +450,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
           {loading && result ? <span className="ml-2 font-normal text-task-text-muted">Updating…</span> : null}
         </p>
-        {!v2 && dataTerms.length > 0 ? (
+        {!v2 && shownTerms.length > 0 ? (
           <button aria-expanded={showFoundIn} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold", showFoundIn ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")}
             onClick={() => setFoundIn(!foundIn)} type="button"><ListFilter aria-hidden className="h-4 w-4 shrink-0" />Found in</button>
         ) : null}
@@ -403,6 +466,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           </button>
         ))}
         {activeFilters > 0 ? <Button className="min-h-8 px-2 text-xs" onClick={clear} variant="ghost">Clear all</Button> : null}
+        {canSave && plainSaved && inUse?.can_change && inUse.rule ? <button className={SAVE} onClick={() => setSavedDialog({ request: mergeCustomerRule(inUse.rule!, request), filter: inUse })} type="button">Update {inUse.name}</button> : null}
+        {canSave ? <button className={SAVE} onClick={() => setSavedDialog({ request, filter: null })} type="button"><Star aria-hidden className="h-3.5 w-3.5" />{plainSaved ? "Save as new" : "Save this filter"}</button> : null}
         <span className="flex-1" />
         {/* 0544: data problems stay out unless asked for here (a search never brings them in); for this visit only. */}
         <label className={cn("inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
@@ -413,7 +478,22 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
         </label>
       </div>
 
-      {canExport && tick.mode !== "none" ? (
+      {changing ? (
+        <div className="mb-2 flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1 text-sm text-task-text">
+          <span className="mr-auto font-semibold">Changing {changing.name}</span>
+          <Button className="min-h-9" disabled={!customerCanSave(request)} onClick={() => setSavedDialog({ request, filter: changing })}>Save changes</Button>
+          <Button className="min-h-9" disabled={!customerCanSave(request)} onClick={() => setSavedDialog({ request, filter: null })} variant="secondary">Save as new</Button>
+          <Button className="min-h-9" onClick={() => { setChanging(null); showSaved([changing.id]); }} variant="ghost">Cancel</Button>
+        </div>
+      ) : null}
+      {keptOutText ? (
+        <p className="mb-2 text-[13px] text-task-text" data-testid="kept-out">{keptOutText} <button className={INLINE} onClick={() => change({ showKeptOut: true })} type="button">Show everyone</button>
+          {keptOutMatches.map((item) => <span className="ml-2 inline-block" key={item.id}>{item.clients.toLocaleString("en-IN")} more {item.clients === 1 ? "is" : "are"} in {item.name}. <button aria-label={`Show the ${item.clients.toLocaleString("en-IN")} in ${item.name}`} className={INLINE} onClick={() => change({ saved: [item.id] })} type="button">Show them</button></span>)}
+        </p>
+      ) : null}
+      {inUse?.problem ? <p className="mb-2 rounded-lg bg-tint-rose px-3 py-2 text-sm text-tint-rose-ink" role="alert">{inUse.name} is switched off: {inUse.problem}</p> : null}
+
+      {canTick && tick.mode !== "none" ? (
         <div className="mb-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1 text-sm text-task-text">
           {table ? null : (
             <label className="flex min-h-11 items-center gap-2 font-medium">
@@ -427,6 +507,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
             <button className="min-h-9 font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setTick({ mode: "all", except: [] })} type="button">Tick all {total.toLocaleString("en-IN")} that match</button>
           ) : null}
           <button className="min-h-9 font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setTick({ mode: "none" })} type="button">Clear ticks</button>
+          {tick.mode === "some" && tick.codes.length <= 1000 && saved?.can_manage ? <Suspense fallback={null}><SavedFilterByHand codes={tick.codes} onDone={refreshSaved} saved={saved} /></Suspense> : null}
         </div>
       ) : null}
 
@@ -442,7 +523,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           <li className={cn("z-[15] border-b border-task-border bg-task-bg px-4 py-3 text-[13px] font-semibold text-task-text-muted", scrolls ? "sticky top-0 grid items-center gap-4 pl-0" : cn("sticky", grid))}
             role="row" style={scrolls ? template : { top: 80 + barHeight }}>
             <span className={cn("flex min-w-0 items-center gap-3", scrolls && "sticky left-0 z-10 -my-3 self-stretch border-r border-task-border bg-task-bg py-3 pl-4 pr-2")}>
-              {canExport ? <input aria-label="Tick every client on this page" checked={pageTicked} className="h-5 w-5 shrink-0" disabled={!pageCodes.length} onChange={() => toggleTicks(pageCodes, !pageTicked)} type="checkbox" /> : null}
+              {canTick ? <input aria-label="Tick every client on this page" checked={pageTicked} className="h-5 w-5 shrink-0" disabled={!pageCodes.length} onChange={() => toggleTicks(pageCodes, !pageTicked)} type="checkbox" /> : null}
               <ColumnHeading className="flex-1" column="name" label="Customer" onSort={sortBy} sort={columnSort} />
             </span>
             {scrolls ? columns.map((key) => heading(key)) : <>
@@ -462,7 +543,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           const problem = customerDataProblemText(row.data_problems, row.data_review);
           const name = (
             <span className={cn("flex min-w-0 items-center gap-3", scrolls && cn("sticky left-0 z-10 -my-2 self-stretch border-r border-task-border/70 py-2 pl-4 pr-2 group-focus-within:bg-task-muted group-hover:bg-task-muted", ticked ? "bg-tint-gold" : "bg-task-bg"))} role={table ? "cell" : undefined}>
-              {canExport ? (
+              {canTick ? (
                 <label className="relative z-10 -m-2 grid shrink-0 cursor-pointer place-items-center p-2">
                   <input aria-label={`Tick ${row.primary_name ?? row.client_code}`} checked={ticked} className="h-5 w-5" onChange={() => toggleTicks([row.client_code], !ticked)} type="checkbox" />
                 </label>
@@ -481,11 +562,12 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-task-text-muted">
                   <span className="shrink-0 tabular-nums">{row.primary_phone ? formatPhone(row.primary_phone) : row.client_code}</span>
+                  {!v2 && options?.kept_out && !changing && (filters.showKeptOut || filters.query) ? <KeptOutTag code={row.client_code} /> : null}
                   {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
                 </span>
               </span></span>
           );
-          const proof = dataTerms.length ? <CustomerSearchProofRow className={scrolls ? "sticky left-4 col-span-full mt-1 w-fit max-w-[44rem] pl-[54px]" : "col-span-full lg:-mt-2 lg:pl-[54px]"} code={row.client_code} scope={filters.searchScope ?? ""} terms={dataTerms} why={why} /> : null;
+          const proof = shownTerms.length ? <CustomerSearchProofRow className={scrolls ? "sticky left-4 col-span-full mt-1 w-fit max-w-[44rem] pl-[54px]" : "col-span-full lg:-mt-2 lg:pl-[54px]"} code={row.client_code} scope={filters.searchScope ?? ""} terms={shownTerms} why={why} /> : null;
           if (scrolls) {
             return (
               <li className="border-b border-task-border/70 last:border-b-0" key={row.client_id} role="row" style={{ minWidth: template.minWidth }}>
@@ -538,7 +620,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
 
       <Pager loading={loading} onPage={(next) => { setPage(next); window.scrollTo?.({ top: 0 }); if (tableRef.current) tableRef.current.scrollTop = 0; }} page={page} size={CUSTOMER_LIST_PAGE_SIZE} total={total} />
       </div>
-      {showFoundIn ? <Suspense fallback={null}><CustomerFoundIn beside={beside} filters={filters} onClose={() => setFoundIn(false)} onTerms={switchPlaces} top={88 + barHeight} /></Suspense> : null}
+      {showFoundIn ? <Suspense fallback={null}><CustomerFoundIn beside={beside} filters={foundFilters} onClose={() => setFoundIn(false)} onTerms={switchPlaces} top={88 + barHeight} /></Suspense> : null}
       </div>
 
       {filtersOpen ? (
@@ -598,8 +680,17 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
         <Suspense fallback={null}><CustomerColumnsDrawer columns={columns} fields={fields} filters={filters} onClose={() => setPanel(null)} onApply={setColumns} /></Suspense>
       ) : null}
       {panel === "export" && fields ? (
-        <Suspense fallback={null}><CustomerExportDialog columns={columns} fields={fields} filters={filters} onClose={() => setPanel(null)} onFilters={(next) => { setSearchText(next.query); setOffBefore([]); setFilters(next); setPage(0); setTick({ mode: "none" }); }} tick={tick} total={total} /></Suspense>
+        <Suspense fallback={null}><CustomerExportDialog columns={columns} fields={fields} filters={filters} onClose={() => setPanel(null)} onFilters={(next) => { setSearchText(next.query); setOffBefore([]); setFilters(next); setPage(0); setTick({ mode: "none" }); }} savedNames={[...(filters.saved ?? []).map((id) => saved?.filters.find((item) => item.id === id)?.name ?? id), ...(filters.savedNot ?? []).map((id) => `without ${saved?.filters.find((item) => item.id === id)?.name ?? id}`)]} tick={tick} total={total} /></Suspense>
       ) : null}
+      {savedDialog ? (
+        <Suspense fallback={null}><SaveFilterDialog canManage={saved?.can_manage ?? false} dialog={savedDialog} onClose={() => setSavedDialog(null)} onSaved={(filter) => {
+          const opens = savedDialog.request !== null || filters.saved?.includes(filter.id);
+          setSavedDialog(null); setChanging(null); refreshSaved();
+          // What was just saved is what the list now shows, under its name.
+          if (opens) showSaved([filter.id]);
+        }} ticks={tick.mode !== "none"} /></Suspense>
+      ) : null}
+      {savedDetails ? <Suspense fallback={null}><SavedFilterDetails fieldLabel={fieldLabel} filter={savedDetails} onChanged={refreshSaved} onClose={() => setSavedDetails(null)} onOpenClient={openClient} options={options} /></Suspense> : null}
     </section>
   );
 }

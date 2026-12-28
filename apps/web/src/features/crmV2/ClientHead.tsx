@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { placeCall } from "@/features/calling/callSession";
 import { formatDate } from "@/features/customers/format";
 import { formatPhone } from "@/features/crm/CrmShared";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /** Who the client is and what can be done now: Client 360 and the panel beside Follow-ups. */
 export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below, meta }: {
@@ -45,6 +46,7 @@ export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below,
         {client.do_not_call ? <Chip tone="rose">Do not call</Chip> : null}
         {client.archived ? <Chip tone="amber">Archived</Chip> : null}
         {client.franchise ? <Chip>{client.franchise}</Chip> : null}
+        <KeptOutTag className="min-h-7 px-3" code={code} />
       </div>
       {meta}
       <div className="mx-auto mt-4 flex max-w-md gap-1">

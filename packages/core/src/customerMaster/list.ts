@@ -40,6 +40,13 @@ export type CustomerListFilters = Readonly<{
   includeDataProblems?: boolean;
   /** Migration 0643: conditions built field by field, on top of the filters above. */
   filter?: CustomerFilterGroup;
+  /** Migration 0653: saved filters used (clients in any of them) and left out, by id. */
+  saved?: readonly string[];
+  savedNot?: readonly string[];
+  /** Migration 0653: also the clients a saved filter keeps out of All clients. */
+  showKeptOut?: boolean;
+  /** Migration 0653: whole searches inside this one (all of them, any, none), as a saved filter holds them. */
+  inside?: Readonly<{ all?: readonly CustomerRequestValue[]; any?: readonly CustomerRequestValue[]; none?: readonly CustomerRequestValue[] }>;
   /** Migration 0643: sorted by up to three columns instead of `sort`. */
   columnSort?: readonly CustomerTableSort[] | null;
 }>;
@@ -163,6 +170,8 @@ export type CustomerListFilterOptions = Readonly<{
   franchise_view?: readonly string[] | null;
   /** Pairs waiting on the "Possibly same person" review; null without the permission (migration 0438). */
   duplicates_to_review?: number | null;
+  /** Migration 0653: who All clients leaves out; absent when nobody. */
+  kept_out?: Readonly<{ clients: number; filters: readonly Readonly<{ id: string; name: string; clients: number }>[]; hidden: number }>;
   /** Migration 0453: same name with different numbers, and one number with different names, waiting; null without the permission. */
   same_name_to_review?: number | null;
   shared_phone_to_review?: number | null;
@@ -175,7 +184,9 @@ export type CustomerListFilterOptions = Readonly<{
   verification?: Readonly<Partial<Record<CustomerVerifyStatus, number>>>;
 }>;
 
-type CustomerListPayload = Record<string, string | number | boolean | string[] | CustomerDataTermWire[] | CustomerFilterWire | { field: string; dir: "asc" | "desc" }[]>;
+/** What a stored request can hold: plain JSON. */
+export type CustomerRequestValue = string | number | boolean | null | CustomerRequestValue[] | { [key: string]: CustomerRequestValue };
+type CustomerListPayload = Record<string, string | number | boolean | string[] | CustomerRequestValue[] | CustomerDataTermWire[] | CustomerFilterWire | { field: string; dir: "asc" | "desc" }[]>;
 /** The p_filters object for public.customer_list, and who an export takes. Unset filters are left out. */
 export function customerListFilterPayload(filters: CustomerListFilters): CustomerListPayload {
   const payload: CustomerListPayload = {};
@@ -204,6 +215,10 @@ export function customerListFilterPayload(filters: CustomerListFilters): Custome
   if (filters.includeDataProblems) payload.include_data_problems = true;
   if (filters.verification) payload.verification = filters.verification;
   if (filters.filter && customerFilterCount(filters.filter)) payload.filter = customerFilterWire(filters.filter);
+  if (filters.saved?.length) payload.saved = [...filters.saved];
+  if (filters.savedNot?.length) payload.saved_not = [...filters.savedNot];
+  if (filters.showKeptOut) payload.show_kept_out = true;
+  for (const key of ["all", "any", "none"] as const) { const list = filters.inside?.[key]; if (list?.length) payload[key] = [...list]; }
   return payload;
 }
 
@@ -216,7 +231,8 @@ export function customerDataProblemText(problems: readonly string[] | null | und
 /** How many filters are set, not counting the sort order. */
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
   return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
-    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0].filter(Boolean).length + (filters.filter ? customerFilterCount(filters.filter) : 0);
+    filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0,
+    filters.saved?.length, filters.savedNot?.length, filters.inside?.all?.length || filters.inside?.any?.length || filters.inside?.none?.length].filter(Boolean).length + (filters.filter ? customerFilterCount(filters.filter) : 0);
 }
 
 /** "Today", "Yesterday", "12 days ago", then the date. Null when never. */

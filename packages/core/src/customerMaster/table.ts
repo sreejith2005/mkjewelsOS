@@ -18,6 +18,8 @@ export type CustomerFilterOperator =
   | "is_any_of" | "is_none_of" | "contains" | "not_contains" | "is_empty" | "is_not_empty"
   | "eq" | "gt" | "gte" | "lt" | "lte" | "between"
   | "on" | "before" | "after" | "in_last_days" | "more_than_days_ago" | "in_next_days"
+  /** The day and month, whatever the year (migration 0653). */
+  | "in_this_month" | "in_next_month" | "comes_in_days"
   | "is_true" | "is_false" | "has_any_of" | "has_none_of";
 
 export type CustomerTableFilterValue = string | number | readonly string[] | null;
@@ -58,14 +60,14 @@ export const CUSTOMER_FILTER_OPERATOR_LABELS: Record<CustomerFilterOperator, str
   is_empty: "is empty", is_not_empty: "is not empty",
   eq: "equals", gt: "more than", gte: "at least", lt: "less than", lte: "at most", between: "between",
   on: "on", before: "before", after: "after", in_last_days: "in the last … days", more_than_days_ago: "more than … days ago",
-  in_next_days: "in the next … days", is_true: "yes", is_false: "no", has_any_of: "has any of", has_none_of: "has none of",
+  in_next_days: "in the next … days", in_this_month: "this month, any year", in_next_month: "next month, any year", comes_in_days: "comes in the next … days, any year", is_true: "yes", is_false: "no", has_any_of: "has any of", has_none_of: "has none of",
 };
 
 const OPERATORS: Record<CustomerFieldType, readonly CustomerFilterOperator[]> = {
   text: ["is_any_of", "is_none_of", "contains", "not_contains", "is_empty", "is_not_empty"],
   list: ["has_any_of", "has_none_of", "contains", "is_empty", "is_not_empty"],
   number: ["eq", "gt", "gte", "lt", "lte", "between", "is_empty", "is_not_empty"],
-  date: ["in_last_days", "more_than_days_ago", "in_next_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
+  date: ["in_last_days", "more_than_days_ago", "in_next_days", "in_this_month", "in_next_month", "comes_in_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
   datetime: ["in_last_days", "more_than_days_ago", "in_next_days", "on", "before", "after", "between", "is_empty", "is_not_empty"],
   boolean: ["is_true", "is_false"],
 };
@@ -77,10 +79,10 @@ export function customerFilterOperators(type: CustomerFieldType): readonly Custo
 
 /** What kind of value an operator takes. */
 export function customerFilterValueKind(op: CustomerFilterOperator): "none" | "values" | "text" | "number" | "range" | "days" | "date" {
-  if (op === "is_empty" || op === "is_not_empty" || op === "is_true" || op === "is_false") return "none";
+  if (op === "is_empty" || op === "is_not_empty" || op === "is_true" || op === "is_false" || op === "in_this_month" || op === "in_next_month") return "none";
   if (op === "is_any_of" || op === "is_none_of" || op === "has_any_of" || op === "has_none_of") return "values";
   if (op === "contains" || op === "not_contains") return "text";
-  if (op === "in_last_days" || op === "more_than_days_ago" || op === "in_next_days") return "days";
+  if (op === "in_last_days" || op === "more_than_days_ago" || op === "in_next_days" || op === "comes_in_days") return "days";
   if (op === "between") return "range";
   if (op === "on" || op === "before" || op === "after") return "date";
   return "number";

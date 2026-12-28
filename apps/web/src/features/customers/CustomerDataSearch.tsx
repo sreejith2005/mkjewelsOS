@@ -3,7 +3,7 @@ import { Database, ListFilter, X } from "@/components/icons";
 import {
   CUSTOMER_SEARCH_MATCH_LABELS, CUSTOMER_SEARCH_MATCHES, CUSTOMER_SEARCH_STRENGTH_LABELS, CUSTOMER_SEARCH_STRENGTHS,
   CUSTOMER_SEARCH_TOPIC_LABELS, CUSTOMER_SEARCH_TOPICS, customerDataTermKey, customerDataTermLabel, customerDataTermMatch, customerSearchDomainLabel, customerSearchIndexBuilding,
-  customerSearchLeftOutText, withCustomerSearchTopic, type CustomerDataCounts, type CustomerDataSuggest, type CustomerDataTerm, type CustomerDataWord,
+  customerSearchLeftOutText, withCustomerSearchTopic, type CustomerDataCounts, type CustomerDataSuggest, type CustomerDataTerm, type CustomerDataWord, type CustomerListFilters,
   type CustomerRejectedWords, type CustomerSearchMatch, type CustomerSearchScope, type CustomerSearchStrength, type CustomerSearchTopic, type CustomerSearchWhy,
 } from "@jewelos/core";
 import { Button } from "@/components/ui";
@@ -142,10 +142,14 @@ const pill = (pressed: boolean, empty: boolean) => cn("inline-flex min-h-8 items
   pressed ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text hover:border-gold/60", empty && !pressed && "opacity-50");
 
 /** The chosen terms as chips, exact counts per strength, and what each term reaches. */
-export function CustomerDataSearchSummary({ terms, franchise, scope = "", strength = "", includeDataProblems = false, onTerms, onStrength }: {
+export function CustomerDataSearchSummary({ terms, franchise, scope = "", strength = "", includeDataProblems = false, within = null, elsewhere = false, onTerms, onStrength }: {
   terms: readonly CustomerDataTerm[]; franchise: string;
   /** Only from an export made before "Found in" (0652): the kind of fact it was limited to. */
   scope?: CustomerSearchScope | ""; strength?: CustomerSearchStrength | ""; includeDataProblems?: boolean;
+  /** Inside a saved filter, or among everyone (0653); null for All clients. */
+  within?: CustomerListFilters | null;
+  /** Clients who match are kept out of this list, so "no client has it" would be wrong. */
+  elsewhere?: boolean;
   onTerms: (terms: CustomerDataTerm[]) => void; onStrength?: (strength: CustomerSearchStrength | "") => void;
 }) {
   const [counts, setCounts] = useState<CustomerDataCounts | null>(null);
@@ -155,16 +159,17 @@ export function CustomerDataSearchSummary({ terms, franchise, scope = "", streng
   const [openTerm, setOpenTerm] = useState<number | null>(null);
   const request = useRef(0);
   const key = JSON.stringify(terms);
+  const withinKey = JSON.stringify(within);
 
   useEffect(() => {
     if (!terms.length) { setCounts(null); return; }
     const mine = ++request.current;
     setCounts(null); setFailed(false);
-    loadCustomerDataCounts(terms, franchise, includeDataProblems).then((value) => { if (mine === request.current) setCounts(value); }).catch(() => { if (mine === request.current) setFailed(true); });
+    (within ? loadCustomerDataCounts(terms, franchise, includeDataProblems, within) : loadCustomerDataCounts(terms, franchise, includeDataProblems)).then((value) => { if (mine === request.current) setCounts(value); }).catch(() => { if (mine === request.current) setFailed(true); });
     loadCustomerDataSuggest(terms[0]?.q ?? "").then((value) => { if (mine === request.current) setIndex(value.index); }).catch(() => undefined);
     // The terms' content is in the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, franchise, includeDataProblems, attempt]);
+  }, [key, withinKey, franchise, includeDataProblems, attempt]);
 
   if (!terms.length) return null;
   const replace = (at: number, term: CustomerDataTerm | null) => onTerms(terms.flatMap((item, i) => i === at ? (term ? [term] : []) : [item]));
@@ -211,7 +216,7 @@ export function CustomerDataSearchSummary({ terms, franchise, scope = "", streng
       ) : !counts ? <p className="mt-1 text-xs text-task-text-muted">Counting…</p> : counts.data_problems ? (
         <p className="mt-1 text-xs text-task-text-muted">{n(counts.data_problems)} with a data problem {includeDataProblems ? "(included)" : "left out (tick Include data problems to show them)"}</p>
       ) : null}
-      {counts?.instead?.map((item) => {
+      {(elsewhere ? undefined : counts?.instead)?.map((item) => {
         const term = terms[item.term];
         return term ? (
           <p className="mt-1 text-sm text-task-text" key={item.term}>

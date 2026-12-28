@@ -8,6 +8,7 @@ import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
 import { NoOfficePhoneNotice, usePhoneHistory } from "./phoneHistory";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /**
  * Calling on every page (migration 0588): hands the phone's ended calls to the server, opens the after-call sheet
@@ -103,7 +104,7 @@ function CallerBanner({ navigate }: { navigate: (to: string) => void }) {
     <Bar label="Incoming call">
       <PhoneIncoming aria-hidden className="h-4 w-4 shrink-0 text-gold-secondary" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{caller.client.name ?? caller.client.code} · {caller.client.code}</span>
+        <span className="block truncate font-semibold">{caller.client.name ?? caller.client.code} · {caller.client.code}<KeptOutTag className="ml-1.5" code={caller.client.code} /></span>
         <span className="block truncate text-xs text-task-text-muted">
           {[caller.client.city, last ? `Last contact ${formatDate(last.occurred_at)}${last.outcome ? `: ${last.outcome}` : ""}` : null,
             caller.open_follow_up ? `Follow-up due ${formatDate(caller.open_follow_up.due_at)}` : null].filter(Boolean).join(" · ")}

@@ -13,6 +13,7 @@ import {
   type CrmGiftLookup, type CrmGiftRow, type CrmWorkspaceInfo,
 } from "./api";
 import { AppLink, ReadState, formatPhone, useCrmWorkspace, useDebounced, useServerRead } from "./CrmShared";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 const money = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
@@ -93,7 +94,7 @@ function GiftForm({ info, navigate, onSaved }: { info: CrmWorkspaceInfo; navigat
       </label>
       {lookup ? (
         lookup.found && lookup.client_code
-          ? <p className="text-sm text-task-text-muted">Client <AppLink href={crmCustomerPath(lookup.client_code)} navigate={navigate}>{lookup.client_code}</AppLink>{lookup.gift_entries ? ` · ${lookup.gift_entries} earlier gift entries` : ""}</p>
+          ? <p className="text-sm text-task-text-muted">Client <AppLink href={crmCustomerPath(lookup.client_code)} navigate={navigate}>{lookup.client_code}</AppLink><KeptOutTag className="ml-1.5 align-middle" code={lookup.client_code} />{lookup.gift_entries ? ` · ${lookup.gift_entries} earlier gift entries` : ""}</p>
           : <p className="text-sm text-task-text-muted">Not a client yet: the entry is saved and linked once the client is recorded.</p>
       ) : null}
       <label className="block"><span className="label">Client name</span><input className="field" maxLength={120} onChange={(event) => setName(event.target.value)} value={name} /></label>

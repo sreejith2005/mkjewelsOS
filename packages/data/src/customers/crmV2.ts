@@ -354,10 +354,10 @@ export async function lookupCrmV2Walkin(q: string, signal?: AbortSignal): Promis
 
 /**
  * The customers of the CRM on screen whose mobile starts with these digits, a page at a time (New walk-in dialer).
- * It is that CRM's client list's own search, so who may be seen, masked numbers and the search limit are the same.
+ * It is that CRM's client list's own search (everyone, also who a saved filter keeps out of All clients), so who may be seen, masked numbers and the search limit are the same.
  */
 export async function dialCrmV2Clients(digits: string, offset: number, signal: AbortSignal): Promise<DialPage> {
-  const filters = customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, query: dialQuery(digits), includeDataProblems: true });
+  const filters = customerListFilterPayload({ ...EMPTY_CUSTOMER_LIST_FILTERS, query: dialQuery(digits), includeDataProblems: true, showKeptOut: true });
   const args = { p_filters: filters, p_limit: DIAL_PAGE_SIZE, p_offset: offset };
   const request = currentCrmStore() === "v1" ? db().rpc("customer_list", args) : db().rpc("crm_v2_customer_list", args);
   const { data, error } = await request.abortSignal(signal);
