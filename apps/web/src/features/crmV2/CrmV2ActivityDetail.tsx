@@ -1,9 +1,11 @@
 import { activityAnswerGroups } from "@jewelos/core";
 import { activityBrief } from "@jewelos/core/activityBrief";
+import { calmText } from "@jewelos/core/plainWords";
 import { loadCrmV2Activity, type CrmV2Activity } from "@jewelos/data/customers/crmV2";
 import { titleCase } from "@/lib/format";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { appointmentLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
+import { PlainNote } from "@/features/customers/PlainNote";
 import { useServerRead } from "@/features/crm/CrmShared";
 
 const MODULE: Record<CrmV2Activity["source"]["module"], string> = {
@@ -65,7 +67,7 @@ export function CrmV2ActivityDetail({ clientCode, interactionCode }: { clientCod
         <details>
           <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs font-semibold text-task-text-muted hover:text-task-text">All form answers ({answered.length})</summary>
           {origin ? <p className="mb-1 text-xs text-task-text-muted">{origin}</p> : null}
-          <BriefList label="All form answers" rows={answered.map((row) => ({ key: row.key, label: row.label, value: row.display }))} />
+          <BriefList label="All form answers" written rows={answered.map((row) => ({ key: row.key, label: row.label, value: row.display }))} />
         </details>
       ) : origin ? <p className="text-xs text-task-text-muted">{origin}</p> : null}
     </div>
@@ -75,13 +77,13 @@ export function CrmV2ActivityDetail({ clientCode, interactionCode }: { clientCod
 type BriefLine = Readonly<{ key: string; label: string; value: string; note?: string | null }>;
 
 /** Facts as label and value lines; a note (the day it was recorded) sits after the value. */
-export function BriefList({ label, rows }: { label: string; rows: readonly BriefLine[] }) {
+export function BriefList({ label, rows, written = false }: { label: string; rows: readonly BriefLine[]; /** Exactly as it was recorded. */ written?: boolean }) {
   return (
     <dl aria-label={label} className="grid gap-x-6 gap-y-1.5">
       {rows.map((row) => (
         <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]" key={row.key}>
           <dt className="text-task-text-muted">{row.label}</dt>
-          <dd className="min-w-0 whitespace-pre-wrap break-words text-task-text">{row.value}{row.note ? <span className="text-xs text-task-text-muted"> · {row.note}</span> : null}</dd>
+          <dd className="min-w-0 whitespace-pre-wrap break-words text-task-text">{written ? row.value : row.key === "remark" ? <PlainNote text={row.value} /> : calmText(row.value)}{row.note ? <span className="text-xs text-task-text-muted"> · {row.note}</span> : null}</dd>
         </div>
       ))}
     </dl>

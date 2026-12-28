@@ -105,3 +105,18 @@ export function describeConsentDecision(status: MarketingConsentDecision, channe
   const pu = list(MARKETING_CONSENT_PURPOSES.filter((p) => purposes.includes(p)).map((p) => MARKETING_CONSENT_PURPOSE_SHORT_LABELS[p]));
   return `${status === "opted_in" ? "Agreed to" : "Opted out of"} ${ch} for ${pu}`;
 }
+
+/**
+ * What the customer refused, in short sentences for the top of their page: "Asked for no WhatsApp offers." Channels refused
+ * for the same kinds of message are said together. Only a recorded refusal counts; "Not asked" is no refusal, and no yes either.
+ */
+const together = (items: readonly string[]) => items.length < 2 ? items[0] ?? "" : `${items.slice(0, -1).join(", ")} and ${items.at(-1)!}`;
+export function consentRefusals(rows: readonly Readonly<{ channel: string; purpose: string; status: MarketingConsentStatus }>[]): string[] {
+  const refused = (channel: string) => MARKETING_CONSENT_PURPOSES.filter((purpose) => rows.some((row) => row.channel === channel && row.purpose === purpose && row.status === "opted_out"));
+  const groups = new Map<string, MarketingConsentChannel[]>();
+  for (const channel of MARKETING_CONSENT_CHANNELS) { const purposes = refused(channel).join(); if (purposes) groups.set(purposes, [...groups.get(purposes) ?? [], channel]); }
+  const every = MARKETING_CONSENT_PURPOSES.join();
+  if (groups.get(every)?.length === MARKETING_CONSENT_CHANNELS.length) return ["Asked for no marketing messages at all."];
+  const name = (channel: MarketingConsentChannel) => channel === "call" ? "phone" : channel === "email" ? "email" : MARKETING_CONSENT_CHANNEL_LABELS[channel];
+  return [...groups].map(([purposes, channels]) => `Asked for no ${together(channels.map(name))} ${purposes === every ? "marketing" : together(purposes.split(",").map((item) => MARKETING_CONSENT_PURPOSE_SHORT_LABELS[item as MarketingConsentPurpose].toLowerCase()))}.`);
+}

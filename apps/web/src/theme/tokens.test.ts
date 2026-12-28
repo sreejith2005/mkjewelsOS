@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { focusAccents, focusThemes } from "@jewelos/ui-tokens";
+import { focusAccents, focusThemes, themes } from "@jewelos/ui-tokens";
 
 // The Focus palette is declared twice: as CSS variables (what the web app draws)
 // and in @jewelos/ui-tokens (what other clients and docs read). This keeps them
@@ -121,5 +121,26 @@ describe("Premium design tints (docs/design/premium)", () => {
   it("keeps text on the dark card readable", () => {
     for (const ink of ["--hero-text", "--hero-muted", "--hero-gold"]) expect(contrast(cssVariable(roots.light, ink), cssVariable(roots.light, "--hero"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(cssVariable(roots.light, "--hero-on-green"), cssVariable(roots.light, "--hero-green"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("Labels on pages people read for long (.reading)", () => {
+  const surfaces = { light: ["obsidian", "task-bg", "task-muted"], dark: ["obsidian", "task-bg", "task-muted"] } as const;
+  const classic = { light: block(":root"), dark: block('html[data-theme="dark"], .surface-dark') } as const;
+  for (const theme of ["light", "dark"] as const) {
+    it(`reach 6:1 in ${theme}, in both presentations, and match the token file`, () => {
+      const label = cssColour(classic[theme], "task-text-label");
+      expect(label).toBe(themes[theme].taskTextLabel);
+      for (const name of surfaces[theme]) expect(contrast(label, cssColour(classic[theme], name)), name).toBeGreaterThanOrEqual(6);
+      for (const tint of ["gold", "green", "rose", "amber", "slate"]) expect(contrast(label, cssVariable(classic[theme], `--tint-${tint}`)), tint).toBeGreaterThanOrEqual(6);
+      const focus = focusThemes[theme];
+      expect(cssColour(blocks[theme], "task-text-label")).toBe(focus.taskTextLabel);
+      for (const surface of [focus.obsidian, focus.taskBg, focus.taskMuted]) expect(contrast(focus.taskTextLabel, surface), surface).toBeGreaterThanOrEqual(6);
+    });
+  }
+  it("has no type size under 14 px, and leaves other pages at the usual sizes", () => {
+    const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
+    for (const [, rem] of rule("\n.reading").matchAll(/--(?:text|read)-[\w]+: ([\d.]+)rem/g)) expect(Number(rem) * 16).toBeGreaterThanOrEqual(14);
+    expect(css).toContain("--text-xs: 0.75rem; --leading-xs: 1rem; --text-sm: 0.875rem; --leading-sm: 1.25rem; --text-base: 1rem; --leading-base: 1.5rem;");
   });
 });

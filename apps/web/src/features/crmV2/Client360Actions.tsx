@@ -8,6 +8,7 @@ import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { Drawer, ErrorPanel, Pill } from "@/features/customers/crmUi";
 import { followUpLabel, formatDateTime } from "@/features/customers/format";
+import { PlainNote } from "@/features/customers/PlainNote";
 import { indiaToday, useCrmWorkspace, useServerRead } from "@/features/crm/CrmShared";
 
 const KINDS: readonly CrmV2FollowUpKind[] = ["hot", "cold", "call_later", "three_month", "retry", "no_show", "not_bought", "other"];
@@ -114,23 +115,23 @@ export function RemarksCard({ clientCode, round, onAdd, onChanged }: { clientCod
     try { await withdrawCrmV2Remark(remark.id); onChanged(); }
     catch (caught) { setError(errorMessage(caught)); }
   };
+  // Nothing written: no card. "Remark" under the name adds the first one.
+  if (!error && !read.error && !read.data?.rows.length) return null;
   return (
-    <section className="rounded-xl border border-task-border bg-task-bg p-3" data-testid="crm-v2-remarks">
-      <div className="mb-2 flex items-center gap-1.5">
-        <h2 className="flex-1 text-xs font-semibold text-task-text-muted">Remarks{read.data ? ` (${read.data.total})` : ""}</h2>
-        <Button className="min-h-11 px-2 text-xs sm:min-h-8" onClick={onAdd} type="button" variant="ghost"><MessageSquarePlus aria-hidden className="h-3.5 w-3.5" />Add remark</Button>
+    <section aria-label="Remarks" className="ds-card min-w-0 p-5" data-testid="crm-v2-remarks">
+      <div className="mb-2 flex flex-wrap items-center gap-x-2">
+        <h2 className="read-title flex-1">Remarks{read.data ? ` (${read.data.total})` : ""}</h2>
+        <Button className="min-h-11 px-2" onClick={onAdd} type="button" variant="ghost"><MessageSquarePlus aria-hidden className="h-4 w-4" />Add remark</Button>
       </div>
       {read.error && !read.data ? <ErrorPanel message={read.error} onRetry={read.reload} /> : null}
       {error ? <ErrorPanel message={error} /> : null}
-      {read.data && !read.data.rows.length ? <p className="text-sm text-task-text-muted">No remarks yet.</p> : null}
-      <ul className="space-y-2">
+      <ul className="space-y-4">
         {(read.data?.rows ?? []).map((remark) => (
-          <li className="text-sm" key={remark.id}>
-            <p className="whitespace-pre-wrap break-words text-task-text">
-              {remark.important ? <Pill className="mr-1 align-middle" icon={<Star />} tone="gold">Important</Pill> : null}{remark.body}
-            </p>
-            <p className="text-xs text-task-text-muted">
-              {[remark.created_by, formatDateTime(remark.created_at)].filter(Boolean).join(" · ")}
+          <li key={remark.id}>
+            {remark.important ? <Pill className="mb-1" icon={<Star />} tone="gold">Important</Pill> : null}
+            <PlainNote className="read-text" text={remark.body} />
+            <p className="text-sm text-task-text-muted">
+              {[remark.created_by, formatDateTime(remark.created_at)].filter(Boolean).join(", ")}
               {remark.can_withdraw ? <> · <button className="inline-flex min-h-11 items-center font-semibold hover:text-danger hover:underline sm:min-h-0" onClick={() => void withdraw(remark)} type="button">Withdraw</button></> : null}
             </p>
           </li>

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { callPartsLabel, callSummary, customerActivityTier, type CustomerActivityTier, type CustomerJourney } from "@jewelos/core";
 import type { CustomerTimelineEntry } from "./api";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, RESULT_LABEL } from "./format";
+import { PlainNote, plainLine } from "./PlainNote";
 
 const ZONE = "Asia/Kolkata";
 const KIND_LABEL: Record<string, string> = { purchase: "Purchase", visit: "Store visit", call: "Call", message: "Message", other: "Other" };
@@ -114,7 +115,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle, d
         {tier === 1 && products ? <p className="mt-0.5 text-[13px] text-task-text">{products}</p> : null}
         {facts.length && !expanded ? <p className="mt-0.5 text-[13px] text-task-text">{facts.map((fact, index) => <span key={fact.key}>{index ? " · " : ""}<span className="text-task-text-muted">{fact.label}:</span> {fact.value}</span>)}</p> : null}
         {tier === 1 && source && !expanded ? <p className="text-xs text-task-text-muted">{source}</p> : null}
-        {(tier === 2 || facts.length) && entry.notes && !expanded ? <p className="mt-0.5 line-clamp-1 text-[13px] text-task-text">{entry.notes}</p> : null}
+        {(tier === 2 || facts.length) && entry.notes && !expanded ? <p className="mt-0.5 line-clamp-1 text-[13px] text-task-text">{plainLine(entry.notes)}</p> : null}
         {parts && !expanded ? <p className="mt-0.5 text-xs text-task-text-muted">{parts} · {callSummary(entry.call)}</p> : null}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
           {hasMore ? (
@@ -139,7 +140,7 @@ export function TimelineEntry({ entry, onOpen, expanded: controlled, onToggle, d
                 {callSummary(entry.call)}
               </p>
             ) : null}
-            {entry.notes ? <p className="whitespace-pre-wrap break-words rounded-md bg-task-muted p-2 text-task-text">{entry.notes}</p> : null}
+            {entry.notes ? <PlainNote className="rounded-md bg-task-muted p-2 text-task-text" text={entry.notes} /> : null}
             {led.length ? <p className="text-task-text-muted">Led to: {led.join(", ")}</p> : null}
             {source ? <p className="text-xs text-task-text-muted">{source}</p> : null}
           </div>

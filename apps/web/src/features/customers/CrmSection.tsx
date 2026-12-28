@@ -41,7 +41,7 @@ export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsect
   if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
   if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview });
   return (
-    <nav aria-label="Client database pages" className="-mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
+    <nav aria-label="Client database pages" className="reading-keep -mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
       {/* One row that scrolls sideways on a phone. */}
       <ul className="scroll-x no-scrollbar flex gap-2 md:flex-wrap">
         {items.map(({ id, label, href, badge }) => {

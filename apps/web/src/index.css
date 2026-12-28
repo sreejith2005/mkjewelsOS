@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 @layer base {
-  :root { color-scheme: light; --color-obsidian: 248 250 252; --color-gold: 212 175 55; --color-gold-secondary: 184 134 11; --color-charcoal: 255 255 255; --color-champagne: 30 41 59; --color-soft-grey: 91 106 128; --color-danger: 244 63 94; --color-success: 34 197 94; --color-warning: 245 158 11; --color-white: 30 41 59; --color-task-bg: 255 255 255; --color-task-muted: 248 250 252; --color-task-border: 226 232 240; --color-task-text: 30 41 59; --color-task-text-muted: 91 106 128; --color-task-accent: 245 158 11; --color-task-accent-soft: 255 251 235; --color-task-overdue: 244 63 94; --color-task-warning: 245 158 11; --color-on-gold: 23 19 15; --color-shadow: 15 23 42;
+  :root { color-scheme: light; --color-obsidian: 248 250 252; --color-gold: 212 175 55; --color-gold-secondary: 184 134 11; --color-charcoal: 255 255 255; --color-champagne: 30 41 59; --color-soft-grey: 91 106 128; --color-danger: 244 63 94; --color-success: 34 197 94; --color-warning: 245 158 11; --color-white: 30 41 59; --color-task-bg: 255 255 255; --color-task-muted: 248 250 252; --color-task-border: 226 232 240; --color-task-text: 30 41 59; --color-task-text-muted: 91 106 128; --color-task-text-label: 71 85 105; --color-task-accent: 245 158 11; --color-task-accent-soft: 255 251 235; --color-task-overdue: 244 63 94; --color-task-warning: 245 158 11; --color-on-gold: 23 19 15; --color-shadow: 15 23 42;
     /* Premium design (docs/design/premium): soft fills with their own readable ink, and the dark card. */
     --tint-gold: 251 243 217; --tint-gold-ink: 122 90 6; --tint-green: 227 247 234; --tint-green-ink: 22 101 52; --tint-rose: 255 232 236; --tint-rose-ink: 190 18 60;
     --tint-amber: 255 241 214; --tint-amber-ink: 154 69 8; --tint-slate: 237 241 246; --tint-slate-ink: 51 65 85; --chart-gold-soft: 243 230 188; --chart-green-soft: 201 240 216;
@@ -18,7 +18,7 @@
     --color-obsidian: 23 22 21; --color-charcoal: 37 35 33; --color-champagne: 220 213 200; --color-soft-grey: 160 154 146; --color-white: 240 237 232;
     --color-gold: 214 182 115; --color-gold-secondary: 230 204 152; --color-on-gold: 30 24 14;
     --color-danger: 239 131 125; --color-success: 129 199 150; --color-warning: 232 188 104;
-    --color-task-bg: 41 39 37; --color-task-muted: 30 29 28; --color-task-border: 62 59 55; --color-task-text: 236 233 228; --color-task-text-muted: 168 162 153;
+    --color-task-bg: 41 39 37; --color-task-muted: 30 29 28; --color-task-border: 62 59 55; --color-task-text: 236 233 228; --color-task-text-muted: 168 162 153; --color-task-text-label: 194 188 178;
     --color-task-accent: 214 182 115; --color-task-accent-soft: 70 59 38; --color-task-overdue: 239 128 122; --color-task-warning: 232 188 104;
     --color-shadow: 0 0 0;
     --tint-gold: 58 49 32; --tint-gold-ink: 230 204 152; --tint-green: 31 58 42; --tint-green-ink: 159 221 179; --tint-rose: 69 37 44; --tint-rose-ink: 255 179 191;
@@ -35,14 +35,14 @@
     --color-obsidian: 232 210 204; --color-charcoal: 244 230 232; --color-champagne: 43 28 31; --color-soft-grey: 90 66 69; --color-white: 26 19 17;
     --color-gold: 125 25 64; --color-gold-secondary: 125 25 64; --color-on-gold: 255 255 255;
     --color-danger: 168 32 26; --color-success: 29 100 54; --color-warning: 110 70 0;
-    --color-task-bg: 244 230 232; --color-task-muted: 230 218 218; --color-task-border: 211 193 192; --color-task-text: 26 19 17; --color-task-text-muted: 90 66 69;
+    --color-task-bg: 244 230 232; --color-task-muted: 230 218 218; --color-task-border: 211 193 192; --color-task-text: 26 19 17; --color-task-text-muted: 90 66 69; --color-task-text-label: 78 56 59;
     --color-task-accent: 125 25 64; --color-task-accent-soft: 238 216 219; --color-task-overdue: 168 32 26; --color-task-warning: 110 70 0;
     --color-shadow: 58 26 36; --color-field-border: 138 106 110; --color-brand-gold: 154 118 52; }
   html[data-interface="focus"][data-theme="dark"] { color-scheme: dark;
     --color-obsidian: 28 18 21; --color-charcoal: 38 23 28; --color-champagne: 235 220 223; --color-soft-grey: 205 182 188; --color-white: 246 236 238;
     --color-gold: 242 155 185; --color-gold-secondary: 242 155 185; --color-on-gold: 28 18 21;
     --color-danger: 255 154 130; --color-success: 138 211 160; --color-warning: 235 192 106;
-    --color-task-bg: 47 29 35; --color-task-muted: 58 37 44; --color-task-border: 86 58 67; --color-task-text: 246 236 238; --color-task-text-muted: 205 182 188;
+    --color-task-bg: 47 29 35; --color-task-muted: 58 37 44; --color-task-border: 86 58 67; --color-task-text: 246 236 238; --color-task-text-muted: 205 182 188; --color-task-text-label: 216 196 201;
     --color-task-accent: 242 155 185; --color-task-accent-soft: 74 37 51; --color-task-overdue: 255 154 130; --color-task-warning: 235 192 106;
     --color-shadow: 0 0 0; --color-field-border: 160 131 139; --color-brand-gold: 201 166 107; }
 
@@ -51,6 +51,9 @@
   html[data-theme="dark"] .shadow-lift {
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -14px rgb(0 0 0 / 0.45);
   }
+
+  /* The type sizes behind text-xs, text-sm and text-base, so a page people read for long can enlarge them (.reading). */
+  :root { --text-xs: 0.75rem; --leading-xs: 1rem; --text-sm: 0.875rem; --leading-sm: 1.25rem; --text-base: 1rem; --leading-base: 1.5rem; --muted-outside: var(--color-task-text-muted); }
 
   html {
     background: rgb(var(--color-obsidian));
@@ -204,6 +207,36 @@
     padding-right: env(safe-area-inset-right);
   }
 }
+
+/* Reading comfort (owner, 2026-12-28): every CRM page and the dialogs opened from it (components/reading.tsx). Nothing under
+   14 px, normal text 16 to 17 px, labels at least 6:1 on their card, press areas 44 px. Set here once; the elements keep their
+   usual classes, so the same shared pieces stay as they are in every other section. .reading-keep is for tab bars and menus. */
+.reading {
+  --text-xs: 0.875rem; --leading-xs: 1.25rem; --text-sm: 1rem; --leading-sm: 1.5rem; --text-base: 1.0625rem; --leading-base: 1.625rem;
+  --color-task-text-muted: var(--color-task-text-label);
+  --read-13: 0.875rem; --read-15: 1.0625rem; --read-heading: 1.1875rem;
+}
+.reading .reading-keep {
+  --text-xs: 0.75rem; --leading-xs: 1rem; --text-sm: 0.875rem; --leading-sm: 1.25rem; --text-base: 1rem; --leading-base: 1.5rem;
+  --color-task-text-muted: var(--muted-outside);
+  --read-13: 13px; --read-15: 15px; --read-heading: 1.0625rem;
+}
+.reading :is(.text-\[13px\], .md\:text-\[13px\]) { font-size: var(--read-13); }
+.reading .text-\[15px\] { font-size: var(--read-15); }
+.reading .text-\[1\.0625rem\] { font-size: var(--read-heading); line-height: 1.625rem; }
+.reading :is(td, [role="cell"]) { --read-13: 1rem; }
+.reading [role="cell"].truncate { white-space: normal; }
+.reading .label { font-size: 0.875rem; line-height: 1.25rem; }
+.reading :is(button, a, summary, select, .field):is(.min-h-8, .min-h-9, .min-h-10, .md\:min-h-10, .md\:min-h-9, .md\:min-h-8, .sm\:min-h-9, .sm\:min-h-8, .sm\:min-h-0):not(.reading-keep *) { min-height: 2.75rem; }
+/* The profile's own type scale (docs/architecture/client-profile.md). */
+.read-title { font-size: 1.25rem; font-weight: 800; line-height: 1.75rem; letter-spacing: -0.02em; color: rgb(var(--color-task-text)); }
+.read-summary { max-width: 75ch; font-size: 1.125rem; font-weight: 500; line-height: 1.75rem; color: rgb(var(--color-task-text)); }
+.read-value { font-size: 1.0625rem; font-weight: 600; line-height: 1.5rem; color: rgb(var(--color-task-text)); }
+.read-text { max-width: 75ch; font-size: 1.0625rem; line-height: 1.625rem; color: rgb(var(--color-task-text)); }
+.read-label { font-size: 0.875rem; font-weight: 500; line-height: 1.25rem; color: rgb(var(--color-task-text-label)); }
+/* A short link in a line of text with room for a finger around it; the line itself does not grow. */
+.press-area { position: relative; }
+.press-area::after { content: ""; position: absolute; inset: -0.625rem -0.25rem; }
 
 @layer components {
   /* The salary slip: a sheet of paper with the company's own document colours, the same in both themes and in print. */

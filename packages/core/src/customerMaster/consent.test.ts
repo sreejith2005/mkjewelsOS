@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  consentRefusals,
   MARKETING_CONSENT_CHANNELS, MARKETING_CONSENT_METHODS, MARKETING_CONSENT_PURPOSES,
   consentAllowed, describeConsentDecision, marketingConsentProblem, type MarketingConsentRequest,
 } from "./consent";
@@ -8,6 +9,14 @@ import {
 const ok: MarketingConsentRequest = { channels: ["whatsapp"], purposes: ["offers"], status: "opted_in", method: "in_person", day: "2026-12-10", note: "" };
 
 describe("marketing consent rules", () => {
+  it("says what was refused, and only that", () => {
+    const row = (channel: string, purpose: string, status: "opted_in" | "opted_out" | "not_asked" = "opted_out") => ({ channel, purpose, status });
+    expect(consentRefusals([row("whatsapp", "offers"), row("sms", "offers", "opted_in"), row("email", "offers", "not_asked")])).toEqual(["Asked for no WhatsApp offers."]);
+    expect(consentRefusals([row("whatsapp", "offers"), row("sms", "offers"), ...MARKETING_CONSENT_PURPOSES.map((purpose) => row("call", purpose))])).toEqual(["Asked for no WhatsApp and SMS offers.", "Asked for no phone marketing."]);
+    expect(consentRefusals(MARKETING_CONSENT_CHANNELS.flatMap((channel) => MARKETING_CONSENT_PURPOSES.map((purpose) => row(channel, purpose))))).toEqual(["Asked for no marketing messages at all."]);
+    expect(consentRefusals([])).toEqual([]);
+  });
+
   it("allows only an agreement, never Not asked, never on the do not contact list", () => {
     expect(consentAllowed("opted_in", false)).toBe(true);
     expect(consentAllowed("not_asked", false)).toBe(false);

@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { slimExceljs } from "./slimExceljs";
 
 const file = createRequire(import.meta.url).resolve("exceljs/dist/exceljs.bare.min.js");
+/** The zip library of ExcelJS itself. */
+const JSZip = createRequire(file)("jszip") as { loadAsync(data: ArrayBuffer): Promise<{ files: Record<string, { async(kind: "base64"): Promise<string> }> }> };
 const original = readFileSync(file, "utf8");
 const slim = slimExceljs(original)!;
 /** Runs a build of ExcelJS the way a browser does: as a script, without Node's require. */
@@ -51,6 +53,34 @@ describe("the slim ExcelJS build", () => {
     expect(results[2]).toEqual(results[0]);
     expect((results[0] as { rows: unknown[][] }).rows[1]!.slice(1)).toEqual(["Ünïcode ₹ गहने", "2026-12-17T00:00:00.000Z", 1234.5, { formula: "C2*2", result: 2469 }]);
   });
+
+  it("writes the same file as the full build, and opens pictures, notes, links and long sheets the same way", async () => {
+    const picture = `data:image/png;base64,${"iVBORw0KGgo".padEnd(40_000, "Ab9+")}`;
+    const write = async (code: string) => {
+      const book = new (load(code).Workbook)();
+      book.created = book.modified = new Date(Date.UTC(2026, 11, 28)); book.creator = "MK";
+      const sheet = book.addWorksheet("Long");
+      // Far longer than the 16 KB pieces a file is read in, with letters of two, three and four bytes on the seams.
+      for (let row = 0; row < 3_000; row += 1) sheet.addRow([`गहने ₹${row} é💎`, row, { text: "Site", hyperlink: `https://example.com/${row}` }, { richText: [{ text: "bold", font: { bold: true } }, { text: ` ${row}` }] }]);
+      sheet.getCell("A1").note = "नोट 💎";
+      sheet.addImage(book.addImage({ base64: picture, extension: "png" }), "F2:H6");
+      sheet.addTable({ name: "T", ref: "J1", columns: [{ name: "One" }, { name: "Two" }], rows: [[1, 2], [3, 4]] });
+      book.addWorksheet("Empty");
+      return book.xlsx.writeBuffer();
+    };
+    const parts = async (bytes: unknown) => { const zip = await JSZip.loadAsync(bytes as ArrayBuffer); return Promise.all(Object.keys(zip.files).sort().map(async (name) => [name, await zip.files[name]!.async("base64")])); };
+    const [full, small] = [await write(original), await write(slim)];
+    expect(await parts(small)).toEqual(await parts(full));
+    const read = async (code: string) => {
+      const book = new (load(code).Workbook)(); await book.xlsx.load(full);
+      const model = book.model as unknown as { media: { buffer: Uint8Array }[]; themes: Record<string, string> };
+      return JSON.parse(JSON.stringify({ sheets: book.worksheets.map((sheet) => [sheet.name, sheet.getSheetValues(), sheet.getImages().map((image) => [image.imageId, image.range.tl.nativeCol, image.range.tl.nativeRow])]), note: book.worksheets[0]!.getCell("A1").note, table: book.worksheets[0]!.getTable("T").name, media: model.media.map((item) => Buffer.from(item.buffer).toString("base64")), themes: model.themes }));
+    };
+    const [before, after] = [await read(original), await read(slim)];
+    expect(after).toEqual(before);
+    expect(after.media[0].length).toBeGreaterThan(30_000); expect(after.themes.theme1).toContain("Office Theme");
+    await expect(new (load(slim).Workbook)().xlsx.load(new ArrayBuffer(10))).rejects.toThrow();
+  }, 60_000);
 
   it("says so when a part that was left out is used", async () => {
     const book = new (load(slim).Workbook)();

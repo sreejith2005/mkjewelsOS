@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useReadingClass } from "@/components/reading";
 import { stepBackOr, useBackLayer, useBackTab } from "@/lib/backStack";
 
 /**
@@ -186,6 +187,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
 }) {
   // Back (browser, phone) closes it, one step at a time (lib/backStack).
   useBackLayer(onClose);
+  const reading = useReadingClass();
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
@@ -221,7 +223,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
   const markup = (
     <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section aria-labelledby={titleId} aria-modal="true" className={cn(
-        "flex h-full w-full flex-col bg-task-bg text-task-text shadow-2xl outline-none",
+        "flex h-full w-full flex-col bg-task-bg text-task-text shadow-2xl outline-none", reading,
         hero ? "overflow-hidden" : "pt-[env(safe-area-inset-top)]",
         side === "left" ? "max-w-[min(20rem,85vw)] pl-[env(safe-area-inset-left)]" : "sm:rounded-l-[26px]",
         side === "left" ? null : width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
@@ -255,6 +257,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, f
   return (
     <div aria-label={label} className={cn(
       "rounded-full bg-tint-slate p-1",
+      // The tabs of a page keep their size; a filter grows with the page it is on.
+      historyKey && "reading-keep",
       fill ? "grid w-full auto-cols-fr grid-flow-col" : "scroll-x no-scrollbar inline-flex max-w-full shrink-0",
       className,
     )} role="group">

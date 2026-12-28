@@ -49,7 +49,8 @@ export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below,
         <KeptOutTag className="min-h-7 px-3" code={code} />
       </div>
       {meta}
-      <div className="mx-auto mt-4 flex max-w-md gap-1">
+      {/* Five names need the room: beside a wide page they stand in two rows. */}
+      <div className="mx-auto mt-4 grid max-w-md grid-cols-3 gap-x-1 gap-y-2 tracking-[-0.02em] min-[360px]:grid-cols-5 lg:grid-cols-3">
         {canLogCalls ? <RoundAction aria-label="Call" disabled={busy} icon={Phone} label="Call" onClick={() => void call("phone")} />
           : canDial ? <a className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-2xl py-1 text-[13px] font-semibold leading-[1.125rem] text-task-text" href={`tel:+${primary.replace(/\D/g, "")}`}><span aria-hidden className="grid size-[3.25rem] place-items-center rounded-full bg-tint-green text-tint-green-ink"><Phone size={24} weight="fill" /></span>Call</a> : null}
         {canLogCalls ? <RoundAction aria-label="WhatsApp call" disabled={busy} icon={WhatsApp} label="WhatsApp" onClick={() => void call("whatsapp")} /> : null}

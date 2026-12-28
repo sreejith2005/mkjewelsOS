@@ -12,6 +12,7 @@ import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "@/features/customers
 import type { CustomerClientPage } from "@/features/customers/api";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { formatPhone, useServerRead } from "@/features/crm/CrmShared";
+import { plainLine } from "@/features/customers/PlainNote";
 
 type PagedTab = "visits" | "purchases" | "orders" | "forms_fms" | "enquiries" | "follow_ups" | "appointments";
 
@@ -97,7 +98,7 @@ function ContactRows({ rows, kind, onOpen }: { rows: readonly CrmV2ContactRow[];
               </p>
               {row.outcome ? <p className="mt-0.5 text-sm text-task-text">{row.outcome}</p> : null}
               {products.length ? <p className="text-[13px] text-task-text-muted">{kind === "purchases" ? "Bought" : kind === "orders" ? "Ordered" : "Products"}: {products.join("; ")}</p> : null}
-              {row.notes ? <p className="mt-1 line-clamp-2 text-[13px] text-task-text">{row.notes}</p> : null}
+              {row.notes ? <p className="mt-1 line-clamp-2 text-[13px] text-task-text">{plainLine(row.notes)}</p> : null}
             </div>
             <ContactCode code={row.interaction_code} onOpen={onOpen} />
           </li>

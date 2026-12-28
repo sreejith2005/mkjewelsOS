@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "@/components/icons";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
 import { timelineEntryFacts, type ClientPersonaEvent } from "@jewelos/core/clientPersona";
-import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmClientPersona, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
+import { CRM_V2_TIMELINE_PAGE_SIZE, loadCrmV2Timeline, type CrmV2TimelineFilters, type CrmV2TimelinePage } from "@jewelos/data/customers/crmV2";
 import { Button } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { Milestones, TimelineEntry } from "@/features/customers/CustomerTimeline";
 import { CrmV2ActivityDetail } from "./CrmV2ActivityDetail";
-import { indiaToday, useServerRead } from "@/features/crm/CrmShared";
+import { indiaToday } from "@/features/crm/CrmShared";
 import { ClientPersonaCard, PersonaEventRow } from "./ClientPersonaCard";
+import type { PersonaRead } from "./clientFacts";
 import { CallRecordingPlayer } from "@/features/calling/CallRecordingPlayer";
 
 export type TimelinePeriod = "all" | "today" | "yesterday" | "7" | "30" | "90" | "custom";
@@ -71,10 +72,10 @@ export function withEvents(entries: CrmV2TimelinePage["entries"], events: readon
  * server, a page at a time, under who the customer is (migration 0569). Contacts whose sheet gave no date come last, as
  * on the Client database Timeline.
  */
-export function Client360Timeline({ clientCode, branches, onOpen }: { clientCode: string; branches: readonly string[]; onOpen?: ((code: string) => void) | undefined }) {
+export function Client360Timeline({ clientCode, branches, onOpen, startKind = "all", persona }: { /** Read once by the page for the client, whatever the list below is filtered to; null until migration 0569 is applied. */ persona: PersonaRead; startKind?: CustomerTimelineFilter; clientCode: string; branches: readonly string[]; onOpen?: ((code: string) => void) | undefined }) {
   const [period, setPeriod] = useState<TimelinePeriod>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
-  const [kind, setKind] = useState<CustomerTimelineFilter>("all");
+  const [kind, setKind] = useState<CustomerTimelineFilter>(startKind);
   const [branch, setBranch] = useState("");
   const [order, setOrder] = useState<"newest" | "oldest">("newest");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -83,8 +84,6 @@ export function Client360Timeline({ clientCode, branches, onOpen }: { clientCode
   const [round, setRound] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
-  // Read once for the client, whatever the list below is filtered to; null until migration 0569 is applied.
-  const persona = useServerRead(() => loadCrmClientPersona(clientCode), [clientCode]);
   const range = useMemo(() => periodRange(period, indiaToday(), custom), [period, custom]);
   const filters: CrmV2TimelineFilters = useMemo(() => ({ kind, from: range.from, to: range.to, branch: branch || null, order }), [kind, range, branch, order]);
   const scope = `${clientCode}|${JSON.stringify(filters)}`;

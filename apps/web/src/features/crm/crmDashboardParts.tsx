@@ -130,7 +130,7 @@ export function NotBoughtCard({ life, onOpen }: { life: CrmDashboard["lifecycle"
         </div>
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <button className="text-left text-sm font-semibold text-task-text hover:underline" onClick={() => onOpen("open_total", "Open Not Bought")} type="button">{nf(life.open_total)} still open today</button>
+            <button className="press-area text-left text-sm font-semibold text-task-text hover:underline" onClick={() => onOpen("open_total", "Open Not Bought")} type="button">{nf(life.open_total)} still open today</button>
             <span className="text-xs text-task-text-muted">by days since the visit · darker is older</span>
           </div>
           <div className="mt-2">
