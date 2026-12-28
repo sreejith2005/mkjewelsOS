@@ -601,6 +601,12 @@ Replaces the matching lines of 2026-12-22.
 
 ## 26 December 2026: one client profile (0648)
 
-- [ ] A CRM V1 client has one page at `/crm/clients/<code>` and `/crm/master/c/<code>`: **On record**, **Details** (cards, **Show N empty fields**, **+2 other values**), and the new tab **Sources & history**. **Edit profile** and **Merge** are under **More**.
+- [ ] A CRM V1 client has one page at `/crm/clients/<code>` and `/crm/master/c/<code>`: **On record**, **Details** (cards, **Show N empty fields**, **+2 other values**), and the new tab **Sources & history**. **Merge** is under **More**.
 - [ ] Gone: the buttons **Client 360** and **Full record and edits**, the tab **Activity** (now **Timeline**) and **Customize view**.
 - No new Kiara tool: the page shows the same records as before.
+
+## 26 December 2026: editing a client in place (0649)
+
+- [ ] **Edit** beside the name edits the page itself; the **Edit profile** drawer is gone. Per value: **Remove**, **Save**, **Confirm as final and remove the others**, **Use "…" as written**; names also **This is a family member**.
+- [ ] The bar says **Editing** with **Undo** / **Undo last** and **Done**. Hidden values are under **Sources & history** > **Removed and confirmed**, with **Bring back**.
+- No new Kiara tool. Kiara's customer tools read the same functions, so a removed value is not told as the client's.

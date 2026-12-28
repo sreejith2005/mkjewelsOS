@@ -2,13 +2,13 @@ import { parseAst } from "vite";
 import type { Plugin } from "vite";
 
 /**
- * ExcelJS ships one browser file that contains a whole cryptography library and a CSV library. They serve only worksheet
- * passwords and ExcelJS's own CSV support, which the app does not use (its CSV readers are its own). This leaves both out
- * of the build, with everything only they needed: about 100 KB gzip less to download. Reading and writing .xlsx is the
+ * ExcelJS ships one browser file that contains a whole cryptography library, and its own CSV support with a CSV and a date
+ * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). This leaves both
+ * out of the build, with everything only they needed: over 100 KB gzip less to download. Reading and writing .xlsx is the
  * same code as before. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
-const LEFT_OUT = new Set(["crypto", "fast-csv"]);
-const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports={createHash:r,randomBytes:r,getHashes:r,parse:r,write:r}}';
+const LEFT_OUT = new Set(["crypto", "../csv/csv"]);
+const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
 
 type Node = Readonly<{ type: string; start: number; end: number }> & Readonly<Record<string, unknown>>;
 type Module = Readonly<{ start: number; end: number; body: Node; needs: readonly (readonly [name: string, id: string])[] }>;

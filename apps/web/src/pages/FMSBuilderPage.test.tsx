@@ -18,8 +18,9 @@ const mocks = vi.hoisted(() => ({
   deleteFmsWorkflow: vi.fn(),
   loadFmsWorkflowDeletionImpact: vi.fn(),
   loadFmsLibraryOutcomes: vi.fn(),
+  reviseFmsFlow: vi.fn(),
 }));
-vi.mock("@jewelos/data/fms/outcomes", () => ({ loadFmsLibraryOutcomes: mocks.loadFmsLibraryOutcomes }));
+vi.mock("@jewelos/data/fms/outcomes", () => ({ loadFmsLibraryOutcomes: mocks.loadFmsLibraryOutcomes, loadFmsFlowReport: vi.fn(() => new Promise(() => undefined)) }));
 
 vi.mock("@/auth/AuthContext", async () => {
   const { builtinAccessContext } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
@@ -41,7 +42,7 @@ vi.mock("@/features/fms/api", async () => ({
   restoreFmsFlow: vi.fn(),
   archiveFmsFlow: vi.fn(),
   publishFmsFlow: vi.fn(),
-  reviseFmsFlow: vi.fn(),
+  reviseFmsFlow: mocks.reviseFmsFlow,
   saveFmsDraft: vi.fn(),
 }));
 vi.mock("./FMSTasksPage", () => ({ FMSTasksPage: ({ initialInstanceId }: { initialInstanceId?: string }) => <div>Live instance {initialInstanceId ?? "list"}</div> }));
@@ -88,6 +89,20 @@ describe("unified FMS console", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByRole("heading", { name: "Name this workflow" });
     expect(mocks.loadFmsBuilderData).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a new version when the draft in the list has just been published", async () => {
+    const live = { ...flow, id: "v1" }; const listed = { ...flow, id: "v2", version: 2, status: "draft" };
+    const builder = (flows: unknown[]) => ({ ...data, flows, stages: [], assignees: [], formFields: {} });
+    mocks.loadFmsLibraryData.mockResolvedValue({ ...data, flows: [live, listed] });
+    const published = [{ ...live, status: "archived" }, { ...listed, status: "published" }];
+    mocks.loadFmsBuilderData.mockResolvedValueOnce(builder(published)).mockResolvedValue(builder([...published, { ...flow, id: "v3", version: 3, status: "draft", name: "Sales intake v3" }]));
+    mocks.reviseFmsFlow.mockResolvedValue("v3");
+    render(<FMSBuilderPage />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Edit draft" }));
+    expect(await screen.findByRole("heading", { name: "Sales intake v3" })).toBeTruthy();
+    expect(mocks.reviseFmsFlow).toHaveBeenCalledTimes(1);
+    expect(mocks.reviseFmsFlow).toHaveBeenCalledWith("v2");
   });
 
   it("keeps failed assignment counts distinct from an empty assignment list", async () => {

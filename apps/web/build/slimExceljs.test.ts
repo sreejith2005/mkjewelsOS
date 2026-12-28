@@ -22,6 +22,7 @@ describe("the slim ExcelJS build", () => {
   it("drops the cryptography and CSV libraries and keeps the rest", () => {
     expect(slim).toBeTruthy();
     expect(slim).not.toContain("secp256k1");
+    expect(original).toContain("customParseFormat"); expect(slim).not.toContain("customParseFormat");
     expect(gzipSync(slim).length).toBeLessThan(gzipSync(original).length - 60_000);
   });
 
@@ -49,6 +50,12 @@ describe("the slim ExcelJS build", () => {
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
     expect((results[0] as { rows: unknown[][] }).rows[1]!.slice(1)).toEqual(["Ünïcode ₹ गहने", "2026-12-17T00:00:00.000Z", 1234.5, { formula: "C2*2", result: 2469 }]);
+  });
+
+  it("says so when a part that was left out is used", async () => {
+    const book = new (load(slim).Workbook)();
+    expect(() => book.csv).toThrow("not part of the JewelOS build");
+    await expect(book.addWorksheet("A").protect("secret", {})).rejects.toThrow("not part of the JewelOS build");
   });
 
   it("leaves a file it does not recognise alone", () => {

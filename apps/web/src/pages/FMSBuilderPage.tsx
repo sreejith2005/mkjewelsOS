@@ -149,15 +149,29 @@ export function FMSBuilderPage() {
   const openBuilder = async (flow: FmsFlowRow | null, withAi = false) => {
     setStartWithAi(withAi);
     const request = ++builderRequest.current;
-    setEditCaps(flow ? capsFor(flow.family_id) : fmsFlowCapabilities(canManage, null));
+    const caps = flow ? capsFor(flow.family_id) : fmsFlowCapabilities(canManage, null);
+    setEditCaps(caps);
     editorOpen.current = false;
     setError(null); setBuilderData(undefined); setEdit(flow);
     try {
-      const builder = await loadFmsBuilderData();
+      let builder = await loadFmsBuilderData();
       if (request !== builderRequest.current) return;
+      let current = flow ? builder.flows.find((item) => item.id === flow.id) ?? flow : null;
+      // The list can still show a draft that has just been published. A live version cannot be saved, so editing goes on
+      // in the workflow's draft: the one that exists, or a new version.
+      if (current && current.status !== "draft" && caps.edit) {
+        const familyId = current.family_id;
+        const isDraft = (item: FmsFlowRow) => item.family_id === familyId && item.status === "draft";
+        if (!builder.flows.some(isDraft)) {
+          await reviseFmsFlow((builder.flows.find((item) => item.family_id === familyId && item.status === "published") ?? current).id);
+          builder = await loadFmsBuilderData();
+          if (request !== builderRequest.current) return;
+        }
+        current = builder.flows.find(isDraft) ?? current;
+      }
       editorOpen.current = true;
       setBuilderData(builder);
-      setEdit(flow ? builder.flows.find((item) => item.id === flow.id) ?? flow : null);
+      setEdit(current);
     } catch (caught) {
       if (request !== builderRequest.current) return;
       editorOpen.current = false; setEdit(undefined);

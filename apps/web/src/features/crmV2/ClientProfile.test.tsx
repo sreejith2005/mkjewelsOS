@@ -52,6 +52,8 @@ function leaves(value: Json, path = ""): { path: string; value: string | number 
 const NOT_SHOWN: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.entries(CLIENT_TECHNICAL).map(([key, why]) => [`.record.client.${key}`, why])),
   ".overview.client.id": "row id", ".record.family.main_client_id": "row id", ".record.family.members[].client_id": "row id", ".record.referred_by.client_id": "row id", ".record.verification.evidence[].id": "row id",
+  ".record.decisions.final[].id": "row id", ".record.decisions.hidden[].decision": "row id", ".record.decisions.final[].kind": "said by its label", ".record.decisions.hidden[].kind": "said by its label",
+  ".record.decisions.version": "guards a save against a newer one",
   ".record.can_review_data": "shows the button", ".record.verification.can_verify": "shows the button", ".record.verification.evidence[].can_withdraw": "shows the button",
   ".record.answers[].field_key": "the label is shown", ".record.answers[].has_column": "how it is stored", ".record.answers[].is_current": "\"Shown now\"", ".record.answers[].needs_review": "\"to be checked\"",
   ".record.standards.*.code": "code of the value shown",
@@ -67,6 +69,7 @@ const WORDS: Readonly<Record<string, (value: string | number | boolean) => strin
   ".record.phones[].kind": (value) => value === "primary" ? "Main · " : titleCase(String(value)), ".overview.client.phones[].kind": (value) => value === "primary" ? "Main · " : titleCase(String(value)),
   ".record.standards.*.status": (value) => READ[String(value)] ?? String(value), ".record.standards.*.readings[].status": (value) => (READ[String(value)] ?? String(value)).toLowerCase(),
   ".record.standards.*.readings[].method": (value) => value === "none" ? null : String(value),
+  ".record.decisions.hidden[].arrived_later": (value) => value ? "Came from a sheet later" : null, ".record.decisions.hidden[].how": (value) => value === "removed" ? "Hidden by" : "Hidden since another value was confirmed",
   ".record.follow_ups[].status": (value) => ({ pending: "Open", done: "Done" })[String(value)] ?? "Cancelled",
 };
 
@@ -205,8 +208,8 @@ describe("the client profile", () => {
     expect(text).not.toMatch(/undefined|null|NaN|Invalid Date|\[object/);
     // An archived client is not merged; no number, no call.
     expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.queryByRole("menuitem", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
   });
 
   it("is the same page at both addresses, and its links stay at the address it was opened from", async () => {
@@ -255,8 +258,7 @@ describe("the client profile", () => {
     allow("crm.view");
     edited((profile) => { profile.record.data_review = null; profile.record.verification.can_verify = false; });
     const page = open(); await heading();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Record a check" })).toBeNull();
+    for (const name of ["More", "Edit", "Correct the name", "Record a check"]) expect(screen.queryByRole("button", { name })).toBeNull();
     fireEvent.click(tabButton("Sources & history"));
     await screen.findByText("Every value each source gave");
     expect(mocks.history).not.toHaveBeenCalled();
