@@ -80,8 +80,8 @@ type Part = "who" | "file" | "columns" | "phones" | "use" | "history";
  * Export from the Clients list. It opens ready: who the list shows (or the ticked ones), Excel, and the columns on
  * screen; only the reason is asked for. The server decides who is in the file and records every export (migration 0480).
  */
-export function CustomerExportDialog({ filters, columns: onScreen, fields, total, tick, onClose, onFilters }: {
-  filters: CustomerListFilters; columns: readonly string[]; fields: readonly CustomerTableField[]; total: number; tick: CustomerTick; onClose: () => void;
+export function CustomerExportDialog({ filters, columns: onScreen, fields, total, tick, savedNames = [], onClose, onFilters }: {
+  filters: CustomerListFilters; columns: readonly string[]; fields: readonly CustomerTableField[]; total: number; tick: CustomerTick; /** The saved filters in use, for "About this export". */ savedNames?: readonly string[]; onClose: () => void;
   /** Show the clients an earlier export asked for, with its search and the places that were off. */
   onFilters?: (filters: CustomerListFilters) => void;
 }) {
@@ -196,6 +196,7 @@ export function CustomerExportDialog({ filters, columns: onScreen, fields, total
           ["Export", started.name], ["Made on", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
           ["Exported by", exporter ?? "—"], ["Reason", reason.trim()],
           ["Clients", n(read)], ["Rows in the file", n(fileRows)],
+          ...(savedNames.length ? [["Saved filters", savedNames.join(", ")] as [string, string]] : []),
           ["Search", filters.query.trim() || "None"], ["Search all data", dataTerms.map(customerDataTermLabel).join(", ") || "None"],
           ...(customerSearchOffSummary(dataTerms) ? [["Places switched off", customerSearchOffSummary(dataTerms)!] as [string, string]] : []),
           ["Data problems included", filters.includeDataProblems || filters.dataProblem ? "Yes" : "No"],

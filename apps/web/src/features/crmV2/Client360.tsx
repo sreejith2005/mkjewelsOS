@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarClock, GitMerge, MapPin, Pencil, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
+import { CalendarClock, EyeOff, GitMerge, MapPin, Pencil, Phone, ShoppingBag, Store, Tag } from "@/components/icons";
 import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, CUSTOMER_MASTER_PATH, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
 import { isCrmV2Merged, loadCrmClientPersona, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
@@ -31,10 +31,11 @@ import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 // Opened by a press, so they stay out of the page until then.
 const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
+const SavedFilterClientDialog = lazy(() => import("@/features/customers/CustomerSavedFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
 const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
 
 type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";
-type Open = "follow_up" | "remark" | "consent" | "consent_history" | "merge" | null;
+type Open = "follow_up" | "remark" | "consent" | "consent_history" | "merge" | "saved" | null;
 
 /** Puts the page back where it was once what was on screen is there again (its sections load on their own). */
 function useScrollBack(ready: boolean) {
@@ -133,6 +134,8 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   const canEdit = record !== null && hasPermission(access, "customers.edit");
   const more = record ? [
     ...(hasPermission(access, "customers.merge") && !record.archived ? [{ label: "Merge", icon: GitMerge, onSelect: () => setOpen("merge") }] : []),
+    // A person's word about a saved filter that keeps clients out of All clients (0653).
+    ...(hasPermission(access, "customers.manage_saved_filters") ? [{ label: "Saved filters", icon: EyeOff, onSelect: () => setOpen("saved") }] : []),
   ] : [];
   const canSeeHistory = hasPermission(access, "customers.view_edit_history") || hasPermission(access, "customers.edit");
 
@@ -197,6 +200,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
       {open === "consent" ? <ConsentDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} onDone={changed} /> : null}
       {open === "consent_history" ? <ConsentHistoryDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} /> : null}
       <Suspense fallback={null}>
+        {open === "saved" ? <SavedFilterClientDialog code={code} name={data.client.name ?? code} onClose={() => { setOpen(null); invalidateSharedListFilters(); }} /> : null}
         {open === "merge" ? <CustomerMergeDrawer clientCode={code} onClose={() => setOpen(null)} onMerged={(kept) => { setOpen(null); invalidateSharedListFilters(); if (kept === code) changed(); else navigate(pathOf(kept)); }} /> : null}
       </Suspense>
       {editing.node}

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { loadCustomerMergeCandidates, loadCustomerMergeCompare, loadCustomerMerges, mergeCustomers, undoCustomerMerge } from "./api";
 import { Drawer, ErrorPanel, Panel, SkeletonRows } from "./crmUi";
 import { formatDate, formatDateTime } from "./format";
+import { KeptOutTag } from "./KeptOutTag";
 
 type Side = "a" | "b";
 
@@ -61,6 +62,7 @@ function MergeFind({ clientCode, onPick }: { clientCode: string; onPick: (code: 
                 {item.city ? <span className="text-xs text-task-text-muted">{item.city}</span> : null}
                 {item.same_family ? <span className="text-xs font-semibold text-gold-secondary">Same family</span> : null}
                 {item.data_problems?.length ? <span className="text-xs font-semibold text-danger">Data problem</span> : null}
+                <KeptOutTag code={item.client_code} />
               </button>
             </li>
           ))}

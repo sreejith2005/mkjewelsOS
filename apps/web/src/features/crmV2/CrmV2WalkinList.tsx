@@ -9,6 +9,7 @@ import { AppLink, ReadState, formatPhone, useDebounced, useServerRead } from "@/
 import { EmptyState, Pager, Pill } from "@/features/customers/crmUi";
 import { formatDateTime } from "@/features/customers/format";
 import { FilterCard, useCrmV2Filters } from "./CrmV2Filters";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 const STATUSES: readonly Readonly<{ value: CrmWalkinStatus; label: string }>[] = [
   { value: "all", label: "All" },
@@ -81,7 +82,7 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
                     <tr key={row.interaction_code}>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums text-task-text-muted">{row.interaction_code}</td>
                       <td className="max-w-[16rem] px-2 py-2"><span className="flex items-center gap-2.5"><Avatar name={row.client_name || row.client_code} size={36} /><span className="min-w-0">
-                        <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
+                        <AppLink href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink><KeptOutTag className="ml-1.5 align-middle" code={row.client_code} />
                         <span className="block truncate text-xs text-task-text-muted">{row.client_code}</span></span></span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 tabular-nums">{row.phone ? formatPhone(row.phone) : "—"}</td>
@@ -108,7 +109,7 @@ export function CrmV2WalkinList({ navigate }: { navigate: (to: string) => void }
                         <span className="shrink-0 text-xs text-task-text-muted">{formatDateTime(row.occurred_at)}</span>
                       </span>
                       <span className="block truncate text-xs text-task-text-muted">{row.phone ? formatPhone(row.phone) : row.client_code} · {row.branch} · {row.salesperson}</span>
-                      <StatusPills row={row} />
+                      <StatusPills row={row} /><KeptOutTag code={row.client_code} />
                     </span>
                     <ChevronRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-task-text-muted" />
                   </button>

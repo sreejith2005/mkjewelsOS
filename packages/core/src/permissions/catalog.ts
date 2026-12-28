@@ -193,6 +193,8 @@ export const PERMISSION_CATALOG = [
   { key: "attendance.audit", kind: "action", category: "Attendance", label: "See attendance alerts and history", description: "Attendance > Audit: attempts to misuse check-in, where everyone checked in, and every change to attendance and leave with who made it (migration 0620). Super Admins only until given.", defaultRoles: ["super_admin"], pageId: null },
   // Migration 0617: Training Videos. The videos show sample data only, and each person is offered those of their own sections.
   modulePermission("training.view", "training", "Help", "Open Training Videos", "Short how-to videos for the sections the person can open, and the welcome journey on a new device."),
+  // Migration 0653: saved filters of the Client database.
+  { key: "customers.manage_saved_filters", kind: "action", category: "CRM", label: "Manage shared client filters", description: "In the Client database, share a saved filter with everyone, change or delete a shared one, keep its clients out of All clients, and add or remove single clients by hand. Everyone who can open the Client database saves and uses their own without it.", defaultRoles: ["super_admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];

@@ -29,6 +29,13 @@ describe("SQL subset", () => {
     expect(querySpecToSql(again)).toBe(querySpecToSql(spec));
   });
 
+  it("reads days that come back every year, and prints them the same way (0653)", () => {
+    const spec = parseQuerySql("SELECT * FROM customers WHERE dob YEARLY WITHIN THIS MONTH OR dob YEARLY WITHIN NEXT MONTH OR dob YEARLY WITHIN NEXT 10 DAYS", fields);
+    expect(spec.filter.items.map((item) => "op" in item ? item.op : "group")).toEqual(["in_this_month", "in_next_month", "comes_in_days"]);
+    expect(querySpecToSql(parseQuerySql(querySpecToSql(spec), fields))).toBe(querySpecToSql(spec));
+    expect(() => parseQuerySql("SELECT * FROM customers WHERE dob YEARLY WITHIN THIS 3 DAYS", fields)).toThrow(QueryError);
+  });
+
   it.each([
     ["DELETE FROM customers", "not allowed"],
     ["SELECT * FROM customers; DROP TABLE x", "one statement"],

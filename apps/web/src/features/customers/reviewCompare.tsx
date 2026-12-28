@@ -11,6 +11,7 @@ import { Drawer, EmptyState, ErrorPanel, Pill, Segmented, SkeletonRows } from ".
 import { formatDate } from "./format";
 import { InfoRow, Tags } from "./parts";
 import { clientText, PROFILE_GROUPS, profileFact, summaryFacts } from "./profileModel";
+import { KeptOutTag } from "./KeptOutTag";
 
 /**
  * The side-by-side comparison of two customer records, shared by every tab of
@@ -161,6 +162,7 @@ function SideHead({ label, name, code, kind, detail, onView }: {
       <p className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-task-text sm:text-base" title={name}>{name}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span className="text-[13px] tabular-nums text-task-text-muted">{code ?? "No client ID"}</span>
+        <KeptOutTag code={code} />
         <button className="inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-gold-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={onView} type="button">
           <Eye aria-hidden className="h-4 w-4" />View profile
         </button>

@@ -96,11 +96,11 @@ export function recallView<T>(key: string): T | undefined { return memory.get(ke
  */
 const OPTIONS_FRESH_MS = 30_000;
 const optionsCache = new Map<string, { at: number; promise: Promise<CustomerListFilterOptions> }>();
-export function loadSharedListFilters(franchise: string): Promise<CustomerListFilterOptions> {
-  const key = franchise || "";
+export function loadSharedListFilters(franchise: string, everyone = false): Promise<CustomerListFilterOptions> {
+  const key = `${franchise || ""}${everyone ? "|everyone" : ""}`;
   const cached = optionsCache.get(key);
   if (cached && Date.now() - cached.at < OPTIONS_FRESH_MS) return cached.promise;
-  const promise = loadCustomerListFilters(key);
+  const promise = everyone ? loadCustomerListFilters(franchise || "", "main", true) : loadCustomerListFilters(franchise || "");
   optionsCache.set(key, { at: Date.now(), promise });
   // A failed read is not reused: the next screen asks again.
   promise.catch(() => { if (optionsCache.get(key)?.promise === promise) optionsCache.delete(key); });

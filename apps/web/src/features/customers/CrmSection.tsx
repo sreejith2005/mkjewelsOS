@@ -148,7 +148,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
   useEffect(() => {
     let current = true;
     setError(null);
-    loadCustomerList({ ...EMPTY_CUSTOMER_LIST_FILTERS, followUpDue: true }, 0)
+    loadCustomerList({ ...EMPTY_CUSTOMER_LIST_FILTERS, followUpDue: true, showKeptOut: true }, 0)
       .then((value) => { if (current) setFollowUps(value.total); })
       .catch((reason: unknown) => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
@@ -180,7 +180,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
         <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />
         <StatTile Icon={Gem} caption={options ? (possible ? `${count(possible)} of them probable buyers` : `${clientShare.toLocaleString("en-IN")}% have bought`) : undefined} label="Clients" onOpen={() => onOpenList({ segment: "buyer" })} value={options ? count(clients) : pending} />
         <StatTile Icon={UserPlus} caption="Not bought yet" label="Leads" onOpen={() => onOpenList({ segment: "lead" })} value={options ? count(leads) : pending} />
-        <StatTile Icon={CalendarClock} caption="Today or overdue" label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined}
+        <StatTile Icon={CalendarClock} caption="Today or overdue" label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true, showKeptOut: true })} tone={followUps ? "danger" : undefined}
           value={followUps === null ? (error ? "—" : pending) : count(followUps)} />
       </div>
       {error ? <div className="mb-4"><ErrorPanel message={`Follow-ups due could not be counted: ${error}`} onRetry={() => setAttempt((value) => value + 1)} /></div> : null}
@@ -211,7 +211,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
 
         <Panel title="Needs attention">
           <ul className="-mx-2">
-            <ActionRow Icon={CalendarClock} label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true })} tone={followUps ? "danger" : undefined} value={followUps === null ? undefined : count(followUps)} />
+            <ActionRow Icon={CalendarClock} label="Follow-ups due" onOpen={() => onOpenList({ followUpDue: true, showKeptOut: true })} tone={followUps ? "danger" : undefined} value={followUps === null ? undefined : count(followUps)} />
             <ActionRow Icon={PhoneOff} label="No contact in 90 days" onOpen={() => onOpenList({ contact: "not_90" })} />
             <ActionRow Icon={UserPlus} label="Not spoken to yet" onOpen={() => onOpenList({ lifecycleStage: "lead" })} />
             <ActionRow Icon={BadgeCheck} label="Verified customers" onOpen={() => onOpenList({ verification: "checked" })}

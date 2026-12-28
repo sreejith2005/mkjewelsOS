@@ -4,6 +4,7 @@ import { isCrmV2Merged, loadCrmV2Client360 } from "@jewelos/data/customers/crmV2
 import { titleCase } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /**
  * Beside a CRM V2 customer's walk-in form: their last visit, last purchase, next follow-up and contacts,
@@ -24,7 +25,7 @@ export function CrmV2ClientContext({ clientCode }: { clientCode: string }) {
   return (
     <aside aria-label="About this client" className="rounded-xl border border-task-border bg-task-bg px-4 py-3">
       <p className="flex items-center gap-2 text-sm font-semibold text-task-text">
-        <Sparkles aria-hidden className="h-4 w-4 text-gold" />About this client
+        <Sparkles aria-hidden className="h-4 w-4 text-gold" />About this client<KeptOutTag code={clientCode} />
         <a className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-task-text-muted hover:text-gold-secondary" href={crmCustomerPath(clientCode)} rel="noreferrer" target="_blank">
           Open 360<ExternalLink aria-hidden className="h-3.5 w-3.5" />
         </a>

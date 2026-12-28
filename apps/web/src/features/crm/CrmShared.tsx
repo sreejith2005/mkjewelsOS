@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { EmptyState, ErrorPanel, Pill, SkeletonRows } from "@/features/customers/crmUi";
 import { loadCrmWorkspace, type CrmVisitRow, type CrmWorkspaceInfo } from "./api";
+import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /** Each CRM's opening read, shared by its pages for this visit. */
 const cached = new Map<CrmStore, Promise<CrmWorkspaceInfo>>();
@@ -113,7 +114,7 @@ export function VisitRows({ rows, navigate, extra, empty, statusLabel }: {
         <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" key={`${row.interaction_code}-${row.client_code}`}>
           <span className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1"><Avatar name={row.client_name || row.client_code} size={42} /><span className="min-w-0">
             <AppLink className="text-[15px] font-bold" href={crmCustomerPath(row.client_code)} navigate={navigate}>{row.client_name || row.client_code}</AppLink>
-            <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} />
+            <VerificationBadge className="ml-1.5 h-5 align-middle" status={verified[row.client_code]} /><KeptOutTag className="ml-1.5 align-middle" code={row.client_code} />
             <span className="block truncate text-xs text-task-text-muted">{row.client_code}{row.phone ? ` · ${formatPhone(row.phone)}` : ""}</span></span>
           </span>
           <span className="text-task-text-muted lg:text-task-text">

@@ -12,7 +12,7 @@ const original = readFileSync(file, "utf8");
 const slim = slimExceljs(original)!;
 /** Runs a build of ExcelJS the way a browser does: as a script, without Node's require. */
 function load(code: string): typeof ExcelJSType {
-  const box: Record<string, unknown> = { setTimeout, clearTimeout, setImmediate: (work: () => void) => setTimeout(work, 0), console, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Date, Math, Promise, Blob };
+  const box: Record<string, unknown> = { setTimeout, clearTimeout, setImmediate: (work: () => void) => setTimeout(work, 0), console, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Date, Math, Promise, Blob, crypto: globalThis.crypto };
   box.window = box; box.self = box;
   vm.runInNewContext(code, box);
   return box.ExcelJS as typeof ExcelJSType;
@@ -56,6 +56,21 @@ describe("the slim ExcelJS build", () => {
     const book = new (load(slim).Workbook)();
     expect(() => book.csv).toThrow("not part of the JewelOS build");
     await expect(book.addWorksheet("A").protect("secret", {})).rejects.toThrow("not part of the JewelOS build");
+  });
+
+  it("still makes the ids of coloured cells itself", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const book = new (load(slim).Workbook)();
+      const sheet = book.addWorksheet("A"); sheet.addRow([1, 2]);
+      sheet.addConditionalFormatting({ ref: "A1:B1", rules: [{ type: "dataBar", priority: 1, cfvo: [{ type: "min" }, { type: "max" }], gradient: false } as never] });
+      const again = new (load(original).Workbook)();
+      await again.xlsx.load(await book.xlsx.writeBuffer());
+      const found = /"x14Id":"\{?([0-9A-Fa-f-]{36})/.exec(JSON.stringify((again.getWorksheet("A") as unknown as { conditionalFormattings: unknown }).conditionalFormattings))?.[1];
+      ids.push(found ?? "none");
+    }
+    expect(ids[0]).toMatch(/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-4[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$/);
+    expect(ids[1]).not.toBe(ids[0]);
   });
 
   it("leaves a file it does not recognise alone", () => {

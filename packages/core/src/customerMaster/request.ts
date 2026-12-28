@@ -2,7 +2,7 @@
  * A stored list request (an export, a saved search) back into the list's own filters. The opposite of
  * customerListFilterPayload: what cannot be read is left out, and the caller is told so.
  */
-import { CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerContactWindow, type CustomerDataProblem, type CustomerListFilters, type CustomerListSort } from "./list";
+import { CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerContactWindow, type CustomerDataProblem, type CustomerListFilters, type CustomerListSort, type CustomerRequestValue } from "./list";
 import { CUSTOMER_SEARCH_MATCHES, CUSTOMER_SEARCH_SCOPES, CUSTOMER_SEARCH_STRENGTHS, CUSTOMER_SEARCH_TOPICS, type CustomerDataTerm } from "./search";
 import type { CustomerSearchOff } from "./searchPlaces";
 import { customerCodeFallbackLabel, type CustomerFilterCondition, type CustomerFilterGroup, type CustomerFilterOperator } from "./table";
@@ -52,6 +52,8 @@ export function customerListFiltersFromRequest(request: Json): CustomerListFilte
   const sorts = Array.isArray(request.sort) ? request.sort.filter(isObject).filter((item) => text(item.field)).map((item) => ({ field: text(item.field), dir: item.dir === "desc" ? "desc" as const : "asc" as const })) : [];
   const filter = readFilter(request.filter, "root");
   const problem = texts(request.data_problems)[0];
+  // The request was read from JSON, so what it holds is JSON.
+  const inside = (["all", "any", "none"] as const).flatMap((key) => { const list = request[key]; return Array.isArray(list) && list.length ? [[key, list.filter(isObject) as unknown as CustomerRequestValue[]] as const] : []; });
   return {
     ...EMPTY_CUSTOMER_LIST_FILTERS,
     query: text(request.q),
@@ -70,5 +72,7 @@ export function customerListFiltersFromRequest(request: Json): CustomerListFilte
       dataTerms: terms, searchScope: oneOf(CUSTOMER_SEARCH_SCOPES, texts(request.search_scopes)[0]) ?? "", searchStrength: oneOf(CUSTOMER_SEARCH_STRENGTHS, texts(request.search_strengths)[0]) ?? "",
     } : {}),
     ...(filter?.items.length ? { filter } : {}),
+    ...(texts(request.saved).length ? { saved: texts(request.saved) } : {}), ...(texts(request.saved_not).length ? { savedNot: texts(request.saved_not) } : {}),
+    ...(request.show_kept_out === true ? { showKeptOut: true } : {}), ...(inside.length ? { inside: Object.fromEntries(inside) } : {}),
   };
 }
