@@ -6,9 +6,9 @@ import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { ActionMenu } from "@/components/ActionMenu";
+import { Button } from "@/components/ui";
 import { replaceUrl } from "@/lib/backStack";
 import { titleCase } from "@/lib/format";
-import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { loadCustomerProfileRead, type CustomerClientPage } from "@/features/customers/api";
 import { crmReturnFor, goCrmBack, invalidateSharedListFilters, openFromCrm, recallView, rememberView, takePendingScroll } from "@/features/customers/crmSession";
@@ -25,11 +25,12 @@ import { FollowUpDrawer, RemarkDrawer, RemarksCard } from "./Client360Actions";
 import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer, useConsent } from "./Client360Consent";
 import { ClientAttention, attentionLines } from "./ClientAttention";
 import { ClientOrdersTab } from "./ClientOrdersTab";
-import { ContactCard, Fact, HabitGroups, LastRemark, LIFTED_KEYS, LikesCard, MomentCards, ProfileFold, WhoCard } from "./ClientProfileCards";
+import { ContactCard, Fact, habitCards, LastRemark, LIFTED_KEYS, LikesCard, NextCard, ProductsCard, ProfileFold, PurchaseCard, VisitCard, WhoCard } from "./ClientProfileCards";
 import { ClientSummary, ClientTiles } from "./ClientSummary";
 import { EditSpot, useClientEditing } from "./clientEdit";
 import { useClientFacts } from "./clientFacts";
-import { DetailsGroup, RecordChannels, RecordDetails, RecordMeta, RecordNotices, RecordOrigin, RecordReach, RecordRelations } from "./ClientRecord";
+import { ProfileLanes, type LaneCard } from "./ProfileLanes";
+import { DetailsGroup, recordDetailCards, RecordChannels, RecordMeta, RecordNotices, RecordOrigin, RecordReach, RecordRelations, ShowEmpty } from "./ClientRecord";
 import { ClientHead } from "./ClientHead";
 import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
@@ -144,12 +145,11 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
   const [timelineKind, setTimelineKind] = useState<CustomerTimelineFilter>("all");
   const setTab = (next: Tab, kind: CustomerTimelineFilter = "all") => { if (v1) rememberView(`profile-tab:${code}`, next); setTimelineKind(kind); setTabState(next); };
   const [open, setOpen] = useState<Open>(null);
+  const [showEmpty, setShowEmpty] = useState(false);
   const [folds, setFolds] = useState<ReadonlySet<Fold>>(new Set());
   const toggle = (fold: Fold) => setFolds((now) => { const next = new Set(now); if (!next.delete(fold)) next.add(fold); return next; });
   const facts = useClientFacts(code, data.journey.total, round);
   const consent = useConsent(code, round);
-  const three = useMediaQuery("(min-width: 1280px)");
-  const two = useMediaQuery("(min-width: 1024px)");
   const go = (to: string) => openFromCrm(navigate, to, name);
   const openClient = v1 ? (other: string) => go(pathOf(other)) : undefined;
   const openInteraction = v1 ? (interaction: string) => go(customerInteractionPath(interaction)) : undefined;
@@ -181,8 +181,6 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
   const verification = record?.verification ?? null;
   const { journey, sources } = data;
   const origin = (record ? clientText(record, "first_origin") : null) ?? sources.original_source ?? data.client.original_source;
-  // A long right column stands beside the details; next to a short one they take the whole width.
-  const long = three && [data.categories.length, data.latest_purchase, record?.products.length, data.recent_visit].filter(Boolean).length >= 3;
   const lines = attentionLines({ data, consent: consent.data, consentError: consent.error, onRetryConsent: consent.reload, record, verification });
   const showFold = (fold: Fold) => { setFolds((now) => new Set([...now, fold])); reveal(() => document.getElementById(`client-${fold}`)); };
   const days = journeyDays(journey.first_interaction_at, journey.latest_interaction_at);
@@ -195,7 +193,7 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
       </div>
       <ClientHead data={data} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={(
         <div className="relative mx-auto w-fit max-w-full px-7">
-          <h1 className="break-words text-[1.75rem] font-extrabold leading-9 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>
+          <h1 className="break-words text-2xl font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>
           <EditSpot label="Name" target={{ kind: "name" }} />
           {canEdit && !editing.active && hasPermission(access, "customers.edit_identity") ? <button aria-label="Correct the name" className="absolute right-0 top-0.5 grid size-7 place-items-center rounded-lg text-task-text-muted opacity-60 hover:bg-task-muted hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={(event) => editing.start({ kind: "name" }, "Name", event.currentTarget.parentElement!)} type="button"><Pencil aria-hidden className="h-3.5 w-3.5" /></button> : null}
         </div>
@@ -212,7 +210,6 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
       <ClientTiles data={data} facts={facts} onOpen={(next) => showTab(next, next === "timeline" ? "call" : "all")} />
     </div>
   );
-  const likes = <LikesCard data={data} facts={facts} record={record} />;
   const workspace = (
     <section aria-label="Client views" className="ds-card min-w-0 scroll-mt-24 p-4 outline-none sm:p-5" id="client-tabs" tabIndex={-1}>
       <Segmented historyKey="client360" label="Client 360 view" onChange={setTab} options={[
@@ -227,9 +224,9 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
         { value: "family", label: "Family & referrals" },
         ...(record ? [{ value: "sources" as const, label: "Sources & history" }] : []),
       ]} value={tab} />
-      <div className="mt-5">
+      <div className="mt-4">
         {tab === "overview" ? (
-          <div className="space-y-7">
+          <div className="space-y-5">
             {journey.total === 0 ? <EmptyState title="No contacts yet">This customer has no recorded contacts. A walk-in or a call adds the first one.</EmptyState> : null}
             <WhoCard empty={journey.total ? <EmptyState title="Little is known about them yet.">Press Remark to write down what you learn when you talk to them.</EmptyState> : null} facts={facts} record={record} source={origin} />
             <LastRemark facts={facts} names={[data.client.name, ...(facts.persona?.staff ?? []).map((item) => item.name), ...data.branches]} onOpen={openContact} />
@@ -248,43 +245,43 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
       </div>
     </section>
   );
-  const moments = <MomentCards data={data} facts={facts} onOpen={openContact} record={record} remarks={<RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} />} />;
-
-  const details = (
-      <RecordDetails lead={<>
-        <DetailsGroup title="History with us">
-          <Fact label="First contact">{journey.first_interaction_at ? formatDate(journey.first_interaction_at) : "None"}</Fact>
-          <Fact label="Latest contact">{journey.latest_interaction_at ? formatDate(journey.latest_interaction_at) : "None"}</Fact>
-          {days !== null ? <Fact label="Knows us for">{days === 0 ? "One day" : `${days.toLocaleString("en-IN")} day${days === 1 ? "" : "s"}`}</Fact> : null}
-          <Fact label="All contacts">{journey.total.toLocaleString("en-IN")}</Fact>
-          <Fact label="Branches visited">{journey.branches_visited}</Fact>
-          <Fact label="Follow-ups">{journey.open_follow_ups ? `${journey.follow_ups} (${journey.open_follow_ups} open)` : journey.follow_ups}</Fact>
-          {record ? null : <>
-            <Fact label="Customer type">{data.client.customer_type ? titleCase(data.client.customer_type) : "Not recorded"}</Fact>
-            <Fact label="First seen">{data.client.first_seen_at ? formatDate(data.client.first_seen_at) : "Not recorded"}</Fact>
-          </>}
-        </DetailsGroup>
-        <HabitGroups facts={facts} record={record} />
-      </>} placed={PLACED} record={record} />
-  );
+  const details = recordDetailCards(record, PLACED);
+  // In the order of a phone; `at` is the column on 2, 3 and 4 columns.
+  const cards: readonly LaneCard[] = [
+    { key: "head", node: head, at: { 2: 0, 3: 0, 4: 0 } },
+    { key: "summary", node: summary, at: { 2: 1, 3: 1, 4: [1, 2] } },
+    { key: "likes", node: <LikesCard data={data} facts={facts} record={record} />, at: { 3: 2, 4: 3 } },
+    { key: "views", node: workspace, at: { 2: 1, 3: 1, 4: [1, 2] } },
+    { key: "contact", node: contact, at: { 2: 0, 3: 0, 4: 0 } },
+    { key: "visit", node: <VisitCard data={data} onOpen={openContact} />, at: { 3: 2, 4: 3 } },
+    { key: "purchase", node: <PurchaseCard data={data} facts={facts} onOpen={openContact} /> },
+    { key: "next", node: <NextCard data={data} /> },
+    { key: "remarks", node: <RemarksCard clientCode={code} onAdd={() => setOpen("remark")} onChanged={changed} round={round} /> },
+    { key: "products", node: <ProductsCard onOpen={openContact} record={record} /> },
+    { key: "history", node: (
+      <DetailsGroup title="History with us">
+        <Fact label="First contact">{journey.first_interaction_at ? formatDate(journey.first_interaction_at) : "None"}</Fact>
+        <Fact label="Latest contact">{journey.latest_interaction_at ? formatDate(journey.latest_interaction_at) : "None"}</Fact>
+        {days !== null ? <Fact label="Knows us for">{days === 0 ? "One day" : `${days.toLocaleString("en-IN")} day${days === 1 ? "" : "s"}`}</Fact> : null}
+        <Fact label="All contacts">{journey.total.toLocaleString("en-IN")}</Fact>
+        <Fact label="Branches visited">{journey.branches_visited}</Fact>
+        <Fact label="Follow-ups">{journey.open_follow_ups ? `${journey.follow_ups} (${journey.open_follow_ups} open)` : journey.follow_ups}</Fact>
+        {record ? null : <>
+          <Fact label="Customer type">{data.client.customer_type ? titleCase(data.client.customer_type) : "Not recorded"}</Fact>
+          <Fact label="First seen">{data.client.first_seen_at ? formatDate(data.client.first_seen_at) : "Not recorded"}</Fact>
+        </>}
+      </DetailsGroup>
+    ) },
+    ...habitCards(facts, record), ...details.cards,
+  ];
 
   return editing.provide(
     <div className={editing.active ? "pb-20" : undefined}>
       {back}
       {read.error ? <div className="mb-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div> : null}
-      <div className={three ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]" : undefined}>
-        <div className="min-w-0">
-          <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)]">
-            <aside aria-label="Customer identity" className="min-w-0 space-y-5">{head}{two ? contact : null}</aside>
-            <main aria-label="Customer workspace" className="min-w-0 space-y-5">{summary}{three ? null : likes}{workspace}</main>
-            {three ? null : <aside aria-label="Related information" className="min-w-0 space-y-5 sm:columns-2 sm:gap-5 lg:col-start-2 [&>*]:break-inside-avoid">{two ? null : contact}{moments}</aside>}
-          </div>
-          {long ? details : null}
-        </div>
-        {three ? <aside aria-label="Related information" className="min-w-0 space-y-5">{likes}{moments}</aside> : null}
-      </div>
-      {long ? null : details}
-      <div className="mt-6 space-y-3">
+      <ShowEmpty.Provider value={showEmpty}><ProfileLanes cards={cards} moment={`${tab}|${showEmpty}|${facts.ready}`} /></ShowEmpty.Provider>
+      {details.empty ? <Button aria-pressed={showEmpty} className="mt-4 min-h-10 w-full" onClick={() => setShowEmpty((value) => !value)} type="button" variant="ghost">{showEmpty ? "Hide all empty fields" : `Show all ${details.empty} empty fields`}</Button> : null}
+      <div className="mt-4 grid items-start gap-3 lg:grid-cols-2">
         <ProfileFold id="client-consent" note={consent.data?.statuses.some((row) => row.status === "opted_out") ? "Something is refused" : null} onToggle={() => toggle("consent")} open={folds.has("consent")} title="Marketing consent"><ConsentCard onHistory={() => setOpen("consent_history")} onRecord={() => setOpen("consent")} read={consent} /></ProfileFold>
         {verification && record ? <ProfileFold id="client-verification" note={verification.status ? CUSTOMER_VERIFY_STATUS_LABELS[verification.status] : "Not checked yet"} onToggle={() => toggle("verification")} open={folds.has("verification")} title="Verification">
           <div className="[&>.ds-card]:rounded-none [&>.ds-card]:border-0 [&>.ds-card]:p-0 [&>.ds-card]:shadow-none"><CustomerVerificationPanel clientId={String(record.client.id)} onChange={recordChanged} phones={record.phones} value={verification} /></div>

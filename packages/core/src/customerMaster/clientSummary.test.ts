@@ -20,7 +20,10 @@ function input(over: Loose = {}): ClientSummaryInput {
     journey: { total: 1, first_interaction_at: null, latest_interaction_at: null, last_purchase_at: null, ...over.journey, counts: { purchase: 0, visit: 0, call: 0, message: 0, ...over.journey?.counts } },
   };
 }
-const say = (over: Loose = {}) => summaryText(clientSummary(input(over), TODAY));
+/** The whole text; the two sentences that most of these clients end with are tested once, below. */
+const whole = (over: Loose = {}) => summaryText(clientSummary(input(over), TODAY));
+const say = (over: Loose = {}) => whole(over).replace(" No follow-up is planned.", "").replace(" No call is written down.", "");
+const facts = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { label: "", value, at: "2026-01-01" }]));
 const n = (purchase: number, visit = 0, call = 0, message = 0) => ({ purchase, visit, call, message });
 const visit = (at: string) => ({ occurred_at: at, interaction_code: "MKI-1" });
 const want = (value: string, at: string) => [{ key: "looking_for" as const, label: "Looking for", value, at, code: "MKI-9" }];
@@ -89,10 +92,42 @@ describe("the client in plain sentences", () => {
   });
   it("28. an archived client gets no next step", () => expect(say({ client: { archived: true, archive_reason: "duplicate" }, next_follow_up: { kind: "hot", due_at: "2026-12-29T06:00:00Z", reason: null } })).toBe("Lead."));
 
+  it("29. a buyer nobody here has met: place, work, history, wishes, people, last words and what to do", () => {
+    const text = whole({
+      client: { name: "ASHOK J NAIR", segment: "buyer", first_seen_at: "2025-02-26T06:00:00Z", original_source: "OLD CLIENT", city: "Dahod", state: "Gujarat" },
+      journey: { total: 3, counts: n(2, 1), last_purchase_at: "2025-04-30T06:00:00Z", latest_interaction_at: "2026-12-27T06:00:00Z", first_interaction_at: "2025-02-26T06:00:00Z" },
+      recent_visit: { occurred_at: "2026-12-27T06:00:00Z", interaction_code: "MKI-1", branch: "Bandra", outcome: "ORDER PLACED" }, categories: [{ category: "Chain gold", seen: 1, bought: 1 }],
+      brief: [{ key: "remark", label: "Remark", value: "Chain pasand aai order diya + size", at: "2026-12-27T06:00:00Z", code: "MKI-1" }],
+      persona: persona({ facts: facts({ gender: "Male", occupation: "BUSINESS", product_requirement: "Chains", client_category: "1 to 3 lakh", potential: "⭐⭐⭐⭐ Hot lead", potential_reason: "Shortlisted products", beverage: "Cold Coffee", snack: "Sev Puri", communication_preference: "WhatsApp" }),
+        staff: [{ name: "BHUMIKA SHAH", n: 1 }], family: 1, referrals: 2, birthday: { month: 1, day: 14, year: 1986 } }),
+    });
+    expect(text).toBe("Ashok has bought 2 times, last on 30 Apr 2025. His last store visit was on 27 Dec 2026 at Bandra: order placed. He lives in Dahod, Gujarat. His work: Business. He has been with us since 26 Feb 2025 and first came through: Old client. "
+      + "1 other family member is also with us and he has referred 2 people. He likes chain gold. Asked for: chains. Ticket size: 1 to 3 lakh. Marked as hot lead, because: shortlisted products. Last attended by Bhumika Shah. No call is written down. He prefers contact by WhatsApp. "
+      + "Last remark, 27 Dec 2026: Chain pasand aai order diya + size. No follow-up is planned. Birthday in 17 days. In the store, offer cold coffee and sev puri.");
+  });
+  it("30. answers that say nothing are not said", () => {
+    const text = whole({ journey: { counts: n(1, 1) }, persona: persona({ facts: facts({ beverage: "None", snack: "Not_interested", occupation: "N/A", potential: "⭐", product_requirement: "-" }) }) });
+    expect(text).not.toMatch(/offer|work|Marked|Asked|interested/);
+  });
+  it("31. a wish already said is not said again", () => expect(whole({ journey: { counts: n(0, 1) }, brief: want("Chains", "2026-12-19T06:00:00Z"), persona: persona({ facts: facts({ product_requirement: "CHAINS" }) }) }).match(/chains/gi)).toHaveLength(1));
+  it("32. calls after a visit, as far as they were reached", () => {
+    const calls = (made: number, reached: number) => whole({ journey: { counts: n(1, 0, made) }, persona: persona({ calls: made, reached }) });
+    expect(calls(4, 3)).toContain("Called 4 times, reached 3 times."); expect(calls(2, 2)).toContain("Called 2 times and always reached."); expect(calls(2, 0)).toContain("Called 2 times, not reached yet.");
+  });
+  it("33. the remark out of a form's questions, and a long one cut at a word", () => {
+    const remark = (value: string) => whole({ brief: [{ key: "remark", label: "Remark", value, at: null, code: null }] });
+    expect(remark("- DID YOU SEND MESSAGE ON WHATSAPP? : NO\n- REMARK: WANTS TO SEE CZ SETS")).toContain("Last remark: Wants to see CZ sets.");
+    expect(remark("- DID YOU SEND MESSAGE ON WHATSAPP? : NO")).not.toContain("Last remark");
+    expect(remark("word ".repeat(80))).toMatch(/word…/);
+  });
+  it("34. someone not to be called gets no invitation and no birthday call", () => {
+    expect(whole({ client: { do_not_call: true }, journey: { counts: n(1, 1) }, persona: persona({ birthday: { month: 12, day: 30, year: null }, facts: facts({ beverage: "Tea" }) }) })).toBe("Asha has bought once. Do not call them.");
+  });
+
   it("never says that something is not recorded, undefined or null, and every bold part has its proof", () => {
     const parts = clientSummary(input({ journey: { counts: n(1, 1, 1, 1) }, brief: want("Ring", "2026-12-19T06:00:00Z"), persona: persona() }), TODAY).flatMap((sentence) => sentence.parts);
     expect(parts.map((part) => typeof part === "string" ? part : part.text).join("")).not.toMatch(/not recorded|undefined|null|NaN/);
-    expect(parts.filter((part) => typeof part !== "string")).toEqual([{ text: "bought once", proof: { kind: "tab", tab: "purchases" } }, { text: "ring", proof: { kind: "contact", code: "MKI-9" } }]);
+    expect(parts.filter((part) => typeof part !== "string")).toEqual([{ text: "bought once", proof: { kind: "tab", tab: "purchases" } }, { text: "ring", proof: { kind: "contact", code: "MKI-9" } }, { text: "once", proof: { kind: "tab", tab: "timeline" } }]);
   });
   it("says the name people use", () => {
     expect(["Mrs Shah", "DR. MEHTA", "asha", "9820012345", "", "Riya D'souza"].map(spokenName)).toEqual(["Mrs Shah", "Dr. Mehta", "Asha", null, null, "Riya"]);

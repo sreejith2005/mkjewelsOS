@@ -19,23 +19,35 @@ Family & referrals reads it.
 
 ## Order and words (owner, 2026-12-28)
 
-Most useful first, for someone about to speak to the client. Left: the head and Contact. Middle: notices, why they
-matched, the summary, four tiles, the tabs. Right: What they like, latest purchase, products looked at, recent visit,
-remarks, next follow-up. Then every other field under Details, and four closed parts at the bottom: marketing consent,
-verification, channels and preferences, where the data came from. A card with nothing to say is left out.
+One list of cards in `Client360.tsx`, in the order of a phone: head, summary with four tiles, what they like, the tabs,
+contact, recent visit, latest purchase, next follow-up, remarks, products looked at, then every other field in groups.
+Four closed parts at the bottom: marketing consent, verification, channels and preferences, where the data came from.
 
+- **No holes.** `ProfileLanes.tsx` puts the cards in 2 to 4 columns. `at` fixes the column of the main cards; every other
+  card goes where the page is shortest (`profileLayout.ts`, measured heights), and the last lines of difference go under
+  the cards' content, so the columns end together. After the person presses something, cards keep their column. A new card
+  is one more entry of the list; one that renders nothing takes no room.
 - **Nothing important hides in a closed part.** `ClientAttention.tsx` says a refusal, a number to check and a failed
   consent read at the top. Consent is read with the page, not when its part is opened.
-- **Summary:** `@jewelos/core/clientSummary`, rules over recorded facts, no AI. "Likes" needs a purchase or two looks;
-  "usually" needs two visits and a clear first; a wish ends with the next purchase; gender decides the pronoun only
-  when it is recorded. Each bold part carries its proof. A new sentence needs a test in `clientSummary.test.ts`.
+- **Summary:** `@jewelos/core/clientSummary`, rules over recorded facts, no AI, in five short paragraphs: who they are, what
+  they want, visits and calls, last said, do next. "Likes" needs a purchase or two looks; "usually" needs two visits and a
+  clear first; a wish ends with the next purchase; gender decides the pronoun only when it is recorded; answers such as "Not
+  interested" are not said. Each bold part carries its proof. A new sentence needs a test in `clientSummary.test.ts`.
 - **Plain words:** `@jewelos/core/plainWords` and `PlainNote.tsx` change what is shown, never what is stored. A long
   form question gets its short name in `SHORT`.
-- **Fields with a better place than Details** are in `LIFTED` (`ClientProfileCards.tsx`). An empty one stays in
-  Details, so nothing moves when editing starts.
-- With a long right column Details stands beside it; otherwise it takes the whole width.
-- Type: `.read-title`, `.read-summary`, `.read-value`, `.read-text`, `.read-label` in `index.css`, on the CRM's
-  reading scale (`DESIGN_SYSTEM.md`, "Reading comfort").
+- **Fields with a better place than the groups** are in `LIFTED` (`ClientProfileCards.tsx`). An empty one stays in its
+  group, so nothing moves when editing starts.
+- Type: `.read-title`, `.read-summary`, `.read-value`, `.read-text`, `.read-label` in `index.css` (`DESIGN_SYSTEM.md`,
+  "Reading comfort").
+
+## A visit in a list (migration 0659)
+
+Every list of visits uses `features/crm/VisitRows.tsx`: client, phone and ID, date and kind, store, CRM person,
+salesperson, result, reason, remark and photos. The list functions give the columns; `crm_visit_extras` /
+`crm_v1_visit_extras` give the rest, once for the visits on screen (at most 200), so a list works without it. Photos of the
+app's walk-ins are private: only those of a form submission the person may already read are named
+(`can_read_form_submission`), and they open through `get_form_upload_path`. Older visits have links to Google Drive, where
+Google decides who may look; only `drive.google.com` and `docs.google.com` addresses are given out.
 
 ## Where a field goes
 
@@ -66,7 +78,7 @@ Adding a field: add its key to the SQL list, its value to the fixture, and its p
 | Family and referrals | Family & referrals |
 | Visits and purchases | Details (Store and sales, Calling) and the tiles |
 | Recent activity, Activity tab | Timeline |
-| Products looked at | Right column |
+| Products looked at | Its own card |
 | Merges, Edit history | Sources & history, with "Removed and confirmed" |
 | Edit profile | Edit, on the page itself (`client-editing.md`) |
 | Merge | More |

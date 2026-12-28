@@ -85,12 +85,12 @@ Note: `packages/ui-tokens` still exports a legacy `colors` object (it includes a
 
 ### Reading comfort (owner, 2026-12-28)
 
-CRM V1 and CRM V2 pages, and the dialogs opened from them, are wrapped in `<Reading>` (`components/reading.tsx`): the
-class `reading` in `index.css` enlarges `text-xs`, `text-sm`, `text-base` and the 13, 15 and 17 px sizes (nothing under
-14 px, normal text 16 to 17 px), darkens secondary text to `task-text-label` (6:1 or more, in `ui-tokens`) and makes
-buttons and fields 44 px high. Elements keep their usual classes, so the shared pieces are unchanged in every other
-section. `.reading-keep` keeps tab bars and menus as they are. To give another section the same comfort, wrap its page.
-In this file never `@apply` a class that `.reading` overrides: the override would come along.
+CRM V1 and CRM V2 pages, and the dialogs opened from them, are wrapped in `<Reading>` (`components/reading.tsx`). The class
+`reading` in `index.css` keeps the app's own sizes (the first version enlarged everything, and the owner read it as zoomed
+in): normal text is weight 500, small text 13 px at least, secondary text uses `task-text-label` (6:1 or more, in
+`ui-tokens`), and on touch screens buttons and fields are 44 px high. Values are bold, labels are not, headings are 17 px
+extra bold. `.reading-keep` keeps tab bars and menus as they are. In this file never `@apply` a class that `.reading`
+overrides: the override would come along.
 
 Figtree is served by the app from `/fonts` and declared in `index.html`, so an older published version of the app finds
 it too. A new font version gets a new file name.
