@@ -1,7 +1,8 @@
 # Universal customer search (migration 0541)
 
-**"Search all data" matches as the last section says ("Proof, topics and Match", migrations 0637-0639).** Where the
-older sections describe its matching (trigram similarity, names left out), the last section wins.
+**"Search all data" matches as "Proof, topics and Match" (migrations 0637-0639) says; where it was found and switching
+places off is "Found in" (0652).** Where the older sections describe its matching (trigram similarity, names left out),
+the later ones win.
 
 Owner approval 2026-12-12. Main client database first; the index carries the store
 (`main` | `v2`, migration 0535) and searches read the current store only.
@@ -171,7 +172,7 @@ extension waits in `customer.occupation_word_proposals` until `select customer.o
 
 ### Index
 
-- Sheet rows give one fact per row and topic. Technical columns (`source_columns.technical`: ids, links, tokens,
+- Sheet rows give one fact per row, topic and up to four places (0652). Technical columns (`source_columns.technical`: ids, links, tokens,
   recordings) give no words, only a phone number.
 - The text kept for a proof is up to 4,000 characters (it was 500).
 - Queue order: 0 a signed-in person's change, 5 sheets and jobs, 7 and 9 the gradual reindex of 0637 (7: clients with a
@@ -183,3 +184,56 @@ extension waits in `customer.occupation_word_proposals` until `select customer.o
 - Pause only the reindex: `update customer.search_state set reindex_paused = true;` (`false` to resume). `paused = true`
   still stops everything.
 - Progress: `select priority, count(*) from customer.search_queue group by 1 order by 1;`
+
+## Found in (migration 0652, owner 2026-12-28)
+
+One panel lists every place a data search matched, with counts, and switches places off. **A client stays while at least one
+place that is on still matches**; strength and proof come only from places that are on.
+
+### Places are data
+
+`customer.search_places` (key, label, `restricted`), `field_catalog.place` and `source_columns.place`. Columns that mean the
+same thing are one place (`CLIENT NAME`, `Name`, `Contact Name` and the profile's names: Name). A new column or field gets
+its place from `customer.search_place_default` by trigger, so a new sheet needs no code; correct one by updating its row, then
+queue its clients. Under a place come its sheets (by label; a value on the profile that no sheet names is "On the profile") and
+under a sheet the different texts, when there are 2 to 20 of them.
+
+### Where a word stood
+
+A `tsvector` keeps a weight, A to D, with every word; nothing used it. A sheet fact holds up to four places, each with its own
+weight, and `search_facts_all.place_set` names them (`customer.search_place_sets`). A row with more than four kinds of column
+about nothing in particular gives a second fact. Calls and visits hold Call, Staff and Store the same way. Everything else has one
+place, by its field. Compared on 2.4 million synthetic sheet facts, "Mumbai" with 234,000 matches (2026-12-28):
+
+| Design | Place of every match | Table |
+| --- | --- | --- |
+| Read the sheet row at query time | 4.3 s per 5,000 matches | as before |
+| Column list with word positions on each fact | 1.03 s | +16% |
+| Weights and a set id (chosen) | 0.32 s | +4%, and 12% more sheet facts (counted on production) |
+
+### One statement
+
+`customer.search_hits_sql(terms, scopes, some, else, mode)` writes the statement for every reader: `facts`, `totals`
+(`search_data_hits`, so the list, totals, strengths, proof, Query Studio and exports) and `places` (the panel). The switches
+travel inside each term, `"off": [{"place", "source"?, "text"?}]`, so a request, an export or anything else that stores the
+terms keeps them, and a switch belongs to its own term. Never filter in the browser.
+
+- A value several sheets recorded is off only when all of them are.
+- Words of one term found in several columns of a row need every one of those places on.
+- "Only here" is worked out for the list as it stands, with every filter and "Matched by"; `0652` pgTAP switches each line off
+  and counts who left.
+- A restricted place (Community, `customers.view_sensitive`) does not exist for a person without the permission: not in the panel, and
+  a client is not found through it. Before 0652 a community written in a sheet column could be found by anyone.
+- Texts holding a number of 7 or more digits are not offered as switches; examples are masked like every other text.
+
+### Speed
+
+On 130,000 synthetic clients and 5 million facts, with production's memory settings: the panel opens in 0.7 s (median) and
+2.4 s at the 95th percentile of 44 mostly very wide searches; "Mumbai" (71,000 clients) 1.2 to 1.9 s. A two-letter Broad search
+that starts hundreds of place names ("ma") takes 9 s and says to type more. The list itself is as fast as before.
+
+### The gradual reindex
+
+0652 queues every client at priority 9, behind changes; `update customer.search_state set reindex_paused = true;` stops it.
+Until a client's rows are read again, columns whose sheet has one such place are already right, and the others are the line "Sheet
+rows, not sorted yet". The panel says how many clients are left.

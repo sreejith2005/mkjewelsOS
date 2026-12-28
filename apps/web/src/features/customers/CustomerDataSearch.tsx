@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Database, ListFilter, X } from "@/components/icons";
 import {
-  CUSTOMER_SEARCH_MATCH_LABELS, CUSTOMER_SEARCH_MATCHES, CUSTOMER_SEARCH_SCOPES, CUSTOMER_SEARCH_SCOPE_LABELS, CUSTOMER_SEARCH_STRENGTH_LABELS, CUSTOMER_SEARCH_STRENGTHS,
+  CUSTOMER_SEARCH_MATCH_LABELS, CUSTOMER_SEARCH_MATCHES, CUSTOMER_SEARCH_STRENGTH_LABELS, CUSTOMER_SEARCH_STRENGTHS,
   CUSTOMER_SEARCH_TOPIC_LABELS, CUSTOMER_SEARCH_TOPICS, customerDataTermKey, customerDataTermLabel, customerDataTermMatch, customerSearchDomainLabel, customerSearchIndexBuilding,
   customerSearchLeftOutText, withCustomerSearchTopic, type CustomerDataCounts, type CustomerDataSuggest, type CustomerDataTerm, type CustomerDataWord,
   type CustomerRejectedWords, type CustomerSearchMatch, type CustomerSearchScope, type CustomerSearchStrength, type CustomerSearchTopic, type CustomerSearchWhy,
@@ -141,10 +141,12 @@ export function CustomerDataSearchBox({ terms, onChange }: { terms: readonly Cus
 const pill = (pressed: boolean, empty: boolean) => cn("inline-flex min-h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
   pressed ? "border-gold bg-gold/15 text-task-text" : "border-task-border bg-task-bg text-task-text hover:border-gold/60", empty && !pressed && "opacity-50");
 
-/** The chosen terms as chips, exact counts per kind of fact and per strength, and what each term reaches. */
-export function CustomerDataSearchSummary({ terms, franchise, scope, strength = "", includeDataProblems = false, onTerms, onScope, onStrength }: {
-  terms: readonly CustomerDataTerm[]; franchise: string; scope: CustomerSearchScope | ""; strength?: CustomerSearchStrength | ""; includeDataProblems?: boolean;
-  onTerms: (terms: CustomerDataTerm[]) => void; onScope: (scope: CustomerSearchScope | "") => void; onStrength?: (strength: CustomerSearchStrength | "") => void;
+/** The chosen terms as chips, exact counts per strength, and what each term reaches. */
+export function CustomerDataSearchSummary({ terms, franchise, scope = "", strength = "", includeDataProblems = false, onTerms, onStrength }: {
+  terms: readonly CustomerDataTerm[]; franchise: string;
+  /** Only from an export made before "Found in" (0652): the kind of fact it was limited to. */
+  scope?: CustomerSearchScope | ""; strength?: CustomerSearchStrength | ""; includeDataProblems?: boolean;
+  onTerms: (terms: CustomerDataTerm[]) => void; onStrength?: (strength: CustomerSearchStrength | "") => void;
 }) {
   const [counts, setCounts] = useState<CustomerDataCounts | null>(null);
   const [failed, setFailed] = useState(false);
@@ -166,10 +168,6 @@ export function CustomerDataSearchSummary({ terms, franchise, scope, strength = 
 
   if (!terms.length) return null;
   const replace = (at: number, term: CustomerDataTerm | null) => onTerms(terms.flatMap((item, i) => i === at ? (term ? [term] : []) : [item]));
-  const scopes: { value: CustomerSearchScope | ""; label: string; count: number | undefined }[] = [
-    { value: "", label: "Everywhere", count: counts?.total },
-    ...CUSTOMER_SEARCH_SCOPES.map((item) => ({ value: item, label: CUSTOMER_SEARCH_SCOPE_LABELS[item], count: counts?.by_scope[item] })),
-  ];
   const strengths = counts ? (scope ? counts.strength_by_scope?.[scope] : counts.by_strength) ?? null : null;
   const leftOut = customerSearchLeftOutText(counts?.left_out);
   const showingLeftOut = terms.some((term) => term.topic && term.leftOut);
@@ -196,18 +194,6 @@ export function CustomerDataSearchSummary({ terms, franchise, scope, strength = 
         <Button className="min-h-8 px-2 text-xs" onClick={() => { setOpenTerm(null); onTerms([]); }} variant="ghost">Clear data search</Button>
       </div>
       {editing && openTerm !== null ? <TermPanel onChange={(term) => replace(openTerm, term)} onCompanyWords={() => setAttempt((value) => value + 1)} term={editing} /> : null}
-      <div aria-label="Where the terms were found" className="mt-2 flex flex-wrap items-center gap-1.5" role="group">
-        <span className="mr-1 text-xs font-semibold text-task-text-muted">Found in</span>
-        {scopes.map((option) => {
-          const pressed = scope === option.value;
-          const empty = option.value !== "" && counts !== null && !option.count;
-          return (
-            <button aria-pressed={pressed} className={pill(pressed, empty)} disabled={empty && !pressed} key={option.value || "any"} onClick={() => onScope(option.value)} type="button">
-              {option.label}{option.count !== undefined ? <span className="tabular-nums text-task-text-muted">{n(option.count)}</span> : null}
-            </button>
-          );
-        })}
-      </div>
       {strengths && onStrength && (counts?.total ?? 0) > 0 ? (
         <div aria-label="How they matched" className="mt-2 flex flex-wrap items-center gap-1.5" role="group">
           <span className="mr-1 text-xs font-semibold text-task-text-muted">Matched by</span>
@@ -246,7 +232,7 @@ export function CustomerDataSearchSummary({ terms, franchise, scope, strength = 
       ) : null}
       {customerSearchIndexBuilding(index) ? (
         <p className="mt-1 text-xs font-medium text-task-text">
-          The search index is being refreshed ({n(Math.max(0, (index?.total ?? 0) - (index?.left ?? 0)))} of {n(index?.total ?? 0)} customers): "Looking for" can miss some until it finishes.
+          The search index is being refreshed ({n(Math.max(0, (index?.total ?? 0) - (index?.left ?? 0)))} of {n(index?.total ?? 0)} customers): "Looking for" and "Found in" can miss some until it finishes.
         </p>
       ) : null}
     </div>
