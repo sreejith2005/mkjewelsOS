@@ -103,6 +103,21 @@ export async function saveFmsDraft(flowId: string | null, definition: FmsFlowDef
 }
 export const saveFmsContextAssigneeDefault = async (moduleContext: string, userProfileId: string) => { const { error } = await supabase.rpc("save_fms_context_assignee_default_with_audit", { p_module_context: moduleContext, p_user_profile_id: userProfileId }); fail("Save FMS default assignee", error); };
 export const reviseFmsFlow = async (id: string) => { const { data, error } = await supabase.rpc("create_fms_revision_with_audit", { p_flow_id: id }); fail("Create FMS revision", error); return data; };
+const NOT_A_DRAFT = /only a tenant draft can be saved/i;
+/**
+ * Saves the open workflow. When its version went live since it was opened (published in this or another window), the
+ * change becomes a new version instead of being refused. A version replaced by a newer one is not overwritten.
+ */
+export async function saveFmsDraftOrNewVersion(flowId: string | null, definition: FmsFlowDefinition): Promise<string> {
+  try { return await saveFmsDraft(flowId, definition); }
+  catch (caught) {
+    if (!flowId || !(caught instanceof Error) || !NOT_A_DRAFT.test(caught.message)) throw caught;
+    const { data, error } = await supabase.from("fms_flows").select("status").eq("id", flowId).maybeSingle();
+    fail("Check FMS version", error);
+    if (data?.status !== "published") throw new Error("A newer version of this workflow exists. To keep your changes, use Import / Export to copy them, then open the workflow again from FMS.");
+    return saveFmsDraft(await reviseFmsFlow(flowId), definition);
+  }
+}
 export const publishFmsFlow = async (id: string) => { const { error } = await supabase.rpc("publish_fms_flow_with_audit", { p_flow_id: id }); fail("Publish FMS flow", error); };
 export const archiveFmsFlow = async (id: string, reason: string) => { const { error } = await supabase.rpc("archive_fms_flow_with_audit", { p_flow_id: id, p_reason: reason }); fail("Archive FMS flow", error); };
 export const setFmsFlowActive = async (id: string, active: boolean, reason?: string) => { const { error } = await supabase.rpc("set_fms_flow_active_with_audit" as any, { p_flow_id: id, p_active: active, ...(reason ? { p_reason: reason } : {}) }); fail(active ? "Resume FMS flow" : "Pause FMS flow", error); };

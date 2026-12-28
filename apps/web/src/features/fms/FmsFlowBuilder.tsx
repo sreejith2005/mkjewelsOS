@@ -11,7 +11,7 @@ import { copyFirstFmsAssigneeToHumanStages, createFmsFragment, defaultFmsReportF
 import { Button, Modal, Notice } from "@/components/ui";
 import { AssigneePicker } from "@/components/assignees/AssigneePicker";
 import type { FmsData, FmsFlowRow } from "./api";
-import { publishFmsFlow, saveFmsContextAssigneeDefault, saveFmsDraft } from "./api";
+import { publishFmsFlow, saveFmsContextAssigneeDefault, saveFmsDraftOrNewVersion } from "./api";
 import { flowToDefinition, newFmsStage, removeFmsStage } from "./definition";
 import { FmsGraphCanvas, type FmsCanvasCommand, type FmsCanvasHandle } from "./FmsGraphCanvas";
 import { FmsStageEditor, type FmsStageQuestionnaireActions } from "./FmsStageEditor";
@@ -412,9 +412,9 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
   const changeSelection = (keys: readonly string[]) => { setSelectedKeys(keys); if (keys.length > 1 || (selectedKey && !keys.includes(selectedKey) && keys.length)) setSelectedKey(null); };
   const openStage = (key: string) => { setSelectedKeys([key]); selectStage(key); };
   const ensureFirstForm = () => { if (normalized.stages.length) return; if (!formStart) { add("task"); return; } const template = newFmsStage("form", 0); const first = { ...template, key: "start_form", name: "Start form", assigneeRules: contextDefaultAssigneeId ? [{ type: "specific_user" as const, userProfileId: contextDefaultAssigneeId }] : [], sla: { ...template.sla, deadlineEnabled: false } }; commit({ ...definition, stages: [first] }); setSelectedKey(isPhone ? null : first.key); };
-  const persist = async (value: FmsFlowDefinition = normalized) => { if (readOnly) throw new Error("You can view this workflow but not change it."); const id = await saveFmsDraft(persistedRef.current, value); setPersistedId(id); persistedRef.current = id; setSavedSnapshot(JSON.stringify(value)); await onSaved(); return id; };
+  const persist = async (value: FmsFlowDefinition = normalized) => { if (readOnly) throw new Error("You can view this workflow but not change it."); const id = await saveFmsDraftOrNewVersion(persistedRef.current, value); setPersistedId(id); persistedRef.current = id; setSavedSnapshot(JSON.stringify(value)); await onSaved(); return id; };
   const save = async () => { setBusy("save"); setError(null); setSuccess(null); try { await persist(); setSuccess("Draft saved"); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to save FMS draft"); } finally { setBusy(null); } };
-  const publish = async () => { if (issues.length) { setError("Resolve the publish-readiness issues below before publishing."); return; } setBusy("publish"); setError(null); try { const id = await persist(); await publishFmsFlow(id); await onSaved(); setSuccess("Workflow published and ready to run"); onClose(); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to publish workflow"); } finally { setBusy(null); } };
+  const publish = async () => { if (issues.length) { setSuccess(null); setError("Resolve the publish-readiness issues below before publishing."); return; } setBusy("publish"); setError(null); setSuccess(null); try { const id = await persist(); await publishFmsFlow(id); await onSaved(); setSuccess("Workflow published and ready to run"); onClose(); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to publish workflow"); } finally { setBusy(null); } };
 
   /**
    * Changes one step's questionnaire link and saves the workflow draft in the
