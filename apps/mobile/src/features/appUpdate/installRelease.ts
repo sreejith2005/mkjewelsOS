@@ -5,7 +5,12 @@ import { requireOptionalNativeModule } from "expo";
 import type { ReleaseManifest } from "./releaseManifest";
 
 const DOWNLOAD_PREFIX = "JewelOS-";
-const updater = requireOptionalNativeModule<{ openInstaller(uri: string): Promise<void> }>("JewelOSUpdater");
+const updater = requireOptionalNativeModule<{ openInstaller(uri: string): Promise<void>; updatesItself(): boolean }>("JewelOSUpdater");
+
+/** Whether this build installs its own updates. The Google Play build does not: Play updates it. */
+export function updatesItself(): boolean {
+  return updater?.updatesItself() ?? true;
+}
 let activeInstall: Promise<void> | null = null;
 
 /**

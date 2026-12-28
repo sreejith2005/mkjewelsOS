@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadAndInstallRelease } from "./installRelease";
+import { downloadAndInstallRelease, updatesItself } from "./installRelease";
 import type { ReleaseManifest } from "./releaseManifest";
 
-const { download, openInstaller } = vi.hoisted(() => ({
+const { download, openInstaller, native } = vi.hoisted(() => ({
+  native: vi.fn<() => boolean>(),
   download: vi.fn<() => Promise<{ status: number; uri: string }>>(),
   openInstaller: vi.fn<(uri: string) => Promise<void>>(),
 }));
@@ -10,7 +11,7 @@ const { download, openInstaller } = vi.hoisted(() => ({
 const apk = "file:///cache/JewelOS-29.apk";
 const contentUri = "content://com.jewelos.mobile.FileSystemFileProvider/cached_expo_files/JewelOS-29.apk";
 
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => ({ openInstaller }) }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => ({ openInstaller, updatesItself: native }) }));
 vi.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   createDownloadResumable: () => ({ downloadAsync: download }),
@@ -28,6 +29,13 @@ const release: ReleaseManifest = {
   notes: "",
   publishedAt: null,
 };
+
+describe("the Google Play build", () => {
+  it("never offers its own update; the company's APK does", () => {
+    native.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect([updatesItself(), updatesItself()]).toEqual([false, true]);
+  });
+});
 
 describe("Android update handoff", () => {
   beforeEach(() => {

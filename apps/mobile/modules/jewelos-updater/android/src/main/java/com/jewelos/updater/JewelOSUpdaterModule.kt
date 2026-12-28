@@ -1,6 +1,8 @@
 package com.jewelos.updater
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -11,6 +13,13 @@ private val updatePath = Regex("/cached_expo_files/JewelOS-[0-9]+\\.apk")
 class JewelOSUpdaterModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("JewelOSUpdater")
+
+    // False in the Google Play build, whose manifest leaves the permission out: there Play does the updating.
+    Function("updatesItself") {
+      val context = requireNotNull(appContext.reactContext)
+      context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        .requestedPermissions?.contains(Manifest.permission.REQUEST_INSTALL_PACKAGES) == true
+    }
 
     AsyncFunction("openInstaller") { contentUri: String ->
       val activity = appContext.throwingActivity
