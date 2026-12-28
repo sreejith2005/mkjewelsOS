@@ -3,11 +3,12 @@ import type { Plugin } from "vite";
 
 /**
  * ExcelJS ships one browser file that contains a whole cryptography library, and its own CSV support with a CSV and a date
- * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). This leaves both
+ * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). ExcelJS itself
+ * takes only random ids (v4) from its id library, never the ones made from a name (v3, v5: MD5 and SHA-1). This leaves these
  * out of the build, with everything only they needed: over 100 KB gzip less to download. Reading and writing .xlsx is the
  * same code as before. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
-const LEFT_OUT = new Set(["crypto", "../csv/csv"]);
+const LEFT_OUT = new Set(["crypto", "../csv/csv", "./v3.js", "./v5.js"]);
 const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
 
 type Node = Readonly<{ type: string; start: number; end: number }> & Readonly<Record<string, unknown>>;

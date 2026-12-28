@@ -12,7 +12,7 @@ const original = readFileSync(file, "utf8");
 const slim = slimExceljs(original)!;
 /** Runs a build of ExcelJS the way a browser does: as a script, without Node's require. */
 function load(code: string): typeof ExcelJSType {
-  const box: Record<string, unknown> = { setTimeout, clearTimeout, setImmediate: (work: () => void) => setTimeout(work, 0), console, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Date, Math, Promise, Blob };
+  const box: Record<string, unknown> = { setTimeout, clearTimeout, setImmediate: (work: () => void) => setTimeout(work, 0), console, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Date, Math, Promise, Blob, crypto: globalThis.crypto };
   box.window = box; box.self = box;
   vm.runInNewContext(code, box);
   return box.ExcelJS as typeof ExcelJSType;
@@ -50,6 +50,17 @@ describe("the slim ExcelJS build", () => {
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
     expect((results[0] as { rows: unknown[][] }).rows[1]!.slice(1)).toEqual(["Ünïcode ₹ गहने", "2026-12-17T00:00:00.000Z", 1234.5, { formula: "C2*2", result: 2469 }]);
+  });
+
+  it("still makes the random ids ExcelJS needs (a data bar has one)", async () => {
+    const book = new (load(slim).Workbook)();
+    const sheet = book.addWorksheet("Bars"); sheet.addRow([1]); sheet.addRow([2]);
+    sheet.addConditionalFormatting({ ref: "A1:A2", rules: [{ type: "dataBar", priority: 1, gradient: false, cfvo: [{ type: "min" }, { type: "max" }], color: { argb: "FFF59E0B" } } as unknown as ExcelJSType.DataBarRuleType] });
+    const again = new (load(original).Workbook)();
+    await again.xlsx.load(await book.xlsx.writeBuffer());
+    // The rules of a sheet are not in ExcelJS' types.
+    const read = again.getWorksheet("Bars") as unknown as { conditionalFormattings: { rules: { type: string; x14Id?: string }[] }[] };
+    expect(read.conditionalFormattings[0]!.rules[0]).toMatchObject({ type: "dataBar", x14Id: expect.stringMatching(/^\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-/) as unknown });
   });
 
   it("says so when a part that was left out is used", async () => {

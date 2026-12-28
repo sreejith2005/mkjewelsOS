@@ -1,0 +1,55 @@
+// @vitest-environment node
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { build } from "vite";
+import { expect, it } from "vitest";
+import { slimSupabasePlugin } from "./slimSupabase";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const entry = path.join(root, "packages/api-client/node_modules/@supabase/supabase-js/dist/index.mjs");
+const bundle = async (slim: boolean) => {
+  const result = await build({ configFile: false, logLevel: "silent", plugins: slim ? [slimSupabasePlugin()] : [], build: { write: false, minify: false, lib: { entry, formats: ["es"] } } });
+  const output = (Array.isArray(result) ? result[0]! : result) as { output: readonly { code?: string }[] };
+  return output.output[0]!.code!;
+};
+type Client = typeof import("@supabase/supabase-js");
+const load = (code: string) => import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`) as Promise<Client>;
+
+/** What the app does with the client, and every request it makes. */
+async function use(library: Client) {
+  const requests: string[] = []; const events: string[] = [];
+  const token = ["{\"alg\":\"HS256\"}", JSON.stringify({ sub: "u1", exp: 4_102_444_800 }), "x"].map((part) => Buffer.from(part).toString("base64url")).join(".");
+  const user = { id: "u1", email: "zzq@example.invalid", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+  const store = new Map<string, string>();
+  const client = library.createClient("https://zzq.example.invalid", "anon", {
+    auth: { storage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { store.set(key, value); }, removeItem: (key) => { store.delete(key); } }, autoRefreshToken: false },
+    global: { fetch: async (url, init) => {
+      requests.push(`${init?.method ?? "GET"} ${String(url)} ${typeof init?.body === "string" ? init.body : ""}`);
+      const body = String(url).includes("/token") ? { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 4_102_444_800, user } : String(url).includes("/user") ? user : String(url).includes("/sign/") ? { signedURL: "/object/sign/a/b?token=t" } : [{ id: 1 }];
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    } },
+  });
+  client.auth.onAuthStateChange((event) => { events.push(event); });
+  const signedIn = await client.auth.signInWithPassword({ email: "zzq@example.invalid", password: "made-up" });
+  // JewelOS signs in through its own function and hands the session over.
+  const handedOver = await client.auth.setSession({ access_token: token, refresh_token: "r" });
+  const results = [signedIn.data.user?.id, handedOver.data.session?.user.id, (await client.auth.getSession()).data.session?.user.id, (await client.auth.getUser()).data.user?.id,
+    (await client.auth.updateUser({ password: "made-up-2" })).error, (await client.auth.refreshSession()).data.session?.user.id,
+    (await client.from("t").select("id").eq("id", 1)).data, (await client.rpc("f", { a: 1 })).data, (await client.storage.from("a").createSignedUrl("b", 60)).data?.signedUrl,
+    (await client.storage.from("a").upload("b", "x")).error, (await client.storage.from("a").remove(["b"])).error,
+    client.channel("c").topic, (await client.auth.signOut()).error, (await client.auth.getSession()).data.session];
+  return { requests, events, results };
+}
+
+it("leaves out what JewelOS never calls and works as the full client does", async () => {
+  // The app must not start using what the build leaves out.
+  const sources = ["apps/web/src", "packages/api-client/src", "packages/core/src", "packages/data/src"].flatMap((folder) =>
+    readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)).map((name) => path.join(root, folder, name)));
+  expect(sources.length).toBeGreaterThan(500);
+  expect(sources.filter((file) => /auth\.(admin|mfa|passkey)\b|signInWithWeb3|signInWithPasskey|registerPasskey|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
+  const [fullCode, slimCode] = [await bundle(false), await bundle(true)];
+  expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
+  const [full, slim] = [await use(await load(fullCode)), await use(await load(slimCode))];
+  expect(full.results[0]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");
+  expect(slim).toEqual(full);
+}, 60_000);
