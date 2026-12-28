@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -19,6 +20,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.CallLog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -77,19 +79,28 @@ object Alerts {
   fun batteryUnrestricted(context: Context): Boolean =
     Build.VERSION.SDK_INT < 23 || (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
 
+  /** Makers whose phones stop an app in the background unless it is on in their own list (app 6). */
+  private val AUTOSTART_MAKERS = listOf("xiaomi", "redmi", "poco", "oppo", "realme", "vivo", "iqoo", "huawei", "honor")
+
+  /** The person was taken to that list once; Android cannot say whether JewelOS is on in it. */
+  fun confirmAutostart(context: Context) { prefs(context).edit().putBoolean("autostartOpened", true).apply() }
+  private fun autostart(context: Context): String =
+    if (AUTOSTART_MAKERS.none { Build.MANUFACTURER.lowercase().contains(it) }) "not_needed" else if (prefs(context).getBoolean("autostartOpened", false)) "opened" else "ask"
+
   fun status(context: Context): JSONObject = JSONObject()
     .put("installation_id", installationId(context))
     .put("device_id", device(context)?.deviceId ?: JSONObject.NULL)
     .put("notifications", notificationsAllowed(context))
     .put("battery", batteryUnrestricted(context))
+    .put("autostart", autostart(context))
 
   fun channels(context: Context) {
     if (Build.VERSION.SDK_INT < 26) return
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "JewelOS alerts", NotificationManager.IMPORTANCE_HIGH)
       .apply { description = "Tasks, reminders and other JewelOS notifications" })
-    manager.createNotificationChannel(NotificationChannel(SERVICE_CHANNEL, "Checking for alerts", NotificationManager.IMPORTANCE_MIN)
-      .apply { description = "Keeps JewelOS alerts arriving while the app is closed"; setShowBadge(false) })
+    manager.createNotificationChannel(NotificationChannel(SERVICE_CHANNEL, "JewelOS in the background", NotificationManager.IMPORTANCE_MIN)
+      .apply { description = "Keeps reminders and calls up to date while the app is closed"; setShowBadge(false) })
   }
 
   /**
@@ -167,16 +178,32 @@ object Alerts {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 
-/** Asks for new notifications every minute while it runs; shown in the shade as a quiet "Checking for alerts". */
+/**
+ * Keeps JewelOS working while its page is closed: asks for new notifications every minute and hands the phone's calls over
+ * (CallSync, app 6) every minute and the moment Android writes one. Shown in the shade as a quiet "JewelOS is on".
+ */
 class AlertsService : Service() {
   private var thread: HandlerThread? = null
   private var handler: Handler? = null
   private val tick = object : Runnable {
     override fun run() {
       if (!Alerts.poll(this@AlertsService) && Alerts.device(this@AlertsService) == null) { stopSelf(); return }
+      watchCallLog()
+      CallSync.run(this@AlertsService)
       handler?.postDelayed(this, INTERVAL_MS)
     }
   }
+  private val callsNow = Runnable { CallSync.run(this) }
+  private var callLog: ContentObserver? = null
+
+  /** Android writes every call to its history: a new row is handed over at once. Asked again until the person allows it. */
+  private fun watchCallLog() {
+    if (callLog != null || !CallDevice.granted(this, Manifest.permission.READ_CALL_LOG)) return
+    val observer = object : ContentObserver(handler) { override fun onChange(selfChange: Boolean) { callsSoon(1_500) } }
+    try { contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer); callLog = observer } catch (error: SecurityException) { /* asked again in a minute */ }
+  }
+
+  private fun callsSoon(delayMs: Long) { handler?.let { it.removeCallbacks(callsNow); it.postDelayed(callsNow, delayMs) } }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -185,8 +212,8 @@ class AlertsService : Service() {
     Alerts.channels(this)
     val open = packageManager.getLaunchIntentForPackage(packageName)
     val tap = open?.let { PendingIntent.getActivity(this, 6002, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-    val note = Alerts.builder(this, Alerts.SERVICE_CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("JewelOS alerts are on")
-      .setContentText("New tasks and reminders will show here").setOngoing(true).setContentIntent(tap).build()
+    val note = Alerts.builder(this, Alerts.SERVICE_CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("JewelOS is on")
+      .setContentText("Reminders and calls are kept up to date").setOngoing(true).setContentIntent(tap).build()
     try {
       if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTE_ID, note)
     } catch (error: Exception) {
@@ -195,13 +222,17 @@ class AlertsService : Service() {
     }
     thread = HandlerThread("jewelos-alerts").also { it.start() }
     handler = Handler(thread!!.looper).also { it.post(tick) }
+    current = this
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
     if (Alerts.device(this) == null) { stopSelf(); START_NOT_STICKY } else START_STICKY
 
   override fun onDestroy() {
+    current = null
+    callLog?.let { contentResolver.unregisterContentObserver(it) }
     handler?.removeCallbacks(tick)
+    handler?.removeCallbacks(callsNow)
     thread?.quitSafely()
     super.onDestroy()
   }
@@ -209,6 +240,10 @@ class AlertsService : Service() {
   companion object {
     private const val NOTE_ID = 6000
     private const val INTERVAL_MS = 60_000L
+    @Volatile private var current: AlertsService? = null
+
+    /** Hands calls over now. False when the service is not running. */
+    fun poke(delayMs: Long = 0): Boolean { val service = current ?: return false; service.callsSoon(delayMs); return true }
 
     fun start(context: Context) {
       if (Alerts.device(context) == null) return
@@ -234,6 +269,8 @@ class AlertsReceiver : BroadcastReceiver() {
     Thread {
       try {
         if (Alerts.poll(context)) AlertsService.start(context)
+        // Android may refuse to start the service from the background: the calls go up from here then.
+        if (!AlertsService.poke()) CallSync.run(context)
       } finally { result.finish() }
     }.start()
   }

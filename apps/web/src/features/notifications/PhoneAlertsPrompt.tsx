@@ -6,14 +6,15 @@ import { browserAlertState, browserAlertsStarted, turnOnBrowserAlerts } from "./
 import { phoneAlertsAvailable, phoneAlertsStatus, startPhoneAlerts } from "./phoneAlerts";
 
 /** What the phone or browser still has to allow; null when alerts are on or cannot be. */
-type Need = "allow" | "blocked" | "install" | "app_notifications" | "app_background";
+type Need = "allow" | "blocked" | "install" | "app_notifications" | "app_background" | "app_autostart";
 
 const TEXT: Readonly<Record<Need, readonly [title: string, text: string, action: string | null]>> = {
   allow: ["Allow notifications", "Get your tasks and reminders on this device, even when JewelOS is closed.", "Allow"],
   blocked: ["Notifications are blocked", "On an iPhone: Settings, Notifications, JewelOS, Allow Notifications. In a browser: press the icon beside the address and allow notifications.", null],
   install: ["Get reminders on this iPhone", "Press Share, then Add to Home Screen. Open JewelOS from that icon and allow notifications.", null],
   app_notifications: ["Allow notifications", "Get your tasks and reminders on this phone, even when JewelOS is closed.", "Open settings"],
-  app_background: ["Keep reminders coming", "Allow JewelOS to run in the background, so reminders arrive on time.", "Allow"],
+  app_background: ["Keep JewelOS running", "Allow JewelOS to run in the background, so reminders and calls come on time.", "Allow"],
+  app_autostart: ["One more switch", "This phone stops apps in the background. Switch JewelOS on in the list that opens.", "Open the list"],
 };
 /** Advice that has no button is shown at most once a week; a real question once each time JewelOS starts. */
 const WEEK = 7 * 86_400_000;
@@ -26,7 +27,7 @@ function seenRecently(need: Need): boolean {
 async function appNeed(profileId: string): Promise<Need | null> {
   // Registers this phone; Android asks for its notification permission here, the first time.
   const status = await startPhoneAlerts(profileId) ?? await phoneAlertsStatus();
-  return !status.notifications ? "app_notifications" : !status.battery ? "app_background" : null;
+  return !status.notifications ? "app_notifications" : !status.battery ? "app_background" : status.autostart === "ask" ? "app_autostart" : null;
 }
 async function browserNeed(profileId: string): Promise<Need | null> {
   await startPhoneAlerts(profileId);
@@ -69,7 +70,7 @@ export function PhoneAlertsPrompt({ profileId }: Readonly<{ profileId: string }>
       if (need === "allow") {
         const state = await turnOnBrowserAlerts(profileId);
         if (state === "blocked") setNeed("blocked"); else close();
-      } else await sendNativeCalls("calls.access", { what: need === "app_background" ? "battery" : "app" });
+      } else await sendNativeCalls("calls.access", { what: need === "app_background" ? "battery" : need === "app_autostart" ? "autostart" : "app" });
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Notifications could not be switched on. Try again."); }
     finally { setBusy(false); }
   };

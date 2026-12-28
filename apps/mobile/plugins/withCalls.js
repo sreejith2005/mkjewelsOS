@@ -20,6 +20,10 @@ const PERMISSIONS = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.RECEIVE_BOOT_COMPLETED',
+  // Calls go up without a page (migration 0657): Android's question to run without battery limits, and a moment awake
+  // after a call to send it.
+  'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+  'android.permission.WAKE_LOCK',
 ];
 
 module.exports = function withCalls(config) {
@@ -54,7 +58,7 @@ module.exports = function withCalls(config) {
     if (!app.service.some(s => s.$['android:name'] === 'com.jewelos.mobile.calls.AlertsService')) {
       app.service.push({
         $: { 'android:name': 'com.jewelos.mobile.calls.AlertsService', 'android:exported': 'false', 'android:foregroundServiceType': 'specialUse' },
-        property: [{ $: { 'android:name': 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE', 'android:value': 'Delivers JewelOS work notifications on phones without Google push' } }],
+        property: [{ $: { 'android:name': 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE', 'android:value': 'Delivers JewelOS work notifications without Google push and hands over the calls of the office phone' } }],
       });
     }
     if (!app.receiver.some(r => r.$['android:name'] === 'com.jewelos.mobile.calls.AlertsReceiver')) {

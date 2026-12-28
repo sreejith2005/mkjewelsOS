@@ -70,7 +70,8 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 /**
  * The calls commands, shared by the app's page (CallsModule) and the floating after-call window (CallOverlay), which
  * has no activity: commands that open another app need one and are refused there. Since app 4 also phone alerts
- * (migration 0600): alerts.status, alerts.register, alerts.unregister.
+ * (migration 0600): alerts.status, alerts.register, alerts.unregister. Since app 5 (migration 0620) location.check.
+ * Since app 6 (migration 0657) calls go up without a page (CallSync); the page still adds recordings and the form.
  */
 class CallsCommands(private val context: Context, private val currentActivity: () -> Activity?) {
   fun run(command: JSONObject): JSONObject {
@@ -85,6 +86,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         if (command.optBoolean("incoming")) CallStore.enableIncoming(context, System.currentTimeMillis())
         if (command.optBoolean("whatsapp")) CallStore.enableWhatsapp(context)
         if (command.optBoolean("popup")) CallStore.enablePopup(context)
+        AlertsService.poke()
         status()
       }
       "calls.status" -> status()
@@ -93,11 +95,13 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "calls.whatsapp" -> whatsapp(command)
       "alerts.status" -> Alerts.status(context)
       "alerts.register" -> {
+        CallSync.forget(context)
         Alerts.save(context, command.getString("url"), command.getString("anonKey"), command.getString("deviceId"), command.getString("secret"))
         AlertsService.start(context)
         Alerts.status(context)
       }
-      "alerts.unregister" -> { Alerts.clear(context); AlertsService.stop(context); Alerts.status(context) }
+      "location.check" -> LocationCheck.run(context)
+      "alerts.unregister" -> { Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
       else -> throw IllegalArgumentException("command_rejected")
     }
   }
@@ -131,35 +135,18 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       val entry = all.getJSONObject(i)
       val wasFinalized = entry.optBoolean("finalized")
       val wasDone = entry.optBoolean("recordingDone")
-      if (!wasFinalized && !finalize(entry, now)) { waiting++; soon = true; continue }
+      if (!wasFinalized && !CallStore.finalize(context, entry, now)) { waiting++; soon = true; continue }
       if (!wasDone) lookForRecording(entry, now)
       if (!entry.optBoolean("recordingDone")) waiting++
       if (!wasFinalized || !wasDone) {
-        CallStore.update(context, entry.getString("entryId")) { stored -> for (key in entry.keys()) stored.put(key, entry.get(key)) }
+        CallStore.update(context, entry.getString("entryId")) { stored ->
+          // Whether JewelOS has the call is CallSync's word, which may have come meanwhile.
+          for (key in entry.keys()) if (key != "synced" && key != "retryAt" && key != "refusals") stored.put(key, entry.get(key))
+        }
       }
       ready.put(forPage(entry))
     }
     return JSONObject().put("entries", ready).put("waiting", waiting).put("soon", soon)
-  }
-
-  /** The call log's answer and talk time. False while Android has not written the call yet. */
-  private fun finalize(entry: JSONObject, now: Long): Boolean {
-    // A call from the history already has its answer.
-    if (entry.optBoolean("fromHistory")) { entry.put("finalized", true); return true }
-    val inbound = entry.optString("direction") == "inbound"
-    val number = entry.optString("number")
-    val started = entry.optLong("startedAt")
-    val ended = entry.optLong("endedAt")
-    val offhook = if (entry.isNull("offhookAt")) null else entry.optLong("offhookAt")
-    val row = CallDevice.findLogRow(context, number, started - 60_000, ended + 60_000, inbound)
-    if (row == null && now - ended < 20_000 && CallDevice.granted(context, Manifest.permission.READ_CALL_LOG)) return false
-    val answered: Boolean? = row?.answered ?: if (inbound) offhook != null else null
-    entry.put("callStartedAt", row?.startedAt ?: started)
-    entry.put("durationSeconds", row?.durationSeconds ?: if (inbound && offhook != null) ((ended - offhook) / 1000).toInt().coerceAtLeast(0) else 0)
-    entry.put("answered", answered ?: JSONObject.NULL)
-    entry.put("rejected", row?.rejected ?: false)
-    entry.put("finalized", true)
-    return true
   }
 
   /** The phone recorder's file of an answered call. Recorders save it when the call ends, sometimes much later. */
@@ -196,6 +183,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       .put("channel", entry.optString("channel").ifEmpty { "phone" })
       .put("rejected", entry.optBoolean("rejected"))
       .put("recording_wait", !entry.optBoolean("recordingDone"))
+    entry.optString("logId").takeIf { it.isNotEmpty() }?.let { out.put("log_id", it) }
     entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
     return out
   }
@@ -209,13 +197,36 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       // The Phone app's own call settings, where auto call recording is switched on (Samsung, Xiaomi, OnePlus, Vivo...).
       "recorder" -> { CallStore.confirmRecorder(context); Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-      // Phone alerts (app 4): Android's list where JewelOS is allowed to run without battery limits.
-      "battery" -> Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      // Running without battery limits: Android's own question (app 6), so one press is enough.
+      "battery" -> Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      "autostart" -> return autostart()
       else -> throw IllegalArgumentException("command_rejected")
     }
     val activity = currentActivity() ?: throw IllegalStateException("activity_required")
-    try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) { throw IllegalStateException("activity_required") }
+    try { activity.startActivity(intent) } catch (error: ActivityNotFoundException) {
+      // A phone without that question: Android's list of apps instead.
+      if (what != "battery") throw IllegalStateException("activity_required")
+      try { activity.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+      catch (again: ActivityNotFoundException) { throw IllegalStateException("activity_required") }
+    }
     return status()
+  }
+
+  /**
+   * Xiaomi, Oppo, Vivo and others stop an app in the background unless it is switched on in their own list (app 6). Its
+   * page has no official address and Android cannot say whether it is on: the person is taken there once; a phone without
+   * the known page opens the app's own settings.
+   */
+  private fun autostart(): JSONObject {
+    val activity = currentActivity() ?: throw IllegalStateException("activity_required")
+    Alerts.confirmAutostart(context)
+    val pages = AUTOSTART_PAGES.map { (app, page) -> Intent().setClassName(app, page) } +
+      Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    for (page in pages) {
+      try { activity.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return status() }
+      catch (error: Exception) { /* not this maker's phone, or not open to other apps: the next one */ }
+    }
+    throw IllegalStateException("activity_required")
   }
 
   /** WhatsApp on the number of a JewelOS call, remembered so the call WhatsApp shows is joined to it. */
@@ -274,6 +285,16 @@ class CallsCommands(private val context: Context, private val currentActivity: (
   companion object {
     /** How long the recorder's file is looked for after a call ends. */
     private const val RECORDING_WAIT_MS = 180_000L
+    private val AUTOSTART_PAGES = listOf(
+      "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+      "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+      "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+      "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity",
+      "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+      "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+      "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+      "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+    )
     fun errorCode(error: Exception): String =
       error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp") } ?: "command_rejected"
   }

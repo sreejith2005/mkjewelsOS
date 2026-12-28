@@ -34,7 +34,8 @@ sheet waits; **Call log > Log a call** records any other call. JewelOS has no di
 | `crm.review_calls` (Review calls) | Super Admin, Admin, Manager | Everyone's calls on the dashboard and call log; play anyone's recording |
 | `crm.upload_calls` (Upload calling lists) | Super Admin (0590) | **Upload CSV** on Lists, into a new or an open list; give it to a department such as MIS or to single people |
 | `crm.call_insights` (See call insights) | Super Admin (0590) | The **Insights** tab: switch recording reading on or off, see transcripts and readings |
-| `calls.phone_history` (Take calls from the phone's history) | Super Admin, CRM department; the CRM and Sales departments by 0615 | The Android app takes every call on the person's phone (see "Whose phone is read") |
+| `calls.phone_history` (Take calls from the phone's history) | Super Admin, CRM department; the CRM and Sales departments by 0615 | The Android app takes every call on the person's phone (see "Whose phone is read"). Since 0657 without **Make calls** too |
+| `calls.phone_alerts` (Told when a phone's calls stop) | Super Admin (0657) | An alert and a pop-up when somebody's calls stop coming (see "Calls in the background") |
 
 Since 0591 they sit under **Calls** in Permission Management, with `calls.view` (Open Calls) and `crm.export_calls`
 (Download call reports, Super Admin, Admin, Manager). CRM V1 calls need the Calls section (`calls.view`, its Developer
@@ -711,3 +712,45 @@ app help describes both.
 - [ ] Call a client from the phone's own dialler and hang up: the form opens over the screen within a few seconds, with the linked form's questions already there.
 - [ ] On an iPhone: Calls > Call log > **Add calls**, two calls (one WhatsApp) with minutes: both are in the log and on the clients' Timelines; adding the same call again says it was already in the log.
 - [ ] Someone without **Review calls** has no **Team** tab.
+
+## Calls in the background (migration 0657, Android app 6, 2026-12-28)
+
+Until 0657 a phone handed its calls over only while a JewelOS page was open: they came 2 to 20 hours late, or not at all. Sales
+was chosen for call history but refused, because reporting also asked for **Make calls**.
+
+**How it works**
+
+| Part | What it does |
+|---|---|
+| `CallSync.kt` | Sends ended calls to `calls_phone_sync_v1`: from `AlertsService` every minute and when Android writes a call (`ContentObserver`), after each call (`CallStateReceiver`), on the 15-minute alarm, after a restart and an update. Proves itself with the phone's device id and secret of 0600; no session on the phone |
+| `calls_phone_sync_v1` | Checks the device like `pull_push_notifications_v1`, then saves the calls **as that person** through the page's own `crm_call_report__v2` (same rules: Calls section, `calls.view`, `calls.phone_history`, office phone). The check-in gate does not apply. One bad call does not hold the others back |
+| `take` | The phone sends no call data before the server has answered `take: true`, and stops when it says false |
+| Comparison | Once an hour the phone lists its call history of 3 days; the server answers with the ids it does not have and the phone sends them again. `customer.call_deletions` keeps deleted calls from returning. `phone_was_anothers` leaves out calls from when another person was signed in on the phone |
+| One row, one call | `calls.phone_log_id` is the history row of a call dialled from JewelOS or seen ringing. A redial seconds later is its own call, and a new phone whose history counts from 1 again is not taken for the old one (both were lost before) |
+| Page | Still adds recordings and opens the after-call form. Calls stay on the phone until the page took them |
+
+**Problems.** `customer.call_phone_problem(person)` names the first thing that stops a person's calls: `no_office_number`,
+`not_allowed` (call history), `signed_out`, `old_app` (a day after the first phone has app 6), `refused` (10 minutes), `missing`
+(20 minutes), `silent` (no word for an hour in the person's shift, else 12:00 to 20:00; not on a day off, holiday, leave or
+after check-out). It is asked at every report and every 5 minutes (`calls-phone-watch`). A new one is kept in
+`customer.call_phone_issues` and told once: one alert for all that started together, written straight into Notifications since 0658
+(production has no rule for `system_alert`, so 0657's queued event reached nobody; Android alerts arrive within a minute), and
+the pop-up `CallPhoneProblems` (`calls_phone_problems_v1`, every 2 minutes on an open page).
+
+**On the phone.** "Keep JewelOS running" asks Android to lift the battery limit; "One more switch" opens the maker's own list on
+Xiaomi, Oppo, Realme, Vivo, Huawei and Honor. The notice "JewelOS is on" is the foreground service.
+
+**Limits.** An iPhone shows no app its calls. Hidden numbers have nothing to log them by. A phone that is off, or on which JewelOS
+was force-stopped, sends nothing until JewelOS is opened: that is what the `silent` alert is for. Recordings need the page.
+
+**The two copies of the Kotlin code** (`src/features/webShell/calls` and `android/.../calls`) must be the same; the release builds
+the second. `calls.sources.test.ts` checks it (0620's `LocationCheck.kt` was missing there because `.gitignore` hid the folder).
+
+### Deploy (owner)
+
+1. `supabase.cmd db push --linked --dry-run`, then without `--dry-run`. Older apps keep working as before.
+2. Merge the pull request (web), then `scripts\release-mobile.ps1` from `main`. Every phone installs the update once.
+3. Each person opens JewelOS once and presses the buttons it shows. Then Calls > Team > **Phones** says for each phone that all
+   calls of the last 3 days are here.
+
+**Stop:** `select cron.unschedule('calls-phone-watch');` stops the alerts. Taking **Take calls from the phone's history** away stops a phone.

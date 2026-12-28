@@ -4,7 +4,9 @@ import { nativeCallsVersion, overlayBridge, sendNativeCalls } from "@/features/c
 import { resumeBrowserAlerts, stopBrowserAlerts } from "./browserAlerts";
 
 /** What the Android app reports about phone alerts (app 4, migration 0600). */
-export type PhoneAlertsStatus = Readonly<{ installation_id: string; device_id: string | null; notifications: boolean; battery: boolean }>;
+export type PhoneAlertsStatus = Readonly<{ installation_id: string; device_id: string | null; notifications: boolean; battery: boolean;
+  /** App 6 (migration 0657): the phone maker's own list of apps that may run in the background; "ask" until it was opened once. */
+  autostart?: "not_needed" | "ask" | "opened" }>;
 
 const KEY = "jewelos.phoneAlerts";
 type Saved = { profileId: string; deviceId: string };
