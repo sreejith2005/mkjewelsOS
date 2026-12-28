@@ -7,7 +7,7 @@ import { makeStyles } from "@/theme/makeStyles";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/Button";
 import { Text } from "@/ui/Text";
-import { downloadAndInstallRelease } from "./installRelease";
+import { downloadAndInstallRelease, updatesItself } from "./installRelease";
 import {
   decideUpdate,
   parseReleaseManifest,
@@ -41,7 +41,7 @@ export function AppUpdatePrompt() {
   const lastCheckedAt = useRef(0);
 
   const check = useCallback(async () => {
-    if (__DEV__) return;
+    if (__DEV__ || !updatesItself()) return;
     const now = Date.now();
     if (now - lastCheckedAt.current < RECHECK_AFTER_MS) return;
     lastCheckedAt.current = now;

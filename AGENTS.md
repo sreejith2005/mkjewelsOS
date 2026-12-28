@@ -23,6 +23,7 @@ maintained documents:
 |---|---|
 | `PRODUCTION_SWITCH_PLAYBOOK.md` | Every hosted action: migration, function deploy, secret, web deploy |
 | `docs/MOBILE_RELEASE_GUIDE.md` | Android releases (`scripts/release-mobile.ps1` only) |
+| `docs/GOOGLE_PLAY.md` | The Google Play bundle (`scripts/build-play.ps1`), what it leaves out and its signing key |
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
 | `docs/architecture/` | Hosted data inventory and franchise scope |

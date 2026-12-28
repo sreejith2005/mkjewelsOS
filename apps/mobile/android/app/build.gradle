@@ -155,6 +155,10 @@ android {
             crunchPngs enablePngCrunchInRelease.toBoolean()
         }
     }
+    // The Google Play bundle (scripts/build-play.ps1) leaves out what Play does not allow. Every other build is unchanged.
+    if (findProperty('jewelosPlay') == 'true') {
+        sourceSets.release.manifest.srcFile 'src/play/AndroidManifest.xml'
+    }
     packagingOptions {
         jniLibs {
             def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
