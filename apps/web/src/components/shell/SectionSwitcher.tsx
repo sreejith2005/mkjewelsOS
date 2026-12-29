@@ -50,7 +50,9 @@ export function SectionSwitcher({ actions, currentPage, navigate, onClose, secti
         ? [{ key: `section-${item.navKey ?? item.id}`, group: group.label, label: item.label, description: item.description, Icon: item.Icon, current: navItemSelected(item, currentPage) && !item.children?.some((child) => child.selected), run: () => navigate(item.path) }] : []),
       // The pages inside an entry (a CRM's Walk-in, Dashboard, ...) are found by their own name or the entry's.
       ...(item.children ?? []).filter((child) => matchesNavigationQuery(query, `${item.label} ${child.label}`, undefined))
-        .map((child) => ({ key: `section-${item.navKey ?? item.id}-${child.key}`, group: group.label, label: `${item.label}: ${child.label}`, description: undefined, Icon: child.Icon, current: child.selected, run: () => navigate(child.path) })),
+        .map((child) => ({ key: `section-${item.navKey ?? item.id}-${child.key}`, group: group.label, label: `${item.label}: ${child.label}`, description: undefined, Icon: child.Icon, current: child.selected && !child.pages?.some((page) => page.selected), run: () => navigate(child.path) })),
+      ...(item.children ?? []).flatMap((child) => child.pages ?? []).filter((page) => matchesNavigationQuery(query, `${item.label} ${page.label}`, page.hint))
+        .map((page) => ({ key: `section-${item.navKey ?? item.id}-page-${page.key}`, group: group.label, label: `${item.label}: ${page.label}`, description: page.hint, Icon: page.Icon, current: page.selected, run: () => navigate(page.path) })),
     ]));
     const actionEntries = actions
       .filter((action) => matchesNavigationQuery(query, action.label, action.description))

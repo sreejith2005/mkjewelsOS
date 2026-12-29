@@ -69,7 +69,7 @@ export function CustomerStandardsView({ onOpenClient }: { onOpenClient?: ((code:
 
   return (
     <section className="w-full">
-      <CrmPageHeader meta="1 Rules fix what they can · 2 The AI tries what is left, only when you start it · 3 You decide the rest. Nothing written is ever deleted." title="Clean up customer data" />
+      <CrmPageHeader meta="1 Rules fix what they can · 2 The AI tries what is left, only when you start it · 3 You decide the rest. Nothing written is ever deleted." title="Clean up data" />
       {error ? <div className="mb-3"><ErrorPanel message={error} onRetry={() => { setError(null); reload(); }} /></div> : null}
       {!overview && !error ? <div><SkeletonRows label="Loading clean-up" rows={5} /></div> : null}
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustomerListFilterOptions, CustomerListPage, CustomerListRow } from "@jewelos/core";
 
@@ -159,13 +159,13 @@ it("shows a failed list load with a retry", async () => {
   expect(await screen.findByRole("link", { name: "Open Asha Jain" })).toBeTruthy();
 });
 
-it("opens the CRM overview at /crm/master/overview, with the section bar, and a row opens the Client database filtered", async () => {
+it("opens Client overview at /crm/master/overview, and a row opens All clients filtered", async () => {
   mocks.list.mockResolvedValue(pageOf([], 7));
   render(<RoutedPage navigate={navigate} path="/crm/master/overview" />);
-  expect(await screen.findByRole("heading", { name: "CRM overview" })).toBeTruthy();
-  const bar = screen.getByRole("navigation", { name: "Client database pages" });
-  expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Clients", "Verified data"]);
-  expect(within(bar).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  expect(await screen.findByRole("heading", { name: "Client overview" })).toBeTruthy();
+  // Its pages are in the top bar (SectionPages.test.tsx), so the page has no bar of its own; the browser tab says its name.
+  expect(screen.queryByRole("navigation", { name: "Client database pages" })).toBeNull();
+  expect(document.title).toBe("Client overview · JewelOS");
   await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ followUpDue: true }), 0));
   fireEvent.click(await screen.findByRole("button", { name: /^Follow-ups due/ }));
   expect(navigate).toHaveBeenLastCalledWith("/crm/master");
@@ -174,18 +174,15 @@ it("opens the CRM overview at /crm/master/overview, with the section bar, and a 
   await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ followUpDue: true }), 0));
 });
 
-it("shows Review duplicates to someone allowed even with nothing waiting, and Clean up data by permission", async () => {
-  mocks.filters.mockResolvedValue({ ...options, duplicates_to_review: 0, same_name_to_review: 0, shared_phone_to_review: 0, can_view_data_quality: true });
+it("calls the list All clients and does not repeat the top bar's pages", async () => {
   render(<CustomerMasterPage />);
-  const bar = await screen.findByRole("navigation", { name: "Client database pages" });
-  await waitFor(() => expect(bar.textContent).toContain("Review duplicates"));
-  expect(bar.textContent).toContain("Clean up data");
-  // The list itself no longer repeats the bar's buttons.
+  expect(await screen.findByRole("heading", { name: "All clients" })).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: "Client database pages" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Review duplicates/ })).toBeNull();
   expect(screen.queryByRole("link", { name: "Table view" })).toBeNull();
 });
 
-it("reads the filter counts once when the bar and the list need the same franchise", async () => {
+it("reads the filter counts once when the overview and the list need the same franchise", async () => {
   render(<CustomerMasterPage />);
   await screen.findByRole("link", { name: "Open Asha Jain" });
   await waitFor(() => expect(mocks.filters).toHaveBeenCalled());

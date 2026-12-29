@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { useKeyboardOpen } from "@/lib/useKeyboardOpen";
 import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
 import { ClassicTopBar, mainDestinations, pageTone, PhoneTabBar } from "./ClassicChrome";
-import { SectionChromeProvider, useSectionChromeState, type SectionTab } from "./sectionChrome";
+import { hasPages, SectionChromeProvider, SectionPagesContext, useSectionChromeState, type SectionPage, type SectionTab } from "./sectionChrome";
+import { PagesButton, PagesNote } from "./SectionPages";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ThemeToggle, type Theme } from "@/components/ThemeToggle";
 import type { SwitcherAction } from "./SectionSwitcher";
@@ -69,7 +70,13 @@ export type ShellNavItem = Readonly<{
 }>;
 
 /** A page inside a menu entry. */
-export type ShellNavChild = Readonly<{ key: string; label: string; path: string; Icon: IconType; selected: boolean }>;
+export type ShellNavChild = Readonly<{
+  key: string; label: string; path: string; Icon: IconType; selected: boolean;
+  /** Its own pages (Clients of CRM V1): behind its button in the bars and by name in Ctrl K, not in the menu. */
+  pages?: readonly Omit<SectionPage, "onSelect">[]; pagesHint?: string; onPagesOpen?: () => void;
+  /** Shown until the person has seen it: points to the button. */
+  note?: string | undefined;
+}>;
 
 /** Whether a menu entry is the one being shown. */
 export function navItemSelected(item: ShellNavItem, currentPage: PageId): boolean {
@@ -172,6 +179,8 @@ export function ApplicationShell({
     if (nextPath !== path && window.scrollY > 0) window.scrollTo(0, 0);
     navigate(nextPath);
   };
+  // To the top only after the step is written, so Back finds the page left where it was.
+  const openPage = (nextPath: string) => { navigate(nextPath); if (nextPath !== path && window.scrollY > 0) window.scrollTo(0, 0); };
   const branchName = branch?.name ?? "Branch unavailable";
   const current = nav.find((item) => navItemSelected(item, currentPage));
   const settingsPath = nav.find((item) => item.id === "settings")?.path;
@@ -180,7 +189,12 @@ export function ApplicationShell({
   // Classic: a section's own pages (its menu group, or the tabs the page hands over) fill the bars.
   const classicTitle = current?.label ?? (currentPage === "ask_kiara" ? "Ask Kiara" : "JewelOS");
   const { setTabs, tabs: pageTabs } = useSectionChromeState();
-  const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({ key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.path), ...PHONE_TAB[child.key] })) ?? [];
+  const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({
+    key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.pages?.[0]?.path ?? child.path), ...PHONE_TAB[child.key],
+    ...(child.pages ? { pages: child.pages.map((page) => ({ ...page, onSelect: () => openPage(page.path) })), pagesHint: child.pagesHint, onPagesOpen: child.onPagesOpen } : {}),
+  })) ?? [];
+  const pagesTab = sectionTabs.find(hasPages) ?? null;
+  const noted = pagesTab ? current?.children?.find((child) => child.note) : undefined;
   const currentTab = sectionTabs.find((tab) => tab.selected)?.label;
   const chrome = useMemo(() => ({ title: classicTitle, current: currentTab, setTabs }), [classicTitle, currentTab, setTabs]);
   const alertsInBottomBar = nav.some((item) => item.id === "notifications");
@@ -218,7 +232,7 @@ export function ApplicationShell({
         <InterfaceNotices onOpenSettings={settingsPath ? () => navigate(settingsPath) : undefined} />
         {focus ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusTopBar
           actions={<>
-            <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className="hidden min-h-11 items-center gap-2 rounded-lg border border-task-border px-3 text-sm text-task-text-muted hover:text-task-text md:inline-flex" onClick={() => setSwitcherOpen(true)} type="button"><Search aria-hidden className="size-4" /><span className="hidden lg:inline">Find a section</span></button>
+            <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className={cn("hidden min-h-11 items-center gap-2 rounded-lg border border-task-border px-3 text-sm text-task-text-muted hover:text-task-text md:inline-flex", docked && pagesTab && "lg:max-2xl:hidden")} onClick={() => setSwitcherOpen(true)} type="button"><Search aria-hidden className="size-4" /><span className="hidden lg:inline">Find a section</span></button>
             {onQuickCreateTask ? <Button className="hidden md:inline-flex" onClick={onQuickCreateTask}><Plus aria-hidden />New task</Button> : null}
             {developerModeControl}
             <span className="hidden md:inline-flex"><ThemeToggle onChange={onThemeChange} theme={theme} /></span>
@@ -231,6 +245,7 @@ export function ApplicationShell({
           logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl}
           onHome={() => navigate("/")}
           onOpenDrawer={() => { if (focus && wide) changeSidebarHidden(false); else onDrawerOpenChange(true); }}
+          pages={pagesTab ? <PagesButton focus tab={pagesTab} /> : null}
           title={focusTitle}
         /></FocusBoundary> : <ClassicTopBar
           account={<AccountMenu branchName={branchName} developerMode={developerModeControl} navigate={navigate} onLogout={onLogout} onThemeChange={onThemeChange} profile={profile} roleLabel={roleLabel} settingsPath={settingsPath} theme={theme} />}
@@ -252,13 +267,14 @@ export function ApplicationShell({
         />}
 
         <main className="pb-mobile-nav min-h-[calc(100dvh_-_3.5rem_-_env(safe-area-inset-top))] md:min-h-[calc(100vh_-_4rem)]">
-          <div className={focus ? cn(fullBleed ? "w-full p-4 sm:p-6 [&>section]:max-w-none [&>section]:mx-0" : "mx-auto max-w-7xl p-4 sm:p-6 [&:has(>[data-wide-page])]:max-w-none") : "w-full px-4 pb-6 pt-1 [&>section]:mx-0 [&>section]:max-w-none md:px-4 md:py-5 lg:px-6"}>{focus ? children : <SectionChromeProvider value={chrome}>{children}</SectionChromeProvider>}</div>
+          <div className={focus ? cn(fullBleed ? "w-full p-4 sm:p-6 [&>section]:max-w-none [&>section]:mx-0" : "mx-auto max-w-7xl p-4 sm:p-6 [&:has(>[data-wide-page])]:max-w-none") : "w-full px-4 pb-6 pt-1 [&>section]:mx-0 [&>section]:max-w-none md:px-4 md:py-5 lg:px-6"}><SectionPagesContext.Provider value={pagesTab}>{focus ? children : <SectionChromeProvider value={chrome}>{children}</SectionChromeProvider>}</SectionPagesContext.Provider></div>
         </main>
       </div>
 
       {focus
         ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
         : <PhoneTabBar label={classicTitle} tabs={sectionTabs.length > 1 ? sectionTabs : mainDestinations({ alerts, currentPage, menuOpen: drawerOpen, nav, navigate, onOpenMenu: () => onDrawerOpenChange(true) })} tone={sectionTabs.length > 1 ? pageTone(currentPage) : "gold"} />}
+      {noted?.note && noted.onPagesOpen ? <PagesNote onSeen={noted.onPagesOpen} text={noted.note} /> : null}
       {drawerOpen && !focus ? <Suspense fallback={null}><AllApps badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} extra={developerModeControl} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onNewTask={onQuickCreateTask} onThemeChange={onThemeChange} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} sidebarOrder={sidebarOrder} theme={theme} /></Suspense> : null}
       {drawerOpen && focus ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}
       {switcherOpen ? (

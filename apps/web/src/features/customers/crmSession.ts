@@ -25,7 +25,7 @@ function isCrmPath(path: string): boolean {
 
 /**
  * Record that `to` is being opened from the CRM page at `from`. The label
- * names that page on the Back button ("Client database", "MKC-100001").
+ * names that page on the Back button ("All clients", "MKC-100001").
  */
 export function pushCrmReturn(from: string, to: string, label: string): void {
   if (!isCrmPath(from) || !isCrmPath(to) || from === to) return;
@@ -106,14 +106,22 @@ export function loadSharedListFilters(franchise: string, everyone = false): Prom
   promise.catch(() => { if (optionsCache.get(key)?.promise === promise) optionsCache.delete(key); });
   return promise;
 }
+/** The same counts for the "Clients" button on every CRM page: kept for five minutes, or until a decision changes them. */
+let waiting: { at: number; promise: Promise<CustomerListFilterOptions> } | null = null;
+export function clientsWaiting(): Promise<CustomerListFilterOptions> {
+  if (waiting && Date.now() - waiting.at < 300_000) return waiting.promise;
+  const mine = waiting = { at: Date.now(), promise: loadSharedListFilters("all") };
+  mine.promise.catch(() => { if (waiting === mine) waiting = null; });
+  return mine.promise;
+}
 /** After a decision that changes the counts (a merge, a data review), read them again. */
-export function invalidateSharedListFilters(): void { optionsCache.clear(); }
+export function invalidateSharedListFilters(): void { optionsCache.clear(); waiting = null; }
 
 /** Forget everything above when the signed-in person changes or signs out. */
 export function clearCrmSession(): void {
   returns = [];
   memory.clear();
   pendingScroll.clear();
-  optionsCache.clear();
+  optionsCache.clear(); waiting = null;
 }
 onCrmSessionReset(clearCrmSession);

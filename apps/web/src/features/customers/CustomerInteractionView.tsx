@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { callDurationLabel, callPartsLabel, customerProfilePath, formatPhone } from "@jewelos/core";
+import { clientPageLabel, callDurationLabel, callPartsLabel, customerProfilePath, formatPhone } from "@jewelos/core";
 import { loadCustomerInteractionPage, type CustomerInteractionPage } from "./api";
 import { BackButton, Disclosure, ErrorPanel, KeyFact, Panel, SkeletonRows } from "./crmUi";
 import { appointmentLabel, channelLabel, followUpLabel, formatDate, formatDateTime, RESULT_LABEL, RESULT_TONE } from "./format";
@@ -41,7 +41,7 @@ export function CustomerInteractionView({ interactionCode, onBack, backLabel, on
 
   // Opened directly (no CRM page before it): Back goes to the interaction's customer once known.
   const fallbackCode = data?.client.client_code ?? null;
-  const back = <BackButton historyBack={false} label={`Back to ${backLabel ?? fallbackCode ?? "Client database"}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
+  const back = <BackButton historyBack={false} label={`Back to ${backLabel ?? fallbackCode ?? clientPageLabel("list")}`} onClick={() => onBack(fallbackCode ? customerProfilePath(fallbackCode) : undefined)} />;
   if (error) return <section className="w-full">{back}<div className="mt-2"><ErrorPanel message={error} onRetry={() => setAttempt((value) => value + 1)} /></div></section>;
   if (!data) return <section className="w-full">{back}<div className="mt-2"><SkeletonRows label="Loading interaction" rows={6} /></div></section>;
 

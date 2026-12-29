@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PageId } from "@jewelos/core";
-import { Bell, CheckCircle2, DotsNine, Home, Menu, MoreHorizontal, Phone, Plus, Search, Sparkles, X, type IconType } from "@/components/icons";
+import { Bell, CheckCircle2, ChevronDown, DotsNine, Home, Menu, MoreHorizontal, Phone, Plus, Search, Sparkles, type IconType } from "@/components/icons";
 import { IconTile, type Tone } from "@/components/kit";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { cn } from "@/lib/utils";
 import type { ShellNavItem } from "./ApplicationShell";
-import type { SectionTab } from "./sectionChrome";
-import { useBackLayer } from "@/lib/backStack";
+import { hasPages, type SectionTab } from "./sectionChrome";
+import { PagesButton, TabSheet } from "./SectionPages";
 
 /**
  * Classic's frame (premium design, docs/design/premium; sidebar as the owner asked on 2026-12-23): on a computer one top
@@ -30,6 +30,8 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
   onOpenMenu: () => void; onSearch: () => void; profileId: string; profileName: string; tabs: readonly SectionTab[]; themeToggle: ReactNode; title: string;
 }>) {
   const home = currentPage === "home";
+  // The button of a tab with pages needs room, so the search field stays an icon a little longer.
+  const roomy = !tabs.some(hasPages);
   return (
     <header className="sticky top-0 z-30 bg-obsidian pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:border-b md:border-task-border md:bg-task-bg md:px-4 lg:px-6">
       <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-3">
@@ -42,7 +44,7 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
         </div>
         {tabs.length ? <div className="hidden min-w-0 flex-1 xl:block"><SectionPills tabs={tabs} title={title} /></div> : <span className="hidden flex-1 md:block" />}
         {tabs.length ? <span className="hidden flex-1 md:block xl:hidden" /> : null}
-        <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className={cn("size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:flex md:h-10 md:w-auto md:items-center md:gap-2 md:bg-obsidian md:px-3.5 md:text-sm md:text-task-text-muted md:ring-1 md:ring-inset md:ring-task-border 2xl:w-64", tabs.length ? "hidden" : "hidden min-[430px]:grid")} onClick={onSearch} type="button"><Search size={20} /><span className="hidden 2xl:inline">Search</span><kbd className="ml-auto hidden font-sans text-xs font-semibold 2xl:inline">Ctrl K</kbd></button>
+        <button aria-keyshortcuts="Control+K Meta+K" aria-label="Find a section" className={cn("size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:flex md:h-10 md:w-auto md:items-center md:gap-2 md:bg-obsidian md:px-3.5 md:text-sm md:text-task-text-muted md:ring-1 md:ring-inset md:ring-task-border", roomy ? "2xl:w-64" : "min-[1800px]:w-64", tabs.length ? "hidden" : "hidden min-[430px]:grid")} onClick={onSearch} type="button"><Search size={20} /><span className={cn("hidden", roomy ? "2xl:inline" : "min-[1800px]:inline")}>Search</span><kbd className={cn("ml-auto hidden font-sans text-xs font-semibold", roomy ? "2xl:inline" : "min-[1800px]:inline")}>Ctrl K</kbd></button>
         {onOpenKiara ? <button aria-label={kiaraBadge ? `Ask Kiara, ${kiaraBadge} questions waiting for you` : "Ask Kiara"} className="relative grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5" onClick={onOpenKiara} title="Ask Kiara" type="button"><Sparkles size={22} weight="duotone" />{kiaraBadge ? <CountDot count={kiaraBadge} /> : null}</button> : null}
         {onNewTask ? <button className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gold pl-3.5 pr-4 text-sm font-bold text-on-gold hover:brightness-105 md:inline-flex" onClick={onNewTask} type="button"><Plus size={18} />New task</button> : null}
         {themeToggle}
@@ -57,10 +59,13 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
 
 function SectionPills({ tabs, title }: Readonly<{ tabs: readonly SectionTab[]; title: string }>) {
   const row = useRef<HTMLElement>(null);
+  const close = tabs.some(hasPages);
   const chosen = tabs.find((tab) => tab.selected)?.key;
   useEffect(() => { row.current?.querySelector<HTMLElement>("[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [chosen]);
-  return <nav aria-label={`${title} pages`} className="scroll-x no-scrollbar flex gap-0.5" ref={row}>{tabs.map((tab) => (
-    <button aria-current={tab.selected ? "page" : undefined} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm", tab.selected ? "bg-hero font-bold text-hero-text dark:bg-gold dark:text-on-gold" : "font-medium text-task-text hover:bg-task-text/5")} key={tab.key} onClick={tab.onSelect} title={tab.short ? tab.label : undefined} type="button">{tab.short ?? tab.label}{tab.badge ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-xs font-bold leading-5 tabular-nums", tab.selected ? "bg-hero-text/20" : "bg-tint-rose text-tint-rose-ink")}>{tab.badge > 99 ? "99+" : tab.badge}</span> : null}</button>
+  return <nav aria-label={`${title} pages`} className="scroll-x no-scrollbar flex gap-0.5" ref={row}>{tabs.map((tab) => hasPages(tab)
+    // Stays in sight at the edge when the row scrolls sideways.
+    ? <PagesButton className="sticky inset-x-0 z-10" key={tab.key} tab={tab} /> : (
+    <button aria-current={tab.selected ? "page" : undefined} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm", close && "xl:px-2 min-[1800px]:px-3.5", tab.selected ? "bg-hero font-bold text-hero-text dark:bg-gold dark:text-on-gold" : "font-medium text-task-text hover:bg-task-text/5")} key={tab.key} onClick={tab.onSelect} title={tab.short ? tab.label : undefined} type="button">{tab.short ?? tab.label}{tab.badge ? <span className={cn("min-w-5 rounded-full px-1.5 text-center text-xs font-bold leading-5 tabular-nums", tab.selected ? "bg-hero-text/20" : "bg-tint-rose text-tint-rose-ink")}>{tab.badge > 99 ? "99+" : tab.badge}</span> : null}</button>
   ))}</nav>;
 }
 
@@ -94,14 +99,19 @@ export function PhoneTabBar({ tabs, tone, label, moreOpenInitially = false }: Re
   const rest = overflow ? ordered.slice(4) : [];
   const inRest = rest.find((tab) => tab.selected);
   const signature = tabs.find((tab) => tab.selected)?.key;
-  useEffect(() => setMore(false), [signature, label]);
+  // A tab with pages of its own opens them, as in the top bar.
+  const [pagesOf, setPagesOf] = useState<string | null>(null);
+  const opened = tabs.find((tab) => tab.key === pagesOf);
+  const closePages = useCallback(() => setPagesOf(null), []), closeMore = useCallback(() => setMore(false), []);
+  useEffect(() => { setMore(false); setPagesOf(null); }, [signature, label]);
   return (
     <>
-      {more ? <MoreSheet label={label} onClose={() => setMore(false)} tabs={rest} tone={tone} /> : null}
+      {more ? <TabSheet label={label} name={`More ${label} pages`} onClose={closeMore} tabs={rest} tone={tone} /> : null}
+      {opened?.pages ? <TabSheet label={opened.short ?? opened.label} onClose={closePages} tabs={opened.pages} tone="gold" /> : null}
       <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-task-bg pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto grid max-w-lg px-1.5 py-1.5" style={{ gridTemplateColumns: `repeat(${shown.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
-          {shown.map((tab) => <TabButton accent={BAR_ACCENT[tone]} key={tab.key} tab={tab} />)}
-          {overflow ? <TabButton accent={BAR_ACCENT[tone]} expanded={more} tab={{ key: "more", label: inRest?.short ?? inRest?.label ?? "More", Icon: inRest?.Icon ?? MoreHorizontal, selected: Boolean(inRest), badge: rest.reduce((sum, tab) => sum + (tab.selected ? 0 : tab.badge ?? 0), 0) || undefined, onSelect: () => setMore((open) => !open) }} /> : null}
+          {shown.map((tab) => hasPages(tab) ? <TabButton accent={BAR_ACCENT[tone]} expanded={pagesOf === tab.key} key={tab.key} tab={{ ...tab, badge: undefined, onSelect: () => { setMore(false); setPagesOf(pagesOf === tab.key ? null : tab.key); if (pagesOf !== tab.key) tab.onPagesOpen?.(); } }} /> : <TabButton accent={BAR_ACCENT[tone]} key={tab.key} tab={tab} />)}
+          {overflow ? <TabButton accent={BAR_ACCENT[tone]} expanded={more} tab={{ key: "more", label: inRest?.short ?? inRest?.label ?? "More", Icon: inRest?.Icon ?? MoreHorizontal, selected: Boolean(inRest), badge: rest.reduce((sum, tab) => sum + (tab.selected ? 0 : tab.badge ?? 0), 0) || undefined, onSelect: () => { setPagesOf(null); setMore((open) => !open); } }} /> : null}
         </div>
       </nav>
     </>
@@ -110,28 +120,9 @@ export function PhoneTabBar({ tabs, tone, label, moreOpenInitially = false }: Re
 
 function TabButton({ accent, expanded, tab }: Readonly<{ accent: string; expanded?: boolean; tab: SectionTab }>) {
   const opensMenu = expanded !== undefined || tab.key === "all";
-  return <button aria-current={tab.selected && !opensMenu ? "page" : undefined} aria-expanded={opensMenu ? expanded ?? tab.selected : undefined} className={cn("flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-xs leading-[0.875rem]", tab.selected ? "font-bold text-task-text" : "font-medium text-task-text-muted")} onClick={tab.onSelect} type="button">
+  const pages = hasPages(tab);
+  return <button aria-current={tab.selected && !opensMenu ? "page" : undefined} aria-label={pages ? `${tab.short ?? tab.label}, ${tab.pages.length} pages` : undefined} data-pages-button={pages ? "" : undefined} aria-expanded={opensMenu ? expanded ?? tab.selected : undefined} className={cn("flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-xs leading-[0.875rem]", tab.selected ? "font-bold text-task-text" : "font-medium text-task-text-muted")} onClick={tab.onSelect} type="button">
     <span className={cn("relative grid h-8 w-[3.75rem] place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none", tab.selected && accent)}><tab.Icon size={24} weight={tab.selected ? "fill" : "regular"} />{tab.badge ? <span className="absolute right-0.5 top-0"><span className="block min-w-4 rounded-full bg-hero px-1 text-center text-[11px] font-bold leading-4 text-hero-text dark:bg-gold dark:text-on-gold">{tab.badge > 99 ? "99+" : tab.badge}</span></span> : null}</span>
-    <span className="max-w-full truncate">{tab.short ?? tab.label}</span>
+    {pages ? <span className="flex max-w-full items-center gap-0.5">{tab.short ?? tab.label}<ChevronDown aria-hidden className="size-3" /></span> : <span className="max-w-full truncate">{tab.short ?? tab.label}</span>}
   </button>;
-}
-
-function MoreSheet({ label, onClose, tabs, tone }: Readonly<{ label: string; onClose: () => void; tabs: readonly SectionTab[]; tone: Tone }>) {
-  const panel = useRef<HTMLDivElement>(null);
-  // Back (browser, phone) closes the sheet (lib/backStack).
-  useBackLayer(onClose);
-  useEffect(() => {
-    const before = document.activeElement;
-    panel.current?.querySelector<HTMLElement>("button")?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); if (before instanceof HTMLElement) before.focus(); };
-  }, [onClose]);
-  return <div className="fixed inset-0 z-[39] md:hidden">
-    <div aria-hidden className="absolute inset-0 bg-hero/45 duration-150 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />
-    <div aria-label={`More ${label} pages`} className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-[1.75rem] bg-task-bg px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 shadow-lift duration-200 animate-in slide-in-from-bottom-8 motion-reduce:animate-none" ref={panel} role="dialog">
-      <div className="mb-1 flex items-center justify-between"><p className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{label}</p><button aria-label="Close" className="grid size-11 place-items-center rounded-full text-task-text-muted hover:bg-task-muted" onClick={onClose} type="button"><X size={20} /></button></div>
-      <ul>{tabs.map((tab) => <li key={tab.key}><button aria-current={tab.selected ? "page" : undefined} className={cn("flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left text-[15px] font-semibold text-task-text", tab.selected ? "bg-tint-gold" : "hover:bg-task-muted")} onClick={() => { onClose(); tab.onSelect(); }} type="button"><IconTile icon={tab.Icon} size={40} tone={tone} /><span className="flex-1">{tab.label}</span>{tab.badge ? <span className="rounded-full bg-tint-rose px-2 text-xs font-bold leading-5 text-tint-rose-ink">{tab.badge}</span> : null}</button></li>)}</ul>
-    </div>
-  </div>;
 }

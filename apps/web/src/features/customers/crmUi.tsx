@@ -5,7 +5,8 @@ import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, X } f
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useReadingClass } from "@/components/reading";
-import { stepBackOr, useBackLayer, useBackTab } from "@/lib/backStack";
+import { ALL_MENU_ITEMS, crmPageName, getPageForPath } from "@jewelos/core";
+import { pageBefore, stepBackOr, useBackLayer, useBackTab } from "@/lib/backStack";
 
 /**
  * The CRM's own presentation pieces, built only on the JewelOS semantic
@@ -14,14 +15,14 @@ import { stepBackOr, useBackLayer, useBackTab } from "@/lib/backStack";
  */
 
 /** Page title row: a compact title, one line of context, and the page's own actions. */
-export function CrmPageHeader({ title, meta, actions, back, children }: {
-  title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: ReactNode; children?: ReactNode;
+export function CrmPageHeader({ title, meta, actions, back, children, inline = false }: {
+  title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: ReactNode; children?: ReactNode; /** On a computer the line of context stands beside the title. */ inline?: boolean;
 }) {
   return (
     <header className="mb-4">
       {back}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
+        <div className={cn("min-w-0", inline && "md:flex md:flex-wrap md:items-baseline md:gap-x-3")}>
           <PageTitle>{title}</PageTitle>
           {meta ? <div className="mt-1 max-w-3xl text-sm text-task-text-muted">{meta}</div> : null}
         </div>
@@ -31,6 +32,15 @@ export function CrmPageHeader({ title, meta, actions, back, children }: {
     </header>
   );
 }
+
+/** What Back is called: the page this one was opened from, else `fallback` (where Back goes without one). */
+export function backLabel(fallback: string): string {
+  const from = pageBefore();
+  if (!from) return `Back to ${fallback}`;
+  const page = getPageForPath(from), name = crmPageName(from) ?? (page ? ALL_MENU_ITEMS.find((item) => item.id === page)?.label : undefined);
+  return name ? `Back to ${name}` : "Back";
+}
+
 
 /**
  * The way back to where a page was opened from: one step back, like the
