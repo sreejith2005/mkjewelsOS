@@ -36,3 +36,7 @@ sreejith-crm/
 
 # Ask Kiara real-SOP eval questions and results (owner data; never tracked).
 docs/superpowers/evals/ask-kiara/private/
+
+# Gradle caches that an editor leaves inside the native modules
+apps/mobile/modules/*/android/.gradle/
+apps/mobile/modules/*/android/build/
