@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from "react-dom";
 import { X } from "@/components/icons";
 import {
-  CUSTOMER_PHONE_KIND_LABELS, CUSTOMER_PLACE_FIELDS, customerPlaceText, customerTypeLabel, hasPermission,
-  type CustomerEditChange, type CustomerEditField, type CustomerEditForm, type CustomerEditValue, type CustomerPhoneKind, type CustomerPlaceLevels,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, CUSTOMER_STATUSES, CUSTOMER_PHONE_KIND_LABELS, CUSTOMER_PLACE_FIELDS, customerPlaceText, customerTypeLabel, hasPermission,
+  type CustomerEditChange, type CustomerEditField, type CustomerEditForm, type CustomerEditValue, type CustomerPhoneKind, type CustomerPlaceLevels, type CustomerLifecycleStage, type CustomerStatus,
 } from "@jewelos/core";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
@@ -74,7 +74,7 @@ export function ClientEditPanel({ target, anchor, ...props }: PanelProps & Reado
   };
   const field = target.kind === "field" ? form.fields.find((item) => item.key === target.key) : undefined;
   return createPortal(
-    <div aria-labelledby={title} aria-modal={!wide} className={cn("z-[60] flex flex-col overflow-hidden border border-task-border bg-task-bg text-task-text shadow-lift", wide ? "rounded-2xl" : "rounded-t-3xl pb-[env(safe-area-inset-bottom)]")} onKeyDown={onKey} ref={ref} role="dialog" style={place}>
+    <div data-ui="sheet" aria-labelledby={title} aria-modal={!wide} className={cn("z-[60] flex flex-col overflow-hidden border border-task-border bg-task-bg text-task-text shadow-lift", wide ? "rounded-2xl" : "rounded-t-3xl pb-[env(safe-area-inset-bottom)]")} onKeyDown={onKey} ref={ref} role="dialog" style={place}>
       <header className="flex min-h-12 items-center gap-2 px-4 pt-1.5">
         <h2 className="min-w-0 flex-1 text-base font-extrabold tracking-[-0.02em]" id={title}>{label}</h2>
         <button aria-label="Close" className="grid size-10 place-items-center rounded-lg text-task-text-muted hover:bg-task-muted hover:text-task-text" onClick={onClose} type="button"><X aria-hidden className="h-4 w-4" /></button>
@@ -83,6 +83,8 @@ export function ClientEditPanel({ target, anchor, ...props }: PanelProps & Reado
         : target.kind === "name" ? <NamePanel {...props} />
         : target.kind === "phones" ? <PhonesPanel {...props} />
         : target.kind === "segment" ? <SegmentPanel {...props} />
+        : target.kind === "status" ? <StatusPanel {...props} />
+        : target.kind === "stage" ? <StagePanel {...props} />
         : field ? <FieldPanel {...props} field={field} /> : null}
     </div>, document.body);
 }
@@ -378,4 +380,37 @@ function SegmentPanel({ form, label, onSave }: PanelProps) {
       {options.map(([key, text]) => <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[15px] font-medium" key={key}><input checked={value === key} className="h-4 w-4 accent-gold" data-first={value === key ? "" : undefined} name={group} onChange={() => setValue(key)} type="radio" />{text}</label>)}
     </Body>
   );
+}
+
+export const statusLabel = (value: CustomerStatus): string => value === "ok" ? "Correct" : CUSTOMER_DATA_PROBLEM_LABELS[value];
+
+/** One choice of a few, and the way back to what the records say. */
+function ChoicePanel<T extends string>({ now, options, back, corrected, change, note, label, onSave }: Pick<PanelProps, "label" | "onSave"> & Readonly<{
+  now: T; options: readonly (readonly [T, string])[]; back: string; corrected: boolean; change: (value: T | null) => CustomerEditChange; note: (value: T | null) => string;
+}>) {
+  const [value, setValue] = useState<T | null>(now);
+  const state = useSaving(onSave);
+  const group = useId();
+  const all: readonly (readonly [T | null, string])[] = [...options, ...(corrected ? [[null, back] as const] : [])];
+  return (
+    <Body canSave={value !== now} label={label} onSave={() => [change(value)]} state={state}>
+      <div>{all.map(([key, text]) => <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[15px] font-medium" key={key ?? "back"}><input checked={value === key} className="h-4 w-4 accent-gold" data-first={value === key ? "" : undefined} name={group} onChange={() => setValue(key)} type="radio" />{text}</label>)}</div>
+      <p className="text-xs text-task-text-muted">{note(value)}</p>
+    </Body>
+  );
+}
+
+function StatusPanel({ form, label, onSave }: PanelProps) {
+  const found = form.problems_found?.map((key) => CUSTOMER_DATA_PROBLEM_LABELS[key]).join(", ") || "nothing wrong";
+  // An employee's number is known from Users; a person can still say otherwise.
+  const now = form.problems?.[0] === "employee" ? "staff" : form.problems?.[0] ?? "ok";
+  return <ChoicePanel<CustomerStatus> back={`As the records say (${found})`} change={(value) => ({ type: "classify", key: "status", value })} corrected={Boolean(form.status_correction)} label={label}
+    note={(value) => value === "ok" ? "In All clients and in searches." : value === null ? "The sheets and calls decide again." : "Leaves All clients and searches. Filters, Data problems still shows them."}
+    now={now} onSave={onSave} options={CUSTOMER_STATUSES.map((key) => [key, statusLabel(key)] as const)} />;
+}
+
+const STAGES: readonly CustomerLifecycleStage[] = ["lead", "engaged", "visited"];
+function StagePanel({ form, label, onSave }: PanelProps) {
+  return <ChoicePanel<CustomerLifecycleStage> back="As the calls and visits say" change={(value) => ({ type: "classify", key: "lifecycle_stage", value })} corrected={Boolean(form.stage_correction)} label={label}
+    note={(value) => value === null ? "Worked out from the contacts again." : "Stays as chosen, also after new calls or visits."} now={form.stage ?? "lead"} onSave={onSave} options={STAGES.map((key) => [key, CUSTOMER_STAGE_LABELS[key]] as const)} />;
 }

@@ -37,6 +37,8 @@ clients come back, and its owner gets a notification.
 ## Screens
 
 - `CustomerSavedFilters.tsx`: the list, the Save dialog, Details, and choices by hand. It loads when it is pressed.
+- All clients says "1,501 kept out, Show" beside its count, with the whole sentence as the tooltip; a search says who of
+  its matches is kept out instead. The menu is measured, so it stays inside the window wherever its button stands.
 - `KeptOutTag.tsx`: the filter's name beside a kept-out client on every other screen, with one read per screen.
 - A screen that is not All clients but reads `customer_list` must pass `showKeptOut` (follow-ups, the walk-in dialer).
 - `mergeCustomerRule` makes "Update": joined flat where that is the same question, otherwise the old rule whole inside

@@ -21,6 +21,7 @@ const EditingContext = createContext<Editing | null>(null);
 function resolve(form: CustomerEditForm, target: EditTarget): EditTarget {
   if (target.kind === "field" && !form.fields.some((field) => field.key === target.key)) return { kind: "why", text: whyText(target.key) };
   if ((target.kind === "name" || target.kind === "phones") && !form.can_edit_identity) return { kind: "why", text: "Correcting names and numbers is not allowed for you." };
+  if ((target.kind === "status" && !form.problems) || (target.kind === "stage" && !form.stage)) return { kind: "why", text: LEAVE_MESSAGE };
   return target;
 }
 
@@ -51,7 +52,7 @@ export function EditSpot({ target, label }: { target: EditTarget; label: string 
 const LEAVE_MESSAGE = "This needs the latest database update. Ask the owner to apply it, then try again.";
 
 /** Editing a client on their own page (migration 0649): every save is its own, with "Undo last" for each. */
-export function useClientEditing({ code, record, onChanged }: { code: string; record: CustomerClientPage | null; onChanged: () => void }) {
+export function useClientEditing({ code, record, onChanged, inside = false }: { code: string; record: CustomerClientPage | null; onChanged: () => void; /** In a panel of its own, whose foot holds the bar. */ inside?: boolean }) {
   const [form, setForm] = useState<CustomerEditForm | null>(null);
   const [active, setActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,10 +127,10 @@ export function useClientEditing({ code, record, onChanged }: { code: string; re
   const count = saves.length;
   const node: ReactNode = active ? (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-3 md:bottom-5">
-        <div aria-label="Editing" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-task-border bg-task-bg px-4 py-1.5 text-sm text-task-text shadow-lift" ref={barRef} role="region">
+      <div className={inside ? "contents" : "pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-3 md:bottom-5"}>
+        <div aria-label="Editing" className={cn("flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm text-task-text", !inside && "pointer-events-auto rounded-2xl border border-task-border bg-task-bg px-4 py-1.5 shadow-lift")} ref={barRef} role="region">
           <span aria-live="polite" className="min-w-0">
-            {error ? <span className="text-danger">{error}</span> : !form ? "Opening…" : <><span className="font-semibold">Editing</span>{said ? ` · ${said}` : ""}{count > 1 ? ` · ${count} changes saved` : ""}</>}
+            {error ? <span className="text-danger">{error}</span> : !form ? "Opening…" : <>{inside ? said : <><span className="font-semibold">Editing</span>{said ? ` · ${said}` : ""}</>}{count > 1 ? ` · ${count} changes saved` : ""}</>}
           </span>
           {count ? <Button className="min-h-9 px-2" disabled={busy} onClick={() => void undo()} variant="ghost">{busy ? "Undoing…" : count > 1 ? "Undo last" : "Undo"}</Button> : null}
           <Button className="min-h-9 px-4" onClick={stop}>Done</Button>
@@ -138,5 +139,5 @@ export function useClientEditing({ code, record, onChanged }: { code: string; re
       {panel && form && record ? <Suspense fallback={null}><ClientEditPanel anchor={panel.at} form={form} key={`${panel.target.kind}:${panel.target.kind === "field" ? panel.target.key : ""}`} label={panel.label} onClose={closePanel} onSave={save} record={record} target={panel.target} /></Suspense> : null}
     </>
   ) : null;
-  return { active, start, stop, node, provide: (children: ReactNode) => <EditingContext.Provider value={value}>{children}</EditingContext.Provider> };
+  return { active, start, stop, node, form, provide: (children: ReactNode) => <EditingContext.Provider value={value}>{children}</EditingContext.Provider> };
 }

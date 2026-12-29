@@ -4,7 +4,7 @@ import { formatDate } from "@/features/customers/format";
 import { answerValue } from "@/features/customers/profileModel";
 
 /** What a press on the page opens. */
-export type EditTarget = Readonly<{ kind: "field"; key: string } | { kind: "name" | "phones" | "segment" } | { kind: "why"; text: string }>;
+export type EditTarget = Readonly<{ kind: "field"; key: string } | { kind: "name" | "phones" | "segment" | "status" | "stage" } | { kind: "why"; text: string }>;
 
 /** One value a client has for a field, however many sources wrote it and in how many ways. */
 export type ValueLine = Readonly<{ id: string; label: string; send: string; raws: readonly string[]; notes: readonly string[]; current: boolean; code?: string | null }>;

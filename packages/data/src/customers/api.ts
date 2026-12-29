@@ -1249,3 +1249,37 @@ export async function loadCustomerSourcesSummary(clientCode: string): Promise<Cu
   // Shape fixed by migration 0548.
   return (data ?? []) as unknown as CustomerSourceSummary[];
 }
+
+/* ---------------------------------------------------------------------------
+ * Deleting clients and putting them back (migration 0661).
+ * ------------------------------------------------------------------------- */
+export type CustomerDeletePreview = Readonly<{ clients: number; too_many: boolean; limit: number; buyers: number; visited: number; follow_ups: number; names: readonly string[] }>;
+export type CustomerDeletion = Readonly<{ id: string; at: string; by: string | null; reason: string | null; clients: number; still_deleted: number; people: readonly Readonly<{ code: string; name: string | null }>[] }>;
+
+/** The ticked clients, or every match of the list but the unticked ones, as the server reads them. */
+export function customerDeleteRequest(filters: CustomerListFilters | null, codes: readonly string[]): Json {
+  if (!filters) return { franchise: "all", include_data_problems: true, show_kept_out: true, codes: [...codes] };
+  const { sort: _sort, columns: _columns, ...request } = customerListFilterPayload(filters) as Record<string, Json>;
+  return { ...request, ...(codes.length ? { except_codes: [...codes] } : {}) };
+}
+export async function previewCustomerDelete(request: Json): Promise<CustomerDeletePreview> {
+  const { data, error } = await db().rpc("customer_delete_preview", { p_request: request });
+  if (error) throw error;
+  return data as unknown as CustomerDeletePreview;
+}
+/** `expect` is the number the person agreed to; when the list has changed since, nothing is deleted. */
+export async function deleteCustomers(request: Json, expect: number, keepBuyers: boolean, reason: string): Promise<{ id: string; deleted: number }> {
+  const { data, error } = await db().rpc("customer_delete_clients", { p_request: request, p_expect: expect, p_keep_buyers: keepBuyers, p_reason: reason.trim() || null });
+  if (error) throw error;
+  return data as unknown as { id: string; deleted: number };
+}
+export async function restoreCustomers(deletion: string | null, codes: readonly string[] | null = null): Promise<number> {
+  const { data, error } = await db().rpc("customer_restore_clients", { p_deletion: deletion, p_codes: codes ? [...codes] : null });
+  if (error) throw error;
+  return (data as unknown as { restored: number }).restored;
+}
+export async function loadCustomerDeletions(): Promise<readonly CustomerDeletion[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_deletions", {}));
+  if (error) throw error;
+  return data as unknown as readonly CustomerDeletion[];
+}

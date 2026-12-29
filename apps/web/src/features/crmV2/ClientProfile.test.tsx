@@ -211,7 +211,8 @@ describe("the client profile", () => {
     expect(text).not.toMatch(/undefined|null|NaN|Invalid Date|\[object/);
     // An archived client is not merged; no number, no call.
     expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["All details"]);
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
   });
 

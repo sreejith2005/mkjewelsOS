@@ -36,7 +36,7 @@ select ok(pg_temp.found('919820055102'), '... with 91');
 select ok(pg_temp.found('09820055102'), '... with a 0 in front');
 select ok(pg_temp.found(E'+91 9820055102'), '... with a non-breaking space from copy and paste');
 select ok(pg_temp.found('98200.55102'), '... with dots');
-select ok(pg_temp.found('Qorva Member'), '... and by name');
+select ok(not pg_temp.found('Qorva Member'), '... but a name leaves data problems out (0661)');
 select is((public.customer_list('{}', 50, 0) -> 'rows') @> jsonb_build_array(jsonb_build_object('client_code', (select client_code from customer.clients_all where id = (select id from fx where label = 'member')))), false,
           'browsing without a search still leaves data problems out');
 select is((public.customer_table(jsonb_build_object('q', '+91 9820055102', 'columns', jsonb_build_array('name'))) ->> 'total')::int, 1, 'the table search finds the member too');

@@ -1,16 +1,17 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { CircleCheck } from "@/components/icons";
 import {
-  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, CUSTOMER_VERIFY_OUTCOME_LABELS,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, CUSTOMER_VERIFY_OUTCOME_LABELS, hasPermission,
   type CustomerDataProblem, type CustomerFinal, type CustomerLifecycleStage, type CustomerVerifyOutcome,
 } from "@jewelos/core";
 import { calmText } from "@jewelos/core/plainWords";
+import { useOptionalAuth } from "@/auth/AuthContext";
 import { Chip } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/features/crm/CrmShared";
-import { setCustomerDataReview, type CustomerClientPage } from "@/features/customers/api";
+import { restoreCustomers, setCustomerDataReview, type CustomerClientPage } from "@/features/customers/api";
 import { invalidateSharedListFilters } from "@/features/customers/crmSession";
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
 import { formatDate } from "@/features/customers/format";
@@ -82,25 +83,33 @@ export function RecordValue({ record, fact, label, className, children }: { reco
 }
 
 /** Family ID, stage and store, and the client's categories, under the name. */
+/** With no tag to press, the status still has its place while editing. */
+function EditStatus() {
+  return useEditable({ kind: "status" }) ? <p className="relative mx-auto w-fit px-1 text-sm text-task-text"><EditSpot label="Status" target={{ kind: "status" }} />Status <span className="font-semibold">Correct</span></p> : null;
+}
+
 export function RecordMeta({ record }: { record: CustomerClientPage }) {
   const { stores, tier, other } = splitTags(record.tags);
   // The database constrains this column to these values (migration 0405 check constraint).
   const stage = clientText(record, "lifecycle_stage") as CustomerLifecycleStage | null;
   const status = record.verification?.status;
   // "Do not call" and "Verified" are said by the head itself.
-  const chips = [...tier, ...other.filter((tag) => tag.key !== "do_not_call")];
+  const chips = other.filter((tag) => tag.key !== "do_not_call");
+  const chip = (tag: (typeof chips)[number]) => <Chip className="max-w-full" key={tag.key} tone={tag.tone === "danger" ? "rose" : tag.tone === "warning" ? "amber" : tag.tone === "neutral" || tag.tone === "tier_base" ? "slate" : "gold"}><span className="truncate">{tag.label}</span></Chip>;
   return (
     <div className="mt-2 space-y-2">
+      {tier.length ? <div className="relative mx-auto flex w-fit max-w-full justify-center gap-1.5"><EditSpot label="Ticket size" target={{ kind: "field", key: "client_category" }} />{tier.map(chip)}</div> : null}
       {chips.length || (status && status !== "verified") ? (
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="relative mx-auto flex w-fit max-w-full flex-wrap justify-center gap-1.5">
+          <EditSpot label="Status" target={{ kind: "status" }} />
           {status && status !== "verified" ? <VerificationBadge status={status} /> : null}
-          {chips.map((tag) => <Chip className="max-w-full" key={tag.key} tone={tag.tone === "danger" ? "rose" : tag.tone === "warning" ? "amber" : tag.tone === "neutral" || tag.tone === "tier_base" ? "slate" : "gold"}><span className="truncate">{tag.label}</span></Chip>)}
+          {chips.map(chip)}
         </div>
-      ) : null}
+      ) : <EditStatus />}
       <p className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-sm text-task-text-muted">
         {record.family ? <span>Family ID <span className="font-semibold text-task-text">{record.family.household_code}</span></span> : null}
         <Confirmed final={finalOf(record, "name")} />
-        {stage ? <span>Stage <span className="font-semibold text-task-text">{CUSTOMER_STAGE_LABELS[stage]}</span></span> : null}
+        {stage ? <span className="relative"><EditSpot label="Stage" target={{ kind: "stage" }} />Stage <span className="font-semibold text-task-text">{CUSTOMER_STAGE_LABELS[stage]}</span></span> : null}
         {stores.length ? <span className="min-w-0 break-words">Store <span className="font-semibold text-task-text">{stores.join(", ")}</span></span> : null}
       </p>
     </div>
@@ -111,6 +120,7 @@ export function RecordMeta({ record }: { record: CustomerClientPage }) {
 export function RecordNotices({ record, onChanged }: { record: CustomerClientPage; onChanged: () => void }) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const canDelete = hasPermission(useOptionalAuth()?.access ?? null, "customers.delete");
   const doNotContact = record.archive_reason === "do_not_contact";
   const problems = record.data_problems ?? [];
   const inMain = record.data_review === "main";
@@ -122,9 +132,16 @@ export function RecordNotices({ record, onChanged }: { record: CustomerClientPag
     try { await setCustomerDataReview(String(record.client.client_code), !inMain); invalidateSharedListFilters(); onChanged(); }
     catch (reason) { setFailure(errorMessage(reason)); } finally { setSaving(false); }
   };
+  const putBack = async () => {
+    setSaving(true); setFailure(null);
+    try { await restoreCustomers(null, [String(record.client.client_code)]); invalidateSharedListFilters(); onChanged(); }
+    catch (reason) { setFailure(errorMessage(reason)); } finally { setSaving(false); }
+  };
   return (
     <div className="mb-4 space-y-2">
       {doNotContact ? <Notice tone="danger">Do not contact this customer. They asked not to be contacted, so they are hidden from the list and from calling.{archivedOn ? ` Since ${formatDate(archivedOn)}.` : ""}</Notice>
+        : record.archive_reason === "deleted" ? <Notice tone="danger"><span className="flex flex-wrap items-center gap-x-3 gap-y-2"><span className="min-w-0 flex-1 basis-56">This client was deleted{archivedOn ? ` on ${formatDate(archivedOn)}` : ""}. They are in no list, search or export.</span>
+          {canDelete ? <Button className="min-h-9" disabled={saving} onClick={() => void putBack()} variant="secondary">Put back</Button> : null}</span>{failure ? <span className="mt-1 block text-danger" role="alert">{failure}</span> : null}</Notice>
         : record.archived ? <Notice>This customer is archived{record.archive_reason ? ` (${titleCase(record.archive_reason)})` : ""}{archivedOn ? ` since ${formatDate(archivedOn)}` : ""}.</Notice> : null}
       {doNotCall ? <Notice tone="danger">Do not call this customer.</Notice> : null}
       {problems.length ? (

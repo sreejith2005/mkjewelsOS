@@ -37,20 +37,20 @@ create function pg_temp.code(p_label text) returns text language sql as $$ selec
 
 select is(pg_temp.list('{}'), 2, 'the list shows the clean customer and the one moved to the main list');
 -- 0551 (owner 2026-12-14): the people search finds everyone; browsing, filters and "Search all data" still leave them out.
-select is(pg_temp.list('{"q": "vexa probtest"}'), 9, 'a name search finds data problems too');
+select is(pg_temp.list('{"q": "vexa probtest"}'), 2, 'a name search leaves data problems out (0661)');
 select is(pg_temp.list('{"q": "9820054402"}'), 1, 'and so does a phone number search');
 select is(pg_temp.list(jsonb_build_object('q', pg_temp.code('staff'))), 1, 'and a customer code');
 select is(pg_temp.list(jsonb_build_object('q', (select h.household_code from customer.households h join customer.clients c on c.household_id = h.id where c.id = (select id from fx where label = 'employee')))), 1, 'and a family code');
 select is(pg_temp.list('{"data": [{"q": "vexburg"}]}'), 2, '"Search all data" does not bring them in');
 select is(pg_temp.list('{"q": "vexa probtest", "include_data_problems": true}'), 9, 'Include data problems shows every one of them');
 select is((public.customer_list('{"q": "vexa probtest", "include_data_problems": true}', 50, 0) ->> 'data_problem_total')::int, 7, '... and says how many shown have one');
-select is((public.customer_list('{"q": "vexa probtest"}', 50, 0) ->> 'data_problem_total')::int, 7, 'a search says how many found have one');
+select is((public.customer_list('{"q": "vexa probtest"}', 50, 0) ->> 'set_aside')::int, 7, 'a search says how many are set aside');
 select is(pg_temp.list('{"data_problems": ["staff"]}'), 1, 'the Data problems filter still shows its kind');
 
-select is((public.customer_table('{"q": "vexa probtest", "columns": ["name"]}') ->> 'total')::int, 9, 'the table search finds them too');
+select is((public.customer_table('{"q": "vexa probtest", "columns": ["name"]}') ->> 'total')::int, 2, 'the table search leaves them out too');
 select is((public.customer_table('{"data": [{"q": "vexburg"}], "columns": ["name"]}') ->> 'total')::int, 2, '... and with "Search all data"');
 select is((public.customer_table('{"q": "vexa probtest", "include_data_problems": true, "columns": ["name"]}') ->> 'total')::int, 9, '... and includes them when asked');
-select is((public.customer_export_start('{"reason": "Test export 0544", "columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest"}}') ->> 'total')::int, 9, 'an export of a search exports what the search shows');
+select is((public.customer_export_start('{"reason": "Test export 0544", "columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest"}}') ->> 'total')::int, 2, 'an export of a search exports what the search shows');
 select is((public.customer_export_start(jsonb_build_object('reason', 'Test export 0544', 'columns', jsonb_build_array('name'), 'file_type', 'csv',
   'table', jsonb_build_object('codes', jsonb_build_array(pg_temp.code('clean'), pg_temp.code('staff'))))) ->> 'total')::int, 1, '... and so does an export of ticked rows');
 select is((public.customer_export_start('{"reason": "Test export 0544", "columns": ["name"], "file_type": "csv", "table": {"q": "vexa probtest", "include_data_problems": true}}') ->> 'total')::int, 9, '... unless included');
