@@ -1,4 +1,3 @@
-import { BROWSER_ALERT_REGISTRATION_KEY as KEY } from "./alertRegistrationStorage";
 import { loadBrowserAlertKey, registerBrowserAlerts, unregisterBrowserAlerts } from "@jewelos/data/notifications/browserAlerts";
 import { nativeCallsVersion } from "@/features/calling/nativeCalls";
 
@@ -9,6 +8,7 @@ import { nativeCallsVersion } from "@/features/calling/nativeCalls";
  */
 export type BrowserAlertState = "on" | "off" | "blocked" | "install" | "unavailable";
 
+const KEY = "jewelos.browserAlerts";
 const saved = (): string | null => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
 const save = (profileId: string | null) => { try { if (profileId) window.localStorage.setItem(KEY, profileId); else window.localStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
 

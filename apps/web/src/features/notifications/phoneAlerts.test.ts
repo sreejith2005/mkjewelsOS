@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ registerPushDevice: vi.fn(), unregisterPushDevice: vi.fn(), sendNativeCalls: vi.fn(), version: vi.fn(() => 4), overlay: vi.fn(() => null) }));
-vi.mock("@jewelos/api-client", () => ({ supabasePublicConfig: { url: "https://abc.supabase.co", anonKey: "public-anon-key-0123456789" } }));
-vi.mock("@jewelos/data/notifications/phoneAlerts", () => ({ registerPushDevice: api.registerPushDevice, unregisterPushDevice: api.unregisterPushDevice }));
+const api = vi.hoisted(() => ({ signOut: vi.fn(), revokeOther: vi.fn(), registerPushDevice: vi.fn(), unregisterPushDevice: vi.fn(), sendNativeCalls: vi.fn(), version: vi.fn(() => 4), overlay: vi.fn(() => null) }));
+vi.mock("@jewelos/api-client", () => ({ supabase: { auth: { signOut: api.signOut } }, supabasePublicConfig: { url: "https://abc.supabase.co", anonKey: "public-anon-key-0123456789" } }));
+vi.mock("@jewelos/data/notifications/phoneAlerts", () => ({ registerPushDevice: api.registerPushDevice, revokeOtherAlertRegistrations: api.revokeOther, unregisterPushDevice: api.unregisterPushDevice }));
 vi.mock("@/features/calling/nativeCalls", () => ({ sendNativeCalls: api.sendNativeCalls, nativeCallsVersion: api.version, overlayBridge: api.overlay }));
 
-import { phoneAlertsAvailable, startPhoneAlerts, stopPhoneAlerts } from "./phoneAlerts";
+import { phoneAlertsAvailable, signOutOtherDevices, startPhoneAlerts, stopPhoneAlerts } from "./phoneAlerts";
 
 const status = (deviceId: string | null) => ({ installation_id: "11111111-1111-4111-8111-111111111111", device_id: deviceId, notifications: true, battery: true });
 
@@ -31,6 +31,16 @@ describe("phone alerts", () => {
     expect(api.registerPushDevice).toHaveBeenCalledTimes(1);
     await startPhoneAlerts("someone-else");
     expect(api.registerPushDevice).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends other sessions before revoking their alert registrations", async () => {
+    api.sendNativeCalls.mockResolvedValue(status("current-device"));
+    api.signOut.mockResolvedValue({ error: null });
+    api.revokeOther.mockResolvedValue(undefined);
+    await signOutOtherDevices();
+    expect(api.signOut).toHaveBeenCalledWith({ scope: "others" });
+    expect(api.revokeOther).toHaveBeenCalledWith({ deviceId: "current-device", endpoint: null });
+    expect(api.revokeOther.mock.invocationCallOrder[0]).toBeGreaterThan(api.signOut.mock.invocationCallOrder[0]!);
   });
 
   it("unregisters on sign-out", async () => {

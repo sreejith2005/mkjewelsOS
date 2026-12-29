@@ -1,6 +1,5 @@
-import { PHONE_ALERT_REGISTRATION_KEY as KEY } from "./alertRegistrationStorage";
-import { supabasePublicConfig } from "@jewelos/api-client";
-import { registerPushDevice, unregisterPushDevice } from "@jewelos/data/notifications/phoneAlerts";
+import { supabase, supabasePublicConfig } from "@jewelos/api-client";
+import { registerPushDevice, revokeOtherAlertRegistrations, unregisterPushDevice } from "@jewelos/data/notifications/phoneAlerts";
 import { nativeCallsVersion, overlayBridge, sendNativeCalls } from "@/features/calling/nativeCalls";
 import { currentBrowserPushEndpoint, resumeBrowserAlerts, stopBrowserAlerts } from "./browserAlerts";
 
@@ -9,6 +8,7 @@ export type PhoneAlertsStatus = Readonly<{ installation_id: string; device_id: s
   /** App 6 (migration 0657): the phone maker's own list of apps that may run in the background; "ask" until it was opened once. */
   autostart?: "not_needed" | "ask" | "opened" }>;
 
+const KEY = "jewelos.phoneAlerts";
 type Saved = { profileId: string; deviceId: string };
 
 function saved(): Saved | null {
@@ -47,9 +47,15 @@ export async function startPhoneAlerts(profileId: string, options: Readonly<{ fo
   return next;
 }
 
-export async function currentAlertRegistration(): Promise<{ deviceId: string | null; endpoint: string | null }> {
-  if (phoneAlertsAvailable()) return { deviceId: (await phoneAlertsStatus()).device_id, endpoint: null };
-  return { deviceId: null, endpoint: await currentBrowserPushEndpoint() };
+export async function signOutOtherDevices(): Promise<void> {
+  const app = phoneAlertsAvailable();
+  const deviceId = app ? (await phoneAlertsStatus()).device_id : null;
+  const endpoint = app ? null : await currentBrowserPushEndpoint();
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) throw new Error("Could not sign out other devices.");
+  await revokeOtherAlertRegistrations({ deviceId, endpoint }).catch(() => {
+    throw new Error("Other sessions ended. Try again to stop their alerts.");
+  });
 }
 
 /** Signing out: the server forgets this phone and the app stops asking. Never blocks sign-out for long. */

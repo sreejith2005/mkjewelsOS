@@ -7,7 +7,6 @@ import { DEFAULT_USER_PREFERENCES, builtinAccessContext, validateAccessContext, 
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { usernameLoginFunctionError } from "./functionError";
 import { invalidateMasterOptions } from "@/features/dropdowns/api";
-import { forgetAlertRegistrations } from "@/features/notifications/alertRegistrationStorage";
 import { resetCrmSessionState } from "@/features/customers/crmSessionReset";
 
 type AuthStatus = "loading" | "unavailable" | "signed_out" | "authenticated" | "incomplete" | "blocked";
@@ -185,7 +184,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileUserId.current = null;
     invalidateMasterOptions();
     resetCrmSessionState();
-    forgetAlertRegistrations();
+    // A later sign-in must register again if this device was revoked remotely.
+    try {
+      for (const key of ["jewelos.phoneAlerts", "jewelos.browserAlerts"]) localStorage.removeItem(key);
+    } catch { /* Browser storage may be unavailable. */ }
     setPreferences(DEFAULT_USER_PREFERENCES);
     setSession(null);
     setProfile(null);

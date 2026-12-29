@@ -17,7 +17,6 @@ export function ReminderSettings() {
   const [preview, setPreview] = useState<ReminderActivationPreview | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [hoursDraft, setHoursDraft] = useState<{ alerts_from: string; alerts_until: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -36,7 +35,6 @@ export function ReminderSettings() {
     setSaving(true); setError(null); setMessage(null);
     try {
       setPolicy(await saveNotificationPolicy(input));
-      if (input.alerts_from !== undefined || input.alerts_until !== undefined) setHoursDraft(null);
       setMessage(done);
       await refresh();
     }
@@ -57,14 +55,17 @@ export function ReminderSettings() {
   };
 
   if (!policy) return error ? <Notice tone="danger">{error}</Notice> : <p className="text-sm text-task-text-muted">Loading reminder settings…</p>;
-  const hours = hoursDraft ?? { alerts_from: policy.alerts_from ?? "11:00", alerts_until: policy.alerts_until ?? "21:00" };
+  const alertsFrom = policy.alerts_from ?? "11:00";
+  const alertsUntil = policy.alerts_until ?? "21:00";
   const saveHours = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (hours.alerts_from >= hours.alerts_until) {
-      setError("Alerts until must be later than Alerts from.");
-      return;
+    const fields = new FormData(event.currentTarget);
+    const from = String(fields.get("from"));
+    const until = String(fields.get("until"));
+    if (from >= until) { setError("Alerts until must be later than Alerts from."); return; }
+    if (from !== alertsFrom || until !== alertsUntil) {
+      void save({ alerts_from: from, alerts_until: until }, "Alert hours saved.");
     }
-    void save(hours, "Alert hours saved.");
   };
   const toggle = (key: "due_today_enabled" | "due_soon_enabled" | "overdue_enabled" | "escalations_enabled", label: string, hint: string) => (
     <label className="flex items-start gap-3 rounded-lg border border-task-border p-3">
@@ -79,19 +80,19 @@ export function ReminderSettings() {
       {message ? <Notice tone="task">{message}</Notice> : null}
       {policy.delivery_paused ? <Notice tone="danger">Reminders are paused. No new reminders are created and none are sent. Tasks are not affected.</Notice> : null}
 
-      <form className="ds-card space-y-3 p-4" onSubmit={saveHours}>
+      <form className="ds-card space-y-3 p-4" key={alertsFrom + alertsUntil} onSubmit={saveHours}>
         <h2 className="font-extrabold text-task-text">Alert hours (India time)</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold text-task-text">
             Alerts from
-            <input className="task-field mt-1 min-h-11" disabled={saving} onChange={(event) => setHoursDraft({ ...hours, alerts_from: event.target.value })} required type="time" value={hours.alerts_from} />
+            <input className="task-field mt-1 min-h-11" defaultValue={alertsFrom} disabled={saving} name="from" required type="time" />
           </label>
           <label className="text-sm font-semibold text-task-text">
             Alerts until
-            <input className="task-field mt-1 min-h-11" disabled={saving} onChange={(event) => setHoursDraft({ ...hours, alerts_until: event.target.value })} required type="time" value={hours.alerts_until} />
+            <input className="task-field mt-1 min-h-11" defaultValue={alertsUntil} disabled={saving} name="until" required type="time" />
           </label>
         </div>
-        <Button className="min-h-11" disabled={saving || hoursDraft === null} type="submit">Save alert hours</Button>
+        <Button className="min-h-11" disabled={saving} type="submit">Save alert hours</Button>
       </form>
 
       <SenderStatusCard />
@@ -121,7 +122,7 @@ export function ReminderSettings() {
       <article className="ds-card p-4">
         <h2 className="flex items-center gap-2 font-extrabold tracking-[-0.02em] text-task-text"><AlarmClock className="size-4 text-task-accent"/> Task reminders</h2>
         <p className="mt-1 text-sm text-task-text-muted">
-          {policy.task_reminders_enabled ? `On since ${displayDate(policy.reminders_active_from)}. Deadlines before that time are not reminded one by one.` : "Off. Check the dry run first: switching on never replays old deadlines."}
+          {policy.task_reminders_enabled ? `On since ${displayDate(policy.reminders_active_from)}.` : "Off. Run the dry run first."}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => void runPreview()} variant="secondary">Dry run</Button>
