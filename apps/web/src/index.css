@@ -627,6 +627,7 @@
   /* Dialogs (frame 20) and side sheets (frame 50): rose, 28 px corners. */
   html[data-interface="focus"] [data-ui="modal"] { background-color: rgb(var(--focus-sheet)); border-color: rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); border-radius: 1.75rem 1.75rem 0 0; }
   @media (min-width: 640px) { html[data-interface="focus"] [data-ui="modal"] { border-radius: 1.75rem; } }
+  html[data-interface="focus"] [data-ui="sheet"] { background-color: rgb(var(--focus-sheet)); }
   html[data-interface="focus"] [data-ui="modal"] > header { background-color: rgb(var(--focus-sheet)); }
   html[data-interface="focus"] [data-ui="sheet"] { background-color: rgb(var(--focus-sheet)); border-color: rgb(var(--focus-panel-edge) / var(--focus-panel-edge-alpha)); }
   @media (min-width: 768px) { html[data-interface="focus"] [data-ui="sheet"] { border-radius: 1.75rem; } }

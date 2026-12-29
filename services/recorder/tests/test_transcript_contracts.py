@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from contracts import SCHEMAS, SCHEMA_DIR, TranscriptFinalize, schema_text
+from readable import Reader
 from recorder import Fault, object_key, scope_from_session
 from redact import quote_in, redact
 from transcript import build_revision_segments, segment_id, speaker, strip_transcript_overlap
@@ -105,3 +106,33 @@ def test_final_job_finalizes_transcript_only_when_enabled(enabled):
         assert finals[0]['stt_model'] == 'indic-conformer-600m'
         assert finals[0]['segments'][0]['speaker'] == 'unknown', 'weak diarization never labelled employee'
         assert finals[0]['lease_token'] == job['lease_token']
+
+
+def test_a_finished_conversation_gets_its_readable_lines_before_it_is_stored():
+    session = {key: str(uuid4()) for key in ('id', 'device_id', 'employee_id', 'branch_id', 'tenant_id')}
+    digest = 'a' * 64
+    chunks = [dict(sequence=0, sha256=digest, object_key=object_key(scope_from_session(session), 0, digest))]
+    calls = []
+
+    class Boundary:
+        async def call(self, action, payload):
+            calls.append((action, payload))
+            return {'job': dict(id=str(uuid4()), lease_token=str(uuid4()), session=session, kind='final', sequence=-1, chunks=chunks)} if action == 'claim_job' else {'accepted': True}
+
+    class Objects:
+        async def signed_read(self, key): return 'https://private.invalid/object'
+
+    class Processor:
+        async def transcribe(self, job, manifest):
+            return {'provider': 'sarvam', 'model': 'saaras:v4', 'diarization_provider': 'sarvam', 'segments': [{'sequence': 0, 'text': 'कितना है?', 'started_ms': 0, 'ended_ms': 900, 'utterances': [
+                {'offset_ms': 0, 'end_offset_ms': 900, 'text': 'कितना है?', 'voice': '0:1', 'speaker_role': 'customer', 'speaker_confidence': .9}]}]}
+
+    class Model:
+        async def complete(self, system, user):
+            return '{"lines":[{"n":1,"roman":"kitna hai?","english":"How much is it?"}]}'
+
+    asyncio.run(Worker(Boundary(), Objects(), Processor(), finalize_transcripts=True, reader=Reader(Model())).once())
+    stored = next(p for a, p in calls if a == 'transcript_finalize')
+    line = stored['segments'][0]
+    assert (line['raw_text'], line['display_text'], line['translation_en'], line['speaker']) == ('कितना है?', 'kitna hai?', 'How much is it?', 'customer')
+    assert 'voice' not in line and stored['diarization_provider'] == 'sarvam' and calls[-1][1]['success'] is True

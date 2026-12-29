@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { EyeOff, GitMerge, Pencil } from "@/components/icons";
+import { EyeOff, GitMerge, ListChecks, Pencil, Trash2 } from "@/components/icons";
 import { clientPageLabel, CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, CUSTOMER_MASTER_PATH, CUSTOMER_VERIFY_STATUS_LABELS, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
 import type { SummaryProof } from "@jewelos/core/clientSummary";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui";
 import { replaceUrl } from "@/lib/backStack";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { loadCustomerProfileRead, type CustomerClientPage } from "@/features/customers/api";
+import { customerDeleteRequest, loadCustomerProfileRead, type CustomerClientPage } from "@/features/customers/api";
 import { crmReturnFor, goCrmBack, invalidateSharedListFilters, openFromCrm, recallView, rememberView, takePendingScroll } from "@/features/customers/crmSession";
 import { CustomerMatchedStrip } from "@/features/customers/CustomerSearchProof";
 import { CustomerRelationshipsPanel } from "@/features/customers/CustomerRelationshipsPanel";
@@ -36,12 +36,14 @@ import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 // Opened by a press, so they stay out of the page until then.
 const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
+const ClientQuickEdit = lazy(() => import("@/features/customers/ClientQuickEdit").then((module) => ({ default: module.ClientQuickEdit })));
+const DeleteClientsDialog = lazy(() => import("@/features/customers/DeleteClients").then((module) => ({ default: module.DeleteClientsDialog })));
 const SavedFilterClientDialog = lazy(() => import("@/features/customers/CustomerSavedFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
 const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
 
 type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";
 type Fold = "consent" | "verification" | "channels" | "origin";
-type Open = "follow_up" | "remark" | "consent" | "consent_history" | "merge" | "saved" | null;
+type Open = "follow_up" | "remark" | "consent" | "consent_history" | "merge" | "saved" | "details" | "delete" | null;
 
 /** Puts the page back where it was once what was on screen is there again (its sections load on their own). */
 function useScrollBack(ready: boolean) {
@@ -175,6 +177,8 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
     ...(hasPermission(access, "customers.merge") && !record.archived ? [{ label: "Merge", icon: GitMerge, onSelect: () => setOpen("merge") }] : []),
     // A person's word about a saved filter that keeps clients out of All clients (0653).
     ...(hasPermission(access, "customers.manage_saved_filters") ? [{ label: "Saved filters", icon: EyeOff, onSelect: () => setOpen("saved") }] : []),
+    ...(canEdit ? [{ label: "All details", icon: ListChecks, onSelect: () => { editing.stop(); setOpen("details"); } }] : []),
+    ...(hasPermission(access, "customers.delete") && !record.archived ? [{ label: "Delete", icon: Trash2, onSelect: () => setOpen("delete") }] : []),
   ] : [];
   const canSeeHistory = hasPermission(access, "customers.view_edit_history") || hasPermission(access, "customers.edit");
 
@@ -191,7 +195,7 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
         {canEdit ? <button aria-pressed={editing.active} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold", editing.active ? "bg-gold/20 text-task-text" : "text-task-text-muted hover:bg-task-muted hover:text-task-text")} onClick={() => editing.active ? editing.stop() : editing.start()} type="button"><Pencil aria-hidden className="h-4 w-4" />Edit</button> : null}
         {more.length ? <ActionMenu className="reading-keep" items={more} label="More" /> : null}
       </div>
-      <ClientHead data={data} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={(
+      <ClientHead data={data} type={record ? { client: data.client.segment === "buyer" || (Array.isArray(record.client.buyer_marks) && record.client.buyer_marks.length > 0), edit: <EditSpot label="Client or lead" target={{ kind: "segment" }} /> } : undefined} meta={record ? <RecordMeta record={record} /> : undefined} navigate={navigate} onFollowUp={() => setOpen("follow_up")} onRemark={() => setOpen("remark")} title={(
         <div className="relative mx-auto w-fit max-w-full px-7">
           <h1 className="break-words text-2xl font-extrabold leading-8 tracking-[-0.02em] text-task-text">{data.client.name ?? "Name not given"}</h1>
           <EditSpot label="Name" target={{ kind: "name" }} />
@@ -311,6 +315,8 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
       {open === "consent_history" ? <ConsentHistoryDrawer clientCode={code} clientName={name} onClose={() => setOpen(null)} /> : null}
       <Suspense fallback={null}>
         {open === "saved" ? <SavedFilterClientDialog code={code} name={name} onClose={() => { setOpen(null); invalidateSharedListFilters(); }} /> : null}
+        {open === "details" ? <ClientQuickEdit code={code} name={name} onChanged={recordChanged} onClose={() => setOpen(null)} /> : null}
+        {open === "delete" ? <DeleteClientsDialog onClose={() => setOpen(null)} onDeleted={() => { setOpen(null); invalidateSharedListFilters(); changed(); }} request={customerDeleteRequest(null, [code])} /> : null}
         {open === "merge" ? <CustomerMergeDrawer clientCode={code} onClose={() => setOpen(null)} onMerged={(kept) => { setOpen(null); invalidateSharedListFilters(); if (kept === code) changed(); else navigate(pathOf(kept)); }} /> : null}
       </Suspense>
       {editing.node}

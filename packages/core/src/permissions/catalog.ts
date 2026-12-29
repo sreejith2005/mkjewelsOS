@@ -196,6 +196,8 @@ export const PERMISSION_CATALOG = [
   modulePermission("training.view", "training", "Help", "Open Training Videos", "Short how-to videos for the sections the person can open, and the welcome journey on a new device."),
   // Migration 0653: saved filters of the Client database.
   { key: "customers.manage_saved_filters", kind: "action", category: "CRM", label: "Manage shared client filters", description: "In the Client database, share a saved filter with everyone, change or delete a shared one, keep its clients out of All clients, and add or remove single clients by hand. Everyone who can open the Client database saves and uses their own without it.", defaultRoles: ["super_admin"], pageId: null },
+  // Migration 0661: the Clients list.
+  { key: "customers.delete", kind: "action", category: "CRM", label: "Delete clients", description: "In the Client database, delete one client or many at once, see who was deleted and put them back. A deleted client is in no list, search, count, export or calling list, and the sheets do not bring them back; a store visit or a purchase does.", defaultRoles: ["super_admin"], pageId: null },
 ] as const satisfies readonly PermissionDefinition[];
 
 export type PermissionKey = (typeof PERMISSION_CATALOG)[number]["key"];

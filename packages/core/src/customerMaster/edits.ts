@@ -5,6 +5,12 @@
  * their list. Every save names the version it started from.
  */
 
+import type { CustomerDataProblem, CustomerLifecycleStage } from "./list";
+
+/** What a person can say about a client's data: nothing is wrong, or the one thing that is. */
+export type CustomerStatus = "ok" | Exclude<CustomerDataProblem, "employee">;
+export const CUSTOMER_STATUSES: readonly CustomerStatus[] = ["ok", "wrong_number", "number_not_exist", "invalid_number", "wrong_data", "not_customer", "staff"];
+
 export type CustomerEditField = Readonly<{
   key: string;
   label: string;
@@ -33,6 +39,9 @@ export type CustomerEditForm = Readonly<{
   probable_buyer?: boolean;
   segment_correction: "buyer" | "lead" | null;
   billing_purchase: boolean;
+  /** Migration 0661; absent before it. `problems` is what is in force, `problems_found` what the sheets and calls say. */
+  status_correction?: CustomerStatus | null; problems?: readonly CustomerDataProblem[]; problems_found?: readonly CustomerDataProblem[];
+  stage?: CustomerLifecycleStage; stage_correction?: CustomerLifecycleStage | null;
   buyer_marks: readonly string[] | null;
   fields: readonly CustomerEditField[];
 }>;
@@ -52,6 +61,9 @@ export type CustomerEditChange =
   | Readonly<{ type: "remove_phone"; phone: string }>
   | Readonly<{ type: "restore"; decision: string }>
   | Readonly<{ type: "segment"; value: "buyer" | "lead" | null }>
+  // Migration 0661. Null gives the decision back to the records.
+  | Readonly<{ type: "classify"; key: "status"; value: CustomerStatus | null }>
+  | Readonly<{ type: "classify"; key: "lifecycle_stage"; value: CustomerLifecycleStage | null }>
   | Readonly<{ type: "name"; value: string }>
   | Readonly<{ type: "add_phone"; phone: string; kind: Exclude<CustomerPhoneKind, "primary"> }>
   | Readonly<{ type: "primary_phone"; phone: string }>

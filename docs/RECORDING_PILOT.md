@@ -35,11 +35,13 @@ Edge server configuration:
 The step-by-step AWS build, exact secret names and where each one lives, the device
 matrix and the activation order are in `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md`.
 See `services/recorder/README.md` for AWS instance-role/S3/KMS/TLS/queue limits,
-worker deployment, optional private GPU adapter and alert signal contract. AWS
+worker deployment, the speech service and alert signal contract. With the default speech engine the audio of a
+finished conversation goes to Sarvam AI (India) for its text; with a GPU engine it stays on the server. The consent
+text and the staff notice must name whichever is used. AWS
 never receives a Supabase service-role key. The Edge worker exposes only narrow
 recorder RPC actions; credentials are never browser configuration or URL fields.
 Start the real configured processor/worker before enabling capture. Ingestion
-readiness alone does not prove GPU availability, latency or model correctness.
+readiness alone does not prove that speech to text works, its latency or its correctness.
 
 ## Capture and recovery
 

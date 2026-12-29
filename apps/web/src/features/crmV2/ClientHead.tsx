@@ -12,10 +12,12 @@ import { formatPhone } from "@/features/crm/CrmShared";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 /** Who the client is and what can be done now: Client 360 and the panel beside Follow-ups. */
-export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below, meta }: {
+export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below, meta, type }: {
   data: CrmV2Client360; navigate: (to: string) => void; onFollowUp: () => void; onRemark: () => void; title?: ReactNode; below?: ReactNode;
   /** What the record adds under the name (CRM V1). */
   meta?: ReactNode;
+  /** Client or Lead as the record has it, with its place to correct it (CRM V1). */
+  type?: Readonly<{ client: boolean; edit: ReactNode }> | undefined;
 }) {
   const access = useOptionalAuth()?.access;
   const [busy, setBusy] = useState(false);
@@ -33,14 +35,14 @@ export function ClientHead({ data, navigate, onFollowUp, onRemark, title, below,
     catch (caught) { setError(errorMessage(caught)); }
     finally { setBusy(false); }
   };
-  const bought = client.segment === "buyer" || data.journey.counts.purchase > 0;
+  const bought = type ? type.client : client.segment === "buyer" || data.journey.counts.purchase > 0;
   return (
     <div className="text-center">
       <Avatar className="mx-auto ring-4 ring-task-bg" name={client.name ?? code} size={92} />
       <div className="mt-3">{title ?? <p className="break-words text-xl font-extrabold leading-7 tracking-[-0.02em] text-task-text">{client.name ?? "Name not given"}</p>}</div>
       <p className="mt-0.5 break-words text-[15px] tabular-nums text-task-text-muted">{primary ? <span className="whitespace-nowrap">{formatPhone(primary)}, </span> : null}<span className="whitespace-nowrap">{code}</span></p>
       <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-        <Chip tone={bought ? "green" : "slate"}>{bought ? "Client" : "Lead"}</Chip>
+        <span className="relative inline-flex">{type?.edit}<Chip tone={bought ? "green" : "slate"}>{bought ? "Client" : "Lead"}</Chip></span>
         {data.next_follow_up?.kind === "hot" ? <Chip tone="rose">Hot</Chip> : null}
         {client.verify_status === "verified" ? <Chip tone="green">Verified</Chip> : null}
         {client.do_not_call ? <Chip tone="rose">Do not call</Chip> : null}

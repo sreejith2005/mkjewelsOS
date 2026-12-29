@@ -32,8 +32,12 @@ EVENT_BATCH_BYTES = 1_000_000
 
 
 def final_deadline(chunks: int) -> int:
-    """Time for a whole conversation: its own length and two minutes, at most an hour."""
-    return min(3600, 120 + chunks * CHUNK_SECONDS)
+    """Time for a whole conversation: its own length and six minutes (four are for readable.py), at least 20 minutes (a cloud service may queue)."""
+    return min(4200, max(1200, 360 + chunks * CHUNK_SECONDS))
+
+
+class Reader(Protocol):
+    async def prepare(self, segments: list[dict[str, Any]]) -> None: ...
 
 
 class Processor(Protocol):
@@ -58,7 +62,7 @@ def batches(events: list[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
 
 class Worker:
     def __init__(self, boundary: Boundary, objects: Objects, processor: Processor, worker_id: str | None = None, coaching_enabled: bool = False,
-                 finalize_transcripts: bool = False, live_text: bool = True):
+                 finalize_transcripts: bool = False, live_text: bool = True, reader: Reader | None = None):
         self.boundary,self.objects,self.processor=boundary,objects,processor
         self.worker_id = worker_id or str(uuid4())
         self.coaching_enabled = coaching_enabled
@@ -66,6 +70,7 @@ class Worker:
         self.finalize_transcripts = finalize_transcripts
         # Without live text the GPU works only on finished conversations.
         self.live_text = live_text
+        self.reader = reader  # Roman letters, English and speakers (readable.py).
 
     async def once(self) -> bool:
         job = (await self.boundary.call('claim_job' if self.live_text else 'claim_final', {'worker_id':self.worker_id})).get('job')
@@ -94,6 +99,8 @@ class Worker:
                 result, stt_meta = processor_metadata(await self.processor.transcribe(job,manifest))
                 if not isinstance(result,list) or len(result)>7200:
                     raise Fault(422,'invalid_processor_response')
+                if final and self.reader and self.finalize_transcripts:
+                    await self.reader.prepare(result)
                 seen=set()
                 events=[]
                 for segment in result:

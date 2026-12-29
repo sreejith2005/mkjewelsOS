@@ -8,6 +8,7 @@ export {
   loadCustomerMergeCandidates, loadCustomerMergeCompare, mergeCustomers, loadCustomerMerges, undoCustomerMerge,
   loadCustomerRelationships, loadCustomerFamilyLinks, updateCustomerFamilyLink, changeCustomerFamily, setCustomerReferrer, undoCustomerRelationshipEdit,
   loadCustomerViewPrefs, saveCustomerViewPrefs, saveCustomerColumnSets, loadCustomerFieldCounts, loadCustomerSourcesSummary,
+  customerDeleteRequest, previewCustomerDelete, deleteCustomers, restoreCustomers, loadCustomerDeletions,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,
   setCustomerStdPolicy, reprocessCustomerStd, loadCustomerRefValues, saveCustomerRefValue,
@@ -25,5 +26,5 @@ export type {
   CustomerStdOverview, CustomerStdField, CustomerStdQueue, CustomerStdQueueItem, CustomerStdDecision, CustomerStdRule, CustomerRefValue, CustomerRefOption,
   CustomerStdAiSuggestion, CustomerStdAiSuggestions, CustomerStdAiOutput, CustomerStdAiProgress, CustomerStdRulesOverview, CustomerStdRulesField, CustomerNameReason, CustomerNameReview, CustomerNameReviewItem,
   CustomerStdBoard, CustomerStdBoardFilter, CustomerStdBoardItem, CustomerStdBoardStatus, CustomerStdBoardKey,
-  CustomerExportPick, CustomerExportStart, CustomerExportHistoryItem, CustomerExportRowsPage,
+  CustomerDeletePreview, CustomerDeletion, CustomerExportPick, CustomerExportStart, CustomerExportHistoryItem, CustomerExportRowsPage,
 } from "@jewelos/data/customers/api";

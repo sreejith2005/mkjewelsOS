@@ -237,7 +237,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
         hero ? "overflow-hidden" : "pt-[env(safe-area-inset-top)]",
         side === "left" ? "max-w-[min(20rem,85vw)] pl-[env(safe-area-inset-left)]" : "sm:rounded-l-[26px]",
         side === "left" ? null : width === "md" ? "sm:max-w-md" : width === "lg" ? "sm:max-w-2xl" : "sm:max-w-4xl",
-      )} onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
+      )} data-ui="sheet" onKeyDown={trap} ref={panelRef} role="dialog" tabIndex={-1}>
         {hero ? <div className="hero-card-green relative shrink-0 px-5 pb-12 pt-[max(1.25rem,env(safe-area-inset-top))]">{hero}<button aria-label="Close" className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full text-hero-muted hover:text-hero-text" onClick={onClose} type="button"><X aria-hidden className="h-5 w-5" /></button></div> : null}
         <header className={cn("flex shrink-0 items-center gap-2 px-4 sm:px-5", hero ? "relative -mt-7 min-h-16 rounded-t-[26px] bg-task-bg pt-2" : "min-h-16")}>
           <div className="min-w-0 flex-1">

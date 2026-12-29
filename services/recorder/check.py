@@ -18,6 +18,7 @@ from uuid import uuid4
 from adapters import EdgeBoundary, PrivateGPU
 from analysis import analyze_job
 from production import _analyzer, _hosts, dependencies
+from readable import Reader
 from recorder import Fault
 from transcript import build_revision_segments
 
@@ -27,7 +28,14 @@ HELP = {
     'boundary_unavailable': 'Supabase could not be reached. Check RECORDER_EDGE_URL.',
     'object_unavailable': 'The bucket refused. Check RECORDER_BUCKET, RECORDER_KMS_KEY_ARN and that this server has the role from aws.yaml.',
     'object_not_erased': 'Audio can be written but not erased. Update the stack from the newest aws.yaml.',
-    'processor_unavailable': 'Speech to text is not ready. The first start downloads several GB: wait ten minutes, then see  docker compose logs processor',
+    'processor_unavailable': 'Speech to text is not ready. On a GPU server the first start downloads several GB: wait ten minutes. Then see  docker compose logs --tail 50 speech',
+    'speech_key_refused': 'Sarvam refused the key. Make a new one at dashboard.sarvam.ai and run  sudo bash setup.sh ask',
+    'speech_no_credit': 'The Sarvam account has no credit left. Add some at dashboard.sarvam.ai. Waiting conversations are tried again by themselves for a while.',
+    'speech_busy': 'Sarvam is limiting requests at the moment. Try again in a few minutes.',
+    'speech_request_refused': 'Sarvam did not accept the request. Check PROCESSOR_SARVAM_MODEL and PROCESSOR_KEYTERMS.',
+    'speech_job_failed': 'Sarvam could not transcribe the recording. Try again.',
+    'speech_timeout': 'Sarvam took too long. Try again later.',
+    'speech_unavailable': 'Sarvam could not be reached or had a problem. Try again in a few minutes.',
     'analyzer_access_denied': 'Amazon Bedrock refused. Send one message to the model in the Bedrock playground (it asks for the first-use form), and use a model in Mumbai or an id that starts with in.',
     'analyzer_model_not_found': 'No model with that name, or the first-use form for Claude was not sent yet (Bedrock > Playgrounds; it takes up to 15 minutes to count). Check RECORDER_ANALYZER_MODEL. For Ollama run setup.sh, which downloads the model.',
     'analyzer_request_invalid': 'The model did not accept the request. Check RECORDER_ANALYZER_MODEL and leave RECORDER_ANALYZER_EFFORT empty.',
@@ -121,7 +129,14 @@ async def main() -> int:
     if await step('Audio storage: write and read', storage()):
         async def speech():
             gpu = PrivateGPU(os.environ['RECORDER_GPU_URL'], os.environ['RECORDER_GPU_TOKEN'], _hosts('RECORDER_GPU'))
-            result = await gpu.transcribe({'id': str(uuid4()), 'kind': 'final', 'session': {'id': str(run)}}, manifest)
+            try:
+                result = await gpu.transcribe({'id': str(uuid4()), 'kind': 'final', 'session': {'id': str(run)}}, manifest)
+            except Fault as exc:
+                if options.audio or exc.code != 'speech_job_failed':
+                    raise
+                return ('Sarvam accepts the key and the audio (this test is two silent seconds, so there are no words)',)
+            if options.audio and os.environ.get('RECORDER_READABLE') == 'true':
+                await Reader(_analyzer('RECORDER_READER')).prepare(result['segments'])
             transcript.extend(build_revision_segments(str(run), result['segments']))
             return (f"{result.get('model')}, speakers {'on' if result.get('diarization_provider') else 'off'}",)
         await step('Speech to text', speech())
@@ -136,8 +151,19 @@ async def main() -> int:
     if options.audio:
         print('\nTranscript')
         for s in segments:
-            print(f"  {s['start_ms'] // 60000}:{s['start_ms'] // 1000 % 60:02d}  {s['speaker']:<9} {s['raw_text']}")
+            print(f"  {s['start_ms'] // 60000}:{s['start_ms'] // 1000 % 60:02d}  {s['speaker']:<9} {s['raw_text']}" + (f"\n{'':17}{s['translation_en']}" if s.get('translation_en') else ''))
         print()
+
+    async def readable():
+        reader = _analyzer('RECORDER_READER')
+        line = {'text': 'नमस्ते, यह set कितने का है?'}
+        await Reader(reader).prepare([{'sequence': 0, 'utterances': [line]}])
+        if not line.get('display_text') or not line.get('translation_en'):
+            await reader.complete('Answer with one word.', 'Hello')     # Says what is wrong with the model, if it is that.
+            raise ValueError(f'{reader.model} answered, but not in the form that was asked for')
+        return (f"{line['display_text']} = {line['translation_en']}",)
+    if os.environ.get('RECORDER_READABLE') == 'true':
+        await step('Readable text and English', readable())
 
     async def review():
         analyzer = _analyzer('RECORDER_ANALYZER')

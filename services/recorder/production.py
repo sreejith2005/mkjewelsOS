@@ -3,6 +3,7 @@ import asyncio
 import os
 from adapters import EdgeBoundary,S3Objects,PrivateGPU,PrivateAnalyzer,BedrockAnalyzer,OllamaAnalyzer
 from analysis import AnalysisWorker
+from readable import Reader
 from recorder import Settings,create_app
 from worker import Worker
 
@@ -25,7 +26,8 @@ async def worker_main():
     processor=PrivateGPU(os.environ['RECORDER_GPU_URL'],os.environ['RECORDER_GPU_TOKEN'],tuple(os.environ['RECORDER_GPU_HOSTS'].split(',')))
     worker=Worker(*dependencies(),processor,coaching_enabled=os.environ.get('RECORDER_COACHING_ENABLED')=='true',
                   finalize_transcripts=os.environ.get('RECORDER_FINALIZE_TRANSCRIPTS')=='true',
-                  live_text=os.environ.get('RECORDER_LIVE_TEXT','true')=='true')
+                  live_text=os.environ.get('RECORDER_LIVE_TEXT','true')=='true',
+                  reader=Reader(_analyzer('RECORDER_READER')) if os.environ.get('RECORDER_READABLE')=='true' else None)
     await worker.run()
 
 

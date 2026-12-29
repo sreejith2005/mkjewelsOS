@@ -5,10 +5,10 @@ import type { Plugin } from "vite";
  * ExcelJS ships one browser file that contains a whole cryptography library, and its own CSV support with a CSV and a date
  * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). This leaves both
  * out of the build, with everything only they needed: over 100 KB gzip less to download. Reading and writing .xlsx is the
- * same code as before. Its library for random ids is replaced by the browser's own, and its copies of Node's streams, events and Buffer by
+ * same code as before. Its library for random ids is replaced by the browser's own, and its copies of Node's streams, events and Buffer and its XML reader by
  * the few lines it needs of them. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
-const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream", "xmlchars/xml/1.1/ed2", "buffer"]);
+const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream", "saxes", "buffer"]);
 const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
 
 /** ExcelJS asks this library only for v4 ids. */
@@ -36,8 +36,31 @@ removeListener(n,f){return this.off(n,f)}
 removeAllListeners(n){if(n===undefined)this._l={};else if(this._l)delete this._l[n];return this}
 emit(n,...a){const l=this._l?.[n];if(!l?.length){if(n==="error")throw a[0];return false}for(const f of l.slice())f.apply(this,a);return true}
 }E.EventEmitter=E;t.exports=E}`;
-/** Excel files are XML 1.0. One that calls itself 1.1 is read by the same letters, without its extra control characters. */
-const XML_11 = 'function(e,t){t.exports=e("xmlchars/xml/1.0/ed5")}';
+/**
+ * ExcelJS asks its XML library for three events: a tag opens, text, a tag closes. A file that is not well formed is an
+ * error, as before. What has not ended yet waits for the next piece. build/slimExceljs.test.ts compares it with the library.
+ */
+export const XML = String.raw`function(e,t){
+var N={amp:"&",lt:"<",gt:">",quot:'"',apos:"'"},bad=/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/,fail=(m)=>{throw new Error("The file is not well-formed XML: "+m)};
+var read=(v)=>{if(bad.test(v))fail("a character that is not allowed");return v.includes("&")?v.replace(/&([^;&]*;?)/g,(x,k)=>{var m=/^#(?:x([\da-f]+)|(\d+));$/i.exec(k),c=m&&(m[1]?parseInt(m[1],16):+m[2]);
+if(m?!(c>31||c===9||c===10||c===13)||c>0x10ffff||c>0xd7ff&&c<0xe000:!k.endsWith(";")||!Object.hasOwn(N,k.slice(0,-1)))fail(x);return m?String.fromCodePoint(c):N[k.slice(0,-1)]}):v};
+var tag=/<[^"'>]*(?:"[^"]*"[^"'>]*|'[^']*'[^"'>]*)*>/y,head=/<([^\s\/>"'=<!?]+)/y,attr=/\s+([^\s\/>"'=<]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y,tail=/\s*(\/?)>/y;
+class S{constructor(){this.h={};this.s="";this.o=[];this.r=false}
+on(n,f){this.h[n]=f}
+write(c){try{this.go(this.s+c)}catch(x){this.h.error(x)}return this}
+go(s){var till=(x,n)=>{var k=s.indexOf(x,n);return k<0?0:k+x.length},i=s.charCodeAt(0)===0xfeff&&!this.r?1:0,o=this.o,h=this.h;for(;;){var a=s.indexOf("<",i),z;if(a<0)break;
+if(s.startsWith("<!--",a))z=till("-->",a+4);else if(s.startsWith("<![CDATA[",a))z=till("]]>",a);else if(s[a+1]==="?")z=till("?>",a);
+else if(s[a+1]==="!"){var b=s.indexOf("[",a);z=till(">",a);if(b>a&&b<z){b=till("]",b);z=b&&till(">",b)}}
+else{tag.lastIndex=a;z=tag.test(s)?tag.lastIndex:0}
+if(z<=a)break;
+if(a>i){var x=s.slice(i,a);if(x.includes("\r"))x=x.replace(/\r\n?/g,"\n");x=read(x);if(o.length)h.text(x);else if(x.trim())fail("text outside the document")}
+i=z;if(s[a+1]==="!"||s[a+1]==="?")continue;
+if(s[a+1]==="/"){var n=s.slice(a+2,z-1).trimEnd(),p=o.pop();if(!p||p.name!==n)fail("</"+n+">");h.closetag(p);continue}
+head.lastIndex=a;var m=head.exec(s);if(!m)fail("<");if(!o.length&&this.r)fail("more than one document");this.r=true;var g={name:m[1],attributes:Object.create(null),isSelfClosing:false},w=head.lastIndex;
+for(;;){attr.lastIndex=w;m=attr.exec(s);if(!m)break;if(m[1]in g.attributes)fail(m[1]+" twice");g.attributes[m[1]]=read((m[2]??m[3]).replace(/\r\n|[\t\r\n]/g," "));w=attr.lastIndex}
+tail.lastIndex=w;m=tail.exec(s);if(!m||tail.lastIndex!==z)fail("<"+g.name);h.opentag(g);if(m[1]){g.isSelfClosing=true;h.closetag(g)}else o.push(g)}
+this.s=s.slice(i)}
+}t.exports={SaxesParser:S}}`;
 /** Node's Buffer, as far as ExcelJS and its zip library use it: bytes made from text, base64 or other bytes, joined, cut, copied and read. */
 const BUFFER = `function(e,t){var enc=new TextEncoder,dec=new TextDecoder("utf-8",{ignoreBOM:true});
 var kind=(k)=>{k=String(k||"utf8").toLowerCase().replace("-","");if(!["utf8","base64","binary","latin1"].includes(k))throw new Error("Text encoding "+k+" is not part of the JewelOS build");return k};
@@ -54,7 +77,7 @@ copy(t,to=0,a=0,b=this.length){var x=this.subarray(a,Math.min(b,a+t.length-to));
 write(v,at=0,n,k){if(typeof n==="string")k=n;if(kind(k)==="utf8")return enc.encodeInto(v,this.subarray(at)).written;return B.from(v,k).copy(this,at)}
 toString(k,a=0,b=this.length){var x=this.subarray(a,b);k=kind(k);if(k==="utf8")return dec.decode(x);var o="";for(var i=0;i<x.length;i+=8192)o+=String.fromCharCode.apply(null,x.subarray(i,i+8192));return k==="base64"?btoa(o):o}
 }t.exports={Buffer:B}}`;
-const STUBS: Readonly<Record<string, string>> = { buffer: BUFFER, uuid: UUID, "readable-stream": STREAMS, "xmlchars/xml/1.1/ed2": XML_11 };
+const STUBS: Readonly<Record<string, string>> = { buffer: BUFFER, uuid: UUID, "readable-stream": STREAMS, saxes: XML };
 
 type Node = Readonly<{ type: string; start: number; end: number }> & Readonly<Record<string, unknown>>;
 type Module = Readonly<{ start: number; end: number; body: Node; needs: readonly (readonly [name: string, id: string])[] }>;
@@ -95,9 +118,8 @@ export function slimExceljs(code: string): string | null {
   if (stubbed.size !== LEFT_OUT.size || [...stubbed.keys()].some((id) => kept.has(id))) return null;
   // The small streams stand on the same events module as the rest of ExcelJS.
   const events = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "events")?.[1];
-  const letters = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "xmlchars/xml/1.0/ed5")?.[1];
-  if (!events || !kept.has(events) || !letters || !kept.has(letters)) return null;
-  const parts = [...modules].flatMap(([id, item]) => id === events ? [`${id}:[${EVENTS},{}]`] : kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events},"xmlchars/xml/1.0/ed5":${letters}}]`] : []);
+  if (!events || !kept.has(events)) return null;
+  const parts = [...modules].flatMap(([id, item]) => id === events ? [`${id}:[${EVENTS},{}]`] : kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events}}]`] : []);
   return withoutOldPromise(`${code.slice(0, list.start)}{${parts.join(",")}}${code.slice(list.end)}`);
 }
 
