@@ -24,7 +24,7 @@ export function CrmReferralsView({ navigate }: { navigate: (to: string) => void 
   const workspace = useCrmWorkspace();
   return (
     <div>
-      <CrmPageHeader title="Add referrals" meta="People an existing client refers" />
+      <CrmPageHeader title="Add Referrals" meta="People an existing client refers" />
       <ReadState error={workspace.error} hasData={!!workspace.info} label="Loading" loading={!workspace.info && !workspace.error} onRetry={workspace.reload}>
         {workspace.info ? (
           <div className="grid gap-8 xl:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">

@@ -28,7 +28,7 @@ export function CrmGiftsView({ navigate }: { navigate: (to: string) => void }) {
   const [round, setRound] = useState(0);
   return (
     <div>
-      <CrmPageHeader title="Offer gift data" meta="Gift certificates given to clients" />
+      <CrmPageHeader title="Offer Gift Data" meta="Gift certificates given to clients" />
       <ReadState error={workspace.error} hasData={!!workspace.info} label="Loading" loading={!workspace.info && !workspace.error} onRetry={workspace.reload}>
         {workspace.info ? (
           <div className="grid gap-8 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">

@@ -39,7 +39,7 @@ export function CrmPurchaseShiftedView({ branchId, navigate, storePath }: {
   };
   return (
     <div>
-      <CrmPageHeader title="Purchase shifted" meta={data ? `Visits from ${formatDate(data.from)}${data.to ? ` to ${formatDate(data.to)}` : ""}` : "Clients who will buy at another store"} />
+      <CrmPageHeader title="Purchase Shifted" meta={data ? `Visits from ${formatDate(data.from)}${data.to ? ` to ${formatDate(data.to)}` : ""}` : "Clients who will buy at another store"} />
       <div className="ds-card p-4 sm:p-5">
       {data && data.destinations.length ? (
         <nav aria-label="Destination stores" className="scroll-x no-scrollbar mb-3">
@@ -95,7 +95,7 @@ export function CrmNotBoughtView({ navigate, statusLabel }: { navigate: (to: str
   const data = read.data;
   return (
     <div>
-      <CrmPageHeader title="Not bought" meta={data ? `Visits since ${formatDate(data.from)} · ${data.counts.open_clients.toLocaleString("en-IN")} clients still open` : "Visits that ended without a purchase"} />
+      <CrmPageHeader title="Not Bought" meta={data ? `Visits since ${formatDate(data.from)} · ${data.counts.open_clients.toLocaleString("en-IN")} clients still open` : "Visits that ended without a purchase"} />
       <div className="ds-card p-4 sm:p-5">
       <div className="mb-3 grid grid-cols-2 items-end gap-2 lg:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
         <Segmented className="col-span-2 lg:col-span-1" label="Lifecycle" onChange={setStatus} options={[

@@ -408,7 +408,7 @@ describe("CRM V2 dashboard (the old CRM's, 2026-12-15)", () => {
 describe("CRM V2 Client database (migration 0556)", () => {
   it("is the Client database list over CRM V2's own customers", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients" search="" />);
-    expect(await screen.findByRole("heading", { name: "Client database" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Client Database" })).toBeTruthy();
     await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.anything(), 0, "v2"));
     await waitFor(() => expect(mocks.listFilters).toHaveBeenCalledWith(expect.anything(), "v2"));
     expect(screen.getByPlaceholderText("Find a customer: name, phone or MKV")).toBeTruthy();

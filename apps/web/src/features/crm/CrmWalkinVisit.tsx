@@ -10,7 +10,7 @@ import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/customers/format";
-import { BackButton, CrmPageHeader, EmptyState, Panel, Pill } from "@/features/customers/crmUi";
+import { BackButton, backLabel, CrmPageHeader, EmptyState, Panel, Pill } from "@/features/customers/crmUi";
 import { FormRenderer } from "@/features/forms/FormRenderer";
 import type { loadFormDynamicOptions } from "@/features/forms/api";
 import { CrmV2ClientContext } from "@/features/crmV2/CrmV2ClientContext";
@@ -48,7 +48,7 @@ export function CrmWalkinVisit({ queueId, navigate, backPath }: {
     () => templateId && entry?.status === "pending" ? loadWalkinForm(templateId) : Promise.resolve(null),
     [templateId, entry?.status],
   );
-  const back = <BackButton label="Walk-ins" onClick={() => navigate(backPath)} />;
+  const back = <BackButton label={backLabel("Walk-in")} onClick={() => navigate(backPath)} />;
   return (
     <div>
       <CrmPageHeader back={back} meta={entry ? [formatPhone(entry.phone), entry.branch, entry.client_code].filter(Boolean).join(" · ") : undefined} title={entry ? entry.client_name : "Walk-in"} />
