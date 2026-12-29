@@ -11502,6 +11502,10 @@ export type Database = {
         Returns: Json
       }
       unregister_web_push_v1: { Args: { p_endpoint: string }; Returns: number }
+      revoke_other_alert_registrations_v1: {
+        Args: { p_keep_device_id?: string; p_keep_endpoint?: string }
+        Returns: undefined
+      }
       register_push_device_v1: {
         Args: { p_installation_id: string; p_platform?: string }
         Returns: Json

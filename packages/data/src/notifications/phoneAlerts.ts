@@ -13,6 +13,14 @@ export async function registerPushDevice(installationId: string): Promise<{ devi
   return { deviceId, secret };
 }
 
+export async function revokeOtherAlertRegistrations(current: Readonly<{ deviceId: string | null; endpoint: string | null }>): Promise<void> {
+  const { error } = await getSupabase().rpc("revoke_other_alert_registrations_v1", {
+    ...(current.deviceId ? { p_keep_device_id: current.deviceId } : {}),
+    ...(current.endpoint ? { p_keep_endpoint: current.endpoint } : {}),
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function unregisterPushDevice(installationId: string): Promise<void> {
   const { error } = await getSupabase().rpc("unregister_push_device_v1", { p_installation_id: installationId });
   if (error) throw new Error(error.message);

@@ -1,14 +1,14 @@
+import { PHONE_ALERT_REGISTRATION_KEY as KEY } from "./alertRegistrationStorage";
 import { supabasePublicConfig } from "@jewelos/api-client";
 import { registerPushDevice, unregisterPushDevice } from "@jewelos/data/notifications/phoneAlerts";
 import { nativeCallsVersion, overlayBridge, sendNativeCalls } from "@/features/calling/nativeCalls";
-import { resumeBrowserAlerts, stopBrowserAlerts } from "./browserAlerts";
+import { currentBrowserPushEndpoint, resumeBrowserAlerts, stopBrowserAlerts } from "./browserAlerts";
 
 /** What the Android app reports about phone alerts (app 4, migration 0600). */
 export type PhoneAlertsStatus = Readonly<{ installation_id: string; device_id: string | null; notifications: boolean; battery: boolean;
   /** App 6 (migration 0657): the phone maker's own list of apps that may run in the background; "ask" until it was opened once. */
   autostart?: "not_needed" | "ask" | "opened" }>;
 
-const KEY = "jewelos.phoneAlerts";
 type Saved = { profileId: string; deviceId: string };
 
 function saved(): Saved | null {
@@ -45,6 +45,11 @@ export async function startPhoneAlerts(profileId: string, options: Readonly<{ fo
   });
   save({ profileId, deviceId: device.deviceId });
   return next;
+}
+
+export async function currentAlertRegistration(): Promise<{ deviceId: string | null; endpoint: string | null }> {
+  if (phoneAlertsAvailable()) return { deviceId: (await phoneAlertsStatus()).device_id, endpoint: null };
+  return { deviceId: null, endpoint: await currentBrowserPushEndpoint() };
 }
 
 /** Signing out: the server forgets this phone and the app stops asking. Never blocks sign-out for long. */

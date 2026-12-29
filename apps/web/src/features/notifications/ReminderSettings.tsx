@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Activity, AlarmClock, PauseCircle, PlayCircle, RefreshCw } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
 import { expireNotificationBacklog, loadNotificationHealth, loadNotificationPolicy, previewReminderActivation, saveNotificationPolicy } from "./reminderApi";
@@ -17,6 +17,7 @@ export function ReminderSettings() {
   const [preview, setPreview] = useState<ReminderActivationPreview | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [hoursDraft, setHoursDraft] = useState<{ alerts_from: string; alerts_until: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -33,7 +34,12 @@ export function ReminderSettings() {
 
   const save = async (input: NotificationPolicyInput, done: string) => {
     setSaving(true); setError(null); setMessage(null);
-    try { setPolicy(await saveNotificationPolicy(input)); setMessage(done); await refresh(); }
+    try {
+      setPolicy(await saveNotificationPolicy(input));
+      if (input.alerts_from !== undefined || input.alerts_until !== undefined) setHoursDraft(null);
+      setMessage(done);
+      await refresh();
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "The reminder policy could not be saved"); }
     finally { setSaving(false); }
   };
@@ -51,7 +57,16 @@ export function ReminderSettings() {
   };
 
   if (!policy) return error ? <Notice tone="danger">{error}</Notice> : <p className="text-sm text-task-text-muted">Loading reminder settings…</p>;
-  const toggle = (key: keyof NotificationPolicyInput, label: string, hint: string) => (
+  const hours = hoursDraft ?? { alerts_from: policy.alerts_from ?? "11:00", alerts_until: policy.alerts_until ?? "21:00" };
+  const saveHours = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (hours.alerts_from >= hours.alerts_until) {
+      setError("Alerts until must be later than Alerts from.");
+      return;
+    }
+    void save(hours, "Alert hours saved.");
+  };
+  const toggle = (key: "due_today_enabled" | "due_soon_enabled" | "overdue_enabled" | "escalations_enabled", label: string, hint: string) => (
     <label className="flex items-start gap-3 rounded-lg border border-task-border p-3">
       <input checked={policy[key] === true} className="mt-1 size-4 accent-task-accent" disabled={saving} onChange={(event) => void save({ [key]: event.target.checked }, `${label} ${event.target.checked ? "on" : "off"}.`)} type="checkbox"/>
       <span><span className="block text-sm font-semibold text-task-text">{label}</span><span className="block text-xs text-task-text-muted">{hint}</span></span>
@@ -63,6 +78,21 @@ export function ReminderSettings() {
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {message ? <Notice tone="task">{message}</Notice> : null}
       {policy.delivery_paused ? <Notice tone="danger">Reminders are paused. No new reminders are created and none are sent. Tasks are not affected.</Notice> : null}
+
+      <form className="ds-card space-y-3 p-4" onSubmit={saveHours}>
+        <h2 className="font-extrabold text-task-text">Alert hours (India time)</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold text-task-text">
+            Alerts from
+            <input className="task-field mt-1 min-h-11" disabled={saving} onChange={(event) => setHoursDraft({ ...hours, alerts_from: event.target.value })} required type="time" value={hours.alerts_from} />
+          </label>
+          <label className="text-sm font-semibold text-task-text">
+            Alerts until
+            <input className="task-field mt-1 min-h-11" disabled={saving} onChange={(event) => setHoursDraft({ ...hours, alerts_until: event.target.value })} required type="time" value={hours.alerts_until} />
+          </label>
+        </div>
+        <Button className="min-h-11" disabled={saving || hoursDraft === null} type="submit">Save alert hours</Button>
+      </form>
 
       <SenderStatusCard />
 
@@ -116,7 +146,7 @@ export function ReminderSettings() {
         ) : null}
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {toggle("due_today_enabled", "Morning summary", `One notification at ${policy.due_today_local_time} IST listing the day's tasks.`)}
-          {toggle("due_soon_enabled", "Due soon", `Once, ${policy.due_soon_minutes} minutes before the deadline.`)}
+          {toggle("due_soon_enabled", "Due soon", "Once, up to 30 minutes before the deadline, after the task starts.")}
           {toggle("overdue_enabled", "Overdue", "Once, when the deadline passes and the work is not done.")}
           {toggle("escalations_enabled", "Overdue escalation", `To the Process Coordinator after ${policy.escalate_to_coordinator_minutes} minutes, then the task creator after ${Math.round(policy.escalate_to_creator_minutes / 60)} hours.`)}
         </div>

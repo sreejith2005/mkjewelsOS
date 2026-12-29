@@ -644,3 +644,7 @@ Replaces the matching lines of 2026-12-22.
 
 - [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.
 - No new Kiara tool and no new permission: "Manage Process Coordinators" still decides who may change it.
+
+
+- Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
+- Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
