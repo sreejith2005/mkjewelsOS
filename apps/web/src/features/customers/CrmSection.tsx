@@ -3,18 +3,17 @@ import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, G
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { loadCustomerList } from "./api";
+import { reviewCount } from "./clientPagesData";
 import { loadSharedListFilters } from "./crmSession";
 import { compactCount, CrmPageHeader, ErrorPanel, Panel, SkeletonRows } from "./crmUi";
 import { DataHealth, dataHealthOf } from "./SheetReadProblems";
 import { formatDateTime } from "./format";
 import {
-  CRM_OVERVIEW_PATH, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH,
-  CUSTOMER_VERIFIED_PATH, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
+  CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH,
+  EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListFilterOptions, type CustomerListFilters,
 } from "@jewelos/core";
 
-export type CrmSubsection = "home" | "list" | "verified" | "standards" | "review";
-
-/** What the section bar and Overview know about the person's access and the queues. */
+/** What the Overview knows about the person's access and the queues. */
 export type CrmSectionInfo = Readonly<{
   canClean: boolean;
   /** The person may review duplicates: the server returns the counts only to them (null otherwise). */
@@ -22,50 +21,6 @@ export type CrmSectionInfo = Readonly<{
   toReview: number;
   options: CustomerListFilterOptions | null;
 }>;
-
-/** Pairs waiting across the three duplicate reviews; null counts (no permission) add nothing. */
-export function reviewCount(options: CustomerListFilterOptions | null): number {
-  return (options?.duplicates_to_review ?? 0) + (options?.same_name_to_review ?? 0) + (options?.shared_phone_to_review ?? 0);
-}
-
-/** Brings the open page's tab into sight where the tabs scroll sideways. */
-const showActive = (item: HTMLElement | null) => { item?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); };
-
-/** The Client database destinations use the access and counts returned by its own read. */
-export function CrmSectionNav({ current, navigate, info }: { current: CrmSubsection; navigate: (to: string) => void; info: CrmSectionInfo }) {
-  const items: { id: CrmSubsection; label: string; href: string; badge?: number }[] = [
-    { id: "home", label: "Overview", href: CRM_OVERVIEW_PATH },
-    { id: "list", label: "Clients", href: CUSTOMER_MASTER_PATH },
-    { id: "verified", label: "Verified data", href: CUSTOMER_VERIFIED_PATH },
-  ];
-  if (info.canClean || current === "standards") items.push({ id: "standards", label: "Clean up data", href: CUSTOMER_STANDARDS_PATH });
-  if (info.canReview || current === "review") items.push({ id: "review", label: "Review duplicates", href: CUSTOMER_REVIEW_PATH, badge: info.toReview });
-  return (
-    <nav aria-label="Client database pages" className="reading-keep -mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
-      {/* One row that scrolls sideways on a phone. */}
-      <ul className="scroll-x no-scrollbar flex gap-2 md:flex-wrap">
-        {items.map(({ id, label, href, badge }) => {
-          const active = id === current;
-          return (
-            <li className="shrink-0" key={id} ref={active ? showActive : undefined}>
-              <a aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge.toLocaleString("en-IN")} waiting` : undefined} className={cn(
-                "flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold md:min-h-10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none",
-                active ? "bg-hero text-hero-text dark:bg-gold dark:text-on-gold" : "bg-task-bg text-task-text ring-1 ring-inset ring-task-border hover:bg-task-muted",
-              )} href={href} onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault();
-                navigate(href);
-              }}>
-                {label}
-                {badge ? <span aria-hidden className="rounded-full bg-gold px-1.5 text-xs font-bold leading-4 text-on-gold">{compactCount(badge)}</span> : null}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
 
 /** Loaded once per visit and shared with the Client database's own read of the same counts. */
 export function useCrmSectionInfo(): CrmSectionInfo {
@@ -174,7 +129,7 @@ export function CrmHomeView({ info, onOpenList, navigate }: {
     <section className="w-full">
       <CrmPageHeader actions={options ? <DataHealth items={options.import} /> : null} meta={
         options ? <>{count(people)} people{health?.lastRead ? ` · sheets read ${formatDateTime(health.lastRead)}` : ""}</> : "Loading the counts…"
-      } title="CRM overview" />
+      } title="Client overview" />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatTile Icon={Users} caption="Clients and leads" label="People" onOpen={() => onOpenList({})} value={options ? count(people) : pending} />

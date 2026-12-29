@@ -1,5 +1,8 @@
 import type { PermissionKey } from "../permissions/catalog.ts";
-import { parseCrmWorkspacePath, type CrmStorePaths, type CrmWorkspaceRoute } from "./paths.ts";
+import {
+  CRM_OVERVIEW_PATH, CUSTOMER_MASTER_PATH, CUSTOMER_REVIEW_PATH, CUSTOMER_STANDARDS_PATH, CUSTOMER_VERIFIED_PATH, parseCrmWorkspacePath, parseCustomerMasterPath,
+  type CrmStorePaths, type CrmWorkspaceRoute, type CustomerMasterRoute,
+} from "./paths.ts";
 
 /** A CRM's pages, as the main menu lists them (owner brief 2026-12-17). */
 export type CrmMenuPage = "walkin" | "dashboard" | "follow_ups" | "purchase_shifted" | "not_bought" | "referrals" | "clients" | "gifts";
@@ -37,4 +40,29 @@ export function crmMenuPageOf(route: CrmWorkspaceRoute): CrmMenuPage {
 export function crmMenuPageOfPath(path: string): CrmMenuPage | null {
   const route = parseCrmWorkspacePath(path);
   return route ? crmMenuPageOf(route) : null;
+}
+
+export type ClientPage = Exclude<CustomerMasterRoute["view"], "client" | "interaction">;
+/**
+ * The pages of CRM V1's Client Database, behind the "Clients" button (owner 2026-12-29). These are their names
+ * everywhere: the menu, the page's title, Back, the browser tab, Ctrl K and Ask Kiara. The database checks the same permissions.
+ */
+export const CLIENT_PAGES: readonly Readonly<{ id: ClientPage; label: string; hint: string; path: string; permission?: PermissionKey }>[] = [
+  { id: "list", label: "All clients", hint: "Search, filter and export everyone", path: CUSTOMER_MASTER_PATH },
+  { id: "home", label: "Client overview", hint: "Totals and what needs attention", path: CRM_OVERVIEW_PATH },
+  { id: "verified", label: "Verified data", hint: "Clients whose details were checked", path: CUSTOMER_VERIFIED_PATH },
+  { id: "standards", label: "Clean up data", hint: "Fix spellings and wrong values", path: CUSTOMER_STANDARDS_PATH, permission: "customers.view_data_quality" },
+  { id: "review", label: "Review duplicates", hint: "The same person saved twice", path: CUSTOMER_REVIEW_PATH, permission: "customers.review_duplicates" },
+];
+export const clientPageLabel = (view: ClientPage): string => CLIENT_PAGES.find((page) => page.id === view)!.label;
+
+/** What a Back link calls the CRM page at an address; null outside the CRM. */
+export function crmPageName(path: string): string | null {
+  const route = parseCustomerMasterPath(path);
+  if (route) return route.view === "client" || route.view === "interaction" ? route.code : clientPageLabel(route.view);
+  const workspace = parseCrmWorkspacePath(path);
+  if (!workspace) return null;
+  if (workspace.section !== "database" && workspace.view === "client") return workspace.clientCode;
+  const id = crmMenuPageOf(workspace);
+  return CRM_MENU_PAGES.find((page) => page.id === id)!.label;
 }
