@@ -89,3 +89,12 @@ Adding a field: add its key to the SQL list, its value to the fixture, and its p
 Nothing new. `crm.view` opens the page; `customers.edit`, `customers.merge`, `customers.verify`,
 `customers.view_edit_history`, `customers.view_sensitive` and `customers.view_full_phone` decide the rest, on the
 server, at both addresses. Developer Mode: the page belongs to CRM, whose switch it follows.
+
+## The Timeline (owner, 2026-12-29)
+
+- One line per contact, in plain words: what happened, what the client said, then how, with whom and where. The rules are
+  in `packages/core/src/customerMaster/timelineLine.ts` (no AI) and only change what is shown, never what is stored.
+- Purchases, visits and orders have a box. Calls in a row about which nothing was written are one line that opens them
+  (`foldRoutine` in `Client360Timeline.tsx`); a remark, a visit or a follow-up between them starts a new line.
+- How it was recorded (form, FMS, step, sheets, call log, result, MKI number) stands under the opened line, not on it.
+  A new recording detail goes into `recordedAs` in `CustomerTimeline.tsx`.

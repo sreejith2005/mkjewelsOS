@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({ interactionPage: vi.fn() }));
 vi.mock("./api", () => ({ loadCustomerInteractionPage: mocks.interactionPage }));
 
 import { CustomerInteractionView } from "./CustomerInteractionView";
+import { timelineLine } from "@jewelos/core/timelineLine";
 import { TimelineEntry } from "./CustomerTimeline";
 import { resetCrmSessionState } from "./crmSessionReset";
 
@@ -64,11 +65,14 @@ it("shows every detail of an interaction and its whole sheet row", async () => {
   expect(on.onBack).toHaveBeenCalledWith("/crm/master/c/MKC-100001");
 });
 
-it("shows a Runo call's call log and interaction form as one timeline entry", () => {
-  render(<TimelineEntry entry={{ ...entry, has_interaction_form: true, sheets: ["Runo interactions (LIVE RUNO 26-11-2026)", "Runo call log (LIVE RUNO 26-11-2026)"],
-    call: { duration_seconds: 95, type: "Outgoing", tag: "Connected" } }} onOpen={() => undefined} />);
-  expect(screen.getByText(/Call log \+ interaction form · Outgoing · 1 min 35 s · Connected/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "More" }));
-  expect(screen.getByText("Call log + interaction form")).toBeTruthy();
-  expect(screen.getByText(/In 2 sheets:/)).toBeTruthy();
+it("leads with what was said, and keeps how a Runo call was recorded under the entry", () => {
+  const runo: CustomerTimelineEntry = { ...entry, kind: "call", has_interaction_form: true, sheets: ["Runo interactions (LIVE RUNO 26-11-2026)", "Runo call log (LIVE RUNO 26-11-2026)"], call: { duration_seconds: 95, type: "Outgoing", tag: "Connected" } };
+  const show = (expanded: boolean) => <TimelineEntry details={<p>The record</p>} entry={runo} expanded={expanded} line={timelineLine(runo, "2026-12-29")} onOpen={() => undefined} onToggle={() => undefined} />;
+  const { rerender, container } = render(show(false));
+  expect(screen.getByRole("button", { name: "Invited to store" }).getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByText("Wants a bridal set")).toBeTruthy();
+  expect(container.textContent).toContain("Call, 1 min 35 s");
+  expect(container.textContent).not.toMatch(/Call log|sheets|MKI-/);
+  rerender(show(true));
+  expect(container.textContent).toMatch(/The record.*MKI-1000002.*Call log \+ interaction form · Outgoing · 1 min 35 s · Connected.*In 2 sheets:/);
 });

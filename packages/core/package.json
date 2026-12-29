@@ -66,6 +66,10 @@
       "types": "./src/customerMaster/clientSummary.ts",
       "import": "./src/customerMaster/clientSummary.ts"
     },
+    "./timelineLine": {
+      "types": "./src/customerMaster/timelineLine.ts",
+      "import": "./src/customerMaster/timelineLine.ts"
+    },
     "./plainWords": {
       "types": "./src/customerMaster/plainWords.ts",
       "import": "./src/customerMaster/plainWords.ts"

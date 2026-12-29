@@ -480,13 +480,14 @@ describe("Client 360", () => {
     expect(await screen.findByText("Customer not found")).toBeTruthy();
   });
 
-  it("groups the timeline by day, filters on the server, and expands every contact", async () => {
+  it("groups the timeline by month, filters on the server, and expands every contact", async () => {
     render(<CrmWorkspacePage navigate={navigate} path="/crm/v2/clients/MKV-000123" search="" />);
     fireEvent.click(await screen.findByRole("button", { name: /^Timeline/ }));
     const journey = await screen.findByRole("region", { name: "Customer journey" });
-    await waitFor(() => expect(within(journey).getByText("Showing 2 of 2")).toBeTruthy());
+    await waitFor(() => expect(document.getElementById("entry-INT-b")).toBeTruthy());
     expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: null, order: "newest" }, 0);
-    expect(within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent)).toEqual(["Saturday, 5 December 2026", "Monday, 30 November 2026"]);
+    expect(within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent)).toEqual(["December 2026", "November 2026"]);
+    expect(document.getElementById("entry-INT-a")!.textContent).toMatch(/^5 Dec/);
     fireEvent.click(within(journey).getByRole("button", { name: "Expand all" }));
     // Each opened entry reads its whole record (0562): the form's questions and answers, and where it came from.
     await waitFor(() => expect(mocks.activity).toHaveBeenCalledTimes(2));
@@ -502,7 +503,7 @@ describe("Client 360", () => {
     expect(all.open).toBe(false);
     expect(within(all).getByText("Product category").nextElementSibling?.textContent).toBe("Chain Gold");
     fireEvent.change(within(journey).getByLabelText("Branch"), { target: { value: "Bandra" } });
-    fireEvent.click(within(journey).getByRole("button", { name: "Oldest first" }));
+    fireEvent.change(within(journey).getByLabelText("Order"), { target: { value: "oldest" } });
     await waitFor(() => expect(mocks.timeline).toHaveBeenLastCalledWith("MKV-000123", { kind: "all", from: null, to: null, branch: "Bandra", order: "oldest" }, 0));
   });
 });
@@ -548,12 +549,15 @@ describe("client persona on the timeline", () => {
     const journey = await openTimeline();
     const card = await within(journey).findByRole("region", { name: "Client persona" });
     expect(card.textContent).toContain("Looks, not bought yet");
+    // Closed at first: the timeline is what was asked for.
+    expect(within(card).queryByText("Beverage & snack")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Show persona" }));
     expect(within(card).getByText("Beverage & snack").nextElementSibling?.textContent).toBe("Masala tea");
     expect(within(card).getByText("Store visits").nextElementSibling?.textContent).toBe("Came 2 times, bought nothing yet");
     expect(within(within(journey).getByRole("region", { name: "Journey" })).getByText("2 visits")).toBeTruthy();
     expect(mocks.persona).toHaveBeenCalledTimes(1);
     const days = () => within(journey).getAllByRole("heading", { level: 3 }).map((item) => item.textContent).filter((text) => /2026/.test(text ?? ""));
-    await waitFor(() => expect(days()).toEqual(["Saturday, 5 December 2026", "Wednesday, 2 December 2026", "Monday, 30 November 2026"]));
+    await waitFor(() => expect(days()).toEqual(["December 2026", "November 2026"]));
     expect(within(journey).getByText("Likes temple designs")).toBeTruthy();
     // Only contacts have a kind: the remark goes when one is chosen. The persona stays and is not read again.
     fireEvent.click(within(within(journey).getByRole("group", { name: "Kind of contact" })).getByRole("button", { name: /Store visits/ }));
@@ -565,27 +569,43 @@ describe("client persona on the timeline", () => {
 
   it("opens without the persona before migration 0569, and says when it cannot be read", async () => {
     let journey = await openTimeline();
-    await waitFor(() => expect(within(journey).getByText("Showing 2 of 2")).toBeTruthy());
+    await waitFor(() => expect(document.getElementById("entry-INT-a")).toBeTruthy());
     expect(within(journey).queryByRole("region", { name: "Client persona" })).toBeNull();
     cleanup();
     mocks.persona.mockRejectedValue(new Error("Profile is down"));
     journey = await openTimeline();
     await waitFor(() => expect(journey.textContent).toContain("The client persona could not be read. Profile is down"));
-    expect(await within(journey).findByText("Showing 2 of 2")).toBeTruthy();
+    await waitFor(() => expect(document.getElementById("entry-INT-a")).toBeTruthy());
   });
 
-  it("names the form, the FMS and the step of an entry filled in JewelOS", async () => {
+  it("says what was done in a form or an FMS, and names it under the entry", async () => {
     const base = { timezone: "Asia/Kolkata", total: 2, counts: { all: 2, purchase: 0, visit: 0, call: 0, message: 0, other: 2 } };
     const filled = (id: string, over: Record<string, unknown>) => ({ ...entry(id, "2026-12-05T07:00:00Z"), kind: "other", purpose: "other", channel: "not_recorded", outcome: null, notes: null, result: "neutral", products: [], ...over });
     mocks.timeline.mockResolvedValue({ ...base, entries: [
       filled("f", { source: "app_fms", process_name: "Feedback form", fms: { name: "Feedback FMS", reference: "FB-7", stage: "Call the client" } }), filled("g", { source: "app_form", process_name: "Exhibition enquiry" })] });
-    const journey = await openTimeline();
+    await openTimeline();
     const row = (id: string) => document.getElementById(`entry-INT-${id}`)!.textContent!;
-    await within(journey).findByText("Showing 2 of 2");
-    expect(row("f")).toContain("FMS · Feedback FMS");
-    expect(row("f")).toContain("Form: Feedback form · Step: Call the client · FB-7");
-    expect(row("g")).toContain("Form · Exhibition enquiry");
-    for (const gone of ["Not recorded in the sheet", "Neutral", "Other · Reached"]) expect(row("f") + row("g")).not.toContain(gone);
+    await waitFor(() => expect(document.getElementById("entry-INT-f")).toBeTruthy());
+    expect(row("f")).toContain("Call the client"); expect(row("g")).toContain("Exhibition enquiry");
+    for (const gone of ["Feedback FMS", "FB-7", "Not recorded", "Neutral", "Reached"]) expect(row("f") + row("g")).not.toContain(gone);
+    fireEvent.click(within(document.getElementById("entry-INT-f")!).getByRole("button", { name: "Call the client" }));
+    expect(row("f")).toContain("Feedback FMS · Feedback form · Step: Call the client · FB-7");
+  });
+
+  it("puts calls about which nothing was written into one line that opens them", async () => {
+    const call = (id: string, at: string, over: Record<string, unknown> = {}) => ({ ...entry(id, at), kind: "call", purpose: "other", channel: "call", outcome: null, notes: null, result: "neutral", products: [], follow_ups: [], appointments: [], staff: "RIYA", ...over });
+    mocks.timeline.mockResolvedValue({ timezone: "Asia/Kolkata", total: 4, counts: { all: 4, purchase: 0, visit: 0, call: 4, message: 0, other: 0 }, entries: [
+      call("p", "2026-12-06T07:00:00Z"), call("q", "2026-12-05T07:00:00Z", { result: "not_connected", outcome: "Not contacted" }), call("r", "2026-12-04T07:00:00Z", { notes: "Wants earrings" }), call("s", "2026-12-03T07:00:00Z")] });
+    const journey = await openTimeline();
+    const run = await within(journey).findByRole("button", { name: "2 calls, nothing written down: 1 answered, 1 not" });
+    expect(run.closest("li")!.textContent).toContain("5–6 Dec");
+    expect(document.getElementById("entry-INT-p")).toBeNull();
+    expect(document.getElementById("entry-INT-r")!.textContent).toContain("Wants earrings");
+    // One alone is not folded, and nothing is lost: pressing the line shows both.
+    expect(document.getElementById("entry-INT-s")).toBeTruthy();
+    fireEvent.click(run);
+    expect(document.getElementById("entry-INT-p")!.textContent).toContain("Spoke on the phone");
+    expect(document.getElementById("entry-INT-q")!.textContent).toContain("Did not answer");
   });
 
   it("keeps what is older than the loaded contacts for the next page", () => {

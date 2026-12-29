@@ -5,8 +5,8 @@ import type { Plugin } from "vite";
  * ExcelJS ships one browser file that contains a whole cryptography library, and its own CSV support with a CSV and a date
  * library. The app uses neither worksheet passwords nor that CSV support (its CSV readers are its own). This leaves both
  * out of the build, with everything only they needed: over 100 KB gzip less to download. Reading and writing .xlsx is the
- * same code as before. Its library for random ids is replaced by the browser's own, and its copy of Node's streams by the few
- * lines it needs of them. An unknown file layout (a new ExcelJS version) is left exactly as it is.
+ * same code as before. Its library for random ids is replaced by the browser's own, and its copies of Node's streams and events by
+ * the few lines it needs of them. An unknown file layout (a new ExcelJS version) is left exactly as it is.
  */
 const LEFT_OUT = new Set(["crypto", "../csv/csv", "uuid", "readable-stream", "xmlchars/xml/1.1/ed2"]);
 const STUB = 'function(e,t){var r=function(){throw new Error("Worksheet passwords and ExcelJS CSV are not part of the JewelOS build")};t.exports=Object.assign(r,{createHash:r,randomBytes:r,getHashes:r})}';
@@ -26,6 +26,16 @@ take(){if(!this.over)throw new Error("Live streams are not part of the JewelOS b
 async*[Symbol.asyncIterator](){yield*this.take()}
 pipe(d){Promise.resolve().then(()=>{for(const c of this.take())d.write(c);d.end()}).catch((x)=>this.emit("error",x));return d}
 }D.Duplex=D;D.PassThrough=P;t.exports=D}`;
+/** Node's events, as far as they go here: listeners in order, "once", and an "error" nobody listens to is thrown. */
+const EVENTS = `function(e,t){class E{
+on(n,f){((this._l??={})[n]??=[]).push(f);return this}
+addListener(n,f){return this.on(n,f)}
+once(n,f){const g=(...a)=>{this.off(n,g);f.apply(this,a)};g.f=f;return this.on(n,g)}
+off(n,f){const l=this._l?.[n];if(l)this._l[n]=l.filter((x)=>x!==f&&x.f!==f);return this}
+removeListener(n,f){return this.off(n,f)}
+removeAllListeners(n){if(n===undefined)this._l={};else if(this._l)delete this._l[n];return this}
+emit(n,...a){const l=this._l?.[n];if(!l?.length){if(n==="error")throw a[0];return false}for(const f of l.slice())f.apply(this,a);return true}
+}E.EventEmitter=E;t.exports=E}`;
 /** Excel files are XML 1.0. One that calls itself 1.1 is read by the same letters, without its extra control characters. */
 const XML_11 = 'function(e,t){t.exports=e("xmlchars/xml/1.0/ed5")}';
 const STUBS: Readonly<Record<string, string>> = { uuid: UUID, "readable-stream": STREAMS, "xmlchars/xml/1.1/ed2": XML_11 };
@@ -71,7 +81,7 @@ export function slimExceljs(code: string): string | null {
   const events = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "events")?.[1];
   const letters = [...kept].flatMap((id) => modules.get(id)!.needs).find(([name]) => name === "xmlchars/xml/1.0/ed5")?.[1];
   if (!events || !kept.has(events) || !letters || !kept.has(letters)) return null;
-  const parts = [...modules].flatMap(([id, item]) => kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events},"xmlchars/xml/1.0/ed5":${letters}}]`] : []);
+  const parts = [...modules].flatMap(([id, item]) => id === events ? [`${id}:[${EVENTS},{}]`] : kept.has(id) ? [code.slice(item.start, item.end)] : stubbed.has(id) ? [`${id}:[${stubbed.get(id)!},{"events":${events},"xmlchars/xml/1.0/ed5":${letters}}]`] : []);
   return withoutOldPromise(`${code.slice(0, list.start)}{${parts.join(",")}}${code.slice(list.end)}`);
 }
 
