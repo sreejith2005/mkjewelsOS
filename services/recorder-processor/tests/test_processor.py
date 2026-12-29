@@ -177,4 +177,4 @@ def test_long_conversations_are_recognised_in_batches_and_languages_stay_on_the_
 
 
 def test_a_finished_conversation_gets_time_for_its_length():
-    assert (final_deadline(1), final_deadline(900), final_deadline(7200)) == (62.0, 1860.0, 3540.0)
+    assert (final_deadline(1), final_deadline(900), final_deadline(7200)) == (840.0, 1860.0, 3540.0)

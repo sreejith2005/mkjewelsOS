@@ -1,10 +1,11 @@
-# Recorder processor (private GPU)
+# Recorder processor (speech to text and speakers)
 
 The speech-to-text and speaker service the recorder worker calls through
 `RECORDER_GPU_URL` (`services/recorder/adapters.py` `PrivateGPU`). It replaces
 the legacy public Flask pipeline. It holds no database or Supabase credential:
 it receives two-minute signed S3 URLs from the worker, checks every chunk's size
-and SHA-256, and returns text. It never logs audio, text or URLs.
+and SHA-256, and returns text. It never logs audio, text or URLs. With `PROCESSOR_ENGINE=sarvam`
+it needs no GPU and sends the finished conversation to Sarvam; with the other engines audio stays on the server.
 
 ## Contract
 
@@ -25,7 +26,7 @@ that builder directly.
 
 ## Speakers
 
-pyannote 3.1 separates the voices, as the legacy pipeline did. The recorder is
+Sarvam, or pyannote 3.1 beside the GPU engines, separates the voices. The recorder is
 worn by or sits next to the employee, so the employee is the voice that is
 **clearly louder** than every other. That means at least 6 dB above the next
 voice, which earns a confidence of 0.88 or more; the score falls when the
@@ -40,7 +41,8 @@ calibrate them with `bench.py` on real store audio (`ROLE_*` constants in
 
 | `PROCESSOR_ENGINE` | Model | Notes |
 | --- | --- | --- |
-| `whisper` (default) | faster-whisper, `PROCESSOR_WHISPER_MODEL` (for example `large-v3`) | Word timestamps and probabilities (confidence); VAD; language limited to `PROCESSOR_LANGUAGES` (default `hi,en`; add `mr`, `gu` only after their benchmark); `PROCESSOR_TRANSLATE=true` adds English per stretch (about 2× compute). |
+| `sarvam` (the deployment's default) | Sarvam Batch API, `PROCESSOR_SARVAM_MODEL` (`saaras:v4`) | `cloud.py`. Text and speakers from one job; `codemix`: Hindi in Devanagari, English words in English letters; language found by itself; up to 50 key terms. Finished conversations only, no confidence. Recordings over 110 minutes go in parts. Refusals come back as `speech_key_refused`, `speech_no_credit`, `speech_busy`, `speech_request_refused`, `speech_job_failed`, `speech_timeout` or `speech_unavailable`. |
+| `whisper` | faster-whisper, `PROCESSOR_WHISPER_MODEL` (for example `large-v3`) | Word timestamps and probabilities (confidence); VAD; language limited to `PROCESSOR_LANGUAGES` (default `hi,en`; add `mr`, `gu` only after their benchmark); `PROCESSOR_TRANSLATE=true` adds English per stretch (about 2× compute). |
 | `indic_conformer` | ai4bharat IndicConformer 600M (legacy) | One fixed `PROCESSOR_LANGUAGE`, no confidence (reviewers see no "unclear audio" hint). The image adds `requirements-indic.txt` when it is built with this engine. |
 
 Guards kept from the legacy pipeline:
@@ -55,21 +57,23 @@ Guards kept from the legacy pipeline:
 | `PROCESSOR_TOKEN` | Dedicated bearer, 24+ characters, same value as the worker's `RECORDER_GPU_TOKEN`. Secret manager only. |
 | `PROCESSOR_AUDIO_HOSTS` | Exact S3 hostnames of the private audio bucket (for example `<bucket>.s3.ap-south-1.amazonaws.com`). |
 | `PROCESSOR_ENGINE`, `PROCESSOR_WHISPER_MODEL`, `PROCESSOR_LANGUAGES`, `PROCESSOR_TRANSLATE`, `PROCESSOR_COMPUTE_TYPE`, `PROCESSOR_DEVICE` | Engine choice, see above. |
+| `PROCESSOR_SARVAM_KEY`, `PROCESSOR_SARVAM_MODEL`, `PROCESSOR_SARVAM_LANGUAGE`, `PROCESSOR_KEYTERMS` | Sarvam only. The key is for this service alone; `unknown` lets it find the language; key terms are separated by commas (default: the jewellery list in `cloud.py`). |
+| `PROCESSOR_PARALLEL` | Conversations at once: 1 per GPU (default), 2 with Sarvam. |
 | `PROCESSOR_BATCH_SIZE` | Stretches of a finished conversation read at once (default 8). Lower it if the GPU runs out of memory. |
 | `PROCESSOR_DIARIZATION` | Exactly `true` to load pyannote (final jobs only). |
 | `PROCESSOR_HF_TOKEN` | Hugging Face read token for pyannote's gated model (accept its terms first). Secret manager only. |
 
 ## Deploy
 
-`services/recorder/deploy` builds this image and runs it beside the worker on one
-GPU server; the steps are in `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md`. To
+`services/recorder/deploy` builds the image (`Dockerfile.cloud` for Sarvam, `Dockerfile` for a GPU) and runs it beside the worker on one
+server; the steps are in `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md`. To
 run it on a server of its own, keep it on a private network, reachable only from
 the worker, behind private TLS whose name goes in the worker's `RECORDER_GPU_HOSTS`.
 
 - The image installs `requirements.lock`; the command that renews it is in `requirements.txt`.
 - Weights download to `/models` on the first start (about 5 GB) and stay there.
 - One request uses the GPU at a time. A live chunk has 80 s. A finished conversation
-  gets its own length plus a minute (`final_deadline`), and the worker keeps its
+  gets its own length plus a minute, at least 14 (`final_deadline`), and the worker keeps its
   lease while it waits, so a long conversation needs a real-time factor under 1.
 
 Before many people record, measure it on store recordings of your own, kept outside Git:
@@ -82,5 +86,5 @@ error rate per language, the real-time factor, the live lag and the share of unk
 python -m pytest -q   # from services/recorder-processor, same venv as services/recorder
 ```
 
-The tests use fake engines and do **not** prove model accuracy, GPU speed or
+The tests use fake engines (for Sarvam a stand-in that the official SDK 0.1.52 also ran through) and do **not** prove model accuracy, GPU speed or
 pyannote behaviour. `bench.py` produces that evidence.
