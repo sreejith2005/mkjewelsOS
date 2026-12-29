@@ -14,6 +14,7 @@ const TAGS: Record<string, Omit<CustomerTag, "key">> = {
   // A lead contacted once, by call, message or anything else (owner, 2026-11-28; migration 0455).
   new_lead: { label: "New lead", tone: "gold" },
   wrong_number: { label: "Wrong number", tone: "danger" },
+  number_not_exist: { label: "Number does not exist", tone: "danger" },
   invalid_number: { label: "Invalid number", tone: "warning" },
   abroad: { label: "Abroad", tone: "gold" },
   do_not_call: { label: "Do not call", tone: "danger" },

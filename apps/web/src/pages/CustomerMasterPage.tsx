@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { ChevronDown, Columns3, Download, ListFilter, Search, SlidersHorizontal, Star, X } from "@/components/icons";
+import { ChevronDown, Columns3, Download, EyeOff, ListFilter, Pencil, Search, SlidersHorizontal, Star, Trash2, X } from "@/components/icons";
 import { useOptionalAuth } from "@/auth/AuthContext";
 import { Avatar } from "@/components/kit";
 import { Button } from "@/components/ui";
@@ -7,7 +7,7 @@ import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { replaceUrl, scrollLeftHere } from "@/lib/backStack";
-import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters, loadCustomerTableFields } from "@/features/customers/api";
+import { CUSTOMER_LIST_PAGE_SIZE, customerDeleteRequest, restoreCustomers, loadCustomerList, loadCustomerListFilters, loadCustomerTableFields } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { Client360 } from "@/features/crmV2/Client360";
 import { CustomerDataSearchBox, CustomerDataSearchSummary, useCustomerDataWhy } from "@/features/customers/CustomerDataSearch";
@@ -37,7 +37,7 @@ import {
 } from "@jewelos/core";
 import { DEFAULT_CLIENT_COLUMNS, sameCustomerColumns } from "@jewelos/core/customerColumns";
 import { customerListFiltersFromRequest } from "@jewelos/core/customerRequest";
-import { customerCanSave, customerKeptOutText, customerRequestQuestion, customerRuleParts, mergeCustomerRule, type CustomerSavedFilter } from "@jewelos/core/customerSavedFilters";
+import { customerCanSave, customerKeptOutExplain, customerKeptOutText, customerRequestQuestion, customerRuleParts, mergeCustomerRule, type CustomerSavedFilter } from "@jewelos/core/customerSavedFilters";
 import { customerSearchOffCount, customerSearchOffSummary } from "@jewelos/core/customerSearchPlaces";
 
 // Opened by a press, so they stay out of the page until then.
@@ -50,9 +50,14 @@ const SavedFiltersMenu = lazy(() => savedScreens().then((module) => ({ default: 
 const SaveFilterDialog = lazy(() => savedScreens().then((module) => ({ default: module.SaveFilterDialog })));
 const SavedFilterDetails = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterDetails })));
 const SavedFilterByHand = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterByHand })));
+const ClientQuickEdit = lazy(() => import("@/features/customers/ClientQuickEdit").then((module) => ({ default: module.ClientQuickEdit })));
+const deleteScreens = () => import("@/features/customers/DeleteClients");
+const DeleteClientsDialog = lazy(() => deleteScreens().then((module) => ({ default: module.DeleteClientsDialog })));
+const DeletedClientsDialog = lazy(() => deleteScreens().then((module) => ({ default: module.DeletedClientsDialog })));
 
 const SEARCH_DEBOUNCE_MS = 350;
 const SAVE = "inline-flex min-h-8 items-center gap-1 rounded-full border border-gold px-3 text-xs font-semibold text-task-text hover:bg-tint-gold hover:text-tint-gold-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
+const ROW_ACTION = "grid size-9 place-items-center rounded-lg text-task-text-muted hover:bg-task-bg hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
 const INLINE = "min-h-8 rounded-md font-semibold text-gold-secondary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold";
 
 /**
@@ -154,7 +159,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const auth = useOptionalAuth();
   const canExport = !v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.export"));
   // Saved filters (0653): Clients tab only. Someone who manages them may tick clients to add or remove by hand.
-  const canTick = canExport || (!v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.manage_saved_filters")));
+  const canEdit = !v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.edit"));
+  const canDelete = !v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.delete"));
+  const canTick = canExport || canDelete || (!v2 && Boolean(auth?.access && hasPermission(auth.access, "customers.manage_saved_filters")));
   const [columns, setColumns] = useState<readonly string[]>(() => (v2 ? null : remembered?.columns) ?? DEFAULT_CLIENT_COLUMNS);
   const [tick, setTick] = useState<CustomerTick>(() => (v2 ? null : remembered?.tick) ?? { mode: "none" });
   const [panel, setPanel] = useState<"columns" | "export" | null>(null);
@@ -165,6 +172,11 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const [savedDetails, setSavedDetails] = useState<CustomerSavedFilter | null>(null);
   /** The saved filter whose search is open in the list to be changed. */
   const [changing, setChanging] = useState<CustomerSavedFilter | null>(() => (v2 ? null : remembered?.changing) ?? null);
+  // Changing or deleting without opening the client (0661).
+  const [editingRow, setEditingRow] = useState<Readonly<{ code: string; name: string }> | null>(null);
+  const [deleting, setDeleting] = useState<ReturnType<typeof customerDeleteRequest> | null>(null);
+  const [deletedOpen, setDeletedOpen] = useState(false);
+  const [deleted, setDeleted] = useState<Readonly<{ id: string; count: number; failed?: string }> | null>(null);
   const [optionsRound, setOptionsRound] = useState(0);
   const [offBefore, setOffBefore] = useState<readonly (readonly CustomerDataTerm[])[]>([]);
   const [fields, setFields] = useState<readonly CustomerTableField[] | null>(null);
@@ -456,6 +468,13 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           {loading && !result ? "Loading…" : total === 0 ? "No customers match." : `${first.toLocaleString("en-IN")}–${last.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
           {loading && result ? <span className="ml-2 font-normal text-task-text-muted">Updating…</span> : null}
         </p>
+        {keptOutText && keptOut ? <span className="mr-1 inline-flex items-center gap-1 text-[13px] text-task-text-muted" data-testid="kept-out" title={customerKeptOutExplain(keptOut)}>
+          <EyeOff aria-hidden className="h-4 w-4 shrink-0" />
+          {/* A search says who of its matches is kept out; without one, how many are in all. */}
+          {keptOutMatches.length ? keptOutMatches.map((item) => <span className="mr-1" key={item.id}>{item.clients.toLocaleString("en-IN")} more in {item.name} <button aria-label={`Show the ${item.clients.toLocaleString("en-IN")} in ${item.name}`} className={INLINE} onClick={() => change({ saved: [item.id] })} type="button">Show</button></span>)
+            : <>{keptOutText} <button aria-label={`Show everyone. ${customerKeptOutExplain(keptOut)}`} className={INLINE} onClick={() => change({ showKeptOut: true })} type="button">Show</button></>}
+        </span> : null}
+        {result?.set_aside ? <span className="mr-1 text-[13px] text-task-text-muted">{result.set_aside.toLocaleString("en-IN")} more with wrong data <button className={INLINE} onClick={() => change({ includeDataProblems: true })} type="button">Show</button></span> : null}
         {!v2 && shownTerms.length > 0 ? (
           <button aria-expanded={showFoundIn} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold", showFoundIn ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border bg-task-bg text-task-text hover:border-gold/60")}
             onClick={() => setFoundIn(!foundIn)} type="button"><ListFilter aria-hidden className="h-4 w-4 shrink-0" />Found in</button>
@@ -475,6 +494,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
         {canSave && plainSaved && inUse?.can_change && inUse.rule ? <button className={SAVE} onClick={() => setSavedDialog({ request: mergeCustomerRule(inUse.rule!, request), filter: inUse })} type="button">Update {inUse.name}</button> : null}
         {canSave ? <button className={SAVE} onClick={() => setSavedDialog({ request, filter: null })} type="button"><Star aria-hidden className="h-3.5 w-3.5" />{plainSaved ? "Save as new" : "Save this filter"}</button> : null}
         <span className="flex-1" />
+        {canDelete ? <Button className="min-h-8 px-2 text-xs" onClick={() => setDeletedOpen(true)} variant="ghost"><Trash2 aria-hidden className="h-4 w-4" />Deleted</Button> : null}
         {/* 0544: data problems stay out unless asked for here (a search never brings them in); for this visit only. */}
         <label className={cn("inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
           filters.includeDataProblems ? "border-transparent bg-tint-rose text-tint-rose-ink" : "border-task-border text-task-text")}>
@@ -492,10 +512,12 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           <Button className="min-h-9" onClick={() => { setChanging(null); showSaved([changing.id]); }} variant="ghost">Cancel</Button>
         </div>
       ) : null}
-      {keptOutText ? (
-        <p className="mb-2 text-[13px] text-task-text" data-testid="kept-out">{keptOutText} <button className={INLINE} onClick={() => change({ showKeptOut: true })} type="button">Show everyone</button>
-          {keptOutMatches.map((item) => <span className="ml-2 inline-block" key={item.id}>{item.clients.toLocaleString("en-IN")} more {item.clients === 1 ? "is" : "are"} in {item.name}. <button aria-label={`Show the ${item.clients.toLocaleString("en-IN")} in ${item.name}`} className={INLINE} onClick={() => change({ saved: [item.id] })} type="button">Show them</button></span>)}
-        </p>
+      {deleted ? (
+        <div className="mb-2 flex min-h-11 flex-wrap items-center gap-x-3 rounded-xl bg-task-muted px-3 py-1 text-sm text-task-text" role="status">
+          <span className="mr-auto">{deleted.failed ?? `${deleted.count.toLocaleString("en-IN")} client${deleted.count === 1 ? "" : "s"} deleted.`}</span>
+          <Button className="min-h-9" onClick={() => { restoreCustomers(deleted.id).then(() => { setDeleted(null); refreshSaved(); }).catch((reason: unknown) => setDeleted({ ...deleted, failed: errorMessage(reason) })); }} variant="secondary">Undo</Button>
+          <Button aria-label="Close this message" className="size-9 p-0" onClick={() => setDeleted(null)} variant="ghost"><X aria-hidden className="h-4 w-4" /></Button>
+        </div>
       ) : null}
       {inUse?.problem ? <p className="mb-2 rounded-lg bg-tint-rose px-3 py-2 text-sm text-tint-rose-ink" role="alert">{inUse.name} is switched off: {inUse.problem}</p> : null}
 
@@ -514,6 +536,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           ) : null}
           <button className="min-h-9 font-semibold text-gold-secondary underline underline-offset-2" onClick={() => setTick({ mode: "none" })} type="button">Clear ticks</button>
           {tick.mode === "some" && tick.codes.length <= 1000 && saved?.can_manage ? <Suspense fallback={null}><SavedFilterByHand codes={tick.codes} onDone={refreshSaved} saved={saved} /></Suspense> : null}
+          {canDelete ? <Button className="ml-auto min-h-9 text-danger" disabled={!tickedCount} onClick={() => setDeleting(tick.mode === "all" ? customerDeleteRequest(filters, tick.except) : customerDeleteRequest(null, tick.codes))} variant="ghost"><Trash2 aria-hidden className="h-4 w-4" />Delete {tickedCount.toLocaleString("en-IN")}</Button> : null}
         </div>
       ) : null}
 
@@ -547,8 +570,13 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           const { stores, other } = splitTags(row.tags, row.segment);
           const ticked = isTicked(row.client_code);
           const problem = customerDataProblemText(row.data_problems, row.data_review);
+          const who = row.primary_name ?? row.client_code;
+          const act = <>
+            {canEdit ? <button aria-label={`Edit ${who}`} className={ROW_ACTION} onClick={() => setEditingRow({ code: row.client_code, name: who })} title="Edit" type="button"><Pencil aria-hidden className="h-4 w-4" /></button> : null}
+            {canDelete ? <button aria-label={`Delete ${who}`} className={ROW_ACTION} onClick={() => setDeleting(customerDeleteRequest(null, [row.client_code]))} title="Delete" type="button"><Trash2 aria-hidden className="h-4 w-4" /></button> : null}
+          </>;
           const name = (
-            <span className={cn("flex min-w-0 items-center gap-3", scrolls && cn("sticky left-0 z-10 -my-2 self-stretch border-r border-task-border/70 py-2 pl-4 pr-2 group-focus-within:bg-task-muted group-hover:bg-task-muted", ticked ? "bg-tint-gold" : "bg-task-bg"))} role={table ? "cell" : undefined}>
+            <span className={cn("relative flex min-w-0 items-center gap-3", scrolls && cn("sticky left-0 z-10 -my-2 self-stretch border-r border-task-border/70 py-2 pl-4 pr-2 group-focus-within:bg-task-muted group-hover:bg-task-muted", ticked ? "bg-tint-gold" : "bg-task-bg"))} role={table ? "cell" : undefined}>
               {canTick ? (
                 <label className="relative z-10 -m-2 grid shrink-0 cursor-pointer place-items-center p-2">
                   <input aria-label={`Tick ${row.primary_name ?? row.client_code}`} checked={ticked} className="h-5 w-5" onChange={() => toggleTicks([row.client_code], !ticked)} type="checkbox" />
@@ -571,7 +599,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                   {!v2 && options?.kept_out && !changing && (filters.showKeptOut || filters.query) ? <KeptOutTag code={row.client_code} /> : null}
                   {other.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{other.slice(0, 2).map((tag) => <Tag key={tag.key} tag={tag} />)}{other.length > 2 ? <span className="shrink-0">+{other.length - 2}</span> : null}</span> : null}
                 </span>
-              </span></span>
+              </span>
+              {(canEdit || canDelete) && table ? <span className="z-10 ml-auto flex shrink-0 pl-1 group-focus-within:!opacity-100 group-hover:!opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0 [@media(hover:hover)]:rounded-lg [@media(hover:hover)]:bg-task-muted [@media(hover:hover)]:opacity-0">{act}</span> : null}
+              </span>
           );
           const proof = shownTerms.length ? <CustomerSearchProofRow className={scrolls ? "sticky left-4 col-span-full mt-1 w-fit max-w-[44rem] pl-[54px]" : "col-span-full lg:-mt-2 lg:pl-[54px]"} code={row.client_code} scope={filters.searchScope ?? ""} terms={shownTerms} why={why} /> : null;
           if (scrolls) {
@@ -589,7 +619,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           return (
             <li className="border-b border-task-border/70 last:border-b-0" key={row.client_id} role={table ? "row" : undefined}>
               {/* The whole row opens the client; what is inside it (tick, proof, More) keeps its own press. */}
-              <div className={cn("relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left focus-within:bg-task-muted hover:bg-task-muted lg:min-h-12 lg:py-2", grid, !v2 && "cursor-pointer", ticked && "bg-tint-gold")}
+              <div className={cn("group relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left focus-within:bg-task-muted hover:bg-task-muted lg:min-h-12 lg:py-2", grid, !v2 && "cursor-pointer", ticked && "bg-tint-gold")}
                 {...(v2 ? {} : { onAuxClick: rowPress(row.client_code), onClick: rowPress(row.client_code) })}>
                 {v2 ? <button aria-label={`Open ${row.primary_name ?? row.client_code}`} className="absolute inset-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold" onClick={() => openClient(row.client_code)} type="button" /> : null}
                 {name}
@@ -597,8 +627,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                 <span className="lg:hidden"><ContactCell compact row={row} /></span>
                 <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:col-span-1" role={cell}>
                   <SegmentTags keys={row.tags} segment={row.segment} />
-                  <span className="min-w-0 truncate text-xs text-task-text-muted lg:hidden">{[row.place ?? row.city, stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean).join(" · ")}</span>
+                  <span className="min-w-0 flex-1 basis-24 truncate text-xs text-task-text-muted lg:hidden">{[row.place ?? row.city, stores.join(", "), showingSeveralFranchises ? row.franchise : null].filter(Boolean).join(" · ")}</span>
                   {row.next_follow_up_at ? <span className="lg:hidden"><FollowUpCell iso={row.next_follow_up_at} today={today} /></span> : null}
+                  {(canEdit || canDelete) && !table ? <span className="relative z-10 -my-1.5 ml-auto flex shrink-0">{act}</span> : null}
                 </span>
                 <span className={cn(extra, "truncate text-[13px] text-task-text")} role={cell}>{CUSTOMER_STAGE_LABELS[row.lifecycle_stage] ?? titleCase(row.lifecycle_stage)}</span>
                 <span className="hidden min-w-0 lg:block" role={cell}><PlaceCell row={row} severalFranchises={showingSeveralFranchises} /></span>
@@ -696,6 +727,10 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           if (opens) showSaved([filter.id]);
         }} ticks={tick.mode !== "none"} /></Suspense>
       ) : null}
+      {editingRow ? <Suspense fallback={null}><ClientQuickEdit code={editingRow.code} key={editingRow.code} name={editingRow.name} onChanged={refreshSaved} onClose={() => setEditingRow(null)}
+        onDelete={canDelete ? () => setDeleting(customerDeleteRequest(null, [editingRow.code])) : undefined} onOpen={() => openClient(editingRow.code)} /></Suspense> : null}
+      {deleting ? <Suspense fallback={null}><DeleteClientsDialog onClose={() => setDeleting(null)} onDeleted={(done) => { setDeleting(null); setTick({ mode: "none" }); setPage(0); setDeleted({ id: done.id, count: done.deleted }); refreshSaved(); }} request={deleting} /></Suspense> : null}
+      {deletedOpen ? <Suspense fallback={null}><DeletedClientsDialog onClose={() => setDeletedOpen(false)} onRestored={refreshSaved} /></Suspense> : null}
       {savedDetails ? <Suspense fallback={null}><SavedFilterDetails fieldLabel={fieldLabel} filter={savedDetails} onChanged={refreshSaved} onClose={() => setSavedDetails(null)} onOpenClient={openClient} options={options} /></Suspense> : null}
     </section>
   );

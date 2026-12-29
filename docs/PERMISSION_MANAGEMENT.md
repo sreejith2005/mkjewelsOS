@@ -70,3 +70,9 @@ need one in `catalog.ts` and the database catalog before they can be given to so
 given like any other action. It covers sharing, changing and deleting shared saved filters, keeping clients out of All
 clients, and adding or removing single clients by hand. Without it a person keeps filters of their own and uses shared
 ones. It gives no sight of clients or fields a person may not see.
+
+## Delete clients (migration 0661)
+
+**Delete clients** (`customers.delete`, section CRM) is a Super Admin's by default and can be given like any other action.
+It covers deleting one client or many in the Client database, the list of deleted clients and putting them back.
+Changing a client's status, stage and details from the list needs **Edit customers**, as on the client's page.

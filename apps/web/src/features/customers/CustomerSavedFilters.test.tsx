@@ -114,13 +114,15 @@ it("deletes with an undo, and says when nothing is saved", async () => {
 it("says who is kept out, shows everyone, and names the filter that has more matches", async () => {
   mocks.matches.mockResolvedValue([{ id: "f1", name: "Bazaar", clients: 12 }]);
   await show();
-  expect((await screen.findByTestId("kept-out")).textContent).toContain("30 clients from Bazaar are kept out of this list.");
+  // One short phrase in the row of the count; the whole sentence is its tooltip.
+  expect((await screen.findByTestId("kept-out")).textContent).toBe("30 kept out Show");
+  expect(screen.getByTestId("kept-out").title).toBe("30 clients from Bazaar are kept out of this list.");
   expect(mocks.matches).not.toHaveBeenCalled();
   search("zaveri");
   fireEvent.click(await screen.findByRole("button", { name: "Show the 12 in Bazaar" }));
   await waitFor(() => expect(lastRequest()).toMatchObject({ query: "zaveri", saved: ["f1"] }));
   fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Show everyone" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Show everyone/ }));
   await waitFor(() => expect(lastRequest()).toMatchObject({ showKeptOut: true }));
   await waitFor(() => expect(mocks.filters).toHaveBeenLastCalledWith("all", "main", true));
 });
@@ -155,4 +157,20 @@ it("tags kept-out clients with one read for the whole screen, and only main clie
   render(<><KeptOutTag code="MKC-1" /><KeptOutTag code="MKC-2" /><KeptOutTag code="MKC-1" /><KeptOutTag code="MKV-3" /></>);
   await waitFor(() => expect(screen.getAllByTestId("kept-out-tag").map((tag) => tag.textContent)).toEqual(["Bazaar, Kept out", "Bazaar, Kept out"]));
   expect(mocks.tags).toHaveBeenCalledTimes(1); expect(mocks.tags).toHaveBeenCalledWith(["MKC-1", "MKC-2"]);
+});
+
+it("keeps the menu inside the window wherever its button stands", async () => {
+  await show();
+  const button = screen.getByRole("button", { name: "Saved filters" });
+  const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+  const at = vi.spyOn(button.parentElement!, "getBoundingClientRect");
+  const place = (left: number, right: number) => { at.mockReturnValue({ left, right, top: 200, bottom: 240, width: right - left, height: 40, x: left, y: 200, toJSON: () => ({}) }); fireEvent(window, new Event("resize")); };
+  place(40, 180); await menu();
+  const box = screen.getByRole("region", { name: "Saved filters" });
+  const onScreen = (left: number) => left + Number.parseFloat(box.style.left);
+  // At the left end, where it used to run out of the window; in the middle; at the right end.
+  expect(onScreen(40)).toBe(12);
+  place(700, 840); expect(onScreen(700)).toBe(840 - 416);
+  place(1130, 1275); expect(onScreen(1130) + 416).toBe(1280 - 12);
+  width.mockRestore();
 });

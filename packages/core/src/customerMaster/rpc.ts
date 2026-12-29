@@ -71,6 +71,10 @@ export type CustomerMasterFunctions = {
   // Migration 0545: editing a customer.
   customer_edit_form: { Args: { p_client_code: string }; Returns: Json };
   customer_edit_values: { Args: { p_field: string; p_q?: string | null }; Returns: Json };
+  customer_delete_preview: { Args: { p_request: Json }; Returns: Json };
+  customer_delete_clients: { Args: { p_request: Json; p_expect: number; p_keep_buyers?: boolean; p_reason?: string | null }; Returns: Json };
+  customer_restore_clients: { Args: { p_deletion: string | null; p_codes?: string[] | null }; Returns: Json };
+  customer_deletions: { Args: Record<string, never>; Returns: Json };
   customer_save_edits: { Args: { p_client_code: string; p_version: number; p_changes: Json; p_reason?: string | null }; Returns: Json };
   customer_revert_edit: { Args: { p_correction_id: string; p_version: number }; Returns: Json };
   customer_edit_history: { Args: { p_client_code: string }; Returns: Json };

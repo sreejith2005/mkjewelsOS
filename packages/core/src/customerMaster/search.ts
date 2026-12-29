@@ -49,7 +49,7 @@ export const CUSTOMER_SEARCH_STRENGTH_LABELS: Record<CustomerSearchStrength, str
 /** The same test the server applies: codes and phone numbers are lookups, anything else is words. */
 export function isCustomerLookup(query: string): boolean {
   const text = query.trim();
-  return /^[+0-9 ()-]{6,}$/.test(text) || /^MK(C|F|REF|V)-[0-9A-Z-]+$/i.test(text);
+  return (!/\p{L}/u.test(text) && text.replace(/\D/g, "").length >= 5) || /^MK(C|F|REF|V)-[0-9A-Z-]+$/i.test(text);
 }
 
 /**

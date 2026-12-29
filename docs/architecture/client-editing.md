@@ -50,6 +50,11 @@ only a PIN code gives stays open. An area written by hand is kept by `project_pl
 `customer_save_edits` takes the changes of one press in one transaction: `field` (`value` and `code`, `written`, or
 `values` for a field of several), `place`, `remove_value`, `final`, `release`, `restore`, `name`, `remove_name`,
 `final_name`, `release_name`, `name_family`, `add_phone`, `primary_phone`, `phone_kind`, `remove_phone`, `segment`.
+Since 0661 also `classify`: `status` (`ok`, `wrong_number`, `number_not_exist`, `invalid_number`, `wrong_data`,
+`not_customer`, `staff`) and `lifecycle_stage` (`lead`, `engaged`, `visited`). Both are kept in `manual_corrections`
+and win over what the sheets, calls and visits say, also after a later import; null gives the decision back to them.
+A status other than `ok` takes the client out of All clients and searches. **Do not call** is not one of these: it
+changes only under Marketing consent.
 A stale version is refused with `PT409`. Each save writes its audit row and reindexes the client
 (`search_index_now`).
 
@@ -66,5 +71,6 @@ Sensitive fields are unknown to people without `customers.view_sensitive`; maske
 
 `features/crmV2/clientEdit.tsx` (mode, bar, undo), `ClientEditPanel.tsx` (the panel), `clientEditModel.ts` (what a
 press sends, and why a calculated value is not typed). `EditSpot` lies over a value and takes no room, so nothing
-moves. `ClientEditing.test.tsx` reads the list of editable fields from the 0649 pgTAP test and fails when one of them
+moves. `customers/ClientQuickEdit.tsx` ("All details" under "...", and the pencil in the list) lists every field, also the
+empty ones, with the same panels. `ClientEditing.test.tsx` reads the list of editable fields from the 0649 pgTAP test and fails when one of them
 cannot be opened on the page.

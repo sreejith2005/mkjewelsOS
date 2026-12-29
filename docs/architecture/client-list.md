@@ -19,6 +19,19 @@ Saved filters (0653) are part of the same rule: `saved`, `saved_not`, `show_kept
 `client-saved-filters.md`. Clients a saved filter keeps out are left out unless one of those, a phone number or a
 code asks for them. A screen that is not All clients passes `showKeptOut` (follow-ups, the walk-in dialer).
 
+**Wrong data stays out (0661).** A client marked wrong number, wrong data, not a customer and so on is in no list, search,
+opened saved filter, count or export unless **Include data problems** or a Data problems filter asks for them. Only an
+exact phone number or client code still finds one. Before 0661 the first search box and an opened saved filter let
+them in. `customer_list` answers `set_aside`: how many matches of the first box were left out for this, shown as
+"7 more with wrong data, Show". `customer.search_is_lookup` and `isCustomerLookup` decide what is a number or a code
+(no letters and five digits or more, or MKC-, MKF-, MKREF-, MKV-); keep the two alike.
+
+**Speed (0661).** Names are found through their own partial index (`search_facts_names_idx`), and kept-out clients through
+`not in (...)`, which stays fast when the database has no statistics yet for a filter saved a moment ago.
+
+**From the list.** Point at a row (on a phone the two buttons are always there): the pencil opens every detail in a
+panel (`ClientQuickEdit.tsx`, see `client-editing.md`), the bin deletes (`client-delete.md`).
+
 CRM V2's list is the same function and component with `store="v2"`; it has none of the new abilities.
 
 ## Columns

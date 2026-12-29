@@ -148,7 +148,7 @@ export type CustomerListRow = Readonly<{
 }>;
 
 /** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
-export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number; /** 1 since migration 0643: conditions, columns and column sorts are read. */ rules?: number }>;
+export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number; /** Migration 0661: matches of the first box left out because their data is wrong. */ set_aside?: number; /** 1 since migration 0643: conditions, columns and column sorts are read. */ rules?: number }>;
 
 export type CustomerFilterValue = Readonly<{ value: string; count: number; label?: string }>;
 export type CustomerListFilterOptions = Readonly<{

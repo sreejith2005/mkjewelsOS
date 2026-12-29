@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS } from "./list";
 import { customerListFiltersFromRequest } from "./request";
-import { customerCanSave, customerJoinedText, customerKeepOutExplain, customerKeptOutText, customerRuleParts, customerSavedExplain, mergeCustomerRule } from "./savedFilters";
+import { customerCanSave, customerJoinedText, customerKeepOutExplain, customerKeptOutExplain, customerKeptOutText, customerRuleParts, customerSavedExplain, mergeCustomerRule } from "./savedFilters";
 
 const label = (key: string) => key === "occupation" ? "Occupation" : key;
 const preview = { clients: 163, bought: 2, all_clients: 128245, after: 128082, after_keeping_buyers: 128084, sensitive: false, dated: false };
@@ -44,9 +44,10 @@ it("says what will happen, in plain words", () => {
   expect(customerSavedExplain(preview)).toBe("163 clients today. New clients that match will be added by themselves.");
   expect(customerKeepOutExplain(preview, false)).toBe("All clients goes from 1,28,245 to 1,28,082.");
   expect(customerKeepOutExplain(preview, true)).toContain("to 1,28,084.");
-  expect(customerKeptOutText({ clients: 703, hidden: 0, filters: [{ id: "a", name: "A", clients: 600 }, { id: "b", name: "B", clients: 200 }] })).toBe("703 clients from 2 saved filters are kept out of this list.");
-  expect(customerKeptOutText({ clients: 0, hidden: 1, filters: [] })).toContain("you cannot open");
+  expect(customerKeptOutText({ clients: 703, hidden: 0, filters: [{ id: "a", name: "A", clients: 600 }, { id: "b", name: "B", clients: 200 }] })).toBe("703 kept out");
+  expect(customerKeptOutText({ clients: 0, hidden: 1, filters: [] })).toBe("Some kept out");
   expect(customerKeptOutText(undefined)).toBeNull();
+  expect(customerKeptOutExplain({ clients: 703, hidden: 0, filters: [{ id: "a", name: "A", clients: 600 }, { id: "b", name: "B", clients: 200 }] })).toBe("703 clients from A, B are kept out of this list.");
   expect(customerJoinedText({ kind: "place", what: "Remark", source: "Walk-in form", clients: 12 })).toBe("12 clients joined through a new place: Remark, Walk-in form");
 });
 
