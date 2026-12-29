@@ -15,7 +15,7 @@ $$;
 do $fixtures$
 declare t uuid; b uuid; d uuid; u uuid; p uuid; s uuid; person text;
 begin
-  insert into tenants(name,slug) values('Alert test company','alert-test-0662') returning id into t;
+  insert into tenants(name,slug) values('Alert test company','alert-test-0663') returning id into t;
   insert into branches(tenant_id,name,code) values(t,'Test branch','QA') returning id into b;
   insert into departments(tenant_id,branch_id,name,code) values(t,b,'Test department','QAD') returning id into d;
   insert into ids values ('tenant',t),('branch',b),('department',d);
@@ -64,8 +64,8 @@ end
 $$;
 
 select results_eq($$select can_send from unnest(array[time '00:00',time '10:59',time '11:00',time '18:00',
-  time '20:30',time '21:00',time '21:03',time '21:06',time '23:59']) t,
-  notification_alert_window(pg_temp.id('tenant'),pg_temp.ist(t))$$,
+  time '20:30',time '21:00',time '21:03',time '21:06',time '23:59']) with ordinality as x(t,i),
+  notification_alert_window(pg_temp.id('tenant'),pg_temp.ist(x.t)) order by x.i$$,
   array[false,false,true,true,true,true,true,false,false], 'delivery hours and closing grace in India time');
 select is(notification_email_available_at(pg_temp.id('tenant'),pg_temp.ist('22:30',-1)),
   pg_temp.ist('11:00'),'a night email begins its six-hour life at opening');

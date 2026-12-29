@@ -161,9 +161,14 @@ select lives_ok($$select register_web_push_v1(endpoint, p, a) from k$$, 'the per
 select lives_ok($$select register_web_push_v1(endpoint, p, a) from k$$, 'again is fine');
 reset role;
 select is((select count(*)::int from web_push_subscriptions where revoked_at is null), 1, 'and stays one registration');
+-- These registration tests run inside the delivery window. Boundary coverage is in 0663.
+insert into notification_policies(tenant_id,alerts_from,alerts_until)
+values ('60310000-0000-4000-8000-000000000001',time '00:00',time '23:59:59')
+on conflict (tenant_id) do update set alerts_from=excluded.alerts_from,alerts_until=excluded.alerts_until;
+update web_push_subscriptions set delivered_until = now() - interval '2 seconds' where tenant_id='60310000-0000-4000-8000-000000000001';
 insert into notifications(tenant_id, user_profile_id, event_type, title, message, link_url, created_at) values
-  ('60310000-0000-4000-8000-000000000001', '60340000-0000-4000-8000-000000000003', 'system_alert', 'PCR alert', 'For you', '/tasks', now() + interval '1 second'),
-  ('60310000-0000-4000-8000-000000000001', '60340000-0000-4000-8000-000000000004', 'system_alert', 'PCR other', 'Not yours', '/tasks', now() + interval '1 second');
+  ('60310000-0000-4000-8000-000000000001', '60340000-0000-4000-8000-000000000003', 'system_alert', 'PCR alert', 'For you', '/tasks', now() - interval '1 second'),
+  ('60310000-0000-4000-8000-000000000001', '60340000-0000-4000-8000-000000000004', 'system_alert', 'PCR other', 'Not yours', '/tasks', now() - interval '1 second');
 create temp table c1 as select web_push_claim(10) v;
 select is((select jsonb_array_length(v) from c1), 1, 'one browser has something new');
 select is((select v->0->'notifications'->0->>'title' from c1), 'PCR alert', 'only the person''s own notification');

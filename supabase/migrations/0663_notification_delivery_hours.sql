@@ -1,10 +1,6 @@
 -- Company delivery hours. Inbox writes continue independently of delivery.
 set search_path = public, extensions;
 
-update permission_catalog
-set description = 'Templates, rules, reminders, alert hours, and delivery logs.'
-where key = 'notifications.manage';
-
 alter table notification_policies
   add column alerts_from time not null default time '11:00',
   add column alerts_until time not null default time '21:00',
@@ -333,6 +329,101 @@ end $function$;
 
 -- This helper is used by the worker and by the claims it checks. In grace,
 -- only email whose event happened before today's closing can go out.
+create function public.notification_email_can_claim(p_tenant uuid, p_created timestamptz, p_now timestamptz)
+returns boolean language sql stable set search_path = public as $$
+  select w.can_send and (w.is_open or p_created between w.opens_at and w.closes_at)
+    and notification_email_available_at(p_tenant, p_created) <= p_now
+  from notification_alert_window(p_tenant, p_now) w
+$$;
+
+CREATE OR REPLACE FUNCTION public.claim_notification_deliveries(p_limit integer DEFAULT 25, p_worker_id uuid DEFAULT gen_random_uuid(), p_lease_minutes integer DEFAULT 5, p_channels text[] DEFAULT NULL::text[])
+ RETURNS TABLE(id uuid, channel text, attempt_number integer, max_attempts integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+ if current_user not in ('postgres','service_role') or p_limit not between 1 and 100 or p_lease_minutes not between 1 and 30 or p_worker_id is null then raise exception 'Delivery claiming is not authorized' using errcode='42501'; end if;
+ return query with candidates as (
+  select d.id from notification_deliveries d
+  where ((d.state in ('pending','scheduled','retry_wait') and d.scheduled_at<=now() and d.next_attempt_at<=now()) or (d.state='processing' and d.lease_expires_at<now()))
+    and (d.channel = 'in_app' or exists (
+      select 1 from notification_events e
+      where e.id=d.event_id and notification_email_can_claim(d.tenant_id,e.occurred_at,now())
+    ))
+    and d.attempt_count<d.max_attempts and (p_channels is null or d.channel=any(p_channels))
+  order by d.next_attempt_at,d.id for update skip locked limit p_limit
+ ), claimed as (
+  update notification_deliveries d set state='processing',attempt_count=d.attempt_count+1,processing_started_at=now(),lease_expires_at=now()+make_interval(mins=>p_lease_minutes),worker_id=p_worker_id,updated_at=now()
+  from candidates c where d.id=c.id returning d.id,d.channel,d.attempt_count,d.max_attempts
+ ) select claimed.id,claimed.channel,claimed.attempt_count,claimed.max_attempts from claimed;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.notification_email_payload(p_delivery_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare d notification_deliveries; e notification_events; s record; t task_instances; v_task uuid; v_stage uuid; v jsonb; v_to text; tz constant text:='Asia/Kolkata';
+begin
+  select * into d from notification_deliveries where id=p_delivery_id and channel='email';
+  select * into e from notification_events where id=d.event_id;
+  if d.id is null or e.payload->>'_reminder_kind' is distinct from 'pc_reminder' or notification_email_available_at(d.tenant_id,e.occurred_at)<now()-interval '6 hours'
+    or not notification_delivery_still_relevant(e,d.recipient_profile_id) then return null; end if;
+  v_to:=notification_email_address(d.recipient_profile_id);
+  if v_to is null then return null; end if;
+  v_task:=(e.payload->>'_task_id')::uuid; v_stage:=(e.payload->>'_stage_id')::uuid;
+  select x.remark,u.employee_name into s from supervision_activities x left join user_profiles u on u.id=x.actor_id where x.notification_event_id=e.id limit 1;
+  v:=jsonb_build_object('to',v_to,'recipient',(select employee_name from user_profiles where id=d.recipient_profile_id),'coordinator',s.employee_name,
+    'remark',notification_mask_text(s.remark),'link',d.resolved_link_url,'due_at',pc_work_due(v_task,v_stage),'sent_at',e.occurred_at);
+  if v_task is not null then
+    select * into t from task_instances where id=v_task;
+    return v||jsonb_build_object('kind',case t.task_type::text when 'delegation' then 'Delegated task' when 'checklist' then 'Checklist task' else 'Task' end,
+      'title',notification_mask_text(t.title),'description',notification_mask_text(t.description),'priority',t.priority,'status',t.status,
+      'assigned_by',(select employee_name from user_profiles where id=t.created_by),
+      'assigned_to',(select string_agg(u.employee_name,', ' order by u.employee_name) from task_assignees x join user_profiles u on u.id=x.user_profile_id
+        where x.task_instance_id=t.id and x.is_active and x.role_at_task='doer'),
+      'department',(select name from departments where id=t.department_id),'branch',(select name from branches where id=t.branch_id),
+      'category',(select label from dropdown_masters where id=t.category_id),
+      'assigned_at',t.created_at,'original_due_at',case when t.revised_datetime is not null then coalesce(t.due_datetime,t.planned_datetime) end,
+      'needs',to_jsonb(array_remove(array[case when t.requires_form then 'a form' end,case when t.requires_upload then 'an upload' end,case when t.requires_remark then 'a remark' end],null)),
+      'attachments',(select count(*) from task_attachments where task_instance_id=t.id),
+      'checklist',coalesce((select jsonb_agg(jsonb_build_object('text',notification_mask_text(c.item_text),'done',coalesce(c.is_completed,false)) order by c.sort_order)
+        from (select * from task_checklists where task_instance_id=t.id order by sort_order limit 40) c),'[]'::jsonb));
+  end if;
+  return v||(select jsonb_build_object('kind','FMS step','title',notification_mask_text(concat(ff.name,' · ',st.name)),'description',notification_mask_text(ff.description),
+      'workflow',ff.name,'step',st.name,'reference',fi.reference_number,'work_item',notification_mask_text(fi.title),'priority',fi.priority,'status',x.status,
+      'assigned_by',(select employee_name from user_profiles where id=fi.started_by),
+      'assigned_to',(select string_agg(u.employee_name,', ' order by u.employee_name) from user_profiles u where u.id=any(x.assigned_to)),
+      'department',(select name from departments where id=fi.department_id),'branch',(select name from branches where id=fi.branch_id),
+      'assigned_at',x.activated_at,'needs','[]'::jsonb,'attachments',0,'checklist','[]'::jsonb)
+    from fms_instance_stages x join fms_instances fi on fi.id=x.fms_instance_id join fms_stages st on st.id=x.fms_stage_id join fms_flows ff on ff.id=fi.fms_flow_id
+    where x.id=v_stage);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.seed_task_reminder_notification_rules(p_tenant_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_event text; v_title text; v_body text; v_priority task_priority; v_template uuid;
+begin
+  for v_event,v_title,v_body,v_priority in values
+    ('task_due_today','You have {{task_count}} task(s) due today','{{high_priority_count}} high-priority and {{other_count}} other task(s) are due on {{due_date}}.','medium'::task_priority),
+    ('task_due_soon','Task due in {{time_left}}','{{task_title}} is due {{due_at}}.','high'::task_priority),
+    ('task_overdue','Task overdue: {{task_title}}','{{assignee_name}}, this {{priority}} task was due {{planned_datetime}}.','high'::task_priority),
+    ('task_overdue_escalation','Overdue for {{overdue_by}}: {{task_title}}','{{assignee_name}} has not finished this {{priority}} task, due {{due_at}}.','high'::task_priority)
+  loop
+    if exists(select 1 from notification_rules where tenant_id=p_tenant_id and event_type=v_event) then continue; end if;
+    insert into notification_templates(tenant_id,event_type,channel,title_template,body_template,is_active,name,lifecycle)
+    values(p_tenant_id,v_event,'in_app',v_title,v_body,true,'Default '||replace(v_event,'_',' '),'active') returning id into v_template;
+    insert into notification_rules(tenant_id,event_type,conditions,channels,is_active,name,recipient_rules,channel_templates,delay_minutes,cooldown_minutes,max_attempts,backoff_minutes,priority,lifecycle)
+    values(p_tenant_id,v_event,'[]',array['in_app'],true,'Default '||replace(v_event,'_',' '),'[{"type":"assigned_users"}]',jsonb_build_object('in_app',v_template),0,0,3,5,v_priority,'active');
+  end loop;
+end $function$;
+
 create or replace function public.notification_sender_has_work()
 returns boolean language sql stable security definer set search_path = public as $$
   select (exists(select 1 from notification_sender_config where email_ready_at is not null)
@@ -427,18 +518,18 @@ CREATE OR REPLACE FUNCTION public.detect_task_reminders(p_now timestamp with tim
  SET search_path TO 'public'
 AS $function$
 declare p notification_policies; r record; v_event uuid; v_key text;
-  v_soon integer:=0; v_overdue integer:=0; v_today integer:=0; v_esc integer:=0; v_local_date date; v_batch integer; w record;
+  v_soon integer:=0; v_overdue integer:=0; v_today integer:=0; v_esc integer:=0; v_local_date date; v_batch integer; v_hours record;
 begin
   if current_user not in ('postgres','service_role') or p_limit not between 1 and 2000 then raise exception 'Reminder detection is not authorized' using errcode='42501'; end if;
   v_local_date:=(p_now at time zone 'Asia/Kolkata')::date;
   for p in select * from notification_policies where task_reminders_enabled and not delivery_paused
       and reminders_active_from is not null and reminders_active_from<=p_now order by tenant_id loop
 
-    select * into w from notification_alert_window(p.tenant_id,p_now);
-    if not w.can_send then continue; end if;
+    select * into v_hours from notification_alert_window(p.tenant_id,p_now);
+    if not v_hours.can_send then continue; end if;
 
     -- Due soon: once per doer and deadline revision, with the real time left.
-    if p.due_soon_enabled and w.is_open then
+    if p.due_soon_enabled and v_hours.is_open then
       for r in
         select t.id,t.tenant_id,t.branch_id,t.department_id,t.title,t.priority,t.created_by,
           coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime) due,coalesce(dr.revision,0) rev,a.user_profile_id doer,u.employee_name
@@ -457,7 +548,7 @@ begin
             where o.occurrence_key='due_soon:'||t.id||':'||coalesce(dr.revision,0)||':'||a.user_profile_id)
           -- An assignment alert sent inside the window already told this person the deadline.
           and not exists(select 1 from notifications n where n.user_profile_id=a.user_profile_id and n.source_record_id=t.id
-            and n.event_type in ('task_assigned','task_delegated') and n.created_at>greatest(w.opens_at,p_now-interval '30 minutes'))
+            and n.event_type in ('task_assigned','task_delegated') and n.created_at>greatest(v_hours.opens_at,p_now-interval '30 minutes'))
         order by 8,t.id limit p_limit
       loop
         v_key:='due_soon:'||r.id||':'||r.rev||':'||r.doer;
@@ -477,7 +568,7 @@ begin
     end if;
 
     -- Overdue: at the effective deadline, allowing the minute scheduler to run a little late.
-    if p.overdue_enabled and date_trunc('minute',p_now)<=w.closes_at then
+    if p.overdue_enabled and date_trunc('minute',p_now)<=v_hours.closes_at then
       for r in
         select t.id,t.tenant_id,t.branch_id,t.department_id,t.title,t.priority,t.created_by,
           coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime) due,coalesce(dr.revision,0) rev,a.user_profile_id doer,u.employee_name
@@ -488,9 +579,9 @@ begin
         left join task_deadline_revisions dr on dr.task_instance_id=t.id
         where t.tenant_id=p.tenant_id and t.status not in ('completed','rejected') and t.status in ('pending','in_progress','overdue')
           and t.deleted_at is null and t.task_type<>'fms' and not t.anytime
-          and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)<=least(p_now,w.closes_at)
+          and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)<=least(p_now,v_hours.closes_at)
           and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)>=greatest(
-            p.reminders_active_from,w.opens_at,date_trunc('minute',p_now) - interval '1 minute')
+            p.reminders_active_from,v_hours.opens_at,date_trunc('minute',p_now) - interval '1 minute')
           and t.planned_datetime<=p_now
           and not exists(select 1 from notification_reminder_occurrences o
             where o.occurrence_key='overdue:'||t.id||':'||coalesce(dr.revision,0)||':'||a.user_profile_id)
@@ -512,7 +603,7 @@ begin
     end if;
 
     -- Due today: one morning summary per person per day (after the configured IST time).
-    if p.due_today_enabled and w.is_open and (p_now at time zone 'Asia/Kolkata')::time>=p.due_today_local_time
+    if p.due_today_enabled and v_hours.is_open and (p_now at time zone 'Asia/Kolkata')::time>=p.due_today_local_time
        and v_local_date>=(p.reminders_active_from at time zone 'Asia/Kolkata')::date
        and p.due_today_swept_on is distinct from v_local_date then
       v_batch:=0;
@@ -529,7 +620,7 @@ begin
           and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)>=p_now
           and not exists(select 1 from notification_reminder_occurrences o
             where o.recipient_profile_id=a.user_profile_id and o.kind='task_start'
-              and o.created_at>=greatest(w.opens_at,
+              and o.created_at>=greatest(v_hours.opens_at,
                 (v_local_date+p.due_today_local_time) at time zone 'Asia/Kolkata')
               and o.created_at<=p_now)
           and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)>=(v_local_date::timestamp at time zone 'Asia/Kolkata')
@@ -555,7 +646,7 @@ begin
     end if;
 
     -- Escalations (opt-in): the doer's current Process Coordinator, then the task creator.
-    if p.escalations_enabled and w.is_open then
+    if p.escalations_enabled and v_hours.is_open then
       for r in
         -- Late work first (a few hundred rows through the deadline index), materialized so the planner
         -- cannot re-run the task/assignee join once per candidate recipient (measured: 30 s -> ms).
@@ -566,7 +657,7 @@ begin
           where t.tenant_id=p.tenant_id and t.status not in ('completed','rejected') and t.status in ('pending','in_progress','overdue')
             and t.deleted_at is null and t.task_type<>'fms' and not t.anytime
             and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)>=greatest(
-              p.reminders_active_from,w.opens_at,p_now-make_interval(hours=>p.overdue_catch_up_hours))
+              p.reminders_active_from,v_hours.opens_at,p_now-make_interval(hours=>p.overdue_catch_up_hours))
             and t.planned_datetime<=p_now
             and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)<=p_now-make_interval(mins=>least(p.escalate_to_coordinator_minutes,p.escalate_to_creator_minutes))
         ), work as materialized (
@@ -689,7 +780,7 @@ begin
   if coalesce(v_rev,0)<>coalesce((p_event.payload->>'_deadline_revision')::integer,-1) then return false; end if;
   if v_kind='due_soon' and coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime)<=p_now then return false; end if;
   if v_kind='overdue' and
-    (coalesce(t.revised_datetime,t.due_datetime,t.planned_datetime) at time zone 'Asia/Kolkata')::date
+    (p_event.occurred_at at time zone 'Asia/Kolkata')::date
       is distinct from (p_now at time zone 'Asia/Kolkata')::date then return false; end if;
   if v_kind in ('due_soon','overdue') then
     return exists(select 1 from task_assignees a where a.task_instance_id=t.id and a.user_profile_id=p_recipient
