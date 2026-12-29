@@ -143,7 +143,7 @@ supabase.cmd secrets set --project-ref yimafxhuwgfhvzczqqdd `
   GOOGLE_CALENDAR_CLIENT_ID=<client id> `
   GOOGLE_CALENDAR_CLIENT_SECRET=<client secret> `
   GOOGLE_CALENDAR_TOKEN_KEY=$key `
-  GOOGLE_CALENDAR_APP_URL=https://mkjewels-os.vercel.app
+  GOOGLE_CALENDAR_APP_URL=https://app.mkjewels.net
 supabase.cmd functions deploy google-calendar --project-ref yimafxhuwgfhvzczqqdd
 ```
 

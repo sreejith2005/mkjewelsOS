@@ -48,7 +48,7 @@ Hard rules:
 | Android package | `com.jewelos.mobile` (never change it; a new id is a different app) |
 | Source | `apps/mobile` — Expo SDK 57 / React Native 0.86: a native shell that shows the web app full screen in one WebView (since 2026-10-15; see below) |
 | Shared logic | `packages/core`, `packages/data`, `packages/ui-tokens` (shared with `apps/web`) |
-| Web origin | `https://mkjewels-os.vercel.app`, built in from `EXPO_PUBLIC_JEWELOS_WEB_ORIGIN` (§4) |
+| Web origin | `https://app.mkjewels.net`, built in from `EXPO_PUBLIC_JEWELOS_WEB_ORIGIN` (§4) |
 | Web app | `apps/web`, deployed on Vercel. **What the app shows**: every web deploy reaches phones without an APK. |
 | ABI | arm64-v8a only by default (see `-AllAbis`, §4) |
 | Signing | Release upload key `CN=MK Jewels`, kept outside Git (§6) |
@@ -195,10 +195,10 @@ baked in at build time:
 
 ```text
 # apps/mobile/.env
-EXPO_PUBLIC_JEWELOS_WEB_ORIGIN=https://mkjewels-os.vercel.app
+EXPO_PUBLIC_JEWELOS_WEB_ORIGIN=https://app.mkjewels.net
 ```
 
-- `https://mkjewels-os.vercel.app` is the production value (owner decision 2026-09-29; it is not
+- `https://app.mkjewels.net` is the production value (owner decision 2026-12-29; it is not
   a secret). `apps/mobile/.env.example` carries it too: copy that line into `apps/mobile/.env` in
   any checkout that releases.
 - A variable set in the PowerShell session (`$env:EXPO_PUBLIC_JEWELOS_WEB_ORIGIN = ...`) wins

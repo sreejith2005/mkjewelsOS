@@ -31,7 +31,7 @@ param(
   # Keep the existing GOOGLE_CALENDAR_TOKEN_KEY (people already connected stay connected).
   [switch]$KeepTokenKey,
   # The address people open JewelOS at; Google sends them back here.
-  [string]$AppUrl = "https://mkjewels-os.vercel.app"
+  [string]$AppUrl = "https://app.mkjewels.net"
 )
 
 $ErrorActionPreference = "Stop"
