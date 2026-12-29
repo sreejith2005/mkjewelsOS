@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { EyeOff, GitMerge, Pencil } from "@/components/icons";
-import { CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, CUSTOMER_MASTER_PATH, CUSTOMER_VERIFY_STATUS_LABELS, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
+import { clientPageLabel, CRM_STORE_PATHS, crmCustomerPath, crmStoreOfClient, CUSTOMER_MASTER_PATH, CUSTOMER_VERIFY_STATUS_LABELS, customerInteractionPath, customerProfilePath, hasPermission } from "@jewelos/core";
 import type { SummaryProof } from "@jewelos/core/clientSummary";
 import type { CustomerTimelineFilter } from "@jewelos/data/customers/api";
 import { isCrmV2Merged, loadCrmV2Client360, type CrmV2Client360 } from "@jewelos/data/customers/crmV2";
@@ -16,7 +16,7 @@ import { CustomerMatchedStrip } from "@/features/customers/CustomerSearchProof";
 import { CustomerRelationshipsPanel } from "@/features/customers/CustomerRelationshipsPanel";
 import { CustomerVerificationPanel } from "@/features/customers/CustomerVerificationPanel";
 import { clientText } from "@/features/customers/profileModel";
-import { BackButton, EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
+import { BackButton, backLabel, EmptyState, ErrorPanel, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { channelLabel, formatDate, formatDateTime } from "@/features/customers/format";
 import { useServerRead } from "@/features/crm/CrmShared";
 import { Client360Timeline } from "./Client360Timeline";
@@ -119,7 +119,7 @@ export function Client360({ clientCode, navigate }: { clientCode: string; naviga
   const database = CRM_STORE_PATHS[crmStoreOfClient(clientCode)].database;
   const back = from
     ? <BackButton historyBack={false} label={`Back to ${from.label}`} onClick={() => goCrmBack(navigate, path, database)} />
-    : <BackButton label="Client database" onClick={() => navigate(database)} />;
+    : <BackButton label={backLabel(v1 ? clientPageLabel("list") : "Client Database")} onClick={() => navigate(database)} />;
   if (read.error && !loaded) {
     const notFound = /not found/i.test(read.error);
     return <div>{back}{notFound

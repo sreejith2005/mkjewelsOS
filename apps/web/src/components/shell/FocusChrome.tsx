@@ -15,7 +15,7 @@ import type { ShellNavItem } from "./ApplicationShell";
 
 const TASK_PATHS = new Set(["/tasks", "/tasks/checklist", "/tasks/delegation", TASK_IN_LOOP_PATH, "/tasks/fms", "/tasks/import", "/tasks/assigning-left", "/tasks/coordinator"]);
 
-export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHome, onOpenDrawer, title, developerRow }: Readonly<{
+export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHome, onOpenDrawer, pages, title, developerRow }: Readonly<{
   actions: ReactNode;
   /** The MK Jewels wordmark, on wider screens beside the title. */
   logoUrl: string;
@@ -24,6 +24,8 @@ export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHo
   /** The menu is docked beside the page (computers); the hamburger then only brings back a hidden menu. */
   docked?: boolean;
   onOpenDrawer: () => void;
+  /** The button for the pages of one tab (CRM V1's Clients). */
+  pages?: ReactNode;
   title: string;
   developerRow?: ReactNode;
 }>) {
@@ -36,7 +38,8 @@ export function FocusTopBar({ actions, docked = false, drawerOpen, logoUrl, onHo
         </button>
         <button aria-label="MK Jewels, go to Today" className={cn("hidden shrink-0 items-center rounded-full px-2 py-3 hover:bg-task-text/5 md:flex", docked && "lg:hidden")} onClick={onHome} type="button"><img alt="MK Jewels" className="h-[18px] w-auto" src={logoUrl} /></button>
         <span aria-hidden className={cn("hidden h-6 w-px bg-task-text/15 md:block", docked && "lg:hidden")} />
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-task-text md:text-xl" data-focus-page-title>{title}</p>
+        <p className={cn("min-w-0 truncate text-lg font-semibold tracking-tight text-task-text md:text-xl", !pages && "flex-1")} data-focus-page-title>{title}</p>
+        {pages ? <div className="flex shrink-0 grow justify-end md:ml-3 md:justify-start">{pages}</div> : null}
         <div className="flex shrink-0 items-center gap-1 md:gap-2">{actions}</div>
       </div>
       {developerRow ? <div className="border-t border-task-text/10 px-2 py-2">{developerRow}</div> : null}

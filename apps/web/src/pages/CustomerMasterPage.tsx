@@ -6,7 +6,7 @@ import { Button } from "@/components/ui";
 import { errorMessage, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { replaceUrl } from "@/lib/backStack";
+import { replaceUrl, scrollLeftHere } from "@/lib/backStack";
 import { CUSTOMER_LIST_PAGE_SIZE, loadCustomerList, loadCustomerListFilters, loadCustomerTableFields } from "@/features/customers/api";
 import { CustomerInteractionView } from "@/features/customers/CustomerInteractionView";
 import { Client360 } from "@/features/crmV2/Client360";
@@ -23,13 +23,13 @@ import { DataHealth } from "@/features/customers/SheetReadProblems";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 import { savedInUse, savedTerms, useKeptOutMatches, useSavedFilters } from "@/features/customers/savedFilters";
 import type { SavedDialog } from "@/features/customers/CustomerSavedFilters";
-import { CrmHomeView, CrmSectionNav, useCrmSectionInfo, type CrmSectionInfo } from "@/features/customers/CrmSection";
+import { CrmHomeView, useCrmSectionInfo } from "@/features/customers/CrmSection";
 import { clearCrmSession, crmReturnFor, goCrmBack, invalidateSharedListFilters, loadSharedListFilters, openFromCrm, takePendingScroll } from "@/features/customers/crmSession";
 import { onCrmSessionReset } from "@/features/customers/crmSessionReset";
 import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
-  activeCustomerFilterCount, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
+  activeCustomerFilterCount, clientPageLabel, type ClientPage, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
   CUSTOMER_MASTER_PATH, CUSTOMER_TABLE_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   CUSTOMER_SEARCH_SCOPE_LABELS, customerConditionComplete, customerFilterCount, customerFilterText, customerListFilterPayload, EMPTY_CUSTOMER_FILTER, hasPermission, isCustomerLookup, parseCustomerMasterPath, withoutCustomerFilterItem,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerDataTerm, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
@@ -68,10 +68,6 @@ onCrmSessionReset(() => { remembered = null; rememberedV2 = null; });
 /** Test hook: forget the remembered list state and everything the CRM session holds. */
 export function resetCustomerMasterListState(): void { remembered = null; rememberedV2 = null; clearCrmSession(); }
 
-const SECTION_LABEL: Record<"home" | "list" | "review" | "standards" | "verified", string> = {
-  home: "Overview", list: "Client database", review: "Review duplicates", standards: "Clean up data", verified: "Verified data",
-};
-
 function SelectFilter<T extends string>({ label, value, onChange, children }: { label: string; value: T; onChange: (value: T) => void; children: ReactNode }) {
   return (
     <label className="block min-w-0">
@@ -85,24 +81,29 @@ function SelectFilter<T extends string>({ label, value, onChange, children }: { 
 /** The Client database preserves the originating list or review when opening a detail. */
 export function CustomerMasterPage({ path, navigate }: { path: string; navigate: (to: string) => void }) {
   const route = parseCustomerMasterPath(path) ?? { view: "list" as const };
-  const info = useCrmSectionInfo();
   // The Table view is part of Clients (2026-12-26): its address becomes the list's own, in place, so Back does not return to it.
   const moved = path === CUSTOMER_TABLE_PATH;
   useEffect(() => { if (moved) { replaceUrl(CUSTOMER_MASTER_PATH); navigate(CUSTOMER_MASTER_PATH); } }, [moved, navigate]);
-  const activeView = route.view === "client" || route.view === "interaction" ? "list" : route.view;
-  const sectionNav = <CrmSectionNav current={activeView} info={info} navigate={navigate} />;
-  const from = route.view === "client" || route.view === "interaction" ? route.code : SECTION_LABEL[route.view];
+  // The browser tab says the page's name; a client's name never stands there.
+  const pageName = route.view === "client" || route.view === "interaction" ? null : clientPageLabel(route.view);
+  useEffect(() => {
+    if (!pageName) return;
+    const before = document.title;
+    document.title = `${pageName} · JewelOS`;
+    return () => { document.title = before; };
+  }, [pageName]);
+  const from = route.view === "client" || route.view === "interaction" ? route.code : pageName!;
   const openClient = (code: string) => openFromCrm(navigate, customerProfilePath(code), from);
   const openInteraction = (code: string) => openFromCrm(navigate, customerInteractionPath(code), from);
   const back = (fallback: string) => goCrmBack(navigate, path, fallback);
   const backLabel = crmReturnFor(path)?.label;
   if (route.view === "client") {
-    return <CrmFrame>{sectionNav}<Client360 clientCode={route.code} key={route.code} navigate={navigate} /></CrmFrame>;
+    return <CrmFrame><Client360 clientCode={route.code} key={route.code} navigate={navigate} /></CrmFrame>;
   }
   if (route.view === "interaction") {
-    return <CrmFrame>{sectionNav}<CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
+    return <CrmFrame><CustomerInteractionView backLabel={backLabel} interactionCode={route.code} key={route.code} onBack={(fallback) => back(fallback ?? CUSTOMER_MASTER_PATH)} onOpenClient={openClient} onOpenInteraction={openInteraction} /></CrmFrame>;
   }
-  return <CrmFrame>{sectionNav}<CrmSectionPage info={info} navigate={navigate} onOpenClient={openClient} view={route.view} /></CrmFrame>;
+  return <CrmFrame><CrmSectionPage navigate={navigate} onOpenClient={openClient} view={route.view} /></CrmFrame>;
 }
 
 /** Every CRM page: full width up to a comfortable reading limit, centred on very wide screens. */
@@ -110,20 +111,24 @@ function CrmFrame({ children }: { children: ReactNode }) {
   return <div className="w-full">{children}</div>;
 }
 
-function CrmSectionPage({ view, navigate, onOpenClient, info }: { view: "home" | "list" | "review" | "standards" | "verified"; navigate: (to: string) => void; onOpenClient: (code: string) => void; info: CrmSectionInfo }) {
+function CrmSectionPage({ view, navigate, onOpenClient }: { view: ClientPage; navigate: (to: string) => void; onOpenClient: (code: string) => void }) {
   const openListWith = (preset: Partial<CustomerListFilters>) => {
     remembered = { filters: { ...EMPTY_CUSTOMER_LIST_FILTERS, ...preset }, searchText: "", page: 0 };
     navigate(CUSTOMER_MASTER_PATH);
   };
   return (
     <>
-      {view === "home" ? <CrmHomeView info={info} navigate={navigate} onOpenList={openListWith} />
+      {view === "home" ? <CrmOverview navigate={navigate} onOpenList={openListWith} />
         : view === "review" ? <CustomerReviewView onOpenClient={onOpenClient} />
         : view === "standards" ? <CustomerStandardsView onOpenClient={onOpenClient} />
         : view === "verified" ? <CustomerVerifiedView onOpenList={(preset) => openListWith({ ...preset, showKeptOut: true })} />
         : <CustomerMasterList onOpenClient={onOpenClient} />}
     </>
   );
+}
+
+function CrmOverview(props: Omit<Parameters<typeof CrmHomeView>[0], "info">) {
+  return <CrmHomeView info={useCrmSectionInfo()} {...props} />;
 }
 
 /** The grid of the list: one template per width, the same for the header and every row. */
@@ -204,7 +209,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
     if (v2) return;
     const inside = remembered?.scroll;
     if (inside && tableRef.current) { tableRef.current.scrollLeft = inside.left; tableRef.current.scrollTop = inside.top; }
-    const y = takePendingScroll(CUSTOMER_MASTER_PATH);
+    const y = takePendingScroll(CUSTOMER_MASTER_PATH) ?? scrollLeftHere();
     if (y) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
   }, [result]);
 
@@ -361,7 +366,8 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
           {mainTotal !== undefined ? `${mainTotal.toLocaleString("en-IN")} clients and leads` : "Every client and lead"}
           {options?.with_data_problems ? ` · ${options.with_data_problems.toLocaleString("en-IN")} set aside for data problems` : ""}
         </>}
-        title="Client database"
+        inline={!v2}
+        title={v2 ? "Client Database" : clientPageLabel("list")}
       />
 
       {/* One row on a computer (kept in view while scrolling); three tidy rows on a phone. */}

@@ -16,6 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
  * Each entry this app writes carries, beside whatever a page keeps there:
  *   jewelosIdx     how many steps into the app this entry is (0: first page)
  *   jewelosLayers  the layers open on this entry, oldest first
+ *   jewelosFrom    the address of the page this one was opened from
  *   jewelosTabs    the view each tab group showed on this entry
  */
 
@@ -23,6 +24,7 @@ type EntryState = Record<string, unknown> & {
   jewelosIdx?: number;
   jewelosLayers?: number[];
   jewelosTabs?: Record<string, string>;
+  jewelosFrom?: string;
 };
 
 export function entryState(): EntryState {
@@ -47,10 +49,24 @@ export function canStepBack(): boolean {
   return idxOf(entryState()) > 0;
 }
 
+/** The page before this one, by its address; undefined for the first page of a visit. */
+export function pageBefore(): string | undefined {
+  const state = entryState();
+  return idxOf(state) > 0 ? state.jewelosFrom : undefined;
+}
+
 /** A Back link: one step back while that stays inside the app, else `fallback` (the page it names). */
 export function stepBackOr(fallback: () => void): void {
   if (canStepBack()) window.history.back();
   else fallback();
+}
+
+/** How far down each page of this visit was when another was opened from it, by its step. */
+const leftAt = new Map<number, Readonly<{ path: string; y: number }>>();
+/** Coming back to a page: where it was left; null when it is opened anew. */
+export function scrollLeftHere(): number | null {
+  const left = leftAt.get(idxOf(entryState()));
+  return left && left.path === window.location.pathname ? left.y : null;
 }
 
 /**
@@ -60,10 +76,14 @@ export function stepBackOr(fallback: () => void): void {
  */
 export function pushPage(url: string): void {
   const state = entryState();
+  const jewelosFrom = window.location.pathname;
+  const step = idxOf(state) - layersOf(state).length;
+  for (const later of leftAt.keys()) if (later > step) leftAt.delete(later);
+  leftAt.set(step, { path: jewelosFrom, y: window.scrollY });
   // Also while a layer is being closed by Back: a popup whose closing changes the address (a form opened by
   // its address) must not add a step in front of the one Back just left, or Back would lead in a circle.
-  if (layersOf(state).length || closingByBack) window.history.replaceState({ jewelosIdx: idxOf(state) }, "", url);
-  else window.history.pushState({ jewelosIdx: idxOf(state) + 1 }, "", url);
+  if (layersOf(state).length || closingByBack) window.history.replaceState({ jewelosIdx: idxOf(state), jewelosFrom }, "", url);
+  else window.history.pushState({ jewelosIdx: idxOf(state) + 1, jewelosFrom }, "", url);
 }
 
 /** Change the address of this step only (a redirect, a filter written into the address). */

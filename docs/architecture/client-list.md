@@ -62,3 +62,17 @@ CRM V2's list is the same function and component with `store="v2"`; it has none 
 | Rows, tags, badges, contact and follow-up cells | Unchanged with the default columns |
 | Type, billing clients only, franchise, filters, chips, sort, pages, data health | Unchanged |
 | Card layout on a phone | Unchanged; added columns are listed under the name |
+
+## The client pages and their button (owner, 2026-12-29)
+
+- **One bar.** CRM V1's client pages open from the **Clients** button in the top bar; the second row (`CrmSectionNav`) is gone.
+- **One list.** `CLIENT_PAGES` in `packages/core/src/customerMaster/crmMenu.ts` holds the five pages: name, line, address and
+  permission. The names there are used by the menu, the titles, Back, the browser tab, Ctrl K and Kiara. The number on the
+  button is the pages this person may open.
+- **The shell part is general.** A `SectionTab` with more than one of `pages` becomes the button (`SectionPages.tsx`): a menu on a
+  computer, a sheet on a phone, in Classic and Customize. Only CRM V1's Clients uses it. The main menu keeps one entry.
+- **The number waiting** is read after the page, for people who may review duplicates, and kept for five minutes
+  (`clientsWaiting`).
+- **The note** "Client pages are here now" is kept as `client_pages_note` in the person's own hidden parts of the CRM
+  (`customer_view_prefs`, migration 0548), so it is gone on their other devices too.
+- The pages have no Developer Mode switches of their own: **Client Database** switches them together, as before.

@@ -30,10 +30,12 @@ import {
   PhoneCall,
   PlayCircle,
   Rocket,
+  BadgeCheck, Broom, Copy, PieChart,
 } from "@/components/icons";
+import { useClientPages } from "@/features/customers/useClientPages";
 import { setReleaseAudience, useReleaseState } from "@/lib/release";
 import {
-  ALL_MENU_ITEMS, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls, FEATURE_REGISTRY, isFeatureEnabled, isFeatureSwitchedOn, type SectionControls,
+  ALL_MENU_ITEMS, CLIENT_PAGES, parseCustomerMasterPath, type ClientPage, CRM_MENU_PAGES, CRM_STORE_PATHS, CRM_V2_PATH, crmMenuPageOfPath, crmStoreOfPath, type CrmMenuPage, type CrmStore, DEFAULT_SECTION_CONTROLS, validateSectionControls, FEATURE_REGISTRY, isFeatureEnabled, isFeatureSwitchedOn, type SectionControls,
   builtinAccessContext,
   getAccessibleMenu,
   getLauncherMenuForRole,
@@ -204,6 +206,7 @@ const PAGE_ICONS: Record<PageId, typeof Home> = {
 const CRM_PAGE_ICONS: Record<CrmMenuPage, typeof Home> = {
   walkin: Store, dashboard: ChartLine, follow_ups: BellRinging, purchase_shifted: Repeat, not_bought: ShoppingBag, referrals: UserPlus, clients: Users, gifts: Gift,
 };
+const CLIENT_PAGE_ICONS: Record<ClientPage, typeof Home> = { list: UsersThree, home: PieChart, verified: BadgeCheck, standards: Broom, review: Copy };
 const MARKETING_PAGE_ICONS: Partial<Record<MarketingMenuEntry["key"], typeof Home>> = { campaigns: Megaphone, todo: CheckSquare, calendar: CalendarDays, manage: Briefcase };
 
 // Workspace, analytics and data-management pages use the whole content area and
@@ -454,12 +457,25 @@ function AppShell() {
   const onCrmV2 = path === CRM_V2_PATH || path.startsWith(`${CRM_V2_PATH}/`);
   // Each CRM is a group of its pages in the menu (owner 2026-12-17): Walk-in, Dashboard, Purchase Shifted, Not Bought,
   // Add Referrals, Client Database, Offer Gift Data. The CRM opens on Walk-in. The pages check access again.
+  const clientPages = useMemo(() => CLIENT_PAGES.filter((page) => !page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission))), [effectiveAccess]);
+  const clientView = parseCustomerMasterPath(path)?.view;
+  const clientInfo = useClientPages({
+    active: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === "v1" && clientPages.length > 1 && featureOpen("crm.v1.clients"),
+    canReview: clientPages.some((page) => page.id === "review"), path, person: profile?.id,
+  });
   const crmPages = useCallback((store: CrmStore) => CRM_MENU_PAGES
     .filter((page) => (!page.permission || (effectiveAccess !== null && hasPermission(effectiveAccess, page.permission))) && featureOpen(`crm.${store}.${page.id}`))
     .map((page) => ({
       key: page.id, label: page.label, path: CRM_STORE_PATHS[store][page.path], Icon: CRM_PAGE_ICONS[page.id],
       selected: (path === "/crm" || path.startsWith("/crm/")) && crmStoreOfPath(path) === store && crmMenuPageOfPath(path) === page.id,
-    })), [effectiveAccess, featureOpen, path]);
+      // CRM V1's client pages open from one button (owner 2026-12-29); CRM V2 has one client page.
+      ...(store === "v1" && page.id === "clients" ? {
+        pages: clientPages.map((item) => ({ key: item.id, label: item.label, hint: item.hint, path: item.path, Icon: CLIENT_PAGE_ICONS[item.id], selected: clientView === item.id, badge: item.id === "review" ? clientInfo.waiting || undefined : undefined })),
+        pagesHint: `Show the ${clientPages.length} client pages`, onPagesOpen: clientInfo.told,
+        // Not where a visit's form is being filled.
+        note: clientInfo.note && !/^\/crm\/(walkins\/|form-setup)/.test(path) ? `Client pages are here now. Press to see all ${clientPages.length}.` : undefined,
+      } : {}),
+    })), [effectiveAccess, featureOpen, path, clientPages, clientView, clientInfo.waiting, clientInfo.note, clientInfo.told]);
   // Marketing is a group of its pages too (owner 2026-12-17), so the section needs no menu of its own.
   const marketingPages = useMemo(() => {
     const page = marketingRoute(path)?.page;
