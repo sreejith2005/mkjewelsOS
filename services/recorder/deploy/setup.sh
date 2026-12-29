@@ -26,6 +26,7 @@ ask() { # name question default [secret]
 }
 
 echo "== 1. Settings"
+command -v aws >/dev/null || snap install aws-cli --classic
 # Bucket, key and region come from the CloudFormation stack (aws.yaml).
 region=$(sed -n 's/^AWS_DEFAULT_REGION=//p' /opt/jewelos/aws.env 2>/dev/null || true); region=${region:-ap-south-1}
 if [ -z "$(value RECORDER_BACKEND_SECRET)" ]; then
@@ -34,24 +35,32 @@ fi
 if [ -f /opt/jewelos/aws.env ]; then while IFS='=' read -r name found; do [ -z "$name" ] || put "$name" "$found"; done < /opt/jewelos/aws.env; fi
 [ -n "$(value AWS_DEFAULT_REGION)" ] || put AWS_DEFAULT_REGION "$region"
 ask RECORDER_DOMAIN "Address of this server, such as rec.yourdomain.com" ""
-ask RECORDER_ORIGINS "Address of JewelOS" "https://mkjewels-os.vercel.app"
+ask RECORDER_ORIGINS "Addresses of JewelOS" "https://app.mkjewels.net,https://mkjewels-os.vercel.app"
 ask RECORDER_EDGE_URL "Supabase function" "https://yimafxhuwgfhvzczqqdd.supabase.co/functions/v1/recorder-ingest"
 ask RECORDER_BUCKET "Audio bucket (CloudFormation output Bucket)" ""
 ask RECORDER_KMS_KEY_ARN "Key ARN (CloudFormation output KeyArn)" ""
-ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret
+ask PROCESSOR_ENGINE "Speech to text: sarvam, or on a GPU server indic_conformer or whisper" sarvam
+gpu=false
+case $(value PROCESSOR_ENGINE) in
+  sarvam) unused=speech-gpu; ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret; put COMPOSE_PROFILES cloud; put RECORDER_WORKERS 2 ;;
+  indic_conformer|whisper) unused=speech; ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret; put COMPOSE_PROFILES gpu; put RECORDER_WORKERS 1; gpu=true ;;
+  *) echo "PROCESSOR_ENGINE must be sarvam, indic_conformer or whisper."; exit 1 ;;
+esac
 [ -n "$(value RECORDER_GPU_TOKEN)" ] || put RECORDER_GPU_TOKEN "$(openssl rand -hex 32)"
 [ -n "$(value RECORDER_BACKEND_SECRET)" ] || put RECORDER_BACKEND_SECRET "$(openssl rand -hex 32)"
 # Settings that were never set start with their defaults from .env.example.
 while IFS='=' read -r name found; do grep -q "^$name=" .env || put "$name" "$found"; done < <(grep -E '^[A-Z_]+=' .env.example)
+if [ "$(value RECORDER_ANALYZER_KIND)" = ollama ]; then put COMPOSE_PROFILES "$(value COMPOSE_PROFILES),ollama"; gpu=true; else unused="$unused ollama"; fi
 aws ssm put-parameter --region "$region" --name "$backup" --type SecureString --overwrite --value file://.env >/dev/null 2>&1 || echo "Note: the settings could not be backed up to AWS. Everything else goes on."
 
 echo "== 2. Programs"
-command -v docker >/dev/null || { echo "Docker is missing. Use the server image named in aws.yaml."; exit 1; }
+command -v docker >/dev/null || { apt-get update -qq; apt-get install -y -qq docker.io docker-buildx docker-compose-v2; }
 docker compose version >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y -qq docker-compose-plugin || apt-get install -y -qq docker-compose-v2; }
-docker run --rm --gpus all ubuntu:22.04 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || { echo "The GPU is not visible to Docker."; exit 1; }
+if $gpu; then docker run --rm --gpus all ubuntu:22.04 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || { echo "This choice needs a GPU server (aws.yaml, Server size g4dn.xlarge or larger), and no GPU is visible to Docker."; exit 1; }; fi
 
-echo "== 3. Build and start (the first time downloads several GB)"
+echo "== 3. Build and start (the first time takes a few minutes; with a GPU it downloads several GB)"
 docker compose build --pull
+docker compose --profile '*' rm -sf $unused >/dev/null 2>&1 || true # What an earlier choice left running.
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
 if [ "$(value RECORDER_ANALYZER_KIND)" = ollama ]; then docker compose exec -T ollama ollama pull "$(value RECORDER_ANALYZER_MODEL)"; fi

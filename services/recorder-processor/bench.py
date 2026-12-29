@@ -11,7 +11,8 @@ transcript, real-time factor (processing time / audio time), provisional lag
 (p50/p95 seconds to transcribe one live 2-second chunk with its context),
 mean recognition confidence, unknown-speaker share and detected languages.
 Report numbers, not anecdotes; Marathi/Gujarati sets are reported separately.
-Only aggregate metrics and error examples are written; nothing is uploaded.
+Only aggregate metrics and error examples are written. Nothing is uploaded, except with
+PROCESSOR_ENGINE=sarvam: then the audio goes to Sarvam. The same PROCESSOR_* settings choose the engine.
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import wave
 from pathlib import Path
 from typing import Any, Sequence
 
-from processor import CHUNK_BYTES, SAMPLE_RATE, assemble, assign_roles, label_stats
+from processor import CHUNK_BYTES, SAMPLE_RATE, assemble, roles_of
 
 
 def _normalise(text: str) -> str:
@@ -69,10 +70,14 @@ def read_pcm(path: Path) -> bytes:
 def bench_file(pcm: bytes, engine, diarizer, reference: dict[str, Any] | None, live_samples: int = 20) -> dict[str, Any]:
     seconds = len(pcm) / (2 * SAMPLE_RATE)
     started = time.perf_counter()
-    turns = diarizer.diarize(pcm) if diarizer else None
-    pieces = engine.transcribe(pcm, turns)
+    joint = hasattr(engine, 'recognise')
+    if joint:
+        pieces, turns = engine.recognise(pcm, 3600)
+    else:
+        turns = diarizer.diarize(pcm) if diarizer else None
+        pieces = engine.transcribe(pcm, turns)
     elapsed = time.perf_counter() - started
-    utterances = assemble(pieces, turns, assign_roles(label_stats(pcm, turns)) if turns else {})
+    utterances = assemble(pieces, turns, roles_of(pcm, turns))
     hypothesis = ' '.join(u['text'] for u in utterances)
     confidences = [u['confidence'] for u in utterances if u['confidence'] is not None]
     words = [(len(u['text'].split()), u['speaker_role'] if (u['speaker_confidence'] or 0) >= 0.85 else None) for u in utterances]
@@ -80,7 +85,7 @@ def bench_file(pcm: bytes, engine, diarizer, reference: dict[str, Any] | None, l
     # Live lag: a 2-second chunk with the previous chunk as context, as the worker sends it.
     lags = []
     chunks = max(1, len(pcm) // CHUNK_BYTES)
-    for index in range(1, chunks, max(1, chunks // live_samples)):
+    for index in () if joint else range(1, chunks, max(1, chunks // live_samples)):
         clip = pcm[(index - 1) * CHUNK_BYTES:(index + 1) * CHUNK_BYTES]
         tick = time.perf_counter()
         engine.transcribe(clip, None)
@@ -115,20 +120,13 @@ def summarise(files: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
 
 def main() -> None:
-    import os
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--audio', required=True, type=Path)
     parser.add_argument('--refs', type=Path)
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
-    from production import _list
-    from engines import IndicConformerEngine, PyannoteDiarizer, WhisperEngine
-    device = os.environ.get('PROCESSOR_DEVICE', 'cuda')
-    if os.environ.get('PROCESSOR_ENGINE', 'whisper') == 'whisper':
-        engine = WhisperEngine(os.environ['PROCESSOR_WHISPER_MODEL'], device=device, compute_type=os.environ.get('PROCESSOR_COMPUTE_TYPE', 'float16'), languages=_list('PROCESSOR_LANGUAGES', 'hi,en'))
-    else:
-        engine = IndicConformerEngine(os.environ.get('PROCESSOR_LANGUAGE', 'hi'), device=device, token=os.environ.get('PROCESSOR_HF_TOKEN') or None)
-    diarizer = PyannoteDiarizer(os.environ['PROCESSOR_HF_TOKEN'], device=device) if os.environ.get('PROCESSOR_DIARIZATION') == 'true' else None
+    from production import engines
+    engine, diarizer = engines()
     references = json.loads(args.refs.read_text(encoding='utf-8')) if args.refs else {}
     files = {path.name: bench_file(read_pcm(path), engine, diarizer, references.get(path.name)) for path in sorted(args.audio.glob('*.wav'))}
     report = {'engine': {'provider': engine.provider, 'model': engine.model, 'diarization': diarizer.provider if diarizer else None},

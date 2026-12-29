@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: JewelOS Store Intelligence - one GPU server, private audio storage and the permissions between them.
+Description: JewelOS Store Intelligence - one server, private audio storage and the permissions between them.
 
 Metadata:
   AWS::CloudFormation::Interface:
@@ -7,7 +7,7 @@ Metadata:
       - Label: { default: Fill these in }
         Parameters: [AvailabilityZone, AlarmEmail]
       - Label: { default: Usually right as they are }
-        Parameters: [InstanceType, KeepAudioDays, ServerHours, OpenAt, CloseAt, Branch, ImageId]
+        Parameters: [InstanceType, KeepAudioDays, ServerHours, OpenAt, CloseAt, Branch, ImageId, GpuImageId]
     ParameterLabels:
       AvailabilityZone: { default: "Zone (if the server cannot be created in one, delete the stack and try another)" }
       AlarmEmail: { default: E-mail for alarms }
@@ -23,9 +23,9 @@ Parameters:
     AllowedPattern: "[^@ ]+@[^@ ]+"
   InstanceType:
     Type: String
-    Default: g4dn.xlarge
-    AllowedValues: [g4dn.xlarge, g6.xlarge, g5.xlarge]
-    Description: g4dn.xlarge is enough with Claude for the reviews. An open model for the reviews needs g6.xlarge or g5.xlarge.
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium, g4dn.xlarge, g6.xlarge, g5.xlarge]
+    Description: t3.small when Sarvam does the speech to text. Speech to text on the server itself needs a GPU (g4dn.xlarge); an open model for the reviews too needs g6.xlarge or g5.xlarge.
   KeepAudioDays:
     Type: Number
     Default: 7
@@ -35,7 +35,7 @@ Parameters:
     Type: String
     Default: always
     AllowedValues: [always, store]
-    Description: store = start and stop every day at the times below, which about halves the cost of the server.
+    Description: store = start and stop every day at the times below. Worth it only for a GPU server, whose cost it about halves.
   OpenAt:
     Type: String
     Default: cron(30 9 * * ? *)
@@ -51,11 +51,16 @@ Parameters:
     Description: Git branch of mkjewelsOS that the server runs.
   ImageId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Description: Ubuntu, for a server without a GPU.
+  GpuImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-ubuntu-22.04/latest/ami-id
     Description: Amazon's Ubuntu image with the NVIDIA driver and Docker.
 
 Conditions:
   StoreHours: !Equals [!Ref ServerHours, store]
+  NoGpu: !Or [!Equals [!Ref InstanceType, t3.small], !Equals [!Ref InstanceType, t3.medium]]
 
 Resources:
   # --- Audio: private, encrypted with its own key, erased by age ---------------------------------
@@ -187,7 +192,7 @@ Resources:
     Type: AWS::EC2::Instance
     DependsOn: [InternetRoute, SubnetRoutes]
     Properties:
-      ImageId: !Ref ImageId
+      ImageId: !If [NoGpu, !Ref ImageId, !Ref GpuImageId]
       InstanceType: !Ref InstanceType
       IamInstanceProfile: !Ref ServerProfile
       SubnetId: !Ref Subnet
@@ -197,7 +202,7 @@ Resources:
       MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2 }
       BlockDeviceMappings:
         - DeviceName: /dev/sda1
-          Ebs: { VolumeSize: 150, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+          Ebs: { VolumeSize: !If [NoGpu, 30, 150], VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
       Tags: [{ Key: Name, Value: jewelos-recorder }]
       UserData:
         Fn::Base64: !Sub |
@@ -205,7 +210,11 @@ Resources:
           set -eux
           mkdir -p /opt/jewelos
           printf 'RECORDER_BUCKET=%s\nRECORDER_KMS_KEY_ARN=%s\nAWS_DEFAULT_REGION=%s\n' '${AudioBucket}' '${AudioKey.Arn}' '${AWS::Region}' > /opt/jewelos/aws.env
+          # A small server gets 4 GB of swap, for the day two very long conversations end together.
+          [ -f /swapfile ] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; swapon -a; }
           command -v git || { apt-get update; apt-get install -y git; }
+          command -v docker || { apt-get update; apt-get install -y docker.io docker-buildx docker-compose-v2; }
+          command -v aws || snap install aws-cli --classic
           git clone --depth 1 --branch '${Branch}' https://github.com/sreejith2005/mkjewelsOS.git /opt/jewelos/app
   Address:
     Type: AWS::EC2::EIP

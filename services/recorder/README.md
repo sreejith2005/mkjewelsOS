@@ -94,6 +94,7 @@ Required environment variables (inject from approved secret manager; never log):
 | `RECORDER_GPU_HOSTS` | Exact private DNS hostname allowlist, worker only |
 | `RECORDER_FINALIZE_TRANSCRIPTS` | `true` stores the finished transcript (0379); needed for reviews |
 | `RECORDER_LIVE_TEXT` | Text while the chat is still going on (default `true`). `false` transcribes finished chats only, which keeps the GPU free |
+| `RECORDER_READABLE`, `RECORDER_READER_*` | `true` lets a model (same settings as `RECORDER_ANALYZER_*`) add Roman letters and English beside Hindi lines and name the salesperson from the words (`readable.py`), before the transcript is stored. Masked text only; a failure leaves the line as spoken |
 | `RECORDER_COACHING_ENABLED` | Optional worker critical signal producer; only exact `true` enables, plus tenant opt-in |
 
 No JWT, Supabase service-role credential or AWS static key belongs on ingestion.
@@ -109,7 +110,7 @@ Worker claim returns `{job:null}` or `{job:{id,kind,sequence,lease_token,session
 chunks,last_sequence,...}}`. Finish includes job ID, worker UUID, lease token,
 success and a fixed non-sensitive error code. No raw dependency error is stored.
 
-`deploy/` runs everything on one GPU server: `aws.yaml` (CloudFormation), `docker-compose.yml`,
+`deploy/` runs everything on one server, small without a GPU (speech to text by Sarvam) or with one (own models): `aws.yaml` (CloudFormation), `docker-compose.yml`,
 `.env.example` (every setting) and `setup.sh`; `check.py` then tests each part. The owner's steps
 are in `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md`. For separate servers `infra/` has the
 storage alone.
@@ -130,7 +131,7 @@ APM, proxy, traces or exception logs. Disable credential/header logging.
 Run one bounded worker with `python production.py`. Scale by a measured number
 of worker processes; PostgreSQL owns leases and only one job per session at a
 time. A live chunk has a 100-second deadline, below the 120-second job lease. A finished
-chat gets its own length plus two minutes, at most an hour (`worker.final_deadline`), and
+chat gets its own length plus six minutes, at least 20 (`worker.final_deadline`), and
 `lease.py` keeps the lease meanwhile. DB retry/backoff and five
 attempt dead-letter limits are authoritative. The worker calls internal `reconcile`
 at startup and every minute between bounded jobs to recover expired leases and
@@ -187,8 +188,9 @@ Per-IP limit: 60 playback requests per minute per process.
 
 ## Optional GPU protocol, incremental events and alerts
 
-The processor implementation is `services/recorder-processor` (faster-whisper or
-IndicConformer, pyannote speakers, `bench.py` for store-audio benchmarks). It also
+The processor implementation is `services/recorder-processor` (Sarvam, or on a GPU
+faster-whisper or IndicConformer with pyannote speakers; `bench.py` for store-audio benchmarks).
+When Sarvam refuses, it answers 503 with a `speech_*` code, which becomes the job's reason. It also
 returns `provider`, `model` and `diarization_provider`, which `PrivateGPU` passes
 through to the transcript revision.
 

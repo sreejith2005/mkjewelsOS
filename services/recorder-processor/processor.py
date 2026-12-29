@@ -1,4 +1,4 @@
-"""Private GPU processor for the JewelOS recorder worker.
+"""Speech-to-text and speaker service for the JewelOS recorder worker: its own GPU (engines.py) or Sarvam (cloud.py).
 
 Implements the request the worker's PrivateGPU adapter sends
 (services/recorder/adapters.py) and the result services/recorder/transcript.py
@@ -82,12 +82,20 @@ class Turn:
     start_s: float
     end_s: float
     label: str
+    part: int = 0     # Labels of different parts of a long recording are not the same people.
 
 
 class Engine(Protocol):
     provider: str
     model: str
     def transcribe(self, pcm: bytes, turns: Sequence[Turn] | None) -> list[Piece]: ...
+
+
+class JointEngine(Protocol):
+    """Text and speakers from one call, instead of an Engine and a Diarizer. Finished conversations only."""
+    provider: str
+    model: str
+    def recognise(self, pcm: bytes, seconds: float) -> tuple[list[Piece], list[Turn]]: ...
 
 
 class Diarizer(Protocol):
@@ -101,12 +109,13 @@ class Settings:
     audio_hosts: tuple[str, ...]
     deadline_s: float = 80.0         # Live text; below the worker adapter's 85 s HTTP deadline.
     fetch_concurrency: int = 8
+    parallel: int = 1                # Conversations at once: one per GPU; more when the work happens elsewhere.
     allow_http_audio: bool = False   # Test injection only; never set by production.py.
 
 
 def final_deadline(chunks: int) -> float:
-    """A finished conversation may take its own length and a minute; the worker waits two (worker.final_deadline)."""
-    return min(3540.0, 60.0 + chunks * CHUNK_MS / 1000)
+    """A finished conversation may take its own length, at least 14 minutes and at most an hour. The worker waits a minute more (worker.final_deadline)."""
+    return min(3540.0, max(840.0, 60.0 + chunks * CHUNK_MS / 1000))
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +221,14 @@ def _clean(text: str) -> str:
     return ' '.join(text.split())
 
 
+def roles_of(pcm: bytes | bytearray, turns: Sequence[Turn] | None) -> dict[str, tuple[str, float]]:
+    """Speaker roles by loudness, for each part of the recording on its own."""
+    roles: dict[str, tuple[str, float]] = {}
+    for part in {turn.part for turn in turns or ()}:
+        roles |= assign_roles(label_stats(pcm, [turn for turn in turns if turn.part == part]))
+    return roles
+
+
 def assemble(pieces: Sequence[Piece], turns: Sequence[Turn] | None, roles: dict[str, tuple[str, float]]) -> list[dict[str, Any]]:
     """Pieces -> speaker-attributed utterances (seconds relative to the supplied audio)."""
     out: list[dict[str, Any]] = []
@@ -223,7 +240,8 @@ def assemble(pieces: Sequence[Piece], turns: Sequence[Turn] | None, roles: dict[
         if repeated_word_run(text):
             confidence = min(confidence if confidence is not None else 1.0, 0.3)
         role, role_confidence = _speaker(start, end, turns, roles)
-        out.append({'start_s': start, 'end_s': max(end, start), 'text': text, 'confidence': confidence,
+        label = _overlap(start, end, turns)[0] if turns else None
+        out.append({'start_s': start, 'end_s': max(end, start), 'text': text, 'confidence': confidence, 'voice': label,
                     'language': language if isinstance(language, str) and _LANGUAGE.match(language) else None,
                     'translation_en': _clean(translation) if translation else None,
                     'speaker_role': role, 'speaker_confidence': role_confidence})
@@ -278,7 +296,7 @@ def chunk_segments(utterances: Sequence[dict[str, Any]], sizes: dict[int, int], 
             'end_offset_ms': min(item['end_ms'] - chunk_start, 120000),
             'text': item['text'], 'language': item['language'], 'confidence': item['confidence'],
             'translation_en': item['translation_en'],
-            'speaker_role': item['speaker_role'], 'speaker_confidence': item['speaker_confidence'],
+            'speaker_role': item['speaker_role'], 'speaker_confidence': item['speaker_confidence'], 'voice': item.get('voice'),
         } for item in items]
         if items:
             started, ended = items[0]['start_ms'], max(item['end_ms'] for item in items)
@@ -289,21 +307,20 @@ def chunk_segments(utterances: Sequence[dict[str, Any]], sizes: dict[int, int], 
     return result
 
 
-def timeline(chunks: Sequence[tuple[int, bytes]]) -> bytes:
+def timeline(chunks: Sequence[tuple[int, bytes]]) -> bytearray:
     """Contiguous PCM from the first to last requested chunk; gaps and paused partial chunks are silence."""
-    ordered = sorted(chunks)
-    present = dict(ordered)
-    first, last = ordered[0][0], ordered[-1][0]
+    present = dict(chunks)
+    first, last = min(present), max(present)
     pcm = bytearray()
     for sequence in range(first, last + 1):
-        data = present.get(sequence)
+        data = present.pop(sequence, None)
         if data is None:
             pcm.extend(bytes(CHUNK_BYTES))
             continue
         pcm.extend(data)
         if sequence != last:
             pcm.extend(bytes(CHUNK_BYTES - len(data)))
-    return bytes(pcm)
+    return pcm
 
 
 # ---------------------------------------------------------------------------
@@ -352,12 +369,12 @@ def validate_request(body: Any, settings: Settings) -> dict[str, Any]:
 
 
 class Processor:
-    def __init__(self, settings: Settings, engine: Engine, diarizer: Diarizer | None, client: httpx.AsyncClient | None = None):
+    def __init__(self, settings: Settings, engine: Engine | JointEngine, diarizer: Diarizer | None, client: httpx.AsyncClient | None = None):
         if not settings.token or len(settings.token) < 24 or not settings.audio_hosts:
             raise ValueError('processor token (24+ chars) and audio host allowlist required')
         self.settings, self.engine, self.diarizer = settings, engine, diarizer
         self.client = client or httpx.AsyncClient(timeout=10, follow_redirects=False, limits=httpx.Limits(max_connections=settings.fetch_concurrency))
-        self.gpu = asyncio.Lock()   # One model job at a time per process; scale with processes/GPUs.
+        self.slots = asyncio.Semaphore(settings.parallel)
 
     async def fetch(self, chunk: dict[str, Any]) -> bytes:
         try:
@@ -382,17 +399,21 @@ class Processor:
             async with gate:
                 return chunk['sequence'], await self.fetch(chunk)
         async with asyncio.timeout(max(self.settings.deadline_s, final_deadline(len(request['chunks']))) if request['kind'] == 'final' else self.settings.deadline_s):
-            fetched = await asyncio.gather(*(bounded(chunk) for chunk in request['chunks']))
-            pcm = timeline(fetched)
-            async with self.gpu:
-                # Diarization only for the final pass: live text stays speaker "unknown".
-                turns = await asyncio.to_thread(self.diarizer.diarize, pcm) if request['kind'] == 'final' and self.diarizer else None
-                pieces = await asyncio.to_thread(self.engine.transcribe, pcm, turns)
-        roles = assign_roles(label_stats(pcm, turns)) if turns else {}
-        utterances = assemble(pieces, turns, roles)
+            joint = getattr(self.engine, 'recognise', None)
+            if joint and request['kind'] != 'final':
+                raise Fault(422, 'live_text_unsupported')
+            pcm = timeline(await asyncio.gather(*(bounded(chunk) for chunk in request['chunks'])))
+            async with self.slots:
+                if joint:
+                    pieces, turns = await asyncio.to_thread(joint, pcm, final_deadline(len(request['chunks'])) - 30)
+                else:
+                    # Diarization only for the final pass: live text stays speaker "unknown".
+                    turns = await asyncio.to_thread(self.diarizer.diarize, pcm) if request['kind'] == 'final' and self.diarizer else None
+                    pieces = await asyncio.to_thread(self.engine.transcribe, pcm, turns)
+        utterances = assemble(pieces, turns, roles_of(pcm, turns))
         sizes = {chunk['sequence']: chunk['byte_count'] for chunk in request['chunks']}
         return {'provider': self.engine.provider, 'model': self.engine.model,
-                'diarization_provider': self.diarizer.provider if self.diarizer and request['kind'] == 'final' else None,
+                'diarization_provider': self.engine.provider if joint else self.diarizer.provider if self.diarizer and request['kind'] == 'final' else None,
                 'segments': chunk_segments(utterances, sizes, request['chunks'][0]['sequence'])}
 
 

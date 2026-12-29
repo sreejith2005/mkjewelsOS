@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -148,11 +149,13 @@ class PrivateGPU:
         # Verified private adapter fetches signed objects, resamples/context-trims, and returns per-chunk text.
         # No legacy public endpoint, manager password, identity-by-name, or legacy database access.
         # A finished conversation may take about as long as it lasted (worker.final_deadline cuts it off).
-        timeout=httpx.Timeout(10,read=60+2*len(manifest)+60) if job['kind']=='final' else 85
+        timeout=httpx.Timeout(10,read=max(900,60+2*len(manifest)+60)) if job['kind']=='final' else 85
         try:
             async with self.client.stream('POST',self.url,timeout=timeout,headers={'Authorization':'Bearer '+self.token},json={'job_id':job['id'],'session_id':job['session']['id'],'kind':job['kind'],'format':{'encoding':'pcm_s16le','sample_rate':16000,'channels':1},'chunks':manifest}) as response:
                 if response.status_code!=200:
-                    raise Fault(503,'processor_unavailable')
+                    # The speech service names what its provider refused (speech_*); anything else stays general.
+                    code=(await read_json(response,4096)).get('error') if response.status_code==503 else None
+                    raise Fault(503,code if isinstance(code,str) and re.fullmatch(r'speech_[a-z_]{1,40}',code) else 'processor_unavailable')
                 result=await read_json(response,16*1024*1024)
                 segments=result.get('segments')
                 if not isinstance(segments,list):

@@ -1,0 +1,9 @@
+# The speech service without a GPU: it only talks to Sarvam (cloud.py).
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements-cloud.lock ./
+RUN pip install --no-cache-dir -r requirements-cloud.lock
+COPY processor.py cloud.py production.py ./
+USER 65532:65532
+# Private network only: the recorder worker is the only client.
+CMD ["python", "-m", "uvicorn", "production:app", "--factory", "--host", "0.0.0.0", "--port", "8443", "--no-access-log", "--limit-concurrency", "8", "--timeout-keep-alive", "5"]

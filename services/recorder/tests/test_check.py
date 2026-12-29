@@ -100,3 +100,29 @@ def test_a_broken_part_is_named_in_words(server, capsys, monkeypatch):
     assert asyncio.run(check.main()) == 1
     said = capsys.readouterr().out
     assert 'RECORDER_BACKEND_SECRET is missing' in said and 'The bucket refused' in said and 'Everything works' not in said
+
+
+def test_the_readable_step_is_tried_too(server, capsys, monkeypatch):
+    monkeypatch.setenv('RECORDER_READABLE', 'true')
+
+    class Reading(Model):
+        answer = '{"lines":[{"n":1,"roman":"namaste, yeh set kitne ka hai?","english":"Hello, how much is this set?"}]}'
+        async def complete(self, system, user):
+            return await super().complete(system, user) if 'Greeting' in system + user else self.answer
+    monkeypatch.setattr(check, '_analyzer', lambda prefix: Reading())
+    assert asyncio.run(check.main()) == 0
+    assert 'yeh set kitne ka hai? = Hello, how much is this set?' in capsys.readouterr().out
+    Reading.answer = 'Sorry.'
+    assert asyncio.run(check.main()) == 1
+    assert 'NOT OK  Readable text and English: in.example-model answered, but not in the form' in capsys.readouterr().out
+
+
+def test_silence_that_sarvam_cannot_transcribe_still_proves_the_key(server, capsys, monkeypatch):
+    class GPU:
+        def __init__(self, *_): pass
+        async def transcribe(self, job, manifest): raise Fault(503, self.code)
+    monkeypatch.setattr(check, 'PrivateGPU', GPU)
+    GPU.code = 'speech_job_failed'
+    assert asyncio.run(check.main()) == 0 and 'accepts the key' in capsys.readouterr().out
+    GPU.code = 'speech_key_refused'
+    assert asyncio.run(check.main()) == 1 and 'Sarvam refused the key' in capsys.readouterr().out

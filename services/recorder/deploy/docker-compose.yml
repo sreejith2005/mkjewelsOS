@@ -1,4 +1,4 @@
-# Everything Store Intelligence needs, on one GPU server. setup.sh writes .env and starts it.
+# Everything Store Intelligence needs, on one server. setup.sh writes .env, chooses the parts (COMPOSE_PROFILES) and starts them.
 # Only Caddy (443, and 80 for its certificate) is reachable from outside; the rest talk inside this machine.
 name: jewelos-recorder
 
@@ -15,6 +15,8 @@ x-recorder: &recorder
     RECORDER_GPU_URL: http://processor:8443/v1/transcribe
     RECORDER_GPU_HOSTS: processor
     RECORDER_FINALIZE_TRANSCRIPTS: "true"
+    PROCESSOR_SARVAM_KEY: "" # Only the speech service gets these two.
+    PROCESSOR_HF_TOKEN: ""
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]
@@ -46,17 +48,40 @@ services:
   worker:
     <<: *recorder
     command: ["python", "production.py"]
-    depends_on: [processor]
+    deploy: { replicas: "${RECORDER_WORKERS:-1}" }
 
   # Reviews and scores transcripts.
   analysis:
     <<: *recorder
     command: ["python", "production.py", "analysis"]
 
-  # Speech to text and speakers, on the GPU. Audio reaches it as short-lived signed links; it is given no JewelOS secret.
-  processor:
+  # Speech to text and speakers. One of the next two runs, and answers to the name "processor". Audio reaches it as
+  # short-lived signed links; it is given no JewelOS secret.
+  speech: # By Sarvam: no GPU needed.
+    build: { context: ../../recorder-processor, dockerfile: Dockerfile.cloud }
+    image: jewelos-recorder-speech
+    profiles: [cloud]
+    restart: unless-stopped
+    environment:
+      PROCESSOR_TOKEN: ${RECORDER_GPU_TOKEN:?run setup.sh first}
+      PROCESSOR_AUDIO_HOSTS: ${RECORDER_BUCKET:?}.s3.${AWS_DEFAULT_REGION:?}.amazonaws.com
+      PROCESSOR_ENGINE: sarvam
+      PROCESSOR_PARALLEL: ${RECORDER_WORKERS:-1}
+      PROCESSOR_SARVAM_KEY: ${PROCESSOR_SARVAM_KEY:-}
+      PROCESSOR_SARVAM_MODEL: ${PROCESSOR_SARVAM_MODEL:-saaras:v4}
+      PROCESSOR_SARVAM_LANGUAGE: ${PROCESSOR_SARVAM_LANGUAGE:-unknown}
+      PROCESSOR_KEYTERMS: ${PROCESSOR_KEYTERMS:-}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: { default: { aliases: [processor] } }
+    logging: *logging
+
+  speech-gpu: # On this server's own GPU: audio never leaves AWS.
     build: { context: ../../recorder-processor, args: { ENGINE: "${PROCESSOR_ENGINE:-whisper}" } }
     image: jewelos-recorder-processor
+    profiles: [gpu]
     restart: unless-stopped
     environment:
       PROCESSOR_TOKEN: ${RECORDER_GPU_TOKEN:?run setup.sh first}
@@ -71,13 +96,14 @@ services:
       PROCESSOR_DIARIZATION: ${PROCESSOR_DIARIZATION:-true}
       PROCESSOR_HF_TOKEN: ${PROCESSOR_HF_TOKEN:-}
     volumes: [models:/models]
+    networks: { default: { aliases: [processor] } }
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     deploy: &gpu
       resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } }
     logging: *logging
 
-  # Only with an open model for the reviews (COMPOSE_PROFILES=ollama in .env).
+  # Only with an open model on this server for the reviews (RECORDER_ANALYZER_KIND=ollama).
   ollama:
     image: ollama/ollama:latest
     profiles: [ollama]

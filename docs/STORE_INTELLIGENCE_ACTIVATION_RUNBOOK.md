@@ -7,14 +7,15 @@ recording are in `docs/RECORDING_PILOT.md`, every server setting in `services/re
 | --- | --- | --- |
 | 1 | Release the code | Your PC, Supabase, GitHub |
 | 2 | Look at it with sample data (optional) | Your PC |
-| 3 | Accounts and requests that take time | AWS, Hugging Face, your domain |
+| 3 | Accounts and requests that take time | Sarvam, AWS |
 | 4 | Create the server | AWS CloudFormation |
-| 5 | Point an address to it | Your domain |
+| 5 | Point an address to it | GoDaddy |
 | 6 | Start the programs and connect Supabase | The server, Supabase |
 | 7 | Switch recording on | JewelOS > Store Intelligence > Settings |
 | 8 | First recording and what to check on each tab | Your phone, JewelOS |
-| 9 | Set up the salespeople's phones | Each phone |
-| 10 | Change the models | The server |
+| 9 | Show it | A laptop and a phone |
+| 10 | Set up the salespeople's phones | Each phone |
+| 11 | Change the models | The server |
 
 ```text
 Phone (JewelOS app)  --audio, 2 seconds at a time-->  ingest  -->  S3 (private, encrypted, erased by age)
@@ -22,42 +23,36 @@ Phone (JewelOS app)  --audio, 2 seconds at a time-->  ingest  -->  S3 (private, 
                                                         v
                                                  Supabase (jewelos-prod)  <--  JewelOS web pages
                                                         ^
-             worker --> processor (Whisper + pyannote on the GPU): text and speakers
-             analysis --> Bedrock (Claude) or Ollama on the server: review and score
+             worker --> speech --> Sarvam (India): text and speakers
+                    --> Bedrock (Mumbai): Roman letters, English, who is the salesperson
+             analysis --> Bedrock (Mumbai): review and score
 ```
 
 AWS never gets a Supabase service key; Supabase never gets an AWS key. They share one password, `RECORDER_INGEST_SECRET`.
 
+**Why Sarvam and not a model on our own GPU** (checked December 2026). On an independent Hindi test (IISc and ARTPARK, Vaani
+Benchmark V1.0, https://arxiv.org/pdf/2606.21408) it is about as accurate as the best (19.5 wrong words in 100), Whisper large-v3 is
+the weakest (32.8) and loses most in noise. It writes Hindi and English as they were mixed, tells the voices apart in the same step
+and needs no GPU server (about $423 a month always on). The other choice stays one setting away: `indic_conformer` on a GPU server, where the
+audio never leaves AWS (step 11).
+
 ## 1. Release the code
 
-Vercel publishes `main` by itself within minutes of a merge. Until the migration is applied, only Store Intelligence shows an
-error; the rest of JewelOS is not affected.
+Database and functions are done: on 2026-12-29 production has migration 0650 (its ledger is at 0661), and `recorder-ingest` there is
+the same as in the repository. The Sarvam change touches only the server's programs: no migration, no function, no web page. Get the newest files on the PC:
 
-1. After the merge, on the PC in the repository folder:
+```powershell
+git switch main
+git pull --ff-only origin main
+```
 
-   ```powershell
-   git switch main
-   git pull --ff-only origin main
-   supabase.cmd migration list --linked          # the project must be yimafxhuwgfhvzczqqdd
-   supabase.cmd db push --linked --dry-run
-   ```
-
-   The dry run must end with `0650_store_intelligence_v2.sql`. On 2026-12-28 production was at 0647, so it also names 0648 and
-   0649 (the client profile, #360 and #362). If it names anything else, stop.
-2. Apply them and deploy the two functions:
-
-   ```powershell
-   supabase.cmd db push --linked
-   supabase.cmd functions deploy recorder-ingest --use-api
-   supabase.cmd functions deploy recorder-session --use-api
-   ```
+For a later migration: `supabase.cmd migration list --linked`, `supabase.cmd db push --linked --dry-run`, read it, then without `--dry-run`.
 
 **You should see:** in JewelOS, Store Intelligence with the tabs Home, Customer chats, Device tracking, Action items,
 Analytics and Settings, all empty.
 
-Recording and analysis are already on in production (seen 2026-12-28: 69 people listed, 6 of them with the permission to
-record). Nothing can be recorded before step 6, because the upload server does not exist yet. To keep people from trying,
-turn **Recording on** off until step 7.
+Recording and analysis are already on in production (69 people listed). Nothing can be recorded before step 6, because the
+upload server does not exist yet. To keep people from trying, turn **Recording on** off until step 7.
 
 ## 2. Look at it with sample data (optional)
 
@@ -77,51 +72,57 @@ every page filled. There is no audio behind them.
 
 ## 3. Accounts and requests that take time
 
-Do these on the first day; the GPU request can take a day or more.
-
 1. **Consent.** Customer conversations are personal data under India's Digital Personal Data Protection Act, 2023. Settle,
    with your lawyer if you have one: the notice in the store, the sentence staff say before recording, how many days audio
-   is kept, and what happens when a customer asks to delete a chat (Delete chat does it). Tell the staff who will be recorded.
-2. **AWS account** at <https://aws.amazon.com>, in the company's name. Switch on MFA for the root user. In **Billing > Budgets**
-   make a monthly budget with an e-mail alert.
-3. **Region:** at the top right choose **Asia Pacific (Mumbai) ap-south-1**, and keep it for every step below.
-4. **GPU quota:** **Service Quotas > AWS services > Amazon EC2 > Running On-Demand G and VT instances > Request increase**, to
-   **8** (4 is the least that works; 8 lets a replacement start beside the old server). New accounts start at 0.
+   is kept, and what happens when a customer asks to delete a chat (Delete chat does it). The notice must name Sarvam AI and
+   Amazon Web Services as the companies that process the recording. Tell the staff who will be recorded.
+2. **Sarvam** at <https://dashboard.sarvam.ai>, in the company's name, with an e-mail the company keeps. You must be the **Owner**.
+   1. **Settings > Organisation > General: Model training** off.
+   2. **Settings > Workspace > Data policy:** **No retention** for Model APIs. Without a choice Sarvam keeps data for ever.
+   3. **Settings > Billing > Add credits.** ₹1,000 is about 28 hours of conversation. Look at the balance every week.
+   4. **API Keys:** make one named `jewelos-recorder`. Keep it in your password manager; never send it in a chat.
+   5. Write to `support@sarvam.ai`: "We send store conversations to the speech-to-text Batch API. Please confirm in writing that audio and
+      text are processed only in India, are not used for training, and are deleted after each job, and send your data processing
+      agreement." Their website says so, their public privacy policy is less clear. Wait for the answer before real customers;
+      tests among yourselves need not wait.
+3. **AWS account:** the company's existing one. Switch on MFA for the root user. In **Billing > Budgets** make a monthly budget of $60
+   with an e-mail alert.
+4. **Region:** at the top right choose **Asia Pacific (Mumbai) ap-south-1**, and keep it for every step below.
 5. **Claude in Bedrock:** **Amazon Bedrock > Playgrounds > Chat**, choose **Anthropic > Claude Haiku 5.5** and send
    "hello". The first time it asks for a short form about your use (**Submit use case details**); try again 15 minutes after
    sending it. An answer means the account may use the model.
-6. **Hugging Face** (free, for telling the speakers apart): make an account at <https://huggingface.co>. Open
-   <https://huggingface.co/pyannote/speaker-diarization-3.1> and <https://huggingface.co/pyannote/segmentation-3.0> and accept
-   the terms on **both**. Then **Settings > Access Tokens > Create**, type **Read**. Keep it in your password manager.
-7. **An address** such as `rec.yourdomain.com` on a domain whose DNS you can edit.
+
+Only for speech to text on your own GPU: **Service Quotas > Amazon EC2 > Running On-Demand G and VT instances**, at least **4**; and a free
+Hugging Face account that has accepted the terms of <https://huggingface.co/pyannote/speaker-diarization-3.1> and
+<https://huggingface.co/pyannote/segmentation-3.0>, with a **Read** token.
 
 ## 4. Create the server
 
-One GPU server runs everything. `services/recorder/deploy/aws.yaml` makes it, the private audio storage, the permissions
-and the alarm.
+One small server runs everything, always on. `services/recorder/deploy/aws.yaml` makes it, the private audio storage, the permissions
+and the alarm. The earlier test servers are not used (step 15).
 
 1. **CloudFormation > Create stack > With new resources**. **Upload a template file**: `services/recorder/deploy/aws.yaml`.
 2. Name `jewelos-recorder`. Fill in:
-   - **Zone:** any. If the stack fails because the server type is not offered or has no capacity there, delete the stack and
-     take another zone.
+   - **Zone:** `ap-south-1a`.
    - **E-mail for alarms:** yours.
-   - **Server size:** `g4dn.xlarge` with Claude for the reviews; `g6.xlarge` or `g5.xlarge` if an open model will write them (step 10).
+   - **Server size:** `t3.small`.
    - **Erase audio after:** 7 days, or up to 90. JewelOS erases text and reviews at the same age, so Analytics over four weeks
      needs 30. Use the same number in step 7.
-   - **When the server runs:** `always` to begin with. `store` starts and stops it daily and about halves its cost.
+   - Leave the rest.
 3. **Next**, tick "I acknowledge that AWS CloudFormation might create IAM resources", **Submit**.
 
-**You should see** `CREATE_COMPLETE`. Open **Outputs** and keep the page open. Confirm the alarm e-mail that AWS sends you.
+**You should see** `CREATE_COMPLETE` after about five minutes. Open **Outputs** and keep the page open. Confirm the alarm e-mail that AWS sends you.
 
 If creation failed after the storage was made, delete the bucket `jewelos-recorder-audio-<account>` before trying again: a
 deleted stack keeps it on purpose.
 
 ## 5. Point an address to it
 
-At your domain's DNS add: type **A**, name `rec`, value = the output **Address**.
+GoDaddy > **My Products** > `mkjewels.net` > **DNS** > **Add New Record**: type **A**, name `rec`, value = the output **Address**, TTL
+**½ hour**, **Save**. Change nothing else there: `app` and the website stay as they are.
 
 ```powershell
-nslookup rec.yourdomain.com
+nslookup rec.mkjewels.net
 ```
 
 **You should see** the same address. The server cannot get its certificate before this works.
@@ -132,32 +133,34 @@ nslookup rec.yourdomain.com
 2. Run:
 
    ```bash
+   sudo cloud-init status --wait
    cd /opt/jewelos/app/services/recorder/deploy
    sudo bash setup.sh
    ```
 
-   If the folder is not there yet, wait two minutes: the server is still fetching the code.
-3. It asks for the address (`rec.yourdomain.com`), JewelOS, the Supabase function (press Enter for both) and the Hugging Face
-   token (it stays invisible while you paste). Then it builds and starts the programs.
+   The first line waits until the server has installed its programs. It must end with `status: done`.
+3. It asks for the address (`rec.mkjewels.net`). Press Enter for JewelOS, the Supabase function and `sarvam`. Then paste the Sarvam key; it
+   stays invisible. Then it builds and starts the programs.
 4. It prints four lines. Copy them to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter.
 5. It checks every part:
 
    ```text
    OK      JewelOS (Supabase)
    OK      Audio storage: write and read
-   OK      Speech to text: large-v3, speakers on
+   OK      Speech to text: saaras:v4, speakers on
    OK      Audio storage: erase
+   OK      Readable text and English: namaste, yeh set kitne ka hai? = Hello, how much is this set?
    OK      Review and score: in.anthropic.claude-haiku-5-5
    ```
 
-   A line with NOT OK says what to do. On the first day "Speech to text" is usually still downloading its models. Wait ten
-   minutes and check again:
+   A line with NOT OK says what to do. Check again at any time:
 
    ```bash
    sudo docker compose run --rm analysis python check.py
    ```
 
-6. From the PC: `curl.exe https://rec.yourdomain.com/readyz` **should answer** `{"status":"ready"}`.
+   If speech to text fails only with **No retention**, set Sarvam's Data policy to **1 day** and check again.
+6. From the PC: `curl.exe https://rec.mkjewels.net/readyz` **should answer** `{"status":"ready"}`.
 
 ## 7. Switch recording on
 
@@ -187,7 +190,7 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 
 1. **Home > Start conversation**, tick the consent box, start. Lock the phone for a minute in the middle. **Finish**.
    It must say **Saved**.
-2. **Home** or **Customer chats** shows it as being prepared, then ready. A two-minute chat takes a few minutes.
+2. **Home** or **Customer chats** shows it as being prepared, then ready. Note how long it takes: you need the number for step 9.
 3. Open it and check:
 
 | Where | What should be there |
@@ -195,7 +198,7 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 | Top | A title of what it was about, the outcome **Follow up** marked "AI suggestion", a score |
 | Customer, Product interest | The wedding, the daughter, the necklace, about four lakh, the other jeweller |
 | Salesperson | Stars per area; notes under To improve that quote what was said. Press a quote: that moment plays |
-| Overview, Transcript | The right words, and Salesperson and Customer the right way round |
+| Overview, Transcript | **Readable**: Hindi in Roman letters. **As spoken**: Devanagari with English words in English. **English**: the translation. Salesperson and Customer the right way round |
 | Next actions | Something like "Call before Sunday". Press **Assign**: a task appears in Tasks |
 | Outcome | Change it to **Converted**, then back. Yours stays |
 | Waiting for your review | **Approve**. Only now can the salesperson read the review in their own login |
@@ -203,11 +206,28 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 | Analytics, Today | One chat. Most figures say "Too few" until there are five |
 | Bin at the top | Delete a test chat: it leaves every list, and its audio is erased within minutes |
 
-4. If the speakers are the wrong way round or "Unknown", put the phone nearer to the salesperson: the voice nearest to the
-   phone is taken as the salesperson. A manager can correct it with **Correct transcript**.
+4. If the speakers are the wrong way round or "Unknown", put the phone nearer to the salesperson. What is said decides; when that is
+   not clear, the voice nearest to the phone is taken as the salesperson. A manager can correct it with **Correct transcript**.
 5. Then make one test of 20 to 30 minutes with the phone locked the whole time before using it with customers.
 
-## 9. Set up the salespeople's phones
+## 9. Show it
+
+The day before: do step 8, then record six to eight role plays of two to four minutes with different people and endings (sold, comes back,
+too expensive, only looking). With five or more chats the Analytics figures fill. Review and approve two, assign one next action.
+
+On the day:
+
+1. Laptop on the big screen with JewelOS open as Super Admin; phone charged, on mobile data as well as Wi-Fi.
+2. **Device tracking** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish**.
+3. While it is prepared, open yesterday's best chat: the summary, **Transcript > Readable** and **English**, a note with its quote, and press
+   the quote to hear that moment.
+4. **Next actions > Assign**, and show the task in Tasks. Then **Action items** and **Analytics**.
+5. Back to the new chat: it is ready.
+
+If the internet or the server fails, show yesterday's chats: they are in Supabase and need no server, except for playing sound. For a room without
+any internet use the sample data of step 2.
+
+## 10. Set up the salespeople's phones
 
 1. JewelOS app 1.0.28 or newer, signed in as that person.
 2. Android **Settings > Apps > JewelOS**: Microphone **While using the app**, Notifications **Allow**, Battery **Unrestricted**.
@@ -222,7 +242,7 @@ Start with one store and two or three people for a week. Then add people in **Se
 Do not force-stop the app, sign out or update it during a chat. A phone call pauses the recording; open JewelOS and press
 Resume.
 
-## 10. Change the models
+## 11. Change the models
 
 On the server (step 6.1):
 
@@ -235,24 +255,25 @@ sudo bash setup.sh        # starts the change and checks it
 | You want | Lines in `.env` |
 | --- | --- |
 | Better reviews | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-sonnet-5-6` |
+| The open model by OpenAI for the reviews | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
 | Another Bedrock model | `RECORDER_ANALYZER_MODEL=` its model id in Mumbai, or a profile id that starts with `in.`. Others are refused on purpose, so that chats stay in India |
 | A second model when the first fails | the three `RECORDER_ANALYZER_FALLBACK_` lines. Its reviews always wait for a manager |
-| An open model instead of Claude | `COMPOSE_PROFILES=ollama`, `RECORDER_ANALYZER_KIND=ollama`, `RECORDER_ANALYZER_URL=http://ollama:11434`, `RECORDER_ANALYZER_HOSTS=ollama`, `RECORDER_ANALYZER_MODEL=qwen3:8b`, `RECORDER_ANALYZER_THINK=false`, `RECORDER_ANALYZER_EFFORT=` empty. Needs `g6.xlarge` or `g5.xlarge` |
-| Faster speech to text | `PROCESSOR_WHISPER_MODEL=large-v3-turbo` |
-| The model of the old app | `PROCESSOR_ENGINE=indic_conformer`, `PROCESSOR_LANGUAGE=hi`. One language only, and it cannot mark unclear words |
-| Gujarati or Marathi too | `PROCESSOR_LANGUAGES=hi,en,gu,mr`, after a test |
-| English beside every line | `PROCESSOR_TRANSLATE=true`; about twice the work |
-| Text during the chat | `RECORDER_LIVE_TEXT=true`; finished chats then wait longer |
+| Another model for Roman letters and English | `RECORDER_READER_MODEL=`. It writes much more than a review, so its price counts more |
+| The shop's own words recognised better | `PROCESSOR_KEYTERMS=` up to 50, separated by commas: collection names, staff names. It replaces the list in `services/recorder-processor/cloud.py` |
+| Always one language | `PROCESSOR_SARVAM_LANGUAGE=hi-IN` (or `gu-IN`, `mr-IN`); `unknown` finds it by itself |
+| Audio that never leaves AWS | Update the stack to **Server size** `g4dn.xlarge` (new server: connect again), then `PROCESSOR_ENGINE=indic_conformer`, `PROCESSOR_LANGUAGE=hi`. One language only; English words come out in Devanagari |
+| Whisper on the GPU | the same with `PROCESSOR_ENGINE=whisper` |
+| An open model on the server for the reviews | `g6.xlarge` or `g5.xlarge`, and the lines under B) in `.env.example` |
 
 New chats use the new model. For an old one press **Score again**. To judge a model, score the same five chats with both and
 compare the notes. **Settings > Processing** shows which model wrote how many reviews.
 
-The prompt is `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a change), the areas and weights are in
+The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a change) and `readable.py`; the areas and weights are in
 **Sales score settings > New rubric version**.
 
-## 11. Look after it
+## 12. Look after it
 
-- **Every week:** **Settings > Processing**. "Waiting" should fall to 0 and "Failed, 7 days" stay near 0.
+- **Every week:** **Settings > Processing**. "Waiting" should fall to 0 and "Failed, 7 days" stay near 0. Look at the Sarvam balance.
 - **The alarm e-mail** means the server has a problem. EC2 > the server > **Instance state > Reboot**. Phones keep their audio.
 - **Newer code** (after a merge that touches `services/`):
 
@@ -260,9 +281,9 @@ The prompt is `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a chan
   cd /opt/jewelos/app && sudo git pull && cd services/recorder/deploy && sudo bash setup.sh
   ```
 
-- **Logs:** `sudo docker compose ps` and `sudo docker compose logs --tail 50 worker` (or `ingest`, `analysis`, `processor`, `caddy`).
+- **Logs:** `sudo docker compose ps` and `sudo docker compose logs --tail 50 worker` (or `ingest`, `analysis`, `speech`, `caddy`).
   They hold codes, never words or audio.
-- **Changing the stack** (size, days, hours): **CloudFormation > Update**, same template. AWS may put a new server in place of the
+- **Changing the stack** (size, days): **CloudFormation > Update**, same template. AWS may put a new server in place of the
   old one. Connect again and run `setup.sh`: it restores the settings from AWS Parameter Store. Audio and texts are not on the server.
 - **Keep audio for** in JewelOS and the days in the stack must be the same number.
 
@@ -271,37 +292,50 @@ The prompt is `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a chan
 | "Recording is switched off for the business." | Step 7.2 |
 | No **Start conversation** | The person lacks **Record sales conversations** or is not ticked in step 7.2 |
 | It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Retry upload** |
-| It stays in "Being prepared" | `sudo docker compose logs --tail 50 worker` and the check of step 6.5 |
+| It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
+| Transcript without Roman letters or English | The line "Readable text and English" of the check |
 | Text but no review | **Turn analysis on**; under 25 words there is none |
 | `readyz` answers `unavailable` | Run the check. Afterwards look at "Failed, 7 days" in Settings |
 | No certificate for the address | Step 5; then `sudo docker compose restart caddy` |
 
-## 12. What it costs
+## 13. What it costs
 
-Mumbai list prices checked in December 2026, without tax. Confirm them in the AWS Pricing Calculator.
+List prices checked in December 2026, without tax. Confirm them before you decide.
 
-| Item | A month |
+| Item | Cost |
 | --- | --- |
-| `g4dn.xlarge`, always on ($0.579 an hour) | about $423 |
-| `g4dn.xlarge`, 13 hours a day | about $229 |
-| `g6.xlarge` ($0.966) / `g5.xlarge` ($1.208), always on | about $705 / $882 |
-| Disk, address, key, alarm, storage of the audio | roughly $20 to $30 |
-| Claude Haiku 5.5, 1,000 chats | about $3 |
-| Claude Sonnet 5.6 instead, 1,000 chats | about $66 |
+| `t3.small`, always on ($0.0224 an hour) | about $16 a month |
+| Disk, address, key, alarm, storage of the audio | about $10 a month |
+| Sarvam, text and speakers | ₹0.59 a minute = ₹35 an hour of conversation, plus GST |
+| Roman letters, English and review with Claude Haiku 5.5 | about $12 for 1,000 half-hour chats |
+| Reviews with Claude Sonnet 5.6 instead | about $66 more for 1,000 half-hour chats |
+| Instead of Sarvam: `g4dn.xlarge` always on / 13 hours a day | about $423 / $229 a month |
 
-The model figures assume 15,000 tokens read and 3,000 written for a half-hour chat, and the 10% that models kept in India cost more.
+Example: three salespeople, two hours of conversation a day each, 26 days = 156 hours: about ₹5,500 + GST for Sarvam and about $30 for AWS.
+Your own GPU server becomes cheaper only above roughly 1,000 recorded hours a month. The model figures are estimates from the length of a
+half-hour chat; the bill of the first week tells you the real ones.
 
-## 13. Switch off or go back
+## 14. Switch off or go back
 
 - **Stop recording:** Settings > Recording > Change, **Recording on** off. Running recordings are refused within a minute of
   audio. Everything saved stays.
 - **Stop the reviews:** **Turn analysis off**.
 - **Cut the server off:** delete `RECORDER_INGEST_SECRET` in Supabase.
 - **Undo the screens:** revert the merge commit on `main`. Migration 0650 stays; it only adds, and corrections go in a new migration.
+- **Cut Sarvam off:** delete the key in its dashboard.
 - **Stop paying:** EC2 > stop the server, or delete the stack. The audio bucket and its key stay until you empty and delete them.
 
-## 14. Not built
+## 15. The earlier test servers
 
+Nothing of the standalone app of July is used: not its EC2 or Spot servers, Elastic IP, Lambda functions, schedules, Ollama, Telegram bot,
+Supabase project or Android app. The new server is always on, so nothing has to start or stop it. When the new one has worked for a week, clear
+the old one in this order: schedules and Lambda first (they could start it again), Spot requests (cancelling a server alone makes a persistent
+request order a new one), servers, disks, snapshots, the Elastic IP (it costs money while unused), launch templates, roles and keys, the DNS
+record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old app on the phones.
+
+## 16. Not built, not proven
+
+- Sarvam, Bedrock and a real phone have not been tried with this code: the tests use stand-ins with the same interface. Steps 6 and 8 are that test.
 - The link from a chat to the client's profile. It needs a decision first: chats are erased after at most 90 days, so a
   profile can keep the summary, products, budget and outcome longer only if the consent says so.
 - Training video: the lesson still shows the old tabs and has to be recorded again (`docs/TRAINING_VIDEOS.md`).
