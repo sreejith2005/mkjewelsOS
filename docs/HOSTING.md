@@ -23,5 +23,8 @@ Order: deploy on Cloudflare, test on its `pages.dev` address, add `app.mkjewels.
 `$ExpectedWebOrigin` in the release scripts). **Remove Vercel only when no phone uses an app built for the old address:** that app opens
 nothing else, and its page is the only way it shows JewelOS. `vercel.json` is deleted last.
 
+**State 2026-12-29:** Cloudflare serves both addresses beside Vercel, the same version. The release scripts now build for the new
+address and stop when the finished app has the old one. Next: `RELEASE_SITE`, the Android release, then the secrets.
+
 Checked 2026-12-28 with `wrangler pages dev`: page addresses, built files, a missing file, headers. Not checked: a real Cloudflare build,
 and training videos on an iPhone (it asks for parts of a file).

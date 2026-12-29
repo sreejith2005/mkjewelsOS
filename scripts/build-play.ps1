@@ -18,9 +18,25 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
-$ExpectedWebOrigin = 'https://mkjewels-os.vercel.app'
+$ExpectedWebOrigin = 'https://app.mkjewels.net'
 $Refused = @('android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.READ_MEDIA_IMAGES')
 function Stop-Build([string]$Message) { throw "PLAY BUILD STOPPED: $Message" }
+
+# The app opens only the address inside its bundle, so read it from the finished file.
+function Test-BundleOrigin([string]$Package, [string]$Entry, [string]$Origin) {
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [IO.Compression.ZipFile]::OpenRead($Package)
+  try {
+    $file = $zip.GetEntry($Entry)
+    if (-not $file) { return $false }
+    $stream = $file.Open()
+    $memory = New-Object IO.MemoryStream
+    try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($memory.ToArray())
+    return ($text.Contains($Origin) -and -not $text.Contains('https://mkjewels-os.vercel.app'))
+  }
+  finally { $zip.Dispose() }
+}
 
 # Native tools write progress to stderr, which PowerShell 5.1 can raise as an error; the exit code is the verdict.
 function Invoke-Native([scriptblock]$Command) {
@@ -60,6 +76,8 @@ Push-Location $android
 try { Invoke-Native { & .\gradlew.bat @gradle } } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { Stop-Build "Gradle failed (exit code $LASTEXITCODE)." }
 if (-not (Test-Path $bundle)) { Stop-Build "the build finished but $bundle was not produced." }
+
+if (-not (Test-BundleOrigin $bundle 'base/assets/index.android.bundle' $ExpectedWebOrigin)) { Stop-Build "the bundle does not open $ExpectedWebOrigin, or still has the old address in it." }
 
 $manifests = @(Get-ChildItem $merged -Recurse -Filter AndroidManifest.xml -ErrorAction SilentlyContinue)
 if ($manifests.Count -eq 0) { Stop-Build 'the final manifest was not found, so the permissions could not be checked.' }
