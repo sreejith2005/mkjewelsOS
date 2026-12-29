@@ -62,7 +62,7 @@ sdk.dir=C:/Android
 `apps/mobile/.env` (untracked) holds one value, copied from `.env.example`:
 
 ```bash
-EXPO_PUBLIC_JEWELOS_WEB_ORIGIN=https://mkjewels-os.vercel.app
+EXPO_PUBLIC_JEWELOS_WEB_ORIGIN=https://app.mkjewels.net
 ```
 
 It is **required for a release**: `scripts/release-mobile.ps1` refuses to build

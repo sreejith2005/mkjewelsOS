@@ -44,7 +44,7 @@ Set-StrictMode -Version 3
 
 $Repo = 'sreejith2005/mkjewelsOS'
 # The app is the web app in a WebView, so this origin is what every phone opens.
-$ExpectedWebOrigin = 'https://mkjewels-os.vercel.app'
+$ExpectedWebOrigin = 'https://app.mkjewels.net'
 $AssetName = 'JewelOS.apk'
 $PackageName = 'com.jewelos.mobile'
 $BuildTools = 'C:\Android\build-tools\36.0.0'
@@ -57,6 +57,22 @@ $IgnoredDirt = '^apps/mobile/android/\.kotlin/'
 
 function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
 function Stop-Release([string]$Message) { throw "RELEASE STOPPED: $Message" }
+
+# The app opens only the address inside its bundle, so read it from the finished file.
+function Test-BundleOrigin([string]$Package, [string]$Entry, [string]$Origin) {
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [IO.Compression.ZipFile]::OpenRead($Package)
+  try {
+    $file = $zip.GetEntry($Entry)
+    if (-not $file) { return $false }
+    $stream = $file.Open()
+    $memory = New-Object IO.MemoryStream
+    try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($memory.ToArray())
+    return ($text.Contains($Origin) -and -not $text.Contains('https://mkjewels-os.vercel.app'))
+  }
+  finally { $zip.Dispose() }
+}
 
 # Native tools (git, npm, Gradle, gh) write progress and warnings to stderr,
 # which Windows PowerShell 5.1 can raise as terminating errors under 'Stop'.
@@ -239,6 +255,11 @@ try {
     Stop-Release "the APK identity is wrong. Expected: $expected`nGot: $(($badging.Text -split "`n")[0])"
   }
   Write-Host $expected
+
+  if (-not (Test-BundleOrigin $apk 'assets/index.android.bundle' $webOrigin)) {
+    Stop-Release "the APK does not open $webOrigin, or still has the old address in it."
+  }
+  Write-Host "The APK opens $webOrigin"
 
   $dirtAfterBuild = @(Get-SourceDirt | Where-Object { $_.Substring(3) -ne 'apps/mobile/app.json' })
   if ($dirtAfterBuild.Count -gt 0) {
