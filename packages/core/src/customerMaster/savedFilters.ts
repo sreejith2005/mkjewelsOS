@@ -112,8 +112,12 @@ export function customerKeepOutExplain(preview: CustomerSavedPreview, keepBuyers
 /** "703 clients from 2 saved filters are kept out of this list." Null when none are. */
 export function customerKeptOutText(kept: CustomerKeptOut | null | undefined): string | null {
   if (!kept || (!kept.filters.length && !kept.hidden)) return null;
+  return kept.filters.length ? `${kept.clients.toLocaleString("en-IN")} kept out` : "Some kept out";
+}
+/** The whole sentence, for the tooltip: "1,501 clients from Jewelista are kept out of this list." */
+export function customerKeptOutExplain(kept: CustomerKeptOut): string {
   if (!kept.filters.length) return "Some clients are kept out of this list by a saved filter you cannot open.";
-  return `${clients(kept.clients)} from ${kept.filters.length === 1 ? kept.filters[0]!.name : `${kept.filters.length} saved filters`} ${kept.clients === 1 ? "is" : "are"} kept out of this list.`;
+  return `${clients(kept.clients)} from ${kept.filters.map((item) => item.name).join(", ")} ${kept.clients === 1 ? "is" : "are"} kept out of this list.`;
 }
 /** "12 clients joined through a new place: Remark, Zoho CRM (old)." */
 export function customerJoinedText(item: CustomerSavedPage["joined"][number]): string {

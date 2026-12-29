@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { EyeOff, Lock, MoreHorizontal, Search } from "@/components/icons";
 import { type CustomerListFilterOptions } from "@jewelos/core";
 import {
@@ -133,8 +133,22 @@ export function SavedFiltersMenu({ wide, ...props }: MenuProps & Readonly<{ wide
     document.addEventListener("mousedown", onDown); document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [wide]);
+  // The button moves with the width of the window, to either end of the bar: the panel stays inside the window wherever it is.
+  const [place, setPlace] = useState<CSSProperties>({ visibility: "hidden" });
+  useLayoutEffect(() => {
+    if (!wide) return;
+    const put = () => {
+      const at = root.current?.parentElement?.getBoundingClientRect();
+      if (!at) return;
+      const view = document.documentElement.clientWidth, width = Math.min(416, view - 24);
+      setPlace({ width, left: Math.max(12, Math.min(at.right - width, view - width - 12)) - at.left, maxHeight: Math.max(240, window.innerHeight - at.bottom - 24) });
+    };
+    put();
+    window.addEventListener("resize", put);
+    return () => window.removeEventListener("resize", put);
+  }, [wide]);
   if (!wide) return <Modal mobileFullscreen onClose={props.onClose} title="Saved filters"><MenuBody {...props} /></Modal>;
-  return <div aria-label="Saved filters" className="absolute right-0 top-full z-40 mt-2 max-h-[min(36rem,calc(100dvh-14rem))] w-[26rem] overflow-y-auto overscroll-contain rounded-2xl border border-task-border bg-task-bg p-4 shadow-lift" ref={root} role="region"><MenuBody {...props} /></div>;
+  return <div aria-label="Saved filters" className="absolute top-full z-40 mt-2 overflow-y-auto overscroll-contain rounded-2xl border border-task-border bg-task-bg p-4 shadow-lift" ref={root} role="region" style={place}><MenuBody {...props} /></div>;
 }
 
 function MenuBody({ chosen, left, franchise, onUse, onLeaveOut, onChange, onDialog, onDetails, onDeleted, onReloaded, onClose, fieldLabel }: MenuProps) {

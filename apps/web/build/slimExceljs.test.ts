@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import type ExcelJSType from "exceljs";
 import { describe, expect, it } from "vitest";
-import { slimExceljs } from "./slimExceljs";
+import { slimExceljs, XML } from "./slimExceljs";
 
 const file = createRequire(import.meta.url).resolve("exceljs/dist/exceljs.bare.min.js");
 /** The zip library of ExcelJS itself. */
@@ -106,5 +106,58 @@ describe("the slim ExcelJS build", () => {
 
   it("leaves a file it does not recognise alone", () => {
     expect(slimExceljs("export const a = 1;")).toBeNull();
+  });
+});
+
+describe("the small XML reader", () => {
+  type Reader = { on(name: string, act: (value: unknown) => void): void; write(text: string): unknown };
+  type Kind = new () => Reader;
+  const box = { exports: {} as { SaxesParser: Kind } };
+  new Function("module", `(${XML})(null,module)`)(box);
+  const library = (createRequire(file)("saxes") as { SaxesParser: Kind }).SaxesParser;
+  /** What ExcelJS hears, or that the file was refused. */
+  const heard = (Reader: Kind, pieces: readonly string[]) => {
+    const said: unknown[] = []; let refused = false; const reader = new Reader();
+    reader.on("error", () => { refused = true; });
+    reader.on("opentag", (value) => { const tag = value as { name: string; attributes: object }; said.push(["open", tag.name, { ...tag.attributes }]); });
+    reader.on("text", (value) => { if (String(value).trim() || said.length) said.push(["text", value]); });
+    reader.on("closetag", (value) => said.push(["close", (value as { name: string }).name]));
+    for (const piece of pieces) { reader.write(piece); if (refused) return "refused"; }
+    // White space after the end is nothing to ExcelJS.
+    while (said.length && (said.at(-1) as string[])[0] === "text" && !(said.at(-1) as string[])[1]!.trim()) said.pop();
+    return said;
+  };
+  const same = (text: string) => {
+    const wanted = heard(library, [text]);
+    expect(heard(box.exports.SaxesParser, [text]), text).toEqual(wanted);
+    // In pieces, as an unfinished tag or text may be.
+    for (const cut of [1, 2, 5]) expect(heard(box.exports.SaxesParser, text.match(new RegExp(`[^]{1,${cut}}`, "g"))!), `${cut}: ${text}`).toEqual(wanted);
+  };
+
+  it("hears the same as the library in what Excel files hold", () => {
+    for (const text of [
+      '\ufeff<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<a xmlns:x="u"><x:b c="1" d=\'2 "q"\'/><c xml:space="preserve"> t\r\ne\rx </c></a>\n',
+      '<a><!-- note <b> --><b>x<!--n-->y</b><![CDATA[<raw> & ]]><?go on?></a>', '<a b="x&#10;y&amp;&lt;&quot;&#x20B9;" c="line\none\ttab"> &gt; &apos;&#128142; </a >',
+      '<!DOCTYPE a><a>₹ गहने</a>', '<!DOCTYPE a [<!ELEMENT a ANY>]><a/>', '<a b = "1"   c="a>b"  />', '<a>1</a><!-- end -->', "<a>_x000D_</a>", "<a><b></b><b/></a>", "<a>unfinished", "<a><b c=",
+    ]) same(text);
+  });
+
+  it("refuses what the library refuses", () => {
+    for (const text of ["<a><b></a></b>", "<a></b>", "</a>", "<a>&nope;</a>", "<a b=1/>", '<a b="1"c="2"/>', '<a b="1" b="2"/>', '<a b="<"/>', "<a>&#0;</a>", "<a>\u0001</a>", "text<a/>", "<a/><b/>", "<a/>text<!---->", "< a/>", "<a b/>", "<a>&#xD800;</a>"]) {
+      expect(heard(library, [text]), text).toBe("refused"); expect(heard(box.exports.SaxesParser, [text]), text).toBe("refused");
+    }
+    // The library waits for the end of such a name and quietly loses the rest of the file.
+    expect(heard(box.exports.SaxesParser, ["<a>& b</a>"])).toBe("refused");
+  });
+
+  it("agrees on two thousand made-up documents", () => {
+    let seed = 7; const pick = <T,>(list: readonly T[]): T => { seed = (seed * 1103515245 + 12345) % 2147483648; return list[Math.floor(seed / 65536) % list.length]!; };
+    const text = () => pick(["", " ", "x", "1.5", "a &amp; b", "&#65;", "\r\n", "é₹", "]", "'\"", "=>"]);
+    const node = (depth: number): string => {
+      const name = pick(["c", "row", "x:v", "is"]); const attributes = pick(["", ' r="A1"', " s='2' t=\"s\"", ' v="a>b &lt; c"', "\n  k = \"\""]);
+      if (depth > 3 || pick([0, 0, 1])) return `<${name}${attributes}${pick(["/>", " />", `></${name}>`])}`;
+      return `<${name}${attributes}>${Array.from({ length: pick([0, 1, 2, 3]) }, () => text() + pick([node(depth + 1), "<!--c-->", "<![CDATA[d>]]>", node(depth + 1)])).join("")}${text()}</${name}>`;
+    };
+    for (let n = 0; n < 2000; n++) same(`<r>${node(0)}${node(0)}</r>`);
   });
 });
