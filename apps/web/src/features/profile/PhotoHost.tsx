@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { allowPhotoViewing, closePhotoTask, photoTask, watchPhotoTask } from "./photoStore";
 
-const CropPhoto = lazy(() => import("./CropPhoto").then((module) => ({ default: module.CropPhoto })));
-const PhotoViewer = lazy(() => import("./PhotoViewer").then((module) => ({ default: module.PhotoViewer })));
+const CropPhoto = lazy(() => import("./photoScreens").then((module) => ({ default: module.CropPhoto })));
+const PhotoViewer = lazy(() => import("./photoScreens").then((module) => ({ default: module.PhotoViewer })));
 
 /** Shows the crop dialog and the full photo for the whole app: the menu or list they were opened from may close meanwhile. */
 export function PhotoHost({ canView }: Readonly<{ canView: boolean }>) {

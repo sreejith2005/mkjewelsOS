@@ -50,8 +50,8 @@ const SavedFiltersMenu = lazy(() => savedScreens().then((module) => ({ default: 
 const SaveFilterDialog = lazy(() => savedScreens().then((module) => ({ default: module.SaveFilterDialog })));
 const SavedFilterDetails = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterDetails })));
 const SavedFilterByHand = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterByHand })));
-const ClientQuickEdit = lazy(() => import("@/features/customers/ClientQuickEdit").then((module) => ({ default: module.ClientQuickEdit })));
-const deleteScreens = () => import("@/features/customers/DeleteClients");
+const ClientQuickEdit = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.ClientQuickEdit })));
+const deleteScreens = () => import("@/features/customers/clientScreens");
 const DeleteClientsDialog = lazy(() => deleteScreens().then((module) => ({ default: module.DeleteClientsDialog })));
 const DeletedClientsDialog = lazy(() => deleteScreens().then((module) => ({ default: module.DeletedClientsDialog })));
 

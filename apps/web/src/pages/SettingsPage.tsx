@@ -11,8 +11,8 @@ import { resolveSettingsSection, SETTINGS_GROUPS, visibleSettingsSections, type 
 import { useFeatureOpen } from "@/lib/features";
 
 // Sections with their own data load only when opened.
-const ReportDiagnostics = lazyPage("settings-diagnostics", () => import("@/features/settings/ReportDiagnostics").then((module) => ({ default: module.ReportDiagnostics })));
-const DailyChecklistManager = lazyPage("daily-checklist-manager", () => import("@/features/daily-checklists/DailyChecklistManager").then((module) => ({ default: module.DailyChecklistManager })));
+const ReportDiagnostics = lazyPage("settings-diagnostics", () => import("@/features/settings/adminSettings").then((module) => ({ default: module.ReportDiagnostics })));
+const DailyChecklistManager = lazyPage("daily-checklist-manager", () => import("@/features/settings/adminSettings").then((module) => ({ default: module.DailyChecklistManager })));
 
 /**
  * Settings as a workspace: a grouped section list and one section at a time (/settings/<section>).

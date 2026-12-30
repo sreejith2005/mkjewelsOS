@@ -36,8 +36,8 @@ import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 // Opened by a press, so they stay out of the page until then.
 const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
-const ClientQuickEdit = lazy(() => import("@/features/customers/ClientQuickEdit").then((module) => ({ default: module.ClientQuickEdit })));
-const DeleteClientsDialog = lazy(() => import("@/features/customers/DeleteClients").then((module) => ({ default: module.DeleteClientsDialog })));
+const ClientQuickEdit = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.ClientQuickEdit })));
+const DeleteClientsDialog = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.DeleteClientsDialog })));
 const SavedFilterClientDialog = lazy(() => import("@/features/customers/CustomerSavedFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
 const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
 

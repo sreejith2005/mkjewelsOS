@@ -17,9 +17,9 @@ import { placeCall, refreshCalls, syncCalls, useCallSession } from "./callSessio
 import { CallAllocationsView, CallFollowUpsView, CallLogView, Filter, NextCall, Toolbar } from "./CallWorkViews";
 import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 import { CallTeamView } from "./CallTeamView";
-const CallFormAutofill = lazy(() => import("./CallFormAutofill").then((module) => ({ default: module.CallFormAutofill })));
+const CallFormAutofill = lazy(() => import("./callSettings").then((module) => ({ default: module.CallFormAutofill })));
 
-const CallLogRuleCard = lazy(() => import("./CallLogRule").then((module) => ({ default: module.CallLogRuleCard })));
+const CallLogRuleCard = lazy(() => import("./callSettings").then((module) => ({ default: module.CallLogRuleCard })));
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
 // Lists and Insights are for a few people: one chunk for both.
 const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));

@@ -94,22 +94,22 @@ const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module)
 // Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
 // The page inside the after-call card that floats over other apps (app 4, 0600).
-const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/CallSheetWindow").then((module) => ({ default: module.CallSheetWindow })));
+const CallSheetWindow = lazyPage("call-sheet-window", () => import("@/features/calling/phoneCalls").then((module) => ({ default: module.CallSheetWindow })));
 // The card over other apps after a call: its code downloads together with the app, not after signing in.
 if (window.location.pathname === CALL_SHEET_PATH) void CallSheetWindow.preload();
-const PublishUpdatePage = lazyPage("publish-update", () => import("@/features/settings/PublishUpdatePage").then((module) => ({ default: module.PublishUpdatePage })));
-const DeviceReport = lazyPage("device-report", () => import("@/features/calling/DeviceReport").then((module) => ({ default: module.DeviceReport })));
+const PublishUpdatePage = lazyPage("publish-update", () => import("@/features/settings/ownerPages").then((module) => ({ default: module.PublishUpdatePage })));
+const DeviceReport = lazyPage("device-report", () => import("@/features/notifications/phoneStart").then((module) => ({ default: module.DeviceReport })));
 // "Calls are not coming": for people told when a phone's calls stop (0657).
-const CallPhoneProblems = lazyPage("call-problems", () => import("@/features/calling/CallPhoneProblems").then((module) => ({ default: module.CallPhoneProblems })));
-const CallingHost = lazyPage("calling", () => import("@/features/calling/CallingHost").then((module) => ({ default: module.CallingHost })));
+const CallPhoneProblems = lazyPage("call-problems", () => import("@/features/calling/phoneCalls").then((module) => ({ default: module.CallPhoneProblems })));
+const CallingHost = lazyPage("calling", () => import("@/features/calling/phoneCalls").then((module) => ({ default: module.CallingHost })));
 const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus/FocusHomeView").then((module) => ({ default: module.FocusHomeView })));
 registerFocusPreload(FocusHomePage.preload);
 // Phone alerts are on for everyone; asks only what the phone itself must be asked (0600, 0603).
-const PhoneAlertsPrompt = lazyPage("phone-alerts", () => import("@/features/notifications/PhoneAlertsPrompt").then((module) => ({ default: module.PhoneAlertsPrompt })));
+const PhoneAlertsPrompt = lazyPage("phone-alerts", () => import("@/features/notifications/phoneStart").then((module) => ({ default: module.PhoneAlertsPrompt })));
 const TrainingPage = lazyPage("training", () => import("@/features/training/TrainingPage").then((module) => ({ default: module.TrainingPage })));
 // The journey of a new installation (owner 2026-12-24): before the first sign-in, then the person's own sections.
-const WelcomeJourney = lazyPage("welcome-journey", () => import("@/features/training/WelcomeJourney").then((module) => ({ default: module.WelcomeJourney })));
-const FeatureTour = lazyPage("feature-tour", () => import("@/features/training/FeatureTour").then((module) => ({ default: module.FeatureTour })));
+const WelcomeJourney = lazyPage("welcome-journey", () => import("@/features/training/journeys").then((module) => ({ default: module.WelcomeJourney })));
+const FeatureTour = lazyPage("feature-tour", () => import("@/features/training/journeys").then((module) => ({ default: module.FeatureTour })));
 const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const DropdownMasterPage = lazyPage("dropdown-master", () => import("@/pages/DropdownMasterPage").then((module) => ({ default: module.DropdownMasterPage })));
 const FormsPage = lazyPage("forms", () => import("@/pages/FormsPage").then((module) => ({ default: module.FormsPage })));
@@ -129,7 +129,7 @@ const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/Assig
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 const QueryStudioPage = lazyPage("query-studio", () => import("@/features/queryStudio/QueryStudioPage").then((module) => ({ default: module.QueryStudioPage })));
-const DeveloperModePage = lazyPage("developer-mode", () => import("@/features/settings/DeveloperModePage").then((module) => ({ default: module.DeveloperModePage })));
+const DeveloperModePage = lazyPage("developer-mode", () => import("@/features/settings/ownerPages").then((module) => ({ default: module.DeveloperModePage })));
 const SettingsPage = lazyPage("settings", () => import("@/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const AskKiaraPage = lazyPage("ask-kiara", () => import("@/pages/AskKiaraPage").then((module) => ({ default: module.AskKiaraPage })));
 // Settings only: kept off the startup bundle (enterprise shell, 2026-12-08).
