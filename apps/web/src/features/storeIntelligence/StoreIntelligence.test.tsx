@@ -102,13 +102,13 @@ describe("Store Intelligence navigation", () => {
   it("shows a salesperson only their own pages, and keeps manager pages closed when opened by URL", async () => {
     as("staff", "recording.capture");
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "Customer chats", "Action items"]);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Customer chats", "Action items"]);
     expect(await screen.findByRole("button", { name: "Start conversation" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Analytics" })).toBeNull();
   });
   it("gives managers every page", () => {
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "Customer chats", "Device tracking", "Action items", "Analytics", "Settings"]);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Customer chats", "Device tracking", "Action items", "Analytics", "Settings"]);
     expect(screen.getByRole("heading", { name: "Analytics" })).toBeTruthy();
   });
   it("moves between tabs with arrow keys", () => {

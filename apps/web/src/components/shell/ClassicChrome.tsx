@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PageId } from "@jewelos/core";
-import { Bell, CheckCircle2, ChevronDown, DotsNine, Home, Menu, MoreHorizontal, Phone, Plus, Search, Sparkles, type IconType } from "@/components/icons";
+import { Bell, CheckCircle2, DotsNine, Home, Menu, Phone, Plus, Search, Sparkles, type IconType } from "@/components/icons";
 import { IconTile, type Tone } from "@/components/kit";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,9 @@ import { PagesButton, TabSheet } from "./SectionPages";
 
 /**
  * Classic's frame (premium design, docs/design/premium; sidebar as the owner asked on 2026-12-23): on a computer one top
- * bar with the section's pages, whose menu button opens the sidebar over the page; on a phone a top bar and a bottom bar. Inside a section that has pages, the bottom bar shows those
- * pages, and the nine dots open every section. `nav` is the menu App already resolved; nothing here decides access.
+ * bar with the section's pages, whose menu button opens the sidebar over the page; on a phone a top bar and a bottom bar.
+ * The phone's bottom bar is the same on every page (owner 2026-12-30): Home, Tasks, Calls, Alerts, All apps. A section's own
+ * pages open from the menu button at the top left. `nav` is the menu App already resolved; nothing here decides access.
  */
 
 const PAGE_TONE: Partial<Record<PageId, Tone>> = {
@@ -32,15 +33,25 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
   const home = currentPage === "home";
   // The button of a tab with pages needs room, so the search field stays an icon a little longer.
   const roomy = !tabs.some(hasPages);
-  return (
+  // Phone: the menu button opens the section's own pages; a section without any opens every section, as on a computer.
+  const [pagesOpen, setPagesOpen] = useState(false);
+  const closePages = useCallback(() => setPagesOpen(false), []);
+  useEffect(() => { setPagesOpen(false); }, [currentPage]);
+  const ownPages = tabs.length > 1;
+  const chosen = tabs.find((tab) => tab.selected);
+  const waiting = tabs.some((tab) => !tab.selected && tab.badge);
+  return (<>
+    {pagesOpen && ownPages ? <TabSheet label={title} left name={`${title} pages`} onClose={closePages} tabs={tabs} tone={pageTone(currentPage)} /> : null}
     <header className="sticky top-0 z-30 bg-obsidian pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:border-b md:border-task-border md:bg-task-bg md:px-4 lg:px-6">
       <div className="flex h-14 min-w-0 items-center gap-1 md:h-16 md:gap-3">
-        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5", home && "hidden md:grid")} onClick={onOpenMenu} title="Menu" type="button"><DotsNine className="md:hidden" size={24} /><Menu className="hidden md:block" size={24} /></button>
+        {ownPages ? <button aria-description={waiting ? "Work is waiting" : undefined} aria-expanded={pagesOpen} aria-haspopup="dialog" aria-label={`${title} pages, open the list`} className="relative grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5 md:hidden" onClick={() => setPagesOpen(true)} type="button"><Menu size={24} />{waiting ? <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-gold ring-2 ring-task-bg" /> : null}</button> : null}
+        <button aria-controls={drawerOpen ? "navigation-drawer" : undefined} aria-expanded={drawerOpen} aria-haspopup="dialog" aria-label="Open navigation" className={cn("grid size-11 shrink-0 place-items-center rounded-full text-task-text hover:bg-task-text/5", (home || ownPages) && "hidden md:grid")} onClick={onOpenMenu} title="Menu" type="button"><Menu size={24} /></button>
         {home ? <span className="ml-2 mr-1 md:hidden"><PersonAvatar id={profileId} name={profileName} size={42} tone="gold" /></span> : null}
         {current ? <IconTile className="hidden md:grid" icon={current.Icon as IconType} size={40} tone={pageTone(current.id)} /> : null}
         <div className="min-w-0 flex-1 md:flex-none">
           {home ? <p className="truncate text-[13px] leading-4 text-task-text-muted md:hidden">{greeting}</p> : null}
           <p className="truncate text-xl font-extrabold leading-7 tracking-[-0.02em] text-task-text md:text-2xl">{home ? <><span className="md:hidden">{profileName}</span><span className="hidden md:inline">{title}</span></> : title}</p>
+          {ownPages && chosen ? <p className="-mt-0.5 truncate text-[13px] leading-4 text-task-text-muted md:hidden" data-testid="phone-page-name">{chosen.short ?? chosen.label}</p> : null}
         </div>
         {tabs.length ? <div className="hidden min-w-0 flex-1 xl:block"><SectionPills tabs={tabs} title={title} /></div> : <span className="hidden flex-1 md:block" />}
         {tabs.length ? <span className="hidden flex-1 md:block xl:hidden" /> : null}
@@ -54,7 +65,7 @@ export function ClassicTopBar({ account, bell, current, currentPage, developerRo
       {tabs.length ? <div className="hidden pb-2 md:block xl:hidden"><SectionPills tabs={tabs} title={title} /></div> : null}
       {developerRow ? <div className="border-t border-task-border px-2 py-2 md:px-0">{developerRow}</div> : null}
     </header>
-  );
+  </>);
 }
 
 function SectionPills({ tabs, title }: Readonly<{ tabs: readonly SectionTab[]; title: string }>) {
@@ -86,43 +97,21 @@ export function mainDestinations({ alerts, currentPage, menuOpen, nav, navigate,
   ];
 }
 
-const BAR_ACCENT: Readonly<Record<Tone, string>> = {
-  gold: "bg-tint-gold text-tint-gold-ink", slate: "bg-tint-gold text-tint-gold-ink", dark: "bg-tint-gold text-tint-gold-ink",
-  green: "bg-tint-green text-tint-green-ink", rose: "bg-tint-rose text-tint-rose-ink", amber: "bg-tint-green text-tint-green-ink",
-};
-/** The phone's bottom bar. More than five pages: the last place opens the rest. */
-export function PhoneTabBar({ tabs, tone, label, moreOpenInitially = false }: Readonly<{ tabs: readonly SectionTab[]; tone: Tone; label: string; moreOpenInitially?: boolean }>) {
-  const [more, setMore] = useState(moreOpenInitially);
-  const overflow = tabs.length > 5;
-  const ordered = [...tabs].sort((a, b) => (a.phoneOrder ?? 4) - (b.phoneOrder ?? 4));
-  const shown = overflow ? ordered.slice(0, 4) : tabs;
-  const rest = overflow ? ordered.slice(4) : [];
-  const inRest = rest.find((tab) => tab.selected);
-  const signature = tabs.find((tab) => tab.selected)?.key;
-  // A tab with pages of its own opens them, as in the top bar.
-  const [pagesOf, setPagesOf] = useState<string | null>(null);
-  const opened = tabs.find((tab) => tab.key === pagesOf);
-  const closePages = useCallback(() => setPagesOf(null), []), closeMore = useCallback(() => setMore(false), []);
-  useEffect(() => { setMore(false); setPagesOf(null); }, [signature, label]);
+/** The phone's bottom bar, the same on every page. */
+export function PhoneTabBar({ tabs }: Readonly<{ tabs: readonly SectionTab[] }>) {
   return (
-    <>
-      {more ? <TabSheet label={label} name={`More ${label} pages`} onClose={closeMore} tabs={rest} tone={tone} /> : null}
-      {opened?.pages ? <TabSheet label={opened.short ?? opened.label} onClose={closePages} tabs={opened.pages} tone="gold" /> : null}
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-task-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-        <div className="mx-auto grid max-w-lg px-1.5 py-1.5" style={{ gridTemplateColumns: `repeat(${shown.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
-          {shown.map((tab) => hasPages(tab) ? <TabButton accent={BAR_ACCENT[tone]} expanded={pagesOf === tab.key} key={tab.key} tab={{ ...tab, badge: undefined, onSelect: () => { setMore(false); setPagesOf(pagesOf === tab.key ? null : tab.key); if (pagesOf !== tab.key) tab.onPagesOpen?.(); } }} /> : <TabButton accent={BAR_ACCENT[tone]} key={tab.key} tab={tab} />)}
-          {overflow ? <TabButton accent={BAR_ACCENT[tone]} expanded={more} tab={{ key: "more", label: inRest?.short ?? inRest?.label ?? "More", Icon: inRest?.Icon ?? MoreHorizontal, selected: Boolean(inRest), badge: rest.reduce((sum, tab) => sum + (tab.selected ? 0 : tab.badge ?? 0), 0) || undefined, onSelect: () => { setPagesOf(null); setMore((open) => !open); } }} /> : null}
-        </div>
-      </nav>
-    </>
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-task-border bg-task-bg pb-[env(safe-area-inset-bottom)] md:hidden">
+      <div className="mx-auto grid max-w-lg px-1.5 py-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {tabs.map((tab) => <TabButton key={tab.key} tab={tab} />)}
+      </div>
+    </nav>
   );
 }
 
-function TabButton({ accent, expanded, tab }: Readonly<{ accent: string; expanded?: boolean; tab: SectionTab }>) {
-  const opensMenu = expanded !== undefined || tab.key === "all";
-  const pages = hasPages(tab);
-  return <button aria-current={tab.selected && !opensMenu ? "page" : undefined} aria-label={pages ? `${tab.short ?? tab.label}, ${tab.pages.length} pages` : undefined} data-pages-button={pages ? "" : undefined} aria-expanded={opensMenu ? expanded ?? tab.selected : undefined} className={cn("flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-xs leading-[0.875rem]", tab.selected ? "font-bold text-task-text" : "font-medium text-task-text-muted")} onClick={tab.onSelect} type="button">
-    <span className={cn("relative grid h-8 w-[3.75rem] place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none", tab.selected && accent)}><tab.Icon size={24} weight={tab.selected ? "fill" : "regular"} />{tab.badge ? <span className="absolute right-0.5 top-0"><span className="block min-w-4 rounded-full bg-hero px-1 text-center text-[11px] font-bold leading-4 text-hero-text dark:bg-gold dark:text-on-gold">{tab.badge > 99 ? "99+" : tab.badge}</span></span> : null}</span>
-    {pages ? <span className="flex max-w-full items-center gap-0.5">{tab.short ?? tab.label}<ChevronDown aria-hidden className="size-3" /></span> : <span className="max-w-full truncate">{tab.short ?? tab.label}</span>}
+function TabButton({ tab }: Readonly<{ tab: SectionTab }>) {
+  const opensMenu = tab.key === "all";
+  return <button aria-current={tab.selected && !opensMenu ? "page" : undefined} aria-expanded={opensMenu ? tab.selected : undefined} className={cn("flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-xs leading-[0.875rem]", tab.selected ? "font-bold text-task-text" : "font-medium text-task-text-muted")} onClick={tab.onSelect} type="button">
+    <span className={cn("relative grid h-8 w-[3.75rem] place-items-center rounded-full transition-colors duration-150 motion-reduce:transition-none", tab.selected && "bg-tint-gold text-tint-gold-ink")}><tab.Icon size={24} weight={tab.selected ? "fill" : "regular"} />{tab.badge ? <span className="absolute right-0.5 top-0"><span className="block min-w-4 rounded-full bg-hero px-1 text-center text-[11px] font-bold leading-4 text-hero-text dark:bg-gold dark:text-on-gold">{tab.badge > 99 ? "99+" : tab.badge}</span></span> : null}</span>
+    <span className="max-w-full truncate">{tab.label}</span>
   </button>;
 }

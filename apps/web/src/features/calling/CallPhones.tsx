@@ -54,7 +54,7 @@ function PhoneRow({ phone }: { phone: CallTeamPhone }) {
   const works = callPhoneWorks(phone);
   const Icon = works ? CheckCircle2 : PLACE_ICON[phone.place];
   const says = phone.place === "none" || phone.issue ? null : callPhoneLabel(phone);
-  const missing = !works && phone.status !== "not_allowed" && phone.status !== "old_app" ? phone.missing.map((step) => CALL_PHONE_STEP_LABELS[step]).join(", ") : "";
+  const missing = !works && phone.status !== "not_allowed" && phone.status !== "old_app" && phone.status !== "no_office_sim" ? phone.missing.map((step) => CALL_PHONE_STEP_LABELS[step]).join(", ") : "";
   const last = [phone.last_call_at ? `Last call ${formatDateTime(phone.last_call_at)}` : null, phone.seen_at ? `Last seen ${formatDateTime(phone.seen_at)}` : null, phone.place === "none" ? null : phone.alerts ? "Alerts on" : "Alerts off"].filter(Boolean).join(" · ");
   return (
     <li className="flex items-start gap-3 border-t border-task-border/70 py-3 first:border-t-0 lg:[&:nth-child(2)]:border-t-0">

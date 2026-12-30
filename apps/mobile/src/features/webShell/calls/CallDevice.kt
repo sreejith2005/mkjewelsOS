@@ -69,7 +69,8 @@ object CallDevice {
   /** Rows read to find the number of the call that just ended. */
   const val HISTORY_PEEK = 20
 
-  data class HistoryRow(val id: Long, val number: String, val startedAt: Long, val durationSeconds: Int, val type: Int) {
+  data class HistoryRow(val id: Long, val number: String, val startedAt: Long, val durationSeconds: Int, val type: Int,
+    /** The phone account of the call: which SIM (CallSims). */ val account: String? = null) {
     val inbound: Boolean get() = type != CallLog.Calls.OUTGOING_TYPE
     val answered: Boolean get() = when (type) {
       CallLog.Calls.OUTGOING_TYPE -> durationSeconds > 0
@@ -85,7 +86,7 @@ object CallDevice {
    */
   fun readHistory(context: Context, afterId: Long, since: Long, limit: Int): List<HistoryRow>? {
     if (!granted(context, Manifest.permission.READ_CALL_LOG)) return null
-    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
     val uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString()).build()
     return try {
       context.contentResolver.query(uri, projection,
@@ -94,7 +95,7 @@ object CallDevice {
         val rows = ArrayList<HistoryRow>()
         while (cursor.moveToNext() && rows.size < limit) {
           rows.add(HistoryRow(cursor.getLong(0), cursor.getString(1)?.trim().orEmpty(), cursor.getLong(2),
-            cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4)))
+            cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4), cursor.getString(5)))
         }
         rows
       } ?: emptyList()
@@ -104,12 +105,12 @@ object CallDevice {
   /** The newest rows of the phone's call history since `since` (at most `limit`), to compare with JewelOS. Null without permission. */
   fun recentHistory(context: Context, since: Long, limit: Int): List<HistoryRow>? {
     if (!granted(context, Manifest.permission.READ_CALL_LOG)) return null
-    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE)
+    val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
     return try {
       context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection, "${CallLog.Calls.DATE} >= ?", arrayOf(since.toString()), "${CallLog.Calls.DATE} DESC")?.use { cursor ->
         val rows = ArrayList<HistoryRow>()
         while (rows.size < limit && cursor.moveToNext()) {
-          rows.add(HistoryRow(cursor.getLong(0), cursor.getString(1)?.trim().orEmpty(), cursor.getLong(2), cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4)))
+          rows.add(HistoryRow(cursor.getLong(0), cursor.getString(1)?.trim().orEmpty(), cursor.getLong(2), cursor.getLong(3).toInt().coerceIn(0, 86_400), cursor.getInt(4), cursor.getString(5)))
         }
         rows
       } ?: emptyList()

@@ -9,7 +9,7 @@ import type { Branch, UserProfile } from "@/types";
 import { cn } from "@/lib/utils";
 import { useKeyboardOpen } from "@/lib/useKeyboardOpen";
 import { lazyPage, prefetchPagesWhenIdle } from "@/lib/lazyPage";
-import { ClassicTopBar, mainDestinations, pageTone, PhoneTabBar } from "./ClassicChrome";
+import { ClassicTopBar, mainDestinations, PhoneTabBar } from "./ClassicChrome";
 import { hasPages, SectionChromeProvider, SectionPagesContext, useSectionChromeState, type SectionPage, type SectionTab } from "./sectionChrome";
 import { PagesButton, PagesNote } from "./SectionPages";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
@@ -43,11 +43,8 @@ function dayGreeting(): string {
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
 const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
 
-/** Shorter names and the order of a CRM's pages in the phone's bottom bar. */
-const PHONE_TAB: Readonly<Record<string, Pick<SectionTab, "short" | "phoneOrder">>> = {
-  walkin: { phoneOrder: 0 }, dashboard: { phoneOrder: 1 }, follow_ups: { phoneOrder: 2 }, not_bought: { phoneOrder: 4 }, clients: { short: "Clients", phoneOrder: 3 },
-  purchase_shifted: { phoneOrder: 5 }, referrals: { short: "Referrals", phoneOrder: 6 }, gifts: { short: "Gifts", phoneOrder: 7 },
-};
+/** Shorter names of a CRM's pages. */
+const SHORT_TAB: Readonly<Record<string, Pick<SectionTab, "short">>> = { clients: { short: "Clients" }, referrals: { short: "Referrals" }, gifts: { short: "Gifts" } };
 
 export type ShellNavItem = Readonly<{
   Icon: IconType;
@@ -190,7 +187,7 @@ export function ApplicationShell({
   const classicTitle = current?.label ?? (currentPage === "ask_kiara" ? "Ask Kiara" : "JewelOS");
   const { setTabs, tabs: pageTabs } = useSectionChromeState();
   const sectionTabs: readonly SectionTab[] = pageTabs ?? current?.children?.map((child) => ({
-    key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.pages?.[0]?.path ?? child.path), ...PHONE_TAB[child.key],
+    key: child.key, label: child.label, Icon: child.Icon, selected: child.selected, onSelect: () => navigate(child.pages?.[0]?.path ?? child.path), ...SHORT_TAB[child.key],
     ...(child.pages ? { pages: child.pages.map((page) => ({ ...page, onSelect: () => openPage(page.path) })), pagesHint: child.pagesHint, onPagesOpen: child.onPagesOpen } : {}),
   })) ?? [];
   const pagesTab = sectionTabs.find(hasPages) ?? null;
@@ -249,7 +246,7 @@ export function ApplicationShell({
           title={focusTitle}
         /></FocusBoundary> : <ClassicTopBar
           account={<AccountMenu branchName={branchName} developerMode={developerModeControl} navigate={navigate} onLogout={onLogout} onThemeChange={onThemeChange} profile={profile} roleLabel={roleLabel} settingsPath={settingsPath} theme={theme} />}
-          bell={<span className={sectionTabs.length || !alertsInBottomBar ? undefined : "hidden md:block"}><NotificationBell onNavigate={navigate} onUnread={setAlerts} profileId={profile.id} /></span>}
+          bell={<span className={alertsInBottomBar ? "hidden md:block" : undefined}><NotificationBell onNavigate={navigate} onUnread={setAlerts} profileId={profile.id} /></span>}
           current={current}
           currentPage={currentPage}
           developerRow={developerModeActive && developerSectionControls ? developerSectionControls : undefined}
@@ -273,7 +270,7 @@ export function ApplicationShell({
 
       {focus
         ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusBottomNav menuOpen={drawerOpen} nav={nav} onNavigate={navigate} onOpenMenu={() => onDrawerOpenChange(true)} path={path} /></FocusBoundary>
-        : <PhoneTabBar label={classicTitle} tabs={sectionTabs.length > 1 ? sectionTabs : mainDestinations({ alerts, currentPage, menuOpen: drawerOpen, nav, navigate, onOpenMenu: () => onDrawerOpenChange(true) })} tone={sectionTabs.length > 1 ? pageTone(currentPage) : "gold"} />}
+        : <PhoneTabBar tabs={mainDestinations({ alerts, currentPage, menuOpen: drawerOpen, nav, navigate, onOpenMenu: () => onDrawerOpenChange(true) })} />}
       {noted?.note && noted.onPagesOpen ? <PagesNote onSeen={noted.onPagesOpen} text={noted.note} /> : null}
       {drawerOpen && !focus ? <Suspense fallback={null}><AllApps badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} extra={developerModeControl} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onNewTask={onQuickCreateTask} onThemeChange={onThemeChange} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} sidebarOrder={sidebarOrder} theme={theme} /></Suspense> : null}
       {drawerOpen && focus ? <Suspense fallback={null}><NavigationDrawer key={profile.id + ui.canManage} sidebarOrder={sidebarOrder} badges={badges} branchName={branchName} currentPage={currentPage} descriptions={descriptions} items={nav} logoUrl={theme === "dark" ? logoDarkUrl : logoLightUrl} onClose={closeDrawer} onLogout={onLogout} onNavigate={navigateFromDrawer} onOpenSearch={openDrawerSearch} profileId={profile.id} profileName={profile.employee_name} roleLabel={roleLabel} /></Suspense> : null}

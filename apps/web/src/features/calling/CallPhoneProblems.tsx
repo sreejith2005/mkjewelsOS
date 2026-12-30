@@ -1,52 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import { CALL_PHONE_ISSUES, callsTabPath, type CallPhoneProblem } from "@jewelos/core";
-import { loadCallPhoneProblems } from "@jewelos/data/customers/calling";
+import { loadDailyCallPhoneProblems } from "@jewelos/data/customers/calling";
 import { PhoneOff } from "@/components/icons";
 import { Button, Modal } from "@/components/ui";
 
-const EVERY_MS = 2 * 60_000;
-const seenKey = (person: string) => `jewelos.calls.problems-seen.${person}`;
-/** Problems already shown to this person on this device; an unreadable store only means they are shown again. */
-function seen(person: string): readonly string[] {
-  try { const value: unknown = JSON.parse(window.localStorage.getItem(seenKey(person)) ?? "[]"); return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []; } catch { return []; }
-}
-function remember(person: string, ids: readonly string[]) {
-  try { window.localStorage.setItem(seenKey(person), JSON.stringify(ids.slice(0, 200))); } catch { /* shown again next time */ }
-}
+/** The day in India, where a new day begins for everybody. */
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 /**
- * A pop-up on any page the moment somebody's calls stop coming (migration 0657, "Told when a phone's calls stop"): who, why
- * and what to do. Each problem opens it once; a new one opens it again with everything that is still wrong.
+ * Whose calls do not come, why and what to do (migration 0657): a pop-up once a day, when the person opens JewelOS (owner
+ * 2026-12-30). The server counts the day, so a phone and a computer do not show it twice. It never opens while they work:
+ * a problem that starts later is a notification, and is in Calls > Team > Phones.
  */
-export function CallPhoneProblems({ navigate, person }: Readonly<{ navigate: (to: string) => void; person: string }>) {
+export function CallPhoneProblems({ navigate }: Readonly<{ navigate: (to: string) => void }>) {
   const [problems, setProblems] = useState<readonly CallPhoneProblem[]>([]);
-  const [open, setOpen] = useState(false);
-  const shown = useRef<ReadonlySet<string>>(new Set());
+  const asked = useRef("");
   useEffect(() => {
     let alive = true;
-    shown.current = new Set(seen(person));
     const read = () => {
-      if (document.visibilityState !== "visible") return;
+      // Left open overnight, coming back to it is the next day's opening.
+      if (document.visibilityState !== "visible" || asked.current === today()) return;
+      asked.current = today();
       // Without an answer nothing is said; the phone alert comes on its own way.
-      loadCallPhoneProblems().then((next) => {
-        if (!alive) return;
-        setProblems(next);
-        if (next.some((problem) => !shown.current.has(problem.id))) setOpen(true);
-        if (!next.length) setOpen(false);
-      }, () => undefined);
+      loadDailyCallPhoneProblems().then((next) => { if (alive && next.length) setProblems(next); }, () => undefined);
     };
     const first = window.setTimeout(read, 3_000);
-    const timer = window.setInterval(read, EVERY_MS);
     document.addEventListener("visibilitychange", read);
-    return () => { alive = false; window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener("visibilitychange", read); };
-  }, [person]);
-  if (!open || !problems.length) return null;
-  const close = () => {
-    const ids = problems.map((problem) => problem.id);
-    shown.current = new Set([...shown.current, ...ids]);
-    remember(person, ids);
-    setOpen(false);
-  };
+    return () => { alive = false; window.clearTimeout(first); document.removeEventListener("visibilitychange", read); };
+  }, []);
+  if (!problems.length) return null;
+  const close = () => setProblems([]);
   return (
     <Modal onClose={close} title={problems.length === 1 ? "Calls are not coming from 1 phone" : `Calls are not coming from ${problems.length} phones`}>
       <div className="space-y-4" data-testid="call-phone-problems">

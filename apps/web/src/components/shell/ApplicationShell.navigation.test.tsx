@@ -199,7 +199,7 @@ describe("topbar", () => {
     expect(within(screen.getByRole("banner")).getByText("Tasks")).toBeTruthy();
   });
 
-  it("shows a section's own pages in the top bar and the phone's bottom bar, the rest under More", async () => {
+  it("shows a section's own pages in the top bar, and on a phone in the menu at the left, under the same bottom bar as everywhere", async () => {
     const user = userEvent.setup();
     const navigate = vi.fn();
     const child = (key: string, label: string, selected = false) => ({ key, label, path: `/crm/${key}`, Icon: Home, selected });
@@ -209,10 +209,23 @@ describe("topbar", () => {
     const pages = screen.getAllByRole("navigation", { name: "CRM V1 pages" })[0] as HTMLElement;
     expect(within(pages).getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Referrals", "Clients"]);
     const bar = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Clients", "Not Bought", "More"]);
-    await user.click(bar.getByRole("button", { name: "More" }));
-    await user.click(within(screen.getByRole("dialog", { name: "More CRM V1 pages" })).getByRole("button", { name: "Purchase Shifted" }));
+    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "CRM V1", "All apps"]);
+    expect(screen.getByTestId("phone-page-name").textContent).toBe("Walk-in");
+    const menu = screen.getByRole("button", { name: "CRM V1 pages, open the list" });
+    await user.click(menu);
+    const list = within(screen.getByRole("dialog", { name: "CRM V1 pages" }));
+    expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual(["", "Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Add Referrals", "Client Database"]);
+    expect(list.getByRole("button", { name: "Walk-in" }).getAttribute("aria-current")).toBe("page");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(menu);
+    await user.click(menu);
+    await user.click(within(screen.getByRole("dialog", { name: "CRM V1 pages" })).getByRole("button", { name: "Purchase Shifted" }));
     expect(navigate).toHaveBeenCalledWith("/crm/purchase_shifted");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Home is always the app's own Home.
+    await user.click(bar.getByRole("button", { name: "Home" }));
+    expect(navigate).toHaveBeenLastCalledWith("/");
   });
 
   it("offers in the phone's bottom bar only sections the person may open", () => {

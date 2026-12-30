@@ -153,10 +153,10 @@ person prefers reduced motion.
   choosing a section closes it. The top bar has the section's icon and name, its pages as pills (a second row below
   1280 px), search, Kiara, **New task**, the light and dark switch, notifications and the account.
 - Pages use the whole width of the window: no `max-w-*` on a page, only on dialogs and long text.
-- Phone: a top bar with the All apps button, the title, Kiara and notifications, and a bottom bar. The bottom bar shows
-  Home, Tasks, Calls, Alerts and All apps, or, inside a section with pages, that section's first four pages and **More**.
-- A page hands its tabs to the frame with `useSectionTabs(tabs)` (`short` for a shorter phone name, `phoneOrder` for its
-  place). It returns false in Focus, where the page draws its own tabs. `PageTitle` is hidden for sight, not for screen
+- Phone (owner, 2026-12-30): a top bar with a menu button, the title with the page's name under it, and Kiara, and a bottom bar
+  that is the same everywhere: Home, Tasks, Calls, Alerts and All apps. The menu button opens the section's own pages from the
+  left (`TabSheet` with `left`); in a section without pages it opens All apps. No page inside a section is called "Home".
+- A page hands its tabs to the frame with `useSectionTabs(tabs)` (`short` for a shorter name). It returns false in Focus, where the page draws its own tabs. `PageTitle` is hidden for sight, not for screen
   readers, when the frame already shows the same words.
 - The voice button floats only on Home and Tasks; elsewhere **New task** is in All apps.
 

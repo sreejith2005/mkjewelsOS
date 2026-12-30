@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 import { PagesButton } from "./SectionPages";
 import type { IconType } from "@/components/icons";
 
-/** One page of a section, shown in the phone's bottom bar and as a pill in the computer's top bar. */
-export type SectionTab = Readonly<{ key: string; label: string; Icon: IconType; selected: boolean; onSelect: () => void; badge?: number | undefined; /** For the phone's bottom bar. */ short?: string; phoneOrder?: number;
+/** One page of a section: in the phone's page menu at the left and as a pill in the computer's top bar. */
+export type SectionTab = Readonly<{ key: string; label: string; Icon: IconType; selected: boolean; onSelect: () => void; badge?: number | undefined; /** A shorter name for the bars. */ short?: string;
   /** Pages of the tab's own (Clients of CRM V1): with more than one, the tab is a button that opens them. */ pages?: readonly SectionPage[] | undefined; /** The button's tooltip. */ pagesHint?: string | undefined; /** Told when the pages are opened. */ onPagesOpen?: (() => void) | undefined }>;
 /** A page inside a tab: a name and one line of plain words. `badge` is the work waiting there. */
 export type SectionPage = Omit<SectionTab, "pages" | "pagesHint" | "onPagesOpen"> & Readonly<{ hint: string; path: string }>;

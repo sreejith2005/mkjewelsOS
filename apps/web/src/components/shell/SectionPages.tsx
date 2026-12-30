@@ -86,23 +86,36 @@ function PagesMenu({ anchor, id, label, onClose, pages }: Readonly<{ anchor: Rea
     </div>, document.body);
 }
 
-/** Pages from the bottom of a phone: the rest of a section's tabs ("More"), or the pages of one tab. */
-export function TabSheet({ label, name = label, onClose, tabs, tone }: Readonly<{ label: string; /** For screen readers. */ name?: string; onClose: () => void; tabs: readonly (SectionTab & { hint?: string })[]; tone: Tone }>) {
+/** Pages on a phone: a section's own from the left (`left`, the menu button), or the pages of one tab from the bottom. */
+export function TabSheet({ label, left = false, name = label, onClose, tabs, tone }: Readonly<{ label: string; left?: boolean; /** For screen readers. */ name?: string; onClose: () => void; tabs: readonly (SectionTab & { hint?: string })[]; tone: Tone }>) {
+  const modal = left || !!tabs[0]?.hint;
+  const row = (tab: SectionTab & { hint?: string }) => <button aria-current={tab.selected ? "page" : undefined} className={cn("flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left", tab.hint && "py-2", tab.selected ? "bg-tint-gold" : "hover:bg-task-muted")} onClick={() => { onClose(); tab.onSelect(); }} type="button"><Row page={tab} tone={tone} /></button>;
   const panel = useRef<HTMLDivElement>(null);
   // Back (browser, phone) closes the sheet (lib/backStack).
   useBackLayer(onClose);
   useEffect(() => {
     const before = document.activeElement;
     panel.current?.querySelector<HTMLElement>("button")?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); }
+      if (event.key !== "Tab" || !panel.current) return;
+      // Tab stays inside.
+      const rows = [...panel.current.querySelectorAll<HTMLElement>("button")], end = event.shiftKey ? rows[0] : rows.at(-1);
+      if (document.activeElement === end || !panel.current.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? rows.at(-1) : rows[0])?.focus(); }
+    };
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("keydown", onKey); if (before instanceof HTMLElement) before.focus(); };
   }, [onClose]);
-  return <div className="fixed inset-0 z-[39] md:hidden">
+  return <div className={cn("fixed inset-0 md:hidden", left ? "z-[80]" : "z-[39]")}>
     <div aria-hidden className="absolute inset-0 bg-hero/45 duration-150 animate-in fade-in motion-reduce:animate-none" onClick={onClose} />
-    <div aria-label={name} aria-modal={tabs[0]?.hint ? true : undefined} className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-[1.75rem] bg-task-bg px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 shadow-lift duration-200 animate-in slide-in-from-bottom-8 motion-reduce:animate-none" ref={panel} role="dialog" style={tabs[0]?.hint ? SOLID : undefined}>
+    <div aria-label={name} aria-modal={modal ? true : undefined} className={cn("absolute overflow-y-auto overscroll-contain bg-task-bg shadow-lift duration-200 animate-in motion-reduce:animate-none",
+      left ? "inset-y-0 left-0 w-[min(20rem,85vw)] rounded-r-[1.75rem] px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] slide-in-from-left-8"
+        : "inset-x-0 bottom-0 max-h-[80dvh] rounded-t-[1.75rem] px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 slide-in-from-bottom-8")} ref={panel} role="dialog" style={modal ? SOLID : undefined}>
       <div className="mb-1 flex items-center justify-between"><p className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{label}</p><button aria-label="Close" className="grid size-11 place-items-center rounded-full text-task-text-muted hover:bg-task-muted" onClick={onClose} type="button"><X size={20} /></button></div>
-      <ul>{tabs.map((tab) => <li key={tab.key}><button aria-current={tab.selected ? "page" : undefined} className={cn("flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left", tab.hint && "py-2", tab.selected ? "bg-tint-gold" : "hover:bg-task-muted")} onClick={() => { onClose(); tab.onSelect(); }} type="button"><Row page={tab} tone={tone} /></button></li>)}</ul>
+      <ul>{tabs.map((tab) => <li key={tab.key}>{left && (tab.pages?.length ?? 0) > 1
+        // A tab with pages of its own (Clients of CRM V1): all of them, under its name.
+        ? <><p className="px-2 pb-1 pt-3 text-sm font-bold text-task-text-muted">{tab.label}</p><ul className="mb-2 border-l-2 border-task-border pl-1">{tab.pages!.map((page) => <li key={page.key}>{row(page)}</li>)}</ul></>
+        : row(tab)}</li>)}</ul>
     </div>
   </div>;
 }

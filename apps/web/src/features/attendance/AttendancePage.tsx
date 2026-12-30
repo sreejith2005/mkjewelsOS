@@ -1,5 +1,5 @@
 import type { AttendanceHome } from "@jewelos/core/attendance";
-import { CalendarCheck, FileText, Home, PlaneTakeoff, Receipt, Settings, ShieldCheck, UsersThree, type IconType } from "@/components/icons";
+import { CalendarCheck, FileText, PlaneTakeoff, Receipt, Settings, ShieldCheck, SquaresFour, UsersThree, type IconType } from "@/components/icons";
 import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { loadAttendanceHome } from "@jewelos/data/attendance/api";
 import { PageHeader } from "@/components/ds";
@@ -26,11 +26,11 @@ export function attendanceTab(search: string): AttendanceTab {
   return TABS.includes(tab as AttendanceTab) ? tab as AttendanceTab : "today";
 }
 
-const TAB_ICONS: Readonly<Record<AttendanceTab, IconType>> = { today: Home, days: CalendarCheck, requests: FileText, leave: PlaneTakeoff, team: UsersThree, salary: Receipt, setup: Settings, audit: ShieldCheck };
+const TAB_ICONS: Readonly<Record<AttendanceTab, IconType>> = { today: SquaresFour, days: CalendarCheck, requests: FileText, leave: PlaneTakeoff, team: UsersThree, salary: Receipt, setup: Settings, audit: ShieldCheck };
 /** The tabs this person may open; the database checks every read and change again. */
 function tabsFor(home: AttendanceHome, workingStatus: boolean, audit: boolean): readonly Readonly<{ id: AttendanceTab; label: string; badge?: number }>[] {
   return [
-    { id: "today", label: "Home" }, { id: "days", label: "My days" }, { id: "requests", label: "Requests", badge: home.can.review ? home.pending_review : home.pending_mine }, { id: "leave", label: "Leave" },
+    { id: "today", label: "Overview" }, { id: "days", label: "My days" }, { id: "requests", label: "Requests", badge: home.can.review ? home.pending_review : home.pending_mine }, { id: "leave", label: "Leave" },
     ...(home.can.view_team || workingStatus ? [{ id: "team" as const, label: "Team" }] : []), { id: "salary", label: "Salary" }, ...(home.can.manage ? [{ id: "setup" as const, label: "Setup" }] : []), ...(audit ? [{ id: "audit" as const, label: "Audit" }] : []),
   ];
 }

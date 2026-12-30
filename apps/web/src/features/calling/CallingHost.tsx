@@ -6,7 +6,8 @@ import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
-import { NoOfficePhoneNotice, usePhoneHistory } from "./phoneHistory";
+import { OfficeSimSheet } from "./OfficeSimSheet";
+import { NoOfficePhoneNotice, useOfficeSims, usePhoneHistory } from "./phoneHistory";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
@@ -15,21 +16,26 @@ import { KeptOutTag } from "@/features/customers/KeptOutTag";
  * when a call ends, counts down before a calling list dials the next client, and names a client who is calling.
  * "Allow call logging" and caller names only for people whose phone history is taken (calls.phone_history, 0615)
  * and who have an office phone in Users (0616); a person chosen without one is told so instead. `canCall` false (0657):
- * the phone's calls are taken, but the person does not call from JewelOS, so no form is asked for.
+ * the phone's calls are taken, but the person does not call from JewelOS, so no form is asked for. By official number (0665)
+ * the phone's SIMs come first: which one is official is asked when the SIM does not say, and a phone without one is left alone.
  */
 export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, person = null }: { canCall?: boolean; canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null }) {
   const session = useCallSession();
   const history = usePhoneHistory(phoneHistory, person);
-  const known = history !== null;
   const reading = history?.status === "on";
-  useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading, ...(canCall ? {} : { canCall }) }) : undefined), [known, canCall, canV2, reading]);
+  const byNumber = reading && !!history.byNumber;
+  const office = useOfficeSims(byNumber, person);
+  const sims = byNumber ? office.sims : null;
+  const known = history !== null && (!byNumber || sims !== null);
+  useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading, ...(canCall ? {} : { canCall }), ...(sims ? { sims } : {}) }) : undefined), [known, canCall, canV2, reading, sims]);
+  const officePhone = reading && (!byNumber || (!!sims && Object.values(sims).includes(true)));
   const noOffice = history?.status === "no_office_number" || history?.status === "same_as_personal" ? history.status : null;
   return (
     <>
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : reading ? <CallSetupPrompt officeNumber={history.officeNumber} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : officePhone ? <CallSetupPrompt officeNumber={history.officeNumber} /> : byNumber && (office.ask || office.error) ? <OfficeSimSheet office={office} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
     </>
   );
 }

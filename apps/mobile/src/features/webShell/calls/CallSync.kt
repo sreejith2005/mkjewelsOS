@@ -21,11 +21,14 @@ import java.util.TimeZone
  * then, and for people whose calls are not taken, only the state of the phone is sent. Calls stay on the phone until
  * the page has taken them too, because only the page can send their recordings and open the after-call form.
  *
+ * Since app 7 (migration 0665) it also says which SIMs the phone has and which SIM each call was on, and learns whose they
+ * are: when the company takes calls by official number, calls on any other SIM are left out here (CallSims).
+ *
  * Once an hour the phone's call history of the last three days is compared with JewelOS and what is not there goes up again.
  */
 object CallSync {
   /** Kept in step with CALLS_BRIDGE_VERSION (webShellBridge.ts). */
-  const val APP_VERSION = 6
+  const val APP_VERSION = 7
   private const val PREFS = "jewelos_call_sync"
   private const val BATCH = 25
   private const val MINUTE = 60_000L
@@ -39,7 +42,10 @@ object CallSync {
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   /** A sign-in or sign-out: what the server said was about the person before. */
-  fun forget(context: Context) = synchronized(lock) { prefs(context).edit().clear().commit() }
+  fun forget(context: Context) = synchronized(lock) { CallSims.forget(context); prefs(context).edit().clear().commit() }
+
+  /** The person just said which SIM is the official one (app 7): the server is asked in the next round, not in five minutes. */
+  fun askAgain(context: Context) { prefs(context).edit().putLong("saidAt", 0L).putLong("compareAt", 0L).remove("pauseUntil").apply() }
 
   fun run(context: Context) {
     val device = Alerts.device(context) ?: return
@@ -94,13 +100,16 @@ object CallSync {
     val rows = CallDevice.recentHistory(context, maxOf(CallStore.logSince(context, now), now - COMPARE_DAYS), COMPARE_ROWS)
       ?.filter { it.number.isNotEmpty() && it.startedAt + it.durationSeconds * 1000L < now - MINUTE } ?: return true
     val list = JSONArray()
-    for (row in rows) list.put(JSONObject().put("id", "l-" + row.id).put("phone", row.number).put("direction", if (row.inbound) "inbound" else "outbound").put("started_at", iso(row.startedAt)))
+    // By official number: only the official SIM's calls are named to the server.
+    val sims = CallSims.check(context)
+    val mine = rows.filter { sims.takes(it.account) == true }
+    for (row in mine) list.put(JSONObject().put("id", "l-" + row.id).put("phone", row.number).put("direction", if (row.inbound) "inbound" else "outbound").put("started_at", iso(row.startedAt)))
     val answer = post(context, device, state, JSONArray(), list) ?: return false
     val need = answer.optJSONArray("need") ?: JSONArray()
     val ids = (0 until need.length()).map { need.getString(it) }.toSet()
     prefs(context).edit().putLong("compareAt", now + if (ids.isEmpty()) COMPARE_EVERY else COMPARE_AGAIN).apply()
     if (ids.isEmpty()) return true
-    CallStore.sendAgain(context, rows.filter { "l-" + it.id in ids })
+    CallStore.sendAgain(context, mine.filter { "l-" + it.id in ids })
     return sendWaiting(context, device, state) != null
   }
 
@@ -110,6 +119,8 @@ object CallSync {
     .put("call_log", CallDevice.granted(context, Manifest.permission.READ_CALL_LOG) && CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))
     .put("logging", CallStore.incomingEnabled(context))
     .put("battery", Alerts.batteryUnrestricted(context))
+    .put("sims", CallSims.json(CallSims.list(context) ?: emptyList()))
+    .put("unmatched", CallSims.unmatched(context))
 
   private fun send(context: Context, device: Alerts.Device, state: JSONObject, entries: JSONArray, check: JSONArray?): Boolean = post(context, device, state, entries, check) != null
 
@@ -144,6 +155,7 @@ object CallSync {
       val taken = HashSet<String>(); val refused = HashSet<String>()
       for (i in 0 until results.length()) { val result = results.getJSONObject(i); (if (result.optBoolean("ok")) taken else refused).add(result.optString("entry_id")) }
       CallStore.markSent(context, taken, refused, now)
+      CallSims.remember(context, answer)
       prefs.edit().putBoolean("take", answer.optBoolean("take")).putString("said", state.toString()).putLong("saidAt", now).putInt("failures", 0).remove("pauseUntil").commit()
       return answer
     } finally {

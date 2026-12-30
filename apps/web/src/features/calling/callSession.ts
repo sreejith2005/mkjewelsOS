@@ -7,7 +7,7 @@
  * the calls. This only remembers what is on screen.
  */
 import { useSyncExternalStore } from "react";
-import { crmStoreOfClient, whatsAppLink, type CallerId, type CallListItem, type CallRecord, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
+import { allOfficeSims, crmStoreOfClient, officeSimOf, whatsAppLink, type OfficeSims, type CallerId, type CallListItem, type CallRecord, type CallReportEntry, type CallReportResult, type CrmStore } from "@jewelos/core";
 import {
   callRecordingUploadUrl, finishCallRecording, loadCallLog, logWhatsAppMessage, lookUpCaller, reportCalls, reportWhatsAppCalls, startCall, whatsAppNumber,
 } from "@jewelos/data/customers/calling";
@@ -141,6 +141,11 @@ let quickUntil = 0;
  * default). Without it only calls placed from JewelOS go up; what the phone found by itself is dropped on the phone.
  */
 let phoneHistory = false;
+/**
+ * Calls by official number (migration 0665): whose number each SIM of this phone has; null when the company goes by
+ * designation. A call on another SIM never leaves the phone, and one whose SIM is not known yet waits there.
+ */
+let officeSims: OfficeSims | null = null;
 /** Whether the person may call from JewelOS (crm.make_calls). Without it their phone's calls are saved, but nothing asks them to fill in a call. */
 let canCall = true;
 /** Calls already reported while the phone still looks for their recording (migration 0595): not sent again until it ends. */
@@ -154,7 +159,7 @@ export function reportEntryOf(entry: NativeCallEntry): CallReportEntry {
     entry_id: entry.entry_id, call_id: entry.call_id, direction: entry.direction, phone: entry.phone,
     started_at: new Date(entry.started_ms).toISOString(), ended_at: new Date(entry.ended_ms).toISOString(),
     duration_seconds: entry.duration_seconds, ...(entry.answered === null ? {} : { answered: entry.answered }),
-    ...(entry.rejected ? { rejected: true } : {}), ...(entry.recording_wait ? { recording_wait: true } : {}), ...(entry.log_id ? { log_id: entry.log_id } : {}), recording: entry.recording ?? null,
+    ...(entry.rejected ? { rejected: true } : {}), ...(entry.recording_wait ? { recording_wait: true } : {}), ...(entry.log_id ? { log_id: entry.log_id } : {}), ...(entry.sim ? { sim: entry.sim } : {}), recording: entry.recording ?? null,
   };
 }
 
@@ -190,8 +195,13 @@ async function syncOnce(): Promise<void> {
   const all = (pending.entries ?? []).filter((entry) => !(entry.recording_wait && reportedWaiting.has(entry.entry_id)));
   const done: string[] = [];
   // Not chosen for it (0615): calls the phone found by itself never leave the phone; only calls placed from JewelOS go up.
-  const entries = phoneHistory ? [...all] : all.filter((entry) => placedFromJewelOS(entry));
-  for (const entry of all) if (!entries.includes(entry)) done.push(entry.entry_id);
+  const entries: NativeCallEntry[] = [];
+  for (const entry of all) {
+    if (placedFromJewelOS(entry) || (phoneHistory && !officeSims)) { entries.push(entry); continue; }
+    const found = phoneHistory && officeSims ? officeSimOf(entry, officeSims) : { act: "drop" as const };
+    if (found.act === "take") entries.push({ ...entry, sim: found.sim });
+    else if (found.act === "drop") done.push(entry.entry_id);
+  }
   // Newest first: with a long backlog, the call that just ended is not the last to be saved.
   entries.sort((a, b) => b.ended_ms - a.ended_ms);
   const outcomes: Array<{ entry: NativeCallEntry; result: CallReportResult; store: CrmStore }> = [];
@@ -210,7 +220,7 @@ async function syncOnce(): Promise<void> {
     const part = whatsapp.slice(index, index + 50);
     const results = await reportWhatsAppCalls(part.map((entry) => ({
       entry_id: entry.entry_id, direction: entry.direction, phone: entry.phone || null, started_at: new Date(entry.started_ms).toISOString(),
-      ended_at: new Date(entry.ended_ms).toISOString(), duration_seconds: entry.duration_seconds, answered: entry.answered === true,
+      ended_at: new Date(entry.ended_ms).toISOString(), duration_seconds: entry.duration_seconds, answered: entry.answered === true, ...(entry.sim ? { sim: entry.sim } : {}),
     })));
     saved(part, results, "v1");
   }
@@ -298,6 +308,8 @@ async function finishUpload(entryId: string, ok: boolean) {
 
 async function identify(number: string) {
   if (!phoneHistory || !canCall) return;
+  // Android does not say which SIM rings: on a phone that also has a personal SIM the number is not looked up.
+  if (officeSims && !allOfficeSims(officeSims)) return;
   set({ ringing: { number, caller: null, store: null } });
   for (const store of canV2 ? (["v1", "v2"] as const) : (["v1"] as const)) {
     try {
@@ -313,10 +325,11 @@ async function identify(number: string) {
 }
 
 /** Starts listening to the phone. Returns the stop. */
-export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean; canCall?: boolean }>): () => void {
+export function startCallSync(options: Readonly<{ canV2: boolean; phoneHistory: boolean; canCall?: boolean; sims?: OfficeSims }>): () => void {
   canV2 = options.canV2;
   canCall = options.canCall ?? true;
   phoneHistory = options.phoneHistory;
+  officeSims = options.sims ?? null;
   quickUntil = Date.now() + 12_000;
   if (!nativeCallsAvailable()) return () => {};
   const stop = onNativeCalls((event) => {
@@ -356,6 +369,7 @@ export async function refreshCalls(me: string): Promise<void> {
 /** For tests: forget everything this page remembered. `phoneHistory` stands in for startCallSync's. */
 export function resetCallSessionForTests(options: Readonly<{ phoneHistory?: boolean }> = {}) {
   phoneHistory = options.phoneHistory ?? false;
+  officeSims = null;
   state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false, finishing: false };
   uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false; canCall = true; quickUntil = 0;
   if (timer !== null) window.clearTimeout(timer);

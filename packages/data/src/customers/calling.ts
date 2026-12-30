@@ -14,6 +14,7 @@ import {
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
   parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
   parseCallPhoneProblems, parseCallTeamPhones, type AddedCall, type CallPhoneProblem, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
+  parseCallLogRule, parseOfficeSims, type CallLogRule, type CallLogRuleSetup, type OfficeSimAnswer, type PhoneSim,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
 
@@ -79,6 +80,29 @@ export async function loadPhoneHistoryStatus(): Promise<PhoneHistoryStatus> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("calls_phone_history_status"));
   if (error) throw error;
   return parsePhoneHistoryStatus(data);
+}
+
+/** Tells the server which SIMs this phone has and, with `choices`, which of them the person says is official (migration 0665). */
+export async function officeSims(sims: readonly PhoneSim[], choices?: Readonly<Record<string, string | null>>): Promise<OfficeSimAnswer> {
+  const { data, error } = await db().rpc("calls_sims_v1", { p_sims: sims as unknown as Json, ...(choices ? { p_choices: choices as Json } : {}) });
+  if (error) throw error;
+  return parseOfficeSims(data);
+}
+
+/** Calls > Settings: whose calls are taken (people who manage permissions). Null for anybody else, and before migration 0665. */
+export async function loadCallLogRule(): Promise<CallLogRuleSetup | null> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_log_rule_v1"));
+  if (error) { if (error.code === "42501" || error.code === "PGRST202") return null; throw error; }
+  return parseCallLogRule(data);
+}
+export async function saveCallLogRule(rule: CallLogRule): Promise<void> {
+  const { error } = await db().rpc("calls_log_rule_save_v1", { p_rule: rule });
+  if (error) throw error;
+}
+/** One official number's switch, or `askAgain`: its people choose their SIM anew. */
+export async function saveCallLogNumber(phone: string, change: Readonly<{ on: boolean } | { askAgain: true }>): Promise<void> {
+  const { error } = await db().rpc("calls_log_number_save_v1", { p_phone: phone, ...("on" in change ? { p_on: change.on } : { p_ask_again: true }) });
+  if (error) throw error;
 }
 
 /** Who has no office phone in Users (people who manage permissions only). */
@@ -277,9 +301,12 @@ export async function loadCallTeamPhones(): Promise<readonly CallTeamPhone[]> {
   return parseCallTeamPhones(data);
 }
 
-/** People whose calls do not come and why (migration 0657), for "Told when a phone's calls stop". */
-export async function loadCallPhoneProblems(): Promise<readonly CallPhoneProblem[]> {
-  const { data, error } = await db().rpc("calls_phone_problems_v1");
+/**
+ * People whose calls do not come and why (migration 0657), for "Told when a phone's calls stop". Once a day per person, on
+ * whichever device asks first (0665): after that the answer is empty until tomorrow.
+ */
+export async function loadDailyCallPhoneProblems(): Promise<readonly CallPhoneProblem[]> {
+  const { data, error } = await db().rpc("calls_phone_daily_alert_v1");
   if (error) throw error;
   return parseCallPhoneProblems(data);
 }

@@ -188,6 +188,31 @@ describe("whose phone history is taken (migration 0615)", () => {
     expect(mocks.lookUpCaller).not.toHaveBeenCalled();
   });
 
+  it("by official number: only the official SIM's calls go up, a personal SIM's are forgotten, an unknown one waits (0665)", async () => {
+    inApp(7);
+    const row = (id: string, more: object) => ({ ...history, entry_id: id, answered: true, ...more });
+    const entries = [row("l-1", { sim: "office" }), row("l-2", { sim: "own" }), row("l-3", { sim: "new" }), row("l-4", { sim: "none" }), row("r-5", {}), { ...whatsapp, entry_id: "w-6" }, placed];
+    phone = (message) => (message.kind === "calls.pending" ? { entries, waiting: 0 } : {});
+    mocks.reportCalls.mockImplementation(async (list: Array<{ entry_id: string }>) => list.map((entry) => ({ entry_id: entry.entry_id, action: "done", call_id: CALL.id })));
+    mocks.reportWhatsAppCalls.mockImplementation(async (list: Array<{ entry_id: string }>) => list.map((entry) => ({ entry_id: entry.entry_id, action: "done", call_id: CALL.id })));
+    const reported = () => new Map(mocks.reportCalls.mock.calls.flatMap(([list]) => (list as Array<{ entry_id: string; sim?: string }>).map((entry) => [entry.entry_id, entry.sim] as const)));
+    const acked = () => new Set(sent.filter((message) => message.kind === "calls.ack").flatMap((message) => message.entryIds as string[]));
+    const stop = startCallSync({ canV2: false, phoneHistory: true, sims: { office: true, own: false, new: null } });
+    await syncCalls();
+    expect(reported()).toEqual(new Map([["l-1", "office"], ["o-9", undefined]]));
+    expect(mocks.reportWhatsAppCalls).not.toHaveBeenCalled();
+    expect(acked()).toEqual(new Set(["l-1", "l-2", "l-4", "o-9"]));
+    emit({ kind: "calls.ringing", number: "+919820058703" });
+    await settle(); await settle();
+    expect(mocks.lookUpCaller).not.toHaveBeenCalled();
+    stop(); mocks.reportCalls.mockClear();
+    // An office phone, all of whose SIMs are official: also a call without a SIM, and WhatsApp.
+    startCallSync({ canV2: false, phoneHistory: true, sims: { office: true } });
+    await syncCalls();
+    expect(reported().get("r-5")).toBe("office");
+    expect(mocks.reportWhatsAppCalls).toHaveBeenCalledWith([expect.objectContaining({ entry_id: "w-6", sim: "office" })]);
+  });
+
   it("someone not chosen is not told who is ringing (the number is not sent)", async () => {
     inApp(3);
     phone = (message) => (message.kind === "calls.pending" ? { entries: [], waiting: 0 } : {});

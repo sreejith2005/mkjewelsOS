@@ -762,3 +762,11 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - On the same account, sign in on a computer, Android and iPhone. Sign out on the computer, wait over one hour, and reopen both phones. Confirm both remain signed in. Test **Sign out of other devices** and verify the other devices stop receiving alerts. Repeat separately after a password change and an admin password reset.
 - At 390 px in light and dark, check Settings > Password & session > Session and Notifications > Reminders. Verify controls fit and can be operated by touch.
 - At 22:30 IST assign a task and confirm it appears immediately in the inbox without a phone or email alert. At 11:00 verify a single overnight summary on each registered Android and web-push device. Check the 11:00 and 18:00 duty starts, closing grace and absence of duplicate deliveries.
+
+### Phone navigation and calls by official number (0665)
+
+- [ ] At 390 px in Tasks, Attendance, Calls, CRM V1 and Reports: the bottom bar stays Home, Tasks, Calls, Alerts, All apps; Home opens the app's Home. The menu button lists every page of the section, Back closes it, and the page's name is under the title.
+- [ ] The pop-up "Calls are not coming from ..." opens at the first opening of the day and not again that day, also not on another device or after a reload.
+- [ ] Calls > Settings > **By official number**, app 7, a phone with an official and a personal SIM: call out and receive on each. Only the official SIM's calls are in Call log, with recordings.
+- [ ] A personal phone where the person chose **Not in this phone**: no call appears, and Team > **Phones** does not call it a problem.
+- [ ] Switch a number off: its calls stop; on: they come again. A person without **Manage permissions** does not see the card and is refused by `calls_log_rule_save_v1`.

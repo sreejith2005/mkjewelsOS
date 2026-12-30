@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { hasPermission } from "@jewelos/core";
-import { ChartLine, ClipboardList, Home, MessagesSquare, Settings, Smartphone, type IconType } from "@/components/icons";
+import { ChartLine, ClipboardList, MessagesSquare, Settings, Smartphone, SquaresFour, type IconType } from "@/components/icons";
 import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { useAuth } from "@/auth/AuthContext";
 import { ActionsView } from "@/features/storeIntelligence/ActionsView";
@@ -20,7 +20,7 @@ type Tab = Readonly<{ id: TopTab; label: string; short?: string; Icon: IconType;
 const topOf = (view: SiView): TopTab => (view === "conversation" ? "conversations" : view === "record" ? "today" : view === "coaching" ? "insights" : view);
 
 /**
- * Store Intelligence. Salespeople see Home, their own chats and actions; managers also see Device tracking and Analytics;
+ * Store Intelligence. Salespeople see Overview, their own chats and actions; managers also see Device tracking and Analytics;
  * Settings is for those who can configure or review. Hidden tabs are a convenience: the server authorizes every read.
  */
 export function StoreIntelligencePage({ path, search, navigate }: { path: string; search: string; navigate: (path: string) => void }) {
@@ -30,7 +30,7 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
   const canSettings = isReviewer || hasPermission(access, "recording.manage_rubric") || hasPermission(access, "developer_mode.manage");
   const featureOpen = useFeatureOpen();
   const allTabs: Tab[] = [
-    { id: "today", label: "Home", Icon: Home, href: siPath.today() },
+    { id: "today", label: "Overview", Icon: SquaresFour, href: siPath.today() },
     { id: "conversations", label: "Customer chats", short: "Chats", Icon: MessagesSquare, href: siPath.conversations() },
     ...(isReviewer ? [{ id: "devices" as const, label: "Device tracking", short: "Devices", Icon: Smartphone, href: siPath.devices() }] : []),
     { id: "actions", label: "Action items", short: "Actions", Icon: ClipboardList, href: siPath.actions() },

@@ -11361,6 +11361,11 @@ export type Database = {
       }
       calls_team_phones: { Args: never; Returns: Json }
       calls_phone_problems_v1: { Args: never; Returns: Json }
+      calls_phone_daily_alert_v1: { Args: never; Returns: Json }
+      calls_sims_v1: { Args: { p_choices?: Json; p_sims: Json }; Returns: Json }
+      calls_log_rule_v1: { Args: never; Returns: Json }
+      calls_log_rule_save_v1: { Args: { p_rule: string }; Returns: undefined }
+      calls_log_number_save_v1: { Args: { p_ask_again?: boolean; p_on?: boolean; p_phone: string }; Returns: undefined }
       calls_phone_sync_v1: { Args: { p_check?: Json; p_device_id: string; p_entries?: Json; p_secret: string; p_status: Json }; Returns: Json }
       prepare_fms_upload: { Args: { p_batch_id: string }; Returns: Json }
       preview_task_reminder_activation_v1: { Args: never; Returns: Json }

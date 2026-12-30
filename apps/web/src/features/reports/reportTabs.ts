@@ -12,12 +12,12 @@ export const TAB_REPORTS: Readonly<Record<ReportTab, readonly string[]>> = {
   overview: [], em: ["employee_task_performance"], insights: [], supervision: [], tasks: ["work_register"], attendance: ["people_availability"], crm: [], calls: [],
   fms: ["fms_workflow_summary", "fms_stage_visits", "fms_stage_performance"], forms: ["form_answers"],
 };
-const TABS: readonly Readonly<{ id: ReportTab; label: string; Icon: IconType; phoneOrder: number }>[] = [
-  { id: "overview", label: "Overview", Icon: SquaresFour, phoneOrder: 0 }, { id: "em", label: "EM report", Icon: BarChart3, phoneOrder: 0.5 },
-  { id: "insights", label: "Management insights", Icon: PieChart, phoneOrder: 6.5 }, { id: "supervision", label: "Supervision", Icon: Eye, phoneOrder: 6.6 },
-  { id: "tasks", label: "Tasks", Icon: CalendarCheck, phoneOrder: 1 },
-  { id: "attendance", label: "Attendance", Icon: ClockUser, phoneOrder: 2 }, { id: "crm", label: "CRM", Icon: UsersThree, phoneOrder: 3 },
-  { id: "calls", label: "Calls", Icon: PhoneCall, phoneOrder: 5 }, { id: "fms", label: "FMS", Icon: Workflow, phoneOrder: 6 }, { id: "forms", label: "Forms", Icon: ClipboardList, phoneOrder: 7 },
+const TABS: readonly Readonly<{ id: ReportTab; label: string; Icon: IconType }>[] = [
+  { id: "overview", label: "Overview", Icon: SquaresFour }, { id: "em", label: "EM report", Icon: BarChart3 },
+  { id: "insights", label: "Management insights", Icon: PieChart }, { id: "supervision", label: "Supervision", Icon: Eye },
+  { id: "tasks", label: "Tasks", Icon: CalendarCheck },
+  { id: "attendance", label: "Attendance", Icon: ClockUser }, { id: "crm", label: "CRM", Icon: UsersThree },
+  { id: "calls", label: "Calls", Icon: PhoneCall }, { id: "fms", label: "FMS", Icon: Workflow }, { id: "forms", label: "Forms", Icon: ClipboardList },
 ];
 
 /** `open`: Developer Mode's parts (reports.<tab>, 0608); a tab switched off there is left out. */
@@ -42,7 +42,7 @@ export function reportTabOf(search: string, allowed: readonly ReportTab[]): Repo
 
 export function reportSectionTabs(allowed: readonly ReportTab[], current: ReportTab | "query_studio", queryStudio: boolean, choose: (tab: ReportTab) => void, navigate: (path: string) => void): SectionTab[] {
   return [
-    ...TABS.filter((tab) => allowed.includes(tab.id)).map((tab) => ({ key: tab.id, label: tab.label, Icon: tab.Icon, phoneOrder: tab.phoneOrder, selected: tab.id === current, onSelect: () => choose(tab.id) })),
-    ...(queryStudio ? [{ key: "query_studio", label: "Query Studio", Icon: TerminalSquare, phoneOrder: 8, selected: current === "query_studio", onSelect: () => navigate(QUERY_STUDIO_PATH) }] : []),
+    ...TABS.filter((tab) => allowed.includes(tab.id)).map((tab) => ({ key: tab.id, label: tab.label, Icon: tab.Icon, selected: tab.id === current, onSelect: () => choose(tab.id) })),
+    ...(queryStudio ? [{ key: "query_studio", label: "Query Studio", Icon: TerminalSquare, selected: current === "query_studio", onSelect: () => navigate(QUERY_STUDIO_PATH) }] : []),
   ];
 }

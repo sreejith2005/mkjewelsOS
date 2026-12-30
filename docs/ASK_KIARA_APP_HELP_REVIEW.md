@@ -649,3 +649,12 @@ Replaces the matching lines of 2026-12-22.
 
 - Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
 - Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
+
+## 30 December 2026: one bottom bar, calls by official number, the pop-up once a day
+
+- [ ] Phone: the bottom bar is Home, Tasks, Calls, Alerts, **All apps** on every page. The menu button at the top left lists the section's own pages; the page's name stands under the section's name.
+- [ ] The first page of Attendance, Calls and Store Intelligence is **Overview** (was Home), on a phone and a computer.
+- [ ] Calls > **Settings** > **Whose calls are logged**: **By designation**, **By official number**, a switch per number, **Ask for the SIM again**, **Choose designations and people**, **Add in Users**.
+- [ ] On the phone: **Which SIM is your office number?** with **Not in this phone**, **Save** and **Later**.
+- [ ] The pop-up "Calls are not coming from ... phones" opens once a day.
+- No new Kiara tool: whose calls are taken is a setting for people who manage permissions.

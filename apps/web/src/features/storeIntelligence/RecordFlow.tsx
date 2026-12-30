@@ -70,7 +70,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Button className="min-h-12 text-base" onClick={() => navigate(siPath.conversation(rec.activeId!))} type="button">Open conversation</Button>
-        <Button className="min-h-12" onClick={() => navigate(siPath.today())} type="button" variant="secondary">Back to Home</Button>
+        <Button className="min-h-12" onClick={() => navigate(siPath.today())} type="button" variant="secondary">Back to Overview</Button>
       </div>
     </Panel>
   </div>;

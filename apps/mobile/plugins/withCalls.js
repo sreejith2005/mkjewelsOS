@@ -10,6 +10,8 @@ const { withAndroidManifest, withMainApplication, withDangerousMod } = require('
 const PERMISSIONS = [
   'android.permission.CALL_PHONE',
   'android.permission.READ_PHONE_STATE',
+  // The number of each SIM, to take only official numbers' calls (0665).
+  'android.permission.READ_PHONE_NUMBERS',
   'android.permission.READ_CALL_LOG',
   'android.permission.READ_MEDIA_AUDIO',
   // A WhatsApp call shows the contact's name: the phone's contacts turn it into the number (migration 0591).
