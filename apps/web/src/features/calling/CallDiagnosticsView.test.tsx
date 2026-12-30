@@ -6,7 +6,6 @@ const api = vi.hoisted(() => ({ loadDiagnosedPhones: vi.fn(), loadMyCallPhone: v
 vi.mock("@jewelos/data/customers/calling", () => ({ loadDiagnosedPhones: api.loadDiagnosedPhones, loadMyCallPhone: api.loadMyCallPhone }));
 vi.mock("./nativeCalls", () => ({ nativeCallsVersion: () => api.version }));
 vi.mock("./phoneStatus", () => ({ callPhoneKind: () => api.kind, readPhoneFacts: api.readPhoneFacts, reportThisPhone: api.reportThisPhone, retryCallConnection: api.retryCallConnection }));
-import { parseDiagnosedPhones, parseMyCallPhone } from "@jewelos/core";
 import { CallDiagnosticsView } from "./CallDiagnosticsView";
 
 const now = () => new Date().toISOString();
@@ -15,8 +14,8 @@ const row = (id: string, name: string, change: object = {}) => ({ id, name, depa
 
 beforeEach(() => {
   api.kind = "computer"; api.version = 0;
-  api.loadDiagnosedPhones.mockImplementation(async () => parseDiagnosedPhones([row("a", "ZZQ ASHA", { problem: "not_allowed" }), row("b", "ZZQ BINA")]));
-  api.loadMyCallPhone.mockImplementation(async () => parseMyCallPhone({ synced_at: now(), registered: true, history: "ok", can_call: true }));
+  api.loadDiagnosedPhones.mockImplementation(async () => [row("a", "ZZQ ASHA", { problem: "not_allowed" }), row("b", "ZZQ BINA")]);
+  api.loadMyCallPhone.mockImplementation(async () => ({ problem: null, synced_at: now(), registered: true, history: "ok", can_call: true }));
   api.readPhoneFacts.mockResolvedValue({ facts, pushDevice: "d" }); api.reportThisPhone.mockResolvedValue(undefined); api.retryCallConnection.mockResolvedValue(undefined);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });

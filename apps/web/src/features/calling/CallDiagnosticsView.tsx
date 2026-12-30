@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { callPhoneChecks, callPhoneModel, callPhoneVerdicts, diagnosedFromHere, parseCallPhoneFacts, type PhoneCheckState, type DiagnosedPhone, type PhoneCheck } from "@jewelos/core";
+import { callPhoneChecks, callPhoneModel, callPhoneVerdicts, diagnosedFromHere, type PhoneCheckState, type DiagnosedPhone, type PhoneCheck } from "@jewelos/core";
 import { loadDiagnosedPhones, loadMyCallPhone } from "@jewelos/data/customers/calling";
 import { CheckCircle2, ChevronDown, CircleAlert, CircleHelp, RefreshCw, Smartphone, TriangleAlert, type IconType } from "@/components/icons";
 import { Card, Chip, type Tone } from "@/components/kit";
@@ -49,8 +49,8 @@ function PhoneRow({ phone }: Readonly<{ phone: DiagnosedPhone }>) {
       <button aria-expanded={open} className="flex w-full items-start gap-3 rounded-2xl py-3 text-left hover:bg-task-muted" onClick={() => setOpen(!open)} type="button">
         <Smartphone aria-hidden className="mt-0.5 size-5 shrink-0 text-task-text-muted" />
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-[15px] font-bold leading-5 text-task-text">{phone.person}{phone.department ? <span className="font-normal text-task-text-muted"> · {phone.department}</span> : null}</span>
-          <span className="block break-words text-[13px] text-task-text-muted">{[callPhoneModel(facts), facts?.android ? `Android ${facts.android}` : null, phone.seenAt ? `Last seen ${formatDateTime(phone.seenAt)}` : null].filter(Boolean).join(" · ")}</span>
+          <span className="block break-words text-[15px] font-bold leading-5 text-task-text">{phone.name}{phone.department ? <span className="font-normal text-task-text-muted"> · {phone.department}</span> : null}</span>
+          <span className="block break-words text-[13px] text-task-text-muted">{[callPhoneModel(facts), facts?.android ? `Android ${facts.android}` : null, phone.seen_at ? `Last seen ${formatDateTime(phone.seen_at)}` : null].filter(Boolean).join(" · ")}</span>
           {open ? null : <Verdicts phone={phone} />}
         </span>
         <ChevronDown aria-hidden className={cn("mt-1 size-4 shrink-0 text-task-text-muted", open && "rotate-180")} />
@@ -72,7 +72,7 @@ function Checks({ checks }: Readonly<{ checks: readonly PhoneCheck[] }>) {
         <div className="flex items-start gap-2.5 border-t border-task-border/70 py-2" key={check.key}>
           <Icon aria-label={name} className={cn("mt-0.5 size-4 shrink-0", ink)} role="img" />
           <dt className="w-32 shrink-0 break-words text-task-text-muted sm:w-44">{check.label}</dt>
-          <dd className="min-w-0 flex-1 break-words font-semibold text-task-text">{check.says}{check.at ? <span className="font-normal text-task-text-muted"> · {formatDateTime(check.at)}</span> : null}
+          <dd className="min-w-0 flex-1 break-words font-semibold text-task-text">{check.says}{check.at ? <span className="font-normal text-task-text-muted"> · {formatDateTime(new Date(check.at).toISOString())}</span> : null}
             {check.fix && check.state !== "ok" ? <span className="block font-normal text-task-text-muted">{check.fix}</span> : null}</dd>
         </div>
       );
@@ -93,7 +93,7 @@ function ThisPhone({ me, onChecked }: Readonly<{ me: string; onChecked: () => vo
       loadMyCallPhone().then((value) => { setError(null); return value; }, (caught: unknown) => { setError(errorMessage(caught)); return null; }),
     ]);
     setSilent(quiet);
-    setPhone(diagnosedFromHere(parseCallPhoneFacts(told?.facts), mine, nativeCallsVersion()));
+    setPhone(diagnosedFromHere(told?.facts ?? null, mine, nativeCallsVersion()));
     // The list below and the administrator's computer show the same.
     await reportThisPhone(me, true);
     onChecked();

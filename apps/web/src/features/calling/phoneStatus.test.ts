@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ reportCallPhone: vi.fn(), reportCallPhoneFacts: vi.fn(), version: 0, status: vi.fn(), start: vi.fn(), problem: null as unknown }));
 vi.mock("@jewelos/data/customers/calling", () => ({ reportCallPhone: api.reportCallPhone, reportCallPhoneFacts: api.reportCallPhoneFacts }));
 vi.mock("@/features/notifications/phoneAlerts", () => ({ startPhoneAlerts: api.start }));
-vi.mock("./nativeCalls", () => ({ nativeCallsVersion: () => api.version, sendNativeCalls: api.status, nativeCallsHealth: () => ({ answeredAt: null, problem: api.problem }) }));
+vi.mock("./nativeCalls", () => ({ nativeCallsVersion: () => api.version, sendNativeCalls: api.status, nativeCallsHealth: () => ({ problem: api.problem }) }));
 import { readPhoneFacts, reportThisPhone, retryCallConnection } from "./phoneStatus";
 
 const agent = (value: string) => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);

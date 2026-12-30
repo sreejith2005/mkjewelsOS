@@ -14,7 +14,7 @@ import {
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
   parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
   parseCallPhoneProblems, parseCallTeamPhones, type AddedCall, type CallPhoneProblem, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
-  parseDiagnosedPhones, parseMyCallPhone, type DiagnosedPhone, type MyCallPhone,
+  type DiagnosedPhone, type MyCallPhone,
   parseCallLogRule, parseOfficeSims, type CallLogRule, type CallLogRuleSetup, type OfficeSimAnswer, type PhoneSim,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
@@ -329,13 +329,15 @@ export async function reportCallPhoneFacts(deviceId: string, facts: Readonly<Rec
 export async function loadMyCallPhone(): Promise<MyCallPhone> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("calls_my_phone_v1"));
   if (error) throw error;
-  return parseMyCallPhone(data);
+  // Shape fixed by migration 0668.
+  return as<MyCallPhone>(data);
 }
 /** Every phone with the app, for people who review calls (migration 0668). */
 export async function loadDiagnosedPhones(): Promise<readonly DiagnosedPhone[]> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("calls_diagnostics_v1"));
   if (error) throw error;
-  return parseDiagnosedPhones(data);
+  // Shape fixed by migration 0668.
+  return as<readonly DiagnosedPhone[]>(data);
 }
 
 /** Calls the person adds themselves, up to ADDED_CALL_LIMIT (CRM V1). */

@@ -2,7 +2,7 @@
  * Where this person uses JewelOS, told to the server for Team > Phones (migrations 0633, 0651): in the Android app also
  * the steps of "Allow call logging", elsewhere only that it is an iPhone, an Android browser or a computer.
  */
-import { DIAGNOSTICS_APP_VERSION, type CallPhoneKind, type CallPhoneStep } from "@jewelos/core";
+import { DIAGNOSTICS_APP_VERSION, type CallPhoneFacts, type CallPhoneKind, type CallPhoneStep } from "@jewelos/core";
 import { reportCallPhone, reportCallPhoneFacts } from "@jewelos/data/customers/calling";
 import { startPhoneAlerts, type PhoneAlertsStatus } from "@/features/notifications/phoneAlerts";
 import { isJewelOSWebShell } from "@/features/recording/nativeCapture";
@@ -20,7 +20,7 @@ export function callPhoneKind(): CallPhoneKind {
   return /Android/.test(navigator.userAgent) ? "android_browser" : "computer";
 }
 
-type Facts = Readonly<Record<string, unknown>>;
+type Facts = CallPhoneFacts & Readonly<Record<string, unknown>>;
 
 /**
  * What the app says about its phone, for Call Diagnostics (migration 0668). An app before 8 has no report of its own: what it
@@ -35,9 +35,9 @@ export async function readPhoneFacts(): Promise<Readonly<{ facts: Facts; pushDev
   const status = own ? null : await sendNativeCalls<NativeCallsStatus>("calls.status");
   const answered = Math.round(performance.now() - started);
   const alerts = version >= 4 ? await sendNativeCalls<PhoneAlertsStatus>("alerts.status").catch(() => null) : null;
-  const allowed = (value: boolean | undefined) => value === undefined ? undefined : value ? "granted" : "denied";
+  const allowed = (value: boolean | undefined) => value === undefined ? undefined : value ? "granted" as const : "denied" as const;
   const device = /Android ([\d.]+); ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(navigator.userAgent);
-  const page = nativeCallsHealth().problem, error = own?.error as { at?: unknown } | undefined;
+  const page = nativeCallsHealth().problem, at = own?.error?.at;
   const facts: Facts = own ?? (status ? {
     android: device?.[1], model: device && device[2] !== "K" ? device[2] : undefined, bridge: version, logging: status.incoming,
     permissions: { call: allowed(status.permissions.call), phone_state: allowed(status.permissions.phone_state), call_log: allowed(status.permissions.call_log), recordings: allowed(status.permissions.recordings),
@@ -45,7 +45,7 @@ export async function readPhoneFacts(): Promise<Readonly<{ facts: Facts; pushDev
     access: status.access, dialer: status.google_dialer ? "google" : undefined, recorder: { state: status.recorder },
     service: { registered: alerts ? !!alerts.device_id : undefined }, background: { unrestricted: alerts?.battery },
   } : {});
-  return { pushDevice: alerts?.device_id ?? null, facts: { ...facts, answered_ms: answered, ...(page && !(typeof error?.at === "number" && error.at > page.at) ? { error: page } : {}) } };
+  return { pushDevice: alerts?.device_id ?? null, facts: { ...facts, answered_ms: answered, ...(page && !(typeof at === "number" && at > page.at) ? { error: page } : {}) } };
 }
 
 /** The part of the report that says something new; times and counts change all the time. */

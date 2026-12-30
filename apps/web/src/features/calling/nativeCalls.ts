@@ -158,7 +158,7 @@ function post<T>(bridge: Bridge, kind: NativeCallsKind, body: Readonly<Record<st
       problem = { kind, code, at: Date.now() };
       reject(new NativeCallsError(code));
     };
-    const entry: Waiting = { resolve: (value) => { waiting.delete(requestId); answeredAt = Date.now(); resolve(value as T); }, reject: fail, timer: 0 };
+    const entry: Waiting = { resolve: (value) => { waiting.delete(requestId); resolve(value as T); }, reject: fail, timer: 0 };
     let asked = 1;
     const listen = () => { entry.timer = window.setTimeout(silent, READS.has(kind) ? ANSWER_MS / 2 : ANSWER_MS); };
     const silent = () => {
@@ -199,9 +199,8 @@ export function sendNativeCalls<T>(kind: NativeCallsKind, body: Readonly<Record<
 }
 
 let problem: Readonly<{ kind: string; code: string; at: number }> | null = null;
-let answeredAt: number | null = null;
-/** For Call Diagnostics: when the app last answered this page, and the last request that failed. */
-export function nativeCallsHealth(): Readonly<{ answeredAt: number | null; problem: typeof problem }> { return { answeredAt, problem }; }
+/** For Call Diagnostics: the last request that failed. */
+export function nativeCallsHealth(): Readonly<{ problem: typeof problem }> { return { problem }; }
 
 /**
  * Runs `look` when the person may be back from one of Android's questions or settings. A question lies over the app without

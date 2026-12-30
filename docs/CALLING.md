@@ -788,7 +788,7 @@ over at once (`calls.restart`; before app 8 by registering the phone again). A p
 
 A SIM, a make and a model are read with public Android functions. Sleeping on Samsung is read from the standby bucket and the background
 restriction (`UsageStatsManager`, `ActivityManager`); Samsung has no function to change it, so the page says where the switch is.
-Whether the Phone app records is known only from recordings found: until one was seen the page says "not known".
+Whether the Phone app records is known only from recordings found: until one was seen the page says "No recording seen yet".
 
 **Order.** Apply 0668, merge, release the app, publish the web version. The page works with the old database (the report and the arrival
 check fail quietly, Diagnostics says it cannot be read) and with apps 3 to 7. **Way back:** revert the web commit; the added columns and

@@ -22,9 +22,9 @@ import { CallTeamView } from "./CallTeamView";
 const CallFormAutofill = lazy(() => import("./callSettings").then((module) => ({ default: module.CallFormAutofill })));
 
 const CallLogRuleCard = lazy(() => import("./callSettings").then((module) => ({ default: module.CallLogRuleCard })));
-const CallDiagnosticsView = lazy(() => import("./CallDiagnosticsView").then((module) => ({ default: module.CallDiagnosticsView })));
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
-// Lists and Insights are for a few people: one chunk for both.
+// Lists, Insights and Diagnostics are for a few people: one chunk for them.
+const CallDiagnosticsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallDiagnosticsView })));
 const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));
 
 /** In this order (owner 2026-12-21). "Home" names only the app's own Home (owner 2026-12-30). */
