@@ -372,6 +372,7 @@ export function EditUser({
           <Field label="Employee code">
             <input
               className="field"
+              inputMode="numeric"
               value={draft.employee_code}
               onChange={(event) => set("employee_code", event.target.value)}
             />
