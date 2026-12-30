@@ -15,11 +15,11 @@ const CustomerMasterPage = lazyPage("crm-customer-master", () => import("@/pages
 const CustomerMasterList = lazyPage("crm-v2-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterList })));
 const CrmV2Dashboard = lazyPage("crm-v2-dashboard", () => import("./CrmV2Dashboard").then((module) => ({ default: module.CrmV2Dashboard })));
 const CrmWalkinVisit = lazyPage("crm-v2-walkin-visit", () => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
-const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmPurchaseShiftedView })));
-const CrmFollowUpsView = lazyPage("crm-follow-ups", () => import("./CrmFollowUpsView").then((module) => ({ default: module.CrmFollowUpsView })));
-const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/CrmListsView").then((module) => ({ default: module.CrmNotBoughtView })));
-const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/CrmReferralsView").then((module) => ({ default: module.CrmReferralsView })));
-const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/CrmGiftsView").then((module) => ({ default: module.CrmGiftsView })));
+const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmPurchaseShiftedView })));
+const CrmFollowUpsView = lazyPage("crm-follow-ups", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmFollowUpsView })));
+const CrmNotBoughtView = lazyPage("crm-not-bought", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmNotBoughtView })));
+const CrmReferralsView = lazyPage("crm-referrals", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmReferralsView })));
+const CrmGiftsView = lazyPage("crm-gifts", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmGiftsView })));
 
 /**
  * One CRM: its dashboard, walk-ins, lists and clients (owner 2026-12-10 and 2026-12-14 for CRM V2). Since
