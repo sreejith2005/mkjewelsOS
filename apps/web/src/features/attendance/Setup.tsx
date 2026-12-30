@@ -4,7 +4,7 @@ import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/comp
 import type { FaceMode } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
-  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveCoordinatorRule, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -30,7 +30,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <><FaceRule /><CheckInRuleCard /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
+        : <><FaceRule /><CheckInRuleCard />{setup.coordinators ? <CoordinatorRuleCard onChanged={() => void state.reload()} rule={setup.coordinators} /> : null}<Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
     </div>
   );
 }
@@ -309,6 +309,31 @@ function FaceRule() {
   </SectionCard>;
 }
 
+// ------------------------------------------------------------------ Rules with a switch of their own
+function RuleSwitch({ busy, label, on, onPress }: Readonly<{ busy: boolean; label: string; on: boolean; onPress: () => void }>) {
+  return (
+    <button aria-checked={on} aria-label={label} className="grid h-11 w-14 shrink-0 place-items-center rounded-full disabled:opacity-60" disabled={busy} onClick={onPress} role="switch" type="button">
+      <span aria-hidden className={`relative block h-7 w-12 rounded-full transition-colors ${on ? "bg-success" : "bg-task-text-muted/40"}`}><span className={`absolute top-1 size-5 rounded-full bg-task-bg transition-all ${on ? "left-6" : "left-1"}`} /></span>
+    </button>
+  );
+}
+
+/** Whether Process Coordinators see who has checked in, under Team and on their Home (0664). */
+function CoordinatorRuleCard({ rule, onChanged }: Readonly<{ rule: NonNullable<AttendanceSetup["coordinators"]>; onChanged: () => void }>) {
+  const [busy, setBusy] = useState(false);
+  const change = async () => {
+    setBusy(true);
+    try { await saveCoordinatorRule(!rule.on); toast.success("Saved"); onChanged(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+  };
+  return <SectionCard title="Process Coordinators">
+    <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1 text-sm"><p className="font-medium text-task-text">See who has checked in and who has not</p>
+        <p className="break-words text-xs text-task-text-muted">{!rule.on ? "Off: they see only their own attendance" : rule.names.length ? `On: ${rule.names.join(", ")}` : "On: nobody has the designation Process Coordinator yet"}</p></div>
+      <RuleSwitch busy={busy} label="Process Coordinators see who has checked in" on={rule.on} onPress={() => void change()} />
+    </div>
+  </SectionCard>;
+}
+
 // ------------------------------------------------------------------ Check in first
 /** The switch (off until someone turns it on), and the people and designations left out of check-in (0620, 0621). */
 function CheckInRuleCard() {
@@ -332,9 +357,7 @@ function CheckInRuleCard() {
     <div className="flex items-center gap-4">
       <div className="min-w-0 flex-1 text-sm"><p className="font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</p>
         <p className="text-xs text-task-text-muted">{rule.on ? `On: ${rule.covers} ${rule.covers === 1 ? "person has" : "people have"} to check in first today` : "Off: everything is open without a check-in"}</p></div>
-      <button aria-checked={rule.on} aria-label="Check in first" className="grid h-11 w-14 shrink-0 place-items-center rounded-full disabled:opacity-60" disabled={busy} onClick={() => void run(() => saveAttendanceLock(!rule.on), rule.on ? "Check in first is off" : "Check in first is on")} role="switch" type="button">
-        <span aria-hidden className={`relative block h-7 w-12 rounded-full transition-colors ${rule.on ? "bg-success" : "bg-task-text-muted/40"}`}><span className={`absolute top-1 size-5 rounded-full bg-task-bg transition-all ${rule.on ? "left-6" : "left-1"}`} /></span>
-      </button>
+      <RuleSwitch busy={busy} label="Check in first" on={rule.on} onPress={() => void run(() => saveAttendanceLock(!rule.on), rule.on ? "Check in first is off" : "Check in first is on")} />
     </div>
     <h3 className="mt-5 text-sm font-semibold text-task-text">Does not check in</h3>
     <p className="mb-3 text-xs text-task-text-muted">They see no check-in and are never marked absent for it, also while the switch is off.</p>

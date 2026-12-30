@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState } from "@jewelos/core/attendance";
+import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, TeamToday } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -25,6 +25,8 @@ export type AttendanceSetup = Readonly<{
   departments: readonly Readonly<{ id: string; name: string; branch: string | null }>[];
   approvers: readonly Readonly<{ id: string; approver_id: string; approver: string; branch_id: string | null; branch: string | null; department_id: string | null; department: string | null }>[];
   started_on: string;
+  /** Whether Process Coordinators see the team, and who they are (0664). Older servers leave it out. */
+  coordinators?: Readonly<{ on: boolean; names: readonly string[] }>;
 }>;
 export type AttendancePerson = Readonly<{
   id: string; name: string; code: string | null; role: string; branch_id: string | null; branch: string | null; week_off: readonly string[];
@@ -102,6 +104,9 @@ export const loadAttendanceDays = (user: string | null, from: string, to: string
 export const loadAttendanceRegister = (from: string, to: string, branch: string | null) =>
   call<AttendanceRegister>("attendance_register", { p_from: from, p_to: to, ...(branch ? { p_branch: branch } : {}) });
 /** Check-in facts for the Working status board (0609): only people the caller may see, times only. */
+/** Today's check-ins for a Process Coordinator's Home; null when they do not see the team (0664). */
+export const loadTeamToday = () => call<TeamToday | null>("attendance_team_today");
+export const saveCoordinatorRule = (on: boolean) => call<null>("attendance_coordinators_save", { p_on: on });
 export const loadAttendancePresence = (day: string) => call<readonly AttendancePresence[]>("attendance_presence", { p_day: day });
 
 export const saveAttendanceRequest = (day: string, checkIn: string | null, checkOut: string | null, reason: string) =>

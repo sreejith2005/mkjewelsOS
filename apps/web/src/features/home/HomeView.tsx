@@ -30,6 +30,8 @@ const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShift
 // "Your work" for Process Coordinators: their own work and the departments they coordinate (0598).
 const HomePcReminders=lazyPage("home-pc-reminders",()=>import("./HomePcReminders").then((module)=>({default:module.HomePcReminders})));
 const HomePcWork=lazyPage("home-pc-work",()=>import("./HomePcWork").then((module)=>({default:module.HomePcWork})));
+// Who has checked in, for Process Coordinators (0664).
+const HomeTeamCheckIn=lazyPage("home-team-check-in",()=>import("./HomeTeamCheckIn").then((module)=>({default:module.HomeTeamCheckIn})));
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";}
@@ -116,7 +118,7 @@ export function HomeView({apps=[],attendance=false,canManageOthers=false,canQuic
     <h1 className="sr-only">{greeting(tz)}, {firstName}</h1>
     <div className="space-y-4 md:space-y-5">
       {profile?<Suspense fallback={null}><HomePcReminders onNavigate={onNavigate} profileId={profile.id} refreshSignal={refreshSignal+inboxSignal} timezone={tz}/></Suspense>:null}
-      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&crmV2&&branch&&featureOpen("home.shifted_clients")?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
+      {orderedHomeSections(layout.order).map((id)=><Fragment key={id}>{sections[id]}{id==="my_tasks"&&followUps?.isCoordinator&&featureOpen("home.team_check_in")?<Suspense fallback={null}><HomeTeamCheckIn onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}{id==="my_tasks"&&crmV2&&branch&&featureOpen("home.shifted_clients")?<Suspense fallback={null}><HomeShiftedClients branchId={branch.id} branchName={branch.name} onNavigate={onNavigate} refreshSignal={refreshSignal}/></Suspense>:null}</Fragment>)}
       {profile?<div className="flex justify-center pt-1"><HomeCustomise canManageOthers={canManageOthers} layout={layout} onChange={changeLayout} options={HOME_SECTIONS.filter((option)=>(option.id!=="quick_delegation"||canQuickDelegate)&&(option.id!=="reports"||canReports))} selfId={profile.id}/></div>:null}
     </div>
     {person&&profile?<Suspense fallback={null}><PersonReportSheet {...(person.range?{initialRange:person.range}:{})} {...(person.list?{initialList:person.list}:{})} onClose={()=>setPerson(null)} onNavigate={onNavigate} person={person} selfId={profile.id}/></Suspense>:null}

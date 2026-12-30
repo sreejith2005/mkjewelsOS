@@ -166,10 +166,10 @@ export async function saveReminderSettings(settings: PcReminderSettings): Promis
   fail("Save reminder settings", error);
 }
 
-/** Who will follow up work the signed-in person gives these people: a one-time task, or a recurring one (0654). */
-export async function previewSupervisors(doerIds: readonly string[], recurring = false, signal?: AbortSignal): Promise<SupervisorPreview[]> {
+/** Who will follow up work the signed-in person gives these people: a one-time task or a recurring one (0654), one each or one shared by all (0664). */
+export async function previewSupervisors(doerIds: readonly string[], recurring = false, shared = false, signal?: AbortSignal): Promise<SupervisorPreview[]> {
   if (doerIds.length === 0) return [];
-  const request = db().rpc("pc_preview_supervisors_v1", { p_doer_ids: [...doerIds], ...(recurring ? { p_recurring: true } : {}) });
+  const request = db().rpc("pc_preview_supervisors_v1", { p_doer_ids: [...doerIds], ...(recurring ? { p_recurring: true } : {}), ...(shared ? { p_shared: true } : {}) });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   fail("Load Process Coordinators", error);
   return parseSupervisorPreview(data);

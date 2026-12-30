@@ -113,7 +113,8 @@ select is(pg_temp.sup(5), 'PTR-3:delegation_by', 'whichever department does it')
 select is(pg_temp.sup(3), 'PTR-2:department', 'what somebody else gives stays');
 select is(pg_temp.sup(4), 'PTR-2:department', 'a CRM task is not a delegation');
 select is(pg_temp.sup(1), 'PTR-3:recurring', 'a recurring task is not a delegation, whoever made the schedule');
-select is(pg_temp.sup(8), 'NONE:uncovered', 'given to that coordinator: nobody else is shown it');
+-- 0664 (owner 2026-12-30): what a coordinator is given themselves goes to another coordinator.
+select is(pg_temp.sup(8), 'PTR-2:backup', 'given to that coordinator: another coordinator follows it up');
 select pg_temp.act(2);
 select is((select count(*)::int from task_instances where id in ('65270000-0000-4000-8000-000000000002', '65270000-0000-4000-8000-000000000005')), 0, 'the other coordinator can no longer open them');
 select is(can_read_task('65270000-0000-4000-8000-000000000002'), false, 'nor through a link');

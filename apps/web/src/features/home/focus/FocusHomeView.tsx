@@ -22,6 +22,7 @@ import { useFeatureOpen } from "@/lib/features";
 // Process Coordinators: their own work and the departments they coordinate (0598).
 const HomePcReminders = lazyPage("home-pc-reminders", () => import("../HomePcReminders").then((module) => ({ default: module.HomePcReminders })));
 const HomePcWork = lazyPage("home-pc-work", () => import("../HomePcWork").then((module) => ({ default: module.HomePcWork })));
+const HomeTeamCheckIn = lazyPage("home-team-check-in", () => import("../HomeTeamCheckIn").then((module) => ({ default: module.HomeTeamCheckIn })));
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 const HomeShiftedClients = lazyPage("home-shifted-clients", () => import("../HomeShiftedClients").then((module) => ({ default: module.HomeShiftedClients })));
 // Reports load only when someone opens them; the week panel beside the hero loads with Today.
@@ -178,6 +179,8 @@ export function FocusHomeView({ canAddMember = false, canManageOthers = false, c
         </div>
       </> : <p className="focus-inset flex items-center gap-2 px-4 py-5 text-base"><CheckCircle2 aria-hidden className="size-5 text-success" />All caught up</p>}
     </section>
+
+    {followUps?.isCoordinator && featureOpen("home.team_check_in") ? <Suspense fallback={null}><div className="mt-4 empty:hidden"><HomeTeamCheckIn onNavigate={onNavigate} refreshSignal={refreshSignal} /></div></Suspense> : null}
 
     {followUps?.isCoordinator && featureOpen("home.your_work") ? (
       <section aria-labelledby="focus-pc-work-heading" className="focus-glass mt-4 rounded-[1.75rem] p-4 sm:p-5">

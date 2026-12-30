@@ -38,7 +38,7 @@ Resolved for the **receiving Doer**, never the creator, at the time of resolutio
 3. **Workflow rules** for an FMS step's workflow family are added on top.
 4. A rule applies only when its branch scope matches the Doer's branch and the PC can see that
    branch (`org_branch_visible`, so franchise isolation holds).
-5. A PC never supervises their own work.
+5. A PC never supervises their own work, nor the other Doers of a task or step they do themselves: see "A coordinator's own work" below (0664).
 6. A mapped PC who is away (`pc_coordinator_available`: account, login, working status,
    week off, leave, half-day absence) is replaced by an active **takeover** (department-specific
    first), else by the **leave handover** person when that person is an available PC.
@@ -47,6 +47,15 @@ Resolved for the **receiving Doer**, never the creator, at the time of resolutio
 8. Nothing found → one **coverage required** row; work is never given to an arbitrary person.
 
 Primary and shared differ only in display order; both supervise.
+
+### A coordinator's own work (0664, owner 2026-12-30)
+
+When a PC is one of the Doers, the **other** PC follows the work up, for every Doer of a shared task. Order: a rule that names another
+PC (or their cover or backup) as above; otherwise an available PC who can see the Doer's branch, one who is not on the task before one
+who is, the same branch first. It is stored with `origin = 'backup'` and no `responsibility_id`. With both PCs on one task each
+follows up the other. When the other PC is away it is **coverage required** (`all_unavailable`) until they are back; work somebody else
+does is never given to an arbitrary PC. This replaces 0654's "no other coordinator sees it" for a task given **to** the ticked
+coordinator only. The task form passes `p_shared` for one task shared by several people; separate tasks go by each person.
 
 ### Recurring tasks and delegations (0654, owner 2026-12-28)
 
@@ -104,7 +113,7 @@ no date / completed, IST days), follow-up count, last action, open escalation an
 Read-only; a `coordinator_id` other than the caller needs `supervision.view_all` and a visible branch.
 The Tasks page shows the tab for viewers of all supervision, or after a deferred check
 (`isCoordinator`) so it never delays the task feed. A coordinator's own tasks are never in this list
-(nobody supervises their own work) and stay in My Tasks.
+(nobody supervises their own work) and stay in My Tasks; since 0664 they are in the other coordinator's list.
 
 ## Follow-ups and notifications
 
