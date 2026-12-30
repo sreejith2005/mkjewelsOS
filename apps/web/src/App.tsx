@@ -635,7 +635,7 @@ function AppShell() {
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
   const classic = ui.applied !== "focus";
-  // Only Home and Tasks keep the button: elsewhere it covers list actions, and "New task" is in All apps.
+  // Only Home and Tasks keep the button: elsewhere it covers list actions.
   const voiceFloats = !classic || ["home", "dashboard", "checklist_tasks"].includes(currentPage);
   const pageHasFloatingAction = currentPage === "checklist_tasks" && (!classic || (path !== "/tasks/import" && path !== "/tasks/assigning-left" && path !== "/tasks/fms" && !(path === "/tasks" && new URLSearchParams(search).get("view") === "calendar")));
   // Inside the floating after-call card (Android app 4): only the call's form, without the app's menus.

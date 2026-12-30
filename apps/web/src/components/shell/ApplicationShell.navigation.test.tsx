@@ -14,7 +14,7 @@ vi.mock("@jewelos/data/settings/sidebarOrder", () => ({
   saveSidebarOrder: vi.fn(),
 }));
 
-vi.mock("@/features/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
+vi.mock("@/features/notifications/NotificationBell", () => ({ NotificationBell: () => <button type="button">Notifications</button> }));
 
 const profile: UserProfile = {
   account_status: "active", auth_user_id: "test-auth", branch_id: "test-branch",
@@ -209,7 +209,7 @@ describe("topbar", () => {
     const pages = screen.getAllByRole("navigation", { name: "CRM V1 pages" })[0] as HTMLElement;
     expect(within(pages).getAllByRole("button").map((button) => button.textContent)).toEqual(["Walk-in", "Dashboard", "Purchase Shifted", "Not Bought", "Referrals", "Clients"]);
     const bar = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "CRM V1", "All apps"]);
+    expect(bar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "CRM", "Reports", "All apps"]);
     expect(screen.getByTestId("phone-page-name").textContent).toBe("Walk-in");
     const menu = screen.getByRole("button", { name: "CRM V1 pages, open the list" });
     await user.click(menu);
@@ -231,6 +231,46 @@ describe("topbar", () => {
   it("offers in the phone's bottom bar only sections the person may open", () => {
     render(<ShellHarness currentPage="home" navigate={vi.fn()} path="/" />);
     expect(within(screen.getByRole("navigation", { name: "Mobile navigation" })).getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "Reports", "All apps"]);
+  });
+
+  it("has Calls and CRM in the phone's bottom bar and the alerts in the top bar", async () => {
+    const navigate = vi.fn();
+    const items: readonly ShellNavItem[] = [...nav,
+      { Icon: Home, id: "notifications", label: "Notifications", path: "/notifications" },
+      { Icon: Home, id: "attendance", label: "Attendance", path: "/attendance" },
+      { Icon: Home, id: "calls", label: "Calls", path: "/calls" },
+      { Icon: Home, id: "crm", label: "CRM V1", path: "/crm/walkin" },
+      { Icon: Home, id: "crm", label: "CRM V2", path: CRM_V2_PATH, navKey: "crm_v2", selected: false }];
+    const { unmount } = render(<ShellHarness currentPage="home" items={items} navigate={navigate} path="/" />);
+    const bar = () => within(screen.getByRole("navigation", { name: "Mobile navigation" }));
+    expect(bar().getAllByRole("button").map((button) => button.textContent)).toEqual(["Home", "Tasks", "Calls", "CRM", "All apps"]);
+    const bell = within(screen.getByRole("banner")).getByRole("button", { name: "Notifications" });
+    expect(bell.closest(".hidden")).toBeNull();
+    await userEvent.setup().click(bar().getByRole("button", { name: "CRM" }));
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/crm/walkin");
+    unmount();
+    // On CRM V2 the button stays with CRM V2.
+    render(<ShellHarness currentPage="crm" items={items.map((item) => item.id === "crm" ? { ...item, selected: item.navKey === "crm_v2" } : item)} navigate={navigate} path={CRM_V2_PATH} />);
+    const crm = bar().getByRole("button", { name: "CRM" });
+    expect(crm.getAttribute("aria-current")).toBe("page");
+    await userEvent.setup().click(crm);
+    expect(navigate).toHaveBeenLastCalledWith(CRM_V2_PATH);
+  });
+
+  it("opens All apps, with Settings, from the profile photo on Home", async () => {
+    const user = userEvent.setup();
+    const navigate = vi.fn();
+    render(<ShellHarness currentPage="home" navigate={navigate} onQuickCreateTask={vi.fn()} path="/" />);
+    const photo = screen.getByRole("button", { name: "Your profile, settings and all apps" });
+    await user.click(photo);
+    const apps = await screen.findByRole("dialog", { name: "Navigation" });
+    expect(photo.getAttribute("aria-expanded")).toBe("true");
+    expect(within(apps).getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // Owner 2026-12-30: neither belongs here; the theme switch is in the top bar.
+    expect(within(apps).queryByRole("button", { name: /New task|Dark mode|Light mode/ })).toBeNull();
+    await user.click(within(apps).getByRole("button", { name: "Settings" }));
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/settings");
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 
   it("offers New task only when the person may assign tasks", async () => {
