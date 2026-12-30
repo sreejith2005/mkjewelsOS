@@ -1,4 +1,4 @@
--- 0665: who has which tasks, first and last names, login names (synthetic data only).
+-- 0666: who has which tasks, first and last names, login names (synthetic data only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,7 +8,7 @@ select no_plan();
 -- 8 a Process Coordinator who has Sales, 9 another company's owner, 10 someone who left.
 insert into auth.users(id, aud, role, email, created_at, updated_at)
 select ('66500000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'authenticated', 'authenticated', 'tas-' || n || '@example.invalid', now(), now() from generate_series(1, 11) n;
-insert into tenants(id, name, slug) values ('66510000-0000-4000-8000-000000000001', 'Assignments', 'assignments-0665'), ('66510000-0000-4000-8000-000000000002', 'Other company', 'assignments-0665-b');
+insert into tenants(id, name, slug) values ('66510000-0000-4000-8000-000000000001', 'Assignments', 'assignments-0666'), ('66510000-0000-4000-8000-000000000002', 'Other company', 'assignments-0666-b');
 insert into branches(id, tenant_id, name, code) values ('66520000-0000-4000-8000-000000000001', '66510000-0000-4000-8000-000000000001', 'Zzq Main', 'TAS-1'),
   ('66520000-0000-4000-8000-000000000002', '66510000-0000-4000-8000-000000000001', 'Zzq Second', 'TAS-2'), ('66520000-0000-4000-8000-000000000003', '66510000-0000-4000-8000-000000000002', 'Zzq Elsewhere', 'TAS-3');
 insert into departments(id, tenant_id, branch_id, name, code)
@@ -18,7 +18,7 @@ insert into dropdown_masters(id, tenant_id, master_type, label, value, is_active
   ('66550000-0000-4000-8000-000000000001', '66510000-0000-4000-8000-000000000001', 'designation', 'Process Coordinator', 'process_coordinator', true);
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, personal_mobile, email, employee_code, user_role, designation_id, working_status, account_status, is_login_enabled, week_off, username)
 select ('66540000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('66500000-0000-4000-8000-0000000000' || lpad(f.n::text, 2, '0'))::uuid, ('66510000-0000-4000-8000-00000000000' || f.t)::uuid,
-  ('66520000-0000-4000-8000-00000000000' || f.b)::uuid, ('66530000-0000-4000-8000-00000000000' || f.d)::uuid, f.name, '00066500' || lpad(f.n::text, 2, '0'), 'tas-' || f.n || '@example.invalid', 'TAS-' || f.n,
+  ('66520000-0000-4000-8000-00000000000' || f.b)::uuid, ('66530000-0000-4000-8000-00000000000' || f.d)::uuid, f.name, '00066600' || lpad(f.n::text, 2, '0'), 'tas-' || f.n || '@example.invalid', 'TAS-' || f.n,
   f.role::user_role, case when f.pc then '66550000-0000-4000-8000-000000000001'::uuid end, 'active', case when f.n = 10 then 'inactive' else 'active' end::user_account_status, f.n <> 10, '{}', 'zzqtas' || f.n
 from (values (1, 'Zzq Owner', 'super_admin', 2, false, 1, 1), (2, 'Zzq Admin', 'admin', 2, false, 1, 1), (3, 'Zzq Hr', 'hr', 2, false, 1, 1), (4, 'Zzq Manager', 'manager', 2, false, 1, 1),
   (5, 'zzq  kumar   seller', 'staff', 1, false, 1, 1), (6, 'Zzq Driver', 'staff', 2, false, 1, 2), (7, 'Zzq', 'staff', 2, false, 1, 1), (8, 'Zzq Pc', 'staff', 2, true, 1, 1),
@@ -41,7 +41,7 @@ select is(pg_temp.name(7), 'ZZQB|NOTHING|ZZQB NOTHING', 'a changed shown name (t
 update user_profiles set last_name = null where id = pg_temp.who(7);
 select is(pg_temp.name(7), 'ZZQB|ZZQB', 'a last name may be empty');
 insert into user_profiles(id, auth_user_id, tenant_id, branch_id, department_id, employee_name, first_name, last_name, personal_mobile, email, employee_code, user_role)
-values (pg_temp.who(11), '66500000-0000-4000-8000-000000000011', '66510000-0000-4000-8000-000000000001', '66520000-0000-4000-8000-000000000001', '66530000-0000-4000-8000-000000000001', 'Zzq New Person', 'Zzq', 'New Person', '0006650011', 'tas-11@example.invalid', 'TAS-11', 'staff');
+values (pg_temp.who(11), '66500000-0000-4000-8000-000000000011', '66510000-0000-4000-8000-000000000001', '66520000-0000-4000-8000-000000000001', '66530000-0000-4000-8000-000000000001', 'Zzq New Person', 'Zzq', 'New Person', '0006660011', 'tas-11@example.invalid', 'TAS-11', 'staff');
 select is(pg_temp.name(11), 'ZZQ|NEW PERSON|ZZQ PERSON', 'Add user keeps the two names it was given');
 update user_profiles set removed_at = now(), employee_name = 'Removed employee', first_name = null, last_name = null where id = pg_temp.who(11);
 select is(pg_temp.name(11), 'Removed employee', 'a removed person keeps no name');

@@ -156,7 +156,7 @@ export function EditUser({
     onClose();
   };
   const canManage = hasPermission(access, "users.manage") || hasPermission(access, "users.manage_scoped");
-  // An older row may hold only the whole name: its first word is the first name, the rest the last name (0665).
+  // An older row may hold only the whole name: its first word is the first name, the rest the last name (0666).
   const [names] = useState(() => {
     const [first = "", ...rest] = user.employee_name.trim().split(/\s+/);
     return { first_name: user.first_name ?? first, last_name: user.first_name ? user.last_name ?? "" : rest.join(" "), username: user.username ?? "" };

@@ -67,7 +67,7 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 ### Users
 
 - [ ] ADM can view, invite and edit users; STF cannot see the Users section.
-- [ ] Users › Edit (0665): **First name** and **Last name** instead of one employee name, in the order of Add user; the name in the
+- [ ] Users › Edit (0666): **First name** and **Last name** instead of one employee name, in the order of Add user; the name in the
       list follows them. SA changes **Login name** and the person signs in with it and the old password; a used or invalid one is
       refused; ADM sees it greyed out.
 - [ ] Only SA can change a user's role or week off.
@@ -144,7 +144,7 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
       unknown frequency is still a row error.
 - [ ] Staff see own/department tasks; managers see branch; admins see all (task visibility follows dashboard authority).
 - [ ] CSV import and Assigning Left still work for ADM/SA.
-- [ ] Task Control → **Assigned** (0665): everyone with Recurring, One-time and As needed, 0 included; **No tasks** shows only those
+- [ ] Task Control → **Assigned** (0666): everyone with Recurring, One-time and As needed, 0 included; **No tasks** shows only those
       without any; a person opens to the tasks; **Add task** opens the form with the person chosen and the number rises after saving.
       MGR sees only their own branch and no **Add task**.
 - [ ] Tasks → My tasks: **Recurring**, **One-time** and **As needed** show one kind; **My task list** shows everything given to the person.

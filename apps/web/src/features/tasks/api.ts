@@ -541,7 +541,7 @@ export async function recordAvailabilityRange(
 }
 
 
-/** One kind of work alone (0665): "repeating" comes back on a calendar, "as_needed" is a duty that was started. */
+/** One kind of work alone (0666): "repeating" comes back on a calendar, "as_needed" is a duty that was started. */
 export type TaskTypeFilter = "all" | "repeating" | "one_time" | "as_needed";
 export type TaskPage = Omit<TaskPageScope, "ids"> & Readonly<{ tasks: TaskBundle[] }>;
 

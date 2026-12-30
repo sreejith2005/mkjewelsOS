@@ -303,7 +303,7 @@ type SupervisedWorkDetails = {
   requiresForm: boolean;
 };
 
-/** One person's figures over everything supervised (0665); absent from an older server. */
+/** One person's figures over everything supervised (0666); absent from an older server. */
 export type SupervisedDoer = PcOption & { open?: number; overdue?: number; today?: number; needs?: number };
 
 export type SupervisedWorkRow = {
@@ -331,7 +331,7 @@ export type SupervisedWorkRow = {
   supervised_since: string | null;
   details?: SupervisedWorkDetails;
   canCompleteOnBehalf?: boolean;
-  /** What kind of task it is (0665, taskType.ts); absent from an older server. */
+  /** What kind of task it is (0666, taskType.ts); absent from an older server. */
   task_template_id?: string | null;
   schedule_kind?: string | null;
   source?: string | null;

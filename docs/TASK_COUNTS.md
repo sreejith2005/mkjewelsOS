@@ -51,7 +51,7 @@ The deadline is the revised date, else the due date, else the planned date. Days
 
 The Tasks pages list work rather than score it, so My tasks and FMS together make up a person's Home figure.
 
-## Assigned: what a person has been given (migration 0665)
+## Assigned: what a person has been given (migration 0666)
 
 Task Control > **Assigned** answers another question: which tasks a person has, not how much work is done. It has no dates
 and no scores, and its numbers are never compared with the ones above. `task_assignment_rows_v1` gives one row for each

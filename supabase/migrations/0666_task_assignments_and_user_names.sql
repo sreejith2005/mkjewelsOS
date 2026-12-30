@@ -1,4 +1,4 @@
--- 0665: who has which tasks, first and last names for everyone, and login names a Super Admin can change (owner 2026-12-30).
+-- 0666: who has which tasks, first and last names for everyone, and login names a Super Admin can change (owner 2026-12-30).
 --
 -- 1. Task Control > Assigned: everyone in the roster with how many recurring, one-time and as-needed tasks they have, 0 included, and
 --    the tasks themselves. It counts what is assigned (schedules, duties and open one-time tasks), never scores: those stay with
@@ -12,13 +12,13 @@
 -- 6. Additive for the published web version (0651): functions keep their names and arguments, answers gain fields.
 set search_path = public, extensions;
 
-create function pg_temp.patch_0665(sig text, old_text text, new_text text, expected int default 1)
+create function pg_temp.patch_0666(sig text, old_text text, new_text text, expected int default 1)
 returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body := replace(pg_get_functiondef(sig::regprocedure), E'\r', '');
   matches := (length(body) - length(replace(body, old_text, ''))) / length(old_text);
-  if matches <> expected then raise exception '0665: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
+  if matches <> expected then raise exception '0666: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
   execute replace(body, old_text, new_text);
 end $$;
 
@@ -84,12 +84,12 @@ from saved;
 -- ---------------------------------------------------------------------------------------------
 -- 2. First name, last name and login name in Users > Edit
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0665('public.update_user_profile_with_audit(uuid,jsonb)', $o$'official_email','personal_email']<>'{}'::jsonb$o$,
+select pg_temp.patch_0666('public.update_user_profile_with_audit(uuid,jsonb)', $o$'official_email','personal_email']<>'{}'::jsonb$o$,
   $n$'official_email','personal_email','first_name','last_name','username']<>'{}'::jsonb$n$);
-select pg_temp.patch_0665('public.update_user_profile_with_audit(uuid,jsonb)', $o$  v_week_off text[];
+select pg_temp.patch_0666('public.update_user_profile_with_audit(uuid,jsonb)', $o$  v_week_off text[];
 begin$o$, $n$  v_week_off text[]; v_username text;
 begin$n$);
-select pg_temp.patch_0665('public.update_user_profile_with_audit(uuid,jsonb)', $o$  perform public.assert_org_user_write(v_actor.id,v_old.id,v_branch,$o$, $n$  if p_changes?'first_name' and public.standard_name_part(p_changes->>'first_name') is null then raise exception 'First name is required' using errcode='22023'; end if;
+select pg_temp.patch_0666('public.update_user_profile_with_audit(uuid,jsonb)', $o$  perform public.assert_org_user_write(v_actor.id,v_old.id,v_branch,$o$, $n$  if p_changes?'first_name' and public.standard_name_part(p_changes->>'first_name') is null then raise exception 'First name is required' using errcode='22023'; end if;
   if length(p_changes->>'first_name')>80 or length(p_changes->>'last_name')>120 then raise exception 'This name is too long' using errcode='22023'; end if;
   -- How a person signs in is the Super Admin's to change; an unchanged login name may be sent by anyone who edits the person.
   v_username:=case when p_changes?'username' then coalesce(lower(btrim(p_changes->>'username')),'') else v_old.username end;
@@ -99,7 +99,7 @@ select pg_temp.patch_0665('public.update_user_profile_with_audit(uuid,jsonb)', $
     if exists(select 1 from user_profiles x where lower(x.username)=v_username and x.id<>v_old.id) then raise exception 'This login name is already used. Choose another one' using errcode='23505'; end if;
   else v_username:=v_old.username; end if;
   perform public.assert_org_user_write(v_actor.id,v_old.id,v_branch,$n$);
-select pg_temp.patch_0665('public.update_user_profile_with_audit(uuid,jsonb)', $o$ else employee_name end,
+select pg_temp.patch_0666('public.update_user_profile_with_audit(uuid,jsonb)', $o$ else employee_name end,
     branch_id=v_branch,$o$, $n$ else employee_name end,
     first_name=case when p_changes?'first_name' then p_changes->>'first_name' else first_name end,
     last_name=case when p_changes?'last_name' then p_changes->>'last_name' else last_name end,username=v_username,
@@ -188,16 +188,16 @@ grant execute on function public.get_task_assignments_v1(), public.get_person_ta
 -- ---------------------------------------------------------------------------------------------
 -- 4. Tasks > Supervising: each person's figures, and the kind of each task
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0665('public.get_supervised_work_v1(jsonb,integer,integer)', $o$'doers',coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',u.employee_name) order by u.employee_name) from user_profiles u
+select pg_temp.patch_0666('public.get_supervised_work_v1(jsonb,integer,integer)', $o$'doers',coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',u.employee_name) order by u.employee_name) from user_profiles u
       where u.id in (select unnest(doer_ids) from shaped)),'[]'::jsonb),$o$, $n$'doers',coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',u.employee_name,'open',n.open,'overdue',n.overdue,'today',n.today,'needs',n.needs) order by u.employee_name) from user_profiles u
       join (select d.id,count(*) filter(where s.bucket<>'completed') open,count(*) filter(where s.bucket='overdue') overdue,count(*) filter(where s.bucket='today') today,
         count(*) filter(where s.bucket<>'completed' and s.follow_ups=0) needs from shaped s cross join lateral unnest(s.doer_ids) d(id) group by d.id) n on n.id=u.id),'[]'::jsonb),$n$);
-select pg_temp.patch_0665('public.get_supervised_work_v1(jsonb,integer,integer)', $o$'canCompleteOnBehalf',case$o$,
+select pg_temp.patch_0666('public.get_supervised_work_v1(jsonb,integer,integer)', $o$'canCompleteOnBehalf',case$o$,
   $n$'task_template_id',t.task_template_id,'schedule_kind',(select x.schedule_kind from task_templates x where x.id=t.task_template_id),'source',t.source,'canCompleteOnBehalf',case$n$);
 
 -- Tasks can show recurring or as-needed work alone. "recurring" stays as it was, both together, for the search and the published version.
-select pg_temp.patch_0665('public.task_workspace_page(jsonb,integer,integer)', $o$kind_filter not in ('all','one_time','recurring','crm','fms')$o$, $n$kind_filter not in ('all','one_time','recurring','repeating','as_needed','crm','fms')$n$);
-select pg_temp.patch_0665('public.task_workspace_page(jsonb,integer,integer)', $o$   and (kind_filter='all' or kind=kind_filter) and$o$,
+select pg_temp.patch_0666('public.task_workspace_page(jsonb,integer,integer)', $o$kind_filter not in ('all','one_time','recurring','crm','fms')$o$, $n$kind_filter not in ('all','one_time','recurring','repeating','as_needed','crm','fms')$n$);
+select pg_temp.patch_0666('public.task_workspace_page(jsonb,integer,integer)', $o$   and (kind_filter='all' or kind=kind_filter) and$o$,
   $n$   and (kind_filter='all' or kind=kind_filter or kind_filter in ('repeating','as_needed') and kind='recurring'
     and (kind_filter='as_needed')=exists(select 1 from task_templates o where o.id=membership.task_template_id and o.schedule_kind='as_required')) and$n$);
 

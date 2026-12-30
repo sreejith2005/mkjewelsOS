@@ -5,7 +5,7 @@ import { prettyTemplateTime } from "./taskControlView";
 import { ASSIGNED_KINDS, type AssignedKind } from "./taskType";
 
 /**
- * Who has which tasks (migration 0665): Task Control > Assigned and "My task list" in Tasks. These are the things given
+ * Who has which tasks (migration 0666): Task Control > Assigned and "My task list" in Tasks. These are the things given
  * to a person (running schedules, standing duties, open one-time tasks), not the dated work the scores count
  * (docs/TASK_COUNTS.md). The database counts and lists them with one function; this module only reads its answers.
  */
