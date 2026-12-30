@@ -591,6 +591,8 @@ Replaces the layout above in both interfaces; what each action does is unchanged
 with the next client to call and Call, WhatsApp, Skip. From 1180 px in Classic, To call is a desk of three columns: the list, the
 client with the after-call sheet inside the page, and My day with earlier contacts. Elsewhere the after-call sheet is the
 usual drawer. My day and Calls by hour are counted from the calls already read for the page.
+With nobody to call and no call being filled in, the middle column is left out and the list takes its room, two calls
+side by side; **Fill in** brings the middle back with the after-call sheet (owner 2026-12-30).
 
 ## Validation done for this change (2026-12-19)
 

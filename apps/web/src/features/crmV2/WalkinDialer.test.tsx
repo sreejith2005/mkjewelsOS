@@ -20,7 +20,8 @@ const registered = { result: "registered", repeated_request: false, entry: { id:
 
 const open = (props: Partial<Parameters<typeof WalkinDialer>[0]> = {}) =>
   render(<WalkinDialer branch="b1" navigate={navigate} onBranch={vi.fn()} onClose={vi.fn()} onRegistered={onRegistered} stores={STORES} {...props} />);
-const tap = (keys: string) => { for (const key of keys) fireEvent.click(screen.getByRole("button", { name: key })); };
+/** Types on the phone's own keyboard: each key goes in at the end of the number. */
+const tap = (keys: string) => { for (const key of keys) fireEvent.change(number(), { target: { value: number().value + key } }); };
 const pause = (ms = 300) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const names = () => screen.queryAllByRole("listitem").map((row) => /Zzq (?:Asha|Bina|Chirag)/.exec(row.textContent ?? "")?.[0] ?? "");
 const number = () => (screen.getByLabelText("Mobile number") as HTMLInputElement);
@@ -156,7 +157,7 @@ describe("New walk-in dialer", () => {
     expect(names()).toEqual([]);
     tap("808031");
     await waitFor(() => expect(names()).toEqual(["Zzq Asha"]));
-    fireEvent.click(action("Delete last digit"));
+    fireEvent.change(number(), { target: { value: "80803 " } });
     await waitFor(() => expect(names()).toHaveLength(2));
     expect(mocks.dial).toHaveBeenCalledTimes(1);
   });
@@ -185,12 +186,12 @@ describe("New walk-in dialer", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
-  it("keeps the keypad working when the search fails, and tries again", async () => {
+  it("keeps the number as typed when the search fails, and tries again", async () => {
     mocks.dial.mockRejectedValueOnce(new Error("Too many customer searches"));
     open();
     tap("80803");
     expect(await screen.findByText(/Too many customer searches/)).toBeTruthy();
-    expect(action("9").disabled).toBe(false);
+    expect(number().value).toBe("80803");
     fireEvent.click(screen.getByRole("button", { name: /again|retry/i }));
     await waitFor(() => expect(names()).toHaveLength(2));
   });
@@ -203,13 +204,31 @@ describe("New walk-in dialer", () => {
     expect(screen.queryByLabelText("Client name")).toBeNull();
   });
 
-  it("takes typed and pasted numbers, ignores an 11th digit, and does not open the phone's keyboard", () => {
+  it("opens the phone's own number keyboard, with no keys of its own", () => {
     open();
-    expect(number().getAttribute("inputmode")).toBe("none");
+    expect(number().getAttribute("inputmode")).toBe("tel");
+    expect(number().hasAttribute("data-autofocus")).toBe(true);
+    expect(document.activeElement).toBe(number());
+    for (const key of "0123456789") expect(screen.queryByRole("button", { name: key })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("takes typed and pasted numbers and ignores an 11th digit", () => {
+    open();
     fireEvent.change(number(), { target: { value: "+91 91234 56789" } });
     expect(number().value).toBe("91234 56789");
     fireEvent.change(number(), { target: { value: "91234 567890" } });
     expect(number().value).toBe("91234 56789");
+  });
+
+  it("keeps the cursor where a digit in the middle is corrected", () => {
+    open();
+    fireEvent.change(number(), { target: { value: "9123456789" } });
+    fireEvent.change(number(), { target: { value: "9134 56789", selectionStart: 2, selectionEnd: 2 } });
+    expect([number().value, number().selectionStart]).toEqual(["91345 6789", 2]);
+    // Backspace on the space between the two halves takes the digit before it.
+    fireEvent.change(number(), { target: { value: "913456789", selectionStart: 5, selectionEnd: 5 } });
+    expect([number().value, number().selectionStart]).toEqual(["91346 789", 4]);
   });
 
   it("sends the Client ID with a hidden number, so the server reads the real one", async () => {
