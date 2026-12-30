@@ -47,11 +47,12 @@ export function formatTaskPerformanceScore(value: number | null | undefined): st
 export const TASK_PENDING_SCORE_LABEL = "Work not done";
 export const TASK_DELAYED_SCORE_LABEL = "Work not done on time";
 
-export type TaskControlTabId = "overview" | "people" | "tasks" | "review" | "templates";
+export type TaskControlTabId = "overview" | "people" | "assigned" | "tasks" | "review" | "templates";
 
 export const TASK_CONTROL_TAB_LABELS: ReadonlyArray<readonly [TaskControlTabId, string]> = [
   ["overview", "Overview"],
   ["people", "People"],
+  ["assigned", "Assigned"],
   ["tasks", "Tasks"],
   ["review", "Review"],
   ["templates", "Templates"],

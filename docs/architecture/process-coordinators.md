@@ -115,6 +115,12 @@ The Tasks page shows the tab for viewers of all supervision, or after a deferred
 (`isCoordinator`) so it never delays the task feed. A coordinator's own tasks are never in this list
 (nobody supervises their own work) and stay in My Tasks; since 0664 they are in the other coordinator's list.
 
+Since 0666 `doers` in `get_supervised_work_v1` carries each person's `open`, `overdue`, `today` and `needs` (not followed up yet),
+over everything supervised whatever the filters. **Follow up first** sorts people by late work, then by work due today. A row
+carries `schedule_kind`, so it says "Recurring · Daily", "One-time" or "As needed". **All tasks of** a person is
+`get_person_task_list_v1`, open to the coordinator for the people they coordinate (`attendance.coordinates`) or have an open
+supervision of, and to `supervision.view_all`.
+
 ## Follow-ups and notifications
 
 `pc_record_activity_v1` (audited) is open to an active supervising PC and to holders of

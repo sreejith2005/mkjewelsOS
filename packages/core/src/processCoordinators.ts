@@ -303,6 +303,9 @@ type SupervisedWorkDetails = {
   requiresForm: boolean;
 };
 
+/** One person's figures over everything supervised (0666); absent from an older server. */
+export type SupervisedDoer = PcOption & { open?: number; overdue?: number; today?: number; needs?: number };
+
 export type SupervisedWorkRow = {
   work_id: string;
   kind: "task" | "fms";
@@ -328,6 +331,10 @@ export type SupervisedWorkRow = {
   supervised_since: string | null;
   details?: SupervisedWorkDetails;
   canCompleteOnBehalf?: boolean;
+  /** What kind of task it is (0666, taskType.ts); absent from an older server. */
+  task_template_id?: string | null;
+  schedule_kind?: string | null;
+  source?: string | null;
 };
 export type SupervisedWorkCounts = Record<SupervisedWorkView | "needs_follow_up" | "escalated", number>;
 export type SupervisedWorkPage = {
@@ -336,7 +343,7 @@ export type SupervisedWorkPage = {
   isCoordinator: boolean;
   total: number;
   counts: SupervisedWorkCounts;
-  doers: PcOption[];
+  doers: SupervisedDoer[];
   rows: SupervisedWorkRow[];
 };
 

@@ -11293,6 +11293,8 @@ export type Database = {
         Args: { p_attachment_id: string }
         Returns: string
       }
+      get_person_task_list_v1: { Args: { p_user?: string }; Returns: Json }
+      get_task_assignments_v1: { Args: never; Returns: Json }
       get_task_evidence_workspace: { Args: { p_filter?: Json }; Returns: Json }
       get_task_performance_dashboard_v1: { Args: { p_context?: Json }; Returns: Json }
       get_task_performance_fms_stages_v1: { Args: { p_context: Json }; Returns: Json }

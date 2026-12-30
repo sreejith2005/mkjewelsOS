@@ -59,7 +59,7 @@ it("waits for the list's last page, and searches a long list", async () => {
   expect(screen.queryByText("Duty 1")).toBeNull();
   rerender(<OnDemandDutiesPanel onOpenTask={vi.fn()} reloadKey={0} showCards />);
   expect(await screen.findByText("Duty 9")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Search anytime tasks"), { target: { value: "duty 7" } });
+  fireEvent.change(screen.getByLabelText("Search as-needed tasks"), { target: { value: "duty 7" } });
   expect(screen.getByText("Duty 7")).toBeTruthy();
   expect(screen.queryByText("Duty 1")).toBeNull();
 });

@@ -38,6 +38,12 @@ describe("plain-language due dates", () => {
   it("keeps completed work calm", () => {
     expect(describeDue("2026-10-19T04:30:00Z", now, { completed: true })).toEqual({ label: "Was due 19 Oct", tone: "done" });
   });
+
+  it("says when finished work was done, where that is known", () => {
+    expect(describeDue("2026-10-22T04:30:00Z", now, { completed: true, doneAt: "2026-10-22T05:42:00Z" })).toEqual({ label: "Done today, 11:12 am", tone: "done" });
+    expect(describeDue(null, now, { completed: true, doneAt: "2026-10-19T05:42:00Z" }).label).toBe("Done 19 Oct, 11:12 am");
+    expect(describeDue("2026-10-19T04:30:00Z", now, { completed: true, doneAt: null }).label).toBe("Was due 19 Oct");
+  });
 });
 
 describe("submission stamps", () => {

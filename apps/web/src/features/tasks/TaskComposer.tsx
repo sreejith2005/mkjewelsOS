@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { AssignedKind } from "@jewelos/core/taskType";
 import { AlertTriangle, CalendarDays, Check, ChevronDown, FileText, Flag, Paperclip, Pin, Plus, Rocket, Users, UserRoundCheck, X } from "@/components/icons";
 import { loadTaskAssigneePreferences, saveTaskAssigneePin } from "@jewelos/data/tasks/assigneePreferences";
 import { AS_NEEDED_TRIGGER_SUGGESTIONS, SCHEDULE_PRESETS, buildManualTaskCreateRequests, buildScheduledTaskPayload, canShareManualTask, kolkataDateKey, taskPriorityChoices, validateScheduledTaskDraft, voiceDraftGapMessage, voiceDraftGaps, type Enums, type Json, type ManualTaskAssignmentMode, type ManualTaskCreateRequest, type ScheduledTaskDraft, type VoiceDeadline, type VoiceDraftGap } from "@jewelos/core";
@@ -70,7 +71,7 @@ function TaskSelector({ children, id, open, panel }: { children: ReactNode; id: 
   </div>;
 }
 
-export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose, onCreated, onSave, onSaveSchedule, onUploadAttachment, presetAssigneeId, profile }: {
+export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose, onCreated, onSave, onSaveSchedule, onUploadAttachment, presetAssigneeId, presetKind = "one_time", profile }: {
   /** Saves one schedule template (and creates a due first occurrence); returns its id. */
   onSaveSchedule?: (payload: Json) => Promise<string>;
   /** Voice capture is offered only to authors the database grants `tasks.voice_assign`. */
@@ -82,6 +83,8 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
    * names somebody else or nobody.
    */
   presetAssigneeId?: string | undefined;
+  /** The schedule the composer opens with (Task Control > Assigned adds to one of the three kinds). */
+  presetKind?: AssignedKind;
   /** A note already recorded and interpreted on Home; the composer opens as its preview. */
   initialVoice?: VoiceTaskInterpretation | undefined;
   onClose: () => void;
@@ -95,7 +98,7 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
   const [taskMode, setTaskMode] = useState<"task" | "checklist">("task");
   const [description, setDescription] = useState("");
   const [planned, setPlanned] = useState("");
-  const [priority, setPriority] = useState<Enums<"task_priority">>("high");
+  const [priority, setPriority] = useState<Enums<"task_priority">>(presetKind === "one_time" ? "high" : "medium");
   const [doers, setDoers] = useState<string[]>([]);
   /** People chosen from another store; they are not in the author's own people list. */
   const [otherStorePeople, setOtherStorePeople] = useState<readonly OtherStorePerson[]>([]);
@@ -122,7 +125,7 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
   const [gapAlertOpen, setGapAlertOpen] = useState(false);
   const [assignmentReason, setAssignmentReason] = useState<string | null>(null);
   const [deadlineNote, setDeadlineNote] = useState<Readonly<{ text: string; resolved: boolean }> | null>(null);
-  const [scheduleType, setScheduleType] = useState<ScheduleType>("once");
+  const [scheduleType, setScheduleType] = useState<ScheduleType>(presetKind === "one_time" ? "once" : presetKind);
   const [timing, setTiming] = useState<CalendarTiming>(() => {
     const today = kolkataDateKey(new Date());
     return { type: "calendar", spec: SCHEDULE_PRESETS[0]!.spec(today), startsOn: today, keepRule: null };

@@ -34,7 +34,18 @@ it("says so when it cannot load and tries again", async () => {
   render(<TaskBoard {...board} onStatus={vi.fn()} renderTask={() => null} scope="today" view="mine" />);
   expect(await screen.findByText("Offline")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("Nothing is late.")).toBeTruthy();
+  expect(await screen.findByText("Nothing for today")).toBeTruthy();
+});
+
+it("gives no room to statuses without tasks and says when the day is done", async () => {
+  mocks.page.mockImplementation((_viewer: string, _tenant: string, _view: string, status: string) => Promise.resolve(result(status === "completed" ? [{ ...row("4", "Finished", "completed"), task_type: "checklist", task_template_id: "t", schedule_kind: "daily", actual_datetime: "2026-10-19T05:42:00Z" }] : [])));
+  render(<TaskBoard {...board} onStatus={vi.fn()} renderTask={() => null} scope="today" type="repeating" view="mine" />);
+  const done = await screen.findByRole("region", { name: "Done, 1" });
+  expect(screen.getAllByRole("region")).toHaveLength(1);
+  expect(screen.getByText("Everything for today is done")).toBeTruthy();
+  expect(within(done).getByText("Recurring · Daily")).toBeTruthy();
+  expect(within(done).getByText(/^Done 19 Oct/)).toBeTruthy();
+  expect(mocks.page.mock.calls.every((call) => call[6] === "repeating")).toBe(true);
 });
 
 const step = (done = false) => ({ id: "item", item_text: "Call the client", is_completed: done, is_required: true, sort_order: 1, task_instance_id: "7", completed_at: null, completed_by: null, deleted_at: null });

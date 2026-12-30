@@ -1,6 +1,6 @@
 import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ListChecks, Plus, RefreshCw, SquaresFour, UsersThree, CheckCheck, FileText, type IconType } from "@/components/icons";
+import { CalendarDays, ClipboardList, ListChecks, Plus, RefreshCw, SquaresFour, UsersThree, CheckCheck, FileText, type IconType } from "@/components/icons";
 import { toast } from "sonner";
 import {
   canManageTaskTemplates, canSelectTaskControlBranch, canViewTaskControl,
@@ -15,8 +15,8 @@ import { Button, Field, Modal, Notice } from "@/components/ui";
 import { ErrorPanel, LoadingPanels } from "@/features/analytics/components";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { TaskTemplateForm } from "@/features/tasks/TaskForms";
-import { loadAvailabilityUsers, loadTaskAuthoringReferenceData, startOnDemandDuty, type TaskReferenceData, type TaskTemplate, type TaskUser } from "@/features/tasks/api";
-import { materializeRecurringTemplate, runRecurringTemplateNow, saveRecurringTemplate, setRecurringTemplateActive } from "@/features/recurringTodo/api";
+import { createDelegationTask, loadAvailabilityUsers, loadTaskAuthoringReferenceData, startOnDemandDuty, uploadTaskAttachment, type TaskReferenceData, type TaskTemplate, type TaskUser } from "@/features/tasks/api";
+import { createScheduledTask, materializeRecurringTemplate, runRecurringTemplateNow, saveRecurringTemplate, setRecurringTemplateActive } from "@/features/recurringTodo/api";
 import {
   deleteTaskTemplate, loadTaskTemplateDirectory, setTaskTemplateSchedule, templateFrequencyLabel,
   type TaskTemplateDirectoryRow,
@@ -37,6 +37,8 @@ import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
+import type { AssignmentPerson } from "@jewelos/core/taskAssignments";
+import type { AssignedKind } from "@jewelos/core/taskType";
 import type { EmployeeProgressRow } from "@/features/analytics/types";
 import type { RecordsSelection } from "@/features/analytics/performance/RecordsDrawer";
 import { lazyPage } from "@/lib/lazyPage";
@@ -55,12 +57,16 @@ import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
+const AssignedTab = lazyPage("task-control-assigned", () => import("@/features/taskControl/AssignedTab").then((module) => ({ default: module.AssignedTab })));
+const TaskComposer = lazyPage("task-composer", () => import("@/features/tasks/TaskComposer").then((module) => ({ default: module.TaskComposer })));
+
 const RecordsDrawer = lazyPage("task-control-records", () => import("@/features/analytics/performance/RecordsDrawer").then((module) => ({ default: module.RecordsDrawer })));
 
-const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, tasks: ListChecks, review: CheckCheck, templates: FileText };
+const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, assigned: ClipboardList, tasks: ListChecks, review: CheckCheck, templates: FileText };
 const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
   overview: "Overview",
   people: "People",
+  assigned: "Assigned",
   tasks: "Tasks",
   review: "Review",
   templates: "Templates",
@@ -154,7 +160,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   }, [authorized]);
 
   const loadSnapshot = useCallback(async () => {
-    if (!authorized || tab === "review" || tab === "templates") return;
+    if (!authorized || tab === "review" || tab === "templates" || tab === "assigned") return;
     if (!rangeIsValid(requestFilters)) {
       setSnapshotError("Choose a date range that ends on or after it starts and spans at most 366 days.");
       setSnapshotLoading(false);
@@ -272,6 +278,15 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the page can edit templates
   }, [canManageTemplates]);
 
+  // Assigned > "Add task": the same form as Create Task, already holding the person and the kind of task.
+  const [assigning, setAssigning] = useState<{ person: AssignmentPerson; kind: AssignedKind } | null>(null);
+  const openAssign = async (person: AssignmentPerson, assignedKind: AssignedKind) => {
+    setBusyId("new");
+    try { setReferences(await loadTaskAuthoringReferenceData()); setAssigning({ person, kind: assignedKind }); }
+    catch (cause) { toast.error(errorMessage(cause)); }
+    finally { setBusyId(null); }
+  };
+
   const openNew = async () => {
     setBusyId("new");
     try { setReferences(await loadTaskAuthoringReferenceData()); setEditing(null); }
@@ -352,9 +367,10 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   if (!authorized) return <Notice tone="danger">Task Control is available only to authorized leaders.</Notice>;
   if (!tabs.length) return <PartUnavailable part="task_templates.overview" />;
 
-  // Review loads and reports its own data.
-  const loading = tab === "templates" ? templatesLoading : tab === "review" ? false : snapshotLoading || (showDuties && templatesLoading);
-  const error = tab === "templates" ? templatesError : tab === "review" ? null : snapshotError ?? (showDuties ? templatesError : null);
+  // Review and Assigned load and report their own data.
+  const ownData = tab === "review" || tab === "assigned";
+  const loading = tab === "templates" ? templatesLoading : ownData ? false : snapshotLoading || (showDuties && templatesLoading);
+  const error = tab === "templates" ? templatesError : ownData ? null : snapshotError ?? (showDuties ? templatesError : null);
 
   return (
     <section data-focus-plain="" className={cn("space-y-4 pb-20 text-task-text md:pb-6", inFrame && tab !== "templates" && "relative xl:[&>header+*]:!mt-0")}>
@@ -401,7 +417,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
       </header>
 
       <div className="space-y-4">
-        <CollapsibleFilters id="task-control" summary={[
+        {tab === "assigned" ? null : <CollapsibleFilters id="task-control" summary={[
           filters.preset === "all_time" || filters.preset === "today" ? RANGE_LABELS[filters.preset] : `${RANGE_LABELS[filters.preset]} · ${chipDay(filters.from)} to ${chipDay(filters.to)}`,
           filters.branch_id ? options.branches.find((item) => item.id === filters.branch_id)?.name ?? "One branch" : "All branches",
           filters.department_id ? options.departments.find((item) => item.id === filters.department_id)?.name ?? "One department" : null,
@@ -418,7 +434,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
             statisticsSince={snapshot && "progress" in snapshot ? snapshot.progress.statistics_since : null}
             users={users}
           />
-        </CollapsibleFilters>
+        </CollapsibleFilters>}
 
         {loading ? <LoadingPanels count={4} />
           : error ? <ErrorPanel message={error} onRetry={() => void refresh()} />
@@ -445,6 +461,12 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
               rows={shownTemplates}
             />
             </div>
+          ) : tab === "assigned" ? (
+            <Suspense fallback={<LoadingPanels count={3} />}><AssignedTab
+              onAdd={canManageTemplates ? (person, assignedKind) => void openAssign(person, assignedKind) : undefined}
+              onEdit={canManageTemplates && canAdministerTasks ? (task) => { if (task.task_id) setManagedTaskId(task.task_id); else void openEdit({ id: task.item_id } as TaskTemplateDirectoryRow); } : undefined}
+              reloadKey={reviewReload}
+            /></Suspense>
           ) : tab === "review" ? (
             <ReviewTab filters={requestFilters} onOpenRecurringTasks={openRecurringTasks} reloadKey={reviewReload} />
           ) : snapshot?.tab === tab ? (
@@ -545,6 +567,8 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         }}
         onFinished={async () => { setSelectedTaskIds([]); if (page === 1) await refresh(); else { setPage(1); await loadTemplates(); } }} /> : null}
 
+      {assigning && references && profile ? <Suspense fallback={null}><TaskComposer data={references} onClose={() => setAssigning(null)} onCreated={() => { setAssigning(null); void refresh(); }} onSave={createDelegationTask}
+        onSaveSchedule={createScheduledTask} onUploadAttachment={(taskId, file) => uploadTaskAttachment(profile.tenant_id, taskId, file)} presetAssigneeId={assigning.person.id} presetKind={assigning.kind} profile={profile} /></Suspense> : null}
       {editing !== undefined && references ? (
         <Modal onClose={() => setEditing(undefined)} title={editing ? "Edit task" : "Add new task"} wide>
           <TaskTemplateForm data={references} initialAssigneeId={filters.user_profile_id} onCancel={() => setEditing(undefined)} onSave={save} template={editing} />

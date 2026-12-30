@@ -1,3 +1,4 @@
+import { taskTypeLabel } from "@jewelos/core/taskType";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useClassicFrame } from "@/components/shell/sectionChrome";
 import { Chip, Progress } from "@/components/kit";
@@ -175,7 +176,8 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
   };
   const statusLabel = completed ? "Completed" : blocked ? "Coverage required" : overdue ? "Overdue" : task.status === "in_progress" ? "In Progress" : "Pending";
   const dueAt = task.planned_datetime ? task.revised_datetime ?? task.planned_datetime : null;
-  const due = describeDue(dueAt, undefined, { completed });
+  const due = describeDue(dueAt, undefined, { completed, doneAt: task.actual_datetime });
+  const typeLabel = taskTypeLabel(task);
   const titleText = task.title ?? "task";
   const cardText = taskCardText(task);
   const description = task.task_type !== "fms" ? cardText : null;
@@ -252,7 +254,7 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
       : single ? <SingleChecklistItem className="mt-3" gates={[]} state={single} title={titleText} /> : null;
     const phoneCard = <article className="ds-card p-4" data-task-card="">
       <button aria-label={`${titleText}. ${metaParts.join(", ")}. Open task`} className="block w-full rounded-xl text-left" data-task-row="" onClick={openSheet} type="button">
-        <span className="flex items-center gap-1.5"><Chip tone={completed ? "green" : late ? "rose" : blocked ? "amber" : due.tone === "today" ? "gold" : "slate"}>{completed ? "Done" : blocked ? statusLabel : late ? "Overdue" : task.status === "in_progress" ? "In progress" : due.tone === "today" ? "Today" : "To do"}</Chip>{task.task_type === "fms" ? <Chip tone="gold">FMS</Chip> : null}{task.priority === "high" ? <Chip tone="amber">High</Chip> : null}<ChevronRight className="ml-auto shrink-0 text-task-text-muted" size={16} /></span>
+        <span className="flex flex-wrap items-center gap-1.5"><Chip tone={completed ? "green" : late ? "rose" : blocked ? "amber" : due.tone === "today" ? "gold" : "slate"}>{completed ? "Done" : blocked ? statusLabel : late ? "Overdue" : task.status === "in_progress" ? "In progress" : due.tone === "today" ? "Today" : "To do"}</Chip><Chip tone={task.task_type === "fms" ? "gold" : "slate"}>{typeLabel}</Chip>{task.priority === "high" && !completed ? <Chip tone="amber">High</Chip> : null}<ChevronRight className="ml-auto shrink-0 text-task-text-muted" size={16} /></span>
         <span className={cn("mt-2 block break-words text-[17px] font-bold leading-[1.4375rem] text-task-text", completed && "text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
       </button>
       {face}
@@ -269,7 +271,7 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
           <span className="mt-0.5 block text-[13px] leading-snug text-task-text-muted">
             <span className={cn(due.tone === "overdue" && "font-medium text-task-overdue")}>{due.label}</span>
             {metaParts.slice(1).map((part) => <span key={String(part)}> · <span className={cn(part === "Overdue" && "font-medium text-task-overdue")}>{part}</span></span>)}
-            {task.task_type === "fms" ? <span> · FMS</span> : null}
+            <span> · {typeLabel}</span>
           </span>
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-task-text-muted" />
@@ -296,7 +298,7 @@ export function TaskCard({ initiallyOpen = false, management, capability, catego
             <span className={cn("text-base font-bold leading-snug text-task-text", completed && "line-through text-task-text-muted")}>{fmsWork && task.fmsWorkContext ? fmsWorkTitle(fmsWork.title, task.fmsWorkContext.reference, fmsWork.generic) : task.title}</span>
             <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold sm:text-xs", completed ? "border-transparent bg-tint-green text-tint-green-ink" : blocked ? "border-task-warning/50 bg-task-warning/10 text-task-text" : overdue ? "border-task-overdue/40 bg-tint-rose text-tint-rose-ink" : "border-task-border bg-task-muted text-task-text-muted")}>{statusLabel}</span>
             {capability.watcherLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-tint-gold px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text"><Eye className="size-3" />{capability.watcherLabel}</span> : null}
-            {task.task_type === "fms" ? <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-xs font-semibold sm:text-xs text-gold-secondary">FMS</span> : null}
+            <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", task.task_type === "fms" ? "border-gold/40 bg-gold/10 text-gold-secondary" : "border-task-border bg-task-muted text-task-text-muted")}>{typeLabel}</span>
             {task.coverageOriginalAssigneeName ? <span className="rounded-full border border-task-accent/40 bg-tint-gold px-2 py-0.5 text-xs font-semibold sm:text-xs text-task-text">Covering for: {task.coverageOriginalAssigneeName}</span> : null}
           </span>
         </span>

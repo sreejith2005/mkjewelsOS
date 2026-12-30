@@ -63,10 +63,10 @@ describe("task control access", () => {
   });
 
   it("drops the Review and Templates tabs for a role that cannot manage them", () => {
-    expect(taskControlTabsFor("super_admin")).toEqual(["overview", "people", "tasks", "review", "templates"]);
-    expect(taskControlTabsFor("admin")).toEqual(["overview", "people", "tasks", "review", "templates"]);
-    expect(taskControlTabsFor("manager")).toEqual(["overview", "people", "tasks"]);
-    expect(taskControlTabsFor("hr")).toEqual(["overview", "people", "tasks"]);
+    expect(taskControlTabsFor("super_admin")).toEqual(["overview", "people", "assigned", "tasks", "review", "templates"]);
+    expect(taskControlTabsFor("admin")).toEqual(["overview", "people", "assigned", "tasks", "review", "templates"]);
+    expect(taskControlTabsFor("manager")).toEqual(["overview", "people", "assigned", "tasks"]);
+    expect(taskControlTabsFor("hr")).toEqual(["overview", "people", "assigned", "tasks"]);
   });
 
   it("sends the retired Recurring / To-Do address where each role's work now is", () => {
