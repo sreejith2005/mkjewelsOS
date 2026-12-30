@@ -433,7 +433,7 @@ export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; cou
 // ---------------------------------------------------------------------------------------------------------------------
 export const CALLS_PATH = "/calls";
 /** "settings" (migration 0596): the interaction form, for people with "Link the interaction form". */
-export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights", "settings"] as const;
+export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "diagnostics", "lists", "insights", "settings"] as const;
 export type CallsTab = (typeof CALLS_TABS)[number];
 
 /** The section's address for one tab (Home has none). */

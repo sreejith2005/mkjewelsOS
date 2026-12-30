@@ -758,6 +758,42 @@ the second. `calls.sources.test.ts` checks it (0620's `LocationCheck.kt` was mis
 
 **Stop:** `select cron.unschedule('calls-phone-watch');` stops the alerts. Taking **Take calls from the phone's history** away stops a phone.
 
+## Waiting for the app, and Call Diagnostics (migration 0668, Android app 8, owner 2026-12-30)
+
+**What went wrong.** On several phones "Allow call logging" said "5 of 5 allowed" and, beside it, "The phone did not answer. Try
+again.". Five separate causes:
+
+| Cause | Where | Now |
+|---|---|---|
+| Every request had 20 seconds, also those that wait for a person to answer Android's questions. The error then stayed after the step was done. | page, all apps | `nativeCalls.ts`: such a request goes on while the app answers `calls.status`, at most 5 minutes; a read is asked again once after 10 seconds; an error belongs to its step |
+| `calls.sims` was read by the parser but not passed on by the screen, so it never got an answer. | app 7 (never released) | one list of kinds (`CALLS_KINDS`); an unknown or unreadable request is refused, a kind the screen forgets fails the type check |
+| All requests share one queue, and a sign-in on the phone waited there for the lock of a background round that was waiting for the network. | apps 6 and 7 | `CallSync.forget` never waits (an `era` makes late answers void); two queues in `CallsModule` |
+| The notifications' question and call logging's could be put to Android together. Android cancels the second, which came back as refused for good. | page and app | one question at a time, in both |
+| Android's "run in the background?" lies over the app without hiding the page, so the page was not told that it was answered and "Keep JewelOS running" stayed. | page | `onPhoneReturn`: also the window's focus and, from app 8, `calls.active` |
+
+**Allowed is not arrived.** After the last step the setup asks the server (`calls_my_phone_v1`) whether this phone's calls arrive.
+**This phone cannot record calls** ends the asking for a recorder on phones without one; Team > Phones still says so. "Keep JewelOS
+running" closed with **Not now** comes back after a day, and never once the phone is allowed to run.
+
+**Calls without Make calls.** `calls.view` without `crm.make_calls` (salespeople whose office phone is logged) used to open pages that the
+server refused. The page now says what is and is not switched on. Who may call is unchanged: an admin gives **Make calls**.
+
+**Calls > Diagnostics** (`CallDiagnosticsView`, `packages/core/src/calling/diagnostics.ts`), for people with **Review calls** (Team's
+permission, seen people as in Team) and with its own Developer Mode switch, `calls.diagnostics`. Logging, calling and recording are judged
+apart. The page tells the server what the app says about the phone when something changed and every six hours (`calls_phone_facts_v1`):
+app 8's own `calls.diagnostics`, or what an older app answers to `calls.status` and `alerts.status`. `customer.phone_facts` keeps only its
+own list, refuses anything with nine digits in a row, and takes errors only as short codes. `calls_diagnostics_v1` says how many calls were refused, never the
+text of the error. In the app, **Run Diagnostics** checks the phone in hand and **Retry Connection** starts the service and hands calls
+over at once (`calls.restart`; before app 8 by registering the phone again). A phone elsewhere can only be asked on that phone.
+
+A SIM, a make and a model are read with public Android functions. Sleeping on Samsung is read from the standby bucket and the background
+restriction (`UsageStatsManager`, `ActivityManager`); Samsung has no function to change it, so the page says where the switch is.
+Whether the Phone app records is known only from recordings found: until one was seen the page says "not known".
+
+**Order.** Apply 0668, merge, release the app, publish the web version. The page works with the old database (the report and the arrival
+check fail quietly, Diagnostics says it cannot be read) and with apps 3 to 7. **Way back:** revert the web commit; the added columns and
+functions may stay.
+
 ## By official number (migration 0665, Android app 7, owner 2026-12-30)
 
 CRM people also sign in on their own phones to check in, and their personal calls came from there: the server knew the person, not

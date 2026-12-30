@@ -94,6 +94,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("calls.allocations", "calls", "To call"),
   node("calls.follow_ups", "calls", "Follow-ups", true),
   node("calls.team", "calls", "Team", true),
+  node("calls.diagnostics", "calls", "Diagnostics", true),
   node("calls.lists", "calls", "Lists", true),
   node("calls.insights", "calls", "Insights", true),
   node("calls.settings", "calls", "Settings", true),
