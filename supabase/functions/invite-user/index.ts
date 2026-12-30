@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { employeeLoginName } from "./loginName.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -52,8 +53,6 @@ function idList(value: unknown, field: string): string[] {
 }
 
 const ADMIN_SET_PASSWORD_LENGTH = 6;
-
-function compactIdentity(value: string): string { return value.toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -174,9 +173,9 @@ Deno.serve(async (request: Request) => {
     }
     const firstName = requiredString(body.first_name, "first_name");
     const lastName = optionalString(body.last_name);
-    const username = `${compactIdentity(firstName)}${compactIdentity(lastName ?? "")}`;
+    const username = employeeLoginName(firstName, lastName);
     if (!/^[a-z0-9]{2,80}$/.test(username)) throw new Error("first and last name must produce a valid username");
-    const workEmail = `${compactIdentity(firstName)}${compactIdentity(lastName ?? "")}mkjewels@gmail.com`;
+    const workEmail = `${username}mkjewels@gmail.com`;
     const officialEmail = optionalString(body.official_email);
     if (officialEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) throw new Error("official email is invalid");
     // A Director's home store and department are chosen by the server.
@@ -196,6 +195,11 @@ Deno.serve(async (request: Request) => {
     if (initialPassword.length !== ADMIN_SET_PASSWORD_LENGTH) {
       throw new Error(`initial_password must be exactly ${ADMIN_SET_PASSWORD_LENGTH} characters`);
     }
+
+    const { data: takenLogin, error: loginLookupError } = await adminClient.from("user_profiles")
+      .select("id").eq("username", username).maybeSingle();
+    if (loginLookupError) return json(500, { error: "Unable to check the login name" });
+    if (takenLogin) return json(409, { error: "This first and last name already produce a login name in use." });
 
     const { data: created, error: createError } = await adminClient.auth.admin.createUser({
       email: workEmail,
