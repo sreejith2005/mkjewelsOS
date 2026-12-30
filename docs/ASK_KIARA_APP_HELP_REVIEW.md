@@ -657,3 +657,11 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Attendance > **Setup** > **Rules** > **Process Coordinators**: on or off, for HR.
 - [ ] A task or FMS step a Process Coordinator does themselves is followed up by the other coordinator.
 - No new Kiara tool: the new reads are for Process Coordinators' own screens, and Kiara still has no Attendance read tool. No new permission.
+
+## 30 December 2026: who has which tasks, clearer Tasks, first and last names, login names (0665)
+
+- [ ] Task Control > **Assigned**: **Recurring**, **One-time**, **As needed** for everyone, **No tasks** and **No recurring**, **Add task**, **Edit**.
+- [ ] Tasks > My tasks: **All types**, **Recurring**, **One-time**, **As needed**; **My task list** (**Task list** on a phone); the duties at the end are now under **As-needed tasks**.
+- [ ] Tasks > **Supervising**: **Follow up first** and **All tasks of** a person.
+- [ ] Users > **Edit**: **First name**, **Last name** and **Login name** (changed by a Super Admin only).
+- No new Kiara tool: "what is assigned to whom" is a leader's screen; Kiara keeps answering task questions from the counting functions. No new permission.

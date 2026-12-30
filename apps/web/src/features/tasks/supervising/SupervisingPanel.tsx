@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, ChevronDown, Search, ShieldCheck } from "@/components/icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, ChevronDown, ListChecks, Search } from "@/components/icons";
 import {
   defaultSupervisedWorkFilter,
   SUPERVISED_FOLLOW_LABELS,
@@ -12,10 +12,14 @@ import {
   type SupervisedWorkRow,
   type SupervisedWorkView,
 } from "@jewelos/core/processCoordinators";
+import { taskTypeLabel } from "@jewelos/core/taskType";
 import { SUPERVISION_ACTION_LABELS } from "@jewelos/core/analytics/supervision";
 import { completeSupervisedTask, fetchSupervisedWork } from "@jewelos/data/tasks/supervisedWork";
 import { fetchSupervisionOptions } from "@jewelos/data/analytics/supervisionApi";
 import { Button, Modal, Notice } from "@/components/ui";
+import { PersonAvatar } from "@/features/profile/PersonAvatar";
+import { AssignedTaskList } from "@/features/tasks/AssignedTaskList";
+import { cn } from "@/lib/utils";
 
 const PAGE = 25;
 const VIEWS: readonly SupervisedWorkView[] = ["open", "overdue", "today", "upcoming", "no_date", "completed"];
@@ -57,6 +61,7 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
   const [completionBusy, setCompletionBusy] = useState(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [listOf, setListOf] = useState<{ id: string; name: string } | null>(null);
 
   // Search waits for typing to pause.
   useEffect(() => {
@@ -87,6 +92,9 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
   const set = (patch: Partial<SupervisedWorkFilter>) => setFilter((f) => ({ ...f, ...patch }));
   const rowsAreCurrent = loadedKey.current === JSON.stringify([filter, offset, reload]);
   const counts = data?.counts;
+  // Whom to follow up first: most late work, then most due today. An older server sends no figures, and the row stays away.
+  const people = useMemo(() => (data?.doers ?? []).filter((doer) => doer.open).sort((a, b) => (b.overdue ?? 0) - (a.overdue ?? 0) || (b.today ?? 0) - (a.today ?? 0) || (b.open ?? 0) - (a.open ?? 0) || a.name.localeCompare(b.name)), [data?.doers]);
+  const doer = data?.doers.find((item) => item.id === filter.doerId);
   const notCoordinator = data && !data.isCoordinator && !filter.coordinatorId;
 
   const confirmCompletion = async () => {
@@ -108,13 +116,6 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-3 ds-card p-3.5">
-        <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-task-accent" />
-        <div className="min-w-0 text-sm">
-          <p className="font-semibold">Work you supervise</p>
-        </div>
-      </div>
-
       {canAll ? <label className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-task-text-muted">Coordinator</span>
         <select aria-label="Coordinator" className="min-h-11 rounded-lg border border-task-border bg-task-bg px-3" onChange={(e) => set({ coordinatorId: e.target.value || null, doerId: null })} value={filter.coordinatorId ?? ""}>
@@ -122,6 +123,18 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
           {coordinators.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </label> : null}
+
+      {people.length > 1 ? <section aria-label="People to follow up">
+        <h2 className="mb-1.5 text-sm font-bold text-task-text">Follow up first</h2>
+        <ul className="no-scrollbar flex gap-2 overflow-x-auto pb-1">{people.map((person) => {
+          const selected = filter.doerId === person.id;
+          const said = [person.overdue ? `${person.overdue} late` : null, person.today ? `${person.today} today` : null].filter(Boolean).join(", ") || `${person.open} open`;
+          return <li className="shrink-0" key={person.id}><button aria-label={`${person.name}: ${said}`} aria-pressed={selected} className={cn("flex min-h-14 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left", selected ? "border-task-accent bg-tint-gold" : "border-task-border bg-task-bg hover:border-gold/50")} onClick={() => set({ doerId: selected ? null : person.id })} type="button">
+            <PersonAvatar id={person.id} name={person.name} size={34} /><span><span className="block whitespace-nowrap text-sm font-semibold text-task-text">{person.name}</span>
+              <span className="block text-[13px] text-task-text-muted">{person.overdue ? <b className="font-semibold text-tint-rose-ink">{person.overdue} late</b> : null}{person.overdue && person.today ? " · " : null}{person.today ? `${person.today} today` : null}{person.overdue || person.today ? null : `${person.open} open`}</span></span></button></li>;
+        })}</ul>
+      </section> : null}
+      {doer ? <Button aria-label={`All tasks of ${doer.name}`} onClick={() => setListOf(doer)} variant="secondary"><ListChecks className="size-4" />{`All tasks of ${doer.name}`}</Button> : null}
 
       <div aria-label="Supervised work" className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="group">
         {VIEWS.map((view) => <button
@@ -133,8 +146,8 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
         >{SUPERVISED_VIEW_LABELS[view]}{counts ? <span className="ml-1 tabular-nums">({counts[view]})</span> : null}</button>)}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-        <label className="relative">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] [&>*]:min-w-0">
+        <label className="relative col-span-2 sm:col-span-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" />
           <input aria-label="Search supervised work" className="min-h-11 w-full rounded-lg border border-task-border bg-task-bg pl-9 pr-3 text-sm" maxLength={200} onChange={(e) => setSearch(e.target.value)} placeholder="Search task, reference or doer" value={search} />
         </label>
@@ -173,6 +186,7 @@ export function SupervisingPanel({ canAll, onNavigate }: Readonly<{ canAll: bool
         <span className="text-sm tabular-nums text-task-text-muted">{offset + 1} - {Math.min(offset + PAGE, data.total)} of {data.total}</span>
         <button className="min-h-11 rounded-lg border border-task-border px-3 text-sm disabled:opacity-40" disabled={loading || offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)} type="button">Next</button>
       </nav> : null}
+      {listOf ? <Modal onClose={() => setListOf(null)} title={`Tasks of ${listOf.name}`} tone="light" wide><AssignedTaskList userId={listOf.id} /></Modal> : null}
       {selected ? (
         <Modal title="Confirm task completion" tone="light" onClose={() => { if (!completionBusy) setSelected(null); }}>
           <div className="space-y-4">
@@ -212,7 +226,7 @@ function SupervisedRow({ row, onOpen, onComplete }: Readonly<{
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${BUCKET_TONE[row.bucket]}`}>{BUCKET_LABEL[row.bucket]}</span>
-            <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{row.kind === "fms" ? "FMS step" : "Task"}</span>
+            <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{row.kind === "fms" ? "FMS step" : row.source === undefined ? "Task" : taskTypeLabel(row)}</span>
             {priority ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{priority}</span> : null}
             {status ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">{status}</span> : null}
             {row.temporary ? <span className="rounded-full bg-task-muted px-2 py-0.5 text-[0.6875rem]">Covering</span> : null}

@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, it, vi } from "vitest";
 import type { SupervisedWorkPage } from "@jewelos/core/processCoordinators";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), options: vi.fn(), complete: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), options: vi.fn(), complete: vi.fn(), list: vi.fn() }));
+vi.mock("@jewelos/data/tasks/assignments", () => ({ fetchPersonTaskList: mocks.list }));
+vi.mock("@/features/profile/PersonAvatar", () => ({ PersonAvatar: () => null }));
 vi.mock("@jewelos/data/tasks/supervisedWork", () => ({ fetchSupervisedWork: mocks.fetch, completeSupervisedTask: mocks.complete }));
 vi.mock("@jewelos/data/analytics/supervisionApi", () => ({ fetchSupervisionOptions: mocks.options }));
 import { SupervisingPanel } from "./SupervisingPanel";
@@ -31,6 +33,21 @@ it("lists supervised work with its doer, timing and follow-up state, and opens t
   expect(screen.queryByRole("combobox", { name: "Coordinator" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open Call the client" }));
   expect(navigate).toHaveBeenCalledWith("/tasks?task_id=t1");
+});
+
+it("puts the people with most late work first, shows one person alone and opens everything given to them", async () => {
+  const doers = [{ id: "d1", name: "Asha", open: 2, overdue: 0, today: 0, needs: 1 }, { id: "d2", name: "Bina", open: 9, overdue: 4, today: 2, needs: 3 }, { id: "d3", name: "Chirag", open: 0, overdue: 0, today: 0, needs: 0 }];
+  mocks.fetch.mockResolvedValue(page({ doers, rows: [{ ...row("t1", "Call the client", "overdue", 0), source: "recurring", task_template_id: "x", schedule_kind: "weekly" }] }));
+  mocks.list.mockResolvedValue({ person: { id: "d2", name: "Bina" }, tasks: [] });
+  render(<SupervisingPanel canAll={false} onNavigate={vi.fn()} />); await settle();
+  const people = within(screen.getByRole("region", { name: "People to follow up" }));
+  expect(people.getAllByRole("button").map((item) => item.getAttribute("aria-label"))).toEqual(["Bina: 4 late, 2 today", "Asha: 2 open"]);
+  expect(screen.getByText("Recurring · Weekly")).toBeTruthy();
+  fireEvent.click(people.getByRole("button", { name: /^Bina/ })); await settle();
+  expect(mocks.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ doerId: "d2" }), expect.anything(), expect.any(AbortSignal));
+  fireEvent.click(screen.getByRole("button", { name: "All tasks of Bina" })); await settle();
+  expect(mocks.list).toHaveBeenCalledWith("d2", expect.any(AbortSignal));
+  expect(within(screen.getByRole("dialog", { name: "Tasks of Bina" })).getByText("No recurring tasks")).toBeTruthy();
 });
 
 it("asks the server for the chosen view and follow-up filter", async () => {

@@ -67,15 +67,15 @@ export function OnDemandDutiesPanel({ reloadKey, onOpenTask, onLoaded, showCards
   if (offered.length === 0 || !showCards) return null;
 
   return (
-    <section aria-label="Anytime tasks" className="mt-4" data-testid="anytime-duties">
+    <section aria-label="As-needed tasks" className="mt-4" data-testid="anytime-duties">
       <h2 className="mb-2 flex flex-wrap items-baseline gap-x-2 px-1 text-sm font-semibold text-task-text">
-        Anytime tasks <span className="text-xs font-medium text-task-text-muted">{ANYTIME_HINT}</span>
+        As-needed tasks <span className="text-xs font-medium text-task-text-muted">{ANYTIME_HINT}</span>
       </h2>
       {offered.length >= SEARCH_FROM ? <input
-        aria-label="Search anytime tasks"
+        aria-label="Search as-needed tasks"
         className="mb-2 min-h-11 w-full rounded-lg border border-task-border bg-task-bg px-3 text-sm text-task-text placeholder:text-task-text-muted"
         onChange={(event) => setSearch(event.target.value)}
-        placeholder="Search anytime tasks"
+        placeholder="Search as-needed tasks"
         type="search"
         value={search}
       /> : null}
@@ -91,7 +91,7 @@ export function OnDemandDutiesPanel({ reloadKey, onOpenTask, onLoaded, showCards
             <Play className="size-4" />{startingId === duty.templateId ? "Starting…" : duty.completedToday > 0 ? "Do again" : "Do it today"}
           </Button>
         </li>)}
-        {visible.length === 0 ? <li className="px-3 py-3 text-sm text-task-text-muted">No anytime task matches this search.</li> : null}
+        {visible.length === 0 ? <li className="px-3 py-3 text-sm text-task-text-muted">No as-needed task matches this search.</li> : null}
       </ul>
     </section>
   );

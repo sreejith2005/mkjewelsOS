@@ -57,6 +57,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("checklist_tasks.calendar", "checklist_tasks", "Calendar"),
   node("task_templates.overview", "task_templates", "Overview"),
   node("task_templates.people", "task_templates", "People"),
+  node("task_templates.assigned", "task_templates", "Assigned", true),
   node("task_templates.tasks", "task_templates", "Tasks"),
   node("task_templates.review", "task_templates", "Review"),
   node("task_templates.templates", "task_templates", "Templates"),

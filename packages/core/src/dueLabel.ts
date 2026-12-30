@@ -17,7 +17,12 @@ const dayNumber = (date: Date) => Date.parse(`${kolkataDateKey(date)}T00:00:00Z`
  * fixed half-day times names its half: "Due today, 9:00 pm · Second half".
  * Display only — overdue status for filters and counts stays server-derived.
  */
-export function describeDue(dueAt: string | null | undefined, now: Date = new Date(), options: Readonly<{ completed?: boolean }> = {}): DueDescription {
+export function describeDue(dueAt: string | null | undefined, now: Date = new Date(), options: Readonly<{ completed?: boolean; /** When it was finished, for completed work. */ doneAt?: string | null | undefined }> = {}): DueDescription {
+  const finished = options.completed && options.doneAt ? new Date(options.doneAt) : null;
+  if (finished && !Number.isNaN(finished.getTime())) {
+    const today = dayNumber(finished) === dayNumber(now);
+    return { label: `Done ${today ? "today" : day(finished, kolkataDateKey(finished).slice(0, 4) !== kolkataDateKey(now).slice(0, 4))}, ${time(finished)}`, tone: "done" };
+  }
   if (!dueAt) return { label: "No due date", tone: "none" };
   const due = new Date(dueAt);
   if (Number.isNaN(due.getTime())) return { label: "No due date", tone: "none" };

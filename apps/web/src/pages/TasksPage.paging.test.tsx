@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TasksPage } from "./TasksPage";
 
-const mocks = vi.hoisted(() => ({ page: vi.fn(), feed: vi.fn(), tabs: vi.fn(), search: vi.fn(), categories: vi.fn(), prepare: vi.fn(), duties: vi.fn(), realtime: vi.fn(), verify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ page: vi.fn(), feed: vi.fn(), tabs: vi.fn(), search: vi.fn(), categories: vi.fn(), prepare: vi.fn(), duties: vi.fn(), realtime: vi.fn(), verify: vi.fn(), list: vi.fn() }));
+vi.mock("@jewelos/data/tasks/assignments", () => ({ fetchPersonTaskList: mocks.list }));
 vi.mock("@/auth/AuthContext", async () => {
   const { builtinAccessContext } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
   const profile = { id: "admin", tenant_id: "tenant", user_role: "admin" as const };
@@ -62,6 +63,29 @@ describe("task workspace paging", () => {
     await act(async () => { finishTabs({ delegated: 2, fms: 9 }); });
     expect(screen.getByRole("button", { name: "FMS (9)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "My Tasks (80)" })).toBeTruthy();
+  });
+
+  it("shows one kind of work alone, keeps the tab's own number, and opens the person's whole list", async () => {
+    mocks.page.mockImplementation((...args: unknown[]) => Promise.resolve(page(args[6] === "one_time" ? "One-time only" : "Everything", args[6] === "one_time" ? 1 : 80)));
+    mocks.tabs.mockResolvedValue({ mine: 80, delegated: 2 });
+    mocks.list.mockResolvedValue({ person: { id: "admin", name: "Admin" }, tasks: [{ kind: "one_time", item_id: "i1", task_id: "i1", title: "Call the plumber", schedule_kind: null, recurrence_rule: null, starts_on: null, planned_time: null, due_time: null, trigger_label: null, priority: "high", due_at: null, status: "pending", requires_upload: false, requires_form: false, shown: true }] });
+    render(<TasksPage />);
+    await screen.findByText("Everything");
+    fireEvent.change(screen.getByLabelText("Type of task"), { target: { value: "one_time" } });
+    expect(await screen.findByText("One-time only")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "My Tasks (80)" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "My task list" }));
+    expect(await screen.findByText("Call the plumber")).toBeTruthy();
+    expect(mocks.list).toHaveBeenCalledWith(null, expect.anything());
+  });
+
+  it("does not call the person caught up while tasks are overdue", async () => {
+    mocks.page.mockResolvedValue({ tasks: [], total: 0, counts: { pending: 0, overdue: 3, completed: 1, open: 3 } });
+    render(<TasksPage />);
+    expect(await screen.findByText("3 tasks are overdue")).toBeTruthy();
+    expect(screen.queryByText("You're all caught up")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show overdue tasks" }));
+    await waitFor(() => expect(mocks.page.mock.calls.at(-1)?.[3]).toBe("overdue"));
   });
 
   it("opens a task deep link while category labels are still loading", async () => {

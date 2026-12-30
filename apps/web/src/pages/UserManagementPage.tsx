@@ -156,8 +156,13 @@ export function EditUser({
     onClose();
   };
   const canManage = hasPermission(access, "users.manage") || hasPermission(access, "users.manage_scoped");
+  // An older row may hold only the whole name: its first word is the first name, the rest the last name (0665).
+  const [names] = useState(() => {
+    const [first = "", ...rest] = user.employee_name.trim().split(/\s+/);
+    return { first_name: user.first_name ?? first, last_name: user.first_name ? user.last_name ?? "" : rest.join(" "), username: user.username ?? "" };
+  });
   const [draft, setDraft] = useState({
-    employee_name: user.employee_name,
+    ...names,
     employee_code: user.employee_code,
     branch_id: user.branch_id,
     department_id: user.department_id,
@@ -217,14 +222,18 @@ export function EditUser({
     event.preventDefault();
     if (!canManage) return;
     if (
-      !draft.employee_name.trim() ||
+      !draft.first_name.trim() ||
       !draft.employee_code.trim() ||
       (draft.personal_mobile.trim() &&
         !PHONE_PATTERN.test(draft.personal_mobile.trim()))
     ) {
       setError(
-        "Name and employee code are required; provide a valid mobile number if one is entered.",
+        "First name and employee code are required; provide a valid mobile number if one is entered.",
       );
+      return;
+    }
+    if (draft.username.trim() !== names.username && !/^[a-z0-9]{2,80}$/.test(draft.username.trim())) {
+      setError("Use 2 to 80 small letters and numbers for the login name, without spaces or symbols.");
       return;
     }
     if (draft.official_mobile.trim() !== (user.official_mobile ?? "") && draft.official_mobile.trim() && !PHONE_PATTERN.test(draft.official_mobile.trim())) {
@@ -238,16 +247,18 @@ export function EditUser({
     setSaving(true);
     setError(null);
     try {
-      const { week_off, user_role, account_status, official_email, personal_email, ...details } = draft;
+      const { week_off, user_role, account_status, official_email, personal_email, first_name, last_name, username, ...details } = draft;
       // Only a changed email is sent, so everything else still saves before migration 0622 is applied.
       const emails = { ...(official_email.trim() === (user.official_email ?? "") ? {} : { official_email }), ...(personal_email.trim() === (user.personal_email ?? "") ? {} : { personal_email }) };
+      // Only what was changed: the names and, for a Super Admin, the login name.
+      const identity = Object.fromEntries(Object.entries({ first_name, last_name, username }).flatMap(([key, value]) => value.trim() === names[key as keyof typeof names] ? [] : [[key, value.trim()]]));
       const profileChanges = { ...details, ...emails };
       const accountChange = account_status === user.account_status ? {} : { account_status };
       if (user_role === DIRECTOR_CHOICE) {
         // Details first; the Director contract then sets the Admin role, the
         // Leadership department, the home store and what they oversee.
-        const { employee_name, employee_code, personal_mobile, official_mobile } = profileChanges;
-        const directorDetails = { employee_name, employee_code, personal_mobile, official_mobile, ...emails, ...accountChange };
+        const { employee_code, personal_mobile, official_mobile } = profileChanges;
+        const directorDetails = { ...identity, employee_code, personal_mobile, official_mobile, ...emails, ...accountChange };
         const { error: rpcError } = await supabase.rpc("update_user_profile_with_audit", {
           p_profile_id: user.id,
           p_changes: (superAdmin ? { ...directorDetails, week_off } : directorDetails) as Json,
@@ -263,8 +274,8 @@ export function EditUser({
           {
             p_profile_id: user.id,
             p_changes: (superAdmin
-              ? { ...profileChanges, ...roleChange, ...accountChange, week_off }
-              : { ...profileChanges, ...roleChange, ...accountChange }) as Json,
+              ? { ...identity, ...profileChanges, ...roleChange, ...accountChange, week_off }
+              : { ...identity, ...profileChanges, ...roleChange, ...accountChange }) as Json,
           },
         );
         if (rpcError) throw rpcError;
@@ -344,16 +355,19 @@ export function EditUser({
       <form className={editorTab === "access" && sectionAccess ? "hidden" : "space-y-5"} id="employee-editor-details" onSubmit={submit}>
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <div className="flex items-center gap-4 pb-4"><PersonAvatar id={user.id} name={user.employee_name} size={72} viewable />
-          <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{([["Login name", user.username], ["Sign-in email", user.email], ["In JewelOS since", dateOnly(user.created_at)], ["Last changed", dateOnly(user.updated_at)]] as const).map(([label, value]) => <div className="flex min-w-0 gap-2" key={label}><dt className="shrink-0 text-task-text-muted">{label}</dt><dd className="min-w-0 break-all font-medium text-task-text">{value || "—"}</dd></div>)}</dl>
+          <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{([["Sign-in email", user.email], ["In JewelOS since", dateOnly(user.created_at)], ["Last changed", dateOnly(user.updated_at)]] as const).map(([label, value]) => <div className="flex min-w-0 gap-2" key={label}><dt className="shrink-0 text-task-text-muted">{label}</dt><dd className="min-w-0 break-all font-medium text-task-text">{value || "—"}</dd></div>)}</dl>
         </div>
         <fieldset className="contents" disabled={!canManage}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Employee name">
-            <input
-              className="field"
-              value={draft.employee_name}
-              onChange={(event) => set("employee_name", event.target.value)}
-            />
+          {/* The names, then the same fields in the same order as Add user. */}
+          <Field label="First name">
+            <input className="field" onChange={(event) => set("first_name", event.target.value)} value={draft.first_name} />
+          </Field>
+          <Field label="Last name">
+            <input className="field" onChange={(event) => set("last_name", event.target.value)} value={draft.last_name} />
+          </Field>
+          <Field label="Login name">
+            <input autoCapitalize="none" autoComplete="off" className="field" disabled={!superAdmin} onChange={(event) => set("username", event.target.value.toLowerCase())} spellCheck={false} value={draft.username} />
           </Field>
           <Field label="Employee code">
             <input
@@ -361,23 +375,6 @@ export function EditUser({
               value={draft.employee_code}
               onChange={(event) => set("employee_code", event.target.value)}
             />
-          </Field>
-          <Field label="Personal mobile">
-            <input
-              className="field"
-              type="tel"
-              value={draft.personal_mobile}
-              onChange={(event) => set("personal_mobile", event.target.value)}
-            />
-          </Field>
-          <Field label="Official mobile">
-            <input className="field" onChange={(event) => set("official_mobile", event.target.value)} type="tel" value={draft.official_mobile} />
-          </Field>
-          <Field label="Official email">
-            <input className="field" onChange={(event) => set("official_email", event.target.value)} type="email" value={draft.official_email} />
-          </Field>
-          <Field label="Personal email">
-            <input className="field" onChange={(event) => set("personal_email", event.target.value)} type="email" value={draft.personal_email} />
           </Field>
           {isDirector ? null : <>
           {currentFranchiseName ? (
@@ -444,6 +441,20 @@ export function EditUser({
                 ))}
             </select>
           </Field>
+          </>}
+          <Field label="Personal phone number">
+            <input className="field" onChange={(event) => set("personal_mobile", event.target.value)} type="tel" value={draft.personal_mobile} />
+          </Field>
+          <Field label="Official phone number">
+            <input className="field" onChange={(event) => set("official_mobile", event.target.value)} type="tel" value={draft.official_mobile} />
+          </Field>
+          <Field label="Personal email">
+            <input className="field" onChange={(event) => set("personal_email", event.target.value)} type="email" value={draft.personal_email} />
+          </Field>
+          <Field label="Official email">
+            <input className="field" onChange={(event) => set("official_email", event.target.value)} type="email" value={draft.official_email} />
+          </Field>
+          {isDirector ? null : <>
           <Field label="Reports to">
             <select
               className="field"
@@ -498,26 +509,6 @@ export function EditUser({
             </p>
           </Field>
           </>}
-          <Field label="Account status">
-            <select
-              className="field"
-              value={draft.account_status}
-              onChange={(event) =>
-                set("account_status", event.target.value as AccountStatus)
-              }
-            >
-              {/* Users offers only Active and Inactive. An older Invited or
-                  Suspended account keeps its value listed until it is changed. */}
-              {EDITABLE_ACCOUNT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {titleCase(status)}
-                </option>
-              ))}
-              {(EDITABLE_ACCOUNT_STATUSES as readonly string[]).includes(user.account_status) || user.account_status === "left" ? null : (
-                <option value={user.account_status}>{titleCase(user.account_status)} (old status)</option>
-              )}
-            </select>
-          </Field>
           <Field label="System role">
             <select
               className="field"
@@ -565,6 +556,26 @@ export function EditUser({
               </p>
             </Field>
           ) : null}
+          <Field label="Account status">
+            <select
+              className="field"
+              value={draft.account_status}
+              onChange={(event) =>
+                set("account_status", event.target.value as AccountStatus)
+              }
+            >
+              {/* Users offers only Active and Inactive. An older Invited or
+                  Suspended account keeps its value listed until it is changed. */}
+              {EDITABLE_ACCOUNT_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {titleCase(status)}
+                </option>
+              ))}
+              {(EDITABLE_ACCOUNT_STATUSES as readonly string[]).includes(user.account_status) || user.account_status === "left" ? null : (
+                <option value={user.account_status}>{titleCase(user.account_status)} (old status)</option>
+              )}
+            </select>
+          </Field>
         </div>
         </fieldset>
         {numbersPart ? <PersonNumbers canAdd={canManage} lists={{ people: data.profiles, departments: data.departments, designations: data.dropdowns.filter((item) => item.master_type === "designation"), branches: data.branches }} person={user} /> : null}
@@ -574,7 +585,7 @@ export function EditUser({
               <p className="text-xs text-soft-grey">
                 Enter the {ADMIN_SET_PASSWORD_LENGTH}-character password this employee will use. It is sent only to Supabase Auth and is never stored or displayed by JewelOS.
               </p>
-              {passwordUpdated ? <Notice tone="success">Password updated. The employee can now sign in using their email and this password.</Notice> : null}
+              {passwordUpdated ? <Notice tone="success">Password updated. The employee can now sign in with their login name or email and this password.</Notice> : null}
               <Field label="New password">
                 <input autoComplete="new-password" className="field" maxLength={ADMIN_SET_PASSWORD_LENGTH} minLength={ADMIN_SET_PASSWORD_LENGTH} onChange={(event) => setNewPassword(event.target.value)} type="password" value={newPassword} />
               </Field>

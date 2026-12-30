@@ -43,12 +43,32 @@ The deadline is the revised date, else the due date, else the planned date. Days
 | Home figures | `get_home_my_work` |
 | Quick delegation | `get_home_delegation_counts` (work the leader gave, so it is a different question) |
 | Task Control Overview, People, branch and department | `get_employee_task_progress` |
+| Task Control Assigned | `get_task_assignments_v1`: what is assigned, not work done (below) |
 | Task Control Tasks | `get_task_evidence_workspace`; each row says if it is counted and why not |
 | Person report, Dashboard, EM report | `get_task_performance_dashboard_v1`, lists from `get_task_performance_records_v1` |
 | A coordinator's "Your work" | `get_pc_home_work_v1`, `get_pc_work_list_v1`: their own and supervised work. Today also has their own open FMS steps with a later date (0641), so it can be higher than the dark card |
 | Tasks pages | `task_workspace_page` and `fms_workspace_rows`: one row per task, one page each for tasks and FMS |
 
 The Tasks pages list work rather than score it, so My tasks and FMS together make up a person's Home figure.
+
+## Assigned: what a person has been given (migration 0665)
+
+Task Control > **Assigned** answers another question: which tasks a person has, not how much work is done. It has no dates
+and no scores, and its numbers are never compared with the ones above. `task_assignment_rows_v1` gives one row for each
+thing given to a person; the counts and the lists both read it.
+
+| Kind | Counted |
+|---|---|
+| Recurring | an active schedule for that person whose last day is not over; a paused one is left out |
+| One-time | an open one-time task (not completed or rejected), or a one-time schedule whose task does not exist yet |
+| As needed | a standing duty (`as_required`); these are stored inactive because they never run by themselves |
+
+FMS steps and CRM follow-ups are not in it. Everyone in the roster is listed, with 0 where there is nothing. A duty set for
+another branch or department than the person's is counted and marked: `get_my_on_demand_duties` does not offer it to them.
+`get_person_task_list_v1` gives one person's list: their own (**My task list** in Tasks), a leader's people, and for a
+Process Coordinator the people they coordinate or follow up (**Supervising**).
+
+In Tasks, `task_workspace_page` takes `kind` `repeating` (on a calendar) and `as_needed`; `recurring` is both, as in the search.
 
 ## Why the screens differed before 0618
 

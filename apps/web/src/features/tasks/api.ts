@@ -541,11 +541,13 @@ export async function recordAvailabilityRange(
 }
 
 
+/** One kind of work alone (0665): "repeating" comes back on a calendar, "as_needed" is a duty that was started. */
+export type TaskTypeFilter = "all" | "repeating" | "one_time" | "as_needed";
 export type TaskPage = Omit<TaskPageScope, "ids"> & Readonly<{ tasks: TaskBundle[] }>;
 
-export async function loadTaskPage(viewerId: string, tenantId: string, view: TaskWorkspaceView, status: TaskPageStatus, offset = 0, calendarScope?: TaskDateScope): Promise<TaskPage> {
+export async function loadTaskPage(viewerId: string, tenantId: string, view: TaskWorkspaceView, status: TaskPageStatus, offset = 0, calendarScope?: TaskDateScope, type: TaskTypeFilter = "all"): Promise<TaskPage> {
   const { data, error } = await retryInterruptedRead(() => calendarScope
-    ? supabase.rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope }, p_offset: offset, p_limit: TASK_PAGE_SIZE })
+    ? supabase.rpc("task_workspace_page", { p_filter: { ...defaultTaskSearch(), mode: "board", subsection: view, status, scope: calendarScope, kind: type }, p_offset: offset, p_limit: TASK_PAGE_SIZE })
     : supabase.rpc("task_feed_page", { p_view: view, p_status: status, p_offset: offset, p_limit: TASK_PAGE_SIZE }));
   fail("Load task page", error);
   const scope = decodeTaskPage(data);
