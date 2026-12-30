@@ -202,7 +202,7 @@ who build workflows, the designs.
 - [ ] Add user in a franchise (2026-11-06, 0386; order 2026-11-10): **Add user** asks **Franchise / location**, then **Store / branch**, then **Department** and **Designation**, then name, phones, emails, **Reports to**, buddies, **System role** and password; one-franchise / one-store managers get theirs chosen. The employee editor shows **Franchise** read-only (moving franchise = Super Admin transfer). Kiara: no new read tool.
 - [ ] Leadership hierarchy (2026-11-09, 0397): **Super Admin** does everything. **Admin** sees every franchise and store, adds and edits users, adds franchises and stores, manages tasks, Task Control templates and leave, but no longer builds FMS workflows or forms, changes Settings or notification rules, or deletes anything. **Director** = Admin limited to chosen franchises and stores: **Add user** / **Edit** > System role **Director** > **Franchises and stores they oversee** (tick **Whole <franchise> franchise** and/or single stores; no Department, Designation, store, Reports to or buddies). Role column shows **Director**. Users > **Franchises** for Admin and Director: **Add franchise** (Admin), **Add store** (Admin; Director in their franchise). Delete buttons for tasks and templates are shown only to Super Admin (`tasks.delete`). Kiara: no new read tool (organisation administration; Kiara stays read-only).
 - [ ] Franchise isolation (0387): Kiara's tools read through the asker's scoped section RPCs; eval cases `fr-*` with `eval.franchise.fixture.sql`. CRM customer data stays shared by every store (owner decision 2026-11-06). Kiara: no new read tool.
-- [ ] Add an employee: **Add user** (allowed roles only).
+- [ ] Add an employee: **Add user** (allowed roles only). The login name is the first and last names in lowercase without spaces. A Super Admin can edit it in **Employee details**.
 - [ ] Set someone's login password: open the employee, **Set login password** (allowed roles only).
 - [ ] Hand over work (2026-11-02, 0369; administrators): open the employee, **Reassign tasks** opens Task Control with **Reassign all open work** for them.
 - [ ] Delete an employee (2026-11-02, 0368; Super Admin): open the employee, **Delete user**, confirm. Login locked for good, personal details wiped, gone from Users; past work shows **Removed employee**. Cannot be undone.
@@ -667,6 +667,13 @@ Replaces the matching lines of 2026-12-22.
 - Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
 - Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
 
+## 30 December 2026: Call Diagnostics and honest call setup (0668)
+
+- [ ] Calls > **Diagnostics** (**Review calls**): **Phones** with **Not logging** / **All**, **Call logging**, **Calling from JewelOS**, **Recording**, and a press on a phone for the rest; in the Android app **This phone** with **Run Diagnostics** and **Retry Connection**.
+- [ ] **Making calls is not switched on for you**: Calls for a person with **Open Calls** but not **Make calls**.
+- [ ] **Allow call logging**: after **5 of 5 allowed** it says **Calls reach JewelOS** or offers **Retry connection**; **This phone cannot record calls**.
+- [ ] No new Kiara tool: the report is about phones and is for administrators.
+
 ## 30 December 2026: one bottom bar, calls by official number, the pop-up once a day
 
 - [ ] Phone: the bottom bar is Home, Tasks, Calls, Alerts, **All apps** on every page. The menu button at the top left lists the section's own pages; the page's name stands under the section's name.
@@ -682,3 +689,9 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Phone: notifications are the bell at the top right; the profile photo at the top left of Home opens All apps with the profile and Settings.
 - [ ] All apps no longer has **New task** or **Dark mode** (this replaces the 22 December note); the sun and moon switch is in the top bar.
 - No new Kiara tool: only the place of the buttons changed.
+
+## 30 December 2026: shifts in Attendance (0671)
+
+- [ ] Attendance > **Setup** > **Shifts** > **Add shift**: **Name**, **Fixed times** / **By day** / **By hours**, **Hours for a full day** or **Hours in a day**, **People**, the day they join or leave from, **Remove shift**.
+- [ ] Salary > **Monthly salary**: **Paid by** comes from the shift for people in one.
+- No new Kiara tool: shifts are set up by HR and decide salary, which Kiara never reads. No new permission: "Set up attendance" covers it. No new Developer Mode part: Setup's switch covers it.

@@ -63,9 +63,11 @@ object CallStore {
   fun recorderConfirmed(context: Context): Boolean = prefs(context).getBoolean("recorderConfirmed", false)
   fun noteRecording(context: Context, found: Boolean) {
     val prefs = prefs(context)
-    if (found) prefs.edit().putBoolean("recorderFound", true).putInt("recorderMisses", 0).apply()
+    if (found) prefs.edit().putBoolean("recorderFound", true).putLong("recorderFoundAt", System.currentTimeMillis()).putInt("recorderMisses", 0).apply()
     else prefs.edit().putInt("recorderMisses", prefs.getInt("recorderMisses", 0) + 1).apply()
   }
+  /** When a recording was last found (app 8); 0 when never. */
+  fun recorderFoundAt(context: Context): Long = prefs(context).getLong("recorderFoundAt", 0L)
   /** The person was taken to the Phone app's call settings to switch auto recording on. */
   fun confirmRecorder(context: Context) { prefs(context).edit().putBoolean("recorderConfirmed", true).putInt("recorderMisses", 0).apply() }
 

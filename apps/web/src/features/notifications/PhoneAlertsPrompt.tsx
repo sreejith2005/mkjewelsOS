@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRinging, X } from "@/components/icons";
 import { Button } from "@/components/ui";
-import { sendNativeCalls } from "@/features/calling/nativeCalls";
+import { onPhoneReturn, sendNativeCalls } from "@/features/calling/nativeCalls";
 import { browserAlertState, browserAlertsStarted, turnOnBrowserAlerts } from "./browserAlerts";
 import { phoneAlertsAvailable, phoneAlertsStatus, startPhoneAlerts } from "./phoneAlerts";
 
@@ -16,12 +16,15 @@ const TEXT: Readonly<Record<Need, readonly [title: string, text: string, action:
   app_background: ["Keep JewelOS running", "Allow JewelOS to run in the background, so reminders and calls come on time.", "Allow"],
   app_autostart: ["One more switch", "This phone stops apps in the background. Switch JewelOS on in the list that opens.", "Open the list"],
 };
-/** Advice that has no button is shown at most once a week; a real question once each time JewelOS starts. */
-const WEEK = 7 * 86_400_000;
+/**
+ * Advice that has no button is shown at most once a week; running in the background, once closed with "Not now", at most once
+ * a day; another question once each time JewelOS starts.
+ */
+const DAY = 86_400_000;
+const pause = (need: Need) => !TEXT[need][2] ? 7 * DAY : need === "app_background" || need === "app_autostart" ? DAY : 0;
 const seenKey = (need: Need) => `jewelos.alertsPrompt.${need}`;
 function seenRecently(need: Need): boolean {
-  if (TEXT[need][2]) return false;
-  try { return Date.now() - Number(window.localStorage.getItem(seenKey(need)) ?? 0) < WEEK; } catch { return false; }
+  try { return Date.now() - Number(window.localStorage.getItem(seenKey(need)) ?? 0) < pause(need); } catch { return false; }
 }
 
 async function appNeed(profileId: string): Promise<Need | null> {
@@ -46,22 +49,33 @@ export function PhoneAlertsPrompt({ profileId }: Readonly<{ profileId: string }>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const closed = useRef(false);
+  const look = useRef(() => undefined as void);
+  // A question of Android's is up: some phones do not say when it is answered, so it is looked at for a minute.
+  const [asked, setAsked] = useState(0);
   const app = phoneAlertsAvailable();
   useEffect(() => {
     let alive = true;
     closed.current = false;
     const read = () => { void (app ? appNeed(profileId) : browserNeed(profileId)).then((next) => { if (alive && !closed.current) setNeed(next && !seenRecently(next) ? next : null); }).catch(() => undefined); };
+    look.current = () => { if (!closed.current) read(); };
     const timer = window.setTimeout(read, 1_500);
-    // Back from the phone's settings.
-    const onVisible = () => { if (document.visibilityState === "visible" && !closed.current) read(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { alive = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+    // Back from the phone's questions or settings.
+    const onVisible = () => { if (document.visibilityState === "visible") look.current(); };
+    if (!app) document.addEventListener("visibilitychange", onVisible);
+    const stop = app ? onPhoneReturn(() => look.current()) : () => document.removeEventListener("visibilitychange", onVisible);
+    return () => { alive = false; window.clearTimeout(timer); stop(); };
   }, [app, profileId]);
+  useEffect(() => {
+    if (!asked || !need) return;
+    const every = window.setInterval(() => look.current(), 3_000);
+    const enough = window.setTimeout(() => window.clearInterval(every), 60_000);
+    return () => { window.clearInterval(every); window.clearTimeout(enough); };
+  }, [asked, need]);
   if (!need) return null;
   const [title, text, action] = TEXT[need];
   const close = () => {
     closed.current = true;
-    if (!action) try { window.localStorage.setItem(seenKey(need), String(Date.now())); } catch { /* asked again next time */ }
+    if (pause(need)) try { window.localStorage.setItem(seenKey(need), String(Date.now())); } catch { /* asked again next time */ }
     setNeed(null);
   };
   const allow = async () => {
@@ -70,7 +84,7 @@ export function PhoneAlertsPrompt({ profileId }: Readonly<{ profileId: string }>
       if (need === "allow") {
         const state = await turnOnBrowserAlerts(profileId);
         if (state === "blocked") setNeed("blocked"); else close();
-      } else await sendNativeCalls("calls.access", { what: need === "app_background" ? "battery" : need === "app_autostart" ? "autostart" : "app" });
+      } else { setAsked(asked + 1); await sendNativeCalls("calls.access", { what: need === "app_background" ? "battery" : need === "app_autostart" ? "autostart" : "app" }); }
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Notifications could not be switched on. Try again."); }
     finally { setBusy(false); }
   };

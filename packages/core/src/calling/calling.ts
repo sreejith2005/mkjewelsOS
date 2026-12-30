@@ -433,7 +433,7 @@ export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; cou
 // ---------------------------------------------------------------------------------------------------------------------
 export const CALLS_PATH = "/calls";
 /** "settings" (migration 0596): the interaction form, for people with "Link the interaction form". */
-export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights", "settings"] as const;
+export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "diagnostics", "lists", "insights", "settings"] as const;
 export type CallsTab = (typeof CALLS_TABS)[number];
 
 /** The section's address for one tab (Home has none). */
@@ -570,6 +570,8 @@ export function officeSimOf(call: Readonly<{ sim?: string | undefined; channel?:
   return { act: call.channel === "whatsapp" && first && Object.values(sims).every((office) => office !== null) ? "drop" : "wait" };
 }
 
+/** A number that is both on the profile and in the official list names its person twice; once is enough. */
+const onePerName = <T extends Readonly<{ name: string }>>(users: readonly T[]): T[] => users.filter((user, index) => users.findIndex((other) => other.name === user.name) === index);
 /** An official number in Calls > Settings: its switch, who uses it and whether its SIM was found. */
 export type CallNumberUserState = "sim" | "chosen" | "waiting" | "personal" | "no_access";
 export const CALL_NUMBER_STATES: Readonly<Record<CallNumberUserState, string>> = {
@@ -584,7 +586,7 @@ export function parseCallLogRule(value: unknown): CallLogRuleSetup {
     numbers: (Array.isArray(row.numbers) ? row.numbers : []).flatMap((item: unknown) => {
       const number = objectOf(item);
       return typeof number.phone === "string" ? [{ phone: number.phone, owner: typeof number.owner === "string" ? number.owner : "", on: number.on === true,
-        users: (Array.isArray(number.users) ? number.users : []).flatMap((entry: unknown) => { const user = objectOf(entry); return typeof user.name === "string" ? [{ name: user.name, state: typeof user.state === "string" && Object.hasOwn(CALL_NUMBER_STATES, user.state) ? user.state as CallNumberUserState : "waiting" as const }] : []; }) }] : [];
+        users: onePerName((Array.isArray(number.users) ? number.users : []).flatMap((entry: unknown) => { const user = objectOf(entry); return typeof user.name === "string" ? [{ name: user.name, state: typeof user.state === "string" && Object.hasOwn(CALL_NUMBER_STATES, user.state) ? user.state as CallNumberUserState : "waiting" as const }] : []; })) }] : [];
     }),
   };
 }
@@ -643,6 +645,14 @@ export const CALL_PHONE_ISSUES = {
   missing: ["Some calls are missing", "The phone is sending them again."],
 } as const satisfies Readonly<Record<string, readonly [problem: string, remedy: string]>>;
 export type CallPhoneIssueKind = keyof typeof CALL_PHONE_ISSUES;
+/** What to tell the person about their own phone. */
+export const MY_PHONE_PROBLEMS: Readonly<Record<CallPhoneIssueKind, string>> = {
+  no_office_number: "Your office number is not right in Users. Ask an admin to correct it.", signed_out: "This phone was signed out. Sign out and in again.", old_app: "This JewelOS app is old. Install the update.",
+  not_allowed: "Call history is not allowed on this phone.", sim_not_chosen: "Choose which SIM has your official number.", silent: "This phone stopped sending its calls.",
+  refused: "Some calls could not be saved. The phone tries again by itself.", missing: "Some calls are missing. The phone is sending them again.",
+};
+/** The first app that reports about its phone, for Call Diagnostics (migration 0668). */
+export const DIAGNOSTICS_APP_VERSION = 8;
 export type CallPhoneProblem = Readonly<{ id: string; person_id: string; name: string; department: string | null; kind: CallPhoneIssueKind; since: string }>;
 const phoneIssueKind = (value: unknown): CallPhoneIssueKind | null => typeof value === "string" && Object.hasOwn(CALL_PHONE_ISSUES, value) ? value as CallPhoneIssueKind : null;
 /** Reads calls_phone_problems_v1; a kind this app does not know yet is left out. */

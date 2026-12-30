@@ -148,3 +148,12 @@ it("names the saved PDF after the person and the month until the person is back"
   expect(document.title).toBe("Asha Demo - February 2026 - Salary slip");
   fireEvent.pointerDown(document.body); expect(document.title).toBe("JewelOS");
 });
+
+it("takes how a person is paid from their shift", async () => {
+  const shift = { id: "s", name: "Nine hours", kind: "hours", shift_start: null, shift_end: null, grace_minutes: 0, full_day_minutes: 540, half_day_minutes: 270 };
+  api.loadSalaryPeople.mockResolvedValue({ ...people, people: [{ ...people.people[1], can_change: true, gross: 27_000, shift }] }); api.loadLetterhead.mockResolvedValue({});
+  open(3, "pay");
+  expect(await screen.findByText("Nine hours, 9 hours")).toBeTruthy();
+  expect(screen.queryByLabelText("Paid by, Bina Demo")).toBeNull();
+  expect([screen.getByText("₹900"), screen.getByText("₹100")]).toHaveLength(2);
+});

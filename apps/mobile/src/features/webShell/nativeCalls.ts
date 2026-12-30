@@ -39,6 +39,18 @@ export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolea
 }
 
 /**
+ * Android takes one permission question at a time: a second one asked meanwhile is cancelled and comes back as refused for
+ * good. On a new phone the notifications' question and call logging's came together, so each waits for the one before it.
+ */
+let asking: Promise<unknown> = Promise.resolve();
+function askAndroid(permissions: Permission[]): Promise<Readonly<Record<string, string>>> {
+  const answer = asking.then(() => PermissionsAndroid.requestMultiple(permissions));
+  asking = answer.catch(() => undefined);
+  // Android can only ask over an open screen.
+  return answer.catch(() => { throw new Error("activity_required"); });
+}
+
+/**
  * Sends one page command to Android. `origin` is the app's own web origin (from its configuration, never from the
  * page): Android keeps it so the after-call card floating over other apps loads only JewelOS (app 4).
  */
@@ -48,18 +60,21 @@ export async function sendCallsCommand(command: CallsCommand, origin?: string): 
   if (Platform.OS !== "android") throw new Error("unsupported_device");
   const permissions = callsPermissionsFor(command.kind, command.kind === "calls.settings" && command.incoming === true, Number(Platform.Version),
     command.kind === "calls.settings" && command.whatsapp === true);
+  let shellPermissions: Readonly<Record<string, string>> | undefined;
   if (permissions.length) {
-    const result = await PermissionsAndroid.requestMultiple(permissions);
+    const result = shellPermissions = await askAndroid(permissions);
     // Dialling works without the call log or the recordings (the call is still placed and logged by the page);
     // only the dialler permission is required for an automatic call, and the app falls back to the dial pad without it.
     // Calls from clients need what they ask for; WhatsApp calls still log numbers without the contacts.
     // Logging every call needs the phone state and the call history; recordings and direct calling are asked for, not required.
     const required: Permission[] = [PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE, PermissionsAndroid.PERMISSIONS.READ_CALL_LOG];
     if (command.kind === "calls.settings" && command.incoming === true && required.some((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED)) {
-      throw new Error("permission_denied");
+      // Kept for Call Diagnostics: refused once, or for good.
+      await module.command(JSON.stringify({ kind: "calls.status", requestId: command.requestId, shellPermissions })).catch(() => undefined);
+      throw new Error(required.some((permission) => result[permission] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? "permission_blocked" : "permission_denied");
     }
   }
-  const reply = await module.command(JSON.stringify(origin ? { ...command, shellOrigin: origin } : command));
+  const reply = await module.command(JSON.stringify({ ...command, ...(origin ? { shellOrigin: origin } : {}), ...(shellPermissions ? { shellPermissions } : {}) }));
   const value: unknown = reply ? JSON.parse(reply) : {};
   return JSON.stringify({ kind: "calls.reply", requestId: command.requestId, ok: true, data: value && typeof value === "object" ? value : {} });
 }

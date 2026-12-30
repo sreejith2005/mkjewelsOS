@@ -35,7 +35,7 @@ export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, per
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : officePhone ? <CallSetupPrompt officeNumber={history.officeNumber} /> : byNumber && (office.ask || office.error) ? <OfficeSimSheet office={office} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : officePhone ? <CallSetupPrompt officeNumber={history.officeNumber} person={person} /> : byNumber && (office.ask || office.error) ? <OfficeSimSheet office={office} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
     </>
   );
 }

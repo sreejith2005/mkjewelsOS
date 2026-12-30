@@ -701,6 +701,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] My days calendar and list; Ask for correction; HR approves under Requests > To review; the day turns Present; a reject needs a reason; nobody decides their own.
 - [ ] Team > Day / Week / Month with store filter; a person's month opens from a row.
 - [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours. No Part A or Part B anywhere.
+- [ ] Setup > Shifts (0671): a **Fixed times** shift from 14:00 with one person: at 12:30 they are not marked absent, late only after 14:00 plus grace, and Overview shows their shift. A **By day** shift of 9 hours: 8 hours is a half day. A **By hours** shift of 9: Monthly salary shows Hours and the rate per hour ÷ 9; the slip counts the hours. People in no shift: unchanged. An Admin cannot put themselves in a shift.
 - [ ] Salary > PF and PT: a group with people ticked; the cut is on their slips and on nobody else's.
 - [ ] Salary > Payroll for last month: **Salary slip** and **Detailed slip** show the same net, each one A4 page with logo and footer; a full month pays the gross; Print all slips gives one page each; Publish slips, and the person sees and prints it.
 - [ ] Salary > Payroll: tick one person, **Publish selected** publishes only theirs; **Unpublish selected** takes it out of their My slips. Save as PDF on a computer and on an iPhone: one page, named "Person - Month Year - Salary slip".
@@ -779,3 +780,13 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Switch a number off: its calls stop; on: they come again. A person without **Manage permissions** does not see the card and is refused by `calls_log_rule_save_v1`.
 - [ ] At 390 px: the bell with its unread count is in the top bar on every page and opens the recent notifications. **CRM** in the bottom bar opens CRM V1, and stays in CRM V2 when that is open. The profile photo on Home opens All apps with Settings and Sign out; Back closes it. A person without CRM does not see it.
 - [ ] All apps on a phone has no **New task** or **Dark mode**, only the profile and **Sign out**. The sun and moon switch in the top bar still changes the theme.
+
+### The app answers, and Call Diagnostics (0668, app 8)
+
+- [ ] New install on a Samsung: sign in, leave Android's first question open for a minute, then allow everything. No "not answering"; the setup ends with **Calls reach JewelOS**.
+- [ ] Update over app 6: nothing is asked again, calls go on.
+- [ ] Refuse Call logs twice: **Open Android settings** opens the app's settings; allow it there, come back: the step is done without a reload.
+- [ ] **Keep JewelOS running** > **Allow** > Android's own question > Allow: the card goes away by itself and does not come back.
+- [ ] Flight mode, then a call, then online again: the call arrives once. Restart the phone: calls go on without opening JewelOS.
+- [ ] Calls > **Diagnostics** on a computer and in the app: the phone model, SIM, permissions, battery and last sync are right; **Retry Connection** ends within seconds, also in flight mode. Without **Review calls** the tab is not there.
+- [ ] A salesperson with **Open Calls** and no **Make calls** sees what is switched on, not a red refusal.
