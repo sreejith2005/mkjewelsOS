@@ -1,4 +1,4 @@
--- 0664: the CRM Dashboard's clients, read fast. Same clients, labels and filters (synthetic only).
+-- 0667: the CRM Dashboard's clients, read fast. Same clients, labels and filters (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -8,11 +8,11 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; i integer; c uuid;
 begin
-  insert into tenants(name, slug) values ('0664 test', 'speed-0664') returning id into t;
+  insert into tenants(name, slug) values ('0667 test', 'speed-0667') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into fx values ('tenant', t);
   for i in 1..4 loop
-    perform customer.find_or_create_client(t, '98200664' || lpad(i::text, 2, '0'), 'Zzq Dash ' || i, 'walkin', now() - make_interval(days => i));
+    perform customer.find_or_create_client(t, '98200667' || lpad(i::text, 2, '0'), 'Zzq Dash ' || i, 'walkin', now() - make_interval(days => i));
     select id into c from customer.clients_all where tenant_id = t and primary_name = 'Zzq Dash ' || i;
     insert into fx values ('c' || i, c);
   end loop;
