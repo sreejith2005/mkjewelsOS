@@ -94,7 +94,7 @@ function Detailed({ sheet, letterhead }: Page) {
     <Step last={[`Paid ${unit}`, u.late ? `${units(u.present)} − ${units(u.late)}` : "", units(u.effective)]} lines={[
       [`Total ${unit} in the month`, hours ? `${units(u.total / sheet.full_day_hours)} days of ${units(sheet.full_day_hours)} hours` : "", units(u.total)],
       [`${hours ? "Hours" : "Days"} counted as present`, about ? `With ${about}` : "", units(u.present)],
-      [`${hours ? "Hours" : "Days"} not paid`, count("absent") ? `${count("absent")} absent` : "", units(u.absent)],
+      [`${hours ? "Hours" : "Days"} not paid`, [count("absent") ? `${count("absent")} absent` : "", count("no_data") ? `${count("no_data")} without attendance records` : ""].filter(Boolean).join(", "), units(u.absent)],
       u.late ? ["Cut for coming late", `${count("late")} late days`, `−${units(u.late)}`] : null]} title="1. Your attendance" />
     <Step last={["Salary earned", `${rs(sheet.gross)} ÷ ${units(sheet.divisor)} × ${units(u.effective)}, in whole rupees`, rs(sheet.earned)]} lines={[
       ["Monthly gross", "", rs(sheet.gross)], [`Salary for one ${one}`, `${rs(sheet.gross)} ÷ ${units(sheet.divisor)} ${unit}`, rs(sheet.rate)]]} title="2. How it is worked out" />

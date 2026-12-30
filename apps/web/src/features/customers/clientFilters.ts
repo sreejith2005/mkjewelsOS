@@ -2,3 +2,4 @@
 export { GroupEditor } from "./CustomerFilterBuilder";
 export { CustomerExportDialog } from "./CustomerExportDialog";
 export * from "./CustomerSavedFilters";
+export { CustomerColumnsDrawer } from "./CustomerColumnPicker";

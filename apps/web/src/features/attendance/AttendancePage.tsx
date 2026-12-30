@@ -78,7 +78,7 @@ function FullAttendance({ search, navigate, workingStatus = false, audit = false
         : tab === "team" ? <TeamTab home={home} navigate={navigate} onChanged={changed} register={home.can.view_team} search={search} workingStatus={workingStatus} />
         : tab === "salary" ? <Salary all={home.can.salary_all ?? 0} level={home.can.salary ?? 0} navigate={navigate} search={search} />
         : tab === "audit" ? <Audit />
-        : <Setup payroll={home.can.payroll} />}
+        : <Setup payroll={home.can.payroll} rules={home.can.rules ?? true} />}
     </div>
   );
 }

@@ -46,6 +46,8 @@ insert into attendance.requests(tenant_id, user_profile_id, kind, work_date, to_
   ('66410000-0000-4000-8000-000000000001', pg_temp.who(6), 'on_duty', pg_temp.today(), pg_temp.today(), 'Zzq supplier', 'Pick up trays', 'approved');
 
 -- ------------------------------------------------------------------ who may see what
+-- The rules have their own right since 0675; here HR is given it.
+insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect) values (pg_temp.who(7), '66410000-0000-4000-8000-000000000001', 'attendance.rules', 'grant');
 create function pg_temp.names(p jsonb, p_mine boolean default null) returns text language sql as $$
   select string_agg(replace(x->>'name', 'ZZQ ', ''), ',' order by x->>'name') from jsonb_array_elements(p->'people') x where p_mine is null or (x->>'mine')::boolean = p_mine $$;
 create function pg_temp.reg() returns jsonb language sql as $$ select public.attendance_register(pg_temp.today(), pg_temp.today()) $$;
@@ -55,7 +57,7 @@ set local role authenticated;
 select pg_temp.act(2);
 select is(attendance_home()->'can'->>'view_team', 'true', 'a coordinator has the Team page');
 select is(attendance_home()->'can'->>'coordinates', 'true', 'as a coordinator');
-select is((attendance_home()->'can') - array['check_in', 'view_team', 'coordinates'], '{"review": false, "manage": false, "payroll": false, "salary": 0, "salary_all": 0}'::jsonb, 'and nothing else of Attendance');
+select is((attendance_home()->'can') - array['check_in', 'view_team', 'coordinates'], '{"rules": false, "review": false, "manage": false, "payroll": false, "salary": 0, "salary_all": 0}'::jsonb, 'and nothing else of Attendance');
 select is(pg_temp.names(pg_temp.reg()), 'ACCOUNTS,CRM,DRIVER,HR,OWNER,PCONE,PCTWO,SELLER', 'everyone in the company''s stores');
 select is(pg_temp.names(pg_temp.reg(), true), 'HR,OWNER,PCONE,PCTWO,SELLER', 'with the people of their own departments marked');
 select is((select x->>'department' from jsonb_array_elements(pg_temp.reg()->'people') x where x->>'name' = 'ZZQ DRIVER'), 'Zzq Drivers', 'and each person''s department');

@@ -21,7 +21,8 @@ import { shiftText } from "./shift";
 
 type Part = "people" | "shifts" | "approvers" | "locations" | "holidays" | "rules";
 
-export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
+/** `rules`: the Rules tab has its own permission (attendance.rules, 0675); the database refuses its changes too. */
+export function Setup({ payroll, rules = true }: Readonly<{ payroll: boolean; rules?: boolean }>) {
   const [part, setPart] = useState<Part>("people");
   const state = useAttendanceLoad(() => loadAttendanceSetup(), "setup");
   if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
@@ -29,7 +30,7 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const setup = state.data;
   return (
     <div className="space-y-3">
-      <Segmented historyKey="attendance-setup" label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "shifts", label: "Shifts" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
+      <Segmented historyKey="attendance-setup" label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "shifts", label: "Shifts" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, ...(rules ? [{ id: "rules" as const, label: "Rules" }] : [])]} value={part} />
       {part === "people" ? <People payroll={payroll} setup={setup} />
         : part === "shifts" ? <Shifts settings={setup.settings} />
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
@@ -383,7 +384,7 @@ function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: Attendance
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
           <label className="block"><span className="label">Attendance started on</span><input className="field" onChange={(event) => setStart(event.target.value)} type="date" value={start} /></label>
           <Button disabled={start === startedOn} onClick={() => saveAttendanceStart(start).then(() => { toast.success("Start date saved"); onSaved(); }).catch((cause: unknown) => toast.error(errorMessage(cause)))} type="button" variant="secondary">Save start date</Button>
-          <p className="basis-full text-xs text-task-text-muted">Days before it show as “Not started”, never absent.</p>
+          <p className="basis-full text-xs text-task-text-muted">Days before it show as “Not started”, never absent. They are not paid.</p>
         </div>
         <div className="space-y-2">
           <Switch checked={value.auto_absent} hint="People set to “Must check in” who have not checked in by the time below (not on week off, holiday or approved leave) are marked absent; their tasks, CRM follow-ups and FMS steps for the day go to their buddy. A later check-in gives the work back." label="Mark absent when nobody checks in" onChange={(next) => set("auto_absent", next)} />

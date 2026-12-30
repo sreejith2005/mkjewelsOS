@@ -60,6 +60,10 @@ insert into fx select 'director', id from m;
 
 update public.user_profiles set created_at = '2026-01-01' where tenant_id = pg_temp.fid('tenant');
 insert into attendance.settings (tenant_id, started_on, full_day_minutes, month_days) values (pg_temp.fid('tenant'), '2026-12-01', 480, 'fixed_30');
+-- Only recorded days are paid (0675): everyone works 10:00 to 18:00 on every day until the end of August.
+insert into attendance.punches (tenant_id, user_profile_id, work_date, kind, at, source, place)
+select u.tenant_id, u.id, d::date, k.kind, (d::date + k.at) at time zone 'Asia/Kolkata', 'device', 'field'
+  from public.user_profiles u, generate_series('2026-01-01'::date, '2026-08-31', '1 day') d, (values ('in', time '10:00'), ('out', time '18:00')) k(kind, at) where u.tenant_id = pg_temp.fid('tenant');
 create function pg_temp.sheet(p_who text, p_month date) returns jsonb language sql as $$
   select x from jsonb_array_elements(public.attendance_salary(p_month)) x where x ->> 'user_id' = pg_temp.fid('profile_' || p_who)::text $$;
 create function pg_temp.pay(p_who text, p jsonb) returns integer language sql as $$ select public.salary_pay_save(jsonb_build_array(p || jsonb_build_object('user_id', pg_temp.fid('profile_' || p_who)))) $$;

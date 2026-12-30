@@ -65,3 +65,10 @@ it("leaves the coordinators' rule out before the database has it", async () => {
   await screen.findByText("Face check");
   expect(screen.queryByText("Process Coordinators")).toBeNull();
 });
+
+it("leaves the Rules tab out for someone who sets up attendance without the rules", async () => {
+  render(<Setup payroll={false} rules={false} />);
+  await screen.findByRole("button", { name: "Holidays" });
+  expect(screen.queryByRole("button", { name: "Rules" })).toBeNull();
+  expect(api.loadCheckInRule).not.toHaveBeenCalled();
+});

@@ -42,7 +42,7 @@ import { customerSearchOffCount, customerSearchOffSummary } from "@jewelos/core/
 
 // Opened by a press, so they stay out of the page until then.
 const GroupEditor = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.GroupEditor })));
-const CustomerColumnsDrawer = lazy(() => import("@/features/customers/CustomerColumnPicker").then((module) => ({ default: module.CustomerColumnsDrawer })));
+const CustomerColumnsDrawer = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerColumnsDrawer })));
 const CustomerFoundIn = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.CustomerFoundIn })));
 const CustomerExportDialog = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerExportDialog })));
 const savedScreens = () => import("@/features/customers/clientFilters");

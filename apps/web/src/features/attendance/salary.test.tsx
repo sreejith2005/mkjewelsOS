@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { SalarySlip } from "@jewelos/core/attendance";
+import { shiftMonths, type SalarySlip } from "@jewelos/core/attendance";
 import { afterEach, expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadPayslips: vi.fn(), loadLetterhead: vi.fn(), publishSalary: vi.fn(), unpublishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
+const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadSalaryDays: vi.fn(), loadPayslips: vi.fn(), loadLetterhead: vi.fn(), publishSalary: vi.fn(), unpublishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
 vi.mock("@jewelos/data/attendance/salary", () => api);
 vi.mock("@jewelos/data/profile/photos", () => ({ loadProfilePhotos: vi.fn().mockResolvedValue({}) }));
+import { indiaToday } from "./parts";
 import { Salary } from "./Salary";
 import { SalarySheetView } from "./SalarySheetView";
 
@@ -19,7 +20,7 @@ const people = { level: 3, all: 3, full_day_hours: 8, month_days: "fixed_30", gr
   { id: "u", name: "Asha Demo", code: null, branch: "BANDRA", department: null, designation: null, unit: "days", gross: null, joined_on: null, group_id: null, can_change: true },
   { id: "v", name: "Bina Demo", code: null, branch: "BANDRA", department: null, designation: null, unit: "days", gross: 60_000, joined_on: null, group_id: null, can_change: false }] };
 const open = (level: number, view = "", all = level) => render(<Salary all={all} level={level} navigate={() => undefined} search={`?tab=salary&view=${view}`} />);
-const tabs = () => ["Payroll", "Monthly salary", "PF and PT", "Slip details", "Who sees salary"].filter((name) => screen.queryByRole("button", { name }) ?? screen.queryByRole("tab", { name }));
+const tabs = () => ["Payroll", "Calculation", "Monthly salary", "PF and PT", "Slip details", "Who sees salary"].filter((name) => screen.queryByRole("button", { name }) ?? screen.queryByRole("tab", { name }));
 afterEach(() => { cleanup(); Object.values(api).forEach((mock) => mock.mockReset()); });
 
 it("shows somebody without access their own slips only, also when the address asks for more", async () => {
@@ -32,9 +33,9 @@ it("shows somebody without access their own slips only, also when the address as
 
 it("shows the parts each level has", async () => {
   api.loadSalary.mockResolvedValue([]); api.loadLetterhead.mockResolvedValue({});
-  open(1); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Monthly salary"]); cleanup();
-  open(2); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Monthly salary", "PF and PT", "Slip details"]); cleanup();
-  open(3); await screen.findByText("Nobody here"); expect(tabs()).toHaveLength(5);
+  open(1); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Calculation", "Monthly salary"]); cleanup();
+  open(2); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Calculation", "Monthly salary", "PF and PT", "Slip details"]); cleanup();
+  open(3); await screen.findByText("Nobody here"); expect(tabs()).toHaveLength(6);
 });
 
 it("saves only the monthly gross that was typed and shows the rates that follow", async () => {
@@ -156,4 +157,43 @@ it("takes how a person is paid from their shift", async () => {
   expect(await screen.findByText("Nine hours, 9 hours")).toBeTruthy();
   expect(screen.queryByLabelText("Paid by, Bina Demo")).toBeNull();
   expect([screen.getByText("₹900"), screen.getByText("₹100")]).toHaveLength(2);
+});
+
+const lastMonth = shiftMonths(indiaToday(), -1);
+it("has no slip for a month without attendance, but still takes back a published one", async () => {
+  api.loadLetterhead.mockResolvedValue({});
+  api.loadSalary.mockResolvedValue([sheet({ month: lastMonth, ready: false, salary_set: true, has_attendance: false, published: { at: "2026-12-01T00:00:00Z", net: 100, version: 1 } }), sheet({ user_id: "v", name: "Bina Demo", month: lastMonth, ready: false, salary_set: false, has_attendance: true })]);
+  open(3);
+  expect(await screen.findByText("No attendance in this month")).toBeTruthy(); expect(screen.getByText("Monthly salary not set")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Print all slips" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByLabelText("Select Asha Demo") as HTMLInputElement).disabled).toBe(false);
+  fireEvent.click(screen.getByText("Asha Demo"));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/There is no slip to print or publish/)).toBeTruthy(); expect(dialog.queryByRole("article")).toBeNull();
+  expect((dialog.getByRole("button", { name: "Print or save as PDF" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("prints and publishes nothing of a month that is not over", async () => {
+  api.loadLetterhead.mockResolvedValue({}); api.loadSalary.mockImplementation((month: string) => Promise.resolve([sheet({ month })]));
+  open(3); await screen.findByText("Asha Demo");
+  expect((screen.getByRole("button", { name: "Print all slips" }) as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  expect(await screen.findByText(/is not over\. These are the figures so far; the salary is ready on/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Print all slips" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("explains one salary: the kinds of days, the sums and every day", async () => {
+  const day = (n: number, status: string, paid: number, more = {}) => ({ day: `${lastMonth.slice(0, 8)}0${n}`, status, off: null, in: null, out: null, minutes: null, late: false, paid, extra: 0, ...more });
+  api.loadSalary.mockResolvedValue([sheet({ month: lastMonth, salary_set: true, has_attendance: true, counts: { attended: 3 } }), sheet({ user_id: "v", name: "Bina Demo", month: lastMonth, ready: false, salary_set: true, has_attendance: false })]);
+  api.loadSalaryDays.mockResolvedValue([day(1, "before_start", 0), day(2, "present", 1, { in: "2026-12-02T04:30:00Z", out: "2026-12-02T12:40:00Z", minutes: 490, late: true }), day(3, "present", 1, { off: "week_off", in: "2026-12-03T04:30:00Z", out: "2026-12-03T12:40:00Z", minutes: 490, extra: 1 }), day(4, "absent", 0), day(5, "missing_out", 0.5, { in: "2026-12-05T04:30:00Z" })]);
+  open(1, "calculation");
+  expect(await screen.findByText("Came on 3 days, paid for 27 of 28 days")).toBeTruthy(); expect(screen.getByText("No attendance in this month")).toBeTruthy();
+  fireEvent.click(screen.getByText("Asha Demo"));
+  expect(api.loadSalaryDays).toHaveBeenCalledWith("u", lastMonth);
+  const days = within(await screen.findByRole("region", { name: "1. Attendance" }));
+  for (const label of ["Full days", "No check-out, half a day until corrected", "Week offs and holidays worked", "Absent", "No attendance record"]) expect(days.getByText(label)).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "2. Salary earned" })).getByText("₹60,000 ÷ 28 × 27, in whole rupees")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "3. Added and cut" })).getByText("₹55,757")).toBeTruthy();
+  const rows = within(screen.getByRole("region", { name: "Day by day" })).getAllByRole("row").map((item) => item.textContent);
+  expect(rows).toHaveLength(6); expect(rows[1]).toContain("No recordNot paid"); expect(rows[2]).toContain("Present, late1 day10:00 am6:10 pm8 h 10 min"); expect(rows[3]).toContain("Week off, worked"); expect(rows[3]).toContain("+ 1 extra");
 });

@@ -24,7 +24,7 @@ import { useSidebarOrder } from "./useSidebarOrder";
 import { FocusBoundary } from "@/theme/FocusBoundary";
 
 // Loaded in the background after startup so opening the menu does not wait.
-const NavigationDrawer = lazyPage("app-navigation", () => import("./NavigationDrawer").then((module) => ({ default: module.NavigationDrawer })));
+const NavigationDrawer = lazyPage("app-navigation", () => import("./shellMenus").then((module) => ({ default: module.NavigationDrawer })));
 // Focus keeps the menu docked beside the page on a computer, so it is part of Focus' first paint.
 registerFocusPreload(NavigationDrawer.preload);
 
@@ -33,7 +33,7 @@ function readSidebarHidden(): boolean {
   try { return window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1"; } catch { return false; }
 }
 
-const AllApps = lazyPage("all-apps", () => import("./AllApps").then((module) => ({ default: module.AllApps })));
+const AllApps = lazyPage("all-apps", () => import("./shellMenus").then((module) => ({ default: module.AllApps })));
 
 function dayGreeting(): string {
   const hour = new Date().getHours();
@@ -41,7 +41,7 @@ function dayGreeting(): string {
 }
 
 // Loaded on the first Ctrl K / Find a section, so it never weighs on startup.
-const SectionSwitcher = lazyPage("section-switcher", () => import("./SectionSwitcher").then((module) => ({ default: module.SectionSwitcher })));
+const SectionSwitcher = lazyPage("section-switcher", () => import("./shellMenus").then((module) => ({ default: module.SectionSwitcher })));
 
 /** Shorter names of a CRM's pages. */
 const SHORT_TAB: Readonly<Record<string, Pick<SectionTab, "short">>> = { clients: { short: "Clients" }, referrals: { short: "Referrals" }, gifts: { short: "Gifts" } };

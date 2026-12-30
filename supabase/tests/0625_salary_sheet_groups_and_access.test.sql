@@ -60,6 +60,10 @@ insert into fx select 'director', id from m;
 
 update public.user_profiles set created_at = '2026-01-01' where tenant_id = pg_temp.fid('tenant');
 insert into attendance.settings (tenant_id, started_on, full_day_minutes, month_days) values (pg_temp.fid('tenant'), '2026-12-01', 480, 'fixed_30');
+-- Only recorded days are paid (0675): everyone works 10:00 to 18:00 on every day until the end of August.
+insert into attendance.punches (tenant_id, user_profile_id, work_date, kind, at, source, place)
+select u.tenant_id, u.id, d::date, k.kind, (d::date + k.at) at time zone 'Asia/Kolkata', 'device', 'field'
+  from public.user_profiles u, generate_series('2026-01-01'::date, '2026-08-31', '1 day') d, (values ('in', time '10:00'), ('out', time '18:00')) k(kind, at) where u.tenant_id = pg_temp.fid('tenant');
 create function pg_temp.sheet(p_who text, p_month date) returns jsonb language sql as $$
   select x from jsonb_array_elements(public.attendance_salary(p_month)) x where x ->> 'user_id' = pg_temp.fid('profile_' || p_who)::text $$;
 create function pg_temp.pay(p_who text, p jsonb) returns integer language sql as $$ select public.salary_pay_save(jsonb_build_array(p || jsonb_build_object('user_id', pg_temp.fid('profile_' || p_who)))) $$;
@@ -93,15 +97,17 @@ select is(pg_temp.sheet('visitor', '2026-08-01') #>> '{deductions,esic}', '0', '
 select is(pg_temp.pay('admin', jsonb_build_object('gross', 18000, 'group_id', (select x ->> 'id' from jsonb_array_elements(public.salary_groups()) x where x ->> 'name' = 'PF 12%'))), 1, 'below both limits');
 select is(pg_temp.sheet('admin', '2026-08-01') #>> '{deductions,pf}', '1116', 'PF on half of what was earned (18,600)');
 select is(pg_temp.sheet('admin', '2026-08-01') #>> '{deductions,esic}', '140', 'ESIC rounded up to the rupee');
+reset role; delete from attendance.punches where user_profile_id = pg_temp.fid('profile_admin') and work_date < '2026-08-22'; select pg_temp.sign_in('owner'); set local role authenticated;
 select is(pg_temp.pay('admin', '{"gross": 30000, "joined_on": "2026-08-22"}'), 1, 'someone who joined on 22 August');
 select is(pg_temp.sheet('admin', '2026-08-01') #>> '{units,present}', '10.00', 'is paid from that day');
 select is(pg_temp.sheet('admin', '2025-12-01') #>> '{units,present}', '0.00', 'and not before');
 select is(pg_temp.pay('office', '{"unit": "hours", "gross": 24000, "joined_on": "2025-01-01"}'), 1, 'someone who joined long before the account was made');
-select is(pg_temp.sheet('office', '2025-12-01') #>> '{units,present}', '248.00', 'is paid for that time too');
+select is(pg_temp.sheet('office', '2025-12-01') #>> '{units,present}', '0.00', 'is not paid for months without attendance (0675)');
 select throws_ok($$ select pg_temp.pay('staff', '{"gross": -1}') $$, '22023', null, 'a salary is never below zero');
 
 -- Attendance: absent, half day, leave, late, a week off worked.
 reset role;
+delete from attendance.punches where user_profile_id = pg_temp.fid('profile_staff');
 update attendance.settings set started_on = '2026-07-01' where tenant_id = pg_temp.fid('tenant');
 insert into attendance.people (user_profile_id, tenant_id, must_check_in, since) values (pg_temp.fid('profile_staff'), pg_temp.fid('tenant'), true, '2026-07-01') on conflict do nothing;
 update public.user_profiles set week_off = '{sunday}' where id = pg_temp.fid('profile_staff');

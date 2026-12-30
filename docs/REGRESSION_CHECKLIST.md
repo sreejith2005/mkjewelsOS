@@ -705,6 +705,9 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Team > Day / Week / Month with store filter; a person's month opens from a row.
 - [ ] Salary > Monthly salary: enter only a monthly gross; the day and hour rates follow. One person by Days, one by Hours. No Part A or Part B anywhere.
 - [ ] Setup > Shifts (0671): a **Fixed times** shift from 14:00 with one person: at 12:30 they are not marked absent, late only after 14:00 plus grace, and Overview shows their shift. A **By day** shift of 9 hours: 8 hours is a half day. A **By hours** shift of 9: Monthly salary shows Hours and the rate per hour ÷ 9; the slip counts the hours. People in no shift: unchanged. An Admin cannot put themselves in a shift.
+- [ ] Salary from real attendance (0675): a month before attendance started shows **No attendance in this month**, cannot be printed or published; a published slip of it can still be unpublished. **Calculation** > a person: the days add up to **Paid days**, and **Salary to pay** is the net of Payroll.
+- [ ] HR with **Set up attendance** sees no **Rules** tab; giving **Change attendance rules** in Permission management shows it. HR with **Can change** sees no **Who sees salary**.
+- [ ] Setup > Shifts: tick and untick a person; the box says who joins and who leaves and from which day.
 - [ ] Salary > PF and PT: a group with people ticked; the cut is on their slips and on nobody else's.
 - [ ] Salary > Payroll for last month: **Salary slip** and **Detailed slip** show the same net, each one A4 page with logo and footer; a full month pays the gross; Print all slips gives one page each; Publish slips, and the person sees and prints it.
 - [ ] Salary > Payroll: tick one person, **Publish selected** publishes only theirs; **Unpublish selected** takes it out of their My slips. Save as PDF on a computer and on an iPhone: one page, named "Person - Month Year - Salary slip".

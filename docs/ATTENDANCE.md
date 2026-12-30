@@ -14,8 +14,8 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
 | Leave | everyone | The existing leave applications (migrations 0174-0178): apply, handover, summary, HR review. Was in Availability until 0609 |
 | Team | `attendance.view_team`, approver or Process Coordinator (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
-| Salary | everyone sees own published slips; the salary list (below) decides the rest | Payroll, Monthly salary, PF and PT, Slip details, Who sees salary, My slips |
-| Setup | `attendance.manage` | People, Shifts, Approvers, Locations, Holidays, Rules |
+| Salary | everyone sees own published slips; the salary list (below) decides the rest | Payroll, Calculation, Monthly salary, PF and PT, Slip details, Who sees salary, My slips |
+| Setup | `attendance.manage` | People, Shifts, Approvers, Locations, Holidays; Rules only with `attendance.rules` as well (0675) |
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
 ## Working status: Availability inside Attendance (migration 0609, owner 2026-12-23)
@@ -87,7 +87,8 @@ does not list them; `attendance.view_team` set to not allowed **for that person 
 | `attendance.check_in` | every role | Check in and out |
 | `attendance.view_team` | Super Admin, Admin, Manager, HR | Team registers in the person's store scope (`org_my_branch_filter`) |
 | `attendance.review` | Super Admin, Admin, HR | Decide corrections; nobody decides their own |
-| `attendance.manage` | Super Admin, Admin, HR | Locations, people rules, holidays, moved week offs, rules |
+| `attendance.manage` | Super Admin, Admin, HR | Locations, people rules, shifts, holidays, moved week offs |
+| `attendance.rules` | Super Admin, Admin | Setup > Rules (0675): company times, start date, automatic absence, Check in first and who does not check in, face check, Process Coordinators, salary rules. Only together with `attendance.manage` (`attendance.require_rules`) |
 | `attendance.audit` | Super Admin only, until given | Alerts, everyone's check-in places, change history (0620) |
 
 Salary is not a permission since 0625 (`attendance.payroll` is gone): see "Who sees salary" below.
@@ -227,7 +228,7 @@ group, the date of joining.
 |---|---|
 | Rate per day | gross ÷ days in the month, so a full month pays exactly the gross (Setup > Rules can make it ÷ 30) |
 | Rate per hour | rate per day ÷ hours of a full day (the person's shift, else Setup > Rules) |
-| Actual working days | days present + ½ half days + week offs + holidays + tour + approved leave (Rules) + days without a record (before attendance started, or no check-in needed), less the late cut. Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
+| Actual working days | days present + ½ half days + week offs + holidays + tour + approved leave (Rules) + days somebody was left out of check-in, less the late cut. Only since the person's attendance started: earlier days, and days nobody recorded, pay nothing (0675). Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
 | Late cut | off until set in Slip details: every N late days cost so many days |
 | Salary earned | gross ÷ days × actual working days, in whole rupees |
 | Basic, HRA, Other allowances | Basic is a percent of the salary earned (the group's, or Slip details for people in no group), HRA a percent of Basic (Slip details), Other allowances the rest. 50 and 50 to start with |
@@ -246,6 +247,14 @@ shown (**Publish all**, **Unpublish all**). Unpublishing (0630, `attendance_sala
 that salary, removes the person's copy and closes its unread notification; what had been published stays in `salary_log`.
 A saved PDF is named after the person and the month. On an iPhone and in Safari the slip is set closer
 (`SHEET_PRINT_CLOSE`), because they print on less paper, so that it stays on one page there too.
+
+### Only recorded attendance is paid (0675, owner 2026-12-30)
+
+`attendance.slip_days` says what each day of a month pays; `attendance.slip` adds it up, so the slip, Payroll and
+Salary > **Calculation** (`attendance_salary_days`) cannot differ. A month without a check-in, tour, leave or day left out of
+check-in has no slip (`ready` false, `has_attendance` false) and publishing it is refused. Slips published earlier stay until
+they are unpublished. A month can be printed and published from the 1st of the next month; nothing is published by itself.
+Calculation is open to whoever sees that person's salary, never to the person themselves without that access.
 
 ### Who sees salary
 
@@ -277,7 +286,7 @@ Switch on automatic absence only after a few days of clean check-ins. Publish an
 ## Round two (migration 0589)
 
 - **Start date**: Setup > Rules > "Attendance started on" (default: the day 0589 was applied) and each person's set-up
-  date (`people.since`). Days before show as **Not started**, never absent, and are paid for monthly pay.
+  date (`people.since`). Days before show as **Not started**, never absent, and are not paid (0675; until then they were).
 - **Several stores per person**: Setup > People > "Works at these stores" (`people.branch_ids`): every location of each
   ticked store counts as their own location, as well as single ticked locations. None ticked: their own store.
 - **Approvers** (`attendance.approvers`): Setup > Approvers adds a rule *person approves store × department* (either may
