@@ -505,7 +505,7 @@ export function TaskComposer({ canUseVoice = false, data, initialVoice, onClose,
             <TaskSelector id="form" open={panel === "form"} panel={formPanel}><ChipSelector active={panel === "form"} Icon={FileText} label="Attach Form" onClick={() => togglePanel("form")} summary={attachedForm?.name} /></TaskSelector>
             <TaskSelector id="watchers" open={panel === "watchers"} panel={watchersPanel}><ChipSelector active={panel === "watchers"} Icon={UserRoundCheck} label="In Loop" onClick={() => togglePanel("watchers")} summary={scheduling ? scheduleOptions.verifierId ? "1 in loop" : undefined : watchers.length ? `${watchers.length} in loop` : undefined} /></TaskSelector>
           </div>
-          <SupervisorPreview doerIds={doers} recurring={scheduling} />
+          <SupervisorPreview doerIds={doers} recurring={scheduling} shared={!scheduling && doers.length > 1 && effectiveAssignmentMode === "shared"} />
           {scheduling ? <p className="pt-2 text-xs text-task-text-muted" data-testid="schedule-unsupported-note">The In Loop person reviews completed occurrences. File attachments are for one-time tasks only.</p> : null}
 
 

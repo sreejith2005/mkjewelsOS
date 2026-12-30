@@ -9,17 +9,17 @@ import { previewSupervisors } from "@jewelos/data/users/processCoordinators";
  * Process Coordinators itself when the task is saved, by its rules for recurring tasks, delegations and departments. A failed
  * preview is hidden rather than blocking the task.
  */
-export function SupervisorPreview({ doerIds, recurring = false }: Readonly<{ doerIds: readonly string[]; recurring?: boolean }>) {
+export function SupervisorPreview({ doerIds, recurring = false, shared = false }: Readonly<{ doerIds: readonly string[]; recurring?: boolean; /** One task for all of them, not one each. */ shared?: boolean }>) {
   const [rows, setRows] = useState<Preview[] | null>(null);
   const key = [...doerIds].sort().join(",");
   useEffect(() => {
     if (!key) { setRows(null); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      previewSupervisors(key.split(","), recurring, controller.signal).then(setRows).catch(() => { if (!controller.signal.aborted) setRows(null); });
+      previewSupervisors(key.split(","), recurring, shared, controller.signal).then(setRows).catch(() => { if (!controller.signal.aborted) setRows(null); });
     }, 400);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [key, recurring]);
+  }, [key, recurring, shared]);
   if (!rows?.length) return null;
   const covered = rows.filter((r) => r.coordinators.length);
   const gaps = rows.filter((r) => !r.coordinators.length);

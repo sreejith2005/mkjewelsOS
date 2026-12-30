@@ -9751,7 +9751,7 @@ export type Database = {
         Returns: Json
       }
       pc_preview_supervisors_v1: {
-        Args: { p_doer_ids: string[]; p_recurring?: boolean }
+        Args: { p_doer_ids: string[]; p_recurring?: boolean; p_shared?: boolean }
         Returns: Json
       }
       pc_revise_task_v1: {

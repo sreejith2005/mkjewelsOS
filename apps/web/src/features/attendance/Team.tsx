@@ -22,15 +22,20 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   const today = indiaToday();
   const phone = useIsMobile();
   const [chosenSpan, setSpan] = useState<Span | null>(null);
-  const span = chosenSpan ?? (phone ? "day" : "week");
+  const coordinator = home.can.coordinates === true;
+  const span = chosenSpan ?? (phone || coordinator ? "day" : "week");
+  const [onlyMine, setOnlyMine] = useState(true);
   const [anchor, setAnchor] = useState(today);
   const [store, setStore] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Person | null>(null);
   const range = span === "day" ? { from: anchor, to: anchor } : span === "week" ? { from: shiftDays(anchor, -6), to: anchor } : monthRange(anchor);
   const state = useAttendanceLoad(() => loadAttendanceRegister(range.from, range.to, null), `${range.from}:${range.to}`);
-  const stores = useMemo(() => [...new Set((state.data?.people ?? []).map((person) => person.branch).filter((name): name is string => Boolean(name)))].sort(), [state.data]);
-  const inStore = (state.data?.people ?? []).filter((person) => !store || person.branch === store);
+  // A Process Coordinator starts with the departments they have, and can look at everyone (0664).
+  const canChoose = coordinator && (state.data?.people ?? []).some((person) => person.mine);
+  const team = useMemo(() => (state.data?.people ?? []).filter((person) => !canChoose || !onlyMine || person.mine), [state.data, canChoose, onlyMine]);
+  const stores = useMemo(() => [...new Set(team.map((person) => person.branch).filter((name): name is string => Boolean(name)))].sort(), [team]);
+  const inStore = team.filter((person) => !store || person.branch === store);
   const people = inStore.filter((person) => !query.trim() || `${person.name} ${person.code ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const face = useAttendanceLoad(() => loadAttendanceFaceState(), "face");
   const faces = Boolean(face.data?.reviewer && face.data.mode !== "off");
@@ -47,6 +52,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
 
   return (
     <div className="space-y-4">
+      {canChoose ? <Segmented label="Whose attendance" onChange={(next) => { setOnlyMine(next === "mine"); setStore(""); }} options={[{ id: "mine", label: "My departments" }, { id: "all", label: "Everyone" }]} value={onlyMine ? "mine" : "all"} /> : null}
       {live && state.data ? <div className="grid grid-cols-2 gap-3 max-sm:[&_svg[width='84']]:hidden xl:grid-cols-4 xl:gap-4">
         {card(MapPin, "green", "In now", now.filter(isIn).length, `of ${expected} expected`, "stroke-hero-green")}
         {card(Clock3, "amber", "Late today", now.filter((day) => day.late).length, "after the grace time", "stroke-task-warning")}
@@ -88,7 +94,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
           {home.can.review ? <ToApprove onChanged={() => { onChanged(); void state.reload(); }} pending={home.pending_review} /> : null}
           {faces && face.data?.to_review ? <FacesToApprove onChanged={() => void face.reload()} /> : null}
           {live && !store && stores.length > 1 ? <Card title="Stores now"><ul className="space-y-3">{stores.map((name) => {
-            const days = (state.data?.people ?? []).filter((person) => person.branch === name).map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day));
+            const days = team.filter((person) => person.branch === name).map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day));
             const count = days.filter(isIn).length;
             return <li key={name}><button className="w-full rounded-lg text-left" onClick={() => setStore(name)} type="button"><span className="flex justify-between gap-2 text-sm text-task-text"><span className="min-w-0 break-words font-semibold">{name}</span><b className="shrink-0 tabular-nums">{count} of {days.length}</b></span><Progress className="mt-1.5" done={count} height={9} tone="bg-hero-green" total={days.length} /></button></li>;
           })}</ul></Card> : null}

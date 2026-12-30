@@ -13,7 +13,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | My days | everyone | Month calendar (P, H, S, M, A, L, HL, W, HO), totals, "Ask for correction" on a day |
 | Requests | everyone; reviewers also "To review" | Regularization requests: Waiting / All, Cancel (own), Approve / Reject (others) |
 | Leave | everyone | The existing leave applications (migrations 0174-0178): apply, handover, summary, HR review. Was in Availability until 0609 |
-| Team | `attendance.view_team` or approver (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
+| Team | `attendance.view_team`, approver or Process Coordinator (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
 | Salary | everyone sees own published slips; the salary list (below) decides the rest | Payroll, Monthly salary, PF and PT, Slip details, Who sees salary, My slips |
 | Setup | `attendance.manage` | People, Locations, Holidays, Rules |
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
@@ -65,6 +65,19 @@ still the evidence of check-in, and every `availability.*` permission and the Av
   "In now" counts them.
 - **Worked time is unchanged**: first check-in to last check-out, as before (owner decision 2026-12-23). Time between a
   check-out and a later check-in is still inside that span; no salary, status or slip changes.
+
+## Process Coordinators (migration 0664, owner 2026-12-30)
+
+Setup > Rules > **Process Coordinators** (`attendance.coordinator_access`, on until HR switches it off): everyone with the designation
+Process Coordinator sees the team's check-ins. A rule like Approvers, not a permission, so no permission changes and Who has access
+does not list them; `attendance.view_team` set to not allowed **for that person by name** still wins (`attendance.coordinator_sees_team`).
+
+- **Team > Register**: everyone in the stores they may see (`org_my_branch_filter`), opening on the day. **My departments** are the people
+  of the departments (or recurring departments) they have in Users > Process Coordinators, and people named for them; backups do not count
+  (`attendance.coordinates`). **Everyone** is the whole team.
+- **Home**: **Not checked in yet** (`attendance_team_today`, Developer Mode part `home.team_check_in`): who has to check in today and has not,
+  with the same choice. `user_availability` changes at a check-in refresh Home (0102), so a name leaves by itself.
+- They see times and day statuses. Not positions or maps (`attendance_punches`), faces, requests, salary, setup or Reports.
 
 ## Permissions (Permission Management, category "Attendance")
 

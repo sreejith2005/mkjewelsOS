@@ -189,6 +189,24 @@ it("shows approvals in Team only to people who may decide them", async () => {
   expect(within((await screen.findByText("To approve")).closest("section") as HTMLElement).getByText).toBeTruthy();
 });
 
+it("starts a Process Coordinator on today and their own departments, with everyone one press away", async () => {
+  const totals = { present: 0, half_day: 0, short: 0, missing_out: 0, absent: 0, no_record: 0, leave: 0, half_leave: 0, week_off: 0, holiday: 0, late: 0, off_day_worked: 0, outside: 0, minutes: 0 };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const person = (name: string, mine: boolean) => ({ id: name, name, code: null, branch: "Bandra Store", department: "Sales", mine, totals, days: [{ day: today, status: "not_yet", off: null, in: null, out: null, minutes: null, late: false, place: null, regularized: false }] });
+  api.loadAttendanceRegister.mockResolvedValue({ from: today, to: today, people: [person("Asha Demo", true), person("Bina Demo", false)] });
+  const me = home();
+  const view = render(<Team home={{ ...me, can: { ...me.can, coordinates: true } }} onChanged={vi.fn()} />);
+  expect(await screen.findByText("Asha Demo")).toBeTruthy();
+  expect(api.loadAttendanceRegister).toHaveBeenCalledWith(today, today, null);
+  expect(screen.queryByText("Bina Demo")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
+  expect(screen.getByText("Bina Demo")).toBeTruthy();
+  view.unmount();
+  render(<Team home={me} onChanged={vi.fn()} />);
+  expect(await screen.findByText("Bina Demo")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "My departments" })).toBeNull();
+});
+
 it("draws the person to scale near the pin and at the edge when far away", () => {
   expect(radiusOffset(place, place)).toEqual({ x: 0, y: -0, toScale: true });
   const near = radiusOffset(place, { latitude: 19.0596 + 150 / 111320, longitude: 72.8295 });

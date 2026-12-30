@@ -37,6 +37,7 @@ const crmStore = (store: "v1" | "v2", label: string): FeatureNode[] => [
 export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   // Home's blocks that come from other work.
   node("home.check_in", "home", "Check-in card"),
+  node("home.team_check_in", "home", "Who has checked in (Process Coordinators)", true),
   node("home.your_work", "home", "Your work (Process Coordinators)"),
   node("home.follow_ups", "home", "Delegated and follow-ups"),
   node("home.shifted_clients", "home", "Shifted clients"),
