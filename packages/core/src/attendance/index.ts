@@ -63,14 +63,14 @@ export function workingStatusOf(entry: Readonly<{ status: AvailabilityStatus; re
 
 export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: number; longitude: number; radius_m: number }>;
 
-/** A shift (0668): fixed times, or no fixed times and counted by the day or by the hours worked. */
+/** A shift (0671): fixed times, or no fixed times and counted by the day or by the hours worked. */
 export type ShiftKind = "fixed" | "days" | "hours";
 export type AttendanceShift = Readonly<{ id: string; name: string; kind: ShiftKind; shift_start: string | null; shift_end: string | null; grace_minutes: number; full_day_minutes: number; half_day_minutes: number }>;
 
 export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
   can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean; /** Sees the team as a Process Coordinator (0664). */ coordinates?: boolean; /** Salary: 0 own slips only, 1 sees, 2 changes, 3 decides who does; and the same over every store (0625). */ salary?: number; salary_all?: number }>;
-  settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string; /** The shift they are in today (0668). */ shift?: AttendanceShift | null }>;
+  settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string; /** The shift they are in today (0671). */ shift?: AttendanceShift | null }>;
   rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; /** Left out of check-in under Setup > Rules (0621). */ skipped?: boolean }>;
   locations: readonly AttendanceLocation[];
   today: AttendanceDay | null;
@@ -223,7 +223,7 @@ export function oneSalary(slip: SplitSalarySlip): SalarySlip {
 export type SalaryAdjust = Readonly<{ arrears_a: number; voucher_a: number; ot_a: number; incentive: number; balance_a: number; other_deduction: number; note: string }>;
 export type SalaryPerson = Readonly<{
   id: string; name: string; code: string | null; branch: string | null; department: string | null; designation: string | null;
-  unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean; /** Their shift today; it decides "Paid by" and the hours of a day (0668). */ shift?: AttendanceShift | null;
+  unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean; /** Their shift today; it decides "Paid by" and the hours of a day (0671). */ shift?: AttendanceShift | null;
 }>;
 export type SalaryPeople = Readonly<{ level: number; all: number; full_day_hours: number; month_days: "calendar" | "fixed_30"; groups: readonly Readonly<{ id: string; name: string }>[]; people: readonly SalaryPerson[] }>;
 export type SalaryGroup = Readonly<{

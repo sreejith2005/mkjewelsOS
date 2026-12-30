@@ -1,4 +1,4 @@
--- 0668: shifts in Attendance (owner 2026-12-30).
+-- 0671: shifts in Attendance (owner 2026-12-30).
 --
 -- 1. Attendance > Setup > Shifts: a shift has a name, its hours and its people. Three kinds:
 --      fixed  from a start to an end time; someone who comes after it (plus grace) is late; paid by days
@@ -12,13 +12,13 @@
 -- 4. Additive for the published web version: functions keep their names and arguments, answers gain fields.
 set search_path = public, extensions;
 
-create function pg_temp.patch_0668(sig text, old_text text, new_text text, expected int default 1)
+create function pg_temp.patch_0671(sig text, old_text text, new_text text, expected int default 1)
 returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body := replace(pg_get_functiondef(sig::regprocedure), E'\r', '');
   matches := (length(body) - length(replace(body, old_text, ''))) / length(old_text);
-  if matches <> expected then raise exception '0668: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
+  if matches <> expected then raise exception '0671: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
   execute replace(body, old_text, new_text);
 end $$;
 
@@ -79,43 +79,43 @@ revoke all on function attendance.shift_on(uuid, date), attendance.absent_from(t
 -- ---------------------------------------------------------------------------------------------
 -- 2. How a day is counted
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', $o$coalesce(pp.shift_start, s.shift_start) as shift_start, attendance.expected(u.id, d::date) as tracked,$o$,
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', $o$coalesce(pp.shift_start, s.shift_start) as shift_start, attendance.expected(u.id, d::date) as tracked,$o$,
   $n$case when sh.id is null then coalesce(pp.shift_start, s.shift_start) else sh.shift_start end as shift_start, attendance.expected(u.id, d::date) as tracked,
            coalesce(sh.grace_minutes, s.grace_minutes) as grace, coalesce(sh.full_day_minutes, s.full_day_minutes) as full_day, coalesce(sh.half_day_minutes, s.half_day_minutes) as half_day,
            attendance.absent_from(s.shift_start, s.absent_after, sh.shift_start) as absent_after,$n$);
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', $o$cross join generate_series(p_from, p_to, interval '1 day') d
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', $o$cross join generate_series(p_from, p_to, interval '1 day') d
 $o$, $n$cross join generate_series(p_from, p_to, interval '1 day') d
       left join lateral (select x.* from attendance.shift_people m left join attendance.shifts x on x.id = m.shift_id
         where m.user_profile_id = u.id and m.from_day <= d::date order by m.from_day desc limit 1) sh on true
 $n$);
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', 'select g.uid, g.day, g.created_at, g.shift_start, g.tracked, g.since,',
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', 'select g.uid, g.day, g.created_at, g.shift_start, g.tracked, g.since,',
   'select g.uid, g.day, g.created_at, g.shift_start, g.grace, g.full_day, g.half_day, g.absent_after, g.tracked, g.since,');
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', 'b.minutes >= s.full_day_minutes', 'b.minutes >= b.full_day');
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', 'b.minutes >= s.half_day_minutes', 'b.minutes >= b.half_day');
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', 'v_now_time < s.absent_after', 'v_now_time < b.absent_after');
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', 'b.minutes >= s.full_day_minutes', 'b.minutes >= b.full_day');
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', 'b.minutes >= s.half_day_minutes', 'b.minutes >= b.half_day');
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', 'v_now_time < s.absent_after', 'v_now_time < b.absent_after');
 -- Without a start time nobody is late.
-select pg_temp.patch_0668('attendance.day_rows(uuid,uuid[],date,date)', $o$b.first_in is not null and (b.first_in at time zone 'Asia/Kolkata')::time > b.shift_start + make_interval(mins => s.grace_minutes),$o$,
+select pg_temp.patch_0671('attendance.day_rows(uuid,uuid[],date,date)', $o$b.first_in is not null and (b.first_in at time zone 'Asia/Kolkata')::time > b.shift_start + make_interval(mins => s.grace_minutes),$o$,
   $n$coalesce((b.first_in at time zone 'Asia/Kolkata')::time > b.shift_start + make_interval(mins => b.grace), false),$n$);
 
-select pg_temp.patch_0668('attendance.record_punch(text,numeric,numeric,numeric,text)', $o$v_row attendance.punches; v_late boolean := false;$o$, $n$v_row attendance.punches; v_late boolean := false; sh attendance.shifts;$n$);
-select pg_temp.patch_0668('attendance.record_punch(text,numeric,numeric,numeric,text)', $o$    v_late := (v_row.at at time zone 'Asia/Kolkata')::time > coalesce(pp.shift_start, s.shift_start) + make_interval(mins => s.grace_minutes)$o$,
+select pg_temp.patch_0671('attendance.record_punch(text,numeric,numeric,numeric,text)', $o$v_row attendance.punches; v_late boolean := false;$o$, $n$v_row attendance.punches; v_late boolean := false; sh attendance.shifts;$n$);
+select pg_temp.patch_0671('attendance.record_punch(text,numeric,numeric,numeric,text)', $o$    v_late := (v_row.at at time zone 'Asia/Kolkata')::time > coalesce(pp.shift_start, s.shift_start) + make_interval(mins => s.grace_minutes)$o$,
   $n$    sh := attendance.shift_on(a.id, v_day);
     v_late := coalesce((v_row.at at time zone 'Asia/Kolkata')::time > case when sh.id is null then coalesce(pp.shift_start, s.shift_start) else sh.shift_start end
         + make_interval(mins => coalesce(sh.grace_minutes, s.grace_minutes)), false)$n$);
 
 -- Somebody whose shift starts in the afternoon is not absent at noon.
-select pg_temp.patch_0668('attendance.mark_no_shows(timestamp with time zone)', 'select u.id from public.user_profiles u left join attendance.people pp on pp.user_profile_id = u.id
+select pg_temp.patch_0671('attendance.mark_no_shows(timestamp with time zone)', 'select u.id from public.user_profiles u left join attendance.people pp on pp.user_profile_id = u.id
 ', 'select u.id, attendance.absent_from(s.shift_start, s.absent_after, (attendance.shift_on(u.id, v_day)).shift_start) as absent_after from public.user_profiles u left join attendance.people pp on pp.user_profile_id = u.id
 ');
-select pg_temp.patch_0668('attendance.mark_no_shows(timestamp with time zone)', $o$         and not attendance.is_week_off(u.id, v_day)$o$,
+select pg_temp.patch_0671('attendance.mark_no_shows(timestamp with time zone)', $o$         and not attendance.is_week_off(u.id, v_day)$o$,
   $n$         and v_time >= attendance.absent_from(s.shift_start, s.absent_after, (attendance.shift_on(u.id, v_day)).shift_start)
          and not attendance.is_week_off(u.id, v_day)$n$);
-select pg_temp.patch_0668('attendance.mark_no_shows(timestamp with time zone)', $o$to_char(s.absent_after, 'HH24:MI')$o$, $n$to_char(r.absent_after, 'HH24:MI')$n$);
+select pg_temp.patch_0671('attendance.mark_no_shows(timestamp with time zone)', $o$to_char(s.absent_after, 'HH24:MI')$o$, $n$to_char(r.absent_after, 'HH24:MI')$n$);
 
 -- When a phone that says nothing is a problem follows the shift too (0657).
-select pg_temp.patch_0668('customer.call_phone_problem(uuid)', $o$coalesce((select p.shift_start from attendance.people p where p.user_profile_id = u.id), '11:00')$o$,
+select pg_temp.patch_0671('customer.call_phone_problem(uuid)', $o$coalesce((select p.shift_start from attendance.people p where p.user_profile_id = u.id), '11:00')$o$,
   $n$coalesce((attendance.shift_on(u.id, v_now::date)).shift_start, (select p.shift_start from attendance.people p where p.user_profile_id = u.id), '11:00')$n$);
-select pg_temp.patch_0668('customer.call_phone_problem(uuid)', $o$coalesce((select p.shift_end from attendance.people p where p.user_profile_id = u.id), '20:00')$o$,
+select pg_temp.patch_0671('customer.call_phone_problem(uuid)', $o$coalesce((select p.shift_end from attendance.people p where p.user_profile_id = u.id), '20:00')$o$,
   $n$coalesce((attendance.shift_on(u.id, v_now::date)).shift_end, (select p.shift_end from attendance.people p where p.user_profile_id = u.id), '20:00')$n$);
 
 -- ---------------------------------------------------------------------------------------------
@@ -127,35 +127,35 @@ create function attendance.shift_json(x attendance.shifts) returns jsonb languag
 $$;
 revoke all on function attendance.shift_json(attendance.shifts) from public, anon, authenticated;
 
-select pg_temp.patch_0668('public.attendance_home()', 'v_day date := attendance.today(); v_today jsonb;', 'v_day date := attendance.today(); v_today jsonb; sh attendance.shifts := attendance.shift_on(a.id, attendance.today());');
-select pg_temp.patch_0668('public.attendance_home()', $o$to_char(coalesce(pp.shift_start, s.shift_start), 'HH24:MI')$o$, $n$to_char(coalesce(sh.shift_start, pp.shift_start, s.shift_start), 'HH24:MI')$n$);
-select pg_temp.patch_0668('public.attendance_home()', $o$to_char(coalesce(pp.shift_end, s.shift_end), 'HH24:MI')$o$, $n$to_char(coalesce(sh.shift_end, pp.shift_end, s.shift_end), 'HH24:MI')$n$);
-select pg_temp.patch_0668('public.attendance_home()', $o$'grace_minutes', s.grace_minutes,$o$, $n$'grace_minutes', coalesce(sh.grace_minutes, s.grace_minutes), 'shift', attendance.shift_json(sh),$n$);
-select pg_temp.patch_0668('public.attendance_home()', $o$to_char(s.absent_after, 'HH24:MI')$o$, $n$to_char(attendance.absent_from(s.shift_start, s.absent_after, sh.shift_start), 'HH24:MI')$n$);
+select pg_temp.patch_0671('public.attendance_home()', 'v_day date := attendance.today(); v_today jsonb;', 'v_day date := attendance.today(); v_today jsonb; sh attendance.shifts := attendance.shift_on(a.id, attendance.today());');
+select pg_temp.patch_0671('public.attendance_home()', $o$to_char(coalesce(pp.shift_start, s.shift_start), 'HH24:MI')$o$, $n$to_char(coalesce(sh.shift_start, pp.shift_start, s.shift_start), 'HH24:MI')$n$);
+select pg_temp.patch_0671('public.attendance_home()', $o$to_char(coalesce(pp.shift_end, s.shift_end), 'HH24:MI')$o$, $n$to_char(coalesce(sh.shift_end, pp.shift_end, s.shift_end), 'HH24:MI')$n$);
+select pg_temp.patch_0671('public.attendance_home()', $o$'grace_minutes', s.grace_minutes,$o$, $n$'grace_minutes', coalesce(sh.grace_minutes, s.grace_minutes), 'shift', attendance.shift_json(sh),$n$);
+select pg_temp.patch_0671('public.attendance_home()', $o$to_char(s.absent_after, 'HH24:MI')$o$, $n$to_char(attendance.absent_from(s.shift_start, s.absent_after, sh.shift_start), 'HH24:MI')$n$);
 
-select pg_temp.patch_0668('public.attendance_people(uuid)', $o$'places', coalesce($o$, $n$'shift', attendance.shift_json(attendance.shift_on(u.id, attendance.today())),
+select pg_temp.patch_0671('public.attendance_people(uuid)', $o$'places', coalesce($o$, $n$'shift', attendance.shift_json(attendance.shift_on(u.id, attendance.today())),
       'places', coalesce($n$);
 
 -- 'unit' stays what was chosen under Monthly salary: it counts again when the person leaves the shift.
-select pg_temp.patch_0668('public.salary_people()', $o$'unit', coalesce(pp.unit, 'days'),$o$, $n$'unit', coalesce(pp.unit, 'days'), 'shift', attendance.shift_json(attendance.shift_on(u.id, attendance.today())),$n$);
+select pg_temp.patch_0671('public.salary_people()', $o$'unit', coalesce(pp.unit, 'days'),$o$, $n$'unit', coalesce(pp.unit, 'days'), 'shift', attendance.shift_json(attendance.shift_on(u.id, attendance.today())),$n$);
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. The salary slip. The sheet is in the units of the shift on the last day of the month; a day under another shift or
 --    before it counts as its share of a full day, so a change in the middle of a month is paid right.
 -- ---------------------------------------------------------------------------------------------
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$v_basic_percent numeric; v_notes jsonb := '[]';$o$, $n$v_basic_percent numeric; v_notes jsonb := '[]'; sh attendance.shifts := attendance.shift_on(p_user, (date_trunc('month', p_month) + interval '1 month - 1 day')::date); v_unit text;$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$  h := round(s.full_day_minutes / 60.0, 4);$o$, $n$  h := round(coalesce(sh.full_day_minutes, s.full_day_minutes) / 60.0, 4);
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$v_basic_percent numeric; v_notes jsonb := '[]';$o$, $n$v_basic_percent numeric; v_notes jsonb := '[]'; sh attendance.shifts := attendance.shift_on(p_user, (date_trunc('month', p_month) + interval '1 month - 1 day')::date); v_unit text;$n$);
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$  h := round(s.full_day_minutes / 60.0, 4);$o$, $n$  h := round(coalesce(sh.full_day_minutes, s.full_day_minutes) / 60.0, 4);
   v_unit := case when sh.id is null then coalesce(pp.unit, 'days') when sh.kind = 'hours' then 'hours' else 'days' end;$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$k := case when pp.unit = 'hours' then h else 1 end;$o$, $n$k := case when v_unit = 'hours' then h else 1 end;$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$when pp.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$k := case when pp.unit = 'hours' then h else 1 end;$o$, $n$k := case when v_unit = 'hours' then h else 1 end;$n$);
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$when pp.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0
       when r.status = 'present' then 1 when r.status = 'half_day' then 0.5 else 0 end)$o$, $n$when r.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0 * k / r.day_hours
       when r.status = 'present' then k when r.status = 'half_day' then k / 2 else 0 end)$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$sum(case when pp.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0 when r.status = 'present' then 1 when r.status in ('half_day', 'missing_out') then 0.5 else 0 end)$o$,
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$sum(case when pp.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0 when r.status = 'present' then 1 when r.status in ('half_day', 'missing_out') then 0.5 else 0 end)$o$,
   $n$sum(case when r.unit = 'hours' then coalesce(r.worked_minutes, 0) / 60.0 * k / r.day_hours when r.status = 'present' then k when r.status in ('half_day', 'missing_out') then k / 2 else 0 end)$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$into c from (select d.day, d.off_kind,$o$, $n$into c from (select case when m.id is null then coalesce(pp.unit, 'days') when m.kind = 'hours' then 'hours' else 'days' end as unit,
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$into c from (select d.day, d.off_kind,$o$, $n$into c from (select case when m.id is null then coalesce(pp.unit, 'days') when m.kind = 'hours' then 'hours' else 'days' end as unit,
         round(coalesce(m.full_day_minutes, s.full_day_minutes) / 60.0, 4) as day_hours, d.day, d.off_kind,$n$);
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', 'from attendance.day_rows(p_tenant, array[p_user], v_from, v_to) d) r;', 'from attendance.day_rows(p_tenant, array[p_user], v_from, v_to) d left join lateral attendance.shift_on(p_user, d.day) m on true) r;');
-select pg_temp.patch_0668('attendance.slip(uuid,uuid,date)', $o$'unit', coalesce(pp.unit, 'days'),$o$, $n$'unit', v_unit, 'shift', sh.name,$n$);
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', 'from attendance.day_rows(p_tenant, array[p_user], v_from, v_to) d) r;', 'from attendance.day_rows(p_tenant, array[p_user], v_from, v_to) d left join lateral attendance.shift_on(p_user, d.day) m on true) r;');
+select pg_temp.patch_0671('attendance.slip(uuid,uuid,date)', $o$'unit', coalesce(pp.unit, 'days'),$o$, $n$'unit', v_unit, 'shift', sh.name,$n$);
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Reading and changing shifts

@@ -163,7 +163,7 @@ before the cut-off â†’ Not checked in yet; people who do not have to check in â†
 check-in after the shift start (their shift, own or company) plus grace; hours for a full and a half day come from the shift too. A check-in on a week off or holiday is kept and counted as
 worked on an off day.
 
-## Shifts (migration 0668, owner 2026-12-30)
+## Shifts (migration 0671, owner 2026-12-30)
 
 Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.shifts`, `attendance.shift_people`).
 
@@ -184,7 +184,7 @@ Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.sh
   from 16:00), an earlier one is not marked sooner, and none later than 23:40 (`attendance.absent_from`).
 - Access: `attendance.manage`, for people in their stores. Nobody below the salary master level changes the hours of the shift they are in, or
   moves themselves: that would change their own pay. `audit_logs` has every change, and the person's salary history has every move.
-- Reads and writes: `attendance_shifts`, `attendance_shift_save` (stale save = PT409), `attendance_shift_remove`. Tests: `supabase/tests/0668_attendance_shifts.test.sql`.
+- Reads and writes: `attendance_shifts`, `attendance_shift_save` (stale save = PT409), `attendance_shift_remove`. Tests: `supabase/tests/0671_attendance_shifts.test.sql`.
 
 ## Regularization
 

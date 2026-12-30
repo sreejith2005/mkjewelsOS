@@ -18,7 +18,7 @@ const KINDS: readonly Readonly<{ id: ShiftKind; hint: string }>[] = [
   { id: "hours", hint: "Any time of the day. Paid by the hours worked." },
 ];
 
-/** Shifts and who is in them: how a person's day is counted and what their salary is counted by (0668). */
+/** Shifts and who is in them: how a person's day is counted and what their salary is counted by (0671). */
 export function Shifts({ settings }: Readonly<{ settings: AttendanceSettings }>) {
   const state = useAttendanceLoad(() => Promise.all([loadShifts(), loadAttendancePeople(null)]), "shifts");
   const [open, setOpen] = useState<ShiftSetup | "new" | null>(null);

@@ -34,7 +34,7 @@ export type AttendancePerson = Readonly<{
   set_up: boolean; check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
   location_ids: readonly string[];
   department_id: string | null; department: string | null; branch_ids: readonly string[]; since: string | null;
-  /** Their shift today (0668). */ shift?: AttendanceShift | null;
+  /** Their shift today (0671). */ shift?: AttendanceShift | null;
 }>;
 /** A shift under Setup > Shifts; a member whose day is still to come starts then. */
 export type ShiftSetup = AttendanceShift & Readonly<{ version: number; members: readonly Readonly<{ id: string; name: string; from: string; can_change: boolean }>[] }>;

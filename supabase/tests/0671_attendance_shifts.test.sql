@@ -1,4 +1,4 @@
--- 0668: shifts by fixed times, by hours and by days, and who may set them (synthetic only).
+-- 0671: shifts by fixed times, by hours and by days, and who may set them (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
