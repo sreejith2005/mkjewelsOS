@@ -641,15 +641,6 @@ Replaces the matching lines of 2026-12-22.
 - [ ] The pop-up "Calls are not coming from 1 phone" with **Open Phones** and **OK**; Calls > Team > **Phones** says "All ... calls of the last 3 days are here".
 - No new Kiara tool: Kiara reads calls and forms through the same functions as the person, so hidden forms stay hidden from her too.
 
-## 28 December 2026: choosing people by department or designation
-
-- [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.
-- No new Kiara tool and no new permission: "Manage Process Coordinators" still decides who may change it.
-
-
-- Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
-- Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
-
 ## 30 December 2026: Process Coordinators and attendance, a coordinator's own tasks (0664)
 
 - [ ] Home of a Process Coordinator: **Not checked in yet** with **My departments** / **Everyone** and **Team attendance**.
@@ -665,3 +656,12 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Tasks > **Supervising**: **Follow up first** and **All tasks of** a person.
 - [ ] Users > **Edit**: **First name**, **Last name** and **Login name** (changed by a Super Admin only).
 - No new Kiara tool: "what is assigned to whom" is a leader's screen; Kiara keeps answering task questions from the counting functions. No new permission.
+
+## 28 December 2026: choosing people by department or designation
+
+- [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.
+- No new Kiara tool and no new permission: "Manage Process Coordinators" still decides who may change it.
+
+
+- Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
+- Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
