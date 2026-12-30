@@ -735,7 +735,8 @@ was chosen for call history but refused, because reporting also asked for **Make
 after check-out). It is asked at every report and every 5 minutes (`calls-phone-watch`). A new one is kept in
 `customer.call_phone_issues` and told once: one alert for all that started together, written straight into Notifications since 0658
 (production has no rule for `system_alert`, so 0657's queued event reached nobody; Android alerts arrive within a minute), and
-the pop-up `CallPhoneProblems` (`calls_phone_problems_v1`, every 2 minutes on an open page).
+the pop-up `CallPhoneProblems`: since 0665 once a day per person, when JewelOS is opened (`calls_phone_daily_alert_v1`, which
+keeps the day in `customer.call_phone_alert_days`, so a phone and a computer do not both show it).
 
 **On the phone.** "Keep JewelOS running" asks Android to lift the battery limit; "One more switch" opens the maker's own list on
 Xiaomi, Oppo, Realme, Vivo, Huawei and Honor. The notice "JewelOS is on" is the foreground service.
@@ -754,3 +755,48 @@ the second. `calls.sources.test.ts` checks it (0620's `LocationCheck.kt` was mis
    calls of the last 3 days are here.
 
 **Stop:** `select cron.unschedule('calls-phone-watch');` stops the alerts. Taking **Take calls from the phone's history** away stops a phone.
+
+## By official number (migration 0665, Android app 7, owner 2026-12-30)
+
+CRM people also sign in on their own phones to check in, and their personal calls came from there: the server knew the person, not
+the phone. Calls > **Settings** > **Whose calls are logged** (people with **Manage permissions**) now has two rules per company:
+
+| Rule | Whose calls are taken |
+|---|---|
+| **By designation** (default, unchanged) | People with **Take calls from the phone's history** and an official number in Users; every SIM of their phone |
+| **By official number** | Anyone in Calls with an official number whose switch is on, but only calls on a SIM that carries that number |
+
+**How the SIM is known.** Android writes the phone account of each call into its history (`CallLog.Calls.PHONE_ACCOUNT_ID`).
+`CallSims.kt` matches it with the SIMs in the phone (`TelecomManager`, `SubscriptionManager`), as Salestrail and Runo do.
+The SIM's serial number never leaves the phone: JewelOS gets a key made from it with a random word of that phone, a label ("SIM 1 ·
+Airtel") and, where the SIM or the network tells it, the number (`READ_PHONE_NUMBERS`). Most Indian SIMs tell none: then **Which SIM
+is your office number?** asks once; **Not in this phone** leaves a personal phone alone. A number the SIM itself tells always wins over an answer.
+
+| Part | What it does |
+|---|---|
+| `customer.phone_history_state(person)` | The one answer to "are this person's calls taken"; every function that asked the permission and the number asks it |
+| `customer.call_sims`, `call_sim_office()` | A person's SIMs: official, not, or not said yet. A number that is not official is kept only as `other` |
+| `calls_phone_sync_v1` | App 7 sends its SIMs with every status and a SIM with every call; the answer has `rule` and `sims`. Calls without an official SIM are refused (`not_office_sim`); an app before 7 is `old_app` |
+| Phone | Rows of another SIM are not kept, sent or compared; undecided, the history waits (nothing is lost for 3 days). A ringing call on a phone with a personal SIM is taken from the history a second later, without the caller's name |
+| `calls_sims_v1` | The person's answer, audited `calls_office_sim_chosen` without the full number |
+| `calls_log_rule_v1`, `calls_log_rule_save_v1`, `calls_log_number_save_v1` | Settings: the rule, each number's switch, **Ask for the SIM again**; audited |
+
+Both the numbers under Users > **Official numbers** and each person's **Official mobile** count. A shared number needs **Used now by**.
+A number that is also the person's personal mobile is never read. Someone who cannot open Calls is listed as such and not read.
+
+**Not filtered.** A call placed with JewelOS's own **Call** button is saved on any SIM. **WhatsApp** names no SIM: its calls are taken
+only on a phone whose SIMs are all official. Calls taken before the rule was changed stay.
+
+**Permissions.** None added. `permissions.manage` chooses the rule, as it chose the people before; the tab keeps its Developer Mode
+part (`calls.settings`, now checked by the server). **Kiara**: no read tool; the app help describes it.
+
+**Proven / not proven.** The database rules by `0665_calls_by_official_number.test.sql` on local Postgres; the phone's filter by
+running `CallSims` and `CallStore` against stand-ins. Not proven: a real dual-SIM phone. Some makers may write another account id;
+those calls are counted and Settings says so.
+
+### Deploy (owner)
+
+1. `supabase.cmd db push --linked --dry-run`, then without `--dry-run`. Nothing changes for anybody yet.
+2. Merge the pull request (web), then `scripts\release-mobile.ps1` from `main`.
+3. **Publish update** > **Publish for everyone**, and wait until people have the new app: Settings counts the old ones.
+4. Only then choose **By official number**. The way back is **By designation**.

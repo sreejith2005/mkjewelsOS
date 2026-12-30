@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   loadCallOptions: vi.fn(), loadCallHome: vi.fn(), loadCallAllocations: vi.fn(), loadCallLog: vi.fn(), loadCallFollowUps: vi.fn(),
   skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(), makeCallClient: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
   startCall: vi.fn(), reportCalls: vi.fn(), linkInteractionForm: vi.fn(), deleteCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
+  loadCallLogRule: vi.fn().mockResolvedValue(null), saveCallLogRule: vi.fn(), saveCallLogNumber: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { CallsSection } from "./CallsSection";
@@ -37,7 +38,7 @@ describe("the Calls section", () => {
     mocks.loadCallHome.mockResolvedValue(home);
     render(<CallsSection navigate={() => {}} search="" />);
     await waitFor(() => expect(screen.getByTestId("calls-directions").textContent).toContain("5Calls4 out, 1 in, 1 WhatsApp"));
-    expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-ups");
+    expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("OverviewCall logTo callFollow-ups");
     // To do: only what is waiting, each opening its page.
     expect(screen.getByTestId("calls-open").textContent).toBe("Clients to call7Follow-ups due2Calls to fill in1Missed calls1");
     expect(screen.queryByText("Customers")).toBeNull();
@@ -71,7 +72,7 @@ describe("the Calls section", () => {
     mocks.loadCallOptions.mockResolvedValue({ ...caller, can_review: true, can_manage: true, can_export: true });
     mocks.loadCallHome.mockResolvedValue({ ...home, can_review: true });
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("HomeCall logTo callFollow-upsTeamLists"));
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("OverviewCall logTo callFollow-upsTeamLists"));
     expect(screen.getByRole("combobox", { name: "Whose calls" })).toBeTruthy();
   });
 
@@ -138,6 +139,33 @@ describe("the Calls section", () => {
     fireEvent.change(await screen.findByRole("combobox"), { target: { value: "f1" } });
     await waitFor(() => expect(mocks.linkInteractionForm).toHaveBeenCalledWith("f1"));
     expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  it("lets people who manage permissions choose whose calls are logged, and switch each official number (0665)", async () => {
+    const numbers = [{ phone: "919720066501", owner: "ZZQ RIYA", on: true, users: [{ name: "ZZQ RIYA", state: "chosen" }] }, { phone: "919720066599", owner: "Front desk", on: true, users: [] }];
+    mocks.loadCallOptions.mockResolvedValue({ ...caller, can_link_form: true, forms: [], interaction_form: null });
+    mocks.loadCallLogRule.mockResolvedValue({ rule: "designation", oldApps: 2, unmatched: 0, numbers });
+    mocks.saveCallLogRule.mockResolvedValue(undefined); mocks.saveCallLogNumber.mockResolvedValue(undefined);
+    const navigate = vi.fn();
+    render(<CallsSection navigate={navigate} search="?tab=settings" />);
+    expect((await screen.findByRole("radio", { name: /^By designation/ })).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Choose designations and people" }));
+    expect(navigate).toHaveBeenCalledWith("/settings/permissions?tab=access&key=calls.phone_history");
+    // Old apps cannot name the SIM: said before it is changed.
+    fireEvent.click(screen.getByRole("radio", { name: /^By official number/ }));
+    expect(screen.getByRole("alert").textContent).toContain("2 phones have an old app. Calls from there stop until the app is updated.");
+    expect(mocks.saveCallLogRule).not.toHaveBeenCalled();
+    mocks.loadCallLogRule.mockResolvedValue({ rule: "official_number", oldApps: 0, unmatched: 1, numbers });
+    fireEvent.click(screen.getByRole("button", { name: "Change now" }));
+    await waitFor(() => expect(mocks.saveCallLogRule).toHaveBeenCalledWith("official_number"));
+    const toggle = await screen.findByRole("switch", { name: "Calls and recordings of 9720066501" });
+    expect(screen.getByText("ZZQ RIYA: SIM chosen on the phone")).toBeTruthy();
+    expect(screen.getByText(/^Nobody uses it/)).toBeTruthy();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(mocks.saveCallLogNumber).toHaveBeenCalledWith("919720066501", { on: false }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Ask for the SIM again" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for the SIM again" }));
+    await waitFor(() => expect(mocks.saveCallLogNumber).toHaveBeenLastCalledWith("919720066501", { askAgain: true }));
   });
 
   it("hides Settings from everyone else, even from the address", async () => {

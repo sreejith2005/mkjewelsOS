@@ -118,11 +118,33 @@ object CallStore {
 
   // Handing calls over without a page (CallSync, app 6): `synced` once JewelOS has the call, `retryAt` after a refusal.
 
+  /**
+   * Calls by official number (app 7): a call the phone found by itself waits until its SIM is known, and goes up with it.
+   * Calls placed with JewelOS's own Call button are the company's on any SIM.
+   */
+  private fun simKnown(context: Context, entry: JSONObject, sims: CallSims.Check, now: Long): Boolean {
+    if (!CallSims.byNumber(context) || entry.optString("callId").isNotEmpty()) return true
+    // Kept from before the rule: only an official SIM's goes up.
+    entry.optString("sim").takeIf { it.isNotEmpty() }?.let { return if (it == "none") false else sims.decided(it) == true }
+    // Seen ringing: its row of the history names the SIM a moment later. WhatsApp names none.
+    if (entry.optBoolean("fromRinging") && !entry.has("logId") && !sims.allOffice && now - entry.optLong("endedAt") < 300_000) return false
+    val key = sims.simOf(null) ?: ""
+    if (key.isEmpty() && sims.takes(null) == null) return false
+    entry.put("sim", key.ifEmpty { "none" })
+    update(context, entry.getString("entryId")) { it.put("sim", entry.getString("sim")) }
+    return key.isNotEmpty()
+  }
+
   private fun isWaiting(entry: JSONObject): Boolean = !entry.optBoolean("synced") &&
     // A call placed from CRM V2 belongs to that CRM's own store: only its page hands it over.
     !(entry.optString("store") == "v2" && entry.optString("callId").isNotEmpty())
 
-  fun waitingCount(context: Context): Int { val all = entries(context); return (0 until all.length()).count { isWaiting(all.getJSONObject(it)) } }
+  fun waitingCount(context: Context): Int {
+    val all = entries(context)
+    // A personal SIM's call waits for nothing: the page forgets it.
+    val sims = if (CallSims.byNumber(context)) CallSims.check(context) else null
+    return (0 until all.length()).count { at -> all.getJSONObject(at).let { isWaiting(it) && (sims == null || it.optString("callId").isNotEmpty() || it.optString("sim").let { sim -> sim.isEmpty() || sims.decided(sim) == true }) } }
+  }
 
   /**
    * Up to `limit` calls to hand over, newest first, as calls_phone_sync_v1 takes them. Calls that know their row of the
@@ -131,9 +153,11 @@ object CallStore {
   fun waiting(context: Context, now: Long, limit: Int): JSONArray {
     val all = entries(context)
     val out = JSONArray()
+    val sims = CallSims.check(context)
     for (entry in (all.length() - 1 downTo 0).map { all.getJSONObject(it) }.sortedBy { !it.has("logId") }) {
       if (out.length() >= limit) break
       if (!isWaiting(entry) || entry.optLong("retryAt") > now) continue
+      if (!simKnown(context, entry, sims, now)) continue
       if (!entry.optBoolean("finalized")) {
         if (!finalize(context, entry, now)) continue
         update(context, entry.getString("entryId")) { stored -> for (key in entry.keys()) if (key != "synced") stored.put(key, entry.get(key)) }
@@ -148,6 +172,7 @@ object CallStore {
       if (!entry.isNull("answered")) call.put("answered", answered)
       entry.optString("callId").takeIf { it.isNotEmpty() }?.let { call.put("call_id", it) }
       entry.optString("logId").takeIf { it.isNotEmpty() }?.let { call.put("log_id", it) }
+      entry.optString("sim").takeIf { it.isNotEmpty() }?.let { call.put("sim", it) }
       out.put(call)
     }
     return out
@@ -172,10 +197,11 @@ object CallStore {
   /** Rows of the phone's history JewelOS does not have, also ones handed over before. */
   fun sendAgain(context: Context, rows: List<CallDevice.HistoryRow>) = synchronized(lock) {
     val all = entries(context)
+    val sims = CallSims.check(context)
     val known = (0 until all.length()).map { all.getJSONObject(it) }.associateBy { it.optString("entryId") }
     for (row in rows) {
       val entry = known["l-" + row.id]
-      if (entry == null) all.put(historyEntry(row)) else { entry.put("synced", false); entry.remove("retryAt") }
+      if (entry == null) all.put(historyEntry(row, sims.simOf(row.account))) else { entry.put("synced", false); entry.remove("retryAt") }
     }
     saveEntries(context, all)
   }
@@ -203,7 +229,7 @@ object CallStore {
     return true
   }
 
-  private fun historyEntry(row: CallDevice.HistoryRow): JSONObject = JSONObject()
+  private fun historyEntry(row: CallDevice.HistoryRow, sim: String?): JSONObject = JSONObject().put("sim", sim ?: "")
     .put("entryId", "l-" + row.id)
     .put("direction", if (row.inbound) "inbound" else "outbound").put("number", row.number)
     .put("startedAt", row.startedAt).put("callStartedAt", row.startedAt)
@@ -280,9 +306,10 @@ object CallStore {
     // The incoming call is handed over at once, from what the phone saw while it rang (owner 2026-12-22: the sheet the
     // moment the call ends). Android's history row of the same call comes a moment later and the server joins the two.
     val number = ringing.optString("number")
+    val started0 = ringing.optLong("at", now)
     if (number.isNotEmpty() && incomingEnabled(context)) {
       val offhook = if (ringing.has("offhookAt")) ringing.optLong("offhookAt") else null
-      val started = ringing.optLong("at", now)
+      val started = started0
       add(context, JSONObject()
         .put("entryId", "r-" + UUID.randomUUID()).put("direction", "inbound").put("number", number)
         .put("startedAt", started).put("callStartedAt", started).put("endedAt", now)
@@ -290,14 +317,19 @@ object CallStore {
         .put("answered", offhook != null).put("rejected", false).put("offhookAt", offhook ?: JSONObject.NULL)
         .put("fromHistory", true).put("fromRinging", true))
     }
+    // On a phone that also has a personal SIM, the history says first which SIM rang.
+    if (CallSims.byNumber(context) && !CallSims.check(context).allOffice) return@synchronized Ended(false, started0)
     // Only a client's call that was answered brings JewelOS forward for its sheet.
     Ended(ringing.optBoolean("client") && ringing.has("offhookAt"))
   }
 
-  /** The number of the newest outgoing call Android wrote since `since`, for the popup (migration 0595). */
-  fun dialledNumber(context: Context, since: Long): String? =
-    CallDevice.readHistory(context, -1L, since - 5_000, CallDevice.HISTORY_PEEK)
-      ?.lastOrNull { !it.inbound }?.number?.takeIf { it.isNotEmpty() }
+  /** The number of the newest outgoing call Android wrote since `since`, for the popup (migration 0595); by official number (app 7) also an answered incoming one, and only on an official SIM. */
+  fun dialledNumber(context: Context, since: Long): String? {
+    val byNumber = CallSims.byNumber(context)
+    val sims = CallSims.check(context)
+    return CallDevice.readHistory(context, -1L, since - 5_000, CallDevice.HISTORY_PEEK)
+      ?.lastOrNull { !it.inbound || (byNumber && it.answered) }?.takeIf { sims.takes(it.account) == true }?.number?.takeIf { it.isNotEmpty() }
+  }
 
   /**
    * Android's call history since the last row taken (migration 0594), as entries `l-<row id>`: every outgoing,
@@ -312,6 +344,10 @@ object CallStore {
     val lastId = prefs.getLong("logLastId", -1L)
     val rows = CallDevice.readHistory(context, lastId, since, HISTORY_BATCH) ?: return@synchronized false
     if (rows.isEmpty()) return@synchronized false
+    // By official number (app 7): another SIM's call is never kept. Without word on whose SIM it is, the history waits.
+    val sims = CallSims.check(context)
+    val official = rows.map { sims.takes(it.account) }
+    if (official.any { it == null }) return@synchronized false
     val all = entries(context)
     // Calls already handed over by themselves: placed from JewelOS, or seen ringing.
     val active = read(context, "active")
@@ -319,19 +355,24 @@ object CallStore {
       .filter { it.optString("channel") != "whatsapp" && (it.optString("callId").isNotEmpty() || it.optBoolean("fromRinging")) } + listOfNotNull(active)
     fun startOf(call: JSONObject) = call.optLong("startedAt", call.optLong("dialedAt"))
     var maxId = lastId
-    for (row in rows) {
+    for ((at, row) in rows.withIndex()) {
       maxId = maxOf(maxId, row.id)
       if (row.number.isEmpty()) continue // a hidden number: nothing to log it by
       val same = placed.filter { !it.has("logId") && (it.optString("direction", "outbound") == "inbound") == row.inbound &&
           CallDevice.sameNumber(it.optString("number"), row.number) && Math.abs(row.startedAt - startOf(it)) < 180_000 }
         .minByOrNull { Math.abs(row.startedAt - startOf(it)) }
-      if (same == null) { all.put(historyEntry(row)); continue }
+      if (same == null) { if (official[at] == true) all.put(historyEntry(row, sims.simOf(row.account))); continue }
+      same.put("sim", if (official[at] == true) sims.simOf(row.account) ?: "" else "none")
       same.put("logId", "l-" + row.id)
       // JewelOS has the call already: it is told which row it is.
       if (same.optBoolean("synced")) same.put("synced", false)
       if (same === active) write(context, "active", active)
     }
-    saveEntries(context, all)
+    // Seen ringing, but on a personal SIM: forgotten.
+    val kept = JSONArray()
+    for (i in 0 until all.length()) all.getJSONObject(i).let { if (!(it.optString("sim") == "none" && it.optString("callId").isEmpty())) kept.put(it) }
+    saveEntries(context, kept)
+    CallSims.noteUnmatched(context, sims.unmatched)
     prefs.edit().putLong("logLastId", maxId).apply()
     rows.size >= HISTORY_BATCH
   }

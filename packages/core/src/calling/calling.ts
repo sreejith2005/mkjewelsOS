@@ -248,6 +248,8 @@ export type CallReportEntry = Readonly<{
   recording_wait?: boolean;
   /** The row of the phone's history that is this call (migration 0657), so no other row is taken for it. */
   log_id?: string;
+  /** The SIM of the call, under this phone's own key (app 7, migration 0665). */
+  sim?: string;
 }>;
 
 export type CallReportResult = Readonly<{
@@ -497,7 +499,7 @@ export type CallTeam = Readonly<{ period: Readonly<{ from: string; to: string }>
 
 /** A WhatsApp call the Android app saw in WhatsApp's notifications (Android only). */
 export type WhatsAppCallEntry = Readonly<{
-  entry_id: string; direction: CallDirection; phone: string | null; started_at: string; ended_at: string; duration_seconds: number; answered: boolean;
+  entry_id: string; direction: CallDirection; phone: string | null; started_at: string; ended_at: string; duration_seconds: number; answered: boolean; sim?: string;
 }>;
 
 /** Digits typed on the dial pad as a number to look up: a 10-digit Indian mobile, or + and 8 to 15 digits. */
@@ -522,13 +524,69 @@ export function callPartyName(call: Pick<CallRecord, "client" | "contact" | "pho
  * history" and an office phone number in Users (any official number, 0628, that is not also their Personal mobile).
  */
 export type PhoneHistoryState = "on" | "off" | "no_office_number" | "same_as_personal";
-export type PhoneHistoryStatus = Readonly<{ status: PhoneHistoryState; officeNumber: string | null }>;
+export type PhoneHistoryStatus = Readonly<{ status: PhoneHistoryState; officeNumber: string | null; /** Only calls on a SIM with an official number (migration 0665). */ byNumber?: true }>;
 
 /** Reads calls_phone_history_status; anything unexpected is "off", so nothing is taken from the phone. */
 export function parsePhoneHistoryStatus(value: unknown): PhoneHistoryStatus {
   const row = value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
   const status = row.status === "on" || row.status === "no_office_number" || row.status === "same_as_personal" ? row.status : "off";
-  return { status, officeNumber: status === "on" && typeof row.office_number === "string" ? row.office_number : null };
+  return { status, officeNumber: status === "on" && typeof row.office_number === "string" ? row.office_number : null, ...(row.rule === "official_number" ? { byNumber: true as const } : {}) };
+}
+
+/** Whose phones' calls are taken (migration 0665): people chosen in Permission management, or calls on official numbers' SIMs. */
+export type CallLogRule = "designation" | "official_number";
+/** A SIM as the phone names it: a key that means nothing elsewhere, and its number where the SIM tells it. */
+export type PhoneSim = Readonly<{ key: string; label: string; number?: string }>;
+/** Whether each SIM has one of the person's official numbers; null while the person has not been asked. */
+export type OfficeSims = Readonly<Record<string, boolean | null>>;
+export type OfficeSimAnswer = Readonly<{ sims: OfficeSims; numbers: readonly Readonly<{ id: string; number: string }>[] }>;
+const objectOf = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+export function parsePhoneSims(value: unknown): readonly PhoneSim[] {
+  const list = objectOf(value).sims;
+  return (Array.isArray(list) ? list : []).flatMap((item: unknown) => {
+    const row = objectOf(item);
+    return typeof row.key === "string" && /^[0-9a-f]{24}$/.test(row.key) ? [{ key: row.key, label: typeof row.label === "string" && row.label ? row.label : "SIM", ...(typeof row.number === "string" ? { number: row.number } : {}) }] : [];
+  });
+}
+export function parseOfficeSims(value: unknown): OfficeSimAnswer {
+  const row = objectOf(value);
+  return {
+    sims: Object.fromEntries(Object.entries(objectOf(row.sims)).map(([key, office]) => [key, typeof office === "boolean" ? office : null])),
+    numbers: (Array.isArray(row.numbers) ? row.numbers : []).flatMap((item: unknown) => { const number = objectOf(item); return typeof number.id === "string" && typeof number.number === "string" ? [{ id: number.id, number: number.number }] : []; }),
+  };
+}
+/** Every SIM in the phone has an official number: then a call whose SIM Android does not name has one too. */
+export function allOfficeSims(sims: OfficeSims): boolean { const all = Object.values(sims); return all.length > 0 && all.every((office) => office === true); }
+/**
+ * What becomes of a call the phone found by itself: "take" it (with this SIM), "drop" it (another SIM's: it never leaves the
+ * phone), or "wait" until its SIM is known.
+ */
+export function officeSimOf(call: Readonly<{ sim?: string | undefined; channel?: string | undefined }>, sims: OfficeSims): Readonly<{ act: "take"; sim: string } | { act: "drop" | "wait" }> {
+  if (call.sim === "none") return { act: "drop" };
+  if (call.sim) { const office = sims[call.sim]; return office === true ? { act: "take", sim: call.sim } : { act: office === false ? "drop" : "wait" }; }
+  const [first] = Object.keys(sims);
+  if (first && allOfficeSims(sims)) return { act: "take", sim: first };
+  // WhatsApp names no SIM: on a phone with a personal SIM its calls stay there.
+  return { act: call.channel === "whatsapp" && first && Object.values(sims).every((office) => office !== null) ? "drop" : "wait" };
+}
+
+/** An official number in Calls > Settings: its switch, who uses it and whether its SIM was found. */
+export type CallNumberUserState = "sim" | "chosen" | "waiting" | "personal" | "no_access";
+export const CALL_NUMBER_STATES: Readonly<Record<CallNumberUserState, string>> = {
+  sim: "SIM found", chosen: "SIM chosen on the phone", waiting: "Waiting for their phone", personal: "Also their personal number, not logged", no_access: "Cannot open Calls, not logged",
+};
+export type CallLogNumber = Readonly<{ phone: string; owner: string; on: boolean; users: readonly Readonly<{ name: string; state: CallNumberUserState }>[] }>;
+export type CallLogRuleSetup = Readonly<{ rule: CallLogRule; oldApps: number; unmatched: number; numbers: readonly CallLogNumber[] }>;
+export function parseCallLogRule(value: unknown): CallLogRuleSetup {
+  const row = objectOf(value);
+  return {
+    rule: row.rule === "official_number" ? "official_number" : "designation", oldApps: typeof row.old_apps === "number" ? row.old_apps : 0, unmatched: typeof row.unmatched === "number" ? row.unmatched : 0,
+    numbers: (Array.isArray(row.numbers) ? row.numbers : []).flatMap((item: unknown) => {
+      const number = objectOf(item);
+      return typeof number.phone === "string" ? [{ phone: number.phone, owner: typeof number.owner === "string" ? number.owner : "", on: number.on === true,
+        users: (Array.isArray(number.users) ? number.users : []).flatMap((entry: unknown) => { const user = objectOf(entry); return typeof user.name === "string" ? [{ name: user.name, state: typeof user.state === "string" && Object.hasOwn(CALL_NUMBER_STATES, user.state) ? user.state as CallNumberUserState : "waiting" as const }] : []; }) }] : [];
+    }),
+  };
 }
 
 /** Why a phone is not read: no official number, only the personal one, or a department or designation phone with nobody named for it (0628). */
@@ -557,6 +615,7 @@ const CALL_PHONE_STATUS = {
   iphone: "iPhone, calls are added by hand", browser_only: "Uses the browser, app not installed", not_seen: "App not opened yet",
   no_office_number: "No office phone number in Users", same_as_personal: "Office number is the personal number",
   shared_number: "Shared office number, nobody named for it", not_chosen: "Not chosen for call history",
+  sim_not_chosen: "Official SIM not chosen on the phone", no_office_sim: "No official SIM in this phone",
   no_right: "Not set up for calls", not_reported: "Has the app, waiting for it to be opened again",
 } as const;
 export type CallPhoneStatus = keyof typeof CALL_PHONE_STATUS;
@@ -578,6 +637,7 @@ export const CALL_PHONE_ISSUES = {
   signed_out: ["Signed out of the app", "Ask them to sign in on their phone again."],
   old_app: ["Old app", "Ask them to open JewelOS and install the update."],
   not_allowed: ["Call history is not allowed on the phone", "Ask them to open JewelOS and press Allow."],
+  sim_not_chosen: ["The official SIM is not chosen on the phone", "Ask them to open JewelOS and choose it."],
   silent: ["The phone has not answered for an hour", "It is off, has no internet, or the phone stopped JewelOS. Ask them to open JewelOS."],
   refused: ["Some calls could not be saved", "The phone keeps trying by itself."],
   missing: ["Some calls are missing", "The phone is sending them again."],

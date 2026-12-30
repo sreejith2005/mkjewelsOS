@@ -4,7 +4,7 @@ import { AfterCallSheet } from "./AfterCallSheet";
 import { callSessionState, startCallSync, syncCalls, useCallSession } from "./callSession";
 import { warmCallForm } from "./callFormData";
 import { closeOverlay } from "./nativeCalls";
-import { usePhoneHistory } from "./phoneHistory";
+import { useOfficeSims, usePhoneHistory } from "./phoneHistory";
 
 /**
  * The page inside the after-call card that floats over other apps (app 4, migration 0600). It hands the phone's
@@ -16,10 +16,12 @@ export function CallSheetWindow({ allowed, canV2, phoneHistory, person = null }:
   const [checked, setChecked] = useState(false);
   const hadSheet = useRef(false);
   const history = usePhoneHistory(allowed && phoneHistory, person);
-  const known = history !== null;
   const reading = history?.status === "on";
+  const byNumber = reading && !!history.byNumber;
+  const { sims } = useOfficeSims(byNumber, person);
+  const known = history !== null && (!byNumber || sims !== null);
   useEffect(() => { if (allowed) warmCallForm(); }, [allowed]);
-  useEffect(() => (allowed && known ? startCallSync({ canV2, phoneHistory: reading }) : undefined), [allowed, known, canV2, reading]);
+  useEffect(() => (allowed && known ? startCallSync({ canV2, phoneHistory: reading, ...(byNumber && sims ? { sims } : {}) }) : undefined), [allowed, known, canV2, reading, byNumber, sims]);
   useEffect(() => {
     if (!allowed || !known) return;
     let active = true;

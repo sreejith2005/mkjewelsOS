@@ -100,7 +100,7 @@ export type RecorderCommand =
 export type CallsStore = "v1" | "v2";
 export type CallsCommand =
   | Readonly<{ kind: "calls.dial"; requestId: string; callId: string; number: string; store: CallsStore }>
-  | Readonly<{ kind: "calls.pending" | "calls.status"; requestId: string }>
+  | Readonly<{ kind: "calls.pending" | "calls.status" | /** App 7 (migration 0665): the SIMs in this phone, and that the person just said which one is official. */ "calls.sims" | "calls.sims_changed"; requestId: string }>
   | Readonly<{ kind: "calls.upload"; requestId: string; entryId: string; url: string; mime: string }>
   | Readonly<{ kind: "calls.ack"; requestId: string; entryIds: readonly string[] }>
   | Readonly<{ kind: "calls.settings"; requestId: string; incoming?: boolean; whatsapp?: boolean; popup?: boolean }>
@@ -123,9 +123,10 @@ export type CallsCommand =
  * What this app's calling can do: 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591), 3 every call
  * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
  * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
- * 6 the phone hands its calls over by itself, without a page (0657; the same number is CallSync.kt's APP_VERSION).
+ * 6 the phone hands its calls over by itself, without a page (0657), 7 which SIM a call was
+ * on, so only official numbers' calls are taken where the company asks for that (0665; the same number is CallSync.kt's APP_VERSION).
  */
-export const CALLS_BRIDGE_VERSION = 6;
+export const CALLS_BRIDGE_VERSION = 7;
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -180,6 +181,8 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "calls.dial":
     case "calls.pending":
     case "calls.status":
+    case "calls.sims":
+    case "calls.sims_changed":
     case "calls.upload":
     case "calls.ack":
     case "calls.settings":
@@ -402,6 +405,8 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
   switch (message.kind) {
     case "calls.pending":
     case "calls.status":
+    case "calls.sims":
+    case "calls.sims_changed":
       return { kind: message.kind, requestId };
     case "calls.settings": {
       // Each switch is optional; at least one, and nothing but booleans.

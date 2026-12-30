@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callFilterPayload, callOutcomeLabel, parseOfficePhoneMissing, parsePhoneHistoryStatus, callSheetPayload, connectRate, isConnectedOutcome, parseCallListEntries,
+  callFilterPayload, callOutcomeLabel, officeSimOf, parseCallLogRule, parseOfficePhoneMissing, parseOfficeSims, parsePhoneHistoryStatus, parsePhoneSims, callSheetPayload, connectRate, isConnectedOutcome, parseCallListEntries,
   suggestedFollowUp, suggestedOutcome, talkTimeLabel,
 } from "./calling";
 import { CRM_MENU_PAGES, CRM_STORE_PATHS, crmMenuPageOfPath, parseCrmWorkspacePath } from "../customerMaster";
@@ -138,6 +138,18 @@ describe("the phone's history only from an office phone (0616)", () => {
     expect(parsePhoneHistoryStatus({ status: "no_office_number", office_number: "x" })).toEqual({ status: "no_office_number", officeNumber: null });
     expect(parsePhoneHistoryStatus({ status: "surprise" })).toEqual({ status: "off", officeNumber: null });
     expect(parsePhoneHistoryStatus(null)).toEqual({ status: "off", officeNumber: null });
+  });
+  it("reads calls by official number (0665); anything unexpected takes nothing", () => {
+    expect(parsePhoneHistoryStatus({ status: "on", rule: "official_number", office_number: "••••••1690" })).toEqual({ status: "on", officeNumber: "••••••1690", byNumber: true });
+    const key = "a".repeat(24);
+    expect(parsePhoneSims({ sims: [{ key, label: "SIM 1", number: "+919720066501" }, { key: "x" }, null] })).toEqual([{ key, label: "SIM 1", number: "+919720066501" }]);
+    expect(parseOfficeSims({ sims: { [key]: true, b: "yes" }, numbers: [{ id: "n", number: "••••••6501" }, {}] })).toEqual({ sims: { [key]: true, b: null }, numbers: [{ id: "n", number: "••••••6501" }] });
+    expect(officeSimOf({ sim: "s" }, { s: true })).toEqual({ act: "take", sim: "s" });
+    expect(officeSimOf({ sim: "s" }, { s: false })).toEqual({ act: "drop" });
+    for (const [call, sims] of [[{ sim: "s" }, {}], [{ sim: "s" }, { s: null }], [{}, {}], [{}, { s: true, t: false }], [{ channel: "whatsapp" }, { s: true, t: null }]] as const) expect(officeSimOf(call, sims)).toEqual({ act: "wait" });
+    expect(officeSimOf({ channel: "whatsapp" }, { s: true, t: false })).toEqual({ act: "drop" });
+    expect(officeSimOf({}, { s: true })).toEqual({ act: "take", sim: "s" });
+    expect(parseCallLogRule({ rule: "else", numbers: [{ phone: "91", users: [{ name: "Zzq", state: "odd" }] }] })).toEqual({ rule: "designation", oldApps: 0, unmatched: 0, numbers: [{ phone: "91", owner: "", on: false, users: [{ name: "Zzq", state: "waiting" }] }] });
   });
   it("lists who has no office phone", () => {
     const missing = parseOfficePhoneMissing([{ id: "a", status: "none" }, { id: "b", status: "same_as_personal" }, { id: "c", status: "shared" }, { status: "none" }]);

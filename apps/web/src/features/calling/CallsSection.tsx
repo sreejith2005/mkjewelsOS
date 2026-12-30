@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
-import { BellRinging, ChartLine, ChevronRight, History, Home, ListTodo, NotePencil, Phone, PhoneMissed, PhoneOutgoing, RefreshCw, Settings, UsersThree, type IconType } from "@/components/icons";
+import { BellRinging, ChartLine, ChevronRight, History, ListTodo, NotePencil, Phone, PhoneMissed, PhoneOutgoing, RefreshCw, Settings, SquaresFour, UsersThree, type IconType } from "@/components/icons";
 import { Avatar, BarChart, Card, IconTile, LinkButton } from "@/components/kit";
 import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import {
@@ -17,15 +17,16 @@ import { placeCall, refreshCalls, syncCalls, useCallSession } from "./callSessio
 import { CallAllocationsView, CallFollowUpsView, CallLogView, Filter, NextCall, Toolbar } from "./CallWorkViews";
 import { PartUnavailable, useFeatureOpen } from "@/lib/features";
 import { CallTeamView } from "./CallTeamView";
-const CallFormAutofill = lazy(() => import("./CallFormAutofill").then((module) => ({ default: module.CallFormAutofill })));
+const CallFormAutofill = lazy(() => import("./callSettings").then((module) => ({ default: module.CallFormAutofill })));
 
+const CallLogRuleCard = lazy(() => import("./callSettings").then((module) => ({ default: module.CallLogRuleCard })));
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
 // Lists and Insights are for a few people: one chunk for both.
 const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));
 
-/** In this order (owner 2026-12-21: Home, then Call log). */
+/** In this order (owner 2026-12-21). "Home" names only the app's own Home (owner 2026-12-30). */
 const TABS: readonly Readonly<{ value: CallsTab; label: string; Icon: IconType }>[] = [
-  { value: "home", label: "Home", Icon: Home }, { value: "log", label: "Call log", Icon: History }, { value: "allocations", label: "To call", Icon: PhoneOutgoing },
+  { value: "home", label: "Overview", Icon: SquaresFour }, { value: "log", label: "Call log", Icon: History }, { value: "allocations", label: "To call", Icon: PhoneOutgoing },
   { value: "follow_ups", label: "Follow-ups", Icon: BellRinging }, { value: "team", label: "Team", Icon: UsersThree }, { value: "lists", label: "Lists", Icon: ListTodo }, { value: "insights", label: "Insights", Icon: ChartLine },
   { value: "settings", label: "Settings", Icon: Settings },
 ];
@@ -69,7 +70,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
             : tab === "follow_ups" ? <CallFollowUpsView />
             : tab === "team" ? <CallTeamView options={data} />
             : tab === "lists" ? <CallListsView navigate={navigate} />
-            : tab === "settings" ? <CallSettings options={data} />
+            : tab === "settings" ? <CallSettings navigate={navigate} options={data} />
             : <CallInsightsView navigate={navigate} />}
         </Suspense>
       </div>
@@ -228,7 +229,7 @@ function CallsHome({ options, go, navigate }: { options: CallOptions; go: (tab: 
  * Settings (migration 0595 / 0596, "Link the interaction form"): the Forms Library form that opens in every call's
  * after-call sheet. A calling list's own form still comes first for its calls.
  */
-function CallSettings({ options }: { options: CallOptions }) {
+function CallSettings({ navigate, options }: { navigate: (to: string) => void; options: CallOptions }) {
   const [value, setValue] = useState(options.interaction_form?.id ?? "");
   // The choices saved for the linked form; another form starts with none (the server clears them on linking).
   const [autofill, setAutofill] = useState<unknown>(options.interaction_form?.autofill ?? {});
@@ -242,7 +243,8 @@ function CallSettings({ options }: { options: CallOptions }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="max-w-xl" data-testid="calls-settings">
+    <div className="max-w-2xl space-y-4" data-testid="calls-settings">
+      <Suspense fallback={<SkeletonRows label="Loading whose calls are logged" rows={3} />}><CallLogRuleCard navigate={navigate} /></Suspense>
       <Card title="Interaction form"><div data-testid="calls-interaction-form">
         <p className="text-sm text-task-text-muted">Opens after every call, under how the call went. Build it in the Forms Library and publish it.</p>
         <label className="mt-2 block">

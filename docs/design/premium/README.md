@@ -64,9 +64,10 @@ components, no chart library. Each has an accessible name or a text equivalent a
 
 ## Navigation
 
-- **Phone:** the main bottom bar is Home, Tasks, Calls, Alerts, All apps. Inside Tasks, Attendance, Calls, CRM and Reports
-  the bottom bar shows that section's own pages, and the nine dots at the top left open All apps. With more than five
-  pages, the last tab is **More**. The drawer is replaced by the All apps page; keep its search, saved order, counts,
+- **Phone:** the bottom bar is Home, Tasks, Calls, Alerts, All apps, the same on every page (owner 2026-12-30; the pictures
+  still show a section's pages there). A section's own pages open from the menu button at the top left, as a list from the
+  left edge, and the page on screen is named under the section's title. "Home" names only the app's own Home: the first page
+  of Attendance, Calls and Store Intelligence is **Overview**. The drawer is replaced by the All apps page; keep its search, saved order, counts,
   Settings, theme and sign out reachable.
 - **Computer:** a 92 px dark rail with icon and label, All apps at its foot, then one top bar holding the section's icon,
   title, its pages as pills, search, the main action, alerts and the account. The rail scrolls when it does not fit.

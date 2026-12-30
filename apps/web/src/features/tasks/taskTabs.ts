@@ -12,15 +12,15 @@ export function taskTabs({ all, assigningLeft, counts = {}, importTasks, onSelec
   /** Developer Mode's parts (checklist_tasks.<tab>, 0608): a tab switched off there is left out. */
   open?: (part: string) => boolean;
 }>): readonly SectionTab[] {
-  const tab = (key: TaskTab, label: string, Icon: SectionTab["Icon"], phoneOrder: number, badge?: number): SectionTab => ({ key, label, Icon, phoneOrder, badge, selected: selected === key, onSelect: () => onSelect({ tab: key }) });
-  const page = (key: string, label: string, Icon: SectionTab["Icon"], path: string, phoneOrder: number): SectionTab => ({ key, label, Icon, phoneOrder, selected: false, onSelect: () => onSelect({ path }) });
+  const tab = (key: TaskTab, label: string, Icon: SectionTab["Icon"], badge?: number): SectionTab => ({ key, label, Icon, badge, selected: selected === key, onSelect: () => onSelect({ tab: key }) });
+  const page = (key: string, label: string, Icon: SectionTab["Icon"], path: string): SectionTab => ({ key, label, Icon, selected: false, onSelect: () => onSelect({ path }) });
   return [
-    tab("mine", "My tasks", CheckCircle2, 0, counts.mine), tab("delegated", "Given by me", Send, 1, counts.delegated), tab("inLoop", "In Loop", Eye, 4, counts.inLoop), tab("fms", "FMS", Workflow, 2, counts.fms),
-    tab("calendar", "Calendar", CalendarDays, 3),
-    ...(all ? [tab("all", "All tasks", ListChecks, 5, counts.all)] : []),
-    ...(supervising ? [tab("supervising", "Supervising", ShieldCheck, 6, supervisingCount)] : []),
-    ...(assigningLeft ? [page("assigning_left", "Assigning Left", UserPlus, "/tasks/assigning-left", 7)] : []),
-    ...(importTasks ? [page("import", "Bulk Import", FileUp, "/tasks/import", 8)] : []),
+    tab("mine", "My tasks", CheckCircle2, counts.mine), tab("delegated", "Given by me", Send, counts.delegated), tab("inLoop", "In Loop", Eye, counts.inLoop), tab("fms", "FMS", Workflow, counts.fms),
+    tab("calendar", "Calendar", CalendarDays),
+    ...(all ? [tab("all", "All tasks", ListChecks, counts.all)] : []),
+    ...(supervising ? [tab("supervising", "Supervising", ShieldCheck, supervisingCount)] : []),
+    ...(assigningLeft ? [page("assigning_left", "Assigning Left", UserPlus, "/tasks/assigning-left")] : []),
+    ...(importTasks ? [page("import", "Bulk Import", FileUp, "/tasks/import")] : []),
   ].filter((item) => !TASK_TAB_PARTS.has(item.key) || open(`checklist_tasks.${item.key}`));
 }
 

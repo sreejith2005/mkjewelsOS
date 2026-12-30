@@ -30,6 +30,8 @@ export function callsPermissionsFor(kind: CallsCommand["kind"], incoming: boolea
     // WhatsApp calls show a saved contact's name: the contacts turn it into the number (migration 0591).
     // App 3 (migration 0594): switching on asks for direct calling too, so the call button dials without a second press.
     case "calls.settings": return [...(incoming ? [P.READ_PHONE_STATE, P.READ_CALL_LOG, audio, P.CALL_PHONE] : []), ...(whatsapp ? [P.READ_CONTACTS] : [])];
+    // Which SIMs are in the phone, and the number of each where it tells it (app 7, migration 0665).
+    case "calls.sims": return [P.READ_PHONE_STATE, P.READ_PHONE_NUMBERS];
     // Phone alerts (app 4): Android 13+ asks before an app may show notifications.
     case "alerts.register": return sdk >= 33 && P.POST_NOTIFICATIONS ? [P.POST_NOTIFICATIONS] : [];
     default: return [];

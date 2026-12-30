@@ -3,8 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "@/components/icons";
-import { PhoneTabBar } from "./ClassicChrome";
-import { PagesButton, PagesNote } from "./SectionPages";
+import { PagesButton, PagesNote, TabSheet } from "./SectionPages";
 import { hasPages, PageTitle, SectionPagesContext, type SectionPage, type SectionTab } from "./sectionChrome";
 import { useClientPages } from "@/features/customers/useClientPages";
 
@@ -34,10 +33,11 @@ describe("the button of a tab with pages", () => {
 
   it("is an ordinary tab with one page", () => {
     expect(hasPages(tab(1))).toBe(false);
-    render(<PhoneTabBar label="CRM V1" tabs={[tab(1), { ...tab(1), key: "gifts", short: "Gifts", selected: false }]} tone="rose" />);
-    fireEvent.click(screen.getByRole("button", { name: "Clients" }));
+    const closed = vi.fn();
+    render(<TabSheet label="CRM V1" left onClose={closed} tabs={[tab(1), { ...tab(1), key: "gifts", label: "Gifts", selected: false }]} tone="rose" />);
+    fireEvent.click(screen.getByRole("button", { name: "Client Database" }));
     expect(go).toHaveBeenCalledWith("clients");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(closed).toHaveBeenCalledOnce();
   });
 
   it("works from the keyboard and gives the focus back", async () => {
@@ -71,16 +71,21 @@ describe("the button of a tab with pages", () => {
 });
 
 describe("on a phone", () => {
-  it("opens the same pages from the title and from the bottom bar, as a sheet", async () => {
+  it("opens the pages of a tab from the title as a sheet, and lists them under its name in the menu at the left", async () => {
     narrow(true);
     const told = vi.fn(), clients = tab(5, { onPagesOpen: told });
-    render(<SectionPagesContext.Provider value={clients}><PageTitle>All clients</PageTitle><PhoneTabBar label="CRM V1" tabs={[clients, { ...tab(1), key: "gifts", short: "Gifts", selected: false }]} tone="rose" /></SectionPagesContext.Provider>);
+    render(<SectionPagesContext.Provider value={clients}><PageTitle>All clients</PageTitle></SectionPagesContext.Provider>);
     await userEvent.click(within(screen.getByRole("heading")).getByRole("button", { name: "All clients, 5 pages" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Clients" })).getByRole("button", { name: /^Verified data/ }));
     expect(go).toHaveBeenLastCalledWith("Verified data"); expect(screen.queryByRole("dialog")).toBeNull();
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Mobile navigation" })).getByRole("button", { name: "Clients, 5 pages" }));
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Clients" })).getByRole("button", { name: /^Review duplicates.*12/ }));
-    expect(go).toHaveBeenLastCalledWith("Review duplicates"); expect(told).toHaveBeenCalledTimes(2);
+    expect(told).toHaveBeenCalledOnce();
+    cleanup();
+    render(<TabSheet label="CRM V1" left onClose={vi.fn()} tabs={[clients, { ...tab(1), key: "gifts", label: "Gifts", selected: false }]} tone="rose" />);
+    const menu = within(screen.getByRole("dialog", { name: "CRM V1" }));
+    expect(menu.getByText("Client Database")).toBeTruthy();
+    expect(menu.getAllByRole("button").map((row) => row.textContent)).toEqual(["", ...NAMES.map((name) => `${name}About ${name}${name === "Review duplicates" ? "12" : ""}`), "Gifts"]);
+    await userEvent.click(menu.getByRole("button", { name: /^Review duplicates.*12/ }));
+    expect(go).toHaveBeenLastCalledWith("Review duplicates");
   });
 
   it("leaves a title that is not one of the pages alone (a client's profile)", () => {

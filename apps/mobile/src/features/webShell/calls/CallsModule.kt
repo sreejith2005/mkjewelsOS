@@ -29,6 +29,7 @@ import org.json.JSONObject
  *                  WhatsApp calls and the popup when a call ends. Since app 3 (migration 0594) only switches on: once
  *                  allowed, logging stays on (owner 2026-12-21), and every call comes from Android's call history
  *   calls.status   what Android allows and how many calls wait
+ *   calls.sims     the SIMs in this phone, for "Which SIM is your official number?" (app 7, migration 0665)
  *   calls.access   open Android's screen for notification access or "Display over other apps" (app 2), or the
  *                  app's own settings to allow a permission refused for good, or the Phone app's call settings to
  *                  switch auto call recording on (app 3)
@@ -90,6 +91,12 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         status()
       }
       "calls.status" -> status()
+      "calls.sims" -> {
+        val sims = CallSims.list(context) ?: throw IllegalStateException("permission_denied")
+        JSONObject().put("sims", CallSims.json(sims))
+      }
+      // The person just said which SIM is the official one: the service asks the server at once.
+      "calls.sims_changed" -> { CallSync.askAgain(context); JSONObject().put("asked", AlertsService.poke()) }
       "calls.access" -> access(command.getString("what"))
       "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
       "calls.whatsapp" -> whatsapp(command)
@@ -184,6 +191,8 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       .put("rejected", entry.optBoolean("rejected"))
       .put("recording_wait", !entry.optBoolean("recordingDone"))
     entry.optString("logId").takeIf { it.isNotEmpty() }?.let { out.put("log_id", it) }
+    // By official number (app 7): the SIM of the call; "none" when it was no official one or cannot be told.
+    entry.optString("sim").takeIf { it.isNotEmpty() }?.let { out.put("sim", it) }
     entry.optJSONObject("recording")?.let { out.put("recording", JSONObject().put("mime", it.optString("mime")).put("bytes", it.optLong("bytes"))) }
     return out
   }
@@ -296,7 +305,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
     )
     fun errorCode(error: Exception): String =
-      error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp") } ?: "command_rejected"
+      error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp", "permission_denied") } ?: "command_rejected"
   }
 }
 
