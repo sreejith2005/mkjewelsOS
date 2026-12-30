@@ -17,6 +17,8 @@ import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.uimanager.ViewManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * JewelOS Calling's native side (migration 0588, docs/CALLING.md). Commands come only from the page on the web origin,
@@ -35,6 +37,11 @@ import org.json.JSONObject
  *                  switch auto call recording on (app 3)
  *   calls.mark     a client's number: open JewelOS when a call with it ends (app 2; remembered since app 3)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
+ *   calls.diagnostics  what Call Diagnostics shows about the phone, never about its calls (app 8, migration 0668)
+ *   calls.restart  "Retry connection": start the background service again and hand the calls over now (app 8)
+ *
+ * Every command is answered, with its result or a short code. Since app 8 on two queues: reading the call history, looking
+ * for recordings and signing the phone in or out never hold up what the person is waiting for on the screen.
  */
 class CallsModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = "JewelOSCalls"
@@ -48,19 +55,32 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     promise.resolve(bytes.joinToString("") { "%02x".format(it.toInt() and 255) })
   }
 
+  private val screen = Executors.newSingleThreadExecutor()
+  private val work = Executors.newSingleThreadExecutor()
+
   @ReactMethod fun command(raw: String, promise: Promise) {
+    val command = try { JSONObject(raw) } catch (error: Exception) { promise.reject("command_rejected", "command_rejected"); return }
+    val kind = command.optString("kind")
     try {
-      promise.resolve(commands.run(JSONObject(raw)).toString())
-    } catch (error: Exception) {
-      val code = CallsCommands.errorCode(error)
-      promise.reject(code, code)
-    }
+      (if (kind in WORK) work else screen).execute {
+        try { promise.resolve(commands.run(command).toString()) }
+        catch (error: Throwable) {
+          val code = CallsCommands.errorCode(error)
+          try { CallHealth.note(context, kind, code) } catch (ignored: Exception) { /* the answer matters more */ }
+          promise.reject(code, code)
+        }
+      }
+    } catch (error: RejectedExecutionException) { promise.reject("calls_unavailable", "calls_unavailable") }
   }
+
+  override fun invalidate() { screen.shutdown(); work.shutdown(); super.invalidate() }
 
   @ReactMethod fun addListener(name: String) {}
   @ReactMethod fun removeListeners(count: Int) {}
 
   companion object {
+    /** In this order among themselves; everything else is what a person waits for. */
+    private val WORK = setOf("calls.pending", "calls.upload", "calls.ack", "calls.mark", "alerts.register", "alerts.unregister")
     @Volatile private var emitter: ((JSONObject) -> Unit)? = null
     /** The floating after-call window (CallOverlay) hears the same events while it is open. */
     @Volatile var overlayEmitter: ((JSONObject) -> Unit)? = null
@@ -77,6 +97,7 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
 class CallsCommands(private val context: Context, private val currentActivity: () -> Activity?) {
   fun run(command: JSONObject): JSONObject {
     // Added by the app itself (never by the page): the web origin the floating window loads.
+    command.optJSONObject("shellPermissions")?.let { CallHealth.notePermissions(context, it) }
     command.optString("shellOrigin").takeIf { Regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?$").matches(it) }?.let { CallStore.setWebOrigin(context, it) }
     return when (command.getString("kind")) {
       "calls.dial" -> dial(command)
@@ -102,12 +123,19 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "calls.whatsapp" -> whatsapp(command)
       "alerts.status" -> Alerts.status(context)
       "alerts.register" -> {
-        CallSync.forget(context)
         Alerts.save(context, command.getString("url"), command.getString("anonKey"), command.getString("deviceId"), command.getString("secret"))
+        CallSync.forget(context)
         AlertsService.start(context)
         Alerts.status(context)
       }
       "location.check" -> LocationCheck.run(context)
+      "calls.diagnostics" -> CallHealth.report(context)
+      "calls.restart" -> {
+        CallSync.askAgain(context)
+        AlertsService.start(context)
+        AlertsService.poke()
+        JSONObject().put("registered", Alerts.device(context) != null)
+      }
       "alerts.unregister" -> { Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
       else -> throw IllegalArgumentException("command_rejected")
     }
@@ -304,7 +332,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
       "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
     )
-    fun errorCode(error: Exception): String =
+    fun errorCode(error: Throwable): String =
       error.message?.takeIf { it in setOf("activity_required", "no_dialer", "unknown_entry", "no_recording", "no_whatsapp", "permission_denied") } ?: "command_rejected"
   }
 }

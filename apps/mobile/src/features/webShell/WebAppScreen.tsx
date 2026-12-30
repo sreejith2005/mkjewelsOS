@@ -3,7 +3,7 @@
  * the rules (navigation allowlist, accepted messages) and why the app holds no session.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, BackHandler, Keyboard, KeyboardAvoidingView, Linking, StyleSheet, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Linking, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
@@ -19,12 +19,16 @@ import { saveWebDownload } from "./saveDownload";
 import { protectScreenFor } from "./screenProtection";
 import {
   WEB_SHELL_USER_AGENT_TOKEN,
+  callsErrorCode,
+  callsRefusal,
   incomingWebPath,
   isCallsBridgeAuthorized,
+  isCallsCommand,
   isFromWebOrigin,
   isRecorderBridgeAuthorized,
   parseWebShellMessage,
   statusBarStyleFor,
+  unreadableCallsRequest,
   webShellInjectedScript,
   webShellNavigation,
 } from "./webShellBridge";
@@ -53,6 +57,12 @@ function WebApp({ origin }: { origin: string }) {
     webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent("jewelos-calls", {detail: ${raw}})); true;`);
   }, [origin]);
   useEffect(() => subscribeCalls(emitCalls), [emitCalls]);
+  // Back from one of Android's questions or settings (app 8): the page looks again at what is allowed. A question lies over
+  // the app without hiding the page, so the page alone cannot tell.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") emitCalls(JSON.stringify({ kind: "calls.active" })); });
+    return () => subscription.remove();
+  }, [emitCalls]);
   const canGoBack = useRef(false);
   const [startUrl, setStartUrl] = useState(`${origin}/`);
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -135,7 +145,16 @@ function WebApp({ origin }: { origin: string }) {
       return;
     }
     const message = parseWebShellMessage(event.nativeEvent.data);
-    if (!message) return;
+    if (!message) {
+      const requestId = unreadableCallsRequest(event.nativeEvent.data);
+      if (requestId && isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) emitCalls(callsRefusal(requestId, "command_rejected"));
+      return;
+    }
+    if (isCallsCommand(message)) {
+      if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) { log.warn("navigation", "ignored a calls request without this app's token"); return; }
+      void sendCallsCommand(message, origin).then(emitCalls).catch((error: unknown) => emitCalls(callsRefusal(message.requestId, callsErrorCode(error))));
+      return;
+    }
     switch (message.kind) {
       case "recorder.start":
       case "recorder.pause":
@@ -146,25 +165,6 @@ function WebApp({ origin }: { origin: string }) {
         void sendRecorderCommand(message).then(raw => { if (raw) emitRecorder(raw); }).catch((error: unknown) => {
           const code = error instanceof Error && ["permission_denied","unsupported_device","activity_required","recorder_unavailable"].includes(error.message) ? error.message : "command_rejected";
           emitRecorder(JSON.stringify({kind:"recorder.error",requestId:message.requestId,state:"needs_attention",error:code}));
-        });
-        return;
-      case "calls.dial":
-      case "calls.pending":
-      case "calls.status":
-      case "calls.upload":
-      case "calls.ack":
-      case "calls.settings":
-      case "calls.access":
-      case "calls.mark":
-      case "calls.whatsapp":
-      case "alerts.status":
-      case "alerts.register":
-      case "alerts.unregister":
-      case "location.check":
-        if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) return;
-        void sendCallsCommand(message, origin).then(emitCalls).catch((error: unknown) => {
-          const code = error instanceof Error && ["permission_denied", "unsupported_device", "calls_unavailable", "no_dialer", "upload_failed", "no_whatsapp"].includes(error.message) ? error.message : "command_rejected";
-          emitCalls(JSON.stringify({ kind: "calls.reply", requestId: message.requestId, ok: false, error: code }));
         });
         return;
       case "theme":
@@ -184,6 +184,8 @@ function WebApp({ origin }: { origin: string }) {
       case "download-failed":
         Alert.alert("Download failed", message.reason === "too-large" ? "This file is too large to save from the app. Download it from JewelOS on a computer." : "The file could not be read. Try again.");
         return;
+      // A kind the screen does not handle fails the type check here.
+      default: message satisfies never;
     }
   }, [origin, setTheme, emitRecorder, recorderNonce, emitCalls, callsNonce]);
 

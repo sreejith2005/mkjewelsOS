@@ -18,6 +18,19 @@ describe("the calls code that is built into the app", () => {
   it("says the same version as the bridge", () => {
     expect(text(`${source}CallSync.kt`)).toContain(`const val APP_VERSION = ${CALLS_BRIDGE_VERSION}\n`);
   });
+  it("never makes the page wait for the network", () => {
+    // Before app 8 a sign-in took the lock a round holds while it waits for the server, on the one queue all requests share.
+    const sync = text(`${source}CallSync.kt`);
+    expect(sync).toMatch(/fun forget\(context: Context\) = synchronized\(memory\)/);
+    expect(sync.match(/synchronized\(lock\)/g)).toHaveLength(1);
+    const module = text(`${source}CallsModule.kt`);
+    expect(module).toContain('(if (kind in WORK) work else screen).execute');
+    expect(module).toMatch(/WORK = setOf\([^)]*"calls\.pending"[^)]*"alerts\.register"/);
+  });
+  it("puts nothing about a call or a person into Call Diagnostics", () => {
+    const health = text(`${source}CallHealth.kt`).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
+    for (const word of ["deviceId", "secret", "anonKey", "getString(\"number", "line1Number", "iccId", "imei", "serial"]) expect(health, word).not.toContain(word);
+  });
   it("has every permission the calls plugin asks for", () => {
     const manifest = text(`${android}AndroidManifest.xml`);
     const plugin = text(fileURLToPath(new URL("../../../plugins/withCalls.js", import.meta.url).href));

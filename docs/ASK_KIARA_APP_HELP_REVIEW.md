@@ -667,6 +667,13 @@ Replaces the matching lines of 2026-12-22.
 - Settings > Password & session > Session explains **Sign out** and **Sign out of other devices**.
 - Notifications > Reminders explains **Alerts from**, **Alerts until**, **Save alert hours**, the overnight summary and duty starts. Kiara needs no new read tool.
 
+## 30 December 2026: Call Diagnostics and honest call setup (0668)
+
+- [ ] Calls > **Diagnostics** (**Review calls**): **Phones** with **Not logging** / **All**, **Call logging**, **Calling from JewelOS**, **Recording**, and a press on a phone for the rest; in the Android app **This phone** with **Run Diagnostics** and **Retry Connection**.
+- [ ] **Making calls is not switched on for you**: Calls for a person with **Open Calls** but not **Make calls**.
+- [ ] **Allow call logging**: after **5 of 5 allowed** it says **Calls reach JewelOS** or offers **Retry connection**; **This phone cannot record calls**.
+- [ ] No new Kiara tool: the report is about phones and is for administrators.
+
 ## 30 December 2026: one bottom bar, calls by official number, the pop-up once a day
 
 - [ ] Phone: the bottom bar is Home, Tasks, Calls, Alerts, **All apps** on every page. The menu button at the top left lists the section's own pages; the page's name stands under the section's name.

@@ -1,15 +1,17 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
-import { BellRinging, ChartLine, ChevronRight, History, ListTodo, NotePencil, Phone, PhoneMissed, PhoneOutgoing, RefreshCw, Settings, SquaresFour, UsersThree, type IconType } from "@/components/icons";
+import { BellRinging, ChartLine, ChevronRight, History, ListTodo, NotePencil, Phone, PhoneMissed, PhoneOutgoing, RefreshCw, Settings, SquaresFour, UsersThree, Wrench, type IconType } from "@/components/icons";
 import { Avatar, BarChart, Card, IconTile, LinkButton } from "@/components/kit";
 import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import {
-  CALL_PERIODS, callDurationLabel, callPartyName, callsTabOf, crmCustomerPath, callsTabPath, percentOf, talkTimeLabel,
+  CALL_PERIODS, MY_PHONE_PROBLEMS, callDurationLabel, callPartyName, callsTabOf, crmCustomerPath, callsTabPath, hasPermission, percentOf, talkTimeLabel,
   type CallAllocations, type CallHome, type CallOptions, type CallPeriod, type CallsTab,
 } from "@jewelos/core";
-import { linkInteractionForm, loadCallAllocations, loadCallHome, loadCallLog, loadCallOptions, skipCallListItem } from "@jewelos/data/customers/calling";
+import { linkInteractionForm, loadCallAllocations, loadCallHome, loadCallLog, loadCallOptions, loadMyCallPhone, skipCallListItem } from "@jewelos/data/customers/calling";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
+import { useOptionalAuth } from "@/auth/AuthContext";
+import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
+import { formatDateTime } from "@/features/customers/format";
 import { indiaDaysAgo, indiaToday, useServerRead } from "@/features/crm/CrmShared";
 import { CallsByHour, talkShort, whenShort } from "./CallDay";
 import { placeCall, refreshCalls, syncCalls, useCallSession } from "./callSession";
@@ -21,13 +23,14 @@ const CallFormAutofill = lazy(() => import("./callSettings").then((module) => ({
 
 const CallLogRuleCard = lazy(() => import("./callSettings").then((module) => ({ default: module.CallLogRuleCard })));
 const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
-// Lists and Insights are for a few people: one chunk for both.
+// Lists, Insights and Diagnostics are for a few people: one chunk for them.
+const CallDiagnosticsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallDiagnosticsView })));
 const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));
 
 /** In this order (owner 2026-12-21). "Home" names only the app's own Home (owner 2026-12-30). */
 const TABS: readonly Readonly<{ value: CallsTab; label: string; Icon: IconType }>[] = [
   { value: "home", label: "Overview", Icon: SquaresFour }, { value: "log", label: "Call log", Icon: History }, { value: "allocations", label: "To call", Icon: PhoneOutgoing },
-  { value: "follow_ups", label: "Follow-ups", Icon: BellRinging }, { value: "team", label: "Team", Icon: UsersThree }, { value: "lists", label: "Lists", Icon: ListTodo }, { value: "insights", label: "Insights", Icon: ChartLine },
+  { value: "follow_ups", label: "Follow-ups", Icon: BellRinging }, { value: "team", label: "Team", Icon: UsersThree }, { value: "diagnostics", label: "Diagnostics", Icon: Wrench }, { value: "lists", label: "Lists", Icon: ListTodo }, { value: "insights", label: "Insights", Icon: ChartLine },
   { value: "settings", label: "Settings", Icon: Settings },
 ];
 
@@ -36,11 +39,33 @@ const TABS: readonly Readonly<{ value: CallsTab; label: string; Icon: IconType }
  * in the frame; elsewhere a title and a row of page tabs. The pages: Home, Call log, the clients to call and follow-ups for everyone; Team, Lists, Insights and Settings for the
  * people allowed them.
  */
-export function CallsSection({ navigate, search }: { navigate: (to: string) => void; search: string }) {
+export function CallsSection(props: { navigate: (to: string) => void; search: string }) {
+  const access = useOptionalAuth()?.access;
+  return access && !hasPermission(access, "crm.make_calls") ? <CallsWithoutCalling /> : <CallPages {...props} />;
+}
+
+/**
+ * Open Calls without Make calls (a salesperson whose office phone is logged): the pages are for people who call, so they are
+ * told what is and is not switched on for them, and that their phone's calls are saved. Only an admin changes that.
+ */
+function CallsWithoutCalling() {
+  const mine = useServerRead(loadMyCallPhone, []).data;
+  return (
+    <div className="p-4">
+      <PageTitle>Calls</PageTitle>
+      <EmptyState title="Making calls is not switched on for you">
+        <span className="block">An admin can give you “Make calls” in Permission management.</span>
+        {mine?.history === "ok" ? <span className="mt-2 block">{mine.problem ? MY_PHONE_PROBLEMS[mine.problem] : mine.synced_at ? `The calls on your office phone are saved. Last checked ${formatDateTime(mine.synced_at)}.` : "The calls on your office phone are saved once it has sent them."}</span> : null}
+      </EmptyState>
+    </div>
+  );
+}
+
+function CallPages({ navigate, search }: { navigate: (to: string) => void; search: string }) {
   const options = useServerRead(() => loadCallOptions(), []);
   const data = options.data as CallOptions | null;
   const featureOpen = useFeatureOpen();
-  const allowed = (tab: CallsTab) => !data || !featureOpen(`calls.${tab}`) ? false : tab === "team" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
+  const allowed = (tab: CallsTab) => !data || !featureOpen(`calls.${tab}`) ? false : tab === "team" || tab === "diagnostics" ? data.can_review : tab === "lists" ? data.can_manage || !!data.can_upload
     : tab === "insights" ? !!data.can_insights : tab === "settings" ? !!data.can_link_form : true;
   const requested = callsTabOf(search);
   const pages = TABS.filter((item) => allowed(item.value));
@@ -69,6 +94,7 @@ export function CallsSection({ navigate, search }: { navigate: (to: string) => v
             : tab === "log" ? <CallLogView navigate={navigate} options={data} search={search} />
             : tab === "follow_ups" ? <CallFollowUpsView />
             : tab === "team" ? <CallTeamView options={data} />
+            : tab === "diagnostics" ? <CallDiagnosticsView me={data.me} />
             : tab === "lists" ? <CallListsView navigate={navigate} />
             : tab === "settings" ? <CallSettings navigate={navigate} options={data} />
             : <CallInsightsView navigate={navigate} />}

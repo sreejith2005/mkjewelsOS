@@ -96,6 +96,7 @@ object CallOverlay {
         if (command.optString("ns") != "jewelos-shell/1" || command.optString("bridgeNonce") != nonce || !REQUEST_ID.matches(requestId)) return@post
         // The web origin is told by the app itself, never by a page.
         command.remove("shellOrigin")
+        command.remove("shellPermissions")
         val kind = command.optString("kind")
         if (kind !in ALLOWED || !valid(command, kind)) {
           dispatch(view, JSONObject().put("kind", "calls.reply").put("requestId", requestId).put("ok", false).put("error", "command_rejected"))

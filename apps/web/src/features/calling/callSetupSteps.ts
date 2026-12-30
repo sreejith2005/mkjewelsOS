@@ -3,6 +3,11 @@ import type { NativeCallsStatus } from "./nativeCalls";
 
 export const CALLS_APP_VERSION = 3;
 
+const NO_RECORDER_KEY = "jewelos.calls.no-recorder";
+/** The person said this phone's Phone app cannot record calls: they are not asked for it again. Calls are logged all the same. */
+export function phoneCannotRecord(): boolean { try { return window.localStorage.getItem(NO_RECORDER_KEY) === "1"; } catch { return false; } }
+export function sayPhoneCannotRecord(): void { try { window.localStorage.setItem(NO_RECORDER_KEY, "1"); } catch { /* asked again next time */ } }
+
 export function callSetupSteps(status: NativeCallsStatus): readonly Readonly<{ key: CallPhoneStep; label: string; done: boolean }>[] {
   const done: Readonly<Record<CallPhoneStep, boolean>> = {
     calls: status.incoming && status.permissions.phone_state && status.permissions.call_log,

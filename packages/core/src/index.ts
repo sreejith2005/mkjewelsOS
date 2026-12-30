@@ -178,6 +178,7 @@ export * from "./phone";
 export * from "./security/refusal";
 export * from "./customerMaster";
 export * from "./calling/calling";
+export * from "./calling/diagnostics";
 export { insightInterestLabel, type CallInsight, type InsightInterest } from "./calling/insights";
 export type { CallingFunctions } from "./calling/rpc";
 export * from "./queryStudio";

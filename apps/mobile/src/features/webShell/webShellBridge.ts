@@ -100,7 +100,8 @@ export type RecorderCommand =
 export type CallsStore = "v1" | "v2";
 export type CallsCommand =
   | Readonly<{ kind: "calls.dial"; requestId: string; callId: string; number: string; store: CallsStore }>
-  | Readonly<{ kind: "calls.pending" | "calls.status" | /** App 7 (migration 0665): the SIMs in this phone, and that the person just said which one is official. */ "calls.sims" | "calls.sims_changed"; requestId: string }>
+  | Readonly<{ kind: "calls.pending" | "calls.status" | /** App 7 (migration 0665): the SIMs in this phone, and that the person just said which one is official. */ "calls.sims" | "calls.sims_changed"
+      | /** App 8 (migration 0668): what Call Diagnostics shows about the phone, and "Retry connection". */ "calls.diagnostics" | "calls.restart"; requestId: string }>
   | Readonly<{ kind: "calls.upload"; requestId: string; entryId: string; url: string; mime: string }>
   | Readonly<{ kind: "calls.ack"; requestId: string; entryIds: readonly string[] }>
   | Readonly<{ kind: "calls.settings"; requestId: string; incoming?: boolean; whatsapp?: boolean; popup?: boolean }>
@@ -124,9 +125,40 @@ export type CallsCommand =
  * from Android's call history, logging that stays on once allowed, and the app's settings screen (0594), 4 the
  * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
  * 6 the phone hands its calls over by itself, without a page (0657), 7 which SIM a call was
- * on, so only official numbers' calls are taken where the company asks for that (0665; the same number is CallSync.kt's APP_VERSION).
+ * on, so only official numbers' calls are taken where the company asks for that (0665), 8 every request is answered,
+ * never held up by the network, and Call Diagnostics (0668). The same number is CallSync.kt's APP_VERSION.
  */
-export const CALLS_BRIDGE_VERSION = 7;
+export const CALLS_BRIDGE_VERSION = 8;
+/**
+ * Every request the native calls module answers. The one list: the parser takes these kinds and the app's screen passes
+ * them on. (App 7 had a list of its own in the screen, without "calls.sims": that request was dropped without an answer.)
+ */
+const CALLS_KINDS: Readonly<Record<CallsCommand["kind"], true>> = {
+  "calls.dial": true, "calls.pending": true, "calls.status": true, "calls.sims": true, "calls.sims_changed": true, "calls.diagnostics": true, "calls.restart": true,
+  "calls.upload": true, "calls.ack": true, "calls.settings": true, "calls.access": true, "calls.mark": true, "calls.whatsapp": true,
+  "alerts.status": true, "alerts.register": true, "alerts.unregister": true, "location.check": true,
+};
+const isCallsKind = (kind: unknown): kind is CallsCommand["kind"] => typeof kind === "string" && Object.prototype.hasOwnProperty.call(CALLS_KINDS, kind);
+export function isCallsCommand(message: WebShellMessage): message is CallsCommand { return isCallsKind(message.kind); }
+
+/** What a failed request says to the page; anything else is "command_rejected". */
+export const CALLS_ERROR_CODES: readonly string[] = ["permission_denied", "permission_blocked", "activity_required", "unsupported_device", "calls_unavailable", "no_dialer", "no_whatsapp", "no_recording", "unknown_entry", "upload_failed"];
+export function callsErrorCode(error: unknown): string {
+  return error instanceof Error && CALLS_ERROR_CODES.includes(error.message) ? error.message : "command_rejected";
+}
+export function callsRefusal(requestId: string, code: string): string {
+  return JSON.stringify({ kind: "calls.reply", requestId, ok: false, error: code });
+}
+
+/** The request id of a calls request this app cannot read (a newer page, or a wrong shape): it is refused, not left waiting. */
+export function unreadableCallsRequest(raw: string): string | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object") return null;
+    const { ns, kind, requestId } = value as Record<string, unknown>;
+    return ns === WEB_SHELL_MESSAGE_NAMESPACE && typeof kind === "string" && /^(calls|alerts|location)\.[a-z_]{1,40}$/.test(kind) && typeof requestId === "string" && CALLS_REQUEST_ID.test(requestId) ? requestId : null;
+  } catch { return null; }
+}
 /** A recording goes only to a one-time Supabase Storage upload address of the call-recordings bucket. */
 export const CALLS_UPLOAD_PATH = "/storage/v1/object/upload/sign/call-recordings/";
 /** The audio types the call-recordings bucket takes (migration 0588). */
@@ -171,6 +203,7 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
   if (!value || typeof value !== "object") return null;
   const message = value as Record<string, unknown>;
   if (message.ns !== WEB_SHELL_MESSAGE_NAMESPACE) return null;
+  if (isCallsKind(message.kind)) return parseCallsCommand(message);
   switch (message.kind) {
     case "recorder.start":
     case "recorder.pause":
@@ -178,22 +211,6 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "recorder.stop":
     case "recorder.status":
       return parseRecorderCommand(message);
-    case "calls.dial":
-    case "calls.pending":
-    case "calls.status":
-    case "calls.sims":
-    case "calls.sims_changed":
-    case "calls.upload":
-    case "calls.ack":
-    case "calls.settings":
-    case "calls.access":
-    case "calls.mark":
-    case "calls.whatsapp":
-    case "alerts.status":
-    case "alerts.register":
-    case "alerts.unregister":
-    case "location.check":
-      return parseCallsCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
       return { kind: "theme", theme: message.theme, barColour: hexColour(message.color), bottomColour: hexColour(message.bottom) };
@@ -407,6 +424,8 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
     case "calls.status":
     case "calls.sims":
     case "calls.sims_changed":
+    case "calls.diagnostics":
+    case "calls.restart":
       return { kind: message.kind, requestId };
     case "calls.settings": {
       // Each switch is optional; at least one, and nothing but booleans.

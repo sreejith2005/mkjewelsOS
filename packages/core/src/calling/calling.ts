@@ -433,7 +433,7 @@ export type CallInsightsSetup = Readonly<{ enabled: boolean; queued: number; cou
 // ---------------------------------------------------------------------------------------------------------------------
 export const CALLS_PATH = "/calls";
 /** "settings" (migration 0596): the interaction form, for people with "Link the interaction form". */
-export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "lists", "insights", "settings"] as const;
+export const CALLS_TABS = ["home", "allocations", "log", "follow_ups", "team", "diagnostics", "lists", "insights", "settings"] as const;
 export type CallsTab = (typeof CALLS_TABS)[number];
 
 /** The section's address for one tab (Home has none). */
@@ -643,6 +643,14 @@ export const CALL_PHONE_ISSUES = {
   missing: ["Some calls are missing", "The phone is sending them again."],
 } as const satisfies Readonly<Record<string, readonly [problem: string, remedy: string]>>;
 export type CallPhoneIssueKind = keyof typeof CALL_PHONE_ISSUES;
+/** What to tell the person about their own phone. */
+export const MY_PHONE_PROBLEMS: Readonly<Record<CallPhoneIssueKind, string>> = {
+  no_office_number: "Your office number is not right in Users. Ask an admin to correct it.", signed_out: "This phone was signed out. Sign out and in again.", old_app: "This JewelOS app is old. Install the update.",
+  not_allowed: "Call history is not allowed on this phone.", sim_not_chosen: "Choose which SIM has your official number.", silent: "This phone stopped sending its calls.",
+  refused: "Some calls could not be saved. The phone tries again by itself.", missing: "Some calls are missing. The phone is sending them again.",
+};
+/** The first app that reports about its phone, for Call Diagnostics (migration 0668). */
+export const DIAGNOSTICS_APP_VERSION = 8;
 export type CallPhoneProblem = Readonly<{ id: string; person_id: string; name: string; department: string | null; kind: CallPhoneIssueKind; since: string }>;
 const phoneIssueKind = (value: unknown): CallPhoneIssueKind | null => typeof value === "string" && Object.hasOwn(CALL_PHONE_ISSUES, value) ? value as CallPhoneIssueKind : null;
 /** Reads calls_phone_problems_v1; a kind this app does not know yet is left out. */
