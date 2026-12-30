@@ -3,12 +3,15 @@ import {
   screenProtectedPath,
   WEB_SHELL_MAX_DOWNLOAD_BYTES,
   WEB_SHELL_MESSAGE_NAMESPACE,
+  callsErrorCode,
   incomingWebPath,
   isCallsBridgeAuthorized,
+  isCallsCommand,
   isFromWebOrigin,
   parseWebShellMessage,
   safeDownloadName,
   statusBarStyleFor,
+  unreadableCallsRequest,
   webShellInjectedScript,
   webShellNavigation,
 } from "./webShellBridge";
@@ -195,7 +198,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: [] }))).toBeNull();
   });
   it("reads app 7's SIM commands (migration 0665)", () => {
-    for (const kind of ["calls.sims", "calls.sims_changed"]) expect(parseWebShellMessage(message({ kind, requestId: "r8", extra: 1 }))).toEqual({ kind, requestId: "r8" });
+    for (const kind of ["calls.sims", "calls.sims_changed", "calls.diagnostics", "calls.restart"]) expect(parseWebShellMessage(message({ kind, requestId: "r8", extra: 1 }))).toEqual({ kind, requestId: "r8" });
     expect(parseWebShellMessage(message({ kind: "calls.sims" }))).toBeNull();
   });
   it("reads app 2's WhatsApp, popup and permission commands (migration 0591)", () => {
@@ -237,7 +240,32 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 7");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 8");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
+  });
+});
+
+describe("every calls request is answered (app 8)", () => {
+  it("passes on every kind the parser takes, so none is dropped without an answer", () => {
+    // App 7's screen had its own list, without calls.sims: the page waited 20 seconds and said the phone did not answer.
+    for (const kind of ["calls.pending", "calls.status", "calls.sims", "calls.sims_changed", "calls.diagnostics", "calls.restart", "alerts.status", "alerts.unregister", "location.check"]) {
+      const parsed = parseWebShellMessage(message({ kind, requestId: "q1" }));
+      expect(parsed && isCallsCommand(parsed), kind).toBe(true);
+    }
+    expect(isCallsCommand({ kind: "download-failed", reason: "unreadable" })).toBe(false);
+  });
+
+  it("knows a request it cannot read, to refuse it", () => {
+    expect(unreadableCallsRequest(message({ kind: "calls.from_a_newer_page", requestId: "q2" }))).toBe("q2");
+    expect(unreadableCallsRequest(message({ kind: "calls.settings", requestId: "q3", incoming: "yes" }))).toBe("q3");
+    expect(unreadableCallsRequest(message({ kind: "theme", requestId: "q4" }))).toBeNull();
+    expect(unreadableCallsRequest(message({ kind: "calls.status", requestId: "<script>" }))).toBeNull();
+    expect(unreadableCallsRequest("not json")).toBeNull();
+  });
+
+  it("names a failure with one of its own codes only", () => {
+    expect(callsErrorCode(new Error("activity_required"))).toBe("activity_required");
+    expect(callsErrorCode(new Error("java.lang.IllegalStateException: +91 98200 58701"))).toBe("command_rejected");
+    expect(callsErrorCode("no_dialer")).toBe("command_rejected");
   });
 });

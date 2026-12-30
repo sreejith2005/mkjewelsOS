@@ -17,6 +17,7 @@ import { CallUploadDrawer } from "./CallUploadDrawer";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
 export { CallInsightsView } from "./CallInsightsView";
+export { CallDiagnosticsView } from "./CallDiagnosticsView";
 
 const PAGE = 50;
 

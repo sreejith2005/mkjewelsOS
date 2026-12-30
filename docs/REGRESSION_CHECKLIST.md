@@ -778,3 +778,13 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Calls > Settings > **By official number**, app 7, a phone with an official and a personal SIM: call out and receive on each. Only the official SIM's calls are in Call log, with recordings.
 - [ ] A personal phone where the person chose **Not in this phone**: no call appears, and Team > **Phones** does not call it a problem.
 - [ ] Switch a number off: its calls stop; on: they come again. A person without **Manage permissions** does not see the card and is refused by `calls_log_rule_save_v1`.
+
+### The app answers, and Call Diagnostics (0668, app 8)
+
+- [ ] New install on a Samsung: sign in, leave Android's first question open for a minute, then allow everything. No "not answering"; the setup ends with **Calls reach JewelOS**.
+- [ ] Update over app 6: nothing is asked again, calls go on.
+- [ ] Refuse Call logs twice: **Open Android settings** opens the app's settings; allow it there, come back: the step is done without a reload.
+- [ ] **Keep JewelOS running** > **Allow** > Android's own question > Allow: the card goes away by itself and does not come back.
+- [ ] Flight mode, then a call, then online again: the call arrives once. Restart the phone: calls go on without opening JewelOS.
+- [ ] Calls > **Diagnostics** on a computer and in the app: the phone model, SIM, permissions, battery and last sync are right; **Retry Connection** ends within seconds, also in flight mode. Without **Review calls** the tab is not there.
+- [ ] A salesperson with **Open Calls** and no **Make calls** sees what is switched on, not a red refusal.

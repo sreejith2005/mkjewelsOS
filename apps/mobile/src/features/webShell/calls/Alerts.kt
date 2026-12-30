@@ -123,7 +123,8 @@ object Alerts {
       }
       connection.outputStream.use { it.write(JSONObject().put("p_device_id", device.deviceId).put("p_secret", device.secret).toString().toByteArray()) }
       val code = connection.responseCode
-      if (code == 401 || code == 403) { clear(context); return false }
+      // Unless the person signed in again meanwhile: then the refusal is about the sign-in before.
+      if (code == 401 || code == 403) { if (device(context) != device) return true; clear(context); return false }
       if (code !in 200..299) return true
       val body = connection.inputStream.bufferedReader().use { it.readText() }
       val rows = runCatching { JSONArray(body) }.getOrNull() ?: return true
@@ -241,6 +242,9 @@ class AlertsService : Service() {
     private const val NOTE_ID = 6000
     private const val INTERVAL_MS = 60_000L
     @Volatile private var current: AlertsService? = null
+
+    /** For Call Diagnostics (app 8). */
+    fun running(): Boolean = current != null
 
     /** Hands calls over now. False when the service is not running. */
     fun poke(delayMs: Long = 0): Boolean { val service = current ?: return false; service.callsSoon(delayMs); return true }

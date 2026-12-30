@@ -14,6 +14,7 @@ import {
   type CallSaveResult, type CallSheet, type CallStart, type CrmStore, type InteractionCall, type CallListPurpose,
   parseOfficePhoneMissing, parsePhoneHistoryStatus, type OfficePhoneMissing, type PhoneHistoryStatus, parseCallAutofillMapping, type CallAutofillMapping,
   parseCallPhoneProblems, parseCallTeamPhones, type AddedCall, type CallPhoneProblem, type AddedCallsResult, type CallPhoneKind, type CallPhoneStep, type CallTeamPhone,
+  type DiagnosedPhone, type MyCallPhone,
   parseCallLogRule, parseOfficeSims, type CallLogRule, type CallLogRuleSetup, type OfficeSimAnswer, type PhoneSim,
 } from "@jewelos/core";
 import { clientRpc, crmRpc } from "./crmStore";
@@ -317,6 +318,26 @@ export async function reportCallPhone(phone: Readonly<{ deviceId: string; kind: 
     p_device_id: phone.deviceId, p_kind: phone.kind, p_setup: phone.setup, ...(phone.appVersion === null ? {} : { p_app_version: phone.appVersion }),
   });
   if (error) throw error;
+}
+
+/** What the app says about its phone, for Call Diagnostics (migration 0668). The server keeps only what it lists: never a number. */
+export async function reportCallPhoneFacts(deviceId: string, facts: Readonly<Record<string, unknown>>, pushDeviceId: string | null): Promise<void> {
+  const { error } = await db().rpc("calls_phone_facts_v1", { p_device_id: deviceId, p_facts: facts as Json, ...(pushDeviceId ? { p_push_device_id: pushDeviceId } : {}) });
+  if (error) throw error;
+}
+/** Whether this person's own phone hands its calls over (migration 0668). */
+export async function loadMyCallPhone(): Promise<MyCallPhone> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_my_phone_v1"));
+  if (error) throw error;
+  // Shape fixed by migration 0668.
+  return as<MyCallPhone>(data);
+}
+/** Every phone with the app, for people who review calls (migration 0668). */
+export async function loadDiagnosedPhones(): Promise<readonly DiagnosedPhone[]> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("calls_diagnostics_v1"));
+  if (error) throw error;
+  // Shape fixed by migration 0668.
+  return as<readonly DiagnosedPhone[]>(data);
 }
 
 /** Calls the person adds themselves, up to ADDED_CALL_LIMIT (CRM V1). */

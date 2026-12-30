@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
   loadCallOptions: vi.fn(), loadCallHome: vi.fn(), loadCallAllocations: vi.fn(), loadCallLog: vi.fn(), loadCallFollowUps: vi.fn(),
   skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(), makeCallClient: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
   loadCall: vi.fn(() => new Promise(() => {})), startCall: vi.fn(), reportCalls: vi.fn(), linkInteractionForm: vi.fn(), deleteCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
-  loadCallLogRule: vi.fn().mockResolvedValue(null), saveCallLogRule: vi.fn(), saveCallLogNumber: vi.fn(),
+  loadMyCallPhone: vi.fn(), loadDiagnosedPhones: vi.fn(), loadCallLogRule: vi.fn().mockResolvedValue(null), saveCallLogRule: vi.fn(), saveCallLogNumber: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
+const auth = vi.hoisted(() => ({ access: null as null | Record<string, unknown> }));
+vi.mock("@/auth/AuthContext", () => ({ useOptionalAuth: () => auth.access ? { access: auth.access } : null }));
 import { CallsSection } from "./CallsSection";
 import { FeatureProvider } from "@/lib/features";
 import { SectionChromeProvider } from "@/components/shell/sectionChrome";
@@ -31,7 +33,7 @@ const allocation = {
   client: { code: "MKC-101", name: "Zzq Ravi", city: "Mumbai", do_not_call: false, last_contacted_at: null, segment: null, phone: "••••••8701" },
 };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); resetCallSessionForTests(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); resetCallSessionForTests(); auth.access = null; });
 
 describe("the Calls section", () => {
   it("shows a caller Home, Allocations, Call log and Follow-ups only, with Runo's numbers", async () => {
@@ -90,11 +92,27 @@ describe("the Calls section", () => {
     vi.unstubAllGlobals();
   });
 
+  it("tells a person whose phone is logged but who may not call what is on and what is off, instead of refusing every page", async () => {
+    auth.access = { permissions: { "calls.view": true, "crm.make_calls": false, "calls.phone_history": true } };
+    mocks.loadCallOptions.mockRejectedValue(new Error("You cannot make calls from JewelOS"));
+    mocks.loadMyCallPhone.mockResolvedValue({ history: "ok", problem: null, synced_at: "2026-12-30T10:16:00Z" });
+    const page = render(<CallsSection navigate={() => {}} search="" />);
+    expect(await screen.findByText(/The calls on your office phone are saved. Last checked/)).toBeTruthy();
+    expect(screen.getByText("Making calls is not switched on for you")).toBeTruthy();
+    expect(mocks.loadCallOptions).not.toHaveBeenCalled();
+    page.unmount();
+    // Nothing is said about calls that are not taken.
+    mocks.loadMyCallPhone.mockResolvedValue({ history: "off", problem: null, synced_at: null });
+    render(<CallsSection navigate={() => {}} search="" />);
+    expect(await screen.findByText("Making calls is not switched on for you")).toBeTruthy();
+    expect(screen.queryByText(/office phone/)).toBeNull();
+  });
+
   it("shows Team and Lists to a manager", async () => {
     mocks.loadCallOptions.mockResolvedValue({ ...caller, can_review: true, can_manage: true, can_export: true });
     mocks.loadCallHome.mockResolvedValue({ ...home, can_review: true });
     render(<CallsSection navigate={() => {}} search="" />);
-    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("OverviewCall logTo callFollow-upsTeamLists"));
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("OverviewCall logTo callFollow-upsTeamDiagnosticsLists"));
     expect(screen.getByRole("combobox", { name: "Whose calls" })).toBeTruthy();
   });
 
@@ -103,7 +121,7 @@ describe("the Calls section", () => {
     mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
     const closed = new Set(["calls.home", "calls.lists"]);
     render(<FeatureProvider open={(part) => !closed.has(part)}><CallsSection navigate={() => {}} search="?tab=lists" /></FeatureProvider>);
-    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("Call logTo callFollow-upsTeam"));
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Calls pages" }).textContent).toBe("Call logTo callFollow-upsTeamDiagnostics"));
     expect(screen.getByRole("button", { name: "Call log" }).getAttribute("aria-current")).toBe("page");
     expect(mocks.loadCallHome).not.toHaveBeenCalled();
   });
