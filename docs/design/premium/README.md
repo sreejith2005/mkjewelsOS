@@ -64,11 +64,12 @@ components, no chart library. Each has an accessible name or a text equivalent a
 
 ## Navigation
 
-- **Phone:** the bottom bar is Home, Tasks, Calls, Alerts, All apps, the same on every page (owner 2026-12-30; the pictures
+- **Phone:** the bottom bar is Home, Tasks, Calls, CRM, All apps, the same on every page, with the alerts bell in the
+  top bar and All apps also behind the profile photo on Home (owner 2026-12-30; the pictures
   still show a section's pages there). A section's own pages open from the menu button at the top left, as a list from the
   left edge, and the page on screen is named under the section's title. "Home" names only the app's own Home: the first page
   of Attendance, Calls and Store Intelligence is **Overview**. The drawer is replaced by the All apps page; keep its search, saved order, counts,
-  Settings, theme and sign out reachable.
+  Settings and sign out reachable (the theme switch is in the top bar; owner 2026-12-30: no New task or theme button in All apps).
 - **Computer:** a 92 px dark rail with icon and label, All apps at its foot, then one top bar holding the section's icon,
   title, its pages as pills, search, the main action, alerts and the account. The rail scrolls when it does not fit.
   Branch, Developer Mode and theme move into the account menu.

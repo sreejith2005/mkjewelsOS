@@ -683,6 +683,13 @@ Replaces the matching lines of 2026-12-22.
 - [ ] The pop-up "Calls are not coming from ... phones" opens once a day.
 - No new Kiara tool: whose calls are taken is a setting for people who manage permissions.
 
+## 30 December 2026: CRM in the bottom bar, alerts at the top
+
+- [ ] Phone: the bottom bar is Home, Tasks, Calls, CRM, **All apps** (Attendance or Reports for someone without Calls or CRM). This replaces the bar with Alerts above.
+- [ ] Phone: notifications are the bell at the top right; the profile photo at the top left of Home opens All apps with the profile and Settings.
+- [ ] All apps no longer has **New task** or **Dark mode** (this replaces the 22 December note); the sun and moon switch is in the top bar.
+- No new Kiara tool: only the place of the buttons changed.
+
 ## 30 December 2026: shifts in Attendance (0671)
 
 - [ ] Attendance > **Setup** > **Shifts** > **Add shift**: **Name**, **Fixed times** / **By day** / **By hours**, **Hours for a full day** or **Hours in a day**, **People**, the day they join or leave from, **Remove shift**.

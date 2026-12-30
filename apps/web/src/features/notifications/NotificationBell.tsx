@@ -6,7 +6,7 @@ import { countUnread, loadInbox, markNotification, subscribeToInbox, type InboxR
 import type { InboxNotification } from "./types";
 import { notificationDestination, unreadBadge } from "@jewelos/core";
 
-export function NotificationBell({ profileId, onNavigate, onUnread }: { profileId: string; onNavigate: (path: string) => void; /** Told the unread count, for the phone's Alerts tab. */ onUnread?: (count: number) => void }) {
+export function NotificationBell({ profileId, onNavigate }: { profileId: string; onNavigate: (path: string) => void }) {
   const [items, setItems] = useState<InboxNotification[]>([]);
   // The badge counts every unread notification on the server, not only the five shown below.
   const [unread, setUnread] = useState(0);
@@ -18,14 +18,11 @@ export function NotificationBell({ profileId, onNavigate, onUnread }: { profileI
   // Read through a ref so a new onNavigate from the parent never re-subscribes the inbox.
   const navigateRef = useRef(onNavigate);
   navigateRef.current = onNavigate;
-  const unreadRef = useRef(onUnread);
-  unreadRef.current = onUnread;
   const refresh = useCallback(async (payload?: InboxRealtimeRow) => {
     try {
       const [recent, unreadCount] = await Promise.all([loadInbox(profileId, 5), countUnread(profileId)]);
       setItems(recent);
       setUnread(unreadCount);
-      unreadRef.current?.(unreadCount);
       setError(false);
       if (payload && typeof payload.title === "string" && payload.title) {
         // A new assignment or alert pops up at once; "Open" goes straight to the work (owner, 2026-12-09).

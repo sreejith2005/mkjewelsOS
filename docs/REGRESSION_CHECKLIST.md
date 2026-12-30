@@ -776,11 +776,13 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 
 ### Phone navigation and calls by official number (0665)
 
-- [ ] At 390 px in Tasks, Attendance, Calls, CRM V1 and Reports: the bottom bar stays Home, Tasks, Calls, Alerts, All apps; Home opens the app's Home. The menu button lists every page of the section, Back closes it, and the page's name is under the title.
+- [ ] At 390 px in Tasks, Attendance, Calls, CRM V1 and Reports: the bottom bar stays Home, Tasks, Calls, CRM, All apps; Home opens the app's Home. The menu button lists every page of the section, Back closes it, and the page's name is under the title.
 - [ ] The pop-up "Calls are not coming from ..." opens at the first opening of the day and not again that day, also not on another device or after a reload.
 - [ ] Calls > Settings > **By official number**, app 7, a phone with an official and a personal SIM: call out and receive on each. Only the official SIM's calls are in Call log, with recordings.
 - [ ] A personal phone where the person chose **Not in this phone**: no call appears, and Team > **Phones** does not call it a problem.
 - [ ] Switch a number off: its calls stop; on: they come again. A person without **Manage permissions** does not see the card and is refused by `calls_log_rule_save_v1`.
+- [ ] At 390 px: the bell with its unread count is in the top bar on every page and opens the recent notifications. **CRM** in the bottom bar opens CRM V1, and stays in CRM V2 when that is open. The profile photo on Home opens All apps with Settings and Sign out; Back closes it. A person without CRM does not see it.
+- [ ] All apps on a phone has no **New task** or **Dark mode**, only the profile and **Sign out**. The sun and moon switch in the top bar still changes the theme.
 
 ### The app answers, and Call Diagnostics (0668, app 8)
 
