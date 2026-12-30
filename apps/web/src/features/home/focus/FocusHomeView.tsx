@@ -20,11 +20,11 @@ import { buildTodayRows, leftLabel, type TodayRow } from "./todayRows";
 import { useFeatureOpen } from "@/lib/features";
 
 // Process Coordinators: their own work and the departments they coordinate (0598).
-const HomePcReminders = lazyPage("home-pc-reminders", () => import("../HomePcReminders").then((module) => ({ default: module.HomePcReminders })));
+const HomePcReminders = lazyPage("home-pc-reminders", () => import("../homeParts").then((module) => ({ default: module.HomePcReminders })));
 const HomePcWork = lazyPage("home-pc-work", () => import("../HomePcWork").then((module) => ({ default: module.HomePcWork })));
 const HomeTeamCheckIn = lazyPage("home-team-check-in", () => import("../HomePcWork").then((module) => ({ default: module.HomeTeamCheckIn })));
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
-const HomeShiftedClients = lazyPage("home-shifted-clients", () => import("../HomeShiftedClients").then((module) => ({ default: module.HomeShiftedClients })));
+const HomeShiftedClients = lazyPage("home-shifted-clients", () => import("../homeParts").then((module) => ({ default: module.HomeShiftedClients })));
 // Reports load only when someone opens them; the week panel beside the hero loads with Today.
 const DashboardView = lazyPage("home-reports", () => import("@/features/analytics/DashboardView").then((module) => ({ default: module.DashboardView })));
 const DateCard = lazyPage("focus-home-agenda", () => import("../HomeView").then((module) => ({ default: module.DateCard })));

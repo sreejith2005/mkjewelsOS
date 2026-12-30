@@ -25,10 +25,10 @@ import {useFeatureOpen} from "@/lib/features";
 // The person's own performance; every other report is in Reports (owner 2026-12-23).
 const PersonReportSheet=lazyPage("person-report",()=>import("@/features/people/PersonReportSheet").then((module)=>({default:module.PersonReportSheet})));
 // Clients shifted to the person's store, for people with CRM V2 only.
-const HomeAttendance=lazyPage("home-attendance",()=>import("./HomeAttendance").then((module)=>({default:module.HomeAttendance})));
-const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShiftedClients").then((module)=>({default:module.HomeShiftedClients})));
+const HomeAttendance=lazyPage("home-attendance",()=>import("./homeParts").then((module)=>({default:module.HomeAttendance})));
+const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./homeParts").then((module)=>({default:module.HomeShiftedClients})));
 // "Your work" for Process Coordinators: their own work and the departments they coordinate (0598).
-const HomePcReminders=lazyPage("home-pc-reminders",()=>import("./HomePcReminders").then((module)=>({default:module.HomePcReminders})));
+const HomePcReminders=lazyPage("home-pc-reminders",()=>import("./homeParts").then((module)=>({default:module.HomePcReminders})));
 const HomePcWork=lazyPage("home-pc-work",()=>import("./HomePcWork").then((module)=>({default:module.HomePcWork})));
 // Who has checked in, for Process Coordinators (0664).
 const HomeTeamCheckIn=lazyPage("home-team-check-in",()=>import("./HomePcWork").then((module)=>({default:module.HomeTeamCheckIn})));

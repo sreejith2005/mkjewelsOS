@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ page: vi.fn(), tabs: vi.fn(), supervised: vi.fn(), viewAll: false }));
 vi.mock("@/auth/AuthContext", async () => {
@@ -26,6 +26,8 @@ import { TasksPage } from "./TasksPage";
 const probe = (coordinator: boolean) => ({ coordinatorId: "coordinator", canAll: false, isCoordinator: coordinator, total: 0, doers: [], rows: [],
   counts: { open: coordinator ? 3 : 0, overdue: 0, today: 0, upcoming: 0, no_date: 0, completed: 0, needs_follow_up: 0, escalated: 0 } });
 
+// The clock is faked, so the views' shared chunk is loaded before it starts.
+beforeAll(async () => { await import("@/features/tasks/taskViews"); });
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   window.history.replaceState({}, "", "/tasks");

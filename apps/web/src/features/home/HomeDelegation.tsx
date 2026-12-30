@@ -18,7 +18,7 @@ import { VOICE_NOTE_MAX_SECONDS, useVoiceRecorder, type VoiceRecorder } from "@/
 import { interpretTaskVoiceNote, interpretTaskVoiceText, type VoiceTaskInterpretation } from "@/features/tasks/voiceApi";
 
 const GlobalVoiceTaskComposer = lazyPage("home-delegation-composer", () => import("@/features/tasks/GlobalVoiceTaskComposer").then((module) => ({ default: module.GlobalVoiceTaskComposer })));
-const HomePinManager = lazyPage("home-pin-manager", () => import("./HomePinManager").then((module) => ({ default: module.HomePinManager })));
+const HomePinManager = lazyPage("home-pin-manager", () => import("./homeParts").then((module) => ({ default: module.HomePinManager })));
 
 /** The speaker's chosen microphone on this device only; not sensitive, and optional. */
 const MIC_STORAGE_KEY = "jewelos:home-delegation-mic";

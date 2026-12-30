@@ -122,10 +122,10 @@ const TasksPage = lazyPage("tasks", () => import("@/pages/TasksPage").then((modu
 const TasksCalendarPage = lazyPage("tasks-calendar", () => import("@/pages/TasksCalendarPage").then((module) => ({ default: module.TasksCalendarPage })));
 const FmsAssignedWorkPage = lazyPage("fms-assigned-work", () => import("@/pages/FmsAssignedWorkPage").then((module) => ({ default: module.FmsAssignedWorkPage })));
 const TaskTemplatesPage = lazyPage("task-templates", () => import("@/pages/TaskTemplatesPage").then((module) => ({ default: module.TaskTemplatesPage })));
-const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
+const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/taskImportPages").then((module) => ({ default: module.TaskBulkImportPage })));
 // A Process Coordinator's "All" list for one work type (0599).
 const PcWorkPage = lazyPage("pc-work", () => import("@/features/home/pcWork/PcWorkPage").then((module) => ({ default: module.PcWorkPage })));
-const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/AssigningLeftPage").then((module) => ({ default: module.AssigningLeftPage })));
+const AssigningLeftPage = lazyPage("assigning-left", () => import("@/pages/taskImportPages").then((module) => ({ default: module.AssigningLeftPage })));
 const TeamDirectoryPage = lazyPage("team-directory", () => import("@/pages/TeamDirectoryPage").then((module) => ({ default: module.TeamDirectoryPage })));
 const ReportsPage = lazyPage("reports", () => import("@/pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 const QueryStudioPage = lazyPage("query-studio", () => import("@/features/queryStudio/QueryStudioPage").then((module) => ({ default: module.QueryStudioPage })));

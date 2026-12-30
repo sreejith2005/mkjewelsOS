@@ -57,7 +57,7 @@ import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
 const AssignedTab = lazyPage("task-control-assigned", () => import("@/features/taskControl/AssignedTab").then((module) => ({ default: module.AssignedTab })));
-const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/TaskBulkImportPage").then((module) => ({ default: module.TaskBulkImportPage })));
+const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/taskImportPages").then((module) => ({ default: module.TaskBulkImportPage })));
 const TaskComposer = lazyPage("task-composer", () => import("@/features/tasks/TaskComposer").then((module) => ({ default: module.TaskComposer })));
 
 const RecordsDrawer = lazyPage("task-control-records", () => import("@/features/analytics/performance/RecordsDrawer").then((module) => ({ default: module.RecordsDrawer })));
