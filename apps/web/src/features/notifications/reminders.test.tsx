@@ -18,7 +18,7 @@ import { NotificationBell } from "./NotificationBell";
 import { ReminderSettings } from "./ReminderSettings";
 
 const policy: NotificationPolicy = {
-  task_reminders_enabled: false, reminders_active_from: null, due_today_enabled: true, due_today_local_time: "09:00",
+  task_reminders_enabled: false, reminders_active_from: null, due_today_enabled: true, due_today_local_time: "11:00", alerts_from: "11:00", alerts_until: "21:00",
   due_soon_enabled: true, due_soon_minutes: 30, overdue_enabled: true, overdue_catch_up_hours: 24, escalations_enabled: false,
   escalate_to_coordinator_minutes: 30, escalate_to_creator_minutes: 120, native_push_enabled: false, browser_push_enabled: false,
   delivery_paused: false, updated_at: null,
@@ -72,4 +72,13 @@ it("shows a load failure instead of a blank panel", async () => {
   mocks.loadNotificationPolicy.mockRejectedValue(new Error("Notification administration is not allowed"));
   render(<ReminderSettings />);
   expect(await screen.findByText("Notification administration is not allowed")).toBeTruthy();
+});
+
+it("saves both company alert hours together", async () => {
+  mocks.saveNotificationPolicy.mockResolvedValue({ ...policy, alerts_from: "10:30", alerts_until: "20:30" });
+  render(<ReminderSettings />);
+  fireEvent.change(await screen.findByLabelText("Alerts from"), { target: { value: "10:30" } });
+  fireEvent.change(screen.getByLabelText("Alerts until"), { target: { value: "20:30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save alert hours" }));
+  await waitFor(() => expect(mocks.saveNotificationPolicy).toHaveBeenCalledWith({ alerts_from: "10:30", alerts_until: "20:30" }));
 });

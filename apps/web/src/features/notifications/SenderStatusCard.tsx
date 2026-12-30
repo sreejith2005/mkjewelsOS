@@ -19,7 +19,7 @@ export function SenderStatusCard() {
     try {
       const result = await startSender();
       setMessage(result.email_error ? { tone: "danger", text: `Phone alerts are on. ${result.email_error}` }
-        : { tone: "success", text: result.test_sent_to ? `Phone alerts and email are on. A test email was sent to ${result.test_sent_to}.` : "Phone alerts and email are on. Your own account has no official email, so no test was sent." });
+        : { tone: "success", text: result.test_sent_to ? `Phone alerts and email are on. A test email was sent to ${result.test_sent_to}.` : "Phone alerts and email are on. To receive a test, try during alert hours and check your official email setting." });
       setStatus(await loadSenderStatus());
     } catch (caught) { setMessage({ tone: "danger", text: caught instanceof Error ? caught.message : "Sending could not be started" }); }
     finally { setBusy(false); }

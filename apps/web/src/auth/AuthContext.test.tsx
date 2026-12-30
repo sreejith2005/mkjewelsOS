@@ -68,13 +68,16 @@ vi.mock("@jewelos/api-client", () => ({ supabase: mocks.supabase }));
 vi.mock("@/features/realtime/useTenantRealtimeRefresh", () => ({ useTenantRealtimeRefresh: () => undefined }));
 vi.mock("@/features/dropdowns/api", () => ({ invalidateMasterOptions: () => undefined }));
 
+vi.mock("@/features/notifications/phoneAlerts", () => ({ stopPhoneAlerts: vi.fn(async () => undefined) }));
+
 import { AuthProvider, useAuth } from "./AuthContext";
 
 function Probe() {
-  const { status, branch, session, signIn, retrySession } = useAuth();
+  const { status, branch, session, signIn, retrySession, logout } = useAuth();
   return <><p>{status}|{branch?.name ?? "-"}|{session?.access_token ?? "-"}</p>
     <button onClick={() => void signIn("synthetic", "password")}>Sign in</button>
-    <button onClick={() => void retrySession()}>Retry</button></>;
+    <button onClick={() => void retrySession()}>Retry</button>
+    <button onClick={() => void logout()}>Sign out</button></>;
 }
 
 afterEach(() => {
@@ -143,10 +146,39 @@ describe("AuthProvider boot", () => {
     expect(mocks.state.profileReads).toBe(0);
   });
 
+  it("rereads storage after a competing tab rotated the token", async () => {
+    mocks.supabase.auth.getSession.mockImplementationOnce(async () => {
+      mocks.state.listener?.("SIGNED_OUT", null);
+      return { data: { session: null }, error: { name: "AuthApiError", code: "refresh_token_already_used" } };
+    });
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("authenticated|Main|a");
+    expect(mocks.supabase.auth.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes to sign-in when rereading confirms the refresh token was revoked", async () => {
+    mocks.state.sessionError = { name: "AuthApiError", code: "refresh_token_not_found" };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("signed_out|-|-");
+    expect(mocks.supabase.auth.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("signs out only the current session", async () => {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("authenticated|Main|a");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(mocks.supabase.auth.signOut).toHaveBeenCalledWith({ scope: "local" }));
+  });
+
   it("clears the session when Supabase reports sign-out", async () => {
     render(<AuthProvider><Probe /></AuthProvider>);
     await screen.findByText("authenticated|Main|a");
+    localStorage.setItem("jewelos.phoneAlerts", "old-device");
+    localStorage.setItem("jewelos.browserAlerts", "old-browser");
+    mocks.state.hasStoredSession = false;
     await act(async () => { mocks.state.listener?.("SIGNED_OUT", null); });
-    expect(screen.getByText("signed_out|-|-")).toBeTruthy();
+    await screen.findByText("signed_out|-|-");
+    expect(localStorage.getItem("jewelos.phoneAlerts")).toBeNull();
+    expect(localStorage.getItem("jewelos.browserAlerts")).toBeNull();
   });
 });

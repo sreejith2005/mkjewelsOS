@@ -82,6 +82,8 @@ export type NotificationPolicy = Readonly<{
   reminders_active_from: string | null;
   due_today_enabled: boolean;
   due_today_local_time: string;
+  alerts_from: string;
+  alerts_until: string;
   due_soon_enabled: boolean;
   due_soon_minutes: number;
   overdue_enabled: boolean;
@@ -98,7 +100,7 @@ export type NotificationPolicy = Readonly<{
 export type NotificationPolicyInput = Partial<Pick<NotificationPolicy,
   | "task_reminders_enabled" | "due_today_enabled" | "due_today_local_time" | "due_soon_enabled" | "due_soon_minutes"
   | "overdue_enabled" | "overdue_catch_up_hours" | "escalations_enabled" | "escalate_to_coordinator_minutes"
-  | "escalate_to_creator_minutes" | "delivery_paused">>;
+  | "escalate_to_creator_minutes" | "delivery_paused" | "alerts_from" | "alerts_until">>;
 
 /** Counts only; nothing is written. */
 export type ReminderActivationPreview = Readonly<{

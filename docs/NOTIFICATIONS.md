@@ -18,8 +18,8 @@ pg_cron "notification-minute" ──► notification_minute_job()               
 - **One pipeline.** Every alert is a `notification_events` row with a stable `idempotency_key`; rules and
   templates turn it into per-channel deliveries; the inbox (`notifications`) holds one row per event and
   person (`idx_notifications_event_recipient`), however many rules match or the worker runs.
-- **Assignment alerts stay immediate.** `emit_task_notification_event` writes the inbox row in the
-  assigning transaction and records a *processed* canonical event, so the outbox never adds a second row.
+- **Human assignment alerts enter the inbox immediately.** `emit_task_notification_event` writes the inbox row in the
+  assigning transaction and records a *processed* canonical event, so the outbox never adds a second row. Automatically created recurring tasks are announced at their start.
 - **Reminders are backend-only.** `detect_task_reminders` runs in the minute job. No browser, WebView or
   employee activity is involved; nobody has to be logged in.
 - **No network call in a task transaction.** In-app delivery is SQL. Provider calls (push) happen only in
@@ -29,9 +29,9 @@ pg_cron "notification-minute" ──► notification_minute_job()               
 
 | Reminder | When | Recipient | Once per |
 |---|---|---|---|
-| Morning summary (`task_due_today`) | At/after `due_today_local_time` IST (default 09:00) | Each doer with open tasks due today | person + IST date |
-| Due soon (`task_due_soon`) | Deadline within `due_soon_minutes` (default 30); text says the real time left | Each doer still holding the work | task + deadline revision + doer |
-| Overdue (`task_overdue`) | Deadline passed; late runs catch up for `overdue_catch_up_hours` (default 24) only | Each doer still holding the work | task + deadline revision + doer |
+| Morning summary (`task_due_today`) | At/after `due_today_local_time` IST (default 11:00), during alert hours | Each doer with open tasks due today | person + IST date |
+| Due soon (`task_due_soon`) | Deadline within 30 minutes, after the task starts | Each doer still holding the work | task + deadline revision + doer |
+| Overdue (`task_overdue`) | At the effective deadline, with tolerance for the minute job, on the same day | Each doer still holding the work | task + deadline revision + doer |
 | Escalation to PC (`task_overdue_escalation`, opt-in) | Overdue ≥ 30 min | The doer's current Process Coordinator (`work_supervisions`) | task + revision + doer + PC |
 | Escalation to creator (opt-in) | Overdue ≥ 2 h | Task creator (if not the doer) | task + revision + doer + creator |
 
@@ -45,7 +45,7 @@ pg_cron "notification-minute" ──► notification_minute_job()               
 - A due-soon reminder is skipped if the person got the assignment alert inside the window; that alert
   already says "New task due in N minutes" or "New task (already overdue)".
 - Activation: deadlines before `reminders_active_from` are never reminded one by one (they appear in the
-  morning summary only).
+  morning summary if the task has started and is still due today).
 - Every delivery is re-checked just before it is written (`notification_delivery_still_relevant`):
   task still open, same deadline revision, recipient still the doer and still active, tenant not paused.
 
@@ -240,3 +240,12 @@ Marketing (migrations 0573-0576, 0578) has its own switch, outside these policie
 `marketing_alert` event and the person's notification directly, once per reason. Work given to someone and reported
 problems are sent at once. The daily message runs only with the job `marketing-reminders` and **Marketing > Settings >
 Remind everyone once a day** ticked. See `docs/architecture/marketing.md`.
+
+
+## Company alert hours
+
+In **Notifications** > **Reminders**, set **Alerts from** and **Alerts until** in India time, then press **Save alert hours**. The default is 11:00?21:00. The inbox stays current overnight. Phones and browsers receive one summary of waiting unread notifications after opening. A poll up to five minutes after closing may collect alerts generated during the window. An email held overnight starts its six-hour lifetime at opening.
+
+Scheduled recurring duties still generate at midnight. The minute worker sends one start alert per employee and start time for work they still hold. The morning summary starts at 11:00 and yields to a start alert for the same employee at that time. The optional reminders engine stays off on release. When enabled, due-soon alerts are eligible up to 30 minutes before the deadline after the task starts. The overdue alert runs at the effective deadline, with minute-job tolerance, and is never replayed the next day. Coordinator escalations and coverage digests run inside alert hours.
+
+**Manage notification rules** (`notifications.manage`) and the existing **Reminders** Developer Mode part cover alert hours. Settings **Session** is part of account security. Active users can sign out their own other devices only. There is no new permission or Kiara tool.

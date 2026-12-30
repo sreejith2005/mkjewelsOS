@@ -55,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const forcedSignOut = useRef(false);
+  const sessionChecks = useRef(0);
   const identityGeneration = useRef(0);
   // The auth user whose profile is loaded or loading. A token refresh for the
   // same user changes nothing a profile load reads, so it must not start one.
@@ -123,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ? "This account has been suspended. Please contact your admin."
             : "Login has been disabled for this account. Please contact your admin.",
       );
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
       setSession(null);
       return;
     }
@@ -183,6 +184,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileUserId.current = null;
     invalidateMasterOptions();
     resetCrmSessionState();
+    // A later sign-in must register again if this device was revoked remotely.
+    try {
+      for (const key of ["jewelos.phoneAlerts", "jewelos.browserAlerts"]) localStorage.removeItem(key);
+    } catch { /* Browser storage may be unavailable. */ }
     setPreferences(DEFAULT_USER_PREFERENCES);
     setSession(null);
     setProfile(null);
@@ -198,7 +203,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatusMessage(null);
     // The SDK already refreshes an expiring session. Only the direct result
     // distinguishes an unavailable auth service from a missing session.
-    const result = await supabase.auth.getSession().catch(() => null);
+    sessionChecks.current += 1;
+    const readSession = () => supabase.auth.getSession().catch(() => null);
+    let result;
+    try {
+      result = await readSession();
+      const code = result?.error?.code;
+      if (generation === identityGeneration.current &&
+        (code === "refresh_token_not_found" || code === "refresh_token_already_used")) {
+        // A competing tab may already have saved a replacement session.
+        result = await readSession();
+      }
+    } finally {
+      sessionChecks.current -= 1;
+    }
     if (generation !== identityGeneration.current) return;
     if (!result || result.error) {
       const error = result?.error;
@@ -224,7 +242,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         else void loadProfile(nextSession);
       } else if (event === "SIGNED_OUT" && forcedSignOut.current) {
         forcedSignOut.current = false;
-      } else if (event === "SIGNED_OUT") clearSession();
+      } else if (event === "SIGNED_OUT" && sessionChecks.current === 0) {
+        // The SDK also emits SIGNED_OUT after a rejected refresh. Let it
+        // finish writing to storage before checking what this tab can restore.
+        queueMicrotask(() => { if (active && sessionChecks.current === 0) void retrySession(); });
+      }
     });
     void retrySession();
     return () => {
@@ -232,7 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       identityGeneration.current += 1;
       listener.subscription.unsubscribe();
     };
-  }, [clearSession, loadProfile, retrySession]);
+  }, [loadProfile, retrySession]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     setStatusMessage(null);
@@ -244,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const { data: sessionData, error: sessionError } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
       if (sessionError || !sessionData.session) { setStatus("signed_out"); return "Sign-in failed"; }
+      void Promise.resolve().then(() => navigator.storage?.persist?.()).catch(() => undefined);
       await loadProfile(sessionData.session);
       return null;
     } catch (error) {
@@ -255,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     // The phone stops getting this person's alerts (Android app, 0600); never holds sign-out up for long.
     await import("@/features/notifications/phoneAlerts").then((module) => module.stopPhoneAlerts()).catch(() => undefined);
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
   }, []);
 
   return (

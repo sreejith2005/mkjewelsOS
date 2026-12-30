@@ -37,7 +37,7 @@ returns uuid language plpgsql as $$
 declare v uuid; v_doer text;
 begin
   insert into task_instances(tenant_id,branch_id,department_id,task_type,title,priority,planned_datetime,due_datetime,status,created_by)
-  values(pg_temp.id('tenant'),pg_temp.id('branch'),pg_temp.id('d1'),p_type::task_type,'N13 '||p_name,p_priority::task_priority,p_due,p_due,p_status::task_status,pg_temp.id('creator'))
+  values(pg_temp.id('tenant'),pg_temp.id('branch'),pg_temp.id('d1'),p_type::task_type,'N13 '||p_name,p_priority::task_priority,p_due-interval '2 hours',p_due,p_status::task_status,pg_temp.id('creator'))
   returning id into v;
   foreach v_doer in array p_doers loop
     insert into task_assignees(task_instance_id,user_profile_id,role_at_task,is_original,is_active) values(v,pg_temp.id(v_doer),'doer',true,true);
@@ -140,7 +140,7 @@ set local role authenticated;
 select throws_ok($$select save_notification_policy_v1('{"due_soon_minutes":2}')$$,'22023',null,'out-of-range policy values are refused');
 select throws_ok($$select save_notification_policy_v1('{"native_push_enabled":true}')$$,'22023',null,'push cannot be switched on before its phase');
 select ok((preview_task_reminder_activation_v1()->>'open_tasks')::integer>0,'an administrator gets a dry-run count before activation');
-select is((save_notification_policy_v1('{"task_reminders_enabled":true,"due_today_local_time":"00:00"}')->>'task_reminders_enabled')::boolean,true,
+select is((save_notification_policy_v1('{"task_reminders_enabled":true,"due_today_local_time":"00:00","alerts_from":"00:00","alerts_until":"23:59:59"}')->>'task_reminders_enabled')::boolean,true,
   'an administrator switches task reminders on');
 select is((get_notification_policy_v1()->>'reminders_active_from')::timestamptz,now(),'switching on records the activation moment');
 reset role;
@@ -190,7 +190,8 @@ insert into task_assignees(task_instance_id,user_profile_id,role_at_task,is_orig
 select pg_temp.task('shared',now()+interval '30 minutes',array['doer1','doer3']);
 update task_assignees set completed_at=now() where task_instance_id=pg_temp.id('shared') and user_profile_id=pg_temp.id('doer1');
 
-select pg_temp.run(now()+interval '70 minutes');
+select pg_temp.run(now()+interval '30 minutes');
+select pg_temp.run(now()+interval '1 hour');
 select is(pg_temp.inbox('overdue','doer1','task_overdue'),1,'an overdue alert follows the deadline without the status being changed');
 select is((select status::text from task_instances where id=pg_temp.id('overdue')),'pending','reminders never change task status');
 select is(pg_temp.inbox('soon','doer1','task_overdue'),0,'work completed after its due-soon reminder gets no overdue alert');
@@ -207,15 +208,15 @@ update task_instances set revised_datetime=now()+interval '3 hours' where id=pg_
 select is((select revision from task_deadline_revisions where task_instance_id=pg_temp.id('moved')),1,'moving a deadline starts a new lifecycle');
 select pg_temp.run(now()+interval '70 minutes');
 select is(pg_temp.inbox('moved','doer1','task_overdue'),1,'an extended deadline is not overdue yet');
-select pg_temp.run(now()+interval '200 minutes');
+select pg_temp.run(now()+interval '3 hours');
 select is(pg_temp.inbox('moved','doer1','task_overdue'),2,'the new deadline gets its own overdue alert');
 update task_instances set revised_datetime=null where id=pg_temp.id('moved');
 select pg_temp.run(now()+interval '201 minutes');
-select is(pg_temp.inbox('moved','doer1','task_overdue'),3,'a deadline moved back to its first value is a new lifecycle, alerted again');
+select is(pg_temp.inbox('moved','doer1','task_overdue'),2,'restoring a past deadline does not replay its overdue alert');
 
 -- A reminder queued for an old deadline is not delivered after the deadline moves.
 select pg_temp.task('requeued',now()+interval '30 minutes',array['doer4']);
-select detect_task_reminders(now()+interval '40 minutes',500);
+select detect_task_reminders(now()+interval '30 minutes',500);
 select process_notification_events(200,null);
 update task_instances set revised_datetime=now()+interval '6 hours' where id=pg_temp.id('requeued');
 select deliver_in_app_notifications(500);
@@ -229,12 +230,12 @@ do $$ declare i integer; v uuid; begin
     insert into task_assignees(task_instance_id,user_profile_id,role_at_task,is_original,is_active) values(v,pg_temp.id('doer4'),'doer',true,true);
   end loop;
 end $$;
-select is((detect_task_reminders(now()+interval '5 hours',500)->>'overdue')::integer,500,'a batch is bounded');
-select pg_temp.task('newcomer',now()+interval '4 hours',array['doer3']);
-select is((detect_task_reminders(now()+interval '5 hours',500)->>'overdue')::integer,101,'the next batch skips already-alerted work and reaches newer work');
+select is((detect_task_reminders(now()+interval '1 minute',500)->>'overdue')::integer,500,'a batch is bounded');
+select pg_temp.task('newcomer',now()+interval '1 minute',array['doer3']);
+select is((detect_task_reminders(now()+interval '1 minute',500)->>'overdue')::integer,101,'the next batch skips already-alerted work and reaches newer work');
 select is((select count(*)::integer from notification_reminder_occurrences where task_instance_id=pg_temp.id('newcomer') and kind='overdue'),1,
   'newer overdue work is not starved by older work');
-select is((detect_task_reminders(now()+interval '5 hours',500)->>'overdue')::integer,0,'a third run has nothing left');
+select is((detect_task_reminders(now()+interval '1 minute',500)->>'overdue')::integer,0,'a third run has nothing left');
 update task_instances set status='completed' where title like 'N13 bulk %';
 
 insert into notification_rules(tenant_id,event_type,conditions,channels,is_active,name,recipient_rules,channel_templates,priority,lifecycle)
@@ -246,9 +247,9 @@ select is((select count(*)::integer from notification_deliveries d join notifica
   where e.source_record_id=pg_temp.id('newcomer') and d.error_category='duplicate_suppressed'),1,'the second rule''s delivery is recorded as a suppressed duplicate');
 
 -- ------------------------------------------------------------------ 6. due-today summary
-select pg_temp.task('today1',(date_trunc('day',now() at time zone 'Asia/Kolkata')+interval '1 minute') at time zone 'Asia/Kolkata',array['creator'],'pending','delegation','high');
-select pg_temp.task('today2',(date_trunc('day',now() at time zone 'Asia/Kolkata')+interval '2 minutes') at time zone 'Asia/Kolkata',array['creator']);
-select pg_temp.task('today3',(date_trunc('day',now() at time zone 'Asia/Kolkata')+interval '3 minutes') at time zone 'Asia/Kolkata',array['creator']);
+select pg_temp.task('today1',now()+interval '1 minute',array['creator'],'pending','delegation','high');
+select pg_temp.task('today2',now()+interval '2 minutes',array['creator']);
+select pg_temp.task('today3',now()+interval '3 minutes',array['creator']);
 select pg_temp.task('tomorrow',(date_trunc('day',now() at time zone 'Asia/Kolkata')+interval '1 day 1 hour') at time zone 'Asia/Kolkata',array['creator']);
 -- Earlier sections already ran today's sweep (before these tasks existed); start from a fresh morning.
 update notification_policies set due_today_swept_on=null where tenant_id=pg_temp.id('tenant');

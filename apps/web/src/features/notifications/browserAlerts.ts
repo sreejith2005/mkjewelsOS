@@ -15,6 +15,10 @@ const save = (profileId: string | null) => { try { if (profileId) window.localSt
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const appleTouch = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
+export async function currentBrowserPushEndpoint(): Promise<string | null> {
+  return supported() ? (await subscription())?.endpoint ?? null : null;
+}
+
 async function subscription(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration("/");
   return registration ? registration.pushManager.getSubscription() : null;

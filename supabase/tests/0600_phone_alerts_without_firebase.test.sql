@@ -30,9 +30,14 @@ reset role;
 select ok((select secret_hash = digest((select secret from dev where label = 'one'), 'sha256') from push_devices where id = (select id from dev where label = 'one')),
   'only the secret''s hash is stored');
 select ok(exists(select 1 from audit_logs where action = 'push_device_registered'), 'registration is audited');
+-- These registration tests run inside the delivery window. Boundary coverage is in 0663.
+insert into notification_policies(tenant_id,alerts_from,alerts_until)
+values ('60010000-0000-4000-8000-000000000001',time '00:00',time '23:59:59')
+on conflict (tenant_id) do update set alerts_from=excluded.alerts_from,alerts_until=excluded.alerts_until;
+update push_devices set delivered_until = now() - interval '2 seconds' where tenant_id='60010000-0000-4000-8000-000000000001';
 -- A notification for person 1 after registration, and one for person 2.
 insert into notifications(tenant_id, user_profile_id, event_type, title, message, link_url, created_at) values
-  ('60010000-0000-4000-8000-000000000001', '60040000-0000-4000-8000-000000000001', 'system_alert', 'Task overdue', 'Send quotation is overdue', '/tasks?task_id=x', now() + interval '1 second'),
+  ('60010000-0000-4000-8000-000000000001', '60040000-0000-4000-8000-000000000001', 'system_alert', 'Task overdue', 'Send quotation is overdue', '/tasks?task_id=x', now() - interval '1 second'),
   ('60010000-0000-4000-8000-000000000001', '60040000-0000-4000-8000-000000000002', 'system_alert', 'Not yours', 'Someone else', null, now() - interval '1 minute');
 
 set local role anon;

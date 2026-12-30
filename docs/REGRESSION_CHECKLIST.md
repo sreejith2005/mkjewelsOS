@@ -755,3 +755,10 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] FMS step whose client was called from the phone and did not answer (0656): the form opens with "not connected" and the time; saving the after-call sheet first brings its result, note and follow-up. Nothing is submitted by itself.
 - [ ] Android app 6 (0657): with JewelOS closed, make and miss a call; both are in Calls > Call log within about a minute. Dial a busy number twice: two calls. Restart the phone without opening JewelOS: the next call still arrives.
 - [ ] Take **Call logs** away from JewelOS in Android's settings: a Super Admin gets the alert and the pop-up within minutes; give it back: Team > **Phones** is clear again. A person without **Told when a phone's calls stop** sees neither.
+
+
+### Sessions and quiet hours
+
+- On the same account, sign in on a computer, Android and iPhone. Sign out on the computer, wait over one hour, and reopen both phones. Confirm both remain signed in. Test **Sign out of other devices** and verify the other devices stop receiving alerts. Repeat separately after a password change and an admin password reset.
+- At 390 px in light and dark, check Settings > Password & session > Session and Notifications > Reminders. Verify controls fit and can be operated by touch.
+- At 22:30 IST assign a task and confirm it appears immediately in the inbox without a phone or email alert. At 11:00 verify a single overnight summary on each registered Android and web-push device. Check the 11:00 and 18:00 duty starts, closing grace and absence of duplicate deliveries.
