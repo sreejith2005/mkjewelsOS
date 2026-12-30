@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, Fire, MessageCircle, MessageSquareText, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Play, Plus, SkipForward, Store, UserPlus, WhatsApp } from "@/components/icons";
 import {
   callDurationLabel, callPartyName, crmCustomerPath, crmStoreOfClient, dialableNumber,
@@ -62,8 +62,8 @@ export function ListHeading({ children, count, action }: { children: ReactNode; 
 }
 
 /** Rows in a white card, separated by hairlines. */
-function Rows({ children, label }: { children: ReactNode; label: string }) {
-  return <ul aria-label={label} className="ds-card divide-y divide-task-border/70 px-3 py-1 sm:px-4">{children}</ul>;
+function Rows({ children, label, pairs = false }: { children: ReactNode; label: string; /** Two beside each other, where the list has the page to itself. */ pairs?: boolean }) {
+  return <ul aria-label={label} className={cn("ds-card divide-y divide-task-border/70 px-3 py-1 sm:px-4", pairs && "grid grid-cols-2 gap-x-10 [&>li:nth-child(2)]:!border-t-0")}>{children}</ul>;
 }
 
 const KIND_TONE: Readonly<Record<string, Tone>> = { hot: "rose", call_later: "amber", retry: "amber", not_bought: "gold" };
@@ -172,6 +172,12 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
   const [chosen, setChosen] = useState<string | null>(null);
   const [calledItem, setCalledItem] = useState<CallAllocation | null>(null);
   const current = (session.sheet && calledItem?.client.code === session.sheet.clientCode ? calledItem : null) ?? data?.rows.find((item) => item.id === chosen) ?? data?.rows[0] ?? null;
+  // Nobody to call and no call being filled in: there is nothing to put in the middle, so the list takes its room (owner 2026-12-30).
+  const middle = wide && !!(current || session.sheet);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetCall = wide ? session.sheet?.callId ?? null : null;
+  // "Fill in" far down a long list opens the sheet at the top of the page: go to it.
+  useEffect(() => { const box = sheetCall ? sheetRef.current : null; if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView?.({ block: "start" }); }, [sheetCall]);
   const unsaved = (data?.unsaved ?? []).flatMap((item) => item.client ? [{ item, client: item.client }] : []);
 
   const call = async (item: CallAllocation, channel: "phone" | "whatsapp") => {
@@ -200,12 +206,12 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
       {read.error && !data ? <div className="mt-3"><ErrorPanel message={read.error} onRetry={read.reload} retrying={read.loading} /></div>
         : !data ? <div className="mt-3"><SkeletonRows label="Loading your clients" rows={6} /></div> : (
         <>
-          <div className={cn(wide && "mt-4 grid grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)_minmax(15rem,18rem)] items-start gap-4")}>
+          <div className={cn(wide && "mt-4 grid items-start gap-4", wide && (middle ? "grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)_minmax(15rem,18rem)]" : "grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]"))}>
             <div className="min-w-0">
               {unsaved.length ? (
                 <div className={cn(wide && "mb-4 [&>div]:pt-0")}>
                   <ListHeading count={unsaved.length}>To fill in</ListHeading>
-                  <Rows label="Calls to fill in">
+                  <Rows label="Calls to fill in" pairs={wide && !middle}>
                     {unsaved.map(({ item, client }) => (
                       <li className="flex items-center gap-3 py-2.5" key={item.id}>
                         <CallIcon call={item} />
@@ -243,10 +249,10 @@ export function CallAllocationsView({ navigate, options }: { navigate: (to: stri
                 </>
               )}
             </div>
-            {wide ? (
-              <div className="min-w-0 space-y-4">
+            {middle ? (
+              <div className={cn("min-w-0 space-y-4", !current && "sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-3xl")} data-testid="calls-desk-middle">
                 {current ? <NextCall busy={busy === current.id} item={current} onCall={(channel) => void call(current, channel)} onOpen={options.can_open_clients ? () => navigate(crmCustomerPath(current.client.code)) : undefined} onSkip={() => void skip(current)} position={[current.list_name, current.added_by_name ? `given by ${current.added_by_name}` : null].filter(Boolean).join(", ")} /> : null}
-                {session.sheet ? <AfterCallSheet inline key={session.sheet.callId} target={session.sheet} /> : null}
+                {session.sheet ? <div className="scroll-mt-24" ref={sheetRef}><AfterCallSheet inline key={session.sheet.callId} target={session.sheet} /></div> : null}
                 {current ? <Card action={<Button className="rounded-full" onClick={() => setMessage({ code: current.client.code, name: current.client.name, offer: current.offer?.name ?? null })} type="button" variant="ghost"><MessageSquareText aria-hidden size={18} />WhatsApp message</Button>} title="About the client"><ClientBrief item={current} withRecent={false} /></Card> : null}
               </div>
             ) : null}

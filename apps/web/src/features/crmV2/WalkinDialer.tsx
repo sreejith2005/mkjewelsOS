@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Delete, LoaderCircle, UserPlus } from "@/components/icons";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
+import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, LoaderCircle, UserPlus, X } from "@/components/icons";
 import { daysAgoLabel, isMaskedPhone } from "@jewelos/core";
 import { DIAL_LENGTH, DIAL_SURE_DIGITS, dialComplete, dialDigits, dialPhoneParts, dialSpaced, dialValidMobile, type DialResult } from "@jewelos/core/walkinDial";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -12,15 +12,14 @@ import { SameDayVisits, useWalkinRegister } from "./walkinRegister";
 import { useBackLayer } from "@/lib/backStack";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const TYPE_TONE: Record<DialResult["type"], PillTone> = { Client: "success", "Probable buyer": "gold", Lead: "neutral" };
 const facts = (values: readonly (string | null | undefined)[]) => [...new Set(values.filter(Boolean))].join(" · ");
 
 /**
  * New walk-in (owner brief 2026-12-15): a dialer that shows matching clients of the CRM on screen while the mobile is being
  * typed. Choosing one shows who they are and adds the walk-in for them; a whole number nobody has adds a new
- * client with a name. On a phone it is a sheet with the keypad always in place and the matches scrolling above
- * it; from a tablet up the matches sit beside the keypad.
+ * client with a name. The number is typed on the phone's own number keyboard (owner 2026-12-30; before, the
+ * dialog drew its own keys), and the matches fill the room above it.
  */
 export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onRegistered, onClose, find, startOnFind = false }: {
   stores: readonly Readonly<{ id: string; name: string }>[]; branch: string; onBranch: (branch: string) => void; origin?: string | null | undefined;
@@ -44,7 +43,26 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
   const canAddNew = isNew && dialValidMobile(digits);
 
   const change = (next: string) => { if (next === digits) return; setDigits(next); walkin.reset(); };
-  const press = (key: string) => { if (digits.length < DIAL_LENGTH) change(digits + key); };
+  // Correcting a digit in the middle keeps the cursor there: the shown number has a space of its own.
+  const caretRef = useRef<number | null>(null);
+  const type = ({ target }: ChangeEvent<HTMLInputElement>) => {
+    const typed = target.value.replace(/\D/g, "");
+    // An 11th key on a whole number changes nothing; a longer paste is read with its country code.
+    if (complete && typed.length === DIAL_LENGTH + 1) return;
+    const at = target.selectionStart ?? target.value.length;
+    const before = target.value.slice(0, at).replace(/\D/g, "").length;
+    // Backspace on that space takes the digit before it.
+    const next = typed === digits && target.value.length < dialSpaced(digits).length ? digits.slice(0, before - 1) + digits.slice(before) : dialDigits(target.value);
+    caretRef.current = at < target.value.length ? before - (next.length < typed.length && typed === digits ? 1 : 0) : null;
+    change(next);
+  };
+  useLayoutEffect(() => {
+    const before = caretRef.current;
+    caretRef.current = null;
+    if (before === null || !numberRef.current) return;
+    const at = before > 5 ? before + 1 : before;
+    numberRef.current.setSelectionRange(at, at);
+  }, [digits]);
   const choose = (person: DialResult | null) => { setChosen(person); walkin.reset(); };
   // The chosen client takes the focus, not the button: a held Enter must not add the walk-in too.
   useEffect(() => { if (chosen) chosenRef.current?.focus(); else numberRef.current?.focus(); }, [chosen, finding]);
@@ -72,22 +90,18 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
         {walkin.pending ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><SameDayVisits navigate={navigate} walkin={walkin} /></div>
           : chosen ? <ChosenClient focusRef={chosenRef} onBack={() => choose(null)} person={chosen} />
           : (
-            <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(4rem,1fr)_auto] gap-x-6 gap-y-3 [@media(max-height:600px)]:gap-y-2 sm:h-[26rem] sm:flex-none sm:shrink sm:grid-cols-[17rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]">
+            <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(4rem,1fr)] gap-y-3 [@media(max-height:600px)]:gap-y-2 sm:h-[26rem] sm:flex-none sm:shrink">
               <div className="relative">
                 <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-task-text-muted">+91</span>
-                {/* Typed keys and paste work here; inputmode none keeps the phone's own keyboard away, since the keypad is below. */}
-                <input aria-describedby="walkin-dial-status" aria-label="Mobile number" autoComplete="off" className="field min-h-14 [@media(max-height:480px)]:min-h-11 pl-14 pr-11 text-2xl font-semibold tabular-nums tracking-wide sm:text-[1.35rem]" data-autofocus
-                  inputMode="none" onChange={(event) => {
-                    const typed = event.target.value.replace(/\D/g, "");
-                    // An 11th key on a whole number changes nothing; a longer paste is read with its country code.
-                    if (!(complete && typed.length === DIAL_LENGTH + 1)) change(dialDigits(event.target.value));
-                  }} ref={numberRef} type="text" value={dialSpaced(digits)} />
-                {dial.loading ? <LoaderCircle aria-hidden className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-gold-secondary motion-reduce:animate-none" /> : null}
+                <input aria-describedby="walkin-dial-status" aria-label="Mobile number" autoComplete="off" className="field min-h-14 [@media(max-height:480px)]:min-h-11 pl-14 pr-14 text-2xl font-semibold tabular-nums tracking-wide sm:text-[1.35rem]" data-autofocus
+                  enterKeyHint="go" inputMode="tel" onChange={type} ref={numberRef} type="text" value={dialSpaced(digits)} />
+                {dial.loading ? <LoaderCircle aria-hidden className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-gold-secondary motion-reduce:animate-none" />
+                  : digits ? <button aria-label="Clear" className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-task-text-muted hover:text-task-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" onClick={() => { change(""); numberRef.current?.focus(); }}
+                      onPointerDown={(event) => event.preventDefault()} type="button"><X aria-hidden className="h-5 w-5" /></button> : null}
               </div>
-              <div className="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-task-border sm:col-start-2 sm:row-span-2 sm:row-start-1" data-testid="walkin-dial-results">
+              <div className="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-task-border" data-testid="walkin-dial-results">
                 <Matches dial={dial} digits={digits} isNew={isNew} newName={newName} onChoose={choose} onFind={find ? () => setFinding(true) : undefined} onNewName={setNewName} />
               </div>
-              <Keypad canDelete={!!digits} full={complete} onClear={() => change("")} onDelete={() => change(digits.slice(0, -1))} onKey={press} />
             </div>
           )}
 
@@ -107,21 +121,6 @@ export function WalkinDialer({ stores, branch, onBranch, origin, navigate, onReg
         </div>
       </form>
     </Modal>
-  );
-}
-
-function Keypad({ full, canDelete, onKey, onDelete, onClear }: { full: boolean; canDelete: boolean; onKey: (key: string) => void; onDelete: () => void; onClear: () => void }) {
-  // The number keeps the cursor while the keys are tapped, so a computer's keyboard still works in between.
-  const keep = (event: ReactPointerEvent) => event.preventDefault();
-  // A phone on its side has room for four rows only when they are lower.
-  const key = "flex min-h-11 [@media(max-height:480px)]:min-h-8 [@media(max-height:380px)]:min-h-7 select-none touch-manipulation items-center justify-center rounded-xl border border-task-border bg-task-bg text-xl font-semibold tabular-nums text-task-text transition-colors hover:border-gold/45 active:bg-gold/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold motion-reduce:transition-none";
-  return (
-    <div aria-label="Number keys" className="grid grid-cols-3 gap-1.5 [html[data-keyboard=open]_&]:max-md:hidden sm:gap-2 sm:self-stretch [@media(max-height:480px)]:gap-1" onPointerDown={keep} role="group">
-      {KEYS.map((value) => <button className={key} disabled={full} key={value} onClick={() => onKey(value)} type="button">{value}</button>)}
-      <button className={cn(key, "text-sm")} disabled={!canDelete} onClick={onClear} type="button">Clear</button>
-      <button className={key} disabled={full} onClick={() => onKey("0")} type="button">0</button>
-      <button aria-label="Delete last digit" className={key} disabled={!canDelete} onClick={onDelete} type="button"><Delete aria-hidden className="h-5 w-5" /></button>
-    </div>
   );
 }
 

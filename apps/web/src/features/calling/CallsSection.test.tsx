@@ -6,12 +6,13 @@ import type { CallHome, CallOptions } from "@jewelos/core";
 const mocks = vi.hoisted(() => ({
   loadCallOptions: vi.fn(), loadCallHome: vi.fn(), loadCallAllocations: vi.fn(), loadCallLog: vi.fn(), loadCallFollowUps: vi.fn(),
   skipCallListItem: vi.fn(), callRecordingPlayUrl: vi.fn(), dialNumber: vi.fn(), makeCallClient: vi.fn(), whatsAppNumber: vi.fn(), logWhatsAppMessage: vi.fn(),
-  startCall: vi.fn(), reportCalls: vi.fn(), linkInteractionForm: vi.fn(), deleteCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
+  loadCall: vi.fn(() => new Promise(() => {})), startCall: vi.fn(), reportCalls: vi.fn(), linkInteractionForm: vi.fn(), deleteCalls: vi.fn(), finishCallRecording: vi.fn(), callRecordingUploadUrl: vi.fn(), lookUpCaller: vi.fn(), reportWhatsAppCalls: vi.fn(),
   loadCallLogRule: vi.fn().mockResolvedValue(null), saveCallLogRule: vi.fn(), saveCallLogNumber: vi.fn(),
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 import { CallsSection } from "./CallsSection";
 import { FeatureProvider } from "@/lib/features";
+import { SectionChromeProvider } from "@/components/shell/sectionChrome";
 import { callSessionState, resetCallSessionForTests } from "./callSession";
 
 const caller: CallOptions = { can_make: true, can_manage: false, can_review: false, can_upload: false, can_insights: false, can_export: false, can_open_clients: false,
@@ -66,6 +67,27 @@ describe("the Calls section", () => {
     expect(screen.queryByRole("button", { name: "Open client" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Call Zzq Ravi" }));
     await waitFor(() => expect(mocks.startCall).toHaveBeenCalledWith("MKC-101", { listItemId: "i1", channel: "phone" }));
+  });
+
+  it("leaves no empty middle on a wide screen: the list fills the page until a call is filled in", async () => {
+    const unsaved = { id: "c7", client: { code: "MKC-102", name: "Zzq Meera", do_not_call: false }, started_at: "2026-12-30T08:00:00Z", dialed_at: "2026-12-30T08:00:00Z", offer: null, device_outcome: "Called" };
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1180px)", media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    mocks.loadCallOptions.mockResolvedValue(caller);
+    mocks.loadCallLog.mockResolvedValue({ total: 0, rows: [] });
+    mocks.loadCallAllocations.mockResolvedValue({ total: 0, rows: [], lists: [], unsaved: [unsaved] });
+    const page = <SectionChromeProvider value={{ title: "Calls", setTabs: () => {} }}><CallsSection navigate={() => {}} search="?tab=allocations" /></SectionChromeProvider>;
+    const view = render(page);
+    expect(await screen.findByText("Zzq Meera")).toBeTruthy();
+    expect(screen.queryByTestId("calls-desk-middle")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    expect((await screen.findByTestId("calls-desk-middle")).textContent).toContain("How did the call go?");
+    view.unmount();
+    // Somebody to call: the middle is theirs from the start.
+    resetCallSessionForTests();
+    mocks.loadCallAllocations.mockResolvedValue({ total: 1, rows: [allocation], lists: [], unsaved: [] });
+    render(page);
+    expect((await screen.findByTestId("calls-desk-middle")).textContent).toContain("Zzq Ravi");
+    vi.unstubAllGlobals();
   });
 
   it("shows Team and Lists to a manager", async () => {
