@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, FaceMode, FaceReview, FaceState, TeamToday } from "@jewelos/core/attendance";
+import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, AttendanceShift, FaceMode, FaceReview, FaceState, TeamToday } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -34,7 +34,11 @@ export type AttendancePerson = Readonly<{
   set_up: boolean; check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
   location_ids: readonly string[];
   department_id: string | null; department: string | null; branch_ids: readonly string[]; since: string | null;
+  /** Their shift today (0668). */ shift?: AttendanceShift | null;
 }>;
+/** A shift under Setup > Shifts; a member whose day is still to come starts then. */
+export type ShiftSetup = AttendanceShift & Readonly<{ version: number; members: readonly Readonly<{ id: string; name: string; from: string; can_change: boolean }>[] }>;
+export type ShiftChanges = Omit<AttendanceShift, "id"> & Readonly<{ id: string | null; version: number | null; /** The day from which people join or leave. */ from: string; add: readonly string[]; remove: readonly string[] }>;
 export type PersonChanges = Partial<{
   check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; shift_start: string | null; shift_end: string | null;
   location_ids: readonly string[]; branch_ids: readonly string[];
@@ -106,6 +110,9 @@ export const loadAttendanceRegister = (from: string, to: string, branch: string 
 /** Check-in facts for the Working status board (0609): only people the caller may see, times only. */
 /** Today's check-ins for a Process Coordinator's Home; null when they do not see the team (0664). */
 export const loadTeamToday = () => call<TeamToday | null>("attendance_team_today");
+export const loadShifts = () => call<readonly ShiftSetup[]>("attendance_shifts");
+export const saveShift = (shift: ShiftChanges) => call<string>("attendance_shift_save", { p: shift as unknown as Json });
+export const removeShift = (id: string) => call<null>("attendance_shift_remove", { p_id: id });
 export const saveCoordinatorRule = (on: boolean) => call<null>("attendance_coordinators_save", { p_on: on });
 export const loadAttendancePresence = (day: string) => call<readonly AttendancePresence[]>("attendance_presence", { p_day: day });
 

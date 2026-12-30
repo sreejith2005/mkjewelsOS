@@ -15,7 +15,7 @@ import { CorrectionDialog } from "./MyDays";
 import { OnDutyDialog } from "./OnDuty";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 import { StreetMap } from "./StreetMap";
-import { shiftMinutes } from "./shift";
+import { clockTime as time, hoursText, shiftMinutes, shiftText } from "./shift";
 import { phoneFacts } from "./phoneFacts";
 import type { AttendanceTab } from "./AttendancePage";
 
@@ -121,7 +121,9 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
     { label: "Present", value: count(["present", "on_duty"]), tone: "green" }, { label: "Late", value: days.filter((day) => day.late).length, tone: "amber" },
     { label: "To fix", value: count(["missing_out", "short"]), tone: "slate" }, { label: "Leave", value: count(["leave", "half_leave"]), tone: "rose" }];
   const toFix = [...days].reverse().find((day) => day.status === "missing_out" && day.day >= shiftDays(indiaToday(), -31));
-  const shift = shiftMinutes(home.settings.shift_start, home.settings.shift_end);
+  const own = home.settings.shift ?? null;
+  const flexible = own !== null && own.kind !== "fixed";
+  const shift = flexible ? own.full_day_minutes : shiftMinutes(home.settings.shift_start, home.settings.shift_end);
   const inside = Boolean(anywhere || near?.inside);
   const spot = near?.location ?? home.locations[0] ?? null;
   const status = locating === "finding" ? "Finding your location…"
@@ -133,7 +135,6 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
     : !near ? (home.rule.allow_outside ? "No check-in location is set for you; you can check in as a visit." : "No check-in location is set for you yet. Ask HR.")
     : `${near.distance.toLocaleString("en-IN")} m from ${near.location.name}. ${home.rule.allow_outside ? "This will be a visit." : "Move closer to check in."}`;
   const trouble = locating === "denied" || locating === "unavailable" || (Boolean(fix) && blocked);
-  const time = (value: string) => { const match = /^(\d{1,2}):(\d{2})/.exec(value); if (!match) return value; const hour = Number(match[1]); return `${((hour + 11) % 12) + 1}:${match[2]} ${hour < 12 ? "am" : "pm"}`; };
 
   return (
     <div className={cn("grid items-start gap-4", !skipped && "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]")}>
@@ -151,9 +152,10 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
             <Ring className="stroke-hero-green" label={`${formatWorked(minutes) || "0m"} worked today`} size={118} stroke={13} track="stroke-tint-green" value={shift ? minutes / shift : 0}><span className="block text-[1.5rem] font-extrabold leading-8 tabular-nums tracking-[-0.02em] text-task-text">{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, "0")}</span>{shift ? <span className="block text-xs text-task-text-muted">of {Math.round((shift / 60) * 10) / 10} hours</span> : null}</Ring>
             <dl className="min-w-0 flex-1 space-y-3">
               <div className="flex items-center gap-3"><IconTile icon={SignIn} size={40} tone="green" /><div className="min-w-0"><dt className="text-[13px] text-task-text-muted">Checked in</dt><dd className="text-lg font-extrabold leading-6 tabular-nums text-task-text">{clock(today?.in) || "Not yet"}</dd></div></div>
-              <div className="flex items-center gap-3"><IconTile icon={SignOut} size={40} tone="slate" /><div className="min-w-0"><dt className="text-[13px] text-task-text-muted">{today?.out && !checkedIn ? "Checked out" : "Shift ends"}</dt><dd className="text-lg font-extrabold leading-6 tabular-nums text-task-text">{today?.out && !checkedIn ? clock(today.out) : time(home.settings.shift_end)}</dd></div></div>
+              <div className="flex items-center gap-3"><IconTile icon={SignOut} size={40} tone="slate" /><div className="min-w-0"><dt className="text-[13px] text-task-text-muted">{today?.out && !checkedIn ? "Checked out" : flexible ? "Full day" : "Shift ends"}</dt><dd className="text-lg font-extrabold leading-6 tabular-nums text-task-text">{today?.out && !checkedIn ? clock(today.out) : flexible ? hoursText(shift) : time(home.settings.shift_end)}</dd></div></div>
             </dl>
           </div>
+          {own ? <p className="mt-3 break-words text-[13px] text-task-text-muted"><b className="font-semibold text-task-text">{own.name}</b>: {shiftText(own)}</p> : null}
           {today && (today.late || today.status !== "working") ? <div className="mt-3"><StatusPill late={today.late} status={today.status} /></div> : null}
           {home.can.check_in ? <div className="mt-4 space-y-3">
             <Button className="h-[3.625rem] w-full rounded-[1.25rem] text-lg font-extrabold shadow-gold" disabled={busy || locating === "finding" || blocked} onClick={() => void openSheet()} onPointerEnter={PunchSheet.preload}><Fingerprint size={26} />{checkedIn ? "Check out" : "Check in"}</Button>

@@ -63,10 +63,14 @@ export function workingStatusOf(entry: Readonly<{ status: AvailabilityStatus; re
 
 export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: number; longitude: number; radius_m: number }>;
 
+/** A shift (0668): fixed times, or no fixed times and counted by the day or by the hours worked. */
+export type ShiftKind = "fixed" | "days" | "hours";
+export type AttendanceShift = Readonly<{ id: string; name: string; kind: ShiftKind; shift_start: string | null; shift_end: string | null; grace_minutes: number; full_day_minutes: number; half_day_minutes: number }>;
+
 export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
   can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean; /** Sees the team as a Process Coordinator (0664). */ coordinates?: boolean; /** Salary: 0 own slips only, 1 sees, 2 changes, 3 decides who does; and the same over every store (0625). */ salary?: number; salary_all?: number }>;
-  settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string }>;
+  settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string; /** The shift they are in today (0668). */ shift?: AttendanceShift | null }>;
   rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; /** Left out of check-in under Setup > Rules (0621). */ skipped?: boolean }>;
   locations: readonly AttendanceLocation[];
   today: AttendanceDay | null;
@@ -160,7 +164,7 @@ const CHANGE: Readonly<Record<string, string>> = {
   attendance_request_created: "Asked for a correction", attendance_request_cancelled: "Cancelled a request", attendance_request_approved: "Approved a request", attendance_request_rejected: "Rejected a request",
   attendance_on_duty_requested: "Asked for tour / on duty", attendance_settings_saved: "Changed the rules", attendance_start_changed: "Changed the start date", attendance_location_created: "Added a location",
   attendance_location_updated: "Changed a location", attendance_location_removed: "Removed a location", attendance_holiday_added: "Added a holiday", attendance_holiday_removed: "Removed a holiday",
-  attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_approver_added: "Added an approver",
+  attendance_person_saved: "Changed a person's rules", attendance_people_enrolled: "Set up a store", attendance_day_changed: "Moved a week off", attendance_shift_saved: "Saved a shift", attendance_shift_removed: "Removed a shift", attendance_approver_added: "Added an approver",
   attendance_approver_removed: "Removed an approver", attendance_salary_published: "Published salary slips", attendance_salary_slip_unpublished: "Unpublished a salary slip", attendance_salary_pay_changed: "Changed a salary", attendance_salary_month_changed: "Changed a month's salary", attendance_salary_group_changed: "Changed a PF / PT group", attendance_salary_group_removed: "Removed a PF / PT group", attendance_salary_settings_changed: "Changed the salary slip details", attendance_salary_access_changed: "Changed who sees salary", attendance_salary_access_removed: "Took someone off the salary list", attendance_face_registered: "Registered a face", attendance_face_approve: "Approved a face",
   attendance_face_renew: "Asked for a new face", attendance_face_excuse: "Excused from the face check", attendance_face_mode_changed: "Changed the face check", attendance_face_check_seen: "Checked a selfie",
   attendance_alert_checked: "Checked an alert", attendance_lock_changed: "Changed Check in first", attendance_coordinators_changed: "Changed what Process Coordinators see", attendance_skip_added: "Left out of check-in", attendance_skip_removed: "Checks in again", attendance_no_show_failed: "Automatic absence failed", attendance_opened_for_everyone: "Opened Attendance for everyone",
@@ -219,7 +223,7 @@ export function oneSalary(slip: SplitSalarySlip): SalarySlip {
 export type SalaryAdjust = Readonly<{ arrears_a: number; voucher_a: number; ot_a: number; incentive: number; balance_a: number; other_deduction: number; note: string }>;
 export type SalaryPerson = Readonly<{
   id: string; name: string; code: string | null; branch: string | null; department: string | null; designation: string | null;
-  unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean;
+  unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean; /** Their shift today; it decides "Paid by" and the hours of a day (0668). */ shift?: AttendanceShift | null;
 }>;
 export type SalaryPeople = Readonly<{ level: number; all: number; full_day_hours: number; month_days: "calendar" | "fixed_30"; groups: readonly Readonly<{ id: string; name: string }>[]; people: readonly SalaryPerson[] }>;
 export type SalaryGroup = Readonly<{

@@ -14,8 +14,10 @@ import { errorMessage } from "@/lib/format";
 import { dayLabel, indiaToday, Segmented, useAttendanceLoad } from "./parts";
 import { pushPage } from "@/lib/backStack";
 import { StreetMap } from "./StreetMap";
+import { Shifts } from "./Shifts";
+import { shiftText } from "./shift";
 
-type Part = "people" | "approvers" | "locations" | "holidays" | "rules";
+type Part = "people" | "shifts" | "approvers" | "locations" | "holidays" | "rules";
 
 export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const [part, setPart] = useState<Part>("people");
@@ -25,8 +27,9 @@ export function Setup({ payroll }: Readonly<{ payroll: boolean }>) {
   const setup = state.data;
   return (
     <div className="space-y-3">
-      <Segmented historyKey="attendance-setup" label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
+      <Segmented historyKey="attendance-setup" label="Setup" onChange={setPart} options={[{ id: "people", label: "People" }, { id: "shifts", label: "Shifts" }, { id: "approvers", label: "Approvers" }, { id: "locations", label: "Locations" }, { id: "holidays", label: "Holidays" }, { id: "rules", label: "Rules" }]} value={part} />
       {part === "people" ? <People payroll={payroll} setup={setup} />
+        : part === "shifts" ? <Shifts settings={setup.settings} />
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
@@ -66,7 +69,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[44rem] text-sm">
             <thead><tr className="border-b border-task-border text-left text-xs text-task-text-muted">
-              {["Person", "Checks in at", "Must check in", "Week off"].map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
+              {["Person", "Checks in at", "Must check in", "Shift", "Week off"].map((head) => <th className="px-4 py-2 font-semibold sm:px-5" key={head} scope="col">{head}</th>)}
             </tr></thead>
             <tbody>
               {people.map((person) => (
@@ -77,6 +80,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                     {person.allow_outside && person.check_mode !== "anywhere" ? " · visits allowed" : ""}
                   </td>
                   <td className="px-4 py-2 sm:px-5">{person.skipped ? "No" : person.set_up ? person.must_check_in ? "Yes" : "No" : person.expected === undefined ? <span className="text-task-text-muted">Not set up</span> : person.expected ? "Yes" : <span className="text-task-text-muted">While Check in first is on</span>}</td>
+                  <td className="px-4 py-2 text-task-text-muted sm:px-5">{person.shift ? person.shift.name : person.shift_start || person.shift_end ? "Own times" : "—"}</td>
                   <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
                 </tr>
               ))}
@@ -158,11 +162,11 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-task-text">Day</h3>
           <Switch checked={must} hint="Counted as absent when they do not check in, and (when switched on in Rules) marked absent so their tasks go to their buddy." label="Must check in" onChange={setMust} />
-          <div className="grid grid-cols-2 gap-3">
+          {person.shift ? <p className="rounded-xl border border-task-border px-3 py-2.5 text-sm text-task-text"><b className="font-semibold">{person.shift.name}</b>: {shiftText(person.shift)}</p> : <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="label">Own shift start</span><input className="field" onChange={(event) => setShiftStart(event.target.value)} type="time" value={shiftStart} /></label>
             <label className="block"><span className="label">Own shift end</span><input className="field" onChange={(event) => setShiftEnd(event.target.value)} type="time" value={shiftEnd} /></label>
-          </div>
-          <p className="text-xs text-task-text-muted">Empty: the company shift. Usual week off: <span className="capitalize">{person.week_off.join(", ") || "none"}</span> (set by the Super Admin in Users).</p>
+          </div>}
+          <p className="text-xs text-task-text-muted">{person.shift ? "" : "Empty: the company shift. "}Usual week off: <span className="capitalize">{person.week_off.join(", ") || "none"}</span> (set by the Super Admin in Users).</p>
           <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
             <label className="block"><span className="label">Change one day</span><input className="field" onChange={(event) => setMoveDay(event.target.value)} type="date" value={moveDay} /></label>
             <label className="block"><span className="label">Make it</span>
