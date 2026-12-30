@@ -151,6 +151,9 @@ describe("the phone's history only from an office phone (0616)", () => {
     expect(officeSimOf({}, { s: true })).toEqual({ act: "take", sim: "s" });
     expect(parseCallLogRule({ rule: "else", numbers: [{ phone: "91", users: [{ name: "Zzq", state: "odd" }] }] })).toEqual({ rule: "designation", oldApps: 0, unmatched: 0, numbers: [{ phone: "91", owner: "", on: false, users: [{ name: "Zzq", state: "waiting" }] }] });
   });
+  it("names a person once whose number is on the profile and in the official list", () => {
+    expect(parseCallLogRule({ numbers: [{ phone: "91", users: [{ name: "Zzq", state: "sim" }, { name: "Zzq", state: "sim" }, { name: "Yyq", state: "sim" }] }] }).numbers[0]?.users.map((user) => user.name)).toEqual(["Zzq", "Yyq"]);
+  });
   it("lists who has no office phone", () => {
     const missing = parseOfficePhoneMissing([{ id: "a", status: "none" }, { id: "b", status: "same_as_personal" }, { id: "c", status: "shared" }, { status: "none" }]);
     expect([...missing]).toEqual([["a", "none"], ["b", "same_as_personal"], ["c", "shared"]]);

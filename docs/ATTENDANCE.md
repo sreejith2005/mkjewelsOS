@@ -15,7 +15,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Leave | everyone | The existing leave applications (migrations 0174-0178): apply, handover, summary, HR review. Was in Availability until 0609 |
 | Team | `attendance.view_team`, approver or Process Coordinator (Register); `availability.manage_others` (Working status) | **Register**: Day (who is in, when, where, late), Week and Month registers, store filter, a person's month; To approve and Stores now beside it. **Working status**: the former Availability board (see below) |
 | Salary | everyone sees own published slips; the salary list (below) decides the rest | Payroll, Monthly salary, PF and PT, Slip details, Who sees salary, My slips |
-| Setup | `attendance.manage` | People, Locations, Holidays, Rules |
+| Setup | `attendance.manage` | People, Shifts, Approvers, Locations, Holidays, Rules |
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
 ## Working status: Availability inside Attendance (migration 0609, owner 2026-12-23)
@@ -160,8 +160,31 @@ first check-in to the last check-out: ≥ full-day hours Present, ≥ half-day h
 past day → No check-out (paid as a half day until corrected); today without check-out → Checked in; holiday → Holiday;
 week off (Users week off, or a moved day in Setup > People) → Week off; approved leave → Leave / Half-day leave; today
 before the cut-off → Not checked in yet; people who do not have to check in → No check-in; otherwise Absent. Late = first
-check-in after the shift start (own or company) plus grace. A check-in on a week off or holiday is kept and counted as
+check-in after the shift start (their shift, own or company) plus grace; hours for a full and a half day come from the shift too. A check-in on a week off or holiday is kept and counted as
 worked on an off day.
+
+## Shifts (migration 0671, owner 2026-12-30)
+
+Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.shifts`, `attendance.shift_people`).
+
+| How it is counted | Start and end | Late | Full day | Paid |
+|---|---|---|---|---|
+| **Fixed times** | yes | after the start plus its own grace | the shift's hours | by days |
+| **By day** | none | never | the shift's hours (8 for one, 9 for another) | by days |
+| **By hours** | none | never | the shift's hours | hours worked; rate per hour = rate per day ÷ the shift's hours |
+
+- **Nobody in a shift changes nothing**: own times under People, else Rules; paid as chosen in Monthly salary (`pay.unit`, kept while in a shift).
+- A person is in one shift at a time, **from a day** (the first of the month unless another is chosen, at most three months away). Each day is
+  counted by the shift of that day (`attendance.shift_on`). A slip is written in the units of the shift on the last day of the month; days
+  under another one count as their share of a full day.
+- Changing a shift's hours counts the days already worked in it again, as Rules does. Published slips are copies and stay. To
+  change the hours from a certain day, make a new shift and move the people from that day.
+- Removing a shift puts its people back on the company's rules from today; the days they worked in it keep it.
+- **Mark absent after** is meant for the company's start: a shift starting later gets the same time to come (start 14:00 with 10:00 / 12:00: absent
+  from 16:00), an earlier one is not marked sooner, and none later than 23:40 (`attendance.absent_from`).
+- Access: `attendance.manage`, for people in their stores. Nobody below the salary master level changes the hours of the shift they are in, or
+  moves themselves: that would change their own pay. `audit_logs` has every change, and the person's salary history has every move.
+- Reads and writes: `attendance_shifts`, `attendance_shift_save` (stale save = PT409), `attendance_shift_remove`. Tests: `supabase/tests/0671_attendance_shifts.test.sql`.
 
 ## Regularization
 
@@ -188,13 +211,13 @@ A salary is one amount, the monthly gross. There is no Part A and Part B (0626).
 page on the letterhead (`SalarySheetView.tsx`, `SHEET_PRINT`): **Salary slip**, as companies give it, and **Detailed slip**,
 which explains each figure. `attendance.slip` works everything out; the browser only shows it.
 
-**Entered per person** (Salary > Monthly salary): the monthly gross. Optional: paid by Hours instead of Days, a PF / PT
+**Entered per person** (Salary > Monthly salary): the monthly gross. Optional: paid by Hours instead of Days (a shift decides this for its people), a PF / PT
 group, the date of joining.
 
 | Line | How it is counted |
 |---|---|
 | Rate per day | gross ÷ days in the month, so a full month pays exactly the gross (Setup > Rules can make it ÷ 30) |
-| Rate per hour | rate per day ÷ hours of a full day (Setup > Rules) |
+| Rate per hour | rate per day ÷ hours of a full day (the person's shift, else Setup > Rules) |
 | Actual working days | days present + ½ half days + week offs + holidays + tour + approved leave (Rules) + days without a record (before attendance started, or no check-in needed), less the late cut. Hours: the hours worked, a full day for each paid day off. Nothing before the joining date |
 | Late cut | off until set in Slip details: every N late days cost so many days |
 | Salary earned | gross ÷ days × actual working days, in whole rupees |

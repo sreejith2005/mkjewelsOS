@@ -9,6 +9,7 @@ import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { errorMessage } from "@/lib/format";
 import { indiaToday, rupees, useAttendanceLoad } from "./parts";
+import { hoursText } from "./shift";
 
 type Draft = Readonly<{ unit: SalaryUnit; gross: string; joined_on: string; group_id: string }>;
 const draftOf = (person: SalaryPerson): Draft => ({ unit: person.unit, gross: person.gross === null ? "" : String(person.gross), joined_on: person.joined_on ?? "", group_id: person.group_id ?? "" });
@@ -54,11 +55,12 @@ function PayList({ data, onSaved }: Readonly<{ data: SalaryPeople; onSaved: () =
       const draft = drafts[person.id] ?? draftOf(person);
       const set = (patch: Partial<Draft>) => setDrafts((current) => ({ ...current, [person.id]: { ...draft, ...patch } }));
       const gross = amount(draft.gross);
-      const rates = salaryRates(gross ?? 0, monthDays, data.full_day_hours);
+      const rates = salaryRates(gross ?? 0, monthDays, person.shift ? person.shift.full_day_minutes / 60 : data.full_day_hours);
       return <li className="grid gap-x-3 gap-y-2 py-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.5fr)_7rem_10rem_9rem_minmax(8rem,1fr)_9.5rem_2.75rem] xl:items-end" key={person.id}>
         <div className="flex min-w-0 items-center gap-3 sm:col-span-2 xl:col-span-1 xl:self-center"><PersonAvatar id={person.id} name={person.name} size={38} viewable /><span className="min-w-0"><span className="block break-words font-semibold text-task-text">{person.name}</span><span className="block break-words text-xs text-task-text-muted">{[person.designation, person.branch].filter(Boolean).join(" · ")}</span></span></div>
         <fieldset className="contents" disabled={!person.can_change}>
-          <label className="block"><span className="label">Paid by</span><select aria-label={`Paid by, ${person.name}`} className="field" onChange={(event) => set({ unit: event.target.value === "hours" ? "hours" : "days" })} value={draft.unit}><option value="days">Days</option><option value="hours">Hours</option></select></label>
+          {person.shift ? <div className="min-w-0 text-sm xl:pb-1"><span className="label">Paid by</span><b className="block font-semibold text-task-text">{person.shift.kind === "hours" ? "Hours" : "Days"}</b><span className="block break-words text-xs text-task-text-muted">{person.shift.name}, {hoursText(person.shift.full_day_minutes)}</span></div>
+          : <label className="block"><span className="label">Paid by</span><select aria-label={`Paid by, ${person.name}`} className="field" onChange={(event) => set({ unit: event.target.value === "hours" ? "hours" : "days" })} value={draft.unit}><option value="days">Days</option><option value="hours">Hours</option></select></label>}
           <label className="block"><span className="label">Monthly gross (₹)</span><input aria-label={`Monthly gross, ${person.name}`} className="field tabular-nums" inputMode="decimal" min={0} onChange={(event) => set({ gross: event.target.value })} step="0.01" type="number" value={draft.gross} /></label>
           <div className="text-sm xl:pb-2.5"><span className="label xl:sr-only">Rate</span>{gross ? <span className="tabular-nums text-task-text-muted"><b className="text-task-text">{rupees(round(rates.day))}</b> a day<br /><b className="text-task-text">{rupees(round(rates.hour))}</b> an hour</span> : "—"}</div>
           <label className="block"><span className="label">PF / PT group</span><select aria-label={`PF / PT group, ${person.name}`} className="field" onChange={(event) => set({ group_id: event.target.value })} value={draft.group_id}><option value="">No deductions</option>{data.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
@@ -73,7 +75,7 @@ function PayList({ data, onSaved }: Readonly<{ data: SalaryPeople; onSaved: () =
   </SectionCard>;
 }
 
-const FIELD: Readonly<Record<string, string>> = { unit: "Paid by", basis: "Paid by", rate: "Rate", gross: "Monthly gross", cheque: "Cheque", joined_on: "Date of joining", group: "PF / PT group", incentive: "Incentive", arrears_a: "Arrears", voucher_a: "Voucher / expense", ot_a: "OT", balance_a: "Last month balance", other_deduction: "Other deductions", note: "Note" };
+const FIELD: Readonly<Record<string, string>> = { shift: "Shift", shift_from: "From", unit: "Paid by", basis: "Paid by", rate: "Rate", gross: "Monthly gross", cheque: "Cheque", joined_on: "Date of joining", group: "PF / PT group", incentive: "Incentive", arrears_a: "Arrears", voucher_a: "Voucher / expense", ot_a: "OT", balance_a: "Last month balance", other_deduction: "Other deductions", note: "Note" };
 const lines = (change: SalaryChange) => [...new Set([...Object.keys(change.old ?? {}), ...Object.keys(change.new ?? {})])].filter((key) => FIELD[key] && JSON.stringify(change.old?.[key] ?? null) !== JSON.stringify(change.new?.[key] ?? null) && !(change.old === null && !change.new?.[key]))
   .map((key) => `${FIELD[key] ?? key}: ${String(change.old?.[key] ?? "none")} → ${String(change.new?.[key] ?? "none")}`);
 function HistoryDialog({ person, onClose }: Readonly<{ person: SalaryPerson; onClose: () => void }>) {

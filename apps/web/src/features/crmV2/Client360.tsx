@@ -35,11 +35,11 @@ import { ClientHead } from "./ClientHead";
 import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 
 // Opened by a press, so they stay out of the page until then.
-const CustomerMergeDrawer = lazy(() => import("@/features/customers/CustomerMergeDrawer").then((module) => ({ default: module.CustomerMergeDrawer })));
+const CustomerMergeDrawer = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.CustomerMergeDrawer })));
 const ClientQuickEdit = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.ClientQuickEdit })));
 const DeleteClientsDialog = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.DeleteClientsDialog })));
 const SavedFilterClientDialog = lazy(() => import("@/features/customers/CustomerSavedFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
-const RecordSources = lazy(() => import("./ClientRecordSources").then((module) => ({ default: module.RecordSources })));
+const RecordSources = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.RecordSources })));
 
 type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";
 type Fold = "consent" | "verification" | "channels" | "origin";

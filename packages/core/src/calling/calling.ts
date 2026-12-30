@@ -570,6 +570,8 @@ export function officeSimOf(call: Readonly<{ sim?: string | undefined; channel?:
   return { act: call.channel === "whatsapp" && first && Object.values(sims).every((office) => office !== null) ? "drop" : "wait" };
 }
 
+/** A number that is both on the profile and in the official list names its person twice; once is enough. */
+const onePerName = <T extends Readonly<{ name: string }>>(users: readonly T[]): T[] => users.filter((user, index) => users.findIndex((other) => other.name === user.name) === index);
 /** An official number in Calls > Settings: its switch, who uses it and whether its SIM was found. */
 export type CallNumberUserState = "sim" | "chosen" | "waiting" | "personal" | "no_access";
 export const CALL_NUMBER_STATES: Readonly<Record<CallNumberUserState, string>> = {
@@ -584,7 +586,7 @@ export function parseCallLogRule(value: unknown): CallLogRuleSetup {
     numbers: (Array.isArray(row.numbers) ? row.numbers : []).flatMap((item: unknown) => {
       const number = objectOf(item);
       return typeof number.phone === "string" ? [{ phone: number.phone, owner: typeof number.owner === "string" ? number.owner : "", on: number.on === true,
-        users: (Array.isArray(number.users) ? number.users : []).flatMap((entry: unknown) => { const user = objectOf(entry); return typeof user.name === "string" ? [{ name: user.name, state: typeof user.state === "string" && Object.hasOwn(CALL_NUMBER_STATES, user.state) ? user.state as CallNumberUserState : "waiting" as const }] : []; }) }] : [];
+        users: onePerName((Array.isArray(number.users) ? number.users : []).flatMap((entry: unknown) => { const user = objectOf(entry); return typeof user.name === "string" ? [{ name: user.name, state: typeof user.state === "string" && Object.hasOwn(CALL_NUMBER_STATES, user.state) ? user.state as CallNumberUserState : "waiting" as const }] : []; })) }] : [];
     }),
   };
 }

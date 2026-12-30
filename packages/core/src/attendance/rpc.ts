@@ -5,6 +5,9 @@ export type AttendanceFunctions = {
   attendance_alert_check: { Args: { p_id: string; p_note?: string }; Returns: undefined };
   attendance_alerts: { Args: { p_limit?: number; p_open?: boolean }; Returns: Json };
   attendance_coordinators_save: { Args: { p_on: boolean }; Returns: undefined };
+  attendance_shifts: { Args: Record<PropertyKey, never>; Returns: Json };
+  attendance_shift_save: { Args: { p: Json }; Returns: string };
+  attendance_shift_remove: { Args: { p_id: string }; Returns: undefined };
   attendance_team_today: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_check_in_rule: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_skip_save: { Args: { p_designation?: string; p_user?: string }; Returns: string };

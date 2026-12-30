@@ -682,3 +682,9 @@ Replaces the matching lines of 2026-12-22.
 - [ ] On the phone: **Which SIM is your office number?** with **Not in this phone**, **Save** and **Later**.
 - [ ] The pop-up "Calls are not coming from ... phones" opens once a day.
 - No new Kiara tool: whose calls are taken is a setting for people who manage permissions.
+
+## 30 December 2026: shifts in Attendance (0671)
+
+- [ ] Attendance > **Setup** > **Shifts** > **Add shift**: **Name**, **Fixed times** / **By day** / **By hours**, **Hours for a full day** or **Hours in a day**, **People**, the day they join or leave from, **Remove shift**.
+- [ ] Salary > **Monthly salary**: **Paid by** comes from the shift for people in one.
+- No new Kiara tool: shifts are set up by HR and decide salary, which Kiara never reads. No new permission: "Set up attendance" covers it. No new Developer Mode part: Setup's switch covers it.
