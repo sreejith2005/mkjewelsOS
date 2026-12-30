@@ -70,3 +70,19 @@ export function dropdownMasterCounts(
     inactive: inCategory.filter((item) => item.is_active === false).length,
   };
 }
+
+/** The groups Dropdown Master sorts its lists into, in the order shown. */
+export const DROPDOWN_GROUPS = [["company", "Company"], ["customers", "Customers"], ["jewellery", "Jewellery"], ["tasks", "Tasks"], ["other", "Other"], ["forms", "Inside one form"]] as const;
+export type DropdownGroup = (typeof DROPDOWN_GROUPS)[number][0];
+const GROUP_OF: Readonly<Record<Exclude<DropdownGroup, "other" | "forms">, RegExp>> = {
+  company: /^(designation|week_off|working_status|resignation_reason|leave_type|branch|crm_branch|department)$/,
+  tasks: /^(task_|work_to_be_done)/,
+  jewellery: /^(product_category|jewellery_|purity|finish|diamond_|solitaire_|metal|gemstone)/,
+  customers: /^(crm|client_|lead_|call_|gift_|snack_|sugar_|beverage|caste|gender|occupation|occasion|bridal_|wedding_|potential_|high_potential|buy_|not_bought|communication_|type_of_appointment)/,
+};
+export function dropdownGroup(key: string): Exclude<DropdownGroup, "forms"> {
+  return (["company", "tasks", "jewellery", "customers"] as const).find((group) => GROUP_OF[group].test(key)) ?? "other";
+}
+const LIST_NAMES: Readonly<Record<string, string>> = { designation: "Designations", branch: "Branch, in forms", crm_branch: "Branch, in CRM", crm_source: "CRM source", crm: "CRM", crm_executive_handler: "CRM executive handler" };
+/** A list's name as people read it; keys nobody named are written out. */
+export const dropdownListName = (key: string): string => LIST_NAMES[key] ?? key.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());

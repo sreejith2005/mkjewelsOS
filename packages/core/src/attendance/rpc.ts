@@ -30,6 +30,7 @@ export type AttendanceFunctions = {
   attendance_face_review: { Args: { p_user?: string }; Returns: Json };
   attendance_face_state: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_holiday_remove: { Args: { p_id: string }; Returns: undefined };
+  attendance_holiday_set: { Args: { p: Json }; Returns: string };
   attendance_holiday_save: { Args: { p_branch?: string; p_day: string; p_name: string }; Returns: string };
   attendance_home: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_location_remove: { Args: { p_id: string }; Returns: undefined };

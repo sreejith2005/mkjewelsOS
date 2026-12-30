@@ -194,4 +194,26 @@ describe("TaskBulkImportPage", () => {
     await waitFor(() => expect(mocks.createTaskImportTemplateBytes).toHaveBeenCalledTimes(1));
     expect(URL.createObjectURL).toHaveBeenCalled();
   });
+
+  it("gives every row to one person, whatever the sheet says about name, branch and department", async () => {
+    mocks.loadTaskImportIdentityCandidates.mockResolvedValue([{ id: "p1", employee_name: "ASHA DEMO", email: "asha@demo.test", branch_id: "b", department_id: "d", manager_id: null, import_aliases: [] }]);
+    mocks.parseTaskImportFile.mockResolvedValue(parsed([{ ...draft, assignee_name: "Somebody else" }], [issue(2, "BRANCH NAME"), issue(2, "DEPARTMENT")], []));
+    mocks.reconcileTaskImportAssignments.mockResolvedValue({ updated_count: 0 });
+    mocks.beginCurrentSheetTaskImport.mockResolvedValue({ batch_id: "batch", outcome: "in_progress", replayed: false });
+    mocks.commitCurrentSheetTaskImportChunk.mockResolvedValue({ created: 1, rejected: 0, replayed: 0, assigning_left_count: 0, outcome: "completed", issues: [] });
+    render(<TaskBulkImportPage person={{ id: "p1", name: "ASHA DEMO", branch: "BANDRA", department: "SALES" }} />);
+    expect(screen.queryByText("Recent imports")).toBeNull();
+    await uploadSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Import all 1 record" }));
+    await waitFor(() => expect(mocks.commitCurrentSheetTaskImportChunk).toHaveBeenCalledWith("batch", [expect.objectContaining({ assignee_profile_id: "p1", assignee_email: "asha@demo.test", assignee_name: "ASHA DEMO", assignment_status: "assigned", branch: "BANDRA", department: "SALES" })]));
+  });
+
+  it("imports nothing for a person who cannot be given tasks", async () => {
+    mocks.loadTaskImportIdentityCandidates.mockResolvedValue([]);
+    mocks.parseTaskImportFile.mockResolvedValue(parsed([draft], [], []));
+    render(<TaskBulkImportPage person={{ id: "gone", name: "OLD DEMO", branch: null, department: null }} />);
+    await uploadSheet();
+    expect(await screen.findByText(/OLD DEMO cannot be given imported tasks/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();
+  });
 });

@@ -60,7 +60,6 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("task_templates.assigned", "task_templates", "Assigned", true),
   node("task_templates.tasks", "task_templates", "Tasks"),
   node("task_templates.review", "task_templates", "Review"),
-  node("task_templates.templates", "task_templates", "Templates"),
   node("fms_builder.runs", "fms_builder", "Runs"),
   node("fms_builder.ai_assistant", "fms_builder", "AI assistant"),
   node("notifications.inbox", "notifications", "Inbox"),

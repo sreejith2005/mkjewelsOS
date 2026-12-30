@@ -33,6 +33,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 import { refreshSessionForSensitiveAction } from "@/lib/edgeSession";
 import { OrganizationManager } from "@/features/users/OrganizationManager";
+import { ManagersPicker } from "@/features/users/ManagersPicker";
+import { WeekOffPicker } from "@/features/users/WeekOffPicker";
 import { PersonNumbers } from "@/features/users/OfficialNumbers";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useFeature } from "@/lib/features";
@@ -66,15 +68,6 @@ const ACCOUNT_STATUSES = [
   "inactive",
   "suspended",
   "left",
-] as const;
-const WEEK_OFF_DAYS = [
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
 ] as const;
 type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 /** The account states Users offers; Left comes only from the resignation workflow. */
@@ -169,7 +162,8 @@ export function EditUser({
     designation_id: user.designation_id ?? "",
     buddy_id: user.buddy_id ?? "",
     secondary_buddy_id: user.secondary_buddy_id ?? "",
-    reports_to_user_id: user.reports_to_user_id ?? "",
+    /** The main one first. */
+    managers: user.reports_to_user_id ? [user.reports_to_user_id, ...(user.more_manager_ids ?? [])] : [],
     account_status: user.account_status,
     user_role: initialRole,
     personal_mobile: user.personal_mobile ?? "",
@@ -247,7 +241,10 @@ export function EditUser({
     setSaving(true);
     setError(null);
     try {
-      const { week_off, user_role, account_status, official_email, personal_email, first_name, last_name, username, ...details } = draft;
+      const { week_off, user_role, account_status, official_email, personal_email, first_name, last_name, username, managers, ...rest } = draft;
+      const more = managers.slice(1);
+      // The other managers are sent only when they changed, so everything else still saves before migration 0674 is applied.
+      const details = { ...rest, reports_to_user_id: managers[0] ?? "", ...(more.join() === (user.more_manager_ids ?? []).join() ? {} : { more_manager_ids: more }) };
       // Only a changed email is sent, so everything else still saves before migration 0622 is applied.
       const emails = { ...(official_email.trim() === (user.official_email ?? "") ? {} : { official_email }), ...(personal_email.trim() === (user.personal_email ?? "") ? {} : { personal_email }) };
       // Only what was changed: the names and, for a Super Admin, the login name.
@@ -392,7 +389,7 @@ export function EditUser({
                 set("department_id", "");
                 set("buddy_id", "");
                 set("secondary_buddy_id", "");
-                set("reports_to_user_id", "");
+                set("managers", []);
               }}
             >
               {editableBranches.map((item) => (
@@ -456,22 +453,7 @@ export function EditUser({
             <input className="field" onChange={(event) => set("official_email", event.target.value)} type="email" value={draft.official_email} />
           </Field>
           {isDirector ? null : <>
-          <Field label="Reports to">
-            <select
-              className="field"
-              value={draft.reports_to_user_id}
-              onChange={(event) =>
-                set("reports_to_user_id", event.target.value)
-              }
-            >
-              <option value="">No manager</option>
-              {activeProfiles.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.employee_name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <ManagersPicker onChange={(next) => set("managers", next)} people={activeProfiles} value={draft.managers} />
           <Field label="Primary buddy">
             <select
               className="field"
@@ -532,30 +514,7 @@ export function EditUser({
             <DirectorScopePicker branches={data.branches} disabled={!canSetUpDirectors} franchises={data.franchises ?? []} onChange={setScopeDraft} value={scopeDraft} />
           ) : null}
           {superAdmin ? (
-            <Field label="Week off">
-              <select
-                className="field"
-                aria-describedby="week-off-help"
-                value={draft.week_off[0] ?? ""}
-                onChange={(event) =>
-                  set(
-                    "week_off",
-                    event.target.value ? [event.target.value] : [],
-                  )
-                }
-              >
-                <option value="">No week off (default)</option>
-                {WEEK_OFF_DAYS.map((day) => (
-                  <option key={day} value={day}>
-                    {titleCase(day)}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-soft-grey" id="week-off-help">
-                This employee will be unavailable on the selected day every week
-                until it is changed.
-              </p>
-            </Field>
+            <WeekOffPicker onChange={(next) => set("week_off", next)} value={draft.week_off} />
           ) : null}
           <Field label="Account status">
             <select
@@ -656,6 +615,7 @@ export function AddUserForm({
     buddy_id: "",
     secondary_buddy_id: "",
     reports_to_user_id: "",
+    more_managers: [] as string[],
     week_off: [] as string[],
     user_role: "staff" as RoleChoice,
     initial_password: "",
@@ -699,12 +659,12 @@ export function AddUserForm({
   // One store in the chosen franchise (for example a Store Manager's own store) is chosen for them.
   useEffect(() => {
     if (showFranchise && stores.length === 1 && form.branch_id !== stores[0]!.id) {
-      setForm((current) => ({ ...current, branch_id: stores[0]!.id, department_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "" }));
+      setForm((current) => ({ ...current, branch_id: stores[0]!.id, department_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "", more_managers: [] }));
     }
   }, [showFranchise, stores, form.branch_id]);
   const chooseFranchise = (value: string) => {
     setFranchiseKey(value);
-    setForm((current) => ({ ...current, branch_id: "", department_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "" }));
+    setForm((current) => ({ ...current, branch_id: "", department_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "", more_managers: [] }));
   };
   const buddies = eligibleBuddies(data.profiles, {
     branchId: form.branch_id,
@@ -757,9 +717,13 @@ export function AddUserForm({
           body: isDirector
             ? { ...form, branch_id: "", department_id: "", designation_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "",
               director_franchise_ids: directorScope.franchiseGroupIds, director_branch_ids: directorScope.branchIds }
-            : { ...form, user_role: customRole?.baseRole ?? form.user_role },
+            : { ...form, more_managers: undefined, user_role: customRole?.baseRole ?? form.user_role },
         });
       if (invokeError) throw invokeError;
+      if (!isDirector && form.more_managers.length && result?.user_profile_id && !result.already_exists) {
+        const { error: moreError } = await supabase.rpc("update_user_profile_with_audit", { p_profile_id: result.user_profile_id, p_changes: { more_manager_ids: form.more_managers } });
+        if (moreError) { await onDone(); setCreated(true); setError(`The user was created, but reports only to the first person: ${moreError.message}`); return; }
+      }
       if (customRole && result?.user_profile_id && !result.already_exists) {
         try { await setUserCustomRole(result.user_profile_id, customRole.id); }
         catch (cause) {
@@ -840,6 +804,7 @@ export function AddUserForm({
                 set("buddy_id", "");
                 set("secondary_buddy_id", "");
                 set("reports_to_user_id", "");
+                set("more_managers", []);
               }}
             >
               <option value="">{showFranchise && !franchiseKey ? "Choose a franchise first" : "Select"}</option>
@@ -943,22 +908,7 @@ export function AddUserForm({
             />
           </Field>
           {isDirector ? null : <>
-          <Field label="Reports to">
-            <select
-              className="field"
-              value={form.reports_to_user_id}
-              onChange={(event) => set("reports_to_user_id", event.target.value)}
-            >
-              <option value="">No manager</option>
-              {data.profiles
-                .filter((item) => item.account_status === "active")
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.employee_name}
-                  </option>
-                ))}
-            </select>
-          </Field>
+          <ManagersPicker onChange={(next) => setForm((current) => ({ ...current, reports_to_user_id: next[0] ?? "", more_managers: next.slice(1) }))} people={data.profiles.filter((item) => item.account_status === "active")} value={form.reports_to_user_id ? [form.reports_to_user_id, ...form.more_managers] : []} />
           <Field label="Primary buddy">
             <select
               className="field"
@@ -1054,6 +1004,8 @@ export function AddUserForm({
     </Modal>
   );
 }
+
+const managerNames = (user: UserProfile, people: readonly UserProfile[]) => [user.reports_to_user_id, ...(user.more_manager_ids ?? [])].flatMap((id) => people.find((item) => item.id === id)?.employee_name ?? []).join(", ") || "—";
 
 function Organization({ profiles }: { profiles: UserProfile[] }) {
   const byManager = useMemo(
@@ -1264,7 +1216,7 @@ export function UserManagementPage() {
                   ["Email", user.email],
                   ["Branch", data.branches.find((item) => item.id === user.branch_id)?.name ?? "—"],
                   ["Department", data.departments.find((item) => item.id === user.department_id)?.name ?? "—"],
-                  ["Reports to", data.profiles.find((item) => item.id === user.reports_to_user_id)?.employee_name ?? "—"],
+                  ["Reports to", managerNames(user, data.profiles)],
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-3" key={label}>
                     <dt className="shrink-0 text-xs text-soft-grey">{label}</dt>
@@ -1319,9 +1271,7 @@ export function UserManagementPage() {
                   <td className="px-4 py-3 text-soft-grey">{data.branches.find((item) => item.id === user.branch_id)?.name ?? "—"}</td>
                   <td className="px-4 py-3 text-soft-grey">{data.departments.find((item) => item.id === user.department_id)?.name ?? "—"}</td>
                   <td className="px-4 py-3 text-soft-grey">
-                    {data.profiles.find(
-                      (item) => item.id === user.reports_to_user_id,
-                    )?.employee_name ?? "—"}
+                    {managerNames(user, data.profiles)}
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded bg-gold/10 px-2 py-1 text-xs text-gold-secondary">

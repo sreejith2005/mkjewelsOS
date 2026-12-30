@@ -23,7 +23,7 @@ const scope = (companyScope: boolean): MyOrgScope => ({ enforcementEnabled: true
 const data = (companyScope: boolean) => ({ profiles: [], branches, departments, dropdowns: [], franchises, scope: scope(companyScope) });
 const director: UserProfile = {
   id: "yash", auth_user_id: "auth", tenant_id: "tenant", branch_id: "ahd1", department_id: "leadership", employee_name: "Yash Test", employee_code: "MK-9", email: "yash@example.in",
-  user_role: "admin", account_status: "active", working_status: "active", is_login_enabled: true, week_off: [], buddy_id: null, secondary_buddy_id: null, reports_to_user_id: null,
+  user_role: "admin", account_status: "active", working_status: "active", is_login_enabled: true, week_off: [], buddy_id: null, secondary_buddy_id: null, reports_to_user_id: null, more_manager_ids: [],
   designation_id: null, first_name: null, last_name: null, username: null, personal_email: null, official_email: null, personal_mobile: null, removed_at: null, removed_by: null,
   official_mobile: null, created_at: null, updated_at: null, created_by: null, updated_by: null,
 };

@@ -13,8 +13,8 @@ import { pushPage } from "@/lib/backStack";
 import { lazyPage } from "@/lib/lazyPage";
 
 const PerformanceDashboard = lazyPage("em-report", () => import("@/features/analytics/performance/PerformanceDashboard").then((module) => ({ default: module.PerformanceDashboard })));
-const ManagementDashboard = lazyPage("dashboard-insights", () => import("@/features/analytics/insights/ManagementDashboard").then((module) => ({ default: module.ManagementDashboard })));
-const SupervisionDashboard = lazyPage("dashboard-supervision", () => import("@/features/analytics/supervision/SupervisionDashboard").then((module) => ({ default: module.SupervisionDashboard })));
+const ManagementDashboard = lazyPage("dashboard-insights", () => import("@/features/analytics/dashboards").then((module) => ({ default: module.ManagementDashboard })));
+const SupervisionDashboard = lazyPage("dashboard-supervision", () => import("@/features/analytics/dashboards").then((module) => ({ default: module.SupervisionDashboard })));
 
 const VIEWS: readonly ReportTab[] = ["em", "insights", "supervision"];
 const isView = (tab: ReportTab): tab is ReportView => VIEWS.includes(tab);

@@ -105,3 +105,9 @@ preview's token, so work that changed in between is refused.
 - Access: `tasks.view_all` and `tasks.delete`, within the person's branches. Finished work: Super Admin only.
 - Refused, with the reason on screen: automatic steps, a step others wait for, a stage running beside another, an answer a
   later step needs, a recorded conversation.
+
+## Assigned instead of Templates (migration 0674, owner 2026-12-30)
+
+Task Control > Templates is gone; **Assigned** has what it did. `get_person_task_list_v1` adds `off`: a person's repeating tasks that are switched
+off or past their last day (Super Admin and Admin only, not counted). `get_task_assignments_v1` adds `former`: people who are not active and still have
+tasks. **Bulk upload** is the import of Tasks > Bulk Import with every row given to one person.

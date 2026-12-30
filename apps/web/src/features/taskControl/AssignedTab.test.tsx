@@ -15,8 +15,8 @@ const task = (item_id: string, kind: AssignedTask["kind"], title: string, more: 
   due_at: null, status: null, requires_upload: false, requires_form: false, shown: true, ...more,
 });
 beforeEach(() => {
-  people.mockResolvedValue([person("ASHA PATEL", 2, 1, 10), person("BINA SHAH", 0, 0, 0, { department_id: "crm", department: "CRM" }), person("CHIRAG ROY", 0, 0, 4), person("DEV SONI", 0, 0, 0, { can_receive: false })]);
-  list.mockResolvedValue({ person: { id: "ASHA PATEL", name: "ASHA PATEL" }, tasks: [task("t1", "recurring", "Open the shop"), task("t2", "recurring", "Count the trays", { requires_upload: true }), task("i1", "one_time", "Call the plumber", { task_id: "i1", schedule_kind: null, recurrence_rule: null }),
+  people.mockResolvedValue({ former: [person("GAURI OLD", 3, 0, 0, { can_receive: false })], people: [person("ASHA PATEL", 2, 1, 10), person("BINA SHAH", 0, 0, 0, { department_id: "crm", department: "CRM" }), person("CHIRAG ROY", 0, 0, 4), person("DEV SONI", 0, 0, 0, { can_receive: false })] });
+  list.mockResolvedValue({ person: { id: "ASHA PATEL", name: "ASHA PATEL" }, off: [{ item_id: "o1", title: "Old round", schedule_kind: "daily", recurrence_rule: "FREQ=DAILY", starts_on: "2026-12-01", planned_time: "10:00", due_time: "11:00", is_active: false }], tasks: [task("t1", "recurring", "Open the shop"), task("t2", "recurring", "Count the trays", { requires_upload: true }), task("i1", "one_time", "Call the plumber", { task_id: "i1", schedule_kind: null, recurrence_rule: null }),
     ...Array.from({ length: 10 }, (_, n) => task(`d${n}`, "as_needed", `Duty ${n}`, { trigger_label: "After Visit", shown: n !== 0 }))] });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -32,7 +32,8 @@ describe("Task Control > Assigned", () => {
     fireEvent.click(screen.getByRole("button", { name: /^No recurring/ }));
     expect(screen.getByText("CHIRAG ROY")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Department"), { target: { value: "crm" } });
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("BINA SHAH")).toBeTruthy();
+    expect(screen.queryByText("CHIRAG ROY")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search people"), { target: { value: "nobody" } });
     fireEvent.click(screen.getByRole("button", { name: "Show everyone" }));
     expect(screen.getByText("ASHA PATEL")).toBeTruthy();
@@ -66,6 +67,29 @@ describe("Task Control > Assigned", () => {
     fireEvent.click(screen.getByRole("button", { name: /^BINA SHAH/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Add a task: One-time" }));
     expect(onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ id: "BINA SHAH" }), "one_time");
+  });
+
+  it("uploads many tasks for one person, and offers more on what repeats or is switched off", async () => {
+    const onBulk = vi.fn(); const onMore = vi.fn();
+    render(<AssignedTab onBulk={onBulk} onMore={onMore} reloadKey={0} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bulk upload for ASHA PATEL" }));
+    expect(onBulk).toHaveBeenCalledWith(expect.objectContaining({ id: "ASHA PATEL" }));
+    fireEvent.click(screen.getByRole("button", { name: /^ASHA PATEL/ }));
+    const off = await screen.findByRole("region", { name: "Switched off: 1" });
+    expect(within(off).getByText("Switched off · Every day · 10:00 AM to 11:00 AM")).toBeTruthy();
+    fireEvent.click(within(off).getByRole("button", { name: "More: Old round" }));
+    expect(onMore).toHaveBeenLastCalledWith(expect.objectContaining({ item_id: "o1" }), expect.objectContaining({ id: "ASHA PATEL" }));
+    fireEvent.click(screen.getByRole("button", { name: "More: Open the shop" }));
+    expect(onMore).toHaveBeenLastCalledWith(expect.objectContaining({ item_id: "t1" }), expect.anything());
+    // A task of one day has no schedule to change.
+    expect(screen.queryByRole("button", { name: "More: Call the plumber" })).toBeNull();
+  });
+
+  it("lists people who are not active and still have tasks apart", async () => {
+    render(<AssignedTab onAdd={vi.fn()} onBulk={vi.fn()} reloadKey={0} />);
+    const former = await screen.findByRole("region", { name: "Not active, with tasks" });
+    expect(within(former).getByText("GAURI OLD")).toBeTruthy();
+    expect(within(former).queryByRole("button", { name: /Add|Bulk/ })).toBeNull();
   });
 
   it("reads again after a change and says when it cannot", async () => {

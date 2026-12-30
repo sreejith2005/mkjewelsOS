@@ -47,7 +47,7 @@ export const TRAINING_LESSONS = [
   { id: "reports", page: "reports", title: "Reports", summary: "How the work is going.", journey: true,
     steps: ["Choose 7, 14 or 30 days", "Read the main figures", "Open a tab for the details"] },
   { id: "task_control", page: "task_templates", title: "Task Control", summary: "Oversee the team's work and repeating tasks.", journey: true,
-    steps: ["See what is done and overdue", "Find who needs help", "Manage every task in one list", "Set up work that repeats in Templates"] },
+    steps: ["See what is done and overdue", "Find who needs help", "Manage every task in one list", "Set up work that repeats in Assigned"] },
   { id: "users", page: "users", title: "Users", summary: "Everyone in the company.",
     steps: ["Search the employee directory", "Filter by branch or department", "Read a person's role, department and store"] },
   { id: "marketing", page: "marketing", title: "Marketing", summary: "Campaigns, activities and who does them.",

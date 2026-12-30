@@ -47,7 +47,7 @@ export function formatTaskPerformanceScore(value: number | null | undefined): st
 export const TASK_PENDING_SCORE_LABEL = "Work not done";
 export const TASK_DELAYED_SCORE_LABEL = "Work not done on time";
 
-export type TaskControlTabId = "overview" | "people" | "assigned" | "tasks" | "review" | "templates";
+export type TaskControlTabId = "overview" | "people" | "assigned" | "tasks" | "review";
 
 export const TASK_CONTROL_TAB_LABELS: ReadonlyArray<readonly [TaskControlTabId, string]> = [
   ["overview", "Overview"],
@@ -55,14 +55,13 @@ export const TASK_CONTROL_TAB_LABELS: ReadonlyArray<readonly [TaskControlTabId, 
   ["assigned", "Assigned"],
   ["tasks", "Tasks"],
   ["review", "Review"],
-  ["templates", "Templates"],
 ];
 
 /** Task Control opens at all only for a leader. */
 export const canViewTaskControl = (role: string): boolean =>
   (TASK_CONTROL_OVERSIGHT_ROLES as readonly string[]).includes(role);
 
-/** Only these roles get the Templates tab and the Add Task / row actions. */
+/** Only these roles get the Review tab, Add Task and the row actions. */
 export const canManageTaskTemplates = (role: string): boolean =>
   (TASK_CONTROL_MANAGE_ROLES as readonly string[]).includes(role);
 
@@ -74,13 +73,13 @@ export const canSelectTaskControlBranch = (role: string): boolean =>
   (TASK_CONTROL_BRANCH_SELECT_ROLES as readonly string[]).includes(role);
 
 /**
- * Templates and Review depend on the viewer's role. Review reads
+ * Review depends on the viewer's role. Review reads
  * `get_recurring_todo_workspace`, which admits super_admin and admin only, the
  * same roles that manage templates.
  */
 export function taskControlTabsFor(role: string): readonly TaskControlTabId[] {
   return TASK_CONTROL_TAB_LABELS.map(([value]) => value).filter(
-    (tab) => (tab !== "templates" && tab !== "review") || canManageTaskTemplates(role),
+    (tab) => tab !== "review" || canManageTaskTemplates(role),
   );
 }
 
@@ -96,7 +95,7 @@ export function legacyRecurringTodoDestination(role: string | null | undefined):
 }
 
 /** The search box appears only where the server-side search actually applies. */
-export const taskControlShowsSearch = (tab: string): boolean => tab === "overview" || tab === "people" || tab === "tasks" || tab === "review" || tab === "templates";
+export const taskControlShowsSearch = (tab: string): boolean => tab === "overview" || tab === "people" || tab === "tasks" || tab === "review";
 
 /** The seven chips over the evidence list, in the web page's order and wording. */
 export const TASK_VIEW_LABELS: ReadonlyArray<readonly [string, string]> = [

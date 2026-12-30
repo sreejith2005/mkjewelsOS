@@ -38,7 +38,7 @@ import { WhatsAppMessage } from "@/features/calling/WhatsAppButtons";
 const CustomerMergeDrawer = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.CustomerMergeDrawer })));
 const ClientQuickEdit = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.ClientQuickEdit })));
 const DeleteClientsDialog = lazy(() => import("@/features/customers/clientScreens").then((module) => ({ default: module.DeleteClientsDialog })));
-const SavedFilterClientDialog = lazy(() => import("@/features/customers/CustomerSavedFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
+const SavedFilterClientDialog = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.SavedFilterClientDialog })));
 const RecordSources = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.RecordSources })));
 
 type Tab = "overview" | "orders" | "timeline" | "visits" | "purchases" | "enquiries" | "forms_fms" | "follow_ups" | "family" | "sources";

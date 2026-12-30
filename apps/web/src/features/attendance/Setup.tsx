@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { LocateFixed, MapPin, Plus, ShieldCheck, Trash2, UserPlus } from "@/components/icons";
+import { weekOffText } from "@jewelos/core";
 import type { FaceMode } from "@jewelos/core/attendance";
 import {
-  enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceHoliday, removeAttendanceLocation, saveAttendanceHoliday,
+  enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceLocation,
   ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveCoordinatorRule, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
@@ -14,6 +15,7 @@ import { errorMessage } from "@/lib/format";
 import { dayLabel, indiaToday, Segmented, useAttendanceLoad } from "./parts";
 import { pushPage } from "@/lib/backStack";
 import { StreetMap } from "./StreetMap";
+import { Holidays } from "./Holidays";
 import { Shifts } from "./Shifts";
 import { shiftText } from "./shift";
 
@@ -81,7 +83,7 @@ function People({ setup, payroll }: Readonly<{ setup: AttendanceSetup; payroll: 
                   </td>
                   <td className="px-4 py-2 sm:px-5">{person.skipped ? "No" : person.set_up ? person.must_check_in ? "Yes" : "No" : person.expected === undefined ? <span className="text-task-text-muted">Not set up</span> : person.expected ? "Yes" : <span className="text-task-text-muted">While Check in first is on</span>}</td>
                   <td className="px-4 py-2 text-task-text-muted sm:px-5">{person.shift ? person.shift.name : person.shift_start || person.shift_end ? "Own times" : "—"}</td>
-                  <td className="px-4 py-2 capitalize text-task-text-muted sm:px-5">{person.week_off.join(", ") || "—"}</td>
+                  <td className="px-4 py-2 text-task-text-muted sm:px-5">{weekOffText(person.week_off) || "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -166,7 +168,7 @@ function PersonDrawer({ person, setup, payroll, onClose, onSaved }: Readonly<{ p
             <label className="block"><span className="label">Own shift start</span><input className="field" onChange={(event) => setShiftStart(event.target.value)} type="time" value={shiftStart} /></label>
             <label className="block"><span className="label">Own shift end</span><input className="field" onChange={(event) => setShiftEnd(event.target.value)} type="time" value={shiftEnd} /></label>
           </div>}
-          <p className="text-xs text-task-text-muted">{person.shift ? "" : "Empty: the company shift. "}Usual week off: <span className="capitalize">{person.week_off.join(", ") || "none"}</span> (set by the Super Admin in Users).</p>
+          <p className="text-xs text-task-text-muted">{person.shift ? "" : "Empty: the company shift. "}Usual week off: {weekOffText(person.week_off) || "none"} (set by the Super Admin in Users).</p>
           <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
             <label className="block"><span className="label">Change one day</span><input className="field" onChange={(event) => setMoveDay(event.target.value)} type="date" value={moveDay} /></label>
             <label className="block"><span className="label">Make it</span>
@@ -250,38 +252,6 @@ function LocationDialog({ draft, branches, onClose, onSaved }: Readonly<{ draft:
         <div className="flex justify-end gap-2"><Button onClick={onClose} type="button" variant="ghost">Cancel</Button><Button disabled={busy} type="submit">Save</Button></div>
       </form>
     </Modal>
-  );
-}
-
-// ------------------------------------------------------------------ Holidays
-function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
-  const [day, setDay] = useState(indiaToday());
-  const [name, setName] = useState("");
-  const [branch, setBranch] = useState("");
-  return (
-    <SectionCard title="Holidays">
-      <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
-        event.preventDefault();
-        saveAttendanceHoliday(day, name, branch || null).then(() => { setName(""); onChanged(); }).catch((cause: unknown) => toast.error(errorMessage(cause)));
-      }}>
-        <label className="block"><span className="label">Date</span><input className="field" onChange={(event) => setDay(event.target.value)} required type="date" value={day} /></label>
-        <label className="block min-w-48 flex-1"><span className="label">Name</span><input className="field" maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="e.g. Diwali" required value={name} /></label>
-        <label className="block"><span className="label">For</span><select className="field" onChange={(event) => setBranch(event.target.value)} value={branch}><option value="">All stores</option>{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <Button type="submit"><Plus className="size-4" />Add</Button>
-      </form>
-      {!setup.holidays.length ? <EmptyState title="No holidays yet" /> : (
-        <ul className="divide-y divide-task-border rounded-xl border border-task-border">
-          {setup.holidays.map((holiday) => (
-            <li className="flex items-center gap-3 px-3 py-2 text-sm" key={holiday.id}>
-              <span className="w-36 shrink-0 text-task-text-muted">{dayLabel(holiday.day)}</span>
-              <span className="flex-1 font-medium text-task-text">{holiday.name}</span>
-              <span className="text-xs text-task-text-muted">{holiday.branch ?? "All stores"}</span>
-              <Button aria-label={`Remove ${holiday.name}`} className="min-h-8 px-2" onClick={() => removeAttendanceHoliday(holiday.id).then(onChanged).catch((cause: unknown) => toast.error(errorMessage(cause)))} variant="ghost"><Trash2 className="size-4" /></Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SectionCard>
   );
 }
 

@@ -1,12 +1,12 @@
 import { getSupabase } from "@jewelos/api-client/client";
-import { parseAssignmentPeople, parsePersonTaskList, type AssignmentPerson, type PersonTaskList } from "@jewelos/core/taskAssignments";
+import { parseAssignmentPeople, parseFormerPeople, parsePersonTaskList, type AssignmentPerson, type PersonTaskList } from "@jewelos/core/taskAssignments";
 
 /** Task Control > Assigned (0666): everyone the leader may see, with how many tasks of each kind they have. */
-export async function fetchTaskAssignments(signal?: AbortSignal): Promise<AssignmentPerson[]> {
+export async function fetchTaskAssignments(signal?: AbortSignal): Promise<Readonly<{ people: AssignmentPerson[]; former: AssignmentPerson[] }>> {
   const request = getSupabase().rpc("get_task_assignments_v1");
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw new Error(error.message);
-  return parseAssignmentPeople(data);
+  return { people: parseAssignmentPeople(data), former: parseFormerPeople(data) };
 }
 
 /** One person's recurring, one-time and as-needed tasks; without a person, the caller's own. The server decides whose list opens. */

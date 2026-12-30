@@ -41,11 +41,11 @@ import { customerCanSave, customerKeptOutExplain, customerKeptOutText, customerR
 import { customerSearchOffCount, customerSearchOffSummary } from "@jewelos/core/customerSearchPlaces";
 
 // Opened by a press, so they stay out of the page until then.
-const GroupEditor = lazy(() => import("@/features/customers/CustomerFilterBuilder").then((module) => ({ default: module.GroupEditor })));
+const GroupEditor = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.GroupEditor })));
 const CustomerColumnsDrawer = lazy(() => import("@/features/customers/CustomerColumnPicker").then((module) => ({ default: module.CustomerColumnsDrawer })));
 const CustomerFoundIn = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.CustomerFoundIn })));
-const CustomerExportDialog = lazy(() => import("@/features/customers/CustomerExportDialog").then((module) => ({ default: module.CustomerExportDialog })));
-const savedScreens = () => import("@/features/customers/CustomerSavedFilters");
+const CustomerExportDialog = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerExportDialog })));
+const savedScreens = () => import("@/features/customers/clientFilters");
 const SavedFiltersMenu = lazy(() => savedScreens().then((module) => ({ default: module.SavedFiltersMenu })));
 const SaveFilterDialog = lazy(() => savedScreens().then((module) => ({ default: module.SaveFilterDialog })));
 const SavedFilterDetails = lazy(() => savedScreens().then((module) => ({ default: module.SavedFilterDetails })));

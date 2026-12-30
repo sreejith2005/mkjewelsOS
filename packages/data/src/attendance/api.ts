@@ -17,10 +17,13 @@ export type AttendanceSettings = Readonly<{
   default_radius_m: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string; month_days: "calendar" | "fixed_30";
   paid_leave: boolean; pay_off_day_work: boolean; version: number;
 }>;
+export type HolidayScope = Readonly<{ department_ids: readonly string[]; person_ids: readonly string[]; /** People of those departments who do not have it. */ except_ids: readonly string[] }>;
+export type Holiday = Readonly<{ id: string; day: string; name: string; branch_id: string | null; branch: string | null }> & Partial<HolidayScope>;
 export type AttendanceSetup = Readonly<{
   settings: AttendanceSettings;
   locations: readonly Readonly<{ id: string; name: string; branch_id: string | null; branch: string | null; latitude: number; longitude: number; radius_m: number; people: number }>[];
-  holidays: readonly Readonly<{ id: string; day: string; name: string; branch_id: string | null; branch: string | null }>[];
+  /** Without departments and people it is for everyone, or for one store (0674). */
+  holidays: readonly Holiday[];
   branches: readonly Readonly<{ id: string; name: string }>[];
   departments: readonly Readonly<{ id: string; name: string; branch: string | null }>[];
   approvers: readonly Readonly<{ id: string; approver_id: string; approver: string; branch_id: string | null; branch: string | null; department_id: string | null; department: string | null }>[];
@@ -129,8 +132,8 @@ export const saveAttendanceSettings = (settings: AttendanceSettings) => call<nul
 export const saveAttendanceLocation = (location: Readonly<{ id?: string | null; name: string; branch_id: string | null; latitude: number; longitude: number; radius_m: number }>) =>
   call<string>("attendance_location_save", { p: location as unknown as Json });
 export const removeAttendanceLocation = (id: string) => call<null>("attendance_location_remove", { p_id: id });
-export const saveAttendanceHoliday = (day: string, name: string, branch: string | null) =>
-  call<string>("attendance_holiday_save", { p_day: day, p_name: name, ...(branch ? { p_branch: branch } : {}) });
+/** `some`: for chosen departments and people. The server refuses it when nobody is chosen, so it never becomes everyone's. */
+export const saveHoliday = (holiday: Readonly<{ id: string | null; day: string; name: string; branch_id: string | null; some: boolean }> & HolidayScope) => call<string>("attendance_holiday_set", { p: holiday as unknown as Json });
 export const removeAttendanceHoliday = (id: string) => call<null>("attendance_holiday_remove", { p_id: id });
 export const loadAttendancePeople = (branch: string | null) => call<AttendancePerson[]>("attendance_people", branch ? { p_branch: branch } : {});
 export const saveAttendancePerson = (user: string, changes: PersonChanges) => call<null>("attendance_person_save", { p_user: user, p: changes as unknown as Json });

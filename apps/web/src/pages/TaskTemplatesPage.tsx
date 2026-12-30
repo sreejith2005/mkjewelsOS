@@ -1,6 +1,6 @@
 import { PageTitle, useSectionTabs } from "@/components/shell/sectionChrome";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ClipboardList, ListChecks, Plus, RefreshCw, SquaresFour, UsersThree, CheckCheck, FileText, type IconType } from "@/components/icons";
+import { CalendarDays, ClipboardList, ListChecks, Plus, RefreshCw, SquaresFour, UsersThree, CheckCheck, type IconType } from "@/components/icons";
 import { toast } from "sonner";
 import {
   canManageTaskTemplates, canSelectTaskControlBranch, canViewTaskControl,
@@ -18,7 +18,7 @@ import { TaskTemplateForm } from "@/features/tasks/TaskForms";
 import { createDelegationTask, loadAvailabilityUsers, loadTaskAuthoringReferenceData, startOnDemandDuty, uploadTaskAttachment, type TaskReferenceData, type TaskTemplate, type TaskUser } from "@/features/tasks/api";
 import { createScheduledTask, materializeRecurringTemplate, runRecurringTemplateNow, saveRecurringTemplate, setRecurringTemplateActive } from "@/features/recurringTodo/api";
 import {
-  deleteTaskTemplate, loadTaskTemplateDirectory, setTaskTemplateSchedule, templateFrequencyLabel,
+  deleteTaskTemplate, loadTaskTemplateDirectory, setTaskTemplateSchedule,
   type TaskTemplateDirectoryRow,
 } from "@/features/taskTemplates/api";
 import { fetchReportingOptions, fetchTaskControlSnapshot, type ReportingOptions, type TaskControlSnapshot } from "@/features/taskControl/api";
@@ -37,13 +37,12 @@ import { CollapsibleFilters } from "@/components/CollapsibleFilters";
 import { ReassignDialog, type ReassignRequest } from "@/features/taskControl/ReassignDialog";
 import { OverviewTab } from "@/features/taskControl/OverviewTab";
 import { PeopleTab } from "@/features/taskControl/PeopleTab";
-import type { AssignmentPerson } from "@jewelos/core/taskAssignments";
+import type { AssignedTask, AssignmentPerson, OffTask } from "@jewelos/core/taskAssignments";
 import type { AssignedKind } from "@jewelos/core/taskType";
 import type { EmployeeProgressRow } from "@/features/analytics/types";
 import type { RecordsSelection } from "@/features/analytics/performance/RecordsDrawer";
 import { lazyPage } from "@/lib/lazyPage";
 import { TemplatesTab } from "@/features/taskControl/TemplatesTab";
-import { PersonTasksBar, type FrequencyFilter } from "@/features/taskControl/PersonTasksBar";
 import { ReviewTab } from "@/features/taskControl/ReviewTab";
 import {
   RANGE_LABELS, defaultFilters, evidenceFilter, initialFiltersFromSearch, rangeIsValid, recordsFilter, reportCohort, reportPeriodFilters, tenantToday,
@@ -58,23 +57,28 @@ import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
 const AssignedTab = lazyPage("task-control-assigned", () => import("@/features/taskControl/AssignedTab").then((module) => ({ default: module.AssignedTab })));
+const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/taskImportPages").then((module) => ({ default: module.TaskBulkImportPage })));
 const TaskComposer = lazyPage("task-composer", () => import("@/features/tasks/TaskComposer").then((module) => ({ default: module.TaskComposer })));
 
 const RecordsDrawer = lazyPage("task-control-records", () => import("@/features/analytics/performance/RecordsDrawer").then((module) => ({ default: module.RecordsDrawer })));
 
-const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, assigned: ClipboardList, tasks: ListChecks, review: CheckCheck, templates: FileText };
+/** What the actions on a repeating task need to know about it. */
+type ScheduleRow = Pick<TaskTemplateDirectoryRow, "id" | "title" | "assignee_name" | "starts_on" | "is_active">;
+
+const TAB_ICONS: Readonly<Record<TaskControlTab, IconType>> = { overview: SquaresFour, people: UsersThree, assigned: ClipboardList, tasks: ListChecks, review: CheckCheck };
 const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
   overview: "Overview",
   people: "People",
   assigned: "Assigned",
   tasks: "Tasks",
   review: "Review",
-  templates: "Templates",
 };
 
 function initialTab(available: readonly TaskControlTab[]): TaskControlTab {
-  const requested = new URLSearchParams(window.location.search).get("tab") as TaskControlTab | null;
-  return requested && available.includes(requested) ? requested : (available[0] ?? "overview");
+  const asked = new URLSearchParams(window.location.search).get("tab");
+  // The Templates tab became part of Assigned (0674); older links still name it.
+  const requested = available.find((item) => item === (asked === "templates" ? "assigned" : asked));
+  return requested ? requested : (available[0] ?? "overview");
 }
 
 /** The tab lives in the URL so a deep link opens the panel it names. */
@@ -124,14 +128,14 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
 
   const [templates, setTemplates] = useState<TaskTemplateDirectoryRow[]>([]);
   const [templatesError, setTemplatesError] = useState<string | null>(null);
-  const [templatesLoading, setTemplatesLoading] = useState(canManageTemplates);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
 
   const [options, setOptions] = useState<ReportingOptions>({ branches: [], departments: [] });
   const [users, setUsers] = useState<TaskUser[]>([]);
   const [references, setReferences] = useState<TaskReferenceData | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<TaskTemplate | null | undefined>(undefined);
-  const [scheduling, setScheduling] = useState<TaskTemplateDirectoryRow | null>(null);
+  const [scheduling, setScheduling] = useState<ScheduleRow | null>(null);
   const [scheduleDate, setScheduleDate] = useState(tenantToday());
   const [managedTaskId, setManagedTaskId] = useState<string | null>(null);
   const [deletingRow, setDeletingRow] = useState<TaskRow | null>(null);
@@ -160,7 +164,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   }, [authorized]);
 
   const loadSnapshot = useCallback(async () => {
-    if (!authorized || tab === "review" || tab === "templates" || tab === "assigned") return;
+    if (!authorized || tab === "review" || tab === "assigned") return;
     if (!rangeIsValid(requestFilters)) {
       setSnapshotError("Choose a date range that ends on or after it starts and spans at most 366 days.");
       setSnapshotLoading(false);
@@ -180,7 +184,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
   }, [authorized, requestFilters, kind, page, pageSize, view, tab]);
 
   const loadTemplates = useCallback(async () => {
-    if (!canManageTemplates || !(tab === "templates" || (tab === "tasks" && dutiesSelected))) return;
+    if (!canManageTemplates || !(tab === "tasks" && dutiesSelected)) return;
     setTemplatesLoading(true);
     setTemplatesError(null);
     const request = ++templatesGeneration.current;
@@ -224,14 +228,10 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     [templates, filters.branch_id, filters.department_id, filters.user_profile_id],
   );
 
-  // Templates: narrow one person's tasks by how often they repeat (a view aid on the rows already loaded).
-  const [frequency, setFrequency] = useState<FrequencyFilter>(null);
-  const shownTemplates = useMemo(() => frequency ? visibleTemplates.filter((row) => templateFrequencyLabel(row) === frequency) : visibleTemplates, [visibleTemplates, frequency]);
-
   const dutyRows = useMemo(() => visibleTemplates.filter((row) => isOnDemandSchedule(row)), [visibleTemplates]);
   const showDuties = tab === "tasks" && dutiesSelected && canManageTemplates;
 
-  const run = async (row: TaskTemplateDirectoryRow, action: () => Promise<void>) => {
+  const run = async (row: ScheduleRow, action: () => Promise<void>) => {
     setBusyId(row.id);
     setTemplatesError(null);
     try {
@@ -246,7 +246,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     }
   };
 
-  const openEdit = async (row: TaskTemplateDirectoryRow) => {
+  const openEdit = async (row: Readonly<{ id: string }>) => {
     setBusyId(row.id);
     setTemplatesError(null);
     try {
@@ -264,7 +264,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     } finally { setBusyId(null); }
   };
 
-  // "/task-templates?tab=templates&edit=<id>" (from a task's Edit dialog) opens that repeating task's editor once.
+  // "/task-templates?tab=assigned&edit=<id>" (from a task's Edit dialog) opens that repeating task's editor once.
   const editRequested = useRef(false);
   useEffect(() => {
     if (editRequested.current || !canManageTemplates) return;
@@ -274,7 +274,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     editRequested.current = true;
     params.delete("edit");
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
-    void openEdit({ id } as TaskTemplateDirectoryRow);
+    void openEdit({ id });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the page can edit templates
   }, [canManageTemplates]);
 
@@ -302,23 +302,27 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     await refresh();
   };
 
-  const toggle = (row: TaskTemplateDirectoryRow) =>
+  const toggle = (row: ScheduleRow) =>
     void run(row, async () => {
       await setRecurringTemplateActive(row.id, !row.is_active);
       toast.success(row.is_active ? "Template deactivated" : "Template activated");
     });
 
-  const assignNow = (row: TaskTemplateDirectoryRow) =>
+  const assignNow = (row: ScheduleRow) =>
     void run(row, async () => {
       await startOnDemandDuty(row.id);
       toast.success(`Assigned now as high priority${row.assignee_name ? ` to ${row.assignee_name}` : ""}: ${row.title}`);
     });
 
-  const runNow = (row: TaskTemplateDirectoryRow) =>
+  const runNow = (row: ScheduleRow) =>
     void run(row, async () => {
       await runRecurringTemplateNow(row.id, tenantToday());
       toast.success(`Run now finished for ${row.title}. Today's occurrence exists if the schedule falls today.`);
     });
+
+  // Assigned > "More" on a repeating task or duty, and "Bulk upload" for a person.
+  const [more, setMore] = useState<{ task: AssignedTask | OffTask; person: AssignmentPerson } | null>(null);
+  const [bulkFor, setBulkFor] = useState<AssignmentPerson | null>(null);
 
   /** A Review tile opens the matching recurring work in the Tasks tab. */
   const openRecurringTasks = (next: TaskView) => {
@@ -328,7 +332,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     selectTab("tasks");
   };
 
-  const remove = (row: TaskTemplateDirectoryRow) => {
+  const remove = (row: ScheduleRow) => {
     const confirmed = window.confirm(
       `Delete this task template: ${row.title}?\n\nPending, in-progress and overdue occurrences will also be removed. Completed work and history will be preserved.`,
     );
@@ -343,7 +347,7 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
     });
   };
 
-  const openSchedule = (row: TaskTemplateDirectoryRow) => {
+  const openSchedule = (row: ScheduleRow) => {
     setScheduleDate(row.starts_on ?? tenantToday());
     setScheduling(row);
   };
@@ -369,13 +373,13 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
 
   // Review and Assigned load and report their own data.
   const ownData = tab === "review" || tab === "assigned";
-  const loading = tab === "templates" ? templatesLoading : ownData ? false : snapshotLoading || (showDuties && templatesLoading);
-  const error = tab === "templates" ? templatesError : ownData ? null : snapshotError ?? (showDuties ? templatesError : null);
+  const loading = ownData ? false : snapshotLoading || (showDuties && templatesLoading);
+  const error = ownData ? null : snapshotError ?? (showDuties ? templatesError : null);
 
   return (
-    <section data-focus-plain="" className={cn("space-y-4 pb-20 text-task-text md:pb-6", inFrame && tab !== "templates" && "relative xl:[&>header+*]:!mt-0")}>
+    <section data-focus-plain="" className={cn("space-y-4 pb-20 text-task-text md:pb-6", inFrame && "relative xl:[&>header+*]:!mt-0")}>
       {/* Header, tabs, filters and content share one left and right edge across the full width. */}
-      <header className={inFrame && tab !== "templates" ? "xl:absolute xl:right-0 xl:top-0 xl:z-10" : undefined} data-focus-pagehead="">
+      <header className={inFrame ? "xl:absolute xl:right-0 xl:top-0 xl:z-10" : undefined} data-focus-pagehead="">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="min-w-0">
@@ -438,33 +442,12 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
 
         {loading ? <LoadingPanels count={4} />
           : error ? <ErrorPanel message={error} onRetry={() => void refresh()} />
-          : tab === "templates" ? (
-            <div className="space-y-3">
-            <PersonTasksBar
-              adding={busyId === "new"}
-              frequency={frequency}
-              onAdd={canManageTemplates ? () => void openNew() : undefined}
-              onFrequency={setFrequency}
-              onPerson={(id) => { setFrequency(null); changeFilters({ ...filters, user_profile_id: id }); }}
-              personId={filters.user_profile_id}
-              rows={visibleTemplates}
-              users={users}
-            />
-            <TemplatesTab
-              busyId={busyId}
-              onDelete={canDeleteTasks ? remove : undefined}
-              onEdit={(row) => void openEdit(row)}
-              onSchedule={openSchedule}
-              onToggle={toggle}
-              onAssignNow={assignNow}
-              onRunNow={runNow}
-              rows={shownTemplates}
-            />
-            </div>
-          ) : tab === "assigned" ? (
+          : tab === "assigned" ? (
             <Suspense fallback={<LoadingPanels count={3} />}><AssignedTab
               onAdd={canManageTemplates ? (person, assignedKind) => void openAssign(person, assignedKind) : undefined}
-              onEdit={canManageTemplates && canAdministerTasks ? (task) => { if (task.task_id) setManagedTaskId(task.task_id); else void openEdit({ id: task.item_id } as TaskTemplateDirectoryRow); } : undefined}
+              onBulk={canManageTemplates && canAdministerTasks ? setBulkFor : undefined}
+              onMore={canManageTemplates && canAdministerTasks ? (task, person) => setMore({ task, person }) : undefined}
+              onEdit={canManageTemplates && canAdministerTasks ? (task) => { if (task.task_id) setManagedTaskId(task.task_id); else void openEdit({ id: task.item_id }); } : undefined}
               reloadKey={reviewReload}
             /></Suspense>
           ) : tab === "review" ? (
@@ -589,12 +572,18 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
         <TaskManagement canDelete={canDeleteTasks} taskId={managedTaskId} onChanged={async () => { setManagedTaskId(null); if (page === 1) await refresh(); else { setPage(1); await loadTemplates(); } }} />
       </Modal> : null}
 
+      {bulkFor ? <Modal onClose={() => { setBulkFor(null); void refresh(); }} title={`Bulk upload for ${bulkFor.name}`} tone="light" wide><Suspense fallback={<LoadingPanels count={2} />}><TaskBulkImportPage person={bulkFor} /></Suspense></Modal> : null}
+      {more ? <TaskOptions canDelete={canDeleteTasks} more={more} onClose={() => setMore(null)} onChoose={(choice, row) => {
+        setMore(null);
+        if (choice === "edit") void openEdit(row); else ({ start: openSchedule, toggle, assign: assignNow, run: runNow, delete: remove })[choice](row);
+      }} /> : null}
+
       {scheduling ? (
         <Modal onClose={() => setScheduling(null)} title="Start date">
           <div className="space-y-4">
             <p className="flex items-center gap-2 text-sm text-task-text-muted">
               <CalendarDays className="size-4 text-gold-secondary" />
-              {[scheduling.assignee_name, scheduling.title, templateFrequencyLabel(scheduling)].filter(Boolean).join(" · ")}
+              {[scheduling.assignee_name, scheduling.title].filter(Boolean).join(" · ")}
             </p>
             <Field label="Task start date">
               <input className="task-field" onChange={(event) => setScheduleDate(event.target.value)} type="date" value={scheduleDate} />
@@ -613,4 +602,20 @@ export function TaskTemplatesPage({ onNavigate }: Readonly<{ onNavigate?: (path:
       {busyId ? <p className="sr-only" role="status">Working…</p> : null}
     </section>
   );
+}
+
+type TaskChoice = "edit" | "start" | "toggle" | "assign" | "run" | "delete";
+/** What can be done with one repeating task or duty of a person. */
+function TaskOptions({ canDelete, more: { task, person }, onChoose, onClose }: Readonly<{ canDelete: boolean; more: Readonly<{ task: AssignedTask | OffTask; person: AssignmentPerson }>; onChoose: (choice: TaskChoice, row: ScheduleRow) => void; onClose: () => void }>) {
+  const off = "is_active" in task;
+  const duty = task.schedule_kind === "as_required";
+  const active = off ? task.is_active : true;
+  const row: ScheduleRow = { id: task.item_id, title: task.title, assignee_name: person.name, starts_on: task.starts_on, is_active: active };
+  const choices: readonly (readonly [TaskChoice, string])[] = [
+    ["edit", "Edit task"],
+    ...(duty ? [["assign", "Assign now"] as const] : [["start", "Start date"] as const, ...(off ? [] : [["run", "Run now"] as const]), ...(off && !active && !task.starts_on ? [] : [["toggle", active ? "Switch off" : "Switch on"] as const])]),
+    ...(canDelete ? [["delete", "Delete"] as const] : []),
+  ];
+  return <Modal onClose={onClose} title={task.title} tone="light"><p className="mb-3 text-sm text-task-text-muted">{person.name}</p>
+    <div className="grid gap-2 sm:grid-cols-2">{choices.map(([choice, label]) => <Button key={choice} onClick={() => onChoose(choice, row)} variant={choice === "delete" ? "danger" : "secondary"}>{label}</Button>)}</div></Modal>;
 }

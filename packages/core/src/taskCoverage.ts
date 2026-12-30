@@ -1,3 +1,4 @@
+import { isWeekOff } from "./weekOff.ts";
 const KOLKATA_TIME_ZONE = "Asia/Kolkata";
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MOVABLE_STATUSES = new Set(["assigned", "open", "pending", "queued", "ready"]);
@@ -45,21 +46,13 @@ function dateKey(value: Date | string): string {
   return `${read("year")}-${read("month")}-${read("day")}`;
 }
 
-function weekdayName(value: Date | string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: KOLKATA_TIME_ZONE,
-    weekday: "long",
-  }).format(new Date(`${dateKey(value)}T12:00:00.000Z`)).toLowerCase();
-}
-
 export function isCoverageCandidateAvailable(
   profile: TaskCoverageProfile | undefined,
   availabilityStatus: string | null | undefined,
   targetDate: Date | string,
 ): boolean {
   if (!profile || profile.working_status !== "active" || availabilityStatus === "absent") return false;
-  const weekday = weekdayName(targetDate);
-  return !profile.week_off.some((day) => day.trim().toLowerCase() === weekday);
+  return !isWeekOff(profile.week_off, dateKey(targetDate));
 }
 
 export function resolveTaskCoverage(input: TaskCoverageInput): TaskCoverageDecision {

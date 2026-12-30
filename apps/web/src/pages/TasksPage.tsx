@@ -61,10 +61,10 @@ import { useFeatureOpen } from "@/lib/features";
 const TASK_LIST_STEPS: readonly (TaskWorkspaceView | "supervising")[] = ["mine", "delegated", "inLoop", "fms", "all", "supervising"];
 
 const TASK_TOPICS = ["tasks", "forms", "fms", "organization"] as const;
-const SupervisingPanel = lazyPage("tasks-supervising", () => import("@/features/tasks/supervising/SupervisingPanel").then((m) => ({ default: m.SupervisingPanel })));
-const TaskBoard = lazyPage("tasks-board", () => import("@/features/tasks/TaskBoard").then((m) => ({ default: m.TaskBoard })));
-const TaskWeekStrip = lazyPage("tasks-week", () => import("@/features/tasks/TaskWeek").then((m) => ({ default: m.TaskWeekStrip })));
-const AssignedTaskList = lazyPage("assigned-task-list", () => import("@/features/tasks/AssignedTaskList").then((m) => ({ default: m.AssignedTaskList })));
+const SupervisingPanel = lazyPage("tasks-supervising", () => import("@/features/tasks/taskViews").then((m) => ({ default: m.SupervisingPanel })));
+const TaskBoard = lazyPage("tasks-board", () => import("@/features/tasks/taskViews").then((m) => ({ default: m.TaskBoard })));
+const TaskWeekStrip = lazyPage("tasks-week", () => import("@/features/tasks/taskViews").then((m) => ({ default: m.TaskWeekStrip })));
+const AssignedTaskList = lazyPage("assigned-task-list", () => import("@/features/tasks/taskViews").then((m) => ({ default: m.AssignedTaskList })));
 const LAYOUT_KEY = "jewelos.tasks-layout";
 const readLayout = (): "board" | "list" => { try { return window.localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "board"; } catch { return "board"; } };
 const SCOPES: readonly Readonly<{ value: TaskDateScope; label: string }>[] = [{ value: "today", label: "Today" }, { value: "overall", label: "Overall" }, { value: "overdue", label: "Overdue" }];
