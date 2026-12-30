@@ -3,7 +3,7 @@
     "name": "JewelOS",
     "slug": "jewelos-mobile",
     "scheme": "jewelos",
-    "version": "1.0.29",
+    "version": "1.0.30",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F5F7FA",
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.jewelos.mobile",
-      "versionCode": 30,
+      "versionCode": 31,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
