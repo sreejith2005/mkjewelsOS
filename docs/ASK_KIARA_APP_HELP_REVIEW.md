@@ -641,6 +641,14 @@ Replaces the matching lines of 2026-12-22.
 - [ ] The pop-up "Calls are not coming from 1 phone" with **Open Phones** and **OK**; Calls > Team > **Phones** says "All ... calls of the last 3 days are here".
 - No new Kiara tool: Kiara reads calls and forms through the same functions as the person, so hidden forms stay hidden from her too.
 
+## 30 December 2026: Process Coordinators and attendance, a coordinator's own tasks (0664)
+
+- [ ] Home of a Process Coordinator: **Not checked in yet** with **My departments** / **Everyone** and **Team attendance**.
+- [ ] Attendance > **Team** for a Process Coordinator: **My departments** / **Everyone**; times and statuses, no map of where somebody checked in.
+- [ ] Attendance > **Setup** > **Rules** > **Process Coordinators**: on or off, for HR.
+- [ ] A task or FMS step a Process Coordinator does themselves is followed up by the other coordinator.
+- No new Kiara tool: the new reads are for Process Coordinators' own screens, and Kiara still has no Attendance read tool. No new permission.
+
 ## 28 December 2026: choosing people by department or designation
 
 - [ ] Users > **Process Coordinators** > **Delegations** > **Choose people for** a coordinator lists departments (**By department**) or designations (**By designation**). Ticking one ticks everybody in it and opens it; each person can be unticked. The number ticked stands beside **Save people**.

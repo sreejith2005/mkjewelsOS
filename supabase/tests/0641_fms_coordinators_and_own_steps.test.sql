@@ -60,7 +60,8 @@ create function pg_temp.sup(n int) returns text language sql security definer se
   left join user_profiles u on u.id = w.coordinator_id where w.fms_instance_stage_id = ('63790000-0000-4000-8000-00000000000' || n)::uuid and w.ended_at is null $$;
 create function pg_temp.act(n int) returns text language sql as $$ select set_config('request.jwt.claim.sub', '63700000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'), true) $$;
 select is(pg_temp.sup(1), 'FCO-2:department', 'before: the department coordinator');
-select is(pg_temp.sup(4), 'NONE:uncovered', 'before: a coordinator''s own step has nobody');
+-- 0664 (owner 2026-12-30): a coordinator's own step goes to another coordinator.
+select is(pg_temp.sup(4), 'FCO-2:backup', 'before: a coordinator''s own step goes to the other coordinator');
 
 -- ------------------------------------------------------------------ who may do it
 set local role authenticated;
@@ -88,7 +89,7 @@ select is(pc_save_flow_coordinators_v1('63760000-0000-4000-8000-000000000001',
 select is(pg_temp.sup(1), 'FCO-4:workflow', 'the workflow''s coordinator replaces the department one');
 select is(pg_temp.sup(2), 'FCO-4:workflow', 'on every open step');
 select is(pg_temp.sup(3), 'FCO-2:department', 'another workflow keeps the department rule');
-select is(pg_temp.sup(4), 'NONE:uncovered', 'nobody follows up their own step');
+select is(pg_temp.sup(4), 'FCO-2:backup', 'and never to themselves');
 select is(pc_save_flow_coordinators_v1('63760000-0000-4000-8000-000000000001',
   '[{"coordinator_id":"63740000-0000-4000-8000-000000000004","responsibility":"primary"}]')->>'changed', '0', 'saving the same again changes nothing');
 

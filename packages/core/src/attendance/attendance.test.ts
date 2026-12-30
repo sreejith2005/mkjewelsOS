@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, oneSalary, rupeesInWords, salaryRates, shiftDays, shiftMonths, weekRange, workingStatusOf, type AttendancePresence } from "./index";
+import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, oneSalary, rupeesInWords, salaryRates, shiftDays, shiftMonths, teamCheckIns, weekRange, workingStatusOf, type AttendancePresence, type TeamMemberToday } from "./index";
 
 describe("attendance helpers", () => {
   it("measures distance like the server", () => {
@@ -61,6 +61,19 @@ describe("Working status precedence (0609)", () => {
     expect(isInNow({ in: "a", out: "b", open: true })).toBe(true);
     expect(isInNow({ in: "a", out: "b" })).toBe(false);
     expect(isInNow({ in: "a", out: null })).toBe(true);
+  });
+});
+
+describe("a Process Coordinator's team today (0664)", () => {
+  const person = (id: string, over: Partial<TeamMemberToday>): TeamMemberToday => ({ id, name: id, branch: null, department: null, mine: false, expected: true, status: "not_yet", in: null, late: false, ...over });
+  it("waits only for people who have to check in today and have not", () => {
+    const { checkedIn, waiting, off } = teamCheckIns([
+      person("early", {}), person("missed", { status: "absent" }), person("in", { status: "working", in: "2026-12-30T04:30:00Z" }), person("in-on-week-off", { status: "present", in: "2026-12-30T04:30:00Z" }),
+      person("week-off", { status: "week_off" }), person("leave", { status: "leave" }), person("tour", { status: "on_duty" }), person("director", { expected: false }), person("left-out", { expected: false, status: "no_record" }),
+    ]);
+    expect(waiting.map((item) => item.id)).toEqual(["early", "missed"]);
+    expect(checkedIn.map((item) => item.id)).toEqual(["in", "in-on-week-off"]);
+    expect(off.map((item) => item.id)).toEqual(["week-off", "leave", "tour"]);
   });
 });
 

@@ -15,6 +15,9 @@ import { cn } from "@/lib/utils";
 import { PcWorkRow } from "./pcWork/PcWorkRow";
 import { useBackTab } from "@/lib/backStack";
 
+/** Home shows both to the same people, so they come in one download. */
+export { HomeTeamCheckIn } from "./HomeTeamCheckIn";
+
 const ROW_LIMIT = 30;
 export const PC_CARDS: Readonly<Record<PcHomeCategory, { title: string; short: string; icon: LucideIcon }>> = {
   checklist: { title: "Daily Checklist", short: "Checklist", icon: ListChecks },
