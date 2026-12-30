@@ -48,7 +48,9 @@ it("leaves out what JewelOS never calls and works as the full client does", asyn
   expect(sources.length).toBeGreaterThan(500);
   expect(sources.filter((file) => /auth\.(admin|mfa|passkey)\b|signInWithWeb3|signInWithPasskey|registerPasskey|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
   const [fullCode, slimCode] = [await bundle(false), await bundle(true)];
-  expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
+  expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket");
+  expect(fullCode).toContain("grant_type=web3"); expect(slimCode).not.toContain("grant_type=web3"); expect(slimCode).toContain("grant_type=pkce");
+  expect(fullCode).toContain("/passkeys/authentication"); expect(slimCode).not.toContain("/passkeys/authentication"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
   const [full, slim] = [await use(await load(fullCode)), await use(await load(slimCode))];
   expect(full.results[0]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");
   expect(slim).toEqual(full);

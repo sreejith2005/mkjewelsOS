@@ -31,7 +31,7 @@ const HomeShiftedClients=lazyPage("home-shifted-clients",()=>import("./HomeShift
 const HomePcReminders=lazyPage("home-pc-reminders",()=>import("./HomePcReminders").then((module)=>({default:module.HomePcReminders})));
 const HomePcWork=lazyPage("home-pc-work",()=>import("./HomePcWork").then((module)=>({default:module.HomePcWork})));
 // Who has checked in, for Process Coordinators (0664).
-const HomeTeamCheckIn=lazyPage("home-team-check-in",()=>import("./HomeTeamCheckIn").then((module)=>({default:module.HomeTeamCheckIn})));
+const HomeTeamCheckIn=lazyPage("home-team-check-in",()=>import("./HomePcWork").then((module)=>({default:module.HomeTeamCheckIn})));
 const DashboardView=lazyPage("home-reports",()=>import("@/features/analytics/DashboardView").then((module)=>({default:module.DashboardView})));
 
 function greeting(timezone:string){const hour=Number(new Intl.DateTimeFormat("en-IN",{hour:"2-digit",hour12:false,timeZone:timezone}).format(new Date()));return hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";}
