@@ -24,7 +24,9 @@ export type AssignedTask = Readonly<{
   /** False: set for another branch or department, so the person does not get it on their Tasks page. */
   shown: boolean;
 }>;
-export type PersonTaskList = Readonly<{ person: Readonly<{ id: string; name: string }>; tasks: readonly AssignedTask[] }>;
+/** A repeating task that makes no work now: switched off, or past its last day (0672). */
+export type OffTask = Pick<AssignedTask, "item_id" | "title" | "schedule_kind" | "recurrence_rule" | "starts_on" | "planned_time" | "due_time"> & Readonly<{ is_active: boolean }>;
+export type PersonTaskList = Readonly<{ person: Readonly<{ id: string; name: string }>; tasks: readonly AssignedTask[]; off?: readonly OffTask[] }>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -34,6 +36,11 @@ export function parseAssignmentPeople(value: unknown): AssignmentPerson[] {
   if (!ok) throw new Error("The assigned tasks could not be read");
   // Every field the screen counts with was checked above; the rest is nullable display text.
   return (value as { people: AssignmentPerson[] }).people;
+}
+
+/** People who are switched off or have left and still have tasks; an older database does not say. */
+export function parseFormerPeople(value: unknown): AssignmentPerson[] {
+  return isRecord(value) && Array.isArray(value.former) ? parseAssignmentPeople({ people: value.former }) : [];
 }
 
 export function parsePersonTaskList(value: unknown): PersonTaskList {
@@ -56,12 +63,16 @@ export function filterAssignmentPeople(people: readonly AssignmentPerson[], filt
     && words.every((word) => person.name.toLowerCase().includes(word)));
 }
 
-/** When it is done: "Every day · 10:00 AM to 11:00 AM", "Due tomorrow, 10:00 am", "After Visit". */
-export function assignedTaskWhen(task: AssignedTask, now: Date = new Date()): string {
-  if (task.kind === "as_needed") return onDemandTriggerLabel(task.trigger_label);
-  if (task.task_id) return describeDue(task.due_at, now).label;
+export const offTaskWhen = (task: OffTask): string => [task.is_active ? "Ended" : "Switched off", scheduleWhen(task)].filter(Boolean).join(" · ");
+function scheduleWhen(task: OffTask | AssignedTask): string {
   const often = describeScheduleRule(task.recurrence_rule, task.starts_on);
   const hours = task.planned_time && task.due_time ? `${prettyTemplateTime(task.planned_time)} to ${prettyTemplateTime(task.due_time)}`
     : task.planned_time ?? task.due_time ? prettyTemplateTime(task.planned_time ?? task.due_time) : "";
   return [often, hours].filter(Boolean).join(" · ");
+}
+/** When it is done: "Every day · 10:00 AM to 11:00 AM", "Due tomorrow, 10:00 am", "After Visit". */
+export function assignedTaskWhen(task: AssignedTask, now: Date = new Date()): string {
+  if (task.kind === "as_needed") return onDemandTriggerLabel(task.trigger_label);
+  if (task.task_id) return describeDue(task.due_at, now).label;
+  return scheduleWhen(task);
 }

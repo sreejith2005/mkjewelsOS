@@ -10,7 +10,7 @@ import type { TaskView } from "@/features/taskEvidence/types";
  * (`recordsFilter`, `reportCohort`), so a figure always opens its own work.
  */
 
-export const TASK_CONTROL_TABS = ["overview", "people", "assigned", "tasks", "review", "templates"] as const;
+export const TASK_CONTROL_TABS = ["overview", "people", "assigned", "tasks", "review"] as const;
 export type TaskControlTab = (typeof TASK_CONTROL_TABS)[number];
 
 export const RANGE_PRESETS = ["today", "last_7_days", "last_30_days", "this_month", "all_time", "custom"] as const;

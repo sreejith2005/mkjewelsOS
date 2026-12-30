@@ -64,8 +64,8 @@ export function TaskAdminControls({ task, onChanged, embedded = false, initialMo
           {task.task_template_id ? <div className="rounded-xl border border-task-border bg-task-muted p-3 text-sm text-task-text">
             <p className="font-semibold">This is one day of a repeating task.</p>
             <p className="mt-1 text-task-text-muted">Changes here apply to this day only. To change how often it repeats, the time, the person or the checklist for every future day, edit the repeating task itself.</p>
-            {/* Opens the series in Task Control > Templates, straight in its editor; the server still checks tasks.manage_templates. */}
-            <a className="mt-2 inline-flex min-h-11 items-center font-semibold text-task-text underline underline-offset-2" href={`/task-templates?tab=templates&edit=${encodeURIComponent(task.task_template_id)}`}>Change how often it repeats</a>
+            {/* Opens the series in Task Control > Assigned, straight in its editor; the server still checks tasks.manage_templates. */}
+            <a className="mt-2 inline-flex min-h-11 items-center font-semibold text-task-text underline underline-offset-2" href={`/task-templates?tab=assigned&edit=${encodeURIComponent(task.task_template_id)}`}>Change how often it repeats</a>
           </div> : null}
         </> : <>
           <p>Delete “{task.title}” from active work?</p>

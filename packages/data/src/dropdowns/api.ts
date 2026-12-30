@@ -124,6 +124,77 @@ export async function changeMasterOption(input: {
   invalidateMasterOptions();
 }
 
+/** Where one option is used (0672): the people who have it, the settings that name it, and how often elsewhere. */
+export type DropdownOptionUse = Readonly<{
+  id: string; people: readonly Readonly<{ id: string; name: string; place: string; active: boolean }>[] | null;
+  settings: readonly string[]; uses: readonly Readonly<{ area: string; count: number }>[];
+}>;
+export type DropdownUsage = Readonly<{ /** Codes the app needs: these options cannot be deleted. */ fixed: boolean; options: ReadonlyMap<string, DropdownOptionUse> }>;
+export async function loadDropdownUsage(masterType: string): Promise<DropdownUsage> {
+  const { data, error } = await db().rpc("dropdown_usage", { p_master_type: masterType });
+  if (error) throw new Error(error.message);
+  // Built by dropdown_usage() in migration 0672.
+  const answer = data as unknown as { fixed: boolean; options: DropdownOptionUse[] };
+  return { fixed: answer.fixed, options: new Map(answer.options.map((option) => [option.id, option])) };
+}
+/** Hides an option everywhere; its people first get `moveTo`. Answers how many people moved. */
+export async function deleteMasterOption(id: string, moveTo?: string): Promise<number> {
+  const { data, error } = await db().rpc("delete_dropdown_option_with_audit", { p_id: id, ...(moveTo ? { p_move_to: moveTo } : {}) });
+  if (error) throw new Error(error.message);
+  invalidateMasterOptions();
+  return data;
+}
+/** A question with its own choices, made inside one form: changed in that form, listed in Dropdown Master so nothing is missed. */
+export type FormOnlyList = Readonly<{ key: string; question: string; form: string; familyId: string; options: readonly string[] }>;
+export async function loadFormOnlyLists(): Promise<FormOnlyList[]> {
+  const rows = await readAllPages<{ field_key: string; field_name: string; option_source: string | null; options: Json | null; form_templates: { name: string; lifecycle: string; family_id: string } }>((from, to) => db().from("form_fields")
+    .select("field_key,field_name,option_source,options,form_templates!inner(name,lifecycle,family_id)").in("form_templates.lifecycle", ["draft", "published"]).order("form_template_id").order("id").range(from, to));
+  const lists = new Map<string, FormOnlyList & { published: boolean }>();
+  for (const row of rows) {
+    if (row.option_source === "dropdown_master" || !Array.isArray(row.options)) continue;
+    const options = row.options.flatMap((option) => typeof option === "string" ? [option] : option && typeof option === "object" && !Array.isArray(option) && typeof option.label === "string" ? [option.label] : []);
+    if (!options.length) continue;
+    const key = `${row.form_templates.family_id}:${row.field_key}`;
+    const published = row.form_templates.lifecycle === "published";
+    // A form being edited has two versions: the published one is what people fill in.
+    if (!lists.get(key)?.published) lists.set(key, { key, question: row.field_name, form: row.form_templates.name, familyId: row.form_templates.family_id, options, published });
+  }
+  return [...lists.values()].sort((a, b) => a.form.localeCompare(b.form) || a.question.localeCompare(b.question));
+}
+
+const BRANCH_LISTS = ["crm_branch", "branch"] as const;
+type BranchName = Readonly<{ name: string; code: string; is_active: boolean | null }>;
+/**
+ * Keeps the branch lists that the CRM and forms choose from in step with the branches themselves. A CRM option carries the
+ * branch's code; a form option is found by its name. Answers the lists that changed.
+ */
+export async function syncBranchLists(before: BranchName | null, after: BranchName): Promise<string[]> {
+  const rows = (await loadDropdownMasterRows()).filter((row) => (BRANCH_LISTS as readonly string[]).includes(row.master_type));
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const changed: string[] = [];
+  const active = after.is_active !== false;
+  for (const list of BRANCH_LISTS) {
+    const options = rows.filter((row) => row.master_type === list);
+    if (!options.length) continue;
+    const found = options.find((row) => list === "crm_branch" ? same(row.value, before?.code ?? after.code) : same(row.label, before?.name ?? after.name));
+    if (found) {
+      if (found.label === after.name && (found.is_active !== false) === active) continue;
+      await changeMasterOption({ id: found.id, masterType: list, label: after.name, value: found.value, sortOrder: found.sort_order ?? 0, active });
+    } else {
+      // Under another name in the forms' list it may be there already, so only a new branch is added to that one.
+      if (!active || (before && list === "branch")) continue;
+      await changeMasterOption({ masterType: list, label: after.name, value: list === "crm_branch" ? after.code : after.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""), sortOrder: options.length, active: true });
+    }
+    changed.push(list);
+  }
+  return changed;
+}
+export async function deleteMasterList(masterType: string): Promise<void> {
+  const { error } = await db().rpc("delete_dropdown_list_with_audit", { p_master_type: masterType });
+  if (error) throw new Error(error.message);
+  invalidateMasterOptions();
+}
+
 /** The Dropdown Master rows in the shape the forms engine resolves references with. */
 export const toFormMasterOptions = (options: readonly MasterOption[]): FormMasterOption[] =>
   options.map((option) => ({ masterType: option.master_type, value: option.value, label: option.label }));

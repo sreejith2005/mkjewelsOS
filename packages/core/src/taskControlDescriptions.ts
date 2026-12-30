@@ -6,5 +6,4 @@ export const TASK_CONTROL_TAB_DESCRIPTIONS: Readonly<Record<string, string>> = {
   assigned: "Who has which tasks: recurring, one-time and as needed, and who has none.",
   tasks: "Every task in one list. Tick tasks to reassign or delete them; \"All matching\" acts on everything the filters show.",
   review: "Check recurring work, rejected work and follow-ups.",
-  templates: "Repeating tasks: what repeats, how often and for whom.",
 };

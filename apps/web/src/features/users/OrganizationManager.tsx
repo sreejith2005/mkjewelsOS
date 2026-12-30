@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { saveBranch, saveDepartment, type OrganizationBranch, type OrganizationData, type OrganizationDepartment } from "@jewelos/data/users/organization";
+import { syncBranchLists } from "@jewelos/data/dropdowns/api";
+import { dropdownListName } from "@jewelos/core";
+import { toast } from "sonner";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 
-type Editor = { kind: "branch" | "department"; id: string | null };
+export type Editor = { kind: "branch" | "department"; id: string | null };
 
-function UnitEditor({ editor, data, onClose, onSaved }: { editor: Editor; data: OrganizationData; onClose: () => void; onSaved: () => Promise<void> }) {
+export function UnitEditor({ editor, data, onClose, onSaved }: { editor: Editor; data: OrganizationData; onClose: () => void; onSaved: () => Promise<void> }) {
   const branch = editor.kind === "branch" ? data.branches.find((item) => item.id === editor.id) : undefined;
   const department = editor.kind === "department" ? data.departments.find((item) => item.id === editor.id) : undefined;
   const unit = branch ?? department;
@@ -28,6 +31,11 @@ function UnitEditor({ editor, data, onClose, onSaved }: { editor: Editor; data: 
     try {
       if (editor.kind === "branch") await saveBranch(editor.id, { name: name.trim(), code: code.trim(), address, city, state: region, pincode, manager_id: leaderId || null, is_active: active });
       else await saveDepartment(editor.id, { name: name.trim(), code: code.trim(), ...(editor.id ? {} : { branch_id: branchId || null }), head_id: leaderId || null, is_active: active });
+      if (editor.kind === "branch") {
+        // The branch itself is saved; a list that cannot follow is said, never undone.
+        try { const lists = await syncBranchLists(branch ?? null, { name: name.trim(), code: code.trim(), is_active: active }); if (lists.length) toast.success(`Also saved in ${lists.map(dropdownListName).join(" and ")}`); }
+        catch (caught) { toast.error(`The branch is saved, but not in the branch lists of the CRM and forms: ${caught instanceof Error ? caught.message : "try again"}`); }
+      }
       await onSaved();
       onClose();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to save organization unit."); }

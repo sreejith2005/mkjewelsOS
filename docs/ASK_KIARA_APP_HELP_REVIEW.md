@@ -688,3 +688,11 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Attendance > **Setup** > **Shifts** > **Add shift**: **Name**, **Fixed times** / **By day** / **By hours**, **Hours for a full day** or **Hours in a day**, **People**, the day they join or leave from, **Remove shift**.
 - [ ] Salary > **Monthly salary**: **Paid by** comes from the shift for people in one.
 - No new Kiara tool: shifts are set up by HR and decide salary, which Kiara never reads. No new permission: "Set up attendance" covers it. No new Developer Mode part: Setup's switch covers it.
+
+## 30 December 2026: Dropdown Master as the one place, week offs, managers, holidays, Assigned (0672)
+
+- [ ] **Dropdown Master**: groups Company, Customers, Jewellery, Tasks, Other, **Inside one form**; **Branches** and **Departments** in it (**Add branch**, **Add department**); **Used in**, the number of users of a designation; the bin, Status > **Deleted**, **Put back**, **Delete list**.
+- [ ] Users > Edit: **Week off** with several days and **Every week** / 1st to 5th; **Reports to** with **Add another person**, **Make main**.
+- [ ] Task Control: no Templates; **Assigned** > **Bulk upload**, **More** (**Start date**, **Run now**, **Switch off**, **Switch on**, **Assign now**, **Delete**), **Switched off**.
+- [ ] Attendance > Setup > **Holidays**: **Add holiday**, **Departments or people**.
+- No new Kiara tool: these are settings. No new permission: "dropdowns.manage", "organization.manage", "users.manage", "tasks.view_all" / "tasks.delete" and "attendance.manage" decide as before; moving users off a deleted designation also needs "permissions.manage".

@@ -63,8 +63,8 @@ describe("task control access", () => {
   });
 
   it("drops the Review and Templates tabs for a role that cannot manage them", () => {
-    expect(taskControlTabsFor("super_admin")).toEqual(["overview", "people", "assigned", "tasks", "review", "templates"]);
-    expect(taskControlTabsFor("admin")).toEqual(["overview", "people", "assigned", "tasks", "review", "templates"]);
+    expect(taskControlTabsFor("super_admin")).toEqual(["overview", "people", "assigned", "tasks", "review"]);
+    expect(taskControlTabsFor("admin")).toEqual(["overview", "people", "assigned", "tasks", "review"]);
     expect(taskControlTabsFor("manager")).toEqual(["overview", "people", "assigned", "tasks"]);
     expect(taskControlTabsFor("hr")).toEqual(["overview", "people", "assigned", "tasks"]);
   });
@@ -80,7 +80,6 @@ describe("task control access", () => {
 
   it("shows the search box only where the server searches", () => {
     expect(taskControlShowsSearch("tasks")).toBe(true);
-    expect(taskControlShowsSearch("templates")).toBe(true);
     // 0618: a search narrows the figures and the people as well, so it is never hidden while it works.
     expect(taskControlShowsSearch("overview")).toBe(true);
     expect(taskControlShowsSearch("people")).toBe(true);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  dropdownGroup,
+  dropdownListName,
   dropdownMasterCounts,
   filterDropdownMasterItems,
   isDropdownMasterItemActive,
@@ -63,5 +65,14 @@ describe("dropdownMasterCounts", () => {
 
   it("is all zeroes for a category with no items", () => {
     expect(dropdownMasterCounts(items, "crm_source", [])).toEqual({ total: 0, active: 0, inactive: 0 });
+  });
+});
+
+describe("groups and names of lists", () => {
+  it("sorts every kind of list into one group", () => {
+    expect(["designation", "crm_branch", "lead_status", "diamond_shape", "task_category", "favourite_colour"].map(dropdownGroup)).toEqual(["company", "company", "customers", "jewellery", "tasks", "other"]);
+  });
+  it("names them for reading", () => {
+    expect(["crm_branch", "not_bought_reason"].map(dropdownListName)).toEqual(["Branch, in CRM", "Not bought reason"]);
   });
 });

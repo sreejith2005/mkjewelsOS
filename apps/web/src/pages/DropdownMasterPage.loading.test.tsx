@@ -8,7 +8,9 @@ vi.mock("@jewelos/api-client",()=>({supabase:{rpc:vi.fn()}}));
 vi.mock("@/auth/AuthContext",()=>({useAuth:()=>({access:{},profile:{tenant_id:"t1"}})}));
 vi.mock("@jewelos/core",async(original)=>({...await original<typeof import("@jewelos/core")>(),hasPermission:()=>true}));
 vi.mock("@/features/realtime/useTenantRealtimeRefresh",()=>({useTenantRealtimeRefresh:({refresh}:{refresh:()=>Promise<void>})=>{mocks.refresh=refresh;}}));
-vi.mock("@/features/dropdowns/api",()=>({invalidateMasterOptions:()=>undefined,loadDropdownListInsights:mocks.insights,loadDropdownMasterRows:async()=>[{id:"occasion",tenant_id:"t1",master_type:"occasion",label:"Wedding",value:"wedding",sort_order:0,is_active:true,created_by:"u1",updated_by:"u1",created_at:"2026-10-20T10:00:00Z",updated_at:"2026-10-20T10:00:00Z"}]}));
+vi.mock("@jewelos/data/dropdowns/api",()=>({}));
+vi.mock("@jewelos/data/users/organization",()=>({loadOrganization:async()=>({branches:[],departments:[],people:[]})}));
+vi.mock("@/features/dropdowns/api",()=>({loadFormOnlyLists:async()=>[],loadDropdownUsage:async()=>({fixed:false,options:new Map()}),invalidateMasterOptions:()=>undefined,loadDropdownListInsights:mocks.insights,loadDropdownMasterRows:async()=>[{id:"occasion",tenant_id:"t1",master_type:"occasion",label:"Wedding",value:"wedding",sort_order:0,is_active:true,created_by:"u1",updated_by:"u1",created_at:"2026-10-20T10:00:00Z",updated_at:"2026-10-20T10:00:00Z"}]}));
 
 import {DropdownMasterPage} from "./DropdownMasterPage";
 
@@ -21,12 +23,11 @@ it("opens a list while optional origin and form usage insights are still loading
   const slow=deferred<DropdownListInsights>();mocks.insights.mockReturnValue(slow.promise);
   render(<DropdownMasterPage/>);
   const occasion=await screen.findByRole("button",{name:"Open Occasion"});
-  expect(screen.getByRole("button",{name:"Made in forms"})).toHaveProperty("disabled",true);
   fireEvent.click(occasion);
   expect(screen.getByText("Wedding")).toBeTruthy();
-  expect(screen.queryByText(/No form questions use this list yet/)).toBeNull();
+  expect(screen.queryByText("In no form.")).toBeNull();
   await act(async()=>slow.resolve(facts));
-  expect(await screen.findByText("Visit form")).toBeTruthy();
+  expect(await screen.findByText("Visit form: Occasion")).toBeTruthy();
 });
 
 it("keeps lists usable when optional insights fail",async()=>{
@@ -44,7 +45,7 @@ it("ignores stale optional insights after a newer refresh",async()=>{
   mocks.insights.mockResolvedValue(facts);
   await act(async()=>{await mocks.refresh?.();});
   const occasion=await screen.findByRole("button",{name:"Open Occasion"});
-  expect(within(occasion).getByText("Made in a form")).toBeTruthy();
-  await act(async()=>older.resolve({...facts,madeInForms:new Map(),builtIn:new Set(["occasion"])}));
-  expect(within(occasion).getByText("Made in a form")).toBeTruthy();
+  expect(within(occasion).getByText("1 active · in 1 form")).toBeTruthy();
+  await act(async()=>older.resolve({...facts,madeInForms:new Map(),usedBy:new Map(),builtIn:new Set(["occasion"])}));
+  expect(within(occasion).getByText("1 active · in 1 form")).toBeTruthy();
 });

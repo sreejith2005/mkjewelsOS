@@ -158,7 +158,7 @@ flag" for some days, approves everyone's face, then chooses "Selfie must match".
 In order: future → blank; before the profile existed and no punch → Before joining; check-in present → from the
 first check-in to the last check-out: ≥ full-day hours Present, ≥ half-day hours Half day, else Short; no check-out on a
 past day → No check-out (paid as a half day until corrected); today without check-out → Checked in; holiday → Holiday;
-week off (Users week off, or a moved day in Setup > People) → Week off; approved leave → Leave / Half-day leave; today
+week off (Users week off, `week_off_on`, or a moved day in Setup > People) → Week off; approved leave → Leave / Half-day leave; today
 before the cut-off → Not checked in yet; people who do not have to check in → No check-in; otherwise Absent. Late = first
 check-in after the shift start (their shift, own or company) plus grace; hours for a full and a half day come from the shift too. A check-in on a week off or holiday is kept and counted as
 worked on an off day.
@@ -185,6 +185,15 @@ Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.sh
 - Access: `attendance.manage`, for people in their stores. Nobody below the salary master level changes the hours of the shift they are in, or
   moves themselves: that would change their own pay. `audit_logs` has every change, and the person's salary history has every move.
 - Reads and writes: `attendance_shifts`, `attendance_shift_save` (stale save = PT409), `attendance_shift_remove`. Tests: `supabase/tests/0671_attendance_shifts.test.sql`.
+
+## Week offs and holidays for some people (migration 0672, owner 2026-12-30)
+
+- `user_profiles.week_off` holds any number of days: `sunday` is every Sunday, `saturday:1,3` the first and third Saturday of the month.
+  `week_off_on(week_off, day)` is the only rule; attendance, task availability, coverage and daily checklists ask it, and
+  `packages/core/src/weekOff.ts` mirrors it. A change counts earlier days again, as before.
+- A holiday is for everyone, one store (`branch_id`), or chosen departments and people (`department_ids`, `person_ids`, `except_ids`):
+  `attendance.holiday_applies`. A department means whoever is in it, so new people have its holidays. Several such holidays can be on one day.
+  `attendance_holiday_set` saves; "Departments or people" with nobody chosen is refused, never a holiday for everyone.
 
 ## Regularization
 

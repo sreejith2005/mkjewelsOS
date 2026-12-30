@@ -2780,6 +2780,8 @@ export type Database = {
           is_active: boolean | null
           label: string
           master_type: string
+          removed_at: string | null
+          removed_by: string | null
           sort_order: number | null
           tenant_id: string | null
           updated_at: string | null
@@ -2793,6 +2795,8 @@ export type Database = {
           is_active?: boolean | null
           label: string
           master_type: string
+          removed_at?: string | null
+          removed_by?: string | null
           sort_order?: number | null
           tenant_id?: string | null
           updated_at?: string | null
@@ -2806,6 +2810,8 @@ export type Database = {
           is_active?: boolean | null
           label?: string
           master_type?: string
+          removed_at?: string | null
+          removed_by?: string | null
           sort_order?: number | null
           tenant_id?: string | null
           updated_at?: string | null
@@ -8759,6 +8765,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -8791,6 +8798,7 @@ export type Database = {
           id?: string
           is_login_enabled?: boolean | null
           last_name?: string | null
+          more_manager_ids?: string[]
           official_email?: string | null
           official_mobile?: string | null
           personal_email?: string | null
@@ -8823,6 +8831,7 @@ export type Database = {
           id?: string
           is_login_enabled?: boolean | null
           last_name?: string | null
+          more_manager_ids?: string[]
           official_email?: string | null
           official_mobile?: string | null
           personal_email?: string | null
@@ -10332,6 +10341,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -10394,6 +10404,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -10433,6 +10444,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -10675,6 +10687,8 @@ export type Database = {
           is_active: boolean | null
           label: string
           master_type: string
+          removed_at: string | null
+          removed_by: string | null
           sort_order: number | null
           tenant_id: string | null
           updated_at: string | null
@@ -10914,6 +10928,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -10978,6 +10993,14 @@ export type Database = {
         Args: { p_template_id: string }
         Returns: string
       }
+      delete_dropdown_list_with_audit: {
+        Args: { p_master_type: string }
+        Returns: number
+      }
+      delete_dropdown_option_with_audit: {
+        Args: { p_id: string; p_move_to?: string }
+        Returns: number
+      }
       delete_task_template_with_audit: {
         Args: { p_template_id: string }
         Returns: Json
@@ -11000,6 +11023,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -11400,6 +11424,7 @@ export type Database = {
         Args: { p_instance_id: string }
         Returns: boolean
       }
+      dropdown_usage: { Args: { p_master_type: string }; Returns: Json }
       is_reporting_descendant: {
         Args: { p_candidate_id: string; p_manager_id: string }
         Returns: boolean
@@ -11682,6 +11707,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -12609,6 +12635,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
@@ -12724,6 +12751,7 @@ export type Database = {
           id: string
           is_login_enabled: boolean | null
           last_name: string | null
+          more_manager_ids: string[]
           official_email: string | null
           official_mobile: string | null
           personal_email: string | null
