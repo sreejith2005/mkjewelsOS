@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const chip = (on: boolean) => cn("min-h-11 rounded-full border px-3 text-sm font-semibold", on ? "border-gold bg-tint-gold text-tint-gold-ink" : "border-task-border text-task-text-muted hover:text-task-text");
 
-/** The days a person is off: any number of days, each every week or only in chosen weeks of the month (0672). */
+/** The days a person is off: any number of days, each every week or only in chosen weeks of the month (0674). */
 export function WeekOffPicker({ value, onChange }: Readonly<{ value: readonly string[]; onChange: (value: string[]) => void }>) {
   const days = parseWeekOff(value);
   const put = (next: readonly WeekOffDay[]) => onChange(writeWeekOff(parseWeekOff(writeWeekOff(next))));

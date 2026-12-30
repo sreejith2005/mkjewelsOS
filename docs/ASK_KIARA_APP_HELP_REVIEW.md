@@ -696,7 +696,7 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Salary > **Monthly salary**: **Paid by** comes from the shift for people in one.
 - No new Kiara tool: shifts are set up by HR and decide salary, which Kiara never reads. No new permission: "Set up attendance" covers it. No new Developer Mode part: Setup's switch covers it.
 
-## 30 December 2026: Dropdown Master as the one place, week offs, managers, holidays, Assigned (0672)
+## 30 December 2026: Dropdown Master as the one place, week offs, managers, holidays, Assigned (0674)
 
 - [ ] **Dropdown Master**: groups Company, Customers, Jewellery, Tasks, Other, **Inside one form**; **Branches** and **Departments** in it (**Add branch**, **Add department**); **Used in**, the number of users of a designation; the bin, Status > **Deleted**, **Put back**, **Delete list**.
 - [ ] Users > Edit: **Week off** with several days and **Every week** / 1st to 5th; **Reports to** with **Add another person**, **Make main**.

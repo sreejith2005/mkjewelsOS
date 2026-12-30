@@ -1,4 +1,4 @@
--- 0672: deleting dropdown options, several week offs and managers, holidays for some people, Assigned without Templates (synthetic only).
+-- 0674: deleting dropdown options, several week offs and managers, holidays for some people, Assigned without Templates (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -135,7 +135,7 @@ select throws_ok(format($$ select pg_temp.edit('admin', %L) $$, jsonb_build_obje
 select throws_ok(format($$ select pg_temp.edit('admin', %L) $$, jsonb_build_object('reports_to_user_id', pg_temp.p('staff'))), '23514', null, 'nor through the first');
 select throws_ok(format($$ select pg_temp.edit('staff', %L) $$, jsonb_build_object('more_manager_ids', jsonb_build_array(pg_temp.p('owner_other')))), '23503', null, 'nobody of another company');
 select throws_ok(format($$ select pg_temp.edit('staff', %L) $$, jsonb_build_object('more_manager_ids', jsonb_build_array(pg_temp.p('staff')))), '23514', null, 'not themselves');
-select is((pg_temp.edit('staff', '{"employee_code": "EDW-x"}')).more_manager_ids, array[pg_temp.p('admin')], 'another change leaves them');
+select is((pg_temp.edit('staff', '{"employee_code": "987654"}')).more_manager_ids, array[pg_temp.p('admin')], 'another change leaves them');
 select is((select array[x.reports_to_user_id::text, x.more_manager_ids::text] from pg_temp.edit('staff', '{"reports_to_user_id": ""}') x), array[pg_temp.p('admin')::text, '{}'], 'without the main one the next is the main one');
 select lives_ok(format($$ select pg_temp.edit('staff', %L) $$, jsonb_build_object('reports_to_user_id', pg_temp.p('hr'), 'more_manager_ids', jsonb_build_array(pg_temp.p('office')))), 'two again');
 reset role;

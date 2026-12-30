@@ -22,7 +22,7 @@ export type Holiday = Readonly<{ id: string; day: string; name: string; branch_i
 export type AttendanceSetup = Readonly<{
   settings: AttendanceSettings;
   locations: readonly Readonly<{ id: string; name: string; branch_id: string | null; branch: string | null; latitude: number; longitude: number; radius_m: number; people: number }>[];
-  /** Without departments and people it is for everyone, or for one store (0672). */
+  /** Without departments and people it is for everyone, or for one store (0674). */
   holidays: readonly Holiday[];
   branches: readonly Readonly<{ id: string; name: string }>[];
   departments: readonly Readonly<{ id: string; name: string; branch: string | null }>[];

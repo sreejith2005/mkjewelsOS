@@ -1,4 +1,4 @@
--- 0672: deleting dropdown options and seeing where each is used; several week offs; several managers; holidays for some people;
+-- 0674: deleting dropdown options and seeing where each is used; several week offs; several managers; holidays for some people;
 -- Task Control without its Templates tab (owner 2026-12-30).
 --
 -- 1. Dropdown Master: dropdown_usage(list) says where each option is used and by whom. Deleting an option hides it everywhere
@@ -15,13 +15,13 @@
 -- Additive for the published web version: functions keep their names and arguments, answers gain fields.
 set search_path = public, extensions;
 
-create function pg_temp.patch_0672(sig text, old_text text, new_text text, expected int default 1)
+create function pg_temp.patch_0674(sig text, old_text text, new_text text, expected int default 1)
 returns void language plpgsql as $$
 declare body text; matches int;
 begin
   body := replace(pg_get_functiondef(sig::regprocedure), E'\r', '');
   matches := (length(body) - length(replace(body, old_text, ''))) / length(old_text);
-  if matches <> expected then raise exception '0672: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
+  if matches <> expected then raise exception '0674: unexpected contract in % (% matches of %)', sig, matches, left(old_text, 60); end if;
   execute replace(body, old_text, new_text);
 end $$;
 
@@ -31,19 +31,19 @@ end $$;
 alter table public.dropdown_masters add column removed_at timestamptz, add column removed_by uuid references public.user_profiles (id) on delete set null;
 
 -- Switching an option on again puts a deleted one back.
-select pg_temp.patch_0672('public.protect_dropdown_master_identity()', $o$begin
+select pg_temp.patch_0674('public.protect_dropdown_master_identity()', $o$begin
   if tg_op = 'UPDATE' and$o$, $n$begin
   if tg_op = 'UPDATE' and new.is_active and old.removed_at is not null then new.removed_at := null; new.removed_by := null; end if;
   if tg_op = 'UPDATE' and$n$);
 -- Adding an option that was deleted earlier brings it back instead of refusing the code.
-select pg_temp.patch_0672('public.change_dropdown_with_audit(text,uuid,text,text,text,integer,boolean)', $o$      p_sort_order, p_is_active, v_actor.id, v_actor.id
+select pg_temp.patch_0674('public.change_dropdown_with_audit(text,uuid,text,text,text,integer,boolean)', $o$      p_sort_order, p_is_active, v_actor.id, v_actor.id
     ) returning * into v_new;$o$, $n$      p_sort_order, p_is_active, v_actor.id, v_actor.id
     ) on conflict (tenant_id, master_type, value) do update set label = excluded.label, sort_order = excluded.sort_order, is_active = excluded.is_active,
       removed_at = null, removed_by = null, updated_by = excluded.updated_by, updated_at = now() where dropdown_masters.removed_at is not null
     returning * into v_new;
     if v_new.id is null then raise exception 'duplicate key value violates unique constraint "dropdown_masters_tenant_id_master_type_value_key"' using errcode = '23505'; end if;$n$);
-select pg_temp.patch_0672('public.create_dropdown_list_with_audit(text,jsonb)', 'where master_type = v_type and (tenant_id is null', 'where master_type = v_type and removed_at is null and (tenant_id is null');
-select pg_temp.patch_0672('public.create_dropdown_list_with_audit(text,jsonb)', $o$v_option->>'value', v_index, true, v_actor.id, v_actor.id);$o$,
+select pg_temp.patch_0674('public.create_dropdown_list_with_audit(text,jsonb)', 'where master_type = v_type and (tenant_id is null', 'where master_type = v_type and removed_at is null and (tenant_id is null');
+select pg_temp.patch_0674('public.create_dropdown_list_with_audit(text,jsonb)', $o$v_option->>'value', v_index, true, v_actor.id, v_actor.id);$o$,
   $n$v_option->>'value', v_index, true, v_actor.id, v_actor.id)
     on conflict (tenant_id, master_type, value) do update set label = excluded.label, sort_order = excluded.sort_order, is_active = true, removed_at = null, removed_by = null, updated_by = excluded.updated_by, updated_at = now();$n$);
 
@@ -169,21 +169,21 @@ grant execute on function public.week_off_on(text[], date) to authenticated, ser
 create or replace function public.is_user_week_off_on_date(p_user_profile_id uuid, p_target_date date) returns boolean language sql stable set search_path = public as $$
   select coalesce((select public.week_off_on(up.week_off, p_target_date) from public.user_profiles up where up.id = p_user_profile_id), false)
 $$;
-select pg_temp.patch_0672('public.is_user_available_for_task(uuid,date)', $o$and not exists (
+select pg_temp.patch_0674('public.is_user_available_for_task(uuid,date)', $o$and not exists (
         select 1
         from unnest(up.week_off) day_name
         where lower(btrim(day_name)) = lower(btrim(to_char(p_target_date, 'Day')))
       )$o$, 'and not public.week_off_on(up.week_off, p_target_date)');
-select pg_temp.patch_0672('attendance.is_week_off(uuid,date)', $o$lower(to_char(p_day, 'FMday')) = any (select lower(btrim(w)) from unnest(u.week_off) w)$o$, 'public.week_off_on(u.week_off, p_day)');
-select pg_temp.patch_0672('public.reconcile_changed_week_off()', $o$lower(to_char(v_date,'FMDay'))<>all(new.week_off)$o$, 'not public.week_off_on(new.week_off, v_date)');
-select pg_temp.patch_0672('public.reconcile_changed_week_off()', $o$lower(to_char(v_date,'FMDay'))=any(new.week_off)$o$, 'public.week_off_on(new.week_off, v_date)');
-select pg_temp.patch_0672('public.get_my_daily_checklist_status()', $o$v_weekday = any(coalesce(a.week_off, '{}'::text[]))$o$, 'public.week_off_on(a.week_off, v_date)');
-select pg_temp.patch_0672('public.acknowledge_daily_checklist_with_audit(uuid,integer,uuid[])', $o$v_weekday = any(coalesce(a.week_off, '{}'::text[]))$o$, 'public.week_off_on(a.week_off, v_date)');
+select pg_temp.patch_0674('attendance.is_week_off(uuid,date)', $o$lower(to_char(p_day, 'FMday')) = any (select lower(btrim(w)) from unnest(u.week_off) w)$o$, 'public.week_off_on(u.week_off, p_day)');
+select pg_temp.patch_0674('public.reconcile_changed_week_off()', $o$lower(to_char(v_date,'FMDay'))<>all(new.week_off)$o$, 'not public.week_off_on(new.week_off, v_date)');
+select pg_temp.patch_0674('public.reconcile_changed_week_off()', $o$lower(to_char(v_date,'FMDay'))=any(new.week_off)$o$, 'public.week_off_on(new.week_off, v_date)');
+select pg_temp.patch_0674('public.get_my_daily_checklist_status()', $o$v_weekday = any(coalesce(a.week_off, '{}'::text[]))$o$, 'public.week_off_on(a.week_off, v_date)');
+select pg_temp.patch_0674('public.acknowledge_daily_checklist_with_audit(uuid,integer,uuid[])', $o$v_weekday = any(coalesce(a.week_off, '{}'::text[]))$o$, 'public.week_off_on(a.week_off, v_date)');
 -- A leaver keeps the week off they had, whatever it is.
 do $$ declare s regprocedure;
 begin
   select p.oid::regprocedure into strict s from pg_proc p where p.proname = 'submit_resignation_with_audit' and p.pronamespace = 'public'::regnamespace;
-  perform pg_temp.patch_0672(s::text, 'dm.value = requested.value', $n$lower(dm.value) = lower(split_part(requested.value, ':', 1))$n$);
+  perform pg_temp.patch_0674(s::text, 'dm.value = requested.value', $n$lower(dm.value) = lower(split_part(requested.value, ':', 1))$n$);
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -221,9 +221,9 @@ create trigger user_profiles_manager_left after update of removed_at, account_st
 create trigger user_profiles_manager_deleted after delete on public.user_profiles for each row execute function public.forget_manager();
 revoke all on function public.keep_managers(), public.forget_manager() from public, anon, authenticated;
 
-select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', $o$v_week_off text[]; v_username text;$o$, $n$v_week_off text[]; v_username text; v_more uuid[];$n$);
-select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', $o$'first_name','last_name','username']<>'{}'::jsonb$o$, $n$'first_name','last_name','username','more_manager_ids']<>'{}'::jsonb$n$);
-select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', $o$jsonb_array_length(p_changes->'week_off')>1
+select pg_temp.patch_0674('public.update_user_profile_with_audit(uuid,jsonb)', $o$v_week_off text[]; v_username text;$o$, $n$v_week_off text[]; v_username text; v_more uuid[];$n$);
+select pg_temp.patch_0674('public.update_user_profile_with_audit(uuid,jsonb)', $o$'first_name','last_name','username']<>'{}'::jsonb$o$, $n$'first_name','last_name','username','more_manager_ids']<>'{}'::jsonb$n$);
+select pg_temp.patch_0674('public.update_user_profile_with_audit(uuid,jsonb)', $o$jsonb_array_length(p_changes->'week_off')>1
       or exists(select 1 from jsonb_array_elements(p_changes->'week_off') day(value)
         where jsonb_typeof(day.value)<>'string' or lower(btrim(day.value#>>'{}')) not in
         ('monday','tuesday','wednesday','thursday','friday','saturday','sunday')) then
@@ -232,7 +232,7 @@ select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', $
         where jsonb_typeof(day.value)<>'string' or lower(btrim(day.value#>>'{}')) !~ '^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)(:[1-5](,[1-5]){0,4})?$')
       or (select count(*)<>count(distinct lower(split_part(btrim(day.value#>>'{}'),':',1))) from jsonb_array_elements(p_changes->'week_off') day(value)) then
       raise exception 'Choose each week off day once, every week or in chosen weeks of the month' using errcode='22023';$n$);
-select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', $o$else v_old.reports_to_user_id end;
+select pg_temp.patch_0674('public.update_user_profile_with_audit(uuid,jsonb)', $o$else v_old.reports_to_user_id end;
 $o$, $n$else v_old.reports_to_user_id end;
   if p_changes?'more_manager_ids' then
     if jsonb_typeof(p_changes->'more_manager_ids')<>'array' then raise exception 'Reports-to list is invalid' using errcode='22023'; end if;
@@ -242,9 +242,9 @@ $o$, $n$else v_old.reports_to_user_id end;
     if exists(select 1 from unnest(v_more) m where not m=any(v_old.more_manager_ids) and not exists(select 1 from user_profiles where id=m and tenant_id=v_old.tenant_id and account_status='active')) then raise exception 'Reports-to user is invalid or inactive' using errcode='23503'; end if;
   else v_more:=v_old.more_manager_ids; end if;
 $n$);
-select pg_temp.patch_0672('public.update_user_profile_with_audit(uuid,jsonb)', 'reports_to_user_id=v_manager,is_login_enabled=case', 'reports_to_user_id=v_manager,more_manager_ids=v_more,is_login_enabled=case');
-select pg_temp.patch_0672('public.save_director_with_audit(uuid,uuid[],uuid[],uuid,text)', 'reports_to_user_id = null, updated_by', $n$reports_to_user_id = null, more_manager_ids = '{}', updated_by$n$);
-select pg_temp.patch_0672('public.create_kiara_escalation(uuid)', 'select v_actor.reports_to_user_id as id', 'select v_actor.reports_to_user_id as id
+select pg_temp.patch_0674('public.update_user_profile_with_audit(uuid,jsonb)', 'reports_to_user_id=v_manager,is_login_enabled=case', 'reports_to_user_id=v_manager,more_manager_ids=v_more,is_login_enabled=case');
+select pg_temp.patch_0674('public.save_director_with_audit(uuid,uuid[],uuid[],uuid,text)', 'reports_to_user_id = null, updated_by', $n$reports_to_user_id = null, more_manager_ids = '{}', updated_by$n$);
+select pg_temp.patch_0674('public.create_kiara_escalation(uuid)', 'select v_actor.reports_to_user_id as id', 'select v_actor.reports_to_user_id as id
     union all select unnest(v_actor.more_manager_ids)');
 
 -- ---------------------------------------------------------------------------------------------
@@ -260,9 +260,9 @@ create function attendance.holiday_applies(h attendance.holidays, u public.user_
     else u.id = any (h.person_ids) or (coalesce(u.department_id = any (h.department_ids), false) and not u.id = any (h.except_ids)) end
 $$;
 revoke all on function attendance.holiday_applies(attendance.holidays, public.user_profiles) from public, anon, authenticated;
-select pg_temp.patch_0672('attendance.holiday_name(uuid,date)', '(h.branch_id is null or h.branch_id = u.branch_id)', 'attendance.holiday_applies(h, u)');
-select pg_temp.patch_0672('public.attendance_home()', '(h.branch_id is null or h.branch_id = a.branch_id)', 'attendance.holiday_applies(h, a)');
-select pg_temp.patch_0672('public.attendance_setup()', $o$'branch_id', h.branch_id, 'branch', b.name) order by h.day)$o$, $n$'branch_id', h.branch_id, 'branch', b.name, 'department_ids', to_jsonb(h.department_ids), 'person_ids', to_jsonb(h.person_ids), 'except_ids', to_jsonb(h.except_ids)) order by h.day)$n$);
+select pg_temp.patch_0674('attendance.holiday_name(uuid,date)', '(h.branch_id is null or h.branch_id = u.branch_id)', 'attendance.holiday_applies(h, u)');
+select pg_temp.patch_0674('public.attendance_home()', '(h.branch_id is null or h.branch_id = a.branch_id)', 'attendance.holiday_applies(h, a)');
+select pg_temp.patch_0674('public.attendance_setup()', $o$'branch_id', h.branch_id, 'branch', b.name) order by h.day)$o$, $n$'branch_id', h.branch_id, 'branch', b.name, 'department_ids', to_jsonb(h.department_ids), 'person_ids', to_jsonb(h.person_ids), 'except_ids', to_jsonb(h.except_ids)) order by h.day)$n$);
 
 create function public.attendance_holiday_set(p jsonb) returns uuid language plpgsql security definer set search_path = public as $$
 declare a public.user_profiles := attendance.require('attendance.manage'); v_id uuid := nullif(p ->> 'id', '')::uuid; v_old attendance.holidays; v_new attendance.holidays; v_filter uuid[] := public.org_my_branch_filter();
@@ -315,10 +315,10 @@ language sql stable security definer set search_path = public as $$
      and (t.schedule_kind <> 'one_time' or not exists (select 1 from task_instances i where i.task_template_id = t.id))
 $$;
 revoke all on function public.task_assignment_off_v1(uuid, uuid) from public, anon, authenticated;
-select pg_temp.patch_0672('public.get_person_task_list_v1(uuid)', $o$where r.shown or not v_own), '[]'::jsonb));$o$, $n$where r.shown or not v_own), '[]'::jsonb),
+select pg_temp.patch_0674('public.get_person_task_list_v1(uuid)', $o$where r.shown or not v_own), '[]'::jsonb));$o$, $n$where r.shown or not v_own), '[]'::jsonb),
     'off', case when p_user is not null and a.user_role in ('super_admin', 'admin') then coalesce((
       select jsonb_agg(to_jsonb(r) - 'person_id' order by r.title, r.item_id) from task_assignment_off_v1(a.tenant_id, u.id) r), '[]'::jsonb) else '[]'::jsonb end);$n$);
-select pg_temp.patch_0672('public.get_task_assignments_v1()', $o$and (a.user_role <> 'manager' or u.branch_id = a.branch_id)), '[]'::jsonb));$o$, $n$and (a.user_role <> 'manager' or u.branch_id = a.branch_id)), '[]'::jsonb),
+select pg_temp.patch_0674('public.get_task_assignments_v1()', $o$and (a.user_role <> 'manager' or u.branch_id = a.branch_id)), '[]'::jsonb));$o$, $n$and (a.user_role <> 'manager' or u.branch_id = a.branch_id)), '[]'::jsonb),
     -- People who are switched off or have left and still have tasks: their work is waiting to be given to somebody.
     'former', coalesce((
     select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.employee_name, 'branch_id', u.branch_id, 'branch', b.name, 'department_id', u.department_id, 'department', d.name,

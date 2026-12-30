@@ -186,7 +186,7 @@ Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.sh
   moves themselves: that would change their own pay. `audit_logs` has every change, and the person's salary history has every move.
 - Reads and writes: `attendance_shifts`, `attendance_shift_save` (stale save = PT409), `attendance_shift_remove`. Tests: `supabase/tests/0671_attendance_shifts.test.sql`.
 
-## Week offs and holidays for some people (migration 0672, owner 2026-12-30)
+## Week offs and holidays for some people (migration 0674, owner 2026-12-30)
 
 - `user_profiles.week_off` holds any number of days: `sunday` is every Sunday, `saturday:1,3` the first and third Saturday of the month.
   `week_off_on(week_off, day)` is the only rule; attendance, task availability, coverage and daily checklists ask it, and

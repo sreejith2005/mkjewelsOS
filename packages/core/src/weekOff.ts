@@ -1,5 +1,5 @@
 /**
- * Week off (migration 0672): any number of days. "saturday" is every Saturday, "saturday:1,3" the first and third Saturday of
+ * Week off (migration 0674): any number of days. "saturday" is every Saturday, "saturday:1,3" the first and third Saturday of
  * the month. The database decides with week_off_on(); this module mirrors it for previews and puts it into words.
  */
 export const WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;

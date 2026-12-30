@@ -14,7 +14,7 @@ const scopeOf = (holiday: Partial<HolidayScope> | null): HolidayScope => ({ depa
 const isSome = (scope: HolidayScope) => scope.department_ids.length > 0 || scope.person_ids.length > 0;
 const has = (scope: HolidayScope, person: AttendancePerson) => scope.person_ids.includes(person.id) || (person.department_id !== null && scope.department_ids.includes(person.department_id) && !scope.except_ids.includes(person.id));
 
-/** Setup > Holidays: for everyone, one store, or chosen departments and people (0672). */
+/** Setup > Holidays: for everyone, one store, or chosen departments and people (0674). */
 export function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup; onChanged: () => void }>) {
   const [open, setOpen] = useState<Holiday | "new" | null>(null);
   const forWhom = (holiday: Holiday) => {

@@ -691,10 +691,10 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] SQL: a valid query runs; `select * from users`, `... ; drop table`, `pg_catalog.pg_tables` are refused with a message.
 - [ ] Run a template, Save it, find it in My queries, pin, rename (Save changes), delete. A second Super Admin does not see it.
 - [ ] Results: masked numbers for people without full numbers; tapping a row opens the client. Export only with customer export.
-- [ ] Task Control > Assigned (0672; Templates is gone, its old links open Assigned): open a person; **Edit** changes Daily to Weekly; **More** has Start date, Run now, Switch off, Delete; a switched-off task is under **Switched off** and can be switched on. **Bulk upload**: a sheet with empty names gives every task to that person; the same sheet for another person makes their own.
-- [ ] Dropdown Master (0672): **Branches** > Add branch: it is in Users, in Branch, in CRM and in Branch, in forms. A designation shows its users; deleting it asks for another one and moves them; Status > Deleted > Put back. An option in a form shows how many answers use it.
-- [ ] Users > Edit (0672): week off Sunday and the 1st and 3rd Saturday: those days are W in the register and no tasks come. Reports to two people: a Manager in either place sees the person.
-- [ ] Attendance > Setup > Holidays (0672): a holiday for one department without one person: HO for the others, a normal day for that person and for other departments.
+- [ ] Task Control > Assigned (0674; Templates is gone, its old links open Assigned): open a person; **Edit** changes Daily to Weekly; **More** has Start date, Run now, Switch off, Delete; a switched-off task is under **Switched off** and can be switched on. **Bulk upload**: a sheet with empty names gives every task to that person; the same sheet for another person makes their own.
+- [ ] Dropdown Master (0674): **Branches** > Add branch: it is in Users, in Branch, in CRM and in Branch, in forms. A designation shows its users; deleting it asks for another one and moves them; Status > Deleted > Put back. An option in a form shows how many answers use it.
+- [ ] Users > Edit (0674): week off Sunday and the 1st and 3rd Saturday: those days are W in the register and no tasks come. Reports to two people: a Manager in either place sees the person.
+- [ ] Attendance > Setup > Holidays (0674): a holiday for one department without one person: HO for the others, a normal day for that person and for other departments.
 - [ ] Phone width: Query Studio question card first, library below; Task Control bar stacks.
 
 ## Attendance and Developer Mode (2026-12-19, migration 0587)

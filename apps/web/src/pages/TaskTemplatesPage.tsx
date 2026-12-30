@@ -76,7 +76,7 @@ const TAB_LABELS: Readonly<Record<TaskControlTab, string>> = {
 
 function initialTab(available: readonly TaskControlTab[]): TaskControlTab {
   const asked = new URLSearchParams(window.location.search).get("tab");
-  // The Templates tab became part of Assigned (0672); older links still name it.
+  // The Templates tab became part of Assigned (0674); older links still name it.
   const requested = available.find((item) => item === (asked === "templates" ? "assigned" : asked));
   return requested ? requested : (available[0] ?? "overview");
 }

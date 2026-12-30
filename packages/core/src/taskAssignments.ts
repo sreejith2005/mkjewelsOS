@@ -24,7 +24,7 @@ export type AssignedTask = Readonly<{
   /** False: set for another branch or department, so the person does not get it on their Tasks page. */
   shown: boolean;
 }>;
-/** A repeating task that makes no work now: switched off, or past its last day (0672). */
+/** A repeating task that makes no work now: switched off, or past its last day (0674). */
 export type OffTask = Pick<AssignedTask, "item_id" | "title" | "schedule_kind" | "recurrence_rule" | "starts_on" | "planned_time" | "due_time"> & Readonly<{ is_active: boolean }>;
 export type PersonTaskList = Readonly<{ person: Readonly<{ id: string; name: string }>; tasks: readonly AssignedTask[]; off?: readonly OffTask[] }>;
 

@@ -124,7 +124,7 @@ export async function changeMasterOption(input: {
   invalidateMasterOptions();
 }
 
-/** Where one option is used (0672): the people who have it, the settings that name it, and how often elsewhere. */
+/** Where one option is used (0674): the people who have it, the settings that name it, and how often elsewhere. */
 export type DropdownOptionUse = Readonly<{
   id: string; people: readonly Readonly<{ id: string; name: string; place: string; active: boolean }>[] | null;
   settings: readonly string[]; uses: readonly Readonly<{ area: string; count: number }>[];
@@ -133,7 +133,7 @@ export type DropdownUsage = Readonly<{ /** Codes the app needs: these options ca
 export async function loadDropdownUsage(masterType: string): Promise<DropdownUsage> {
   const { data, error } = await db().rpc("dropdown_usage", { p_master_type: masterType });
   if (error) throw new Error(error.message);
-  // Built by dropdown_usage() in migration 0672.
+  // Built by dropdown_usage() in migration 0674.
   const answer = data as unknown as { fixed: boolean; options: DropdownOptionUse[] };
   return { fixed: answer.fixed, options: new Map(answer.options.map((option) => [option.id, option])) };
 }

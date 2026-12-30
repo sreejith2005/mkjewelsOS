@@ -2,7 +2,7 @@ import { X } from "@/components/icons";
 
 type Person = Readonly<{ id: string; employee_name: string }>;
 
-/** Who a person reports to: the first is the main one, the others count as managers as well (0672). */
+/** Who a person reports to: the first is the main one, the others count as managers as well (0674). */
 export function ManagersPicker({ people, value, onChange }: Readonly<{ people: readonly Person[]; value: readonly string[]; onChange: (value: string[]) => void }>) {
   return <div className="min-w-0"><label className="block"><span className="label">Reports to</span>
     <select className="field" disabled={value.length > 5} onChange={(event) => { if (event.target.value) onChange([...value, event.target.value]); }} value="">

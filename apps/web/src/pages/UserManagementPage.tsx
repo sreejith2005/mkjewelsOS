@@ -243,7 +243,7 @@ export function EditUser({
     try {
       const { week_off, user_role, account_status, official_email, personal_email, first_name, last_name, username, managers, ...rest } = draft;
       const more = managers.slice(1);
-      // The other managers are sent only when they changed, so everything else still saves before migration 0672 is applied.
+      // The other managers are sent only when they changed, so everything else still saves before migration 0674 is applied.
       const details = { ...rest, reports_to_user_id: managers[0] ?? "", ...(more.join() === (user.more_manager_ids ?? []).join() ? {} : { more_manager_ids: more }) };
       // Only a changed email is sent, so everything else still saves before migration 0622 is applied.
       const emails = { ...(official_email.trim() === (user.official_email ?? "") ? {} : { official_email }), ...(personal_email.trim() === (user.personal_email ?? "") ? {} : { personal_email }) };
