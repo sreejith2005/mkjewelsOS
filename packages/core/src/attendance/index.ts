@@ -69,7 +69,7 @@ export type AttendanceShift = Readonly<{ id: string; name: string; kind: ShiftKi
 
 export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
-  can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; payroll: boolean; /** Sees the team as a Process Coordinator (0664). */ coordinates?: boolean; /** Salary: 0 own slips only, 1 sees, 2 changes, 3 decides who does; and the same over every store (0625). */ salary?: number; salary_all?: number }>;
+  can: Readonly<{ check_in: boolean; view_team: boolean; review: boolean; manage: boolean; /** Setup > Rules (0675); missing before it, when Set up attendance covered it. */ rules?: boolean; payroll: boolean; /** Sees the team as a Process Coordinator (0664). */ coordinates?: boolean; /** Salary: 0 own slips only, 1 sees, 2 changes, 3 decides who does; and the same over every store (0625). */ salary?: number; salary_all?: number }>;
   settings: Readonly<{ shift_start: string; shift_end: string; grace_minutes: number; max_accuracy_m: number; auto_absent: boolean; absent_after: string; /** The shift they are in today (0671). */ shift?: AttendanceShift | null }>;
   rule: Readonly<{ check_mode: "assigned" | "anywhere"; allow_outside: boolean; must_check_in: boolean; /** Left out of check-in under Setup > Rules (0621). */ skipped?: boolean }>;
   locations: readonly AttendanceLocation[];
@@ -186,7 +186,7 @@ export function changedFields(change: Pick<AttendanceChange, "old" | "new">): re
 export type SalaryUnit = "days" | "hours";
 type SlipHead = Readonly<{
   user_id: string; name: string; code: string | null; designation: string | null; department: string | null; joined_on: string | null; month: string; unit: SalaryUnit;
-  ready: boolean; complete: boolean; group: string | null; full_day_hours: number; divisor: number;
+  /** Has a salary and attendance in the month (0675): there is something to pay and to publish. */ ready: boolean; salary_set?: boolean; has_attendance?: boolean; complete: boolean; group: string | null; full_day_hours: number; divisor: number;
   units: Readonly<{ total: number; present: number; late: number; effective: number; credit: number; absent: number; open: number }>;
   counts: Readonly<Record<string, number>>;
   gross: number; net: number; note: string | null; notes: readonly string[];
@@ -200,6 +200,8 @@ export type SalarySlip = SlipHead & Readonly<{
   deductions: Readonly<{ other: number; pf: number; pt: number; esic: number; total: number; pf_percent: number; pf_base: number; esic_percent: number }>;
   balance: number; adjust?: SalaryAdjust;
 }>;
+/** One day of a salary (attendance_salary_days, 0675): `paid` and `extra` in days, or hours for someone paid by the hour. */
+export type SalaryDay = Readonly<{ day: string; status: AttendanceStatus | "no_data"; off: "week_off" | "holiday" | null; in: string | null; out: string | null; minutes: number | null; late: boolean; paid: number; extra: number }>;
 type Pair = readonly [a: number, b: number];
 /** Slips worked out by 0625, in two parts. */
 export type SplitSalarySlip = SlipHead & Readonly<{
@@ -334,4 +336,20 @@ export function shiftMonths(iso: string, months: number): string {
   const [y, m] = iso.split("-").map(Number) as [number, number];
   const date = new Date(Date.UTC(y, m - 1 + months, 1));
   return date.toISOString().slice(0, 10);
+}
+
+/** The kinds of days a salary is counted from, in the order they are explained (0675). */
+const SALARY_DAY_KINDS = [
+  { id: "full", label: "Full days", statuses: ["present"] }, { id: "half", label: "Half days", statuses: ["half_day"] }, { id: "short", label: "Less than half a day", statuses: ["short"] },
+  { id: "no_out", label: "No check-out, half a day until corrected", statuses: ["missing_out"] }, { id: "duty", label: "Tour / on duty", statuses: ["on_duty"] },
+  { id: "leave", label: "Approved leave", statuses: ["leave", "half_leave"] }, { id: "off_worked", label: "Week offs and holidays worked", statuses: [] }, { id: "off", label: "Week offs and holidays", statuses: ["week_off", "holiday"] },
+  { id: "excused", label: "Does not have to check in", statuses: ["no_record"] }, { id: "absent", label: "Absent", statuses: ["absent"] },
+  { id: "no_data", label: "No attendance record", statuses: ["before_start", "no_data"] }, { id: "not_joined", label: "Before joining", statuses: ["not_joined"] }, { id: "open", label: "Still to come", statuses: ["working", "not_yet", "upcoming"] },
+] as const satisfies readonly Readonly<{ id: string; label: string; statuses: readonly SalaryDay["status"][] }>[];
+export type SalaryDayGroup = Readonly<{ id: (typeof SALARY_DAY_KINDS)[number]["id"]; label: string; days: number; paid: number }>;
+const cents = (value: number) => Math.round(value * 100) / 100;
+/** The days of a month by kind, with what each kind pays in days or hours. Kinds with no day are left out. */
+export function salaryDayGroups(days: readonly SalaryDay[]): readonly SalaryDayGroup[] {
+  const kind = (day: SalaryDay) => day.off && day.in ? "off_worked" : SALARY_DAY_KINDS.find((item) => (item.statuses as readonly string[]).includes(day.status))?.id;
+  return SALARY_DAY_KINDS.map(({ id, label }) => { const of = days.filter((day) => kind(day) === id); return { id, label, days: of.length, paid: cents(of.reduce((sum, day) => sum + day.paid, 0)) }; }).filter((group) => group.days > 0);
 }

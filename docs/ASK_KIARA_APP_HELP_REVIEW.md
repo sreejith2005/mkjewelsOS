@@ -703,3 +703,11 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Task Control: no Templates; **Assigned** > **Bulk upload**, **More** (**Start date**, **Run now**, **Switch off**, **Switch on**, **Assign now**, **Delete**), **Switched off**.
 - [ ] Attendance > Setup > **Holidays**: **Add holiday**, **Departments or people**.
 - No new Kiara tool: these are settings. No new permission: "dropdowns.manage", "organization.manage", "users.manage", "tasks.view_all" / "tasks.delete" and "attendance.manage" decide as before; moving users off a deleted designation also needs "permissions.manage".
+
+## 30 December 2026: salary from real attendance (0675)
+
+- [ ] Attendance > **Salary** > **Calculation**: month, store, **Find a person**; a person opens **Attendance**, **Salary earned**, **Added and cut** and **Day by day**. Only for people who see that salary.
+- [ ] A month without attendance: **No attendance in this month**, no slip. The month that is not over says when its salary is ready.
+- [ ] Setup > **Shifts**: **From which day does this change count?** with **Start of this month**, **Today**, **Start of next month**, **Another day**.
+- [ ] Setup > **Rules** shows only with the new permission **Change attendance rules** (Super Admin and Admin; not HR).
+- No new Kiara tool: Kiara never reads salary. Developer Mode: new part Attendance > Salary > Calculation.

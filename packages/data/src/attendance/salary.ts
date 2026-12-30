@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import { oneSalary, type OldSalarySlip, type SalaryAccess, type SalaryAccessKind, type SalaryAdjust, type SalaryGroup, type SalaryLetterhead, type SalaryPeople, type SalarySettings, type SalarySlip, type SalaryUnit, type SplitSalarySlip, type StoredSalarySlip } from "@jewelos/core/attendance";
+import { oneSalary, type OldSalarySlip, type SalaryAccess, type SalaryAccessKind, type SalaryAdjust, type SalaryDay, type SalaryGroup, type SalaryLetterhead, type SalaryPeople, type SalarySettings, type SalarySlip, type SalaryUnit, type SplitSalarySlip, type StoredSalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Salary (0625). The database decides whose amounts each person may read and change; nothing reads the tables.
@@ -11,6 +11,8 @@ async function call<T, N extends keyof AttendanceFunctions = keyof AttendanceFun
 }
 const one = <T extends StoredSalarySlip>(slip: T | SplitSalarySlip) => (slip.sheet === 1 ? oneSalary(slip) : slip) as Exclude<T, SplitSalarySlip> | SalarySlip;
 export const loadSalary = async (month: string): Promise<readonly SalarySlip[]> => (await call<readonly (SalarySlip | SplitSalarySlip)[]>("attendance_salary", { p_month: month })).map(one<SalarySlip>);
+/** Every day of the month with what it pays (0675). */
+export const loadSalaryDays = (user: string, month: string) => call<readonly SalaryDay[]>("attendance_salary_days", { p_user: user, p_month: month });
 export const publishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_publish", { p_month: month, p_users: [...users] });
 /** Takes published slips back; answers how many there were. */
 export const unpublishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_unpublish", { p_month: month, p_users: [...users] });

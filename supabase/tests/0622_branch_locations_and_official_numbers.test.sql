@@ -49,6 +49,8 @@ create function pg_temp.sign_out() returns void language sql as $$
 
 
 grant select on fx to authenticated;
+-- The rules have their own right since 0675; here HR is given it.
+insert into public.user_permission_overrides (user_profile_id, tenant_id, permission_key, effect) values (pg_temp.fid('profile_hr'), pg_temp.fid('tenant'), 'attendance.rules', 'grant');
 create function pg_temp.back(p_who text) returns void language sql as $$
   update attendance.punches set at = at - interval '5 minutes' where user_profile_id = pg_temp.fid('profile_' || p_who) $$;
 

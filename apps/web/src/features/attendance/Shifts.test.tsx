@@ -48,9 +48,14 @@ it("moves people between shifts and says where they are now", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Evening/ }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText("Nine hours")).toBeTruthy();
-  expect(screen.queryByLabelText(/from$/)).toBeNull();
+  expect(screen.queryByRole("group", { name: /From which day/ })).toBeNull();
+  expect(dialog.getByText(/^8 hours or more is a full day, from 4 hours it is a half day.* A check-in after 2:10 pm is late\.$/)).toBeTruthy();
   fireEvent.click(box("Asha Demo")); fireEvent.click(box("Bina Demo"));
-  fireEvent.change(screen.getByLabelText("1 joining, 1 leaving from"), { target: { value: "2026-12-15" } });
+  const start = within(screen.getByRole("group", { name: "From which day does this change count?" }));
+  expect(start.getByText(/Bina Demo\. From .* counted by this shift/)).toBeTruthy(); expect(start.getByText(/Asha Demo\. From .* company times/)).toBeTruthy();
+  expect(start.queryByLabelText("Day")).toBeNull();
+  fireEvent.click(start.getByRole("radio", { name: "Another day" }));
+  fireEvent.change(start.getByLabelText("Day"), { target: { value: "2026-12-15" } });
   expect(await save()).toMatchObject({ id: "s1", version: 3, kind: "fixed", shift_start: "14:00", grace_minutes: 10, from: "2026-12-15", add: ["b"], remove: ["a"] });
 });
 

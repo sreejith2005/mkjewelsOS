@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ShiftKind } from "@jewelos/core/attendance";
+import { shiftMonths, type ShiftKind } from "@jewelos/core/attendance";
 import { loadAttendancePeople, loadShifts, removeShift, saveShift, type AttendancePerson, type AttendanceSettings, type ShiftSetup } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Pencil, Plus } from "@/components/icons";
@@ -10,7 +10,7 @@ import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dayLabel, indiaToday, useAttendanceLoad } from "./parts";
-import { hoursText, SHIFT_KIND, shiftText } from "./shift";
+import { clockTime, hoursText, SHIFT_KIND, shiftText } from "./shift";
 
 const KINDS: readonly Readonly<{ id: ShiftKind; hint: string }>[] = [
   { id: "fixed", hint: "A start and an end time. Late after the start. Paid by days." },
@@ -40,6 +40,35 @@ export function Shifts({ settings }: Readonly<{ settings: AttendanceSettings }>)
 type Draft = Readonly<{ name: string; kind: ShiftKind; start: string; end: string; grace: string; full: string; half: string }>;
 const minutes = (hours: string) => Math.round(Number(hours) * 60);
 
+/** What a day of this shift pays, in words. */
+function dayRule({ kind, start, grace, full, half }: Draft): string {
+  const [f, h] = [hoursText(minutes(full)), hoursText(minutes(half))];
+  if (kind === "hours") return `Paid for the hours worked. A week off or holiday counts as ${f}.`;
+  const [hour = 0, minute = 0] = start.split(":").map(Number); const late = hour * 60 + minute + (Number(grace) || 0);
+  const after = clockTime(`${String(Math.floor(late / 60) % 24).padStart(2, "0")}:${String(late % 60).padStart(2, "0")}`);
+  return `${f} or more is a full day, from ${h} it is a half day, and less than ${h} is not paid.${kind === "fixed" ? ` A check-in after ${after} is late.` : ""}`;
+}
+
+const listed = (names: readonly string[]) => names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+/** From which day the ticked people are in the shift, and the unticked ones no longer. */
+function ChangeStart({ joining, leaving, from, onChange }: Readonly<{ joining: readonly string[]; leaving: readonly string[]; from: string; onChange: (day: string) => void }>) {
+  const today = indiaToday(); const month = `${today.slice(0, 8)}01`; const next = shiftMonths(today, 1);
+  const choices = [{ day: month, label: "Start of this month" }, ...(today === month ? [] : [{ day: today, label: "Today" }]), { day: next, label: "Start of next month" }];
+  const [other, setOther] = useState(false);
+  const pick = (checked: boolean, label: string, hint: string, choose: () => void) => <label className={cn("flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm", checked ? "border-gold bg-tint-gold/50" : "border-task-border bg-task-bg")} key={label}>
+    <input checked={checked} className="size-4 shrink-0 accent-gold" name="shift-from" onChange={choose} type="radio" /><span><span className="block font-medium text-task-text">{label}</span>{hint ? <span className="block text-xs text-task-text-muted">{hint}</span> : null}</span></label>;
+  return <fieldset className="mt-4 rounded-2xl border border-gold/50 p-3 sm:p-4">
+    <legend className="px-1 text-sm font-semibold text-task-text">From which day does this change count?</legend>
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{choices.map((choice) => pick(!other && from === choice.day, choice.label, dayLabel(choice.day), () => { setOther(false); onChange(choice.day); }))}{pick(other, "Another day", "", () => setOther(true))}</div>
+    {other ? <label className="mt-3 block max-w-xs"><span className="label">Day</span><input className="field" onChange={(event) => onChange(event.target.value)} required type="date" value={from} /></label> : null}
+    {from ? <ul className="mt-3 space-y-1 text-sm text-task-text">
+      {joining.length ? <li><b>Joining:</b> {listed(joining)}. From {dayLabel(from)} their late marks, full and half days and salary are counted by this shift.</li> : null}
+      {leaving.length ? <li><b>Leaving:</b> {listed(leaving)}. From {dayLabel(from)} they are counted by the company times, unless you put them in another shift.</li> : null}
+      <li className="text-task-text-muted">Days before that, and published slips, stay as they are.</li>
+    </ul> : null}
+  </fieldset>;
+}
+
 function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Readonly<{ shift: ShiftSetup | null; shifts: readonly ShiftSetup[]; people: readonly AttendancePerson[]; settings: AttendanceSettings; onClose: () => void; onSaved: () => void }>) {
   const [draft, setDraft] = useState<Draft>(() => ({
     name: shift?.name ?? "", kind: shift?.kind ?? "fixed", start: shift?.shift_start ?? settings.shift_start, end: shift?.shift_end ?? settings.shift_end, grace: String(shift?.kind === "fixed" ? shift.grace_minutes : settings.grace_minutes),
@@ -62,6 +91,7 @@ function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Read
   const toggle = (ids: readonly string[], on: boolean) => setMembers((current) => { const next = new Set(current); ids.forEach((id) => { if (on) next.add(id); else next.delete(id); }); return next; });
   const add = [...members].filter((id) => !before.has(id));
   const remove = [...before].filter((id) => !members.has(id));
+  const names = (ids: readonly string[]) => ids.map((id) => people.find((person) => person.id === id)?.name ?? shift?.members.find((person) => person.id === id)?.name ?? "").filter(Boolean);
   const elsewhere = [...members].filter((id) => !people.some((person) => person.id === id)).length;
   const recounts = shift !== null && (["kind", "start", "end", "grace", "full", "half"] as const).some((key) => draft[key] !== first[key]);
   const run = (work: () => Promise<unknown>, done: string) => { setBusy(true); setFailure(null); work().then(() => { toast.success(done); onSaved(); }).catch((cause: unknown) => { setFailure(errorMessage(cause)); setBusy(false); }); };
@@ -87,6 +117,7 @@ function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Read
         {hours("full", draft.kind === "hours" ? "Hours in a day" : "Hours for a full day")}
         {draft.kind === "hours" ? null : hours("half", "Hours for a half day")}
       </div>
+      <p className="text-sm text-task-text-muted">{dayRule(draft)}</p>
       {recounts ? <Notice>Days already worked in this shift are counted again. Published slips do not change.</Notice> : null}
       <section aria-label="People in this shift">
         <h3 className="text-sm font-semibold text-task-text">People ({members.size})</h3>
@@ -103,7 +134,7 @@ function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Read
             {note ? <span className="max-w-[40%] shrink-0 break-words text-right text-xs text-task-text-muted">{note}</span> : null}</label></li>;
         })}</ul>
         {elsewhere ? <p className="mt-2 text-xs text-task-text-muted">And {elsewhere} of other stores.</p> : null}
-        {add.length || remove.length ? <label className="mt-3 block max-w-xs"><span className="label">{[add.length ? `${add.length} joining` : "", remove.length ? `${remove.length} leaving` : ""].filter(Boolean).join(", ")} from</span><input className="field" onChange={(event) => setFrom(event.target.value)} required type="date" value={from} /></label> : null}
+        {add.length || remove.length ? <ChangeStart from={from} joining={names(add)} leaving={names(remove)} onChange={setFrom} /> : null}
       </section>
       {failure ? <Notice tone="danger">{failure}</Notice> : null}
       <div className="flex flex-wrap justify-end gap-2">

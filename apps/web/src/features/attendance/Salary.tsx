@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
-import { ChevronLeft, ChevronRight, Printer, Send, Undo2 } from "@/components/icons";
+import { Printer, Send, Undo2 } from "@/components/icons";
 import { shiftMonths, type OldSalarySlip, type SalaryAdjust, type SalaryLetterhead, type SalarySlip } from "@jewelos/core/attendance";
 import { loadLetterhead, loadPayslips, loadSalary, publishSalary, saveSalaryAdjust, unpublishSalary } from "@jewelos/data/attendance/salary";
 import { toast } from "sonner";
@@ -11,18 +11,22 @@ import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi
 import { printDocument } from "@/features/marketing/kit";
 import { errorMessage } from "@/lib/format";
 import { indiaToday, monthLabel, rupees, Segmented, useAttendanceLoad } from "./parts";
+import { useFeatureOpen } from "@/lib/features";
 import { SalaryAccessList } from "./SalaryAccess";
+import { SalaryCalculation } from "./SalaryCalculation";
+import { MonthNotice, monthEnded, MonthSwitch, salaryMissing } from "./salaryMonth";
 import { SalaryGroups } from "./SalaryGroups";
 import { SalaryPay } from "./SalaryPay";
 import { SalarySlipDetails } from "./SalarySlipDetails";
 import { SalarySheetView, SHEET_PRINT, SLIP_FORMATS, type SlipFormat } from "./SalarySheetView";
 
-type View = "payroll" | "pay" | "groups" | "details" | "access" | "mine";
+type View = "payroll" | "calculation" | "pay" | "groups" | "details" | "access" | "mine";
 
 /** `level` and `all` come from the database (0625): 0 own slips only, 1 sees, 2 changes, 3 decides who does; `all` the same over every store. */
 export function Salary({ level, all, search, navigate }: Readonly<{ level: number; all: number; search: string; navigate: (to: string) => void }>) {
+  const featureOpen = useFeatureOpen();
   const views: readonly Readonly<{ id: View; label: string }>[] = [
-    ...(level >= 1 ? [{ id: "payroll" as const, label: "Payroll" }, { id: "pay" as const, label: "Monthly salary" }] : []),
+    ...(level >= 1 ? [{ id: "payroll" as const, label: "Payroll" }, ...(featureOpen("attendance.salary.calculation") ? [{ id: "calculation" as const, label: "Calculation" }] : []), { id: "pay" as const, label: "Monthly salary" }] : []),
     ...(all >= 2 ? [{ id: "groups" as const, label: "PF and PT" }, { id: "details" as const, label: "Slip details" }] : []),
     ...(level >= 3 ? [{ id: "access" as const, label: "Who sees salary" }] : []),
     { id: "mine", label: "My slips" },
@@ -32,7 +36,7 @@ export function Salary({ level, all, search, navigate }: Readonly<{ level: numbe
   return (
     <div className="space-y-3">
       {views.length > 1 ? <Segmented label="Salary view" onChange={(next) => navigate(`/attendance?tab=salary&view=${next}`)} options={views} value={view} /> : null}
-      {view === "payroll" ? <Payroll /> : view === "pay" ? <SalaryPay /> : view === "groups" ? <SalaryGroups /> : view === "details" ? <SalarySlipDetails /> : view === "access" ? <SalaryAccessList onChanged={(gone) => { if (gone) window.location.assign("/attendance?tab=salary"); }} /> : <MySlips />}
+      {view === "payroll" ? <Payroll /> : view === "calculation" ? <SalaryCalculation /> : view === "pay" ? <SalaryPay /> : view === "groups" ? <SalaryGroups /> : view === "details" ? <SalarySlipDetails /> : view === "access" ? <SalaryAccessList onChanged={(gone) => { if (gone) window.location.assign("/attendance?tab=salary"); }} /> : <MySlips />}
     </div>
   );
 }
@@ -80,7 +84,7 @@ function Payroll() {
   const allTicked = tickable.length > 0 && tickable.every((slip) => ticked.has(slip.user_id));
   const tick = (users: readonly SalarySlip[], on: boolean) => setTicked((current) => { const next = new Set(current); for (const { user_id } of users) { if (on) next.add(user_id); else next.delete(user_id); } return next; });
   const goTo = (next: string) => { setMonth(next); setTicked(new Set()); };
-  const ended = month < indiaToday().slice(0, 8) + "01";
+  const ended = monthEnded(month);
   const shown = (state.data ?? []).find((slip) => slip.user_id === open) ?? null;
   const run = (action: "publish" | "unpublish", of: readonly SalarySlip[]) => {
     const text = action === "publish" ? "Each person will see theirs. Publishing again replaces them." : "They will no longer see the slip. It can be published again.";
@@ -98,17 +102,16 @@ function Payroll() {
   const sum = (pick: (slip: SalarySlip) => number) => rupees(Math.round(ready.reduce((total, slip) => total + pick(slip), 0) * 100) / 100);
   return (
     <SectionCard
-      action={<div className="flex flex-wrap gap-2"><Button disabled={!ready.length || printing} onClick={printAll} variant="secondary"><Printer className="size-4" />Print all slips</Button><ActionMenu disabled={busy || menu.every((entry) => entry.disabled)} items={menu} label="Publish slips"><Send className="size-4" />Publish slips{chosen.length ? ` (${chosen.length})` : ""}</ActionMenu></div>}
+      action={<div className="flex flex-wrap gap-2"><Button disabled={!ready.length || !ended || printing} onClick={printAll} variant="secondary"><Printer className="size-4" />Print all slips</Button><ActionMenu disabled={busy || menu.every((entry) => entry.disabled)} items={menu} label="Publish slips"><Send className="size-4" />Publish slips{chosen.length ? ` (${chosen.length})` : ""}</ActionMenu></div>}
       title="Payroll"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button aria-label="Previous month" className="min-h-9 px-2" onClick={() => goTo(shiftMonths(month, -1))} variant="ghost"><ChevronLeft className="size-4" /></Button>
-        <span className="min-w-32 text-center text-sm font-semibold text-task-text">{monthLabel(month)}</span>
-        <Button aria-label="Next month" className="min-h-9 px-2" disabled={!ended} onClick={() => goTo(shiftMonths(month, 1))} variant="ghost"><ChevronRight className="size-4" /></Button>
+        <MonthSwitch month={month} onChange={goTo} />
         <select aria-label="Store" className="field w-auto min-w-36" onChange={(event) => setStore(event.target.value)} value={store}><option value="">All stores</option>{stores.map((name) => <option key={name}>{name}</option>)}</select>
         <input aria-label="Find a person" className="field w-48" onChange={(event) => setQuery(event.target.value)} placeholder="Find a person" type="search" value={query} />
         <Segmented label="Slip format" onChange={setFormat} options={SLIP_FORMATS} value={format} />
       </div>
+      <MonthNotice month={month} />
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : !slips.length ? <EmptyState title="Nobody here" /> : (
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
           <table className="w-full min-w-[52rem] text-sm">
@@ -128,8 +131,8 @@ function Payroll() {
                     <td className="px-3 py-2 tabular-nums">{rupees(slip.deductions.total)}</td>
                     <td className="px-3 py-2 tabular-nums">{rupees(additions(slip))}</td>
                     <td className="px-3 py-2 font-semibold tabular-nums text-task-text">{rupees(slip.net)}</td>
-                  </> : <td className="px-3 py-2 text-task-overdue" colSpan={6}>Monthly salary not set</td>}
-                  <td className="px-3 py-2 text-xs text-task-text-muted">{slip.published ? `${rupees(slip.published.net)}${slip.published.net !== slip.net ? " (changed since)" : ""}` : "—"}</td>
+                  </> : <td className="px-3 py-2 text-task-overdue" colSpan={6}>{salaryMissing(slip)}</td>}
+                  <td className="px-3 py-2 text-xs text-task-text-muted">{slip.published ? `${rupees(slip.published.net)}${!slip.ready || slip.published.net !== slip.net ? " (changed since)" : ""}` : "—"}</td>
                 </tr>
               ))}
               {ready.length > 1 ? <tr className="font-semibold text-task-text"><td /><td className="px-3 py-2.5">Total of {ready.length}</td><td className="px-3 tabular-nums">{sum((slip) => slip.gross)}</td><td /><td className="px-3 tabular-nums">{sum((slip) => slip.earned)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.deductions.total)}</td><td className="px-3 tabular-nums">{sum(additions)}</td><td className="px-3 tabular-nums">{sum((slip) => slip.net)}</td><td /></tr> : null}
@@ -163,10 +166,11 @@ export function SlipDialog({ slip, letterhead, onClose, onChanged, format: first
       <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
         <div className="mr-auto"><Segmented label="Slip format" onChange={setFormat} options={SLIP_FORMATS} value={format} /></div>
         {onChanged && slip.adjust && slip.can_change && slip.ready ? <Button onClick={() => setChanging((value) => !value)} variant="secondary">Change this month</Button> : null}
-        <Button disabled={!slip.ready} onClick={() => printDocument(page.current, `${slip.name} - ${monthLabel(slip.month)} - ${format === "slip" ? "Salary slip" : "Detailed salary slip"}`, SHEET_PRINT)}><Printer className="size-4" />Print or save as PDF</Button>
+        <Button disabled={!slip.ready || !monthEnded(slip.month)} onClick={() => printDocument(page.current, `${slip.name} - ${monthLabel(slip.month)} - ${format === "slip" ? "Salary slip" : "Detailed salary slip"}`, SHEET_PRINT)}><Printer className="size-4" />Print or save as PDF</Button>
       </div>
+      {slip.ready ? null : <div className="mb-3"><Notice>{salaryMissing(slip)}. There is no slip to print or publish.</Notice></div>}
       {changing && slip.adjust ? <MonthChanges key={slip.month} month={slip.month} onSaved={async () => { await onChanged?.(); setChanging(false); }} start={slip.adjust} userId={slip.user_id} /> : null}
-      <div className="-mx-2 overflow-x-auto rounded-xl border border-task-border sm:mx-0"><div className="min-w-[40rem]" ref={page}><SalarySheetView format={format} letterhead={letterhead} sheet={slip} /></div></div>
+      {slip.ready ? <div className="-mx-2 overflow-x-auto rounded-xl border border-task-border sm:mx-0"><div className="min-w-[40rem]" ref={page}><SalarySheetView format={format} letterhead={letterhead} sheet={slip} /></div></div> : null}
     </Modal>
   );
 }
