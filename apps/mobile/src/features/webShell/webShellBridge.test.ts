@@ -198,6 +198,9 @@ describe("calling bridge (migration 0588)", () => {
     expect(parseWebShellMessage(message({ kind: "calls.ack", requestId: "r5", entryIds: [] }))).toBeNull();
   });
   it("reads app 7's SIM commands (migration 0665)", () => {
+    expect(parseWebShellMessage(message({ kind: "calls.form", requestId: "r9", on: true }))).toEqual({ kind: "calls.form", requestId: "r9", on: true });
+    expect(parseWebShellMessage(message({ kind: "calls.form", requestId: "r9", on: "yes" }))).toBeNull();
+    expect(parseWebShellMessage(message({ kind: "calls.access", requestId: "r9", what: "popup_background" }))).toEqual({ kind: "calls.access", requestId: "r9", what: "popup_background" });
     for (const kind of ["calls.sims", "calls.sims_changed", "calls.diagnostics", "calls.restart"]) expect(parseWebShellMessage(message({ kind, requestId: "r8", extra: 1 }))).toEqual({ kind, requestId: "r8" });
     expect(parseWebShellMessage(message({ kind: "calls.sims" }))).toBeNull();
   });
@@ -240,7 +243,7 @@ describe("calling bridge (migration 0588)", () => {
     expect(isCallsBridgeAuthorized(raw, null)).toBe(false);
   });
   it("tells the page about the calling bridge only with a valid nonce", () => {
-    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 8");
+    expect(webShellInjectedScript(undefined, "e".repeat(64))).toContain("__jewelosCallsVersion = 9");
     expect(webShellInjectedScript(undefined, "not-a-nonce")).not.toContain("__jewelosCallsBridgeNonce");
   });
 });

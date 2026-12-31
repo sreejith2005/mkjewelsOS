@@ -48,6 +48,18 @@ object CallStore {
   /** JewelOS comes to the front when a call with a client ends, so its sheet is filled in at once (migration 0591). */
   fun popupEnabled(context: Context): Boolean = prefs(context).getBoolean("popup", false)
   fun enablePopup(context: Context) { prefs(context).edit().putBoolean("popup", true).apply() }
+  /**
+   * App 9: the after-call form is asked for after every call on an official SIM, also with a number JewelOS does not know
+   * yet. Told by the page for the person signed in (`calls.form`: they may call and this phone has an official SIM), and
+   * forgotten when they sign out. Without it only calls with known clients open the form.
+   */
+  fun setFormForEveryCall(context: Context, on: Boolean) { prefs(context).edit().putBoolean("formEveryCall", on).apply() }
+  fun formForEveryCall(context: Context): Boolean = prefs(context).getBoolean("formEveryCall", false) && CallSims.byNumber(context)
+  /** Whether a call with this number opens the form when it ends. The SIM was checked before. */
+  fun asksForForm(context: Context, number: String?): Boolean = formForEveryCall(context) || isClient(context, number)
+  /** Xiaomi and Vivo: the person was taken to the maker's own pop-up permission (CallPopup.background). */
+  fun backgroundPopupOpened(context: Context): Boolean = prefs(context).getBoolean("backgroundPopupOpened", false)
+  fun confirmBackgroundPopup(context: Context) { prefs(context).edit().putBoolean("backgroundPopupOpened", true).apply() }
   /** The JewelOS web origin, told by the app itself (never by the page); the floating after-call window loads it. */
   fun webOrigin(context: Context): String? = prefs(context).getString("webOrigin", null)
   fun setWebOrigin(context: Context, origin: String) { if (origin != webOrigin(context)) prefs(context).edit().putString("webOrigin", origin).apply() }
@@ -268,9 +280,10 @@ object CallStore {
 
   /**
    * Whether JewelOS should come to the front for the call that ended; `dialledAt`: a call dialled from the phone's own
-   * dialler started then, so its number decides once Android has written it.
+   * dialler started then, so its number decides once Android has written it. `placed`: a call placed from JewelOS, whose own
+   * form already waits behind the dialler.
    */
-  data class Ended(val popup: Boolean, val dialledAt: Long? = null)
+  data class Ended(val popup: Boolean, val dialledAt: Long? = null, val placed: Boolean = false)
 
   /**
    * The page found that a number is a client's (migration 0595): JewelOS opens the moment a call with it ends, also
@@ -301,7 +314,7 @@ object CallStore {
       // An idle report from before the dialler connected is not the end of this call.
       if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized Ended(false)
       closeActive(context, active, now)
-      return@synchronized Ended(true)
+      return@synchronized Ended(true, placed = true)
     }
     val ringing = read(context, "ringing") ?: return@synchronized Ended(false, dialledAt)
     write(context, "ringing", null)
@@ -321,8 +334,8 @@ object CallStore {
     }
     // On a phone that also has a personal SIM, the history says first which SIM rang.
     if (CallSims.byNumber(context) && !CallSims.check(context).allOffice) return@synchronized Ended(false, started0)
-    // Only a client's call that was answered brings JewelOS forward for its sheet.
-    Ended(ringing.optBoolean("client") && ringing.has("offhookAt"))
+    // Only an answered call asks for its form: a client's, or (app 9) any on a phone with official SIMs only.
+    Ended((ringing.optBoolean("client") || formForEveryCall(context)) && ringing.has("offhookAt"))
   }
 
   /** The number of the newest outgoing call Android wrote since `since`, for the popup (migration 0595); by official number (app 7) also an answered incoming one, and only on an official SIM. */

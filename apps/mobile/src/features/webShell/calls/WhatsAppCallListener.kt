@@ -3,6 +3,7 @@ package com.jewelos.mobile.calls
 import android.Manifest
 import android.app.Notification
 import android.content.ComponentName
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -90,7 +91,7 @@ object WhatsAppCalls {
     add(context, inbound, number, call.optLong("startedAt", now), now, connectedAt)
     CallsModule.emit(JSONObject().put("kind", "calls.changed"))
     // Only for the call placed from JewelOS: the phone cannot tell a client's call from a friend's (the page can).
-    if (popup) CallPopup.show(context)
+    if (popup) CallPopup.show(context, placed = true)
   }
 
   /** WhatsApp's "Missed voice call": a call that rang while no call notification was seen (the phone was locked, say). */
@@ -140,11 +141,44 @@ object CallPopup {
   fun accessIntent(context: Context): Intent =
     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-  fun show(context: Context) {
-    if (!CallStore.popupEnabled(context) || !canDraw(context)) return
+  /** The form comes over other apps: the person allowed it, and Android does. */
+  fun ready(context: Context): Boolean = CallStore.popupEnabled(context) && canDraw(context)
+
+  private fun maker(vararg names: String) = Build.MANUFACTURER.lowercase().let { maker -> names.any { maker.contains(it) } }
+
+  /**
+   * Xiaomi and Vivo ask one permission more before an app may open a window while another app is on the screen (app 9).
+   * "allowed" only where the phone tells it, "ask" until the person was taken there once, then "opened": a phone that does
+   * not tell must not keep the person waiting.
+   */
+  fun background(context: Context): String {
+    val xiaomi = maker("xiaomi", "redmi", "poco")
+    if (!xiaomi && !maker("vivo", "iqoo")) return "not_needed"
+    if (xiaomi) {
+      // Xiaomi's own switch "Display pop-up windows while running in the background"; it has no public name.
+      val mode = try {
+        AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+          .invoke(context.getSystemService(Context.APP_OPS_SERVICE), XIAOMI_BACKGROUND_WINDOW, context.applicationInfo.uid, context.packageName) as? Int
+      } catch (error: Exception) { null }
+      if (mode == AppOpsManager.MODE_ALLOWED) return "allowed"
+    }
+    return if (CallStore.backgroundPopupOpened(context)) "opened" else "ask"
+  }
+
+  /** The maker's page with that permission, best first; the caller ends with the app's own settings. */
+  fun backgroundPages(context: Context): List<Intent> = listOf(
+    Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", context.packageName),
+    Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", context.packageName),
+    Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity").putExtra("packagename", context.packageName),
+  )
+  private const val XIAOMI_BACKGROUND_WINDOW = 10021
+
+  /** `placed`: the call was placed from JewelOS, which shows the form itself while it is on the screen. */
+  fun show(context: Context, placed: Boolean = false) {
+    if (!ready(context)) return
     // App 4 (owner 2026-12-22): the after-call form floats over whatever is on the screen, like Runo's; JewelOS itself
     // comes forward only when the floating window cannot be shown.
-    if (CallOverlay.show(context)) return
+    if (CallOverlay.show(context, overJewelOS = !placed && CallStore.formForEveryCall(context))) return
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     try { context.startActivity(intent) } catch (error: Exception) { /* Android refused: the sheet waits in JewelOS */ }

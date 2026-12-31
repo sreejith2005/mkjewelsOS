@@ -38,6 +38,7 @@ import java.util.concurrent.RejectedExecutionException
  *   calls.mark     a client's number: open JewelOS when a call with it ends (app 2; remembered since app 3)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  *   calls.diagnostics  what Call Diagnostics shows about the phone, never about its calls (app 8, migration 0668)
+ *   calls.form     whether every call on an official SIM asks for the after-call form (app 9)
  *   calls.restart  "Retry connection": start the background service again and hand the calls over now (app 8)
  *
  * Every command is answered, with its result or a short code. Since app 8 on two queues: reading the call history, looking
@@ -118,6 +119,10 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       }
       // The person just said which SIM is the official one: the service asks the server at once.
       "calls.sims_changed" -> { CallSync.askAgain(context); JSONObject().put("asked", AlertsService.poke()) }
+      "calls.form" -> {
+        CallStore.setFormForEveryCall(context, command.getBoolean("on"))
+        JSONObject().put("on", CallStore.formForEveryCall(context)).put("shows", CallPopup.ready(context))
+      }
       "calls.access" -> access(command.getString("what"))
       "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
       "calls.whatsapp" -> whatsapp(command)
@@ -136,7 +141,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         AlertsService.poke()
         JSONObject().put("registered", Alerts.device(context) != null)
       }
-      "alerts.unregister" -> { Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
+      "alerts.unregister" -> { CallStore.setFormForEveryCall(context, false); Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
       else -> throw IllegalArgumentException("command_rejected")
     }
   }
@@ -236,7 +241,8 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "recorder" -> { CallStore.confirmRecorder(context); Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
       // Running without battery limits: Android's own question (app 6), so one press is enough.
       "battery" -> Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      "autostart" -> return autostart()
+      "autostart" -> { Alerts.confirmAutostart(context); return firstPage(AUTOSTART_PAGES.map { (app, page) -> Intent().setClassName(app, page) }) }
+      "popup_background" -> { CallStore.confirmBackgroundPopup(context); return firstPage(CallPopup.backgroundPages(context)) }
       else -> throw IllegalArgumentException("command_rejected")
     }
     val activity = currentActivity() ?: throw IllegalStateException("activity_required")
@@ -250,14 +256,13 @@ class CallsCommands(private val context: Context, private val currentActivity: (
   }
 
   /**
-   * Xiaomi, Oppo, Vivo and others stop an app in the background unless it is switched on in their own list (app 6). Its
-   * page has no official address and Android cannot say whether it is on: the person is taken there once; a phone without
-   * the known page opens the app's own settings.
+   * Xiaomi, Oppo, Vivo and others have switches of their own: running in the background (app 6), pop-ups over other apps
+   * (app 9). Their pages have no official address: the person is taken to the first one this phone knows, else to the
+   * app's own settings.
    */
-  private fun autostart(): JSONObject {
+  private fun firstPage(known: List<Intent>): JSONObject {
     val activity = currentActivity() ?: throw IllegalStateException("activity_required")
-    Alerts.confirmAutostart(context)
-    val pages = AUTOSTART_PAGES.map { (app, page) -> Intent().setClassName(app, page) } +
+    val pages = known +
       Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
     for (page in pages) {
       try { activity.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return status() }
@@ -311,7 +316,8 @@ class CallsCommands(private val context: Context, private val currentActivity: (
     .put("google_dialer", defaultDialer()?.startsWith("com.google.android.dialer") == true)
     .put("access", JSONObject()
       .put("notifications", WhatsAppCalls.accessGranted(context))
-      .put("overlay", CallPopup.canDraw(context)))
+      .put("overlay", CallPopup.canDraw(context))
+      .put("popup_background", CallPopup.background(context)))
     .put("permissions", JSONObject()
       .put("call", CallDevice.granted(context, Manifest.permission.CALL_PHONE))
       .put("phone_state", CallDevice.granted(context, Manifest.permission.READ_PHONE_STATE))

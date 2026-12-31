@@ -795,4 +795,6 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] **Keep JewelOS running** > **Allow** > Android's own question > Allow: the card goes away by itself and does not come back.
 - [ ] Flight mode, then a call, then online again: the call arrives once. Restart the phone: calls go on without opening JewelOS.
 - [ ] Calls > **Diagnostics** on a computer and in the app: the phone model, SIM, permissions, battery and last sync are right; **Retry Connection** ends within seconds, also in flight mode. Without **Review calls** the tab is not there.
+- [ ] App 9, JewelOS closed: call a client from the phone's own dialler and hang up: the whole form opens over the screen, not only its title bar. Repeat with an incoming call and with an unknown number (**New number**, **Save as client**, then the form). A missed call and a call on a personal SIM open nothing.
+- [ ] App 9: take **Display over other apps** away and open JewelOS: **Allow call logging** cannot be closed, says what to press, and goes on by itself once it is allowed. **Sign out** works from it.
 - [ ] A salesperson with **Open Calls** and no **Make calls** sees what is switched on, not a red refusal.

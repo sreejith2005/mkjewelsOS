@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@jewelos/data/customers/calling", () => mocks);
 vi.mock("./callFormData", () => ({ warmCallForm: vi.fn() }));
-import { answerWhatsAppCheck, callSessionState, placeCall, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
+import { answerWhatsAppCheck, callSessionState, placeCall, leaveFormsToCard, resetCallSessionForTests, startCallSync, syncCalls } from "./callSession";
 
 const NONCE = "b".repeat(64);
 type Sent = Record<string, unknown> & { kind: string; requestId: string };
@@ -186,6 +186,24 @@ describe("whose phone history is taken (migration 0615)", () => {
     emit({ kind: "calls.ringing", number: "+919820058703" });
     await settle(); await settle();
     expect(mocks.lookUpCaller).not.toHaveBeenCalled();
+  });
+
+  it("leaves the form of a call from the phone's own dialler to the card over it, not of one placed from JewelOS (app 9)", async () => {
+    inApp(9);
+    const now = Date.now();
+    const call = { ...history, answered: true, started_ms: now - 60_000, ended_ms: now };
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [call], waiting: 0 } : {});
+    mocks.reportCalls.mockImplementation(async ([entry]: { entry_id: string }[]) => [{ entry_id: entry!.entry_id, action: "done", call_id: CALL.id, client_code: "MKC-101", needs_outcome: true }]);
+    startCallSync({ canV2: false, phoneHistory: true }); leaveFormsToCard(true);
+    await syncCalls();
+    expect(mocks.reportCalls).toHaveBeenCalled();
+    expect(callSessionState().sheet).toBeNull();
+    leaveFormsToCard(false); await syncCalls();
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id });
+    resetCallSessionForTests({ phoneHistory: true }); leaveFormsToCard(true);
+    phone = (message) => (message.kind === "calls.pending" ? { entries: [{ ...call, entry_id: "o-1", direction: "outbound", call_id: CALL.id, store: "v1" }], waiting: 0 } : {});
+    await syncCalls();
+    expect(callSessionState().sheet).toMatchObject({ callId: CALL.id });
   });
 
   it("by official number: only the official SIM's calls go up, a personal SIM's are forgotten, an unknown one waits (0665)", async () => {

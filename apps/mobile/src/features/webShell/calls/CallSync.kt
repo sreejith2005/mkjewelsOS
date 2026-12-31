@@ -28,7 +28,7 @@ import java.util.TimeZone
  */
 object CallSync {
   /** Kept in step with CALLS_BRIDGE_VERSION (webShellBridge.ts). */
-  const val APP_VERSION = 8
+  const val APP_VERSION = 9
   private const val PREFS = "jewelos_call_sync"
   private const val BATCH = 25
   private const val MINUTE = 60_000L

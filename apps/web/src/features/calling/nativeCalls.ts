@@ -61,7 +61,8 @@ export type NativeCallsStatus = Readonly<{
   incoming: boolean; pending: number;
   permissions: Readonly<{ call: boolean; phone_state: boolean; call_log: boolean; recordings: boolean; contacts?: boolean }>;
   /** App 2 (migration 0591): WhatsApp calls, and JewelOS opening over the dialler when a call ends. */
-  whatsapp?: boolean; popup?: boolean; access?: Readonly<{ notifications: boolean; overlay: boolean }>;
+  whatsapp?: boolean; popup?: boolean; access?: Readonly<{ notifications: boolean; overlay: boolean;
+    /** App 9: Xiaomi's and Vivo's own pop-up permission; "opened" where the phone does not tell. */ popup_background?: "not_needed" | "allowed" | "opened" | "ask" }>;
   /** App 3: whether the Phone app saves recordings ("ok", "missing", "unknown"), and whether it is Google's (keeps them). */
   recorder?: "ok" | "missing" | "unknown"; recorder_confirmed?: boolean; google_dialer?: boolean;
 }>;
@@ -70,7 +71,7 @@ export type NativeCallsStatus = Readonly<{
  * What the Android app can do: 0 outside it, 1 calling (0588), 2 WhatsApp calls and the after-call popup (0591),
  * 3 every call from the phone's history (0594), 4 the floating after-call card and phone alerts (0600), 5 whether the
  * position is a fake one (0620), 6 handing calls over by itself while JewelOS is closed (0657), 7 which SIM a call was on (0665),
- * 8 every request answered, and Call Diagnostics (0668).
+ * 8 every request answered, and Call Diagnostics (0668), 9 the after-call form over any screen after every call on an official SIM.
  */
 export function nativeCallsVersion(): number {
   return channel()?.version ?? 0;
@@ -135,7 +136,7 @@ function attach() {
 }
 
 export type NativeCallsKind = "calls.dial" | "calls.pending" | "calls.status" | "calls.upload" | "calls.ack" | "calls.settings" | "calls.diagnostics" | "calls.restart"
-  | "calls.sims" | "calls.sims_changed" | "calls.access" | "calls.mark" | "calls.whatsapp" | "alerts.status" | "alerts.register" | "alerts.unregister" | "location.check";
+  | "calls.sims" | "calls.sims_changed" | "calls.form" | "calls.access" | "calls.mark" | "calls.whatsapp" | "alerts.status" | "alerts.register" | "alerts.unregister" | "location.check";
 
 /**
  * Android asks the person something before these are answered, so the answer takes as long as the person does. A silent app

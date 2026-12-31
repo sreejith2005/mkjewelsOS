@@ -794,6 +794,38 @@ Whether the Phone app records is known only from recordings found: until one was
 check fail quietly, Diagnostics says it cannot be read) and with apps 3 to 7. **Way back:** revert the web commit; the added columns and
 functions may stay.
 
+## The form after every call, and a setup that must be finished (Android app 9, owner 2026-12-31)
+
+**What was wrong.** After a call only the title bar "JewelOS · After the call" lay at the bottom of the screen.
+
+| Cause | Now |
+|---|---|
+| `CallSheetActivity` set its height before its content. Making a dialog window's content sets the size back to "as small as the content", and an unloaded web page has no height | The size is set after `setContentView` (`calls.sources.test.ts` keeps the order) |
+| Under **By official number** the card's page asks which SIMs the phone has. The card refused that request and said it was app 4, so the page took no call and had nothing to fill in | The card answers `calls.sims` (it never asks Android for anything) and says its real version |
+| The card came only for numbers known to be clients | `calls.form`: after every outgoing and every answered call on an official SIM. The page switches it on for people with **Make calls** on a phone with an official SIM; signing out switches it off |
+| JewelOS in the background or `CallSync` may hand the call over before the card is open, and the card found nothing | The card then reads the person's newest call of the last two minutes from their own log |
+
+**New number.** A call with a number that is no client asks **Client name** and **Save as client** (`crm_v1_call_make_client`), then opens the
+form; **Not a client** closes the card. Missed calls, colleagues' numbers and other SIMs' calls ask nothing. While the card can open, JewelOS
+behind it does not open its own sheet for those calls. A call placed with JewelOS's **Call** button keeps the sheet inside JewelOS (it also
+holds **Save and call next**); the card comes only when the person went to another app.
+
+**Allow call logging is locked** until every step is done, for people whose calls are taken (`phoneSetupSteps`): the steps before, and
+contacts, notifications, the battery limit and the makers' own switches (`access.popup_background`: Xiaomi and Vivo ask one permission
+more for a window over other apps). Each settings step says what to press before it opens the page. Android 13 and later greys out
+**Display over other apps** and **Notification access** for an app from outside the Play Store: **App info** > ⋮ > **Allow restricted
+settings** frees them, and the screen says so. What a phone cannot tell (its recorder, the makers' lists) counts once the person was taken there.
+**Which SIM is your office number?** has no **Later** any more. **Sign out** stays. An app that does not answer locks nobody out.
+
+**To let one person past it:** switch their number off in Calls > **Settings** > **Whose calls are logged**, or take **Take calls from the
+phone's history** away under **By designation**.
+
+**Permissions** none added. **Developer Mode**: no new part (the setup belongs to Calls, the card to its after-call form). **Kiara**: help text only.
+**Order:** release the app, then publish the web version. Each works with the other's old version. No migration.
+
+**Proven / not proven.** The page by its tests; the Kotlin compiled against Android's library, not built with Gradle. Not proven: the card
+and the makers' pages on a real phone.
+
 ## By official number (migration 0665, Android app 7, owner 2026-12-30)
 
 CRM people also sign in on their own phones to check in, and their personal calls came from there: the server knew the person, not

@@ -42,7 +42,7 @@ it("does not say the phone is silent while the person is still answering Android
   person = "allowed";
   answer(sent.find((message) => message.kind === "calls.settings")!, allowed);
   await wait(100);
-  expect(screen.getByText(/5 of 5 allowed/)).toBeTruthy();
+  expect(screen.getByText(/6 of 6 allowed/)).toBeTruthy();
   expect(screen.queryByText(/did not answer/)).toBeNull();
 });
 
@@ -58,10 +58,10 @@ it("says that calls arrive only when the server has them", async () => {
   expect(screen.getByText(/Calls reach JewelOS. Last checked/)).toBeTruthy();
 });
 
-it("5 of 5 allowed and still nothing arrives: it says so, and Retry connection tries again", async () => {
+it("everything allowed and still nothing arrives: it says so, and Retry connection tries again", async () => {
   api.mine.mockImplementation(async () => ({ problem: null, synced_at: null }));
   await settle();
-  expect(screen.getByText(/5 of 5 allowed/)).toBeTruthy();
+  expect(screen.getByText(/6 of 6 allowed/)).toBeTruthy();
   expect(screen.getByText(/Checking that calls reach JewelOS/)).toBeTruthy();
   await wait(40_000);
   expect(screen.getByText(/this phone's calls do not reach JewelOS yet/)).toBeTruthy();
@@ -81,9 +81,9 @@ it("without an answer from the server it says that it could not check, not that 
 it("does not hold up call logging on a phone that cannot record, or ask for it again", async () => {
   Object.assign(allowed, { recorder: "missing" });
   await settle();
-  expect(screen.getByText(/4 of 5 allowed. Next: Phone app recording/)).toBeTruthy();
+  expect(screen.getByText(/5 of 6 allowed. Next: Phone app recording/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "This phone cannot record calls" })); });
-  expect(screen.getByText(/4 of 4 allowed/)).toBeTruthy();
+  expect(screen.getByText(/5 of 5 allowed/)).toBeTruthy();
   cleanup(); person = "allowed";
   render(<CallSetupPrompt person="p1" />); await wait(100);
   expect(screen.queryByTestId("calls-setup")).toBeNull();

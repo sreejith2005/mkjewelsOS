@@ -110,7 +110,9 @@ export type CallsCommand =
   // "recorder": the Phone app's call settings, to switch auto call recording on (owner 2026-12-21).
   // App 4 (migration 0600): "battery" asks Android to let the app run without battery limits. App 6 (migration 0657):
   // "autostart" opens the phone maker's own list of apps that may run in the background (Xiaomi, Oppo, Vivo...).
-  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" | "autostart" }>
+  | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" | "autostart" | "popup_background" }>
+  // App 9: every call on an official SIM asks for the after-call form (the person may call, and this phone has such a SIM).
+  | Readonly<{ kind: "calls.form"; requestId: string; on: boolean }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
   | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>
   // App 4 (migration 0600): phone alerts without Firebase. The page registers the phone with JewelOS and hands the app
@@ -126,15 +128,16 @@ export type CallsCommand =
  * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
  * 6 the phone hands its calls over by itself, without a page (0657), 7 which SIM a call was
  * on, so only official numbers' calls are taken where the company asks for that (0665), 8 every request is answered,
- * never held up by the network, and Call Diagnostics (0668). The same number is CallSync.kt's APP_VERSION.
+ * never held up by the network, and Call Diagnostics (0668), 9 the after-call form over any screen after every call on an
+ * official SIM, and Xiaomi's and Vivo's own pop-up permission. The same number is CallSync.kt's APP_VERSION.
  */
-export const CALLS_BRIDGE_VERSION = 8;
+export const CALLS_BRIDGE_VERSION = 9;
 /**
  * Every request the native calls module answers. The one list: the parser takes these kinds and the app's screen passes
  * them on. (App 7 had a list of its own in the screen, without "calls.sims": that request was dropped without an answer.)
  */
 const CALLS_KINDS: Readonly<Record<CallsCommand["kind"], true>> = {
-  "calls.dial": true, "calls.pending": true, "calls.status": true, "calls.sims": true, "calls.sims_changed": true, "calls.diagnostics": true, "calls.restart": true,
+  "calls.dial": true, "calls.pending": true, "calls.status": true, "calls.sims": true, "calls.sims_changed": true, "calls.form": true, "calls.diagnostics": true, "calls.restart": true,
   "calls.upload": true, "calls.ack": true, "calls.settings": true, "calls.access": true, "calls.mark": true, "calls.whatsapp": true,
   "alerts.status": true, "alerts.register": true, "alerts.unregister": true, "location.check": true,
 };
@@ -438,8 +441,10 @@ function parseCallsCommand(message: Record<string, unknown>): CallsCommand | nul
       return Object.keys(settings).length ? { kind: "calls.settings", requestId, ...settings } : null;
     }
     case "calls.access":
-      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder" || message.what === "battery" || message.what === "autostart"
+      return message.what === "notifications" || message.what === "overlay" || message.what === "app" || message.what === "recorder" || message.what === "battery" || message.what === "autostart" || message.what === "popup_background"
         ? { kind: "calls.access", requestId, what: message.what } : null;
+    case "calls.form":
+      return typeof message.on === "boolean" ? { kind: "calls.form", requestId, on: message.on } : null;
     case "alerts.status":
     case "alerts.unregister":
     case "location.check":
