@@ -14,17 +14,42 @@ put() { # name value: replaces the line or adds it
   local rest; rest=$(grep -v "^$1=" .env || true)
   printf '%s\n%s=%s\n' "$rest" "$1" "$2" | sed '/^$/d' > .env.new && mv .env.new .env
 }
+valid() { # name answer: catches an answer that belongs to another question
+  case $1 in
+    RECORDER_DOMAIN) hint="Only the name, for example rec.yourdomain.com"
+      [[ $2 =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] ;;
+    RECORDER_ORIGINS) hint="The addresses people open JewelOS with, each with https:// and separated by commas. Not the address of this server"
+      [[ $2 =~ ^https://[a-z0-9.-]+(:[0-9]+)?(,https://[a-z0-9.-]+(:[0-9]+)?)*$ && ",$2," != *"//$(value RECORDER_DOMAIN),"* ]] ;;
+    RECORDER_EDGE_URL) hint="A full address that starts with https://"
+      [[ $2 =~ ^https://[a-z0-9.-]+/[^[:space:]]+$ ]] ;;
+    PROCESSOR_ENGINE) hint="sarvam, indic_conformer or whisper"
+      [[ $2 =~ ^(sarvam|indic_conformer|whisper)$ ]] ;;
+    PROCESSOR_SARVAM_KEY|PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
+      [ "${#2}" -ge 16 ] ;;
+    *) hint="This one is needed"
+      [ -n "$2" ] ;;
+  esac
+}
 ask() { # name question default [secret]
-  local now answer; now=$(value "$1")
-  if [ -n "$now" ] && [ "$again" != ask ]; then return; fi
+  local now answer hint; now=$(value "$1")
+  if [ -n "$now" ] && ! valid "$1" "$now"; then
+    if [ "${4:-}" = secret ]; then echo "The saved answer to the next question cannot be right."; else echo "The saved answer to the next question cannot be right: $now"; fi; now=
+  elif [ -n "$now" ] && [ "$again" != ask ]; then return; fi
   now=${now:-$3}
-  if [ "${4:-}" = secret ]; then read -r -s -p "$2 ${now:+[Enter keeps the saved one] }: " answer; echo
-  else read -r -p "$2 ${now:+[$now] }: " answer; fi
-  answer=${answer:-$now}
-  [ -n "$answer" ] || { echo "This one is needed."; exit 1; }
-  put "$1" "$(printf %s "$answer" | tr -d '[:space:]')"
+  while :; do
+    answer=
+    if [ "${4:-}" = secret ]; then read -r -s -p "$2 ${now:+[Enter keeps the saved one] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; echo
+    else read -r -p "$2 ${now:+[$now] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; fi
+    answer=$(printf %s "${answer:-$now}" | tr -d '[:space:]' | sed -E 's#/(,|$)#\1#g')
+    [ "$1" != RECORDER_DOMAIN ] || answer=${answer#https://}
+    if valid "$1" "$answer"; then break; fi
+    echo "   $hint."
+  done
+  put "$1" "$answer"
+  case $1 in RECORDER_DOMAIN|RECORDER_ORIGINS) rm -f .supabase-saved ;; esac # Supabase needs the new value too.
 }
 
+[ ! -t 0 ] || while read -r -s -t 0.3 _; do :; done # Lines pasted together with the command are not answers.
 echo "== 1. Settings"
 command -v aws >/dev/null || snap install aws-cli --classic
 # Bucket, key and region come from the CloudFormation stack (aws.yaml).
@@ -44,7 +69,6 @@ gpu=false
 case $(value PROCESSOR_ENGINE) in
   sarvam) unused=speech-gpu; ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret; put COMPOSE_PROFILES cloud; put RECORDER_WORKERS 2 ;;
   indic_conformer|whisper) unused=speech; ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret; put COMPOSE_PROFILES gpu; put RECORDER_WORKERS 1; gpu=true ;;
-  *) echo "PROCESSOR_ENGINE must be sarvam, indic_conformer or whisper."; exit 1 ;;
 esac
 [ -n "$(value RECORDER_GPU_TOKEN)" ] || put RECORDER_GPU_TOKEN "$(openssl rand -hex 32)"
 [ -n "$(value RECORDER_BACKEND_SECRET)" ] || put RECORDER_BACKEND_SECRET "$(openssl rand -hex 32)"
