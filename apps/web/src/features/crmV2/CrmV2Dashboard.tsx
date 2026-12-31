@@ -22,7 +22,7 @@ import type { AnalyticsTab } from "./CrmV2Analytics";
 import { FilterCard, useCrmV2Filters } from "./CrmV2Filters";
 
 // The marketing and performance views, loaded when one is opened.
-const CrmV2Analytics = lazyPage("crm-v2-analytics", () => import("./CrmV2Analytics").then((module) => ({ default: module.CrmV2Analytics })));
+const CrmV2Analytics = lazyPage("crm-v2-analytics", () => import("./crmDashboards").then((module) => ({ default: module.CrmV2Analytics })));
 
 type Tone = "gold" | "success" | "danger" | "plain";
 /** The old CRM's nine totals, in its order, and new clients. Each opens the visits it counts. */

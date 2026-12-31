@@ -89,7 +89,7 @@ select ok(not org_branch_visible(pg_temp.b('tenant'), pg_temp.p('dir_ahd'), pg_t
 select pg_temp.login('dir_store');
 select is(org_scope_branch_ids(pg_temp.p('dir_store'), false), array[pg_temp.b('AHD2')], 'a single-store Director reads one store');
 update user_profiles set branch_id = pg_temp.b('BANDRA') where id = pg_temp.p('dir_store');
-select ok(pg_temp.b('BANDRA') = any(org_scope_branch_ids(pg_temp.p('dir_store'), false)), 'a new home store is seen at once');
+select ok(not pg_temp.b('BANDRA') = any(org_scope_branch_ids(pg_temp.p('dir_store'), false)), 'their own store gives a Director nothing that was not chosen (0676)');
 update user_profiles set branch_id = pg_temp.b('AHD2') where id = pg_temp.p('dir_store');
 select pg_temp.login('dir_mum');
 select ok(not org_branch_visible(pg_temp.b('tenant'), pg_temp.p('dir_mum'), pg_temp.b('AHD1')), 'a Mumbai Director does not see AHD1');

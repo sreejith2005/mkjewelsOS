@@ -22,10 +22,10 @@ import { CallTeamView } from "./CallTeamView";
 const CallFormAutofill = lazy(() => import("./callSettings").then((module) => ({ default: module.CallFormAutofill })));
 
 const CallLogRuleCard = lazy(() => import("./callSettings").then((module) => ({ default: module.CallLogRuleCard })));
-const CallListsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallListsView })));
+const CallListsView = lazy(() => import("./callSettings").then((module) => ({ default: module.CallListsView })));
 // Lists, Insights and Diagnostics are for a few people: one chunk for them.
-const CallDiagnosticsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallDiagnosticsView })));
-const CallInsightsView = lazy(() => import("./CallListsView").then((module) => ({ default: module.CallInsightsView })));
+const CallDiagnosticsView = lazy(() => import("./callSettings").then((module) => ({ default: module.CallDiagnosticsView })));
+const CallInsightsView = lazy(() => import("./callSettings").then((module) => ({ default: module.CallInsightsView })));
 
 /** In this order (owner 2026-12-21). "Home" names only the app's own Home (owner 2026-12-30). */
 const TABS: readonly Readonly<{ value: CallsTab; label: string; Icon: IconType }>[] = [

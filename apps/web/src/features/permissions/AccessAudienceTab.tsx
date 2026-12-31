@@ -12,7 +12,7 @@ import { EmptyMessage, ErrorPanel, LoadingPanels, Panel } from "@/features/analy
 import { roleTitle } from "@/lib/format";
 import { revealPageDetail } from "@/lib/revealPageDetail";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { permissionCategoryTitle } from "./OverrideGroups";
+import { permissionCategoryTitle } from "./AccessSections";
 import { fetchPermissionAccessOverview, fetchPermissionAudience, savePermissionAudience, type PermissionAccessOverview } from "./api";
 import { loadOfficePhoneMissing } from "@jewelos/data/customers/calling";
 
@@ -23,7 +23,7 @@ const OFFICE_PHONE_NOTE = { none: "No office phone number: not read", same_as_pe
 /**
  * Who has access (owner 2026-12-24, migration 0614): every permission with how many people have it; one permission at
  * a time with its rules and every person's result and reason; and its rules edited as "Everyone, except…" or "Only…".
- * The rules are the same ones the Roles, Departments, Designations and Users tabs set (the same audited savers write
+ * The rules are the same ones the Give access page sets (the same audited savers write
  * them), so every tab shows the same thing. Nothing is saved until Save, and the change shows who gains and who loses
  * access first. The database decides access again on save.
  */
@@ -53,6 +53,8 @@ export function AccessAudienceTab({ selfId, initialKey, onSaved }: Readonly<{ se
   })).filter((group) => group.items.length), [needle]);
 
   const choose = (key: PermissionKey) => { setSelected(key); revealPageDetail(detailRef.current); };
+  // On a computer the first permission is open, so the page is never half empty.
+  const shownKey = selected ?? (desktop ? GROUPS[0]?.items[0]?.key ?? null : null);
   const list = (
     <Panel title="Permissions" description={overview ? `${overview.people} people` : undefined}>
       <label className="relative mb-3 block"><Search aria-hidden className="absolute left-3 top-2.5 size-4 text-task-text-muted" />
@@ -63,7 +65,7 @@ export function AccessAudienceTab({ selfId, initialKey, onSaved }: Readonly<{ se
         <p className="bg-task-muted px-4 py-1.5 text-xs font-semibold text-task-text-muted">{permissionCategoryTitle(group.category)}</p>
         <ul className="divide-y divide-task-border">{group.items.map((item) => {
           const count = overview?.allowed[item.key];
-          return <li key={item.key}><button aria-current={item.key === selected} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-task-muted ${item.key === selected ? "bg-tint-gold" : ""}`} onClick={() => choose(item.key)} type="button">
+          return <li key={item.key}><button aria-current={item.key === shownKey} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-task-muted ${item.key === shownKey ? "bg-tint-gold" : ""}`} onClick={() => choose(item.key)} type="button">
             <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-sm font-medium">{audienceEditable(item.key) ? null : <Lock aria-label="Fixed" className="size-3.5 shrink-0 text-task-text-muted" />}<span className="truncate">{item.label}</span></span>
               {overview && count !== undefined ? <Progress className="mt-1.5" done={count} height={4} total={overview.people} /> : null}</span>
             <span className="shrink-0 text-xs tabular-nums text-task-text-muted">{overview && count !== undefined ? `${count}/${overview.people}` : "…"}</span>
@@ -72,8 +74,8 @@ export function AccessAudienceTab({ selfId, initialKey, onSaved }: Readonly<{ se
       </div>)}</div>
     </Panel>
   );
-  const detail = selected
-    ? <AudienceDetail key={selected} onBack={desktop ? null : () => setSelected(null)} onSaved={async () => { await Promise.all([loadOverview(), onSaved()]); }} permission={selected} selfId={selfId} />
+  const detail = shownKey
+    ? <AudienceDetail key={shownKey} onBack={desktop ? null : () => setSelected(null)} onSaved={async () => { await Promise.all([loadOverview(), onSaved()]); }} permission={shownKey} selfId={selfId} />
     : <Notice>Choose a permission to see who has it and why, and to change who gets it.</Notice>;
   if (!desktop) return selected ? <div ref={detailRef}>{detail}</div> : list;
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">{list}<div className="min-w-0 scroll-mt-32" ref={detailRef}>{detail}</div></div>;

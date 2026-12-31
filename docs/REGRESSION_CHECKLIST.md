@@ -96,9 +96,11 @@ devtools: `supabase.rpc(...)` / `supabase.from(...)` with the user's session).
 
 ### Permission management (`/settings/permissions`, SA only)
 
-- [ ] Roles tab lists every role from the database; saving a change writes one `role_permissions_saved` audit row.
-- [ ] Designations tab grant/deny takes effect for every user with that designation.
-- [ ] Users tab shows Role / Designation / User / Effective per permission and the effective value matches the app.
+- [ ] **Give access**: **One person**, **Role**, **Department**, **Designation**; each section card gives **No access**, **View only**, **Full access** or single switches; saving a role writes one `role_permissions_saved` audit row.
+- [ ] A designation's setting takes effect for every user with it, and a person's own setting wins over it.
+- [ ] HR with Attendance one by one and **Change attendance rules** off sees no **Rules** in Setup.
+- [ ] Users: a Director's form has store, department and designation; **Franchise access** shows only with **Choose franchises for Directors**; off, the Director sees one store; Settings > Account lists **Stores you can see** for a Director only.
+- [ ] Dropdown Master > Branches / Departments: delete an empty one, a department with users (asks for the new one), a store with people (refused); **Put back**.
 - [ ] Setting and clearing dashboard authority writes `user_access_saved` audit rows.
 - [ ] SA cannot change their own access; the last active Super Admin cannot be downgraded.
 - [ ] ADM calling `get_permission_admin_context` / any `save_*_with_audit` permission RPC is refused.

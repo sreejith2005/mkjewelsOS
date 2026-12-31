@@ -2,12 +2,13 @@ import { useState, type FormEvent } from "react";
 import { saveBranch, saveDepartment, type OrganizationBranch, type OrganizationData, type OrganizationDepartment } from "@jewelos/data/users/organization";
 import { syncBranchLists } from "@jewelos/data/dropdowns/api";
 import { dropdownListName } from "@jewelos/core";
+import { Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Button, Field, Modal, Notice } from "@/components/ui";
 
 export type Editor = { kind: "branch" | "department"; id: string | null };
 
-export function UnitEditor({ editor, data, onClose, onSaved }: { editor: Editor; data: OrganizationData; onClose: () => void; onSaved: () => Promise<void> }) {
+export function UnitEditor({ editor, data, onClose, onSaved, onDelete }: { editor: Editor; data: OrganizationData; onClose: () => void; onSaved: () => Promise<void>; /** Offers Delete for one that exists (Dropdown Master). */ onDelete?: (id: string) => void }) {
   const branch = editor.kind === "branch" ? data.branches.find((item) => item.id === editor.id) : undefined;
   const department = editor.kind === "department" ? data.departments.find((item) => item.id === editor.id) : undefined;
   const unit = branch ?? department;
@@ -48,7 +49,7 @@ export function UnitEditor({ editor, data, onClose, onSaved }: { editor: Editor;
       {editor.kind === "department" ? <Field label="Branch scope"><select className="field" disabled={!!editor.id} onChange={(event) => setBranchId(event.target.value)} value={branchId}><option value="">Shared across branches</option>{data.branches.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{editor.id ? <span className="text-xs text-soft-grey">To change scope, add a department and move its people using Edit user.</span> : null}</Field> : <div className="grid gap-3 sm:grid-cols-2"><Field label="Address"><input className="field" onChange={(event) => setAddress(event.target.value)} value={address} /></Field><Field label="City"><input className="field" onChange={(event) => setCity(event.target.value)} value={city} /></Field><Field label="State"><input className="field" onChange={(event) => setRegion(event.target.value)} value={region} /></Field><Field label="Pincode"><input className="field" onChange={(event) => setPincode(event.target.value)} value={pincode} /></Field></div>}
       {editor.id ? <Field label={editor.kind === "branch" ? "Branch manager" : "Department head"}><select className="field" onChange={(event) => setLeaderId(event.target.value)} value={leaderId}><option value="">None</option>{leaders.map((person) => <option key={person.id} value={person.id}>{person.employee_name}</option>)}</select></Field> : null}
       <label className="flex items-center gap-2 text-sm text-champagne"><input checked={active} className="accent-gold" onChange={(event) => setActive(event.target.checked)} type="checkbox" />Active</label>
-      <div className="flex justify-end gap-2"><Button onClick={onClose} type="button" variant="secondary">Cancel</Button><Button disabled={saving} type="submit">{saving ? "Saving…" : "Save"}</Button></div>
+      <div className="flex flex-wrap justify-end gap-2">{editor.id && onDelete ? <Button className="mr-auto" disabled={saving} onClick={() => { if (editor.id) onDelete(editor.id); }} type="button" variant="danger"><Trash2 className="size-4" />Delete {editor.kind}</Button> : null}<Button onClick={onClose} type="button" variant="secondary">Cancel</Button><Button disabled={saving} type="submit">{saving ? "Saving…" : "Save"}</Button></div>
     </form>
   </Modal>;
 }

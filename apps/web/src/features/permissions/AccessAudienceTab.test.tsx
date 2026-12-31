@@ -62,10 +62,11 @@ it("sets everyone except Sales, previews who gains and loses, and saves only the
 it("reloads and says so when someone else changed the permission meanwhile", async () => {
   api.save.mockRejectedValue({ code: "PT409", message: "Someone changed this permission; reload and try again" });
   await open();
+  const reads = api.audience.mock.calls.length;
   fireEvent.click(screen.getByRole("button", { name: /Without access/ }));
   fireEvent.change(screen.getByLabelText("See team attendance for Omi"), { target: { value: "grant" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
-  expect(api.audience).toHaveBeenCalledTimes(2);
+  expect(api.audience).toHaveBeenCalledTimes(reads + 1);
   expect(screen.getByText(/Someone changed this permission meanwhile/)).toBeTruthy();
 });
 

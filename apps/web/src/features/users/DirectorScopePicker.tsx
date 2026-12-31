@@ -57,7 +57,7 @@ export function DirectorScopePicker({ branches, franchises, value, onChange, dis
     <fieldset className="min-w-0 sm:col-span-2 lg:col-span-3" disabled={disabled}>
       <legend className="label">Franchises and stores they oversee</legend>
       <p className="mb-2 text-xs text-soft-grey">
-        Tick a whole franchise to include every store in it, including stores opened later, or tick single stores. A Director sees and manages only these stores. No department or designation is needed.
+        Tick a whole franchise to include every store in it, including stores opened later, or tick single stores.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {groups.map(({ franchise, stores: groupStores }) => {

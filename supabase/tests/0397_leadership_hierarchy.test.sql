@@ -49,6 +49,8 @@ begin
   select t, id, 'director', 'branch', (select id from fx_rec where label = 'AHD2'), 'fixture' from fx where kind = 'dir_ahd2';
 end $$;
 grant select on fx, fx_rec to authenticated, anon, service_role;
+-- Choosing a Director's franchises has its own right since 0676; here one Admin is given it.
+insert into user_permission_overrides(user_profile_id, tenant_id, permission_key, effect) select id, (select id from fx_rec where label = 'tenant'), 'users.franchise_access', 'grant' from fx where kind = 'adm';
 create function pg_temp.p(k text) returns uuid language sql stable as $$ select id from fx where kind = k $$;
 create function pg_temp.b(k text) returns uuid language sql stable as $$ select id from fx_rec where label = k $$;
 create function pg_temp.login(k text) returns void language sql as $$
@@ -154,13 +156,13 @@ select throws_ok($$select save_director_with_audit(pg_temp.p('staff_andheri'), a
 select throws_ok($$select save_director_with_audit(pg_temp.p('sa'), array[pg_temp.b('AHD')], '{}', null, 'x')$$, '42501', null, 'a Super Admin cannot be made a Director');
 select throws_ok($$select save_director_with_audit(pg_temp.p('adm'), array[pg_temp.b('AHD')], '{}', null, 'x')$$, '42501', null, 'nobody changes their own Director scope');
 select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum'), '{}', '{}', null, 'x')$$, '22023', null, 'a Director needs at least one franchise or store');
-select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum'), array[pg_temp.b('OTHF')], '{}', null, 'x')$$, '22023', null, 'another tenant''s franchise is refused');
-select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum'), '{}', array[pg_temp.b('OTH')], null, 'x')$$, '22023', null, 'another tenant''s store is refused');
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum'), array[pg_temp.b('OTHF')], '{}', null, 'x')$$, '23503', null, 'another tenant''s franchise is refused');
+select throws_ok($$select save_director_with_audit(pg_temp.p('dir_mum'), '{}', array[pg_temp.b('OTH')], null, 'x')$$, '23503', null, 'another tenant''s store is refused');
 -- An Admin changes a Director's stores: one Ahmedabad store instead of Mumbai.
 select lives_ok($$select save_director_with_audit(pg_temp.p('dir_mum2'), '{}', array[pg_temp.b('AHD1')], null, 'Moved to Ahmedabad')$$, 'an Admin changes a Director''s stores');
 reset role;
 select is(pg_temp.reads('dir_mum2'), pg_temp.codes(array['AHD1']), 'the Director now reads only the chosen store');
-select is((select branch_id from user_profiles where id = pg_temp.p('dir_mum2')), pg_temp.b('AHD1'), 'the home store moved inside the new scope');
+select is((select branch_id from user_profiles where id = pg_temp.p('dir_mum2')), pg_temp.b('ANDHERI'), 'their own store stays what it was (0676)');
 select is((select count(*)::int from org_scope_grants where user_profile_id = pg_temp.p('dir_mum2') and revoked_at is null and authority = 'director'), 1, 'the old franchise grant was revoked');
 select ok(exists (select 1 from audit_logs where action = 'director_scope_saved' and record_id = pg_temp.p('dir_mum2')), 'the scope change is audited');
 
@@ -171,14 +173,14 @@ select lives_ok($$select save_director_with_audit(pg_temp.p('staff_andheri'), ar
   'Super Admin makes an employee a Director');
 reset role;
 select is((select user_role::text from user_profiles where id = pg_temp.p('staff_andheri')), 'admin', 'the Director holds the Admin role');
-select is((select d.name from user_profiles u join departments d on d.id = u.department_id where u.id = pg_temp.p('staff_andheri')), 'Leadership', 'the Director sits in the Leadership department');
-select ok((select d.branch_id is null from user_profiles u join departments d on d.id = u.department_id where u.id = pg_temp.p('staff_andheri')), 'Leadership is company-wide');
+select is((select d.name from user_profiles u join departments d on d.id = u.department_id where u.id = pg_temp.p('staff_andheri')), 'Sales', 'the Director keeps their department (0676)');
+select ok((select d.branch_id is null from user_profiles u join departments d on d.id = u.department_id where u.id = pg_temp.p('staff_andheri')), 'which is company-wide');
 select is((select designation_id from user_profiles where id = pg_temp.p('staff_andheri')), null, 'the Director has no designation');
 select is(pg_temp.reads('staff_andheri'), pg_temp.codes(array['ANDHERI','AHD1','AHD2']), 'franchise and store choices combine');
 select is((select count(*)::int from org_scope_grants where user_profile_id = pg_temp.p('staff_andheri') and revoked_at is null and authority = 'director' and scope_level = 'branch'), 1,
   'a store inside a chosen franchise is not stored twice');
-select is((select count(*)::int from user_organization_history where user_profile_id = pg_temp.p('staff_andheri')), 1, 'the department change is kept in history');
-select is((select count(*)::int from departments where tenant_id = pg_temp.b('tenant') and name = 'Leadership'), 1, 'one Leadership department per company');
+select is((select count(*)::int from user_organization_history where user_profile_id = pg_temp.p('staff_andheri')), 0, 'nothing about where they work changed');
+select is((select count(*)::int from departments where tenant_id = pg_temp.b('tenant') and name = 'Leadership'), 0, 'and no Leadership department was made');
 
 -- Ending Director scope makes them a company-wide Admin; leaving the Admin role ends it too.
 set local role authenticated;
