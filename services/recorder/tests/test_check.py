@@ -106,12 +106,16 @@ def test_the_readable_step_is_tried_too(server, capsys, monkeypatch):
     monkeypatch.setenv('RECORDER_READABLE', 'true')
 
     class Reading(Model):
-        answer = '{"lines":[{"n":1,"roman":"namaste, yeh set kitne ka hai?","english":"Hello, how much is this set?"}]}'
+        answer = '{"lines":[{"n":1,"roman":"namaste, yeh set kitne ka hai?","english":"Hello, how much is this set?"},' \
+                 '{"n":2,"roman":"aa haar bahu saras chhe","english":"This necklace is very nice."},{"n":3,"roman":"hi haar dadho sutho aahe","english":"This necklace is very good."}]}'
         async def complete(self, system, user):
             return await super().complete(system, user) if 'Greeting' in system + user else self.answer
     monkeypatch.setattr(check, '_analyzer', lambda prefix: Reading())
     assert asyncio.run(check.main()) == 0
     assert 'yeh set kitne ka hai? = Hello, how much is this set?' in capsys.readouterr().out
+    Reading.answer = Reading.answer.replace('hi haar dadho sutho aahe', 'هي هار')
+    assert asyncio.run(check.main()) == 1, 'every language counts'
+    capsys.readouterr()
     Reading.answer = 'Sorry.'
     assert asyncio.run(check.main()) == 1
     assert 'NOT OK  Readable text and English: in.example-model answered, but not in the form' in capsys.readouterr().out

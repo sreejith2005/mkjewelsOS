@@ -30,9 +30,15 @@ Phone (JewelOS app)  --audio, 2 seconds at a time-->  ingest  -->  S3 (private, 
 
 AWS never gets a Supabase service key; Supabase never gets an AWS key. They share one password, `RECORDER_INGEST_SECRET`.
 
+**Languages** (owner, 2026-12-31): English, Hindi and the two mixed come first, then Gujarati and Sindhi. Sarvam finds the language
+by itself; nothing has to be set.
+
 **Why Sarvam and not a model on our own GPU** (checked December 2026). On an independent Hindi test (IISc and ARTPARK, Vaani
 Benchmark V1.0, https://arxiv.org/pdf/2606.21408) it is about as accurate as the best (19.5 wrong words in 100), Whisper large-v3 is
-the weakest (32.8) and loses most in noise. It writes Hindi and English as they were mixed, tells the voices apart in the same step
+the weakest (32.8) and loses most in noise. On spontaneous phone talk (IIT Madras and Josh Talks, Voice of India,
+https://arxiv.org/html/2604.19151v1) Sarvam is best in Hindi (5.0) and Gujarati (12.8); GPT-4o Transcribe has 33.9 and 98.2. For Sindhi only one
+test exists (https://arxiv.org/pdf/2607.23808, partly by Sarvam): 44 mistakes in words and speakers together, against 75 and more for the others, so Sindhi will be
+rough. It writes Hindi and English as they were mixed, tells the voices apart in the same step
 and needs no GPU server (about $423 a month always on). The other choice stays one setting away: `indic_conformer` on a GPU server, where the
 audio never leaves AWS (step 11).
 
@@ -88,9 +94,11 @@ every page filled. There is no audio behind them.
 3. **AWS account:** the company's existing one. Switch on MFA for the root user. In **Billing > Budgets** make a monthly budget of $60
    with an e-mail alert.
 4. **Region:** at the top right choose **Asia Pacific (Mumbai) ap-south-1**, and keep it for every step below.
-5. **Claude in Bedrock:** **Amazon Bedrock > Playgrounds > Chat**, choose **Anthropic > Claude Haiku 5.5** and send
-   "hello". The first time it asks for a short form about your use (**Submit use case details**); try again 15 minutes after
-   sending it. An answer means the account may use the model.
+5. **The language model** (Roman letters, English, reviews): **Amazon Bedrock > Workbench**, choose **OpenAI > gpt-oss-120b** and send
+   "hello". An answer means the account may use it. It is OpenAI's open model, runs in Mumbai and needs no form.
+   Claude Haiku 5.5 was the first choice, but on 2026-12-31 AWS refused it for this account ("is not available for this account"):
+   AWS opens the newest Claude models account by account, through AWS Sales. Ask for `anthropic.claude-haiku-5-5` in ap-south-1 there if you
+   want it; nothing waits for it. Claude Haiku 4.5 is open after a first-use form.
 
 Only for speech to text on your own GPU: **Service Quotas > Amazon EC2 > Running On-Demand G and VT instances**, at least **4**; and a free
 Hugging Face account that has accepted the terms of <https://huggingface.co/pyannote/speaker-diarization-3.1> and
@@ -149,8 +157,8 @@ nslookup rec.mkjewels.net
    OK      Audio storage: write and read
    OK      Speech to text: saaras:v4, speakers on
    OK      Audio storage: erase
-   OK      Readable text and English: namaste, yeh set kitne ka hai? = Hello, how much is this set?
-   OK      Review and score: in.anthropic.claude-haiku-5-5
+   OK      Readable text and English: namaste, yeh set kitne ka hai? = Hello, how much is this set? | (Gujarati) | (Sindhi)
+   OK      Review and score: openai.gpt-oss-120b-1:0
    ```
 
    A line with NOT OK says what to do. Check again at any time:
@@ -210,6 +218,9 @@ the customer. Talk normally in Hindi, English or both, and say things the review
    not clear, the voice nearest to the phone is taken as the salesperson. A manager can correct it with **Correct transcript**.
 5. Then make one test of 20 to 30 minutes with the phone locked the whole time before using it with customers.
 
+Then one short chat each in Gujarati and in Sindhi, and one that changes between Hindi and Gujarati. Compare **As spoken** with what was said, and
+**English** with what was meant. Which script Sarvam writes Sindhi in, and how it handles a change of language within one chat, is not documented.
+
 ## 9. Show it
 
 The day before: do step 8, then record six to eight role plays of two to four minutes with different people and endings (sold, comes back,
@@ -254,14 +265,15 @@ sudo bash setup.sh        # starts the change and checks it
 
 | You want | Lines in `.env` |
 | --- | --- |
-| Better reviews | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-sonnet-5-6` |
-| The open model by OpenAI for the reviews | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
+| Claude for the reviews, open after the first-use form | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| The newest Claude, once AWS has opened it for the account | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-5-5` or `in.anthropic.claude-sonnet-5-6` |
+| Back to the standard | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
 | Another Bedrock model | `RECORDER_ANALYZER_MODEL=` its model id in Mumbai, or a profile id that starts with `in.`. Others are refused on purpose, so that chats stay in India |
 | A second model when the first fails | the three `RECORDER_ANALYZER_FALLBACK_` lines. Its reviews always wait for a manager |
 | Another model for Roman letters and English | `RECORDER_READER_MODEL=`. It writes much more than a review, so its price counts more |
 | The shop's own words recognised better | `PROCESSOR_KEYTERMS=` up to 50, separated by commas: collection names, staff names. It replaces the list in `services/recorder-processor/cloud.py` |
-| Always one language | `PROCESSOR_SARVAM_LANGUAGE=hi-IN` (or `gu-IN`, `mr-IN`); `unknown` finds it by itself |
-| Audio that never leaves AWS | Update the stack to **Server size** `g4dn.xlarge` (new server: connect again), then `PROCESSOR_ENGINE=indic_conformer`, `PROCESSOR_LANGUAGE=hi`. One language only; English words come out in Devanagari |
+| Always one language | `PROCESSOR_SARVAM_LANGUAGE=hi-IN` (or `gu-IN`, `sd-IN`, `en-IN`). Leave `unknown` while customers speak different ones |
+| Audio that never leaves AWS | Update the stack to **Server size** `g4dn.xlarge` (new server: connect again), then `PROCESSOR_ENGINE=indic_conformer`, `PROCESSOR_LANGUAGE=hi`. One language only, so not for Gujarati and Sindhi beside Hindi; English words come out in Devanagari |
 | Whisper on the GPU | the same with `PROCESSOR_ENGINE=whisper` |
 | An open model on the server for the reviews | `g6.xlarge` or `g5.xlarge`, and the lines under B) in `.env.example` |
 
@@ -307,8 +319,9 @@ List prices checked in December 2026, without tax. Confirm them before you decid
 | `t3.small`, always on ($0.0224 an hour) | about $16 a month |
 | Disk, address, key, alarm, storage of the audio | about $10 a month |
 | Sarvam, text and speakers | ₹0.59 a minute = ₹35 an hour of conversation, plus GST |
-| Roman letters, English and review with Claude Haiku 5.5 | about $12 for 1,000 half-hour chats |
-| Reviews with Claude Sonnet 5.6 instead | about $66 more for 1,000 half-hour chats |
+| Roman letters, English and review with gpt-oss-120b | about $20 for 1,000 half-hour chats |
+| The same with Claude Haiku 4.5 / Haiku 5.5 | about $123 / $12 |
+| Reviews with Claude Sonnet 5.6 | about $66 more for 1,000 half-hour chats |
 | Instead of Sarvam: `g4dn.xlarge` always on / 13 hours a day | about $423 / $229 a month |
 
 Example: three salespeople, two hours of conversation a day each, 26 days = 156 hours: about ₹5,500 + GST for Sarvam and about $30 for AWS.
@@ -329,7 +342,7 @@ half-hour chat; the bill of the first week tells you the real ones.
 
 Nothing of the standalone app of July is used: not its EC2 or Spot servers, Elastic IP, Lambda functions, schedules, Ollama, Telegram bot,
 Supabase project or Android app. The new server is always on, so nothing has to start or stop it. When the new one has worked for a week, clear
-the old one in this order: schedules and Lambda first (they could start it again), Spot requests (cancelling a server alone makes a persistent
+the old one (the exact names of 2026-12-31 are in the owner's guide; `MK_Referral_Backend` in the same account is a different, running system) in this order: schedules and Lambda first (they could start it again), Spot requests (cancelling a server alone makes a persistent
 request order a new one), servers, disks, snapshots, the Elastic IP (it costs money while unused), launch templates, roles and keys, the DNS
 record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old app on the phones.
 

@@ -264,7 +264,7 @@ words or 2 spoken segments never reaches a model.
 | Variable | Meaning |
 |---|---|
 | `RECORDER_EDGE_URL`, `RECORDER_BACKEND_SECRET` | Same boundary as the recorder worker. |
-| `RECORDER_ANALYZER_KIND=bedrock` | Any model of Amazon Bedrock, through its Converse API and the server's role (`bedrock:InvokeModel`; no key). `_REGION`, `_MODEL` (an id or an inference profile, such as `in.anthropic.claude-haiku-5-5`, which stays in India) and, for Claude, optional `_EFFORT` (`low`, `medium`, `high`). A refusal or a cut answer counts as unavailable. |
+| `RECORDER_ANALYZER_KIND=bedrock` | Any model of Amazon Bedrock, through its Converse API and the server's role (`bedrock:InvokeModel`; no key). `_REGION`, `_MODEL` (an id or an inference profile, such as `openai.gpt-oss-120b-1:0` in Mumbai or `in.anthropic.claude-haiku-4-5-20251001-v1:0`, which stays in India; AWS opens the newest Claude models account by account) and, for Claude, optional `_EFFORT` (`low`, `medium`, `high`). A refusal or a cut answer counts as unavailable. |
 | `RECORDER_ANALYZER_KIND=ollama` | An open model served by Ollama on the same private network: `_URL`, `_HOSTS`, `_MODEL` (such as `qwen3:8b`), `_CONTEXT` (tokens, default 32768) and `_THINK` (`false` turns a thinking model's reasoning off). |
 | `RECORDER_ANALYZER_KIND=gateway` (default) | A private HTTPS gateway of your own: `_URL`, `_TOKEN`, `_HOSTS`, `_PROVIDER`, `_MODEL`. Request `{system,user,response_format:'json',temperature:0}`, response `{content}`. |
 | `RECORDER_ANALYZER_FALLBACK_*` | Optional second analyzer, same variables. Its use is stored (`fallback_used`, `fallback_reason`) and forces manager review. |

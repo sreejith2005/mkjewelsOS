@@ -83,3 +83,13 @@ def test_the_reason_of_the_speech_service_reaches_the_job(status, body, code):
     with pytest.raises(Fault) as refused:
         asyncio.run(gpu.transcribe({'id': 'j', 'kind': 'final', 'session': {'id': 's'}}, []))
     assert refused.value.code == code
+
+
+def test_gujarati_and_sindhi_get_the_same_two_lines_and_their_own_digits_are_masked():
+    gujarati, sindhi, number = 'આ set નો ભાવ શું છે?', 'هي هار ڏاڍو سٺو آهي', 'મારો નંબર ૯૮૭૬૫૪૩૨૧૦ છે'
+    model = Model(lines={gujarati: {'roman': 'aa set no bhaav shu chhe?', 'english': 'What is the price of this set?'}, sindhi: {'roman': 'hi haar dadho sutho aahe', 'english': 'This necklace is very nice.'}})
+    out = prepared(segments((gujarati, 'customer', '0:1'), (sindhi, 'customer', '0:1'), (number, 'customer', '0:1')), model)
+    assert [(s['raw_text'], s['display_text']) for s in out[:2]] == [(gujarati, 'aa set no bhaav shu chhe?'), (sindhi, 'hi haar dadho sutho aahe')]
+    assert [s['translation_en'] for s in out[:2]] == ['What is the price of this set?', 'This necklace is very nice.']
+    assert '[PHONE]' in model.seen[0] and '૯૮૭૬' not in model.seen[0] and '9876' not in model.seen[0]
+    assert out[2]['raw_text'] == number, 'what was said is stored as it was said'
