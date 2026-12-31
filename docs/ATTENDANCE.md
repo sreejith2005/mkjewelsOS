@@ -228,6 +228,10 @@ comes in after all, they get the tasks that were waiting for one (`attendance.pa
 The check-in of the person whose task it is still brings it back. This is for tasks; an FMS step already handed to a buddy stays there.
 Without a buddy in Users nothing can be handed over: the task waits for somebody.
 
+**Not too late (migration 0679).** A repeating task whose deadline has already passed is not handed to a buddy, who would be
+late for it at once: it needs coverage, is with nobody and is in nobody's figures or penalty points. One-time work is handed over
+all the same.
+
 ## Salary (migrations 0625 and 0626, owner 2026-12-25)
 
 A salary is one amount, the monthly gross. There is no Part A and Part B (0626). Two slips show the same figures, each one A4

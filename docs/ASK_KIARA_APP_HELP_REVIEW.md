@@ -736,3 +736,6 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Attendance > **Overview** and **My days**: the month's figures show their days; **All days** goes back.
 - No new Kiara tool and no new permission: the lists show the register the person already sees (**See team attendance**, approvers, Process Coordinators).
 - [ ] After **Setup** > **Rules** > **Mark absent after** the card **Not in yet** is **Absent today** (0678).
+
+## 31 December 2026: repeating tasks follow the person (0679)
+- [ ] Task Control > **Assigned**: the mark is now **Not on their Tasks page: other store or department**. It also shows on repeating tasks set for another store. When a person moves to another department in Users, their own tasks and duties move with them.

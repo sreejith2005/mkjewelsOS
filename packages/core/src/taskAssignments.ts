@@ -21,7 +21,7 @@ export type AssignedTask = Readonly<{
   task_id: string | null;
   title: string; schedule_kind: string | null; recurrence_rule: string | null; starts_on: string | null; planned_time: string | null; due_time: string | null;
   trigger_label: string | null; priority: string | null; due_at: string | null; status: string | null; requires_upload: boolean; requires_form: boolean;
-  /** False: set for another branch or department, so the person does not get it on their Tasks page. */
+  /** False: a repeating task of another branch, or a duty of another branch or department; the person does not get it on their Tasks page. */
   shown: boolean;
 }>;
 /** A repeating task that makes no work now: switched off, or past its last day (0674). */

@@ -715,6 +715,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Salary > Payroll: tick one person, **Publish selected** publishes only theirs; **Unpublish selected** takes it out of their My slips. Save as PDF on a computer and on an iPhone: one page, named "Person - Month Year - Salary slip".
 - [ ] Who sees salary: a Director sees everyone; HR on the list sees; an Admin and an employee see only My slips. Someone who is Staff by role with Dashboard authority Super Admin sees every Salary tab, also after a salary master is chosen.
 - [ ] Rules > "Mark absent when nobody checks in" on with a past time: a person who must check in is marked absent within 10 minutes and their tasks go to the buddy; checking in gives them back. Leave it off afterwards unless approved.
+- [ ] (0679) Change someone's department in Users: their repeating tasks still appear the next day.
 - [ ] Leave tab shows Apply leave / Handover / My leave summary; approved leave shows as L.
 - [ ] Developer Mode button opens /settings/developer: left list with switches (asks before switching off), right side Features and who can use them; "Change in Permission management" opens it. Switching Attendance off hides it for staff and the server refuses its data.
 - [ ] Android (versionCode 21+): the app asks for location on first check-in.

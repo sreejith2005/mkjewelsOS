@@ -111,3 +111,13 @@ preview's token, so work that changed in between is refused.
 Task Control > Templates is gone; **Assigned** has what it did. `get_person_task_list_v1` adds `off`: a person's repeating tasks that are switched
 off or past their last day (Super Admin and Admin only, not counted). `get_task_assignments_v1` adds `former`: people who are not active and still have
 tasks. **Bulk upload** is the import of Tasks > Bulk Import with every row given to one person.
+
+## Repeating tasks and people who move (migration 0679, owner 2026-12-31)
+
+- A repeating task given to a **named person** is made in whatever department they are. A task for a role stays with its department.
+- The **store** has to match, because that work belongs to a place. When it does not, no task is made and Assigned marks it
+  "Not on their Tasks page: other store or department".
+- Changing a person's department in Users moves their own schedules and as-needed duties to the new department (audited
+  `task_schedules_moved_with_person`). Changing their store does not.
+- A daily task is not made automatically once its deadline that day has passed (`recurring_task_skipped`, reason
+  `deadline_already_passed`): it would be overdue at once. Weekly, monthly and one-time tasks still are; so is **Run now**.
