@@ -96,9 +96,10 @@ every page filled. There is no audio behind them.
 4. **Region:** at the top right choose **Asia Pacific (Mumbai) ap-south-1**, and keep it for every step below.
 5. **The language model** (Roman letters, English, reviews): **Amazon Bedrock > Workbench**, choose **OpenAI > gpt-oss-120b** and send
    "hello". An answer means the account may use it. It is OpenAI's open model, runs in Mumbai and needs no form.
+   Tested in the owner's account on 2026-12-31: gpt-oss-120b and Claude Haiku 4.5 answer, and wrote a Hindi, a Gujarati and a Sindhi line equally well.
    Claude Haiku 5.5 was the first choice, but on 2026-12-31 AWS refused it for this account ("is not available for this account"):
    AWS opens the newest Claude models account by account, through AWS Sales. Ask for `anthropic.claude-haiku-5-5` in ap-south-1 there if you
-   want it; nothing waits for it. Claude Haiku 4.5 is open after a first-use form.
+   want it; nothing waits for it.
 
 Only for speech to text on your own GPU: **Service Quotas > Amazon EC2 > Running On-Demand G and VT instances**, at least **4**; and a free
 Hugging Face account that has accepted the terms of <https://huggingface.co/pyannote/speaker-diarization-3.1> and
@@ -142,11 +143,15 @@ nslookup rec.mkjewels.net
 
    ```bash
    sudo cloud-init status --wait
-   cd /opt/jewelos/app/services/recorder/deploy
-   sudo bash setup.sh
    ```
 
-   The first line waits until the server has installed its programs. It must end with `status: done`.
+   and, only after `status: done`,
+
+   ```bash
+   cd /opt/jewelos/app/services/recorder/deploy && sudo bash setup.sh
+   ```
+
+   One line at a time: `sudo` swallows lines that are pasted after it. The first line waits until the server has installed its programs.
 3. It asks for the address (`rec.mkjewels.net`). Press Enter for JewelOS, the Supabase function and `sarvam`. Then paste the Sarvam key; it
    stays invisible. Then it builds and starts the programs.
 4. It prints four lines. Copy them to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter.
@@ -258,14 +263,18 @@ Resume.
 On the server (step 6.1):
 
 ```bash
-cd /opt/jewelos/app/services/recorder/deploy
-sudo nano .env            # change the lines, Ctrl+O, Enter, Ctrl+X
+cd /opt/jewelos/app/services/recorder/deploy && sudo nano .env
+```
+
+Change the lines, press Ctrl+O, Enter, Ctrl+X, and then, not pasted together with the line above:
+
+```bash
 sudo bash setup.sh        # starts the change and checks it
 ```
 
 | You want | Lines in `.env` |
 | --- | --- |
-| Claude for the reviews, open after the first-use form | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Claude for the reviews (works in the owner's account, about six times the price) | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-4-5-20251001-v1:0` |
 | The newest Claude, once AWS has opened it for the account | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-5-5` or `in.anthropic.claude-sonnet-5-6` |
 | Back to the standard | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
 | Another Bedrock model | `RECORDER_ANALYZER_MODEL=` its model id in Mumbai, or a profile id that starts with `in.`. Others are refused on purpose, so that chats stay in India |
