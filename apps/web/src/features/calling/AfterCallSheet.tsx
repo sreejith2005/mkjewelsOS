@@ -51,8 +51,10 @@ function Choice<T extends string>({ value, options, label, onChange, labelOf, ic
 }
 
 /**
- * The after-call sheet (Runo's interaction form): how the call went, interest, notes and the next follow-up, saved on
- * the client's Timeline. A calling list may also ask for one of its Forms Library forms. From the queue, "Save and
+ * The after-call sheet. With a Forms Library form linked (Calls > Settings, or the calling list's own) it is that form and
+ * nothing else (owner 2026-12-31): sending it saves the call too, with what the phone saw as its outcome; a follow-up can be
+ * added under it. Without one, or for a call saved before: how the call went, interest, notes and the next follow-up, saved on
+ * the client's Timeline. From the queue, "Save and
  * call next" counts down and dials the next client.
  */
 export function AfterCallSheet({ target, inline = false }: { target: CallSheetTarget; /** Part of the page instead of a panel over it. */ inline?: boolean }) {
@@ -70,6 +72,8 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   const [touchedFollow, setTouchedFollow] = useState(false);
   const [editFollow, setEditFollow] = useState(false);
   const [formOpen, setFormOpen] = useState(!!first && !first.form_submission_id && !!(first.list?.form_template_id ?? first.interaction_form));
+  // The linked form is not there for this person: the sheet asks its own questions instead.
+  const [formMissing, setFormMissing] = useState(false);
   const [submission, setSubmission] = useState<string | null>(first?.form_submission_id ?? null);
   // Answers typed in the form but not sent yet: leaving asks once (0624).
   const [formEdited, setFormEdited] = useState(false);
@@ -116,17 +120,18 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
     return onPhoneReturn(() => { loadCall(target.callId, target.store).then((value) => { if (value.saved_at) closeCallSheet(); }, () => undefined); });
   }, [untouched, target.callId, target.store]);
 
+  // A calling list's own form, else the interaction form linked for every call (migration 0595).
+  const formId = call?.list?.form_template_id ?? call?.interaction_form?.id ?? null;
+  const formOnly = !!formId && !formMissing && !!call && !call.saved_at && !call.form_submission_id;
   // The follow-up follows the outcome until the person changes it.
   const suggestion = useMemo(() => suggestedFollowUp(outcome, isConnectedOutcome(outcome) ? interest : null), [outcome, interest]);
   useEffect(() => {
-    if (touchedFollow || call?.follow_up) return;
+    if (touchedFollow || call?.follow_up || formOnly) return;
     setFollow(!!suggestion);
     if (suggestion) { setKind(suggestion.kind); const parts = indiaParts(suggestion.dueAt); setDay(parts.day); setTime(parts.time); }
-  }, [suggestion, touchedFollow, call?.follow_up]);
+  }, [suggestion, touchedFollow, call?.follow_up, formOnly]);
 
   const connected = isConnectedOutcome(outcome);
-  // A calling list's own form, else the interaction form linked for every call (migration 0595).
-  const formId = call?.list?.form_template_id ?? call?.interaction_form?.id ?? null;
   useEffect(() => {
     if (!formId || submission) return;
     void callFormData(formId).catch(() => undefined);
@@ -164,10 +169,31 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
       setBusy(false);
     }
   };
+  /** The linked form was sent: the call is saved with it. The phone's own answer is its outcome, read again if it was not there yet. */
+  const saveWithForm = async (id: string) => {
+    if (!call) return;
+    setSubmission(id); setFormEdited(false); setBusy(true); setError(null);
+    try {
+      const seen = call.answered === null ? await loadCall(target.callId, target.store).catch(() => call) : call;
+      const result = await saveCall(target.callId, {
+        outcome: outcome ?? suggestedOutcome(seen) ?? "connected", interest: null, notes: "",
+        follow_up: follow && day && !call.follow_up ? { kind, due_at: indiaMoment(day, time), reason: null } : null, form_submission_id: id,
+      }, target.store);
+      closeCallSheet();
+      if (canNext && result.next) startCountdown(result.next, call.list?.id ?? null, AUTO_DIAL_SECONDS);
+    } catch (caught) { setError(errorMessage(caught)); }
+    finally { setBusy(false); }
+  };
   const submit = (event: FormEvent) => { event.preventDefault(); void save(false); };
 
   const name = target.clientName ?? call?.client?.name ?? target.clientCode;
-  const footer = call ? (
+  const footer = call && formOnly ? (
+    <>
+      <Button disabled={busy} onClick={() => { if (mayLeave("Later")) closeCallSheet(); }} type="button" variant="ghost">Later</Button>
+      {/* The form is sent, but the call could not be saved with it: only that is tried again. */}
+      {submission ? <Button className="min-h-12 flex-1 rounded-2xl text-base" disabled={busy} onClick={() => void saveWithForm(submission)} type="button">{busy ? "Saving…" : "Save call"}</Button> : null}
+    </>
+  ) : call ? (
     <>
       <Button onClick={() => { if (mayLeave("Later")) closeCallSheet(); }} type="button" variant="ghost">Later</Button>
       {canNext ? <Button className="min-h-12 flex-[2] rounded-2xl text-base" disabled={busy} onClick={() => void save(true)} type="button">Save and call next</Button> : null}
@@ -176,9 +202,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
   ) : <Button onClick={closeCallSheet} type="button" variant="ghost">Close</Button>;
 
   const seconds = call?.duration_seconds ? `, ${callDurationLabel(call.duration_seconds)}` : "";
-  const body = loadError ? <ErrorPanel message={loadError} /> : !call ? <SkeletonRows label="Loading the call" rows={4} /> : (
-        <div className="space-y-4">
-        <form className="space-y-4" id="after-call-sheet" onSubmit={submit}>
+  const facts = !call ? null : (
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-task-text-muted" data-testid="call-facts">
             {call.direction === "inbound" ? <PhoneIncoming aria-hidden className="h-4 w-4" /> : <PhoneOutgoing aria-hidden className="h-4 w-4" />}
             <span>{formatDateTime(call.started_at ?? call.dialed_at)}</span>
@@ -190,24 +214,8 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
             {call.list ? <Pill tone="gold">{call.list.name}</Pill> : null}
             {call.saved_at ? <Pill tone="success">Saved</Pill> : null}
           </div>
-
-          <fieldset>
-            <legend className="sr-only">Outcome</legend>
-            <Choice className={inline ? "grid-cols-4 2xl:grid-cols-7" : "grid-cols-3"} iconOf={(value) => OUTCOME_ICON[value]} label="Outcome" labelOf={callOutcomeLabel} onChange={(value) => { setOutcome(value); if (!isConnectedOutcome(value)) setInterest(null); }} options={CALL_OUTCOMES} toneOf={(value) => isConnectedOutcome(value) ? "green" : "slate"} value={outcome} />
-          </fieldset>
-
-          {connected ? (
-            <fieldset>
-              <legend className="label">Interest</legend>
-              <Choice className="grid-cols-4" iconOf={(value) => INTEREST_ICON[value]} label="Interest" labelOf={(value) => callInterestLabel(value) ?? value} onChange={setInterest} options={CALL_INTERESTS} toneOf={(value) => INTEREST_TONE[value]} value={interest} />
-            </fieldset>
-          ) : null}
-
-          <label className="block"><span className="label">Notes</span>
-            <textarea className="field min-h-20 rounded-2xl" maxLength={1000} onChange={(event) => setNotes(event.target.value)} placeholder="Wants to see the new bridal sets on Saturday" value={notes} />
-          </label>
-
-          {call.follow_up ? (
+  );
+  const followUp = !call ? null : call.follow_up ? (
             <p className="text-sm text-task-text"><CalendarPlus aria-hidden className="mr-1 inline h-4 w-4" />{followUpLabel(call.follow_up.kind)} on {formatDateTime(call.follow_up.due_at)}</p>
           ) : (
             <div className={cn("rounded-2xl px-4 py-2.5", follow ? "bg-tint-gold text-tint-gold-ink" : "bg-task-muted text-task-text")}>
@@ -229,10 +237,43 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
                 </div>
               ) : null}
             </div>
+          );
+  const body = loadError ? <ErrorPanel message={loadError} /> : !call ? <SkeletonRows label="Loading the call" rows={4} /> : formOnly && formId ? (
+        <div className="space-y-4">
+          {facts}
+          {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p> : (
+            <Suspense fallback={<SkeletonRows label="Loading the form" rows={3} />}>
+              <CallForm autofill={autofill} call={{ phone: call.phone, clientName: call.client?.name ?? null, store: target.store }} onEdited={(edited) => { setFormEdited(edited); setLeaveAsked(false); }}
+                onMissing={() => setFormMissing(true)} onSubmitted={(id) => void saveWithForm(id)} templateId={formId} />
+            </Suspense>
           )}
+          {submission ? null : followUp}
+          {error ? <ErrorPanel message={error} /> : null}
+        </div>
+  ) : (
+        <div className="space-y-4">
+        <form className="space-y-4" id="after-call-sheet" onSubmit={submit}>
+          {facts}
 
+          <fieldset>
+            <legend className="sr-only">Outcome</legend>
+            <Choice className={inline ? "grid-cols-4 2xl:grid-cols-7" : "grid-cols-3"} iconOf={(value) => OUTCOME_ICON[value]} label="Outcome" labelOf={callOutcomeLabel} onChange={(value) => { setOutcome(value); if (!isConnectedOutcome(value)) setInterest(null); }} options={CALL_OUTCOMES} toneOf={(value) => isConnectedOutcome(value) ? "green" : "slate"} value={outcome} />
+          </fieldset>
+
+          {connected ? (
+            <fieldset>
+              <legend className="label">Interest</legend>
+              <Choice className="grid-cols-4" iconOf={(value) => INTEREST_ICON[value]} label="Interest" labelOf={(value) => callInterestLabel(value) ?? value} onChange={setInterest} options={CALL_INTERESTS} toneOf={(value) => INTEREST_TONE[value]} value={interest} />
+            </fieldset>
+          ) : null}
+
+          <label className="block"><span className="label">Notes</span>
+            <textarea className="field min-h-20 rounded-2xl" maxLength={1000} onChange={(event) => setNotes(event.target.value)} placeholder="Wants to see the new bridal sets on Saturday" value={notes} />
+          </label>
+
+          {followUp}
         </form>
-          {formId ? (
+          {formId && !formMissing ? (
             <div>
               {submission ? <p className="text-sm text-task-text"><ClipboardList aria-hidden className="mr-1 inline h-4 w-4" />{formName} sent</p>
                 : formOpen ? (
@@ -250,7 +291,7 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
           {error ? <ErrorPanel message={error} /> : null}
         </div>
   );
-  if (inline) return <Card title="How did the call go?">{body}<div className="mt-4 flex flex-wrap items-center gap-2">{footer}</div></Card>;
+  if (inline) return <Card title={formOnly ? formName : "How did the call go?"}>{body}<div className="mt-4 flex flex-wrap items-center gap-2">{footer}</div></Card>;
   return (
     <Drawer footer={<div className="flex w-full items-center gap-2">{footer}</div>} hero={
       <div className="flex flex-col items-center text-center">
@@ -259,6 +300,6 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
         <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-hero-muted"><PhoneEnded aria-hidden size={18} weight="fill" />{!call ? target.clientCode : call.status === "dialing" ? "On the call" : `Call ended${seconds}`}</p>
         {call ? <p className="text-[13px] text-hero-muted">{target.clientCode}</p> : null}
       </div>
-    } onClose={closeCallSheet} title="How did the call go?">{body}</Drawer>
+    } onClose={closeCallSheet} title={formOnly ? formName : "How did the call go?"}>{body}</Drawer>
   );
 }

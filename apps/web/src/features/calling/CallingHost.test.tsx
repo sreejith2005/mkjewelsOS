@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   loadPhoneHistoryStatus: vi.fn(),
   startCallSync: vi.fn(() => () => {}),
-  officeSims: vi.fn(), native: vi.fn(), version: 7, leave: vi.fn(), back: new Set<() => void>(),
+  officeSims: vi.fn(), native: vi.fn(), version: 7, leave: vi.fn(), open: vi.fn(), log: vi.fn(), makeClient: vi.fn(), back: new Set<() => void>(),
   inApp: true,
 }));
-vi.mock("@jewelos/data/customers/calling", () => ({ loadPhoneHistoryStatus: api.loadPhoneHistoryStatus, officeSims: api.officeSims }));
+vi.mock("@jewelos/data/customers/calling", () => ({ loadPhoneHistoryStatus: api.loadPhoneHistoryStatus, officeSims: api.officeSims, loadCallLog: api.log, makeCallClient: api.makeClient }));
 vi.mock("./nativeCalls", () => ({ nativeCallsAvailable: () => api.inApp, nativeCallsVersion: () => api.version, sendNativeCalls: api.native,
   onPhoneReturn: (look: () => void) => { api.back.add(look); return () => { api.back.delete(look); }; } }));
 vi.mock("./callSession", () => ({
-  startCallSync: api.startCallSync, answerWhatsAppCheck: vi.fn(), cancelCountdown: vi.fn(), dismissRinging: vi.fn(), leaveFormsToCard: api.leave, placeCall: vi.fn(),
+  startCallSync: api.startCallSync, answerWhatsAppCheck: vi.fn(), cancelCountdown: vi.fn(), openCallSheet: api.open, syncCalls: vi.fn(async () => undefined), callSessionState: () => ({ sheet: null }), dismissRinging: vi.fn(), leaveFormsToCard: api.leave, placeCall: vi.fn(),
   useCallSession: () => ({ sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false }),
 }));
 vi.mock("./CallSetup", () => ({ CallSetupPrompt: ({ officeNumber }: { officeNumber: string | null }) => <div data-testid="setup">{officeNumber}</div> }));
@@ -163,5 +163,45 @@ describe("calls by official number (migration 0665)", () => {
     cleanup(); api.officeSims.mockResolvedValue({ sims: { [A]: false }, numbers }); window.localStorage.clear();
     host(); await settle(); await settle();
     expect(api.native).toHaveBeenLastCalledWith("calls.form", { on: false });
+  });
+
+  describe("opened from Add interaction (app 9)", () => {
+    const now = () => new Date().toISOString();
+    const row = (change: object = {}) => ({ id: "c7", direction: "outbound", answered: true, saved_at: null, client: { code: "MKC-000007", name: "Zzq Asha", do_not_call: false }, contact: null, phone: "919800004321", device_outcome: "Answered", duration_seconds: 30, dialed_at: now(), ended_at: now(), ...change });
+    const pressed = (number: string | null) => {
+      api.version = 9; let asked: object | null = { at: Date.now(), number };
+      api.officeSims.mockResolvedValue({ sims: { [A]: true, [B]: false }, numbers });
+      api.native.mockImplementation(async (kind: string) => { if (kind === "calls.sims") return phone; if (kind !== "calls.form") return {}; const open = asked; asked = null; return { on: true, shows: true, open }; });
+    };
+
+    it("opens that call's form, not another one's", async () => {
+      pressed("+91 98000 04321");
+      api.log.mockResolvedValue({ rows: [row({ id: "c8", phone: "919800009999" }), row()] });
+      host(); await settle(); await settle(); await settle();
+      expect(api.open).toHaveBeenCalledWith({ callId: "c7", store: "v1", clientCode: "MKC-000007", clientName: "Zzq Asha", fromQueue: false });
+      expect(api.open).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for the name of a number that is no client, then opens its form", async () => {
+      pressed("9800004321");
+      api.log.mockResolvedValue({ rows: [row({ client: null })] });
+      api.makeClient.mockResolvedValue(row());
+      host(); await settle(); await settle(); await settle();
+      expect(screen.getByRole("dialog", { name: "New number" })).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Client name"), { target: { value: "Zzq Asha" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save as client" })); await settle();
+      expect(api.open).toHaveBeenCalledWith(expect.objectContaining({ callId: "c7" }));
+    });
+
+    it("says so when the call was filled in already, and then goes on as usual", async () => {
+      pressed(null);
+      api.log.mockResolvedValue({ rows: [row({ saved_at: now() })] });
+      host(); await settle(); await settle(); await settle();
+      expect(screen.getByText("This call is already filled in.")).toBeTruthy();
+      fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+      expect(screen.queryByText("This call is already filled in.")).toBeNull();
+      expect(api.open).not.toHaveBeenCalled();
+      expect(screen.getByTestId("setup")).toBeTruthy();
+    });
   });
 });

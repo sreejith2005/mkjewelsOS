@@ -70,6 +70,5 @@
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
       </intent-filter>
     </receiver>
-    <activity android:name="com.jewelos.mobile.calls.CallSheetActivity" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar" android:taskAffinity="com.jewelos.mobile.callsheet" android:excludeFromRecents="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
   </application>
 </manifest>

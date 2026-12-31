@@ -19,13 +19,15 @@ export type CallFormCall = Readonly<{ phone: string | null; clientName: string |
  * (each editable). Which question gets which comes from callFormSources: the question's own setting, the choices saved
  * for the linked form (`autofill`), then a safe suggestion.
  */
-export function CallForm({ templateId, call, autofill, onSubmitted, onEdited }: {
+export function CallForm({ templateId, call, autofill, onSubmitted, onEdited, onMissing }: {
   templateId: string; call: CallFormCall;
   /** Choices saved in Calls > Settings, only for the linked interaction form (a list's own form has none). */
   autofill?: CallAutofillMapping | undefined;
   onSubmitted: (submissionId: string) => void;
   /** The person changed an answer: leaving now would lose it. */
   onEdited?: ((edited: boolean) => void) | undefined;
+  /** The form is not there for this person (archived, or not shared with their role). */
+  onMissing?: (() => void) | undefined;
 }) {
   const [loaded, setLoaded] = useState<CallFormData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export function CallForm({ templateId, call, autofill, onSubmitted, onEdited }: 
     callFormData(templateId)
       .then((form) => {
         if (!live) return;
-        if (form) setLoaded(form); else setError("This form is no longer available.");
+        if (form) setLoaded(form); else { setError("This form is no longer available."); onMissing?.(); }
       })
       .catch((caught: unknown) => { if (live) setError(errorMessage(caught)); });
     return () => { live = false; };

@@ -50,11 +50,8 @@ function askAndroid(permissions: Permission[]): Promise<Readonly<Record<string, 
   return answer.catch(() => { throw new Error("activity_required"); });
 }
 
-/**
- * Sends one page command to Android. `origin` is the app's own web origin (from its configuration, never from the
- * page): Android keeps it so the after-call card floating over other apps loads only JewelOS (app 4).
- */
-export async function sendCallsCommand(command: CallsCommand, origin?: string): Promise<string> {
+/** Sends one page command to Android. */
+export async function sendCallsCommand(command: CallsCommand): Promise<string> {
   const module = native();
   if (!module) throw new Error("calls_unavailable");
   if (Platform.OS !== "android") throw new Error("unsupported_device");
@@ -74,7 +71,7 @@ export async function sendCallsCommand(command: CallsCommand, origin?: string): 
       throw new Error(required.some((permission) => result[permission] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? "permission_blocked" : "permission_denied");
     }
   }
-  const reply = await module.command(JSON.stringify({ ...command, ...(origin ? { shellOrigin: origin } : {}), ...(shellPermissions ? { shellPermissions } : {}) }));
+  const reply = await module.command(JSON.stringify({ ...command, ...(shellPermissions ? { shellPermissions } : {}) }));
   const value: unknown = reply ? JSON.parse(reply) : {};
   return JSON.stringify({ kind: "calls.reply", requestId: command.requestId, ok: true, data: value && typeof value === "object" ? value : {} });
 }

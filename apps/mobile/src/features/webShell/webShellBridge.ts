@@ -111,7 +111,8 @@ export type CallsCommand =
   // App 4 (migration 0600): "battery" asks Android to let the app run without battery limits. App 6 (migration 0657):
   // "autostart" opens the phone maker's own list of apps that may run in the background (Xiaomi, Oppo, Vivo...).
   | Readonly<{ kind: "calls.access"; requestId: string; what: "notifications" | "overlay" | "app" | "recorder" | "battery" | "autostart" | "popup_background" }>
-  // App 9: every call on an official SIM asks for the after-call form (the person may call, and this phone has such a SIM).
+  // App 9: every call on an official SIM shows "Add interaction" (the person may call, and this phone has such a SIM). The
+  // answer names the call it was pressed for, once.
   | Readonly<{ kind: "calls.form"; requestId: string; on: boolean }>
   | Readonly<{ kind: "calls.mark"; requestId: string; number: string }>
   | Readonly<{ kind: "calls.whatsapp"; requestId: string; callId: string; number: string; store: CallsStore }>
@@ -128,7 +129,7 @@ export type CallsCommand =
  * after-call form floating over any screen and phone alerts without Firebase (0600), 5 the fake location check (0620),
  * 6 the phone hands its calls over by itself, without a page (0657), 7 which SIM a call was
  * on, so only official numbers' calls are taken where the company asks for that (0665), 8 every request is answered,
- * never held up by the network, and Call Diagnostics (0668), 9 the after-call form over any screen after every call on an
+ * never held up by the network, and Call Diagnostics (0668), 9 "Add interaction" over any screen after every call on an
  * official SIM, and Xiaomi's and Vivo's own pop-up permission. The same number is CallSync.kt's APP_VERSION.
  */
 export const CALLS_BRIDGE_VERSION = 9;

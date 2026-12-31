@@ -6,13 +6,14 @@ import { errorMessage } from "@/lib/format";
 import { formatDate } from "@/features/customers/format";
 import { AfterCallSheet } from "./AfterCallSheet";
 import { CallSetupPrompt } from "./CallSetup";
+import { EndedCall, type AskedCall } from "./EndedCall";
 import { nativeCallsVersion, onPhoneReturn, sendNativeCalls } from "./nativeCalls";
 import { OfficeSimSheet } from "./OfficeSimSheet";
 import { NoOfficePhoneNotice, useOfficeSims, usePhoneHistory } from "./phoneHistory";
 import { answerWhatsAppCheck, cancelCountdown, dismissRinging, leaveFormsToCard, placeCall, startCallSync, useCallSession, type WhatsAppAnswer } from "./callSession";
 import { KeptOutTag } from "@/features/customers/KeptOutTag";
 
-/** The first app whose after-call card comes after every call on the office SIM (owner 2026-12-31). */
+/** The first app that shows "Add interaction" after every call on the office SIM (owner 2026-12-31). */
 const CARD_APP_VERSION = 9;
 
 /**
@@ -25,6 +26,7 @@ const CARD_APP_VERSION = 9;
  */
 export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, person = null, onSignOut }: { canCall?: boolean; canV2: boolean; navigate: (to: string) => void; phoneHistory: boolean; person?: string | null; onSignOut?: () => void }) {
   const session = useCallSession();
+  const [asked, setAsked] = useState<AskedCall | null>(null);
   const history = usePhoneHistory(phoneHistory, person);
   const reading = history?.status === "on";
   const byNumber = reading && !!history.byNumber;
@@ -33,12 +35,17 @@ export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, per
   const known = history !== null && (!byNumber || sims !== null);
   useEffect(() => (known ? startCallSync({ canV2, phoneHistory: reading, ...(canCall ? {} : { canCall }), ...(sims ? { sims } : {}) }) : undefined), [known, canCall, canV2, reading, sims]);
   const officePhone = reading && (!byNumber || (!!sims && Object.values(sims).includes(true)));
-  // App 9: the form over any screen comes after every call on the office SIM, for people who fill it in.
+  // App 9: "Add interaction" comes over any screen after every call on the office SIM, for people who fill it in.
   const cardForms = officePhone && byNumber && canCall;
   useEffect(() => {
     if (!known || nativeCallsVersion() < CARD_APP_VERSION) return;
     let alive = true;
-    const say = () => { sendNativeCalls<{ on?: boolean; shows?: boolean }>("calls.form", { on: cardForms }).then((reply) => { if (alive) leaveFormsToCard(reply.on === true && reply.shows === true); }, () => undefined); };
+    const say = () => { sendNativeCalls<{ on?: boolean; shows?: boolean; open?: { at?: unknown; number?: unknown } | null }>("calls.form", { on: cardForms }).then((reply) => {
+      if (!alive) return;
+      leaveFormsToCard(reply.on === true && reply.shows === true);
+      // Pressed on the phone: this opened JewelOS.
+      if (canCall && typeof reply.open?.at === "number") setAsked({ at: reply.open.at, number: typeof reply.open.number === "string" ? reply.open.number : null });
+    }, () => undefined); };
     say();
     // The pop-up may have been allowed, or taken away, in Android's settings meanwhile.
     const stop = onPhoneReturn(say);
@@ -50,7 +57,7 @@ export function CallingHost({ canCall = true, canV2, navigate, phoneHistory, per
       {session.whatsapp && !session.sheet ? <WhatsAppCheckBar /> : null}
       {session.countdown ? <Countdown /> : null}
       {session.ringing?.caller ? <CallerBanner navigate={navigate} /> : null}
-      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : officePhone ? <CallSetupPrompt officeNumber={history.officeNumber} onSignOut={onSignOut} person={person} /> : byNumber && (office.ask || office.error) ? <OfficeSimSheet office={office} onSignOut={onSignOut} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
+      {session.sheet && session.inline ? null : session.sheet ? <AfterCallSheet key={session.sheet.callId} target={session.sheet} /> : asked && person ? <EndedCall asked={asked} key={asked.at} onClose={() => setAsked(null)} person={person} /> : officePhone ? <CallSetupPrompt officeNumber={history.officeNumber} onSignOut={onSignOut} person={person} /> : byNumber && (office.ask || office.error) ? <OfficeSimSheet office={office} onSignOut={onSignOut} /> : noOffice ? <NoOfficePhoneNotice status={noOffice} /> : null}
     </>
   );
 }

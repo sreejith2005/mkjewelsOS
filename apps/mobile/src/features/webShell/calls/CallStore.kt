@@ -53,16 +53,20 @@ object CallStore {
    * yet. Told by the page for the person signed in (`calls.form`: they may call and this phone has an official SIM), and
    * forgotten when they sign out. Without it only calls with known clients open the form.
    */
-  fun setFormForEveryCall(context: Context, on: Boolean) { prefs(context).edit().putBoolean("formEveryCall", on).apply() }
+  fun setFormForEveryCall(context: Context, on: Boolean) { prefs(context).edit().putBoolean("formEveryCall", on).apply { if (!on) remove("openForm") }.apply() }
   fun formForEveryCall(context: Context): Boolean = prefs(context).getBoolean("formEveryCall", false) && CallSims.byNumber(context)
   /** Whether a call with this number opens the form when it ends. The SIM was checked before. */
   fun asksForForm(context: Context, number: String?): Boolean = formForEveryCall(context) || isClient(context, number)
   /** Xiaomi and Vivo: the person was taken to the maker's own pop-up permission (CallPopup.background). */
   fun backgroundPopupOpened(context: Context): Boolean = prefs(context).getBoolean("backgroundPopupOpened", false)
   fun confirmBackgroundPopup(context: Context) { prefs(context).edit().putBoolean("backgroundPopupOpened", true).apply() }
-  /** The JewelOS web origin, told by the app itself (never by the page); the floating after-call window loads it. */
-  fun webOrigin(context: Context): String? = prefs(context).getString("webOrigin", null)
-  fun setWebOrigin(context: Context, origin: String) { if (origin != webOrigin(context)) prefs(context).edit().putString("webOrigin", origin).apply() }
+  /** "Add interaction" was pressed for the call that ended `at`: kept until the page takes it, ten minutes at most. */
+  fun askForForm(context: Context, number: String?, at: Long) = write(context, "openForm", JSONObject().put("number", number ?: JSONObject.NULL).put("at", at))
+  fun takeFormAsked(context: Context, now: Long): JSONObject? = synchronized(lock) {
+    val asked = read(context, "openForm") ?: return@synchronized null
+    write(context, "openForm", null)
+    asked.takeIf { now - it.optLong("at") < 600_000 }
+  }
 
   /**
    * Whether the phone's own call recorder saves recordings (owner 2026-12-21): "ok" once a recording was found, "missing"
@@ -279,11 +283,10 @@ object CallStore {
   }
 
   /**
-   * Whether JewelOS should come to the front for the call that ended; `dialledAt`: a call dialled from the phone's own
-   * dialler started then, so its number decides once Android has written it. `placed`: a call placed from JewelOS, whose own
-   * form already waits behind the dialler.
+   * The call that ended. `popup`: "Add interaction" comes at once. `dialledAt`: the call started then and Android's history,
+   * a moment later, tells its number, and whether it counts where that is not known yet. `placed`: from JewelOS itself.
    */
-  data class Ended(val popup: Boolean, val dialledAt: Long? = null, val placed: Boolean = false)
+  data class Ended(val popup: Boolean, val dialledAt: Long? = null, val placed: Boolean = false, val number: String? = null, val seconds: Int? = null)
 
   /**
    * The page found that a number is a client's (migration 0595): JewelOS opens the moment a call with it ends, also
@@ -304,8 +307,11 @@ object CallStore {
     return key.length >= 7 && (prefs(context).getString("clients", "") ?: "").split(',').contains(key)
   }
 
-  /** The phone is idle again. A JewelOS call becomes its entry; any other call is read from the history (app 3). */
-  fun onIdle(context: Context, now: Long): Ended = synchronized(lock) {
+  /**
+   * The phone is idle again. A JewelOS call becomes its entry; any other call is read from the history (app 3). `subscription`:
+   * the SIM of the call where Android says it at once (app 9), so nobody waits for the history to know that it was the office's.
+   */
+  fun onIdle(context: Context, now: Long, subscription: Int? = null): Ended = synchronized(lock) {
     val prefs = prefs(context)
     val dialledAt = if (prefs.contains("dialledAt")) prefs.getLong("dialledAt", now) else null
     prefs.edit().putLong("lastIdleAt", now).remove("dialledAt").apply()
@@ -314,9 +320,14 @@ object CallStore {
       // An idle report from before the dialler connected is not the end of this call.
       if (!active.has("offhookAt") && now - active.optLong("dialedAt") < 30_000) return@synchronized Ended(false)
       closeActive(context, active, now)
-      return@synchronized Ended(true, placed = true)
+      return@synchronized Ended(true, placed = true, number = active.optString("number").takeIf { it.isNotEmpty() })
     }
-    val ringing = read(context, "ringing") ?: return@synchronized Ended(false, dialledAt)
+    // By official number: known at once when Android names the SIM, or when every SIM in the phone is an official one.
+    val byNumber = CallSims.byNumber(context)
+    val sims = if (byNumber) CallSims.check(context) else null
+    val official = sims != null && (sims.allOffice || (subscription != null && sims.takes(subscription.toString()) == true))
+    val ringing = read(context, "ringing")
+      ?: return@synchronized Ended(dialledAt != null && official && formForEveryCall(context), dialledAt)
     write(context, "ringing", null)
     // The incoming call is handed over at once, from what the phone saw while it rang (owner 2026-12-22: the sheet the
     // moment the call ends). Android's history row of the same call comes a moment later and the server joins the two.
@@ -333,17 +344,18 @@ object CallStore {
         .put("fromHistory", true).put("fromRinging", true))
     }
     // On a phone that also has a personal SIM, the history says first which SIM rang.
-    if (CallSims.byNumber(context) && !CallSims.check(context).allOffice) return@synchronized Ended(false, started0)
+    if (byNumber && !official) return@synchronized Ended(false, started0)
     // Only an answered call asks for its form: a client's, or (app 9) any on a phone with official SIMs only.
-    Ended((ringing.optBoolean("client") || formForEveryCall(context)) && ringing.has("offhookAt"))
+    Ended((ringing.optBoolean("client") || formForEveryCall(context)) && ringing.has("offhookAt"), number = number.takeIf { it.isNotEmpty() },
+      seconds = if (ringing.has("offhookAt")) ((now - ringing.optLong("offhookAt")) / 1000).toInt().coerceAtLeast(0) else null)
   }
 
-  /** The number of the newest outgoing call Android wrote since `since`, for the popup (migration 0595); by official number (app 7) also an answered incoming one, and only on an official SIM. */
-  fun dialledNumber(context: Context, since: Long): String? {
+  /** The history row of the newest outgoing call Android wrote since `since`, for the popup (migration 0595); by official number (app 7) also an answered incoming one, and only on an official SIM. */
+  fun dialledCall(context: Context, since: Long): CallDevice.HistoryRow? {
     val byNumber = CallSims.byNumber(context)
     val sims = CallSims.check(context)
     return CallDevice.readHistory(context, -1L, since - 5_000, CallDevice.HISTORY_PEEK)
-      ?.lastOrNull { !it.inbound || (byNumber && it.answered) }?.takeIf { sims.takes(it.account) == true }?.number?.takeIf { it.isNotEmpty() }
+      ?.lastOrNull { !it.inbound || (byNumber && it.answered) }?.takeIf { sims.takes(it.account) == true && it.number.isNotEmpty() }
   }
 
   /**

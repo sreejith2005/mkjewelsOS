@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallRecord } from "@jewelos/core";
 
@@ -51,7 +51,7 @@ describe("after-call sheet", () => {
   });
 
   it("shows the call the server already answered with at once, without reading it again (0633)", () => {
-    render(<AfterCallSheet target={{ ...target, record: call({ interaction_form: { id: "form-1", name: "Interaction Form" } }) }} />);
+    render(<AfterCallSheet target={{ ...target, record: call() }} />);
     expect(screen.getByRole("button", { name: "Connected" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Save call" })).toBeTruthy();
     expect(mocks.loadCall).not.toHaveBeenCalled();
@@ -120,34 +120,87 @@ describe("India times", () => {
     expect(form.props?.autofill).toBeUndefined();
   });
 
-  it("Send form sends the form without saving the call", async () => {
-    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+  const linked = (extra: Partial<CallRecord> = {}) => call({ interaction_form: { id: "f1", name: "Zzq Call form" }, ...extra });
+  it("shows only the linked form, none of JewelOS's own questions (owner 2026-12-31)", async () => {
+    mocks.loadCall.mockResolvedValue(linked());
+    render(<AfterCallSheet target={target} />);
+    await screen.findByTestId("call-form");
+    expect(screen.getByRole("dialog", { name: "Zzq Call form" })).toBeTruthy();
+    for (const name of ["Outcome", "Interest"]) expect(screen.queryByRole("group", { name })).toBeNull();
+    expect(screen.queryByPlaceholderText(/bridal sets/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save call" })).toBeNull();
+    expect((screen.getByRole("checkbox", { name: "Follow-up" }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("Send form saves the call with it, with what the phone saw as its outcome", async () => {
+    mocks.loadCall.mockResolvedValue(linked({ answered: false, duration_seconds: 0 }));
+    openCallSheet(target);
     render(<AfterCallSheet target={target} />);
     fireEvent.click(await screen.findByRole("button", { name: "Send form" }));
-    expect(await screen.findByText(/Zzq Call form sent/)).toBeTruthy();
-    expect(mocks.saveCall).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
     await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
-    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ form_submission_id: "sub-1" });
+    expect(mocks.saveCall).toHaveBeenCalledWith("c1", { outcome: "no_answer", interest: null, notes: "", follow_up: null, form_submission_id: "sub-1" }, "v1");
+    await waitFor(() => expect(callSessionState().sheet).toBeNull());
+  });
+
+  it("reads the phone's answer again when the call was still going as the form opened", async () => {
+    mocks.loadCall.mockResolvedValueOnce(linked({ status: "dialing", answered: null, duration_seconds: null })).mockResolvedValue(linked({ answered: false, duration_seconds: 0 }));
+    render(<AfterCallSheet target={target} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send form" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
+    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ outcome: "no_answer" });
+  });
+
+  it("adds a follow-up when the person ticks it", async () => {
+    mocks.loadCall.mockResolvedValue(linked());
+    render(<AfterCallSheet target={target} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Follow-up" }));
+    fireEvent.click(screen.getByRole("button", { name: /Change the follow-up/ }));
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2099-01-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send form" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
+    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ follow_up: { kind: "hot", due_at: "2099-01-02T05:30:00.000Z" } });
+  });
+
+  it("never sends the form twice when only saving the call failed", async () => {
+    mocks.loadCall.mockResolvedValue(linked());
+    mocks.saveCall.mockRejectedValueOnce(new Error("No connection"));
+    render(<AfterCallSheet target={target} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send form" }));
+    expect(await screen.findByText("No connection")).toBeTruthy();
+    expect(screen.queryByTestId("call-form")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(2));
+    expect(mocks.saveCall.mock.calls[1]![1]).toMatchObject({ form_submission_id: "sub-1" });
+  });
+
+  it("from the queue, sending the form counts down to the next client", async () => {
+    mocks.loadCall.mockResolvedValue(linked({ list_item_id: "i1", list: { id: "l1", code: "MKCL-1", name: "Bridal", form_template_id: null, form_name: null } }));
+    mocks.saveCall.mockResolvedValue({ call: call({ status: "saved" }), next: { id: "i2", list_id: "l1", client: { code: "MKC-102", name: "Zzq Meena" } } });
+    render(<AfterCallSheet target={{ ...target, fromQueue: true }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send form" }));
+    await waitFor(() => expect(callSessionState().countdown?.item).toMatchObject({ id: "i2" }));
+  });
+
+  it("asks JewelOS's own questions when the form is not there for this person", async () => {
+    mocks.loadCall.mockResolvedValue(linked());
+    render(<AfterCallSheet target={target} />);
+    await screen.findByTestId("call-form");
+    act(() => (form.props?.onMissing as () => void)());
+    expect(screen.getAllByRole("group", { name: "Outcome" }).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("call-form")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save call" })).toBeTruthy();
   });
 
   it("asks once before leaving answers typed in an unsent form", async () => {
-    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
+    mocks.loadCall.mockResolvedValue(linked());
+    openCallSheet(target);
     render(<AfterCallSheet target={target} />);
     fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Ravi" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(await screen.findByText(/Zzq Call form has not been sent/)).toBeTruthy();
+    expect(callSessionState().sheet).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(callSessionState().sheet).toBeNull();
     expect(mocks.saveCall).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
-    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
-    expect(mocks.saveCall.mock.calls[0]![1]).toMatchObject({ form_submission_id: null });
-  });
-
-  it("does not ask when the form was not touched", async () => {
-    mocks.loadCall.mockResolvedValue(call({ interaction_form: { id: "f1", name: "Zzq Call form" } }));
-    render(<AfterCallSheet target={target} />);
-    await screen.findByTestId("call-form");
-    fireEvent.click(screen.getByRole("button", { name: "Save call" }));
-    await waitFor(() => expect(mocks.saveCall).toHaveBeenCalledTimes(1));
   });
 });
