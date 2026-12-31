@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, Hourglass, MapPin, PlaneTakeoff, Search, type IconType } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Clock3, CloseCircle, Hourglass, MapPin, PlaneTakeoff, Search, type IconType } from "@/components/icons";
 import { Card, Chip, Gauge, Progress, StatCard, TONE, type Tone } from "@/components/kit";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, isExpectedToday, isInNow, monthRange, shiftDays, shiftMonths, TEAM_PERIOD_GROUPS, TEAM_TODAY_GROUPS, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
@@ -49,6 +49,7 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   const live = range.from <= today && today <= range.to;
   const now = live ? inStore.map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day)) : [];
   const expected = now.filter(isExpectedToday).length;
+  const stillToCome = now.filter(TEAM_TODAY_GROUPS.not_in.has).length;
   const card = (icon: IconType, tone: Tone, group: keyof typeof TEAM_TODAY_GROUPS, sub: string, stroke: string) => {
     const value = now.filter(TEAM_TODAY_GROUPS[group].has).length;
     return <StatCard aside={<Gauge className={stroke} value={expected ? value / expected : 0} width={84} />} icon={icon} label={<span className="inline-flex items-center gap-1">{TEAM_TODAY_GROUPS[group].label}<ChevronRight aria-hidden size={14} /></span>} onClick={() => setDetails({ of: "today", group })} sub={sub} tone={tone} value={value} />;
@@ -63,8 +64,9 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
       {live && state.data ? <div className="grid grid-cols-2 gap-3 max-sm:[&_svg[width='84']]:hidden xl:grid-cols-4 xl:gap-4">
         {card(MapPin, "green", "in_now", `of ${expected} expected`, "stroke-hero-green")}
         {card(Clock3, "amber", "late", "after the grace time", "stroke-task-warning")}
-        {card(PlaneTakeoff, "rose", "leave", "today", "stroke-task-overdue")}
-        {card(Hourglass, "slate", "not_in", "no check-in today", "stroke-task-text-muted")}
+        {card(PlaneTakeoff, "gold", "leave", "today", "stroke-gold")}
+        {/* From "Mark absent after" (Setup > Rules) whoever has not checked in is absent; a later shift can still be to come. */}
+        {now.some(TEAM_TODAY_GROUPS.absent.has) ? card(CloseCircle, "rose", "absent", stillToCome ? `${stillToCome} more not in yet` : "no check-in today", "stroke-task-overdue") : card(Hourglass, "slate", "not_in", "no check-in today", "stroke-task-text-muted")}
       </div> : null}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <Card>
