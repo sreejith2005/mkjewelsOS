@@ -65,6 +65,7 @@ export function FMSBuilderPage() {
   const [uploadPanel, setUploadPanel] = useState<{ flow: FmsFlowRow; view: UploadView } | null>(null);
   const [uploadRunId, setUploadRunId] = useState<string>();
   const canManage = hasPermission(access, "fms.manage");
+  const canImportSheet = canManage && hasPermission(access, "forms.manage");
   // Managers, admins and super admins see the stage board; staff keep the run list.
   const canSeeTeam = hasPermission(access, "tasks.manage_team") || hasPermission(access, "tasks.view_all");
   const [data, setData] = useState<FmsLibraryData>();
@@ -180,6 +181,7 @@ export function FMSBuilderPage() {
   };
   const createWorkflow = async (choice: NewWorkflowChoice) => {
     if (choice !== "sheet") { setCreating(null); await openBuilder(null, choice === "ai"); return; }
+    if (!canImportSheet) return;
     setCreating("sheet"); setSheetData(null); setError(null);
     try { setSheetData(await loadFmsBuilderData()); }
     catch (caught) { setCreating(null); setError(caught instanceof Error ? caught.message : "Unable to load FMS builder"); }
@@ -308,7 +310,7 @@ export function FMSBuilderPage() {
     <section>
       {coordinatorsDialog}
       {/* The builder carries its own Back to FMS control in its toolbar and details screen. */}
-      {builderData ? <FmsFlowBuilder canConfigureUpload={access?.baseRole === "super_admin"} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} onCoordinators={edit && seesCoordinators ? () => setCoordinatorsFor(edit) : undefined} readOnly={!editCaps.edit}
+      {builderData ? <FmsFlowBuilder canConfigureUpload={canManage} canPublish={editCaps.publish} data={builderData} flow={edit} canManageForms={hasPermission(access, "forms.manage") && editCaps.edit} onClose={closeBuilder} onSaved={refresh} onCoordinators={edit && seesCoordinators ? () => setCoordinatorsFor(edit) : undefined} readOnly={!editCaps.edit}
         {...(aiSettings && aiEnabled && editCaps.edit ? { ai: { settings: aiSettings, published: publishedFor(edit), start: startWithAi } } : {})} />
         : <><Button onClick={closeBuilder} variant="ghost"><ArrowLeft className="size-4" />Back to FMS</Button><p role="status" className="p-4 text-soft-grey">Loading workflow editor...</p></> }
     </section>
@@ -339,8 +341,8 @@ export function FMSBuilderPage() {
           <Button className="flex-1 sm:flex-none" onClick={() => setCreating("choose")}><Plus className="size-4" />New workflow</Button>
         </div> : null}
       </header>
-      {creating === "choose" ? <FmsNewWorkflowDialog ai={aiOpen && aiSettings?.builderEnabled ? "on" : aiOpen && aiSettings?.canConfigure ? "off" : "hidden"} onChoose={(choice) => void createWorkflow(choice)} onClose={() => setCreating(null)} sheet={access?.baseRole === "super_admin" && hasPermission(access, "forms.manage")} /> : null}
-      {creating === "sheet" ? sheetData ? <FmsSheetImport data={sheetData} onClose={() => { setCreating(null); setSheetData(null); }} onCreated={openCreated} /> : <p className="text-sm text-soft-grey" role="status">Loading forms and people…</p> : null}
+      {creating === "choose" ? <FmsNewWorkflowDialog ai={aiOpen && aiSettings?.builderEnabled ? "on" : aiOpen && aiSettings?.canConfigure ? "off" : "hidden"} onChoose={(choice) => void createWorkflow(choice)} onClose={() => setCreating(null)} sheet={canImportSheet} /> : null}
+      {creating === "sheet" && canImportSheet ? sheetData ? <FmsSheetImport data={sheetData} onClose={() => { setCreating(null); setSheetData(null); }} onCreated={openCreated} /> : <p className="text-sm text-soft-grey" role="status">Loading forms and people…</p> : null}
       {historyOpen ? <FmsTriggerHistory onClose={() => setHistoryOpen(false)} /> : null}
       {coordinatorsDialog}
       {accessFor ? <FmsFlowAccessDialog currentUserId={profile?.id} flowId={accessFor.id} onClose={() => setAccessFor(null)} people={data?.users ?? []} workflowName={accessFor.name} /> : null}

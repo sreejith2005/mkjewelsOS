@@ -134,7 +134,7 @@ export function FmsStartTriggerPanel({ definition, data, flowId, onApply, onClos
       </fieldset>
 
       {mode === "data_upload" && canConfigureUpload ? <FmsUploadSchemaEditor schema={uploadSchema} stages={definition.stages} onChange={setUploadSchema} /> : null}
-      {mode === "data_upload" && !canConfigureUpload ? <Notice>A Super Admin configures upload schemas.</Notice> : null}
+      {mode === "data_upload" && !canConfigureUpload ? <Notice>Changing the upload schema requires the Build and publish FMS flows permission.</Notice> : null}
       {mode === "automatic" ? <>
         <section className="space-y-3 rounded-2xl border border-gold/20 p-4">
           <h4 className="font-semibold text-white">When</h4>

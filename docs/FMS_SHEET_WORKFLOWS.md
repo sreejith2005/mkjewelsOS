@@ -45,8 +45,11 @@ JewelOS keeps names), or the start of exactly one name. Anything else goes to th
 
 ## Permissions
 
-No new permission. Creating workflows needs `fms.manage`; the sheet import also needs `forms.manage` and the Super
-Admin, who alone configures upload schemas. Uploading keeps the rules of 0564.
+Creating workflows and configuring upload schemas use **Build and publish FMS flows** (`fms.manage`), granted
+to Super Admin by default. **From Google Sheet** also needs **Author forms** (`forms.manage`), granted to Super
+Admin and Manager by default, to publish step forms. Configure access in Settings > **Open permission management**.
+Changes to the upload schema require workflow management access within the existing organization scope.
+Uploading records keeps the rules of 0564.
 
 ## Release
 

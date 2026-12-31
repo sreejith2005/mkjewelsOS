@@ -11,7 +11,7 @@ begin
   insert into tenants(name,slug) values('Order moves','order-moves') returning id into t;
   insert into branches(tenant_id,name,code) values(t,'Main','ORD') returning id into b;
   insert into departments(tenant_id,branch_id,name,code) values(t,b,'Orders','ORD') returning id into d;
-  foreach person in array array['admin','badri','asha','ravi','ravi_two'] loop
+  foreach person in array array['admin','badri','asha','ravi','ravi_two','sheet_builder','sheet_publisher'] loop
     insert into auth.users(id,instance_id,aud,role,email,encrypted_password,created_at,updated_at)
       values(gen_random_uuid(),'00000000-0000-0000-0000-000000000000','authenticated','authenticated',person||'-mv@test.local','x',now(),now()) returning id into a;
     insert into user_profiles(tenant_id,auth_user_id,branch_id,department_id,employee_name,employee_code,email,user_role,working_status,is_login_enabled)
@@ -83,6 +83,45 @@ end $$;
 
 insert into mv_fixture values('flow',pg_temp.draft('Order to delivery',pg_temp.config()));
 grant execute on function pg_temp.fx(text),pg_temp.config(),pg_temp.upload(text,jsonb) to authenticated;
+
+-- A custom workflow builder can save the upload schema the sheet importer generates.
+select pg_temp.act('admin');
+insert into mv_fixture values ('sheet_draft', pg_temp.draft('Workflow from sheet', pg_temp.config()));
+update fms_flows set start_mode = 'manual', start_trigger = null where id = pg_temp.fx('sheet_draft');
+set local role authenticated;
+select lives_ok($$
+  insert into mv_fixture values ('mis_role', public.save_custom_role_with_audit(null,
+    '{"name":"MIS","base_role":"admin","permissions":{"fms.view":true,"fms.manage":true,"forms.manage":true}}'))
+$$, 'Super Admin can grant the existing workflow and forms permissions to MIS');
+select lives_ok($$
+  select public.set_user_custom_role_with_audit(pg_temp.fx('sheet_builder'), pg_temp.fx('mis_role'))
+$$, 'an employee is assigned the custom MIS role');
+reset role;
+
+insert into fms_flow_access_grants (tenant_id, family_id, user_profile_id, access_level, granted_by)
+  select tenant_id, family_id, pg_temp.fx('sheet_publisher'), 'publish', pg_temp.fx('admin')
+  from fms_flows where id = pg_temp.fx('sheet_draft');
+
+select pg_temp.act('ravi_two');
+set local role authenticated;
+select throws_ok($$
+  select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
+$$, '42501', null, 'ordinary staff cannot configure a data upload by direct RPC');
+
+select pg_temp.act('sheet_publisher');
+select throws_ok($$
+  select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
+$$, '42501', 'FMS workflow management access is required to change data upload settings',
+  'a publish grant for one workflow does not give upload schema management');
+
+select pg_temp.act('sheet_builder');
+select lives_ok($$
+  select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
+$$, 'MIS can save the upload schema using its effective fms.manage grant');
+reset role;
+select is((select start_mode from fms_flows where id = pg_temp.fx('sheet_draft')), 'data_upload', 'the draft keeps its data upload start mode');
+select ok(exists(select from audit_logs where record_id = pg_temp.fx('sheet_draft')
+  and actor_user_id = pg_temp.fx('sheet_builder') and action = 'fms_flow_start_saved'), 'saving the schema is audited');
 
 -- What a workflow may publish
 select pg_temp.act('admin');

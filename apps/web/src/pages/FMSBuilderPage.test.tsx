@@ -3,10 +3,12 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FmsData } from "@/features/fms/api";
+import type { AccessContext } from "@jewelos/core";
 import type { UserProfile } from "@/types";
 import { FMSBuilderPage } from "./FMSBuilderPage";
 
 const mocks = vi.hoisted(() => ({
+  access: undefined as AccessContext | undefined,
   loadFmsBuilderData: vi.fn(),
   loadFmsLibraryData: vi.fn(),
   loadFmsRuntime: vi.fn(),
@@ -26,7 +28,7 @@ vi.mock("@/auth/AuthContext", async () => {
   const { builtinAccessContext } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
   // Migration 0397: building forms and FMS workflows is Super Admin's by default (Admin views only).
   const profile = { id: "admin", user_role: "super_admin", branch_id: "andheri", department_id: "admin" } as UserProfile;
-  return { useAuth: () => ({ profile, access: builtinAccessContext(profile) }) };
+  return { useAuth: () => ({ profile, access: mocks.access ?? builtinAccessContext(profile) }) };
 });
 vi.mock("@/features/fms/api", async () => ({
   loadFmsBuilderData: mocks.loadFmsBuilderData,
@@ -57,7 +59,7 @@ const data = {
 } as unknown as FmsData;
 const runtime = { instances: [], stages: [], definitions: [], flows: [flow], checklist: [], evidence: [], logs: [], users: [] };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); mocks.access = undefined; vi.clearAllMocks(); });
 beforeEach(() => { window.history.replaceState({}, "", "/fms"); mocks.loadFmsLibraryData.mockResolvedValue(data); mocks.loadFmsLibraryOutcomes.mockResolvedValue(new Map()); });
 
 describe("unified FMS console", () => {
@@ -89,6 +91,40 @@ describe("unified FMS console", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: /^Manual/ }));
     await screen.findByRole("heading", { name: "Name this workflow" });
     expect(mocks.loadFmsBuilderData).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { workflows: true, forms: true },
+    { workflows: true, forms: false },
+    { workflows: false, forms: true },
+  ])("uses MIS workflow ($workflows) and form ($forms) grants for Google Sheets", async ({ workflows, forms }) => {
+    const { resolvePermissions } = await vi.importActual<typeof import("@jewelos/core")>("@jewelos/core");
+    mocks.access = {
+      profileId: "mis-user", baseRole: "admin", effectiveRole: "admin", customRole: "MIS", dashboardAuthority: null,
+      permissions: resolvePermissions({
+        role: "admin", dashboardAuthority: null,
+        customRolePermissions: { "fms.view": true, "fms.manage": workflows, "forms.manage": forms },
+      }),
+    };
+    mocks.loadFmsBuilderData.mockResolvedValue(data);
+    const user = userEvent.setup();
+    render(<FMSBuilderPage />);
+    await screen.findByText("Sales intake");
+
+    if (!workflows) {
+      expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
+      return;
+    }
+
+    await user.click(screen.getByRole("button", { name: "New workflow" }));
+    expect(screen.getByRole("button", { name: /^Manual/ })).toBeTruthy();
+
+    if (forms) {
+      await user.click(screen.getByRole("button", { name: /^From Google Sheet/ }));
+      expect(await screen.findByLabelText(/FMS sheet/)).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("button", { name: /^From Google Sheet/ })).toBeNull();
+    }
   });
 
   it("opens a new version when the draft in the list has just been published", async () => {

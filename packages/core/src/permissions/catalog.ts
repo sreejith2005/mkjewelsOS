@@ -88,7 +88,7 @@ export const PERMISSION_CATALOG = [
   modulePermission("recurring_todo.view", "recurring_todo", "Tasks", "Open Recurring / To-Do", "Recurring schedules, verification, follow-ups, and coverage."),
   modulePermission("task_control.view", "task_templates", "Tasks", "Open Task Control", "Progress, overdue work, evidence, and task templates."),
   modulePermission("fms.view", "fms_builder", "Workflows", "Open FMS", "Run and view FMS workflows."),
-  { key: "fms.manage", kind: "action", category: "Workflows", label: "Build and publish FMS flows", description: "Draft, publish, pause, archive, and delete FMS flows.", defaultRoles: ["super_admin"], pageId: null },
+  { key: "fms.manage", kind: "action", category: "Workflows", label: "Build and publish FMS flows", description: "Draft, configure data uploads, publish, pause, archive, and delete FMS flows.", defaultRoles: ["super_admin"], pageId: null },
   modulePermission("forms.view", "forms_library", "Forms", "Open Forms Library", "Browse and fill published forms."),
   { key: "forms.manage", kind: "action", category: "Forms", label: "Author forms", description: "Create, edit, publish, and archive form templates.", defaultRoles: ["super_admin", "manager"], pageId: null },
   modulePermission("crm.view", "crm", "CRM", "Use CRM", "Clients, walk-ins, interactions, follow-ups, and documents."),
