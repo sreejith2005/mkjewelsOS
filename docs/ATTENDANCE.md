@@ -18,6 +18,12 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Setup | `attendance.manage` | People, Shifts, Approvers, Locations, Holidays; Rules only with `attendance.rules` as well (0675) |
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
+**Figures open their list** (owner 2026-12-31). Team > Register: **In now**, **Late today**, **On leave** and **Not in yet** open the people behind
+them (`TeamDetails.tsx`), store by store, with Checked out, On duty, Off today and Does not check in beside them, so everyone is in one of the
+lists. The totals of an earlier day, a week or a month open who and which days. Figure and list use one rule each: `TEAM_TODAY_GROUPS`,
+`TEAM_PERIOD_GROUPS` and, for Overview and My days, `MY_DAY_GROUPS` in `packages/core/src/attendance`. **Stores now** counts out of the people
+expected today, like the "of N expected" above it. Nothing new is read: it is the register the person already has.
+
 ## Working status: Availability inside Attendance (migration 0609, owner 2026-12-23)
 
 Availability is no longer its own page. Its board is Attendance > Team > **Working status** and its leave is the

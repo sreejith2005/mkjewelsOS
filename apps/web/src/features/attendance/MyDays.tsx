@@ -1,34 +1,41 @@
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FilePenLine } from "@/components/icons";
-import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, shiftDays, shiftMonths, type AttendanceDay } from "@jewelos/core/attendance";
+import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, monthRange, MY_DAY_GROUPS, shiftDays, shiftMonths, type AttendanceDay, type MyDayGroup } from "@jewelos/core/attendance";
 import { loadAttendanceDays, loadAttendancePunches, saveAttendanceRequest } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
-import { TONE } from "@/components/kit";
+import { TONE, type Tone } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { dayTone } from "./day";
 import { PunchPlace } from "./PunchPlace";
 import { WorkedSoFar } from "./WorkedSoFar";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 
+const LEGEND: readonly Readonly<[MyDayGroup, Tone]>[] = [["present", "green"], ["late", "amber"], ["half", "amber"], ["leave", "rose"], ["absent", "rose"], ["off", "slate"]];
+/** "show" in the address: the figure pressed on Overview. */
+export function myDayGroup(search: string): MyDayGroup | null {
+  const show = new URLSearchParams(search).get("show");
+  return show && Object.hasOwn(MY_DAY_GROUPS, show) ? show as MyDayGroup : null;
+}
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** A person's month as a calendar (own days, or a team member's when opened from Team). */
-export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string | null; title?: string; onRequested?: () => void }>) {
+export function MyDays({ userId, title, onRequested, startDay, startShow = null }: Readonly<{
+  userId: string | null; title?: string; onRequested?: () => void; /** Opens on this day and its month. */ startDay?: string; /** Lists only these days at first. */ startShow?: MyDayGroup | null;
+}>) {
   const today = indiaToday();
-  const [month, setMonth] = useState(today.slice(0, 8) + "01");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [month, setMonth] = useState((startDay ?? today).slice(0, 8) + "01");
+  const [picked, setPicked] = useState<string | null>(startDay ?? null);
+  const [show, setShow] = useState<MyDayGroup | null>(startShow);
+  const list = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const range = monthRange(month);
   const state = useAttendanceLoad(() => loadAttendanceDays(userId, range.from, range.to), `${userId}:${month}`);
   const days = state.data?.days ?? [];
-  const counts = useMemo(() => {
-    const count = (statuses: readonly string[]) => days.filter((day) => statuses.includes(day.status)).length;
-    return { present: count(["present"]), half: count(["half_day", "missing_out", "short"]), absent: count(["absent"]), leave: count(["leave", "half_leave"]), off: count(["week_off", "holiday"]), late: days.filter((day) => day.late).length };
-  }, [days]);
+  const listed = [...days].reverse().filter((day) => show ? MY_DAY_GROUPS[show].has(day) : day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start");
   const blanks = (new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7;
   const mine = userId === null;
   const chosen = days.find((day) => day.day === picked) ?? days.find((day) => day.day === today) ?? null;
@@ -61,12 +68,13 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
                 >{Number(day.day.slice(8))}</button>
               ); })}
             </div>
-            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">{([["Present", counts.present, "green"], ["Late", counts.late, "amber"], ["Half, short or no check-out", counts.half, "amber"], ["Leave", counts.leave, "rose"], ["Absent", counts.absent, "rose"], ["Off", counts.off, "slate"]] as const).map(([label, value, tone]) => <span className="inline-flex items-center gap-1.5 text-[13px] text-task-text-muted" key={label}><span aria-hidden className={cn("size-3 rounded", TONE[tone], "bg-current")} /><b className="tabular-nums text-task-text">{value}</b>{label}</span>)}</div>
+            <div aria-label="Show days" className="mt-3 flex flex-wrap gap-x-1 gap-y-0.5" role="group">{LEGEND.map(([id, tone]) => <button aria-pressed={show === id} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-task-text-muted hover:bg-task-muted md:min-h-9", show === id && "bg-task-muted ring-1 ring-inset ring-task-text")} key={id} onClick={() => { setShow(show === id ? null : id); if (show !== id) list.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); }} type="button"><span aria-hidden className={cn("size-3 rounded", TONE[tone], "bg-current")} /><b className="tabular-nums text-task-text">{days.filter(MY_DAY_GROUPS[id].has).length}</b>{MY_DAY_GROUPS[id].label}</button>)}</div>
             {chosen ? <ChosenDay day={chosen} onAsk={mine && chosen.day >= shiftDays(today, -31) && chosen.status !== "week_off" && chosen.status !== "holiday" ? () => setAsking(chosen.day) : undefined} /> : null}
             {chosen?.in && state.data ? <DayPlaces day={chosen.day} key={chosen.day} user={state.data.user.id} /> : null}
           </div>
-          <div className="min-w-0 divide-y divide-task-border/70">
-            {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
+          <div className="min-w-0 scroll-mt-20 divide-y divide-task-border/70" ref={list}>
+            {show ? <div className="flex min-h-11 items-center justify-between gap-2 pb-1"><h3 className="text-[15px] font-bold text-task-text">{MY_DAY_GROUPS[show].label}: {listed.length} {listed.length === 1 ? "day" : "days"}</h3><Button className="min-h-9 px-3" onClick={() => setShow(null)} variant="ghost">All days</Button></div> : null}
+            {listed.map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
           </div>
         </div></div>
       )}

@@ -729,3 +729,9 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Users: Directors have the same fields as everyone; **Franchise access** > **Give franchise access** needs the new permission **Choose franchises for Directors** (Super Admin by default). Settings > Account: **Stores you can see**.
 - [ ] Dropdown Master > **Branches** / **Departments** and Users > **Branches & departments**: delete, **Deleted**, **Put back**.
 - No new Kiara tool: a person's days are on screen and Kiara never reads salary; the rest are settings.
+
+## 31 December 2026: Attendance figures open their list
+
+- [ ] Attendance > **Team**: **In now**, **Late today**, **On leave**, **Not in yet**, and for a week, a month or an earlier day **Present days**, **Half / short**, **Absent**, **Leave**, **Late**, **Away / visits** open who is behind the figure.
+- [ ] Attendance > **Overview** and **My days**: the month's figures show their days; **All days** goes back.
+- No new Kiara tool and no new permission: the lists show the register the person already sees (**See team attendance**, approvers, Process Coordinators).

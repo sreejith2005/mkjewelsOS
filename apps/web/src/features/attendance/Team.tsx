@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock3, Hourglass, MapPin, PlaneTakeoff, Search, type IconType } from "@/components/icons";
 import { Card, Chip, Gauge, Progress, StatCard, TONE, type Tone } from "@/components/kit";
 import { useIsMobile } from "@/lib/useMediaQuery";
-import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, isInNow, monthRange, shiftDays, shiftMonths, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
+import { ATTENDANCE_PLACE, ATTENDANCE_STATUS, formatWorked, isExpectedToday, isInNow, monthRange, shiftDays, shiftMonths, TEAM_PERIOD_GROUPS, TEAM_TODAY_GROUPS, type AttendanceDay, type AttendanceHome, type AttendanceRegister, type AttendanceRequest } from "@jewelos/core/attendance";
 import { loadAttendanceFaceState, loadAttendanceRegister, loadAttendanceRequests } from "@jewelos/data/attendance/api";
 import { Button } from "@/components/ui";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
@@ -12,6 +12,7 @@ import { DAY_LEGEND, DayMark } from "./day";
 import { MyDays } from "./MyDays";
 import { FacesToApprove, PersonFace } from "./Faces";
 import { DecideDialog } from "./Requests";
+import { TeamDetails } from "./TeamDetails";
 import { clock, dayLabel, indiaToday, monthLabel, Segmented, Stat, StatusPill, statusTone, useAttendanceLoad } from "./parts";
 
 type Span = "day" | "week" | "month";
@@ -28,7 +29,9 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   const [anchor, setAnchor] = useState(today);
   const [store, setStore] = useState("");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<Person | null>(null);
+  const [open, setOpen] = useState<Readonly<{ person: Person; day: string }> | null>(null);
+  // The figure that was pressed: its people, for today or for the period shown.
+  const [details, setDetails] = useState<Readonly<{ of: "today"; group: keyof typeof TEAM_TODAY_GROUPS } | { of: "period"; group: keyof typeof TEAM_PERIOD_GROUPS }> | null>(null);
   const range = span === "day" ? { from: anchor, to: anchor } : span === "week" ? { from: shiftDays(anchor, -6), to: anchor } : monthRange(anchor);
   const state = useAttendanceLoad(() => loadAttendanceRegister(range.from, range.to, null), `${range.from}:${range.to}`);
   // A Process Coordinator starts with the departments they have, and can look at everyone (0664).
@@ -45,19 +48,23 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
   // The figures for today, when today is in the period shown.
   const live = range.from <= today && today <= range.to;
   const now = live ? inStore.map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day)) : [];
-  const expected = now.filter((day) => !["week_off", "holiday", "not_joined", "before_start", "no_record"].includes(day.status) || Boolean(day.in)).length;
-  // In now also after an earlier check-out and a later check-in (0609).
-  const isIn = (day: AttendanceDay) => isInNow(day);
-  const card = (icon: IconType, tone: Tone, title: string, value: number, sub: string, stroke: string) => <StatCard aside={<Gauge className={stroke} value={expected ? value / expected : 0} width={84} />} icon={icon} label={title} sub={sub} tone={tone} value={value} />;
+  const expected = now.filter(isExpectedToday).length;
+  const card = (icon: IconType, tone: Tone, group: keyof typeof TEAM_TODAY_GROUPS, sub: string, stroke: string) => {
+    const value = now.filter(TEAM_TODAY_GROUPS[group].has).length;
+    return <StatCard aside={<Gauge className={stroke} value={expected ? value / expected : 0} width={84} />} icon={icon} label={<span className="inline-flex items-center gap-1">{TEAM_TODAY_GROUPS[group].label}<ChevronRight aria-hidden size={14} /></span>} onClick={() => setDetails({ of: "today", group })} sub={sub} tone={tone} value={value} />;
+  };
+  // A person opens on the day being looked at, never on one to come.
+  const openPerson = (person: Person, day?: string) => setOpen({ person, day: day ?? (range.to > today ? today : range.to) });
+  const stat = (group: keyof typeof TEAM_PERIOD_GROUPS, value: number, tone?: "good" | "warn" | "bad" | "info") => <Stat label={group === "present" && span !== "day" ? "Present days" : TEAM_PERIOD_GROUPS[group].label} onClick={() => setDetails({ of: "period", group })} {...(tone ? { tone } : {})} value={value} />;
 
   return (
     <div className="space-y-4">
       {canChoose ? <Segmented label="Whose attendance" onChange={(next) => { setOnlyMine(next === "mine"); setStore(""); }} options={[{ id: "mine", label: "My departments" }, { id: "all", label: "Everyone" }]} value={onlyMine ? "mine" : "all"} /> : null}
       {live && state.data ? <div className="grid grid-cols-2 gap-3 max-sm:[&_svg[width='84']]:hidden xl:grid-cols-4 xl:gap-4">
-        {card(MapPin, "green", "In now", now.filter(isIn).length, `of ${expected} expected`, "stroke-hero-green")}
-        {card(Clock3, "amber", "Late today", now.filter((day) => day.late).length, "after the grace time", "stroke-task-warning")}
-        {card(PlaneTakeoff, "rose", "On leave", now.filter((day) => day.status === "leave" || day.status === "half_leave").length, "today", "stroke-task-overdue")}
-        {card(Hourglass, "slate", "Not in yet", now.filter((day) => day.status === "not_yet" || day.status === "absent").length, "no check-in today", "stroke-task-text-muted")}
+        {card(MapPin, "green", "in_now", `of ${expected} expected`, "stroke-hero-green")}
+        {card(Clock3, "amber", "late", "after the grace time", "stroke-task-warning")}
+        {card(PlaneTakeoff, "rose", "leave", "today", "stroke-task-overdue")}
+        {card(Hourglass, "slate", "not_in", "no check-in today", "stroke-task-text-muted")}
       </div> : null}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <Card>
@@ -79,14 +86,14 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
           {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data || (state.loading && !people.length) ? <SkeletonRows rows={6} /> : !people.length ? <EmptyState title="Nobody to show" /> : (
             <>
               {live && span === "day" ? null : <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                <Stat label={span === "day" ? "Present" : "Present days"} tone="good" value={sum("present")} />
-                <Stat label="Half / short" tone="warn" value={sum("half_day") + sum("short") + sum("missing_out")} />
-                <Stat label="Absent" tone="bad" value={sum("absent")} />
-                <Stat label="Leave" tone="info" value={sum("leave") + sum("half_leave")} />
-                <Stat label="Late" value={sum("late")} />
-                <Stat label="Away / visits" value={sum("outside")} />
+                {stat("present", sum("present"), "good")}
+                {stat("half", sum("half_day") + sum("short") + sum("missing_out"), "warn")}
+                {stat("absent", sum("absent"), "bad")}
+                {stat("leave", sum("leave") + sum("half_leave"), "info")}
+                {stat("late", sum("late"))}
+                {stat("away", sum("outside"))}
               </div>}
-              {span === "day" ? <DayList onOpen={setOpen} people={people} /> : span === "week" ? <WeekTable onOpen={setOpen} people={people} today={today} /> : <RegisterTable onOpen={setOpen} people={people} />}
+              {span === "day" ? <DayList onOpen={openPerson} people={people} /> : span === "week" ? <WeekTable onOpen={openPerson} people={people} today={today} /> : <RegisterTable onOpen={openPerson} people={people} />}
             </>
           )}
         </Card>
@@ -95,12 +102,17 @@ export function Team({ home, onChanged }: Readonly<{ home: AttendanceHome; onCha
           {faces && face.data?.to_review ? <FacesToApprove onChanged={() => void face.reload()} /> : null}
           {live && !store && stores.length > 1 ? <Card title="Stores now"><ul className="space-y-3">{stores.map((name) => {
             const days = team.filter((person) => person.branch === name).map((person) => person.days.find((day) => day.day === today)).filter((day): day is AttendanceDay => Boolean(day));
-            const count = days.filter(isIn).length;
-            return <li key={name}><button className="w-full rounded-lg text-left" onClick={() => setStore(name)} type="button"><span className="flex justify-between gap-2 text-sm text-task-text"><span className="min-w-0 break-words font-semibold">{name}</span><b className="shrink-0 tabular-nums">{count} of {days.length}</b></span><Progress className="mt-1.5" done={count} height={9} tone="bg-hero-green" total={days.length} /></button></li>;
+            const count = days.filter(isInNow).length;
+            const due = days.filter(isExpectedToday).length;
+            return <li key={name}><button className="w-full rounded-lg text-left" onClick={() => setStore(name)} type="button"><span className="flex justify-between gap-2 text-sm text-task-text"><span className="min-w-0 break-words font-semibold">{name}</span><b className="shrink-0 tabular-nums">{count} of {due}</b></span><Progress className="mt-1.5" done={count} height={9} tone="bg-hero-green" total={due} /></button></li>;
           })}</ul></Card> : null}
         </aside>
       </div>
-      {open ? <Drawer onClose={() => setOpen(null)} title={open.name} width="lg"><MyDays title={open.branch ?? "Days"} userId={open.id} />{faces && open.id !== home.me.id ? <PersonFace name={open.name} userId={open.id} /> : null}</Drawer> : null}
+      {details && state.data ? details.of === "today"
+        ? <TeamDetails groups={Object.values(TEAM_TODAY_GROUPS)} onClose={() => setDetails(null)} onOpen={openPerson} people={inStore.map((person) => ({ ...person, days: person.days.filter((day) => day.day === today) }))} period={[dayLabel(today, "long"), store].filter(Boolean).join(" · ")} single start={details.group} />
+        : <TeamDetails groups={Object.values(TEAM_PERIOD_GROUPS)} onClose={() => setDetails(null)} onOpen={openPerson} people={people} period={[label, store].filter(Boolean).join(" · ")} single={span === "day"} start={details.group} />
+      : null}
+      {open ? <Drawer onClose={() => setOpen(null)} title={open.person.name} width="lg"><MyDays startDay={open.day} title={open.person.branch ?? "Days"} userId={open.person.id} />{faces && open.person.id !== home.me.id ? <PersonFace name={open.person.name} userId={open.person.id} /> : null}</Drawer> : null}
     </div>
   );
 }
