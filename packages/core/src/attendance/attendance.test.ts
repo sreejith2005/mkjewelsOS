@@ -122,7 +122,7 @@ describe("the people behind Team's figures", () => {
     expect(groupsOf(day("present", { in: came, out: came, open: false }))).toEqual(["checked_out"]);
     expect(groupsOf(day("present", { in: came, out: came, open: true }))).toEqual(["in_now"]);
     expect(groupsOf(day("week_off", { in: came, open: true, off: "week_off" }))).toEqual(["in_now"]);
-    for (const [status, id] of [["not_yet", "not_in"], ["absent", "not_in"], ["leave", "leave"], ["half_leave", "leave"], ["on_duty", "on_duty"], ["week_off", "off"], ["holiday", "off"], ["no_record", "no_check_in"], ["before_start", "no_check_in"], ["not_joined", "no_check_in"]] as const) expect(groupsOf(day(status))).toEqual([id]);
+    for (const [status, id] of [["not_yet", "not_in"], ["absent", "absent"], ["leave", "leave"], ["half_leave", "leave"], ["on_duty", "on_duty"], ["week_off", "off"], ["holiday", "off"], ["no_record", "no_check_in"], ["before_start", "no_check_in"], ["not_joined", "no_check_in"]] as const) expect(groupsOf(day(status))).toEqual([id]);
     expect(TEAM_TODAY_GROUPS.late.has(day("present", { in: came, out: came, late: true }))).toBe(true);
   });
 

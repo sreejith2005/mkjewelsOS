@@ -19,7 +19,7 @@ Owner brief 2026-12-19. Section **Attendance** (`/attendance`, menu group Team).
 | Audit | `attendance.audit` | **Alerts** (signs of misuse), **Check-in places** (everyone's check-ins of a day with their pin), **Change history** (see Safeguards) |
 
 **Figures open their list** (owner 2026-12-31). Team > Register: **In now**, **Late today**, **On leave** and **Not in yet** open the people behind
-them (`TeamDetails.tsx`), store by store, with Checked out, On duty, Off today and Does not check in beside them, so everyone is in one of the
+them (`TeamDetails.tsx`); after "Mark absent after" the last card is **Absent today**, with how many can still come on a later shift. They are listed, store by store, with Checked out, On duty, Off today and Does not check in beside them, so everyone is in one of the
 lists. The totals of an earlier day, a week or a month open who and which days. Figure and list use one rule each: `TEAM_TODAY_GROUPS`,
 `TEAM_PERIOD_GROUPS` and, for Overview and My days, `MY_DAY_GROUPS` in `packages/core/src/attendance`. **Stores now** counts out of the people
 expected today, like the "of N expected" above it. Nothing new is read: it is the register the person already has.
@@ -187,7 +187,8 @@ Setup > **Shifts**: a shift has a name, its hours and its people (`attendance.sh
 - Changing a shift's hours counts the days already worked in it again, as Rules does. Published slips are copies and stay. To
   change the hours from a certain day, make a new shift and move the people from that day.
 - Removing a shift puts its people back on the company's rules from today; the days they worked in it keep it.
-- **Mark absent after** is meant for the company's start: a shift starting later gets the same time to come (start 14:00 with 10:00 / 12:00: absent
+- **Mark absent after** is meant for the company's start. A shift that starts up to an hour before it is absent at that time too (start 11:00 with 12:00: absent at
+  12:00, 0678, owner 2026-12-31); one starting later gets the same time to come (start 14:00 with 10:00 / 12:00: absent
   from 16:00), an earlier one is not marked sooner, and none later than 23:40 (`attendance.absent_from`).
 - Access: `attendance.manage`, for people in their stores. Nobody below the salary master level changes the hours of the shift they are in, or
   moves themselves: that would change their own pay. `audit_logs` has every change, and the person's salary history has every move.
@@ -220,6 +221,12 @@ steps for the day move to the buddy (or need coverage) exactly as when HR marks 
 `source = 'attendance'`. A later check-in records Present and gives the work back (since 0609 also over a manual
 entry, never over approved leave); an approved correction clears only an automatic absence. The job never overwrites
 anything already recorded.
+
+**A buddy who is absent too** (0678). Primary buddy, else secondary buddy, else the task waits under Coverage required. When the
+person covering a task becomes absent, however it is recorded, a task not started yet moves to the next one who is there; when a buddy
+comes in after all, they get the tasks that were waiting for one (`attendance.pass_on_cover`, trigger `user_availability_cover_follows`).
+The check-in of the person whose task it is still brings it back. This is for tasks; an FMS step already handed to a buddy stays there.
+Without a buddy in Users nothing can be handed over: the task waits for somebody.
 
 ## Salary (migrations 0625 and 0626, owner 2026-12-25)
 

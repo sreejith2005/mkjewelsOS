@@ -735,3 +735,4 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Attendance > **Team**: **In now**, **Late today**, **On leave**, **Not in yet**, and for a week, a month or an earlier day **Present days**, **Half / short**, **Absent**, **Leave**, **Late**, **Away / visits** open who is behind the figure.
 - [ ] Attendance > **Overview** and **My days**: the month's figures show their days; **All days** goes back.
 - No new Kiara tool and no new permission: the lists show the register the person already sees (**See team attendance**, approvers, Process Coordinators).
+- [ ] After **Setup** > **Rules** > **Mark absent after** the card **Not in yet** is **Absent today** (0678).

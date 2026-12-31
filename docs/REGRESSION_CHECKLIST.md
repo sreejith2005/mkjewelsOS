@@ -808,3 +808,8 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Week, Month and an earlier day: **Present days**, **Half / short**, **Absent**, **Leave**, **Late**, **Away / visits** list who and which days; press a day of an earlier month: that month opens.
 - [ ] Overview: **Present**, **Late**, **To fix**, **Leave** open My days with those days only; **All days** shows everything.
 - [ ] Working status: **present** and **away** filter the board. Check all of it at 390 px in light and dark.
+
+### Absent by the set time (0678)
+
+- [ ] After 12:00 the last card on Attendance > Team is **Absent today**; before it, **Not in yet**. Someone on an 11:00 shift is in it from 12:00.
+- [ ] A task of someone absent goes to the primary buddy; with that buddy absent to the secondary buddy; with neither it is under Coverage required. A buddy who checks in later gets it; the person's own check-in brings it back.

@@ -28,13 +28,17 @@ it("opens the people behind a figure of today, and a person on that day", async 
     person("Deepa Demo", [day({ status: "week_off", off: "week_off" })], "Andheri"), person("Esha Demo", [day({ status: "present", in: came, out: came, open: false })]),
   ] });
   render(<Team home={home} onChanged={vi.fn()} />);
-  fireEvent.click(await screen.findByRole("button", { name: /^Not in yet\s*2/ }));
-  const list = within(await screen.findByRole("dialog", { name: "Not in yet" }));
-  expect(list.getByText("Bina Demo")).toBeTruthy();
+  // Past the time in Setup > Rules: the card says Absent, and who can still come on a later shift.
+  expect(screen.queryByRole("button", { name: /^Not in yet/ })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: /^Absent today\s*1\s*1 more not in yet/ }));
+  const list = within(await screen.findByRole("dialog", { name: "Absent today" }));
+  expect(list.queryByText("Bina Demo")).toBeNull();
   expect(within(list.getByRole("region", { name: "Andheri" })).getByText("Chitra Demo")).toBeTruthy();
   expect(list.queryByText("Asha Demo")).toBeNull();
   // Nobody on leave: no empty choice. The rest of the team is one press away.
   expect(list.queryByRole("button", { name: /^On leave/ })).toBeNull();
+  fireEvent.click(list.getByRole("button", { name: /^Not in yet\s*1/ }));
+  expect(list.getByText("Bina Demo")).toBeTruthy();
   fireEvent.click(list.getByRole("button", { name: /^Off today\s*1/ }));
   expect(list.getByText("Deepa Demo")).toBeTruthy();
   fireEvent.click(list.getByRole("button", { name: /^Checked out\s*1/ }));
@@ -46,6 +50,13 @@ it("opens the people behind a figure of today, and a person on that day", async 
   await waitFor(() => expect(api.loadAttendanceDays).toHaveBeenCalledWith("Esha Demo", expect.any(String), expect.any(String)));
   // Stores now counts the people expected: Deepa is off.
   expect(screen.getByText("0 of 1")).toBeTruthy();
+});
+
+it("says Not in yet until somebody is absent", async () => {
+  api.loadAttendanceRegister.mockResolvedValue({ from: today, to: today, people: [person("Bina Demo", [day()])] });
+  render(<Team home={home} onChanged={vi.fn()} />);
+  expect(await screen.findByRole("button", { name: /^Not in yet\s*1/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Absent today/ })).toBeNull();
 });
 
 it("lists who and which days behind a total of the week", async () => {
