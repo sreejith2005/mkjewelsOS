@@ -108,13 +108,17 @@ select throws_ok($$
   select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
 $$, '42501', null, 'ordinary staff cannot configure a data upload by direct RPC');
 
+reset role;
 select pg_temp.act('sheet_publisher');
+set local role authenticated;
 select throws_ok($$
   select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
 $$, '42501', 'FMS workflow management access is required to change data upload settings',
   'a publish grant for one workflow does not give upload schema management');
 
+reset role;
 select pg_temp.act('sheet_builder');
+set local role authenticated;
 select lives_ok($$
   select public.set_fms_flow_start_with_audit(pg_temp.fx('sheet_draft'), 'data_upload', pg_temp.config())
 $$, 'MIS can save the upload schema using its effective fms.manage grant');
