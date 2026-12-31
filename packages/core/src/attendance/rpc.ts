@@ -47,6 +47,7 @@ export type AttendanceFunctions = {
   attendance_request_save: { Args: { p_check_in: string | null; p_check_out: string | null; p_date: string; p_reason: string }; Returns: string };
   attendance_requests: { Args: { p_status?: string; p_view: string }; Returns: Json };
   attendance_salary: { Args: { p_branch?: string; p_month: string }; Returns: Json };
+  attendance_worked: { Args: { p_month: string; p_user?: string | null }; Returns: Json };
   attendance_salary_days: { Args: { p_month: string; p_user: string }; Returns: Json };
   attendance_salary_publish: { Args: { p_month: string; p_users: string[] }; Returns: number };
   attendance_salary_unpublish: { Args: { p_month: string; p_users: string[] }; Returns: number };

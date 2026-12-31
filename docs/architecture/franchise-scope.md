@@ -121,6 +121,15 @@ Supersedes the Admin rows of "Automatic scope" below and the Director row of
   `director_department_unchanged`).
 - **Store Intelligence.** Company scope lets an Admin open every branch's
   conversations, as Super Admin does (`recording_is_reviewer`).
+- **Directors are like everyone else in Users (migration 0676, owner 2026-12-31).** Supersedes the fields above:
+  `save_director_with_audit` keeps the person's store, department, designation, buddies and managers, and
+  `update_user_profile_with_audit` changes them as for anyone. Choosing franchises needs `users.franchise_access` (Super Admin
+  by default) besides `users.manage` and company scope. The switch **Give franchise access** off is one store grant for
+  their own store. A Director's own store counts for their scope only if it was chosen (`org_scope_branch_ids`). They
+  read their stores in Settings > Account.
+- **Deleting stores and departments (migration 0676).** `delete_org_unit_with_audit(kind, id, move_to)` hides the row
+  (`removed_at`, inactive), never deletes it; a department's people move to another one first, a store with people is
+  refused. `restore_org_unit_with_audit` puts it back.
 - **Directors are always scoped (migration 0398).** `org_scope_enforced(tenant)`
   is true while the tenant's switch is on *or* the signed-in person is a
   Director of that tenant (`org_isolation_switch_on()` is the switch alone).

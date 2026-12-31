@@ -49,7 +49,7 @@ by default. So for a pilot, first take the permission away from all roles. Then 
 named people. Then switch the section on. **Do the steps in this order.** If the section is on
 before step 2 is saved, everyone sees Ask Kiara for that moment.
 
-Why this works: a person's own setting (Users tab) beats their role's setting. A section that is
+Why this works: a person's own setting (Give access > One person) beats their role's setting. A section that is
 switched off beats everything except Super Admin. So the section must be on, and the roles must
 be denied.
 
@@ -146,7 +146,7 @@ each person's next question.
      team and match Task Control.
    - They open the **Questions for you** tab (it may be empty).
 3. If either person does not see Ask Kiara after a refresh, go back to B for their role,
-   department and designation, and check their own row on the Users tab.
+   department and designation, and check their own row under Give access > One person.
 
 **F. Tell everyone**
 Send the message in `docs/ASK_KIARA_EMPLOYEE_ANNOUNCEMENT.md` (English and Hinglish) on WhatsApp.

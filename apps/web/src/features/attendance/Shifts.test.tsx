@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); Object.values(api).forEach((m
 
 it("lists each shift with its hours and people", async () => {
   await open();
-  expect(screen.getByText("2:00 pm to 10:00 pm, full day 8 hours")).toBeTruthy();
+  expect(screen.getByText("2:00 pm to 10:00 pm, full day 8 hours, paid by days")).toBeTruthy();
   expect(screen.getByText("By hours, 9 hours a day")).toBeTruthy();
   expect(screen.getByText("1 person: Asha Demo")).toBeTruthy();
 });
@@ -87,4 +87,19 @@ it("writes times and hours plainly", () => {
   expect([clockTime("00:05"), clockTime("12:30"), clockTime(null)]).toEqual(["12:05 am", "12:30 pm", ""]);
   expect([hoursText(60), hoursText(510)]).toEqual(["1 hour", "8.5 hours"]);
   expect(shiftText({ id: "x", name: "Day", kind: "days", shift_start: null, shift_end: null, grace_minutes: 0, full_day_minutes: 480, half_day_minutes: 240 })).toBe("By day, 8 hours a day");
+});
+
+it("pays fixed times by the hours worked when chosen", async () => {
+  await open(); fireEvent.click(screen.getByRole("button", { name: /^Edit Evening|^Evening/ }));
+  const dialog = within(screen.getByRole("dialog"));
+  const pay = within(dialog.getByRole("group", { name: "Salary is paid by" }));
+  expect(pay.getByRole("button", { name: "Full and half days" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(pay.getByRole("button", { name: "Hours worked" }));
+  expect(dialog.getByText(/^Paid for the hours worked: 8 hours is one full day's salary\./)).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.saveShift).toHaveBeenCalledWith(expect.objectContaining({ kind: "fixed", pay_by: "hours" })));
+  cleanup(); api.saveShift.mockClear();
+  // Unchanged it is not sent, so a save works before migration 0676 too.
+  await open(); fireEvent.click(screen.getByRole("button", { name: /^Edit Evening|^Evening/ })); fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.saveShift).toHaveBeenCalled()); expect(api.saveShift.mock.calls[0]![0]).not.toHaveProperty("pay_by");
 });

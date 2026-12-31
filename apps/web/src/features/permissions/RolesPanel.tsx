@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  PERMISSION_CATALOG, PERMISSION_CATEGORIES, USER_ROLES, explainPermission, getPermissionDefinition, isDepartmentConfigurablePermission, isStaleSaveError, isViewPermission,
+  PERMISSION_CATALOG, USER_ROLES, explainPermission, getPermissionDefinition, isDepartmentConfigurablePermission, isStaleSaveError,
   type PermissionDefinition, type PermissionKey, type UserRole,
 } from "@jewelos/core";
 import { removeCustomRole, saveCustomRole, setUserCustomRole, setUserSystemRole, type SalaryAccessLevel } from "@jewelos/data/users/customRoles";
-import { ArrowLeft, Lock, Plus, RotateCcw, Save, Search, Trash2, X } from "@/components/icons";
+import { ArrowLeft, Plus, Trash2, X } from "@/components/icons";
 import { Button, Notice } from "@/components/ui";
-import { Chip, Segmented } from "@/components/kit";
+import { Segmented } from "@/components/kit";
 import { ErrorPanel, LoadingPanels, Panel } from "@/features/analytics/components";
 import { errorMessage, roleTitle } from "@/lib/format";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { permissionCategoryTitle } from "./OverrideGroups";
+import { AccessSections, SaveBar, type AccessState } from "./AccessSections";
 import { fetchPermissionAdminContext, saveRolePermissions, type CustomRole, type PermissionAdminContext, type RolePermissionChanges } from "./api";
 
 /**
@@ -19,7 +19,6 @@ import { fetchPermissionAdminContext, saveRolePermissions, type CustomRole, type
  * and change. The same panel is Users > Roles and Permission management > Roles, on the same data and savers.
  */
 type Item = PermissionDefinition & { key: PermissionKey };
-const GROUPS = PERMISSION_CATEGORIES.map((category) => ({ category, items: (PERMISSION_CATALOG as readonly Item[]).filter((item) => item.category === category) })).filter((group) => group.items.length);
 const SETTABLE = (PERMISSION_CATALOG as readonly Item[]).filter((item) => isDepartmentConfigurablePermission(item.key));
 const BASE_ROLES: readonly UserRole[] = USER_ROLES.filter((role) => role !== "super_admin" && role !== "crm");
 /** Whose work and records a person of each role sees; the permissions decide what they may do there. */
@@ -27,9 +26,14 @@ const SEES: Readonly<Partial<Record<UserRole, string>>> = {
   staff: "Sees their own work and records.", doer: "Sees their own work and records.", housekeeping: "Sees their own work and records.",
   manager: "Sees and manages the work of their store and team.", hr: "Sees people, attendance and leave of everyone they look after.", admin: "Sees the work of the whole company.",
 };
+/** Rights a role cannot carry: always on for Super Admin, protected, following the system role, or given by name only. */
+const fixedFor = (key: PermissionKey, role: UserRole): AccessState | null => {
+  if (role !== "super_admin" && isDepartmentConfigurablePermission(key)) return null;
+  const kind = getPermissionDefinition(key)?.kind;
+  return { value: explainPermission({ role, dashboardAuthority: null }, key).effective, locked: role === "super_admin" ? "Super Admin has everything" : kind === "protected" ? "Super Admin only" : kind === "authority" ? "Follows the system role" : "Given person by person" };
+};
 const isDefaultFor = (key: PermissionKey, role: UserRole) => (getPermissionDefinition(key)?.defaultRoles ?? []).includes(role);
 type Values = Partial<Record<PermissionKey, boolean | null>>;
-type Level = "none" | "view" | "full" | "custom";
 type Selected = Readonly<{ kind: "system"; role: UserRole }> | Readonly<{ kind: "custom"; id: string }> | Readonly<{ kind: "new" }>;
 const same = (a: Selected, b: Selected) => a.kind === b.kind && (a.kind === "system" ? a.role === (b as typeof a).role : a.kind === "custom" ? a.id === (b as typeof a).id : true);
 
@@ -109,9 +113,8 @@ function SystemRole({ context, role, onSaved, onDirty }: Readonly<{ context: Per
     <Panel title={roleTitle(role)}><p className="text-sm text-task-text-muted">{role === "super_admin" ? "Super Admin has every section and action." : `${SEES[role] ?? ""} A person's own setting, their designation and their department come before the role.`}</p></Panel>
     <SystemRolePeople context={context} onSaved={onSaved} role={role} waiting={changes.length > 0} />
     {feedback ? <Notice tone={feedback.tone}>{feedback.text}</Notice> : null}
-    <PermissionGroups locked={role === "super_admin"} name={roleTitle(role)} onChange={(next) => setDraft((current) => ({ ...current, ...next }))} role={role} valueFor={valueFor}
-      extra={(key) => role === "super_admin" ? null : <><span className="hidden text-xs text-task-text-muted sm:inline">{isCustomised(key) ? "Customised" : "Default"}</span>
-        {isCustomised(key) ? <button aria-label={`Reset ${getPermissionDefinition(key)?.label ?? key} to default`} className="rounded p-1 text-task-text-muted hover:bg-task-muted" onClick={() => setDraft((current) => ({ ...current, [key]: null }))} type="button"><RotateCcw className="size-3.5" /></button> : null}</>} />
+    <AccessSections disabled={saving} name={roleTitle(role)} onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+      stateOf={(key) => fixedFor(key, role) ?? { value: valueFor(key), own: isCustomised(key), note: isCustomised(key) ? "Changed from the default" : undefined }} />
     <SaveBar count={changes.length} onDiscard={() => setDraft({})} onSave={() => void save()} saving={saving} />
   </div>;
 }
@@ -154,7 +157,8 @@ function CustomRoleEditor({ context, role, onSaved, onDirty }: Readonly<{ contex
     </Panel>
     {role ? <Members busy={busy} context={context} members={members} onChange={(id, on) => void run(async () => { await setUserCustomRole(id, on ? role.id : null); toast.success(on ? `${role.name} given` : `${role.name} taken away`); await onSaved(role.id); })} role={role} waiting={changed > 0} /> : null}
     {error ? <Notice tone="danger">{error}</Notice> : null}
-    <PermissionGroups name={name.trim() || "the new role"} onChange={(next) => setDraft((current) => ({ ...current, ...next }))} role={base} valueFor={valueFor} />
+    <AccessSections disabled={busy} name={name.trim() || "the new role"} onChange={(next) => setDraft((current) => ({ ...current, ...Object.fromEntries(Object.entries(next).filter(([, value]) => value !== null)) }))}
+      stateOf={(key) => fixedFor(key, base) ?? { value: valueFor(key) }} />
     <SaveBar count={role ? changed : 1} label={role ? undefined : "Add role"} onDiscard={() => { setDraft({}); setName(role?.name ?? ""); setDescription(role?.description ?? ""); setBase(role?.baseRole ?? "staff"); setSalary(role?.salary ?? "none"); setError(null); }} onSave={() => void save()} saving={busy} />
   </div>;
 }
@@ -214,41 +218,4 @@ function SystemRolePeople({ context, role, waiting, onSaved }: Readonly<{ contex
   return <RolePeople busy={busy} context={context} members={active.filter(isIn)} name={roleTitle(role)} onAdd={(id) => change(id, role)} onRemove={(id) => change(id, "staff")} others={active.filter((user) => !isIn(user))} then={role === "staff" ? null : roleTitle("staff")} waiting={waiting}>
     {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
   </RolePeople>;
-}
-
-/** Every section: one choice for the whole section, and each permission on its own. */
-function PermissionGroups({ role, name, valueFor, onChange, extra, locked = false }: Readonly<{ role: UserRole; name: string; valueFor: (key: PermissionKey) => boolean; onChange: (next: Partial<Record<PermissionKey, boolean>>) => void; extra?: (key: PermissionKey) => React.ReactNode; locked?: boolean }>) {
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const groups = GROUPS.map((group) => ({ ...group, shown: group.items.filter((item) => !needle || `${item.label} ${item.description} ${group.category}`.toLowerCase().includes(needle)) })).filter((group) => group.shown.length);
-  return <>
-    <label className="relative block"><Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-task-text-muted" /><input aria-label="Find a right" className="field rounded-full pl-9" onChange={(event) => setQuery(event.target.value)} placeholder="Find a section or right, for example import calls" type="search" value={query} /></label>
-    {!groups.length ? <p className="ds-card p-6 text-center text-sm text-task-text-muted">Nothing matches “{query.trim()}”.</p> : null}
-    {groups.map((group) => {
-      const settable = group.items.filter((item) => isDepartmentConfigurablePermission(item.key));
-      const views = settable.filter((item) => isViewPermission(item.key)); const actions = settable.filter((item) => !isViewPermission(item.key));
-      const on = settable.filter((item) => valueFor(item.key)).length;
-      const level: Level = on === 0 ? "none" : on === settable.length ? "full" : views.length > 0 && views.every((item) => valueFor(item.key)) && !actions.some((item) => valueFor(item.key)) ? "view" : "custom";
-      const set = (next: Level) => { if (next !== "custom") onChange(Object.fromEntries(settable.map((item) => [item.key, next === "full" || (next === "view" && isViewPermission(item.key))]))); };
-      const title = permissionCategoryTitle(group.category);
-      return <Panel key={group.category} title={title} actions={locked || !settable.length ? undefined : <select aria-label={`${title} for ${name}`} className="task-field w-auto min-w-36" onChange={(event) => set(event.target.value as Level)} value={level}>
-        <option value="none">No access</option>{views.length && actions.length ? <option value="view">View only</option> : null}<option value="full">Full access</option>{level === "custom" ? <option value="custom">{`${on} of ${settable.length} rights`}</option> : null}</select>}>
-        <ul className="-mx-4 -my-3 divide-y divide-task-border">{group.shown.map((item) => {
-          const setHere = !locked && isDepartmentConfigurablePermission(item.key);
-          const allowed = setHere ? valueFor(item.key) : explainPermission({ role, dashboardAuthority: null }, item.key).effective;
-          return <li key={item.key}><label className={`flex items-start justify-between gap-3 px-4 py-3 ${setHere ? "cursor-pointer hover:bg-task-muted/60" : ""}`}>
-            <span className="min-w-0"><span className="flex flex-wrap items-center gap-2 text-sm font-medium">{item.label}<Chip tone={isViewPermission(item.key) ? "slate" : "amber"}>{isViewPermission(item.key) ? "View" : "Change"}</Chip></span><span className="mt-0.5 block text-xs normal-case text-task-text-muted">{item.description}</span></span>
-            {setHere ? <span className="flex shrink-0 items-center gap-2 pt-0.5">{extra?.(item.key)}<input aria-label={`${item.label} for ${name}`} checked={allowed} className="size-5 accent-gold" onChange={(event) => onChange({ [item.key]: event.target.checked })} type="checkbox" /></span>
-              : <span className="flex shrink-0 items-center gap-1.5 text-xs text-task-text-muted"><Lock className="size-3.5" />{item.kind === "protected" ? "Super Admin only" : item.kind === "authority" ? "Follows the system role" : locked ? "Always" : "Given person by person"} · <span className={allowed ? "font-semibold text-success" : "font-semibold text-task-overdue"}>{allowed ? "Allowed" : "Denied"}</span></span>}
-          </label></li>;
-        })}</ul></Panel>;
-    })}
-  </>;
-}
-
-function SaveBar({ count, saving, onSave, onDiscard, label }: Readonly<{ count: number; saving: boolean; onSave: () => void; onDiscard: () => void; label?: string | undefined }>) {
-  return <div className={count ? "sticky bottom-20 z-30 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-gold/50 bg-task-bg p-3 shadow-lift md:bottom-4" : "flex justify-end"}>
-    {count && !label ? <Button disabled={saving} onClick={onDiscard} type="button" variant="secondary">Discard</Button> : null}
-    <Button disabled={saving || !count} onClick={onSave} type="button"><Save />{saving ? "Saving…" : label ?? `Save ${count || ""} change${count === 1 ? "" : "s"}`}</Button>
-  </div>;
 }

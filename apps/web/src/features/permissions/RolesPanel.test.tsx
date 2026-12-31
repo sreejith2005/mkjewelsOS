@@ -14,6 +14,9 @@ const context: PermissionAdminContext = {
   users: [user("a", "Asha", { customRoleId: "mis", departmentId: "sales" }), user("b", "Bina")],
   customRoles: [{ id: "mis", name: "MIS", description: "", baseRole: "staff", version: 3, salary: "none", permissions: { "calls.view": true, "crm.upload_calls": true } }],
 };
+const rights = (section: string) => fireEvent.click(screen.getByRole("button", { name: `Rights in ${section}` }));
+const level = (section: string, name: string) => within(screen.getByRole("group", { name: `${section} for MIS` })).getByRole("button", { name });
+const on = (name: string) => screen.getByRole("switch", { name }).getAttribute("aria-checked") === "true";
 const saved = vi.fn(async () => undefined);
 beforeEach(() => { vi.spyOn(window, "confirm").mockReturnValue(true); api.saveCustomRole.mockResolvedValue("new"); api.setUserCustomRole.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -23,8 +26,8 @@ it("adds a role that starts with everything the role it works like has, and then
   fireEvent.click(screen.getByRole("button", { name: "Add role" }));
   fireEvent.change(screen.getByLabelText("Role name"), { target: { value: " HR Executive " } });
   fireEvent.change(screen.getByLabelText(/^Works like/), { target: { value: "hr" } });
-  fireEvent.click(screen.getByLabelText("Create and edit users for HR Executive"));
-  fireEvent.change(screen.getByLabelText("Reports for HR Executive"), { target: { value: "none" } });
+  rights("People"); fireEvent.click(screen.getByRole("switch", { name: "Create and edit users for HR Executive" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Reports for HR Executive" })).getByRole("button", { name: "No access" }));
   fireEvent.click(within(screen.getByRole("group", { name: "Salary of every store" })).getByRole("button", { name: "Change" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Add role" }).at(-1)!);
   await waitFor(() => expect(api.saveCustomRole).toHaveBeenCalled());
@@ -36,9 +39,9 @@ it("adds a role that starts with everything the role it works like has, and then
 
 it("view only opens a section and changes nothing in it", async () => {
   render(<RolesPanel context={context} onSaved={saved} />);
-  fireEvent.change(screen.getByLabelText("Calls for MIS"), { target: { value: "view" } });
-  expect(screen.getByLabelText<HTMLInputElement>("Open Calls for MIS").checked).toBe(true); expect(screen.getByLabelText<HTMLInputElement>("Upload calling lists for MIS").checked).toBe(false);
-  expect(screen.getByLabelText<HTMLSelectElement>("Calls for MIS").value).toBe("view");
+  fireEvent.click(level("Calls", "View only")); rights("Calls");
+  expect(on("Open Calls for MIS")).toBe(true); expect(on("Upload calling lists for MIS")).toBe(false);
+  expect(level("Calls", "View only").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: /^Save \d+ changes?$/ }));
   await waitFor(() => expect(api.saveCustomRole).toHaveBeenCalledWith("mis", expect.objectContaining({ permissions: expect.objectContaining({ "crm.upload_calls": false, "calls.view": true }) }), 3));
 });
@@ -55,9 +58,9 @@ it("shows its people, says where another rule comes first, and gives it to one m
 it("changes a system role on the same page, but never Super Admin", async () => {
   api.saveRolePermissions.mockResolvedValue(undefined);
   render(<RolesPanel context={context} onSaved={saved} />);
-  fireEvent.click(screen.getByRole("button", { name: /^Super Admin/ })); expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Super Admin/ })); rights("Calls"); expect(screen.queryByRole("switch")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Staff/ }));
-  fireEvent.click(screen.getByLabelText("Upload calling lists for Staff")); fireEvent.click(screen.getByRole("button", { name: "Save 1 change" }));
+  rights("Calls"); fireEvent.click(screen.getByRole("switch", { name: "Upload calling lists for Staff" })); fireEvent.click(screen.getByRole("button", { name: "Save 1 change" }));
   await waitFor(() => expect(api.saveRolePermissions).toHaveBeenCalledWith("staff", { "crm.upload_calls": true }));
 });
 
@@ -67,7 +70,7 @@ it("finds a right by words and has no Add role before the database update", () =
   expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Staff/ }));
   fireEvent.change(screen.getByLabelText("Find a right"), { target: { value: "upload calling" } });
-  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  expect(screen.getAllByRole("switch")).toHaveLength(1);
 });
 
 it("shows who has a system role, adds a person to it and takes one out", async () => {

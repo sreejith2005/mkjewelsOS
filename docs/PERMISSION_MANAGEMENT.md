@@ -1,8 +1,19 @@
 # Permission management
 
-Settings > Open permission management (`permissions.manage`, Super Admins). Tabs: **Who has access**, Roles,
-Departments, Designations, Users, Quick delegation. All of them read and write the same rules, so a change in one shows
-in every other, and in Users > Section access.
+Settings > Open permission management (`permissions.manage`, Super Admins). Three pages: **Give access**, **Who has access**
+and **Quick delegation**. All read and write the same rules, so a change in one shows in every other, and in Users >
+Section access.
+
+## Give access (owner, 2026-12-31)
+
+One screen for all four ways to give a right: **One person**, **Role**, **Department**, **Designation** (`?tab=users`, `roles`,
+`departments`, `designations` open them). Choose who, then each section is a card with **No access**, **View only** and **Full
+access**, or **Choose one by one** for a switch per right (`AccessSections.tsx`, used by all four). For a person, department or
+designation a fourth choice leaves the right to the rules below it. Locked rights say why. Nothing is saved until the save
+bar. The savers and their safeguards are unchanged.
+
+**Choose franchises for Directors** (`users.franchise_access`, migration 0676, category People) decides who sees **Franchise
+access** in Users and who may save it (`org_assert_director_writer`). Super Admin only by default; it can be given to an Admin.
 
 ## How a person's access is decided
 

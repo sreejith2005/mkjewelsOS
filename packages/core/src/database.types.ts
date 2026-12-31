@@ -2936,6 +2936,8 @@ export type Database = {
           settings: Json
           settings_version: number
           state: string | null
+          removed_at: string | null
+          removed_by: string | null
           tenant_id: string
           updated_at: string | null
           updated_by: string | null
@@ -2956,6 +2958,8 @@ export type Database = {
           settings?: Json
           settings_version?: number
           state?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           tenant_id: string
           updated_at?: string | null
           updated_by?: string | null
@@ -2976,6 +2980,8 @@ export type Database = {
           settings?: Json
           settings_version?: number
           state?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           tenant_id?: string
           updated_at?: string | null
           updated_by?: string | null
@@ -3230,6 +3236,8 @@ export type Database = {
           is_active: boolean | null
           is_crm: boolean
           name: string
+          removed_at: string | null
+          removed_by: string | null
           tenant_id: string
           updated_at: string | null
           updated_by: string | null
@@ -3244,6 +3252,8 @@ export type Database = {
           is_active?: boolean | null
           is_crm?: boolean
           name: string
+          removed_at?: string | null
+          removed_by?: string | null
           tenant_id: string
           updated_at?: string | null
           updated_by?: string | null
@@ -3258,6 +3268,8 @@ export type Database = {
           is_active?: boolean | null
           is_crm?: boolean
           name?: string
+          removed_at?: string | null
+          removed_by?: string | null
           tenant_id?: string
           updated_at?: string | null
           updated_by?: string | null
@@ -12927,6 +12939,10 @@ export type Database = {
         Args: { p_id: string; p_move_to?: string }
         Returns: number
       }
+      delete_org_unit_with_audit: {
+        Args: { p_id: string; p_kind: string; p_move_to?: string }
+        Returns: number
+      }
       delete_task_template_with_audit: {
         Args: { p_template_id: string }
         Returns: Json
@@ -13942,6 +13958,10 @@ export type Database = {
       resolve_task_coverage_at: {
         Args: { p_at: string; p_original_assignee_id: string; p_target_date: string }
         Returns: { effective_assignee_id: string; original_assignee_id: string; resolution: string }[]
+      }
+      restore_org_unit_with_audit: {
+        Args: { p_id: string; p_kind: string }
+        Returns: undefined
       }
       restore_fms_flow_with_audit: {
         Args: { p_flow_id: string; p_reason?: string }

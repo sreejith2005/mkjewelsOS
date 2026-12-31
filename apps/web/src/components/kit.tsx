@@ -32,6 +32,12 @@ export function Chip({ children, tone = "slate", icon: Icon, className }: Readon
   return <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-semibold leading-4", TONE[tone], className)}>{Icon ? <Icon size={13} weight="fill" /> : null}{children}</span>;
 }
 
+/** An on/off switch with a 44px target. */
+export function Switch({ checked, label, onChange, disabled = false }: Readonly<{ checked: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean }>) {
+  return <button aria-checked={checked} aria-label={label} className="grid h-11 w-14 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled} onClick={() => onChange(!checked)} role="switch" type="button">
+    <span aria-hidden className={cn("relative block h-7 w-12 rounded-full transition-colors", checked ? "bg-success" : "bg-task-text-muted/40")}><span className={cn("absolute top-1 size-5 rounded-full bg-task-bg transition-all", checked ? "left-6" : "left-1")} /></span></button>;
+}
+
 export function Dot({ className }: Readonly<{ className: string }>) {
   return <span aria-hidden className={cn("size-2 shrink-0 rounded-full", className)} />;
 }

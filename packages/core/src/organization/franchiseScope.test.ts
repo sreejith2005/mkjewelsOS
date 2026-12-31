@@ -68,6 +68,11 @@ describe("resolveOrgScope (mirror of org_scope_branch_ids)", () => {
     expect(scope.manageableBranchIds).toEqual(["ahd1", "bandra"]);
   });
 
+  it("gives a Director nothing for their own store unless it was chosen (0676)", () => {
+    const grants = [{ id: "g", authority: "director" as const, scopeLevel: "franchise" as const, franchiseGroupId: "ahd", branchId: null }];
+    expect(resolveOrgScope(actor({ effectiveRole: "admin", branchId: "bandra", grants }), branches, active).readableBranchIds).toEqual(["ahd1"]);
+  });
+
   it("previews the stores a Director covers", () => {
     const rows = [{ id: "bandra", franchise_group_id: "mum" }, { id: "andheri", franchise_group_id: "mum" }, { id: "ahd1", franchise_group_id: "ahd" }, { id: "ahd2", franchise_group_id: "ahd" }];
     expect(directorCoveredStoreIds(rows, ["ahd"], ["bandra"])).toEqual(["bandra", "ahd1", "ahd2"]);

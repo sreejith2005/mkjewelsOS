@@ -11,6 +11,7 @@ import { TONE } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { dayTone } from "./day";
 import { PunchPlace } from "./PunchPlace";
+import { WorkedSoFar } from "./WorkedSoFar";
 import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad } from "./parts";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -44,6 +45,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
       title={title ?? "My days"}
     >
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !state.data ? <SkeletonRows rows={5} /> : (
+        <div className="space-y-5"><WorkedSoFar month={month} userId={userId} />
         <div className="grid gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div>
             <div className="grid grid-cols-7 pb-1.5 text-center text-xs font-semibold text-task-text-muted">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
@@ -66,7 +68,7 @@ export function MyDays({ userId, title, onRequested }: Readonly<{ userId: string
           <div className="min-w-0 divide-y divide-task-border/70">
             {[...days].reverse().filter((day) => day.status !== "upcoming" && day.status !== "not_joined" && day.status !== "before_start").map((day) => <DayRow day={day} key={day.day} onAsk={mine && day.day >= shiftDays(today, -31) ? () => setAsking(day.day) : undefined} />)}
           </div>
-        </div>
+        </div></div>
       )}
       {asking ? <CorrectionDialog day={asking} existing={days.find((day) => day.day === asking) ?? null} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); void state.reload(); onRequested?.(); }} /> : null}
     </SectionCard>

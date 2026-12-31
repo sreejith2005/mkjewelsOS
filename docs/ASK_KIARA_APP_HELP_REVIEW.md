@@ -711,3 +711,12 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Setup > **Shifts**: **From which day does this change count?** with **Start of this month**, **Today**, **Start of next month**, **Another day**.
 - [ ] Setup > **Rules** shows only with the new permission **Change attendance rules** (Super Admin and Admin; not HR).
 - No new Kiara tool: Kiara never reads salary. Developer Mode: new part Attendance > Salary > Calculation.
+
+## 31 December 2026: worked so far, access page, Directors, deleting stores and departments (0676)
+
+- [ ] Attendance > **Overview** and **My days**: **Counted for salary so far** in days or hours, **How it is counted**. No amounts.
+- [ ] Setup > **Shifts** > **Fixed times**: **Salary is paid by** **Full and half days** / **Hours worked**.
+- [ ] Settings > Permission management: **Give access** (**One person**, **Role**, **Department**, **Designation**), **Who has access**, **Quick delegation**.
+- [ ] Users: Directors have the same fields as everyone; **Franchise access** > **Give franchise access** needs the new permission **Choose franchises for Directors** (Super Admin by default). Settings > Account: **Stores you can see**.
+- [ ] Dropdown Master > **Branches** / **Departments** and Users > **Branches & departments**: delete, **Deleted**, **Put back**.
+- No new Kiara tool: a person's days are on screen and Kiara never reads salary; the rest are settings.

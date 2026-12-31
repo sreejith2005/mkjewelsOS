@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { shiftMonths, type ShiftKind } from "@jewelos/core/attendance";
+import { shiftMonths, type SalaryUnit, type ShiftKind } from "@jewelos/core/attendance";
 import { loadAttendancePeople, loadShifts, removeShift, saveShift, type AttendancePerson, type AttendanceSettings, type ShiftSetup } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Pencil, Plus } from "@/components/icons";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
+import { Segmented } from "@/components/kit";
 import { EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { errorMessage } from "@/lib/format";
@@ -13,7 +14,7 @@ import { dayLabel, indiaToday, useAttendanceLoad } from "./parts";
 import { clockTime, hoursText, SHIFT_KIND, shiftText } from "./shift";
 
 const KINDS: readonly Readonly<{ id: ShiftKind; hint: string }>[] = [
-  { id: "fixed", hint: "A start and an end time. Late after the start. Paid by days." },
+  { id: "fixed", hint: "A start and an end time. Late after the start." },
   { id: "days", hint: "Any time of the day. Paid by days." },
   { id: "hours", hint: "Any time of the day. Paid by the hours worked." },
 ];
@@ -29,7 +30,7 @@ export function Shifts({ settings }: Readonly<{ settings: AttendanceSettings }>)
     {!shifts.length ? <EmptyState title="No shifts yet">Everyone is counted by the times under Rules.</EmptyState> : <ul className="grid gap-2 lg:grid-cols-2">{shifts.map((shift) => <li key={shift.id}>
       <button className="flex w-full items-start gap-3 rounded-2xl border border-task-border p-4 text-left hover:border-gold/50" onClick={() => setOpen(shift)} type="button">
         <span className="min-w-0 flex-1"><span className="block break-words font-semibold text-task-text">{shift.name}</span>
-          <span className="block text-sm text-task-text-muted">{shiftText(shift)}{shift.kind === "fixed" ? `, full day ${hoursText(shift.full_day_minutes)}` : ""}</span>
+          <span className="block text-sm text-task-text-muted">{shiftText(shift)}{shift.kind === "fixed" ? `, full day ${hoursText(shift.full_day_minutes)}, paid by ${shift.pay_by === "hours" ? "hours" : "days"}` : ""}</span>
           <span className="mt-1 block break-words text-sm text-task-text-muted">{shift.members.length ? `${shift.members.length} ${shift.members.length === 1 ? "person" : "people"}: ${shift.members.slice(0, 4).map((person) => person.name).join(", ")}${shift.members.length > 4 ? "…" : ""}` : "Nobody in it yet"}</span></span>
         <Pencil aria-hidden className="mt-1 size-4 shrink-0 text-task-text-muted" />
       </button></li>)}</ul>}
@@ -37,16 +38,17 @@ export function Shifts({ settings }: Readonly<{ settings: AttendanceSettings }>)
   </SectionCard>;
 }
 
-type Draft = Readonly<{ name: string; kind: ShiftKind; start: string; end: string; grace: string; full: string; half: string }>;
+type Draft = Readonly<{ name: string; kind: ShiftKind; start: string; end: string; grace: string; full: string; half: string; pay: SalaryUnit }>;
 const minutes = (hours: string) => Math.round(Number(hours) * 60);
 
 /** What a day of this shift pays, in words. */
-function dayRule({ kind, start, grace, full, half }: Draft): string {
+function dayRule({ kind, start, grace, full, half, pay }: Draft): string {
   const [f, h] = [hoursText(minutes(full)), hoursText(minutes(half))];
   if (kind === "hours") return `Paid for the hours worked. A week off or holiday counts as ${f}.`;
+  const byHours = kind === "fixed" && pay === "hours";
   const [hour = 0, minute = 0] = start.split(":").map(Number); const late = hour * 60 + minute + (Number(grace) || 0);
   const after = clockTime(`${String(Math.floor(late / 60) % 24).padStart(2, "0")}:${String(late % 60).padStart(2, "0")}`);
-  return `${f} or more is a full day, from ${h} it is a half day, and less than ${h} is not paid.${kind === "fixed" ? ` A check-in after ${after} is late.` : ""}`;
+  return `${byHours ? `Paid for the hours worked: ${f} is one full day's salary. A week off or holiday counts as ${f}.` : `${f} or more is a full day, from ${h} it is a half day, and less than ${h} is not paid.`}${kind === "fixed" ? ` A check-in after ${after} is late.` : ""}`;
 }
 
 const listed = (names: readonly string[]) => names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
@@ -72,7 +74,7 @@ function ChangeStart({ joining, leaving, from, onChange }: Readonly<{ joining: r
 function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Readonly<{ shift: ShiftSetup | null; shifts: readonly ShiftSetup[]; people: readonly AttendancePerson[]; settings: AttendanceSettings; onClose: () => void; onSaved: () => void }>) {
   const [draft, setDraft] = useState<Draft>(() => ({
     name: shift?.name ?? "", kind: shift?.kind ?? "fixed", start: shift?.shift_start ?? settings.shift_start, end: shift?.shift_end ?? settings.shift_end, grace: String(shift?.kind === "fixed" ? shift.grace_minutes : settings.grace_minutes),
-    full: String((shift?.full_day_minutes ?? settings.full_day_minutes) / 60), half: String((shift?.half_day_minutes ?? settings.half_day_minutes) / 60),
+    full: String((shift?.full_day_minutes ?? settings.full_day_minutes) / 60), half: String((shift?.half_day_minutes ?? settings.half_day_minutes) / 60), pay: shift?.pay_by ?? "days",
   }));
   const [first] = useState(draft);
   const before = new Set(shift?.members.map((person) => person.id));
@@ -93,13 +95,13 @@ function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Read
   const remove = [...before].filter((id) => !members.has(id));
   const names = (ids: readonly string[]) => ids.map((id) => people.find((person) => person.id === id)?.name ?? shift?.members.find((person) => person.id === id)?.name ?? "").filter(Boolean);
   const elsewhere = [...members].filter((id) => !people.some((person) => person.id === id)).length;
-  const recounts = shift !== null && (["kind", "start", "end", "grace", "full", "half"] as const).some((key) => draft[key] !== first[key]);
+  const recounts = shift !== null && (["kind", "start", "end", "grace", "full", "half", "pay"] as const).some((key) => draft[key] !== first[key]);
   const run = (work: () => Promise<unknown>, done: string) => { setBusy(true); setFailure(null); work().then(() => { toast.success(done); onSaved(); }).catch((cause: unknown) => { setFailure(errorMessage(cause)); setBusy(false); }); };
   const save = () => {
     const fixed = draft.kind === "fixed"; const full = minutes(draft.full);
     run(() => saveShift({
       id: shift?.id ?? null, version: shift?.version ?? null, name: draft.name.trim(), kind: draft.kind, shift_start: fixed ? draft.start : null, shift_end: fixed ? draft.end : null, grace_minutes: fixed ? Number(draft.grace) || 0 : 0,
-      full_day_minutes: full, half_day_minutes: draft.kind === "hours" ? Math.max(30, Math.round(full / 2)) : minutes(draft.half), from, add, remove,
+      full_day_minutes: full, half_day_minutes: draft.kind === "hours" ? Math.max(30, Math.round(full / 2)) : minutes(draft.half), ...(fixed && draft.pay !== (shift?.pay_by ?? "days") ? { pay_by: draft.pay } : {}), from, add, remove,
     }), "Shift saved");
   };
   const hours = (key: "full" | "half", label: string) => <label className="block"><span className="label">{label}</span><input className="field" max={24} min={0.5} onChange={(event) => set({ [key]: event.target.value })} required step="any" type="number" value={draft[key]} /></label>;
@@ -117,6 +119,7 @@ function ShiftDialog({ shift, shifts, people, settings, onClose, onSaved }: Read
         {hours("full", draft.kind === "hours" ? "Hours in a day" : "Hours for a full day")}
         {draft.kind === "hours" ? null : hours("half", "Hours for a half day")}
       </div>
+      {draft.kind === "fixed" ? <div><p className="label">Salary is paid by</p><Segmented<SalaryUnit> label="Salary is paid by" onChange={(pay) => set({ pay })} options={[{ id: "days", label: "Full and half days" }, { id: "hours", label: "Hours worked" }]} value={draft.pay} /></div> : null}
       <p className="text-sm text-task-text-muted">{dayRule(draft)}</p>
       {recounts ? <Notice>Days already worked in this shift are counted again. Published slips do not change.</Notice> : null}
       <section aria-label="People in this shift">

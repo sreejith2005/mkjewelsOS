@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, AttendanceShift, FaceMode, FaceReview, FaceState, TeamToday } from "@jewelos/core/attendance";
+import type { AttendanceAlert, AttendanceChange, AttendanceDay, AttendanceHome, AttendancePunch, AttendancePresence, AttendanceRegister, AttendanceRequest, AttendanceShift, AttendanceWorked, FaceMode, FaceReview, FaceState, TeamToday } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Every call goes through the audited public.attendance_* functions of migration 0587; nothing reads the tables.
@@ -115,6 +115,8 @@ export const loadAttendanceRegister = (from: string, to: string, branch: string 
 export const loadTeamToday = () => call<TeamToday | null>("attendance_team_today");
 export const loadShifts = () => call<readonly ShiftSetup[]>("attendance_shifts");
 export const saveShift = (shift: ShiftChanges) => call<string>("attendance_shift_save", { p: shift as unknown as Json });
+/** One's own month in days or hours, or that of somebody whose attendance one sees. */
+export const loadAttendanceWorked = (month: string, user: string | null) => call<AttendanceWorked>("attendance_worked", { p_month: month, p_user: user });
 export const removeShift = (id: string) => call<null>("attendance_shift_remove", { p_id: id });
 export const saveCoordinatorRule = (on: boolean) => call<null>("attendance_coordinators_save", { p_on: on });
 export const loadAttendancePresence = (day: string) => call<readonly AttendancePresence[]>("attendance_presence", { p_day: day });
