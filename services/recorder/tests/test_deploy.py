@@ -1,0 +1,44 @@
+"""What a real start of deploy/ taught (2026-12-31): faults that no unit of the programs shows."""
+import subprocess
+from ipaddress import ip_address, ip_network
+from pathlib import Path
+
+import pytest
+
+DEPLOY = Path(__file__).resolve().parents[1] / 'deploy'
+
+
+def compose():
+    return pytest.importorskip('yaml').safe_load((DEPLOY / 'docker-compose.yml').read_text())
+
+
+def test_each_image_is_built_by_one_service_and_the_others_never_fetch_it():
+    services = compose()['services']
+    built = [s['image'] for s in services.values() if 'build' in s]
+    assert len(built) == len(set(built)), 'parallel builds of one name can end in "already exists"'
+    assert {n for n, s in services.items() if s['image'] == 'jewelos-recorder'} == {'ingest', 'worker', 'analysis'}
+    assert all(s['pull_policy'] == 'never' for s in services.values() if s['image'] == 'jewelos-recorder')
+
+
+def test_no_other_container_can_be_given_the_fixed_address():
+    found = compose()
+    pool = found['networks']['default']['ipam']['config'][0]
+    for service in found['services'].values():
+        fixed = ((service.get('networks') or {}).get('default') or {}).get('ipv4_address')
+        if fixed:
+            assert ip_address(fixed) in ip_network(pool['subnet']) and ip_address(fixed) not in ip_network(pool['ip_range'])
+
+
+@pytest.mark.parametrize('name,answer,good', [
+    ('RECORDER_DOMAIN', 'rec.example.com', True), ('RECORDER_DOMAIN', 'https://rec.example.com', False), ('RECORDER_DOMAIN', 'cd/opt/jewelos', False),
+    ('RECORDER_ORIGINS', 'https://app.example.com,https://old.example.com', True), ('RECORDER_ORIGINS', 'http://app.example.com', False),
+    ('RECORDER_ORIGINS', 'rec.example.com', False), ('RECORDER_ORIGINS', 'https://rec.example.com', False),
+    ('RECORDER_EDGE_URL', 'https://x.supabase.co/functions/v1/recorder-ingest', True), ('RECORDER_EDGE_URL', 'rec.example.com', False),
+    ('PROCESSOR_ENGINE', 'sarvam', True), ('PROCESSOR_ENGINE', 'yes', False), ('PROCESSOR_SARVAM_KEY', 'short', False), ('RECORDER_BUCKET', '', False),
+])
+def test_an_answer_to_another_question_is_refused(tmp_path, name, answer, good):
+    script = (DEPLOY / 'setup.sh').read_text()
+    functions = script[script.index('value() {'):script.index('ask() {')]
+    (tmp_path / '.env').write_text('RECORDER_DOMAIN=rec.example.com\n')
+    done = subprocess.run(['bash', '-c', functions + '\nvalid "$1" "$2"', 'bash', name, answer], cwd=tmp_path)
+    assert (done.returncode == 0) is good
