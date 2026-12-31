@@ -42,3 +42,17 @@ def test_an_answer_to_another_question_is_refused(tmp_path, name, answer, good):
     (tmp_path / '.env').write_text('RECORDER_DOMAIN=rec.example.com\n')
     done = subprocess.run(['bash', '-c', functions + '\nvalid "$1" "$2"', 'bash', name, answer], cwd=tmp_path)
     assert (done.returncode == 0) is good
+
+
+@pytest.mark.parametrize('status,good', [('400', True), ('403', False), ('401', False), ('000', True)])
+def test_the_key_is_tried_before_anything_is_built_and_stays_out_of_the_command_line(tmp_path, status, good):
+    script = (DEPLOY / 'setup.sh').read_text()
+    functions = script[script.index('value() {'):script.index('ask() {')]
+    (tmp_path / '.env').write_text('')
+    curl = tmp_path / 'curl'
+    curl.write_text(f'#!/bin/bash\necho "$@" > args\ncat > header\nprintf {status}\n')
+    curl.chmod(0o755)
+    key = 'a-key-that-is-not-real'
+    done = subprocess.run(['bash', '-c', 'PATH="$PWD:$PATH"\n' + functions + '\nvalid PROCESSOR_SARVAM_KEY "$1" || { echo "$hint"; exit 1; }', 'bash', key], cwd=tmp_path, capture_output=True, text=True)
+    assert (done.returncode == 0) is good and key not in done.stdout
+    assert key not in (tmp_path / 'args').read_text() and (tmp_path / 'header').read_text() == 'api-subscription-key: ' + key

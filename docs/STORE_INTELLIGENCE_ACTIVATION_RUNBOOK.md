@@ -153,7 +153,8 @@ nslookup rec.mkjewels.net
 
    One line at a time: `sudo` swallows lines that are pasted after it. The first line waits until the server has installed its programs.
 3. It asks for the address of this server: `rec.mkjewels.net`. Then only press Enter for the addresses of JewelOS (not `rec...` here: these are where
-   people open the app), the Supabase function and `sarvam`. Paste the Sarvam key; it stays invisible. An answer that cannot be right is asked
+   people open the app), the Supabase function and `sarvam`. Paste the Sarvam key once; it stays invisible, and
+   the script asks Sarvam at once whether it knows it. An answer that cannot be right is asked
    again, also a saved one. Then it builds and starts the programs. If it stops, run the same line again: it asks only what is missing.
 4. It prints four lines. Copy them to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter.
 5. It checks every part:

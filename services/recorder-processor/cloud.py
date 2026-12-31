@@ -100,7 +100,7 @@ class SarvamEngine:
         pieces: list[Piece] = []
         turns: list[Turn] = []
         for part, (name, at) in enumerate(names.items()):
-            result = self._json(self._send('GET', self._link(links, outputs[name])))
+            result = self._json(self._store('GET', self._link(links, outputs[name])))
             self._read(result, part, at / BYTES_PER_SECOND, min(PART_BYTES, len(pcm) - at) / BYTES_PER_SECOND, pieces, turns)
         return pieces, turns
 
@@ -145,7 +145,7 @@ class SarvamEngine:
         headers = {'Content-Type': 'audio/wav', 'Content-Length': str(44 + len(audio))}
         if (urlsplit(url).hostname or '').endswith('.blob.core.windows.net'):
             headers['x-ms-blob-type'] = 'BlockBlob'
-        self._send('PUT', url, headers=headers, content=body())
+        self._store('PUT', url, headers=headers, content=body())
 
     def _call(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         # Creating a job is billed only once it runs, so a short wait and a second try are safe for every call here.
@@ -157,6 +157,13 @@ class SarvamEngine:
                     raise
                 self.pause(wait)
         raise AssertionError
+
+    def _store(self, method: str, url: str, **options: Any) -> httpx.Response:
+        """The file storage behind Sarvam's links. It never sees the key, so its refusal says nothing about the key."""
+        try:
+            return self._send(method, url, **options)
+        except Fault as fault:
+            raise Fault(503, fault.code if fault.code == 'speech_unavailable' else 'speech_storage_refused') from None
 
     def _send(self, method: str, url: str, **options: Any) -> httpx.Response:
         try:
