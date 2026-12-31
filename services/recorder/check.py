@@ -36,8 +36,8 @@ HELP = {
     'speech_job_failed': 'Sarvam could not transcribe the recording. Try again.',
     'speech_timeout': 'Sarvam took too long. Try again later.',
     'speech_unavailable': 'Sarvam could not be reached or had a problem. Try again in a few minutes.',
-    'analyzer_access_denied': 'Amazon Bedrock refused. Send one message to the model in the Bedrock playground (it asks for the first-use form), and use a model in Mumbai or an id that starts with in.',
-    'analyzer_model_not_found': 'No model with that name, or the first-use form for Claude was not sent yet (Bedrock > Playgrounds; it takes up to 15 minutes to count). Check RECORDER_ANALYZER_MODEL. For Ollama run setup.sh, which downloads the model.',
+    'analyzer_access_denied': 'Amazon Bedrock refused this model for this account. AWS opens the newest Claude models account by account (ask AWS Sales); older ones need the first-use form. openai.gpt-oss-120b-1:0 needs neither. Use a model in Mumbai or an id that starts with in.',
+    'analyzer_model_not_found': 'No model with that name, or the first-use form for an older Claude model was not sent yet (it takes up to 15 minutes to count). Check RECORDER_ANALYZER_MODEL. For Ollama run setup.sh, which downloads the model.',
     'analyzer_request_invalid': 'The model did not accept the request. Check RECORDER_ANALYZER_MODEL and leave RECORDER_ANALYZER_EFFORT empty.',
     'analyzer_unavailable': 'The model did not answer.',
     'analyzer_truncated': 'The model stopped early. Use a larger context (RECORDER_ANALYZER_CONTEXT) or another model.',
@@ -156,12 +156,12 @@ async def main() -> int:
 
     async def readable():
         reader = _analyzer('RECORDER_READER')
-        line = {'text': 'नमस्ते, यह set कितने का है?'}
-        await Reader(reader).prepare([{'sequence': 0, 'utterances': [line]}])
-        if not line.get('display_text') or not line.get('translation_en'):
+        lines = [{'text': text} for text in ('नमस्ते, यह set कितने का है?', 'આ હાર બહુ સરસ છે, making charges કેટલા?', 'هي هار ڏاڍو سٺو آهي')]    # Hindi, Gujarati, Sindhi
+        await Reader(reader).prepare([{'sequence': 0, 'utterances': lines}])
+        if not all(line.get('display_text') and line.get('translation_en') for line in lines):
             await reader.complete('Answer with one word.', 'Hello')     # Says what is wrong with the model, if it is that.
             raise ValueError(f'{reader.model} answered, but not in the form that was asked for')
-        return (f"{line['display_text']} = {line['translation_en']}",)
+        return (' | '.join(f"{line['display_text']} = {line['translation_en']}" for line in lines),)
     if os.environ.get('RECORDER_READABLE') == 'true':
         await step('Readable text and English', readable())
 
