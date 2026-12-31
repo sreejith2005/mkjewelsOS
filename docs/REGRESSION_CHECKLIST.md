@@ -800,3 +800,11 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] App 9, JewelOS closed: call a client from the phone's own dialler and hang up: **Add interaction** is there at once, over Truecaller too. Press it: JewelOS opens with the linked form only, filled with number, name, store and person; **Send form** saves the call. Repeat with an incoming call and with an unknown number (**New number**, **Save as client**, then the form). A missed call and a call on a personal SIM show nothing.
 - [ ] App 9: take **Display over other apps** away and open JewelOS: **Allow call logging** cannot be closed, says what to press, and goes on by itself once it is allowed. **Sign out** works from it.
 - [ ] A salesperson with **Open Calls** and no **Make calls** sees what is switched on, not a red refusal.
+
+### Attendance figures open their list (2026-12-31)
+
+- [ ] Attendance > Team, today: **In now**, **Late today**, **On leave** and **Not in yet** open a list with the same number of people, store by store; **Checked out**, **On duty**, **Off today** and **Does not check in** show when there are any. With a store chosen only that store is listed.
+- [ ] Press a person: their month opens on that day; Back returns to the list, Back again to Team.
+- [ ] Week, Month and an earlier day: **Present days**, **Half / short**, **Absent**, **Leave**, **Late**, **Away / visits** list who and which days; press a day of an earlier month: that month opens.
+- [ ] Overview: **Present**, **Late**, **To fix**, **Leave** open My days with those days only; **All days** shows everything.
+- [ ] Working status: **present** and **away** filter the board. Check all of it at 390 px in light and dark.

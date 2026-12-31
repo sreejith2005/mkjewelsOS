@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isInNow, monthRange, nearestLocation, oneSalary, rupeesInWords, salaryRates, shiftDays, shiftMonths, teamCheckIns, weekRange, workingStatusOf, type AttendancePresence, type TeamMemberToday } from "./index";
+import { alertDetail, changedFields, changeTitle, distanceMeters, formatWorked, isExpectedToday, isInNow, monthRange, nearestLocation, oneSalary, rupeesInWords, salaryRates, shiftDays, shiftMonths, TEAM_TODAY_GROUPS, teamCheckIns, weekRange, workingStatusOf, type AttendanceDay, type AttendancePresence, type AttendanceStatus, type TeamMemberToday } from "./index";
 
 describe("attendance helpers", () => {
   it("measures distance like the server", () => {
@@ -109,5 +109,26 @@ describe("the salary sheet", () => {
     });
     expect(slip.earnings).toEqual({ basic: 20_000, hra: 10_000, other: 10_000, incentive: 0, ot: 0, leave: 333.33, arrears: 500, voucher: 250, total: 41_083.33 });
     expect(Math.round((slip.earnings.total - slip.deductions.total + slip.balance) * 100) / 100).toBe(39_133.33);
+  });
+});
+
+describe("the people behind Team's figures", () => {
+  const day = (status: AttendanceStatus, over: Partial<AttendanceDay> = {}): AttendanceDay => ({ day: "2026-12-31", status, off: null, in: null, out: null, minutes: null, late: false, place: null, regularized: false, ...over });
+  const came = "2026-12-31T05:00:00Z";
+  const groupsOf = (value: AttendanceDay) => Object.values(TEAM_TODAY_GROUPS).filter((group) => group.id !== "late" && group.has(value)).map((group) => group.id);
+
+  it("puts everyone in exactly one list, with Late beside it", () => {
+    expect(groupsOf(day("working", { in: came, open: true, late: true }))).toEqual(["in_now"]);
+    expect(groupsOf(day("present", { in: came, out: came, open: false }))).toEqual(["checked_out"]);
+    expect(groupsOf(day("present", { in: came, out: came, open: true }))).toEqual(["in_now"]);
+    expect(groupsOf(day("week_off", { in: came, open: true, off: "week_off" }))).toEqual(["in_now"]);
+    for (const [status, id] of [["not_yet", "not_in"], ["absent", "not_in"], ["leave", "leave"], ["half_leave", "leave"], ["on_duty", "on_duty"], ["week_off", "off"], ["holiday", "off"], ["no_record", "no_check_in"], ["before_start", "no_check_in"], ["not_joined", "no_check_in"]] as const) expect(groupsOf(day(status))).toEqual([id]);
+    expect(TEAM_TODAY_GROUPS.late.has(day("present", { in: came, out: came, late: true }))).toBe(true);
+  });
+
+  it("expects everyone but those off or not checking in, unless they came", () => {
+    expect((["not_yet", "absent", "leave", "on_duty"] as const).map((status) => isExpectedToday(day(status)))).toEqual([true, true, true, true]);
+    expect((["week_off", "holiday", "no_record", "before_start"] as const).map((status) => isExpectedToday(day(status)))).toEqual([false, false, false, false]);
+    expect(isExpectedToday(day("week_off", { in: came }))).toBe(true);
   });
 });

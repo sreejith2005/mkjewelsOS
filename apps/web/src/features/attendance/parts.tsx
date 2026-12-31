@@ -63,13 +63,10 @@ export function useAttendanceLoad<T>(load: () => Promise<T>, key: string) {
 }
 
 
-export function Stat({ label, value, tone }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES }>) {
-  return (
-    <div className={cn("rounded-2xl border px-3 py-2.5", tone ? TONES[tone] : "border-transparent bg-task-muted text-task-text")}>
-      <p className="text-xs font-semibold opacity-80">{label}</p>
-      <p className="text-xl font-extrabold tabular-nums tracking-[-0.02em]">{value}</p>
-    </div>
-  );
+export function Stat({ label, value, tone, onClick }: Readonly<{ label: string; value: ReactNode; tone?: keyof typeof TONES; onClick?: () => void }>) {
+  const classes = cn("rounded-2xl border px-3 py-2.5", tone ? TONES[tone] : "border-transparent bg-task-muted text-task-text");
+  const body = <><span className="block text-xs font-semibold opacity-80">{label}</span><span className="block text-xl font-extrabold tabular-nums tracking-[-0.02em]">{value}</span></>;
+  return onClick ? <button className={cn(classes, "text-left hover:brightness-95")} onClick={onClick} type="button">{body}</button> : <div className={classes}>{body}</div>;
 }
 
 export { Segmented } from "@/components/kit";

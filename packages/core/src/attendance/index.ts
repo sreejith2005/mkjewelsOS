@@ -89,6 +89,46 @@ export type AttendanceRegister = Readonly<{
   }>[];
 }>;
 
+type DayFacts = Pick<AttendanceDay, "status" | "in" | "out" | "open" | "late" | "place">;
+export type TeamDayGroup = Readonly<{ id: string; label: string; has: (day: DayFacts) => boolean }>;
+const byStatus = (id: string, label: string, ...statuses: readonly AttendanceStatus[]): TeamDayGroup => ({ id, label, has: (day) => statuses.includes(day.status) });
+/** Counted in "of N expected": everyone due today, and anyone who came on a day off. */
+export const isExpectedToday = (day: Pick<AttendanceDay, "status" | "in">): boolean => Boolean(day.in) || !["week_off", "holiday", "not_joined", "before_start", "no_record"].includes(day.status);
+/**
+ * Team > Register, today: the figure and the list behind it use the same rule. Everyone is in one of these;
+ * Late overlaps, as people who are late are also in or checked out.
+ */
+export const TEAM_TODAY_GROUPS = {
+  in_now: { id: "in_now", label: "In now", has: isInNow },
+  late: { id: "late", label: "Late today", has: (day) => day.late },
+  leave: byStatus("leave", "On leave", "leave", "half_leave"),
+  not_in: byStatus("not_in", "Not in yet", "not_yet", "absent"),
+  checked_out: { id: "checked_out", label: "Checked out", has: (day) => Boolean(day.in) && !isInNow(day) },
+  on_duty: { id: "on_duty", label: "On duty", has: (day) => day.status === "on_duty" && !day.in },
+  off: { id: "off", label: "Off today", has: (day) => (day.status === "week_off" || day.status === "holiday") && !day.in },
+  no_check_in: { id: "no_check_in", label: "Does not check in", has: (day) => ["no_record", "not_joined", "before_start"].includes(day.status) && !day.in },
+} as const satisfies Readonly<Record<string, TeamDayGroup>>;
+/** Team > Register, a period: the days behind each total (the same rules as attendance_register's totals). */
+export const TEAM_PERIOD_GROUPS = {
+  present: byStatus("present", "Present", "present"),
+  half: byStatus("half", "Half / short", "half_day", "short", "missing_out"),
+  absent: byStatus("absent", "Absent", "absent"),
+  leave: byStatus("leave", "Leave", "leave", "half_leave"),
+  late: { id: "late", label: "Late", has: (day) => day.late },
+  away: { id: "away", label: "Away / visits", has: (day) => day.place === "other_branch" || day.place === "outside" || day.place === "field" },
+} as const satisfies Readonly<Record<string, TeamDayGroup>>;
+/** My days and the month's figures on Overview. */
+export const MY_DAY_GROUPS = {
+  present: byStatus("present", "Present", "present", "on_duty"),
+  late: { id: "late", label: "Late", has: (day) => day.late },
+  half: byStatus("half", "Half, short or no check-out", "half_day", "short", "missing_out"),
+  leave: byStatus("leave", "Leave", "leave", "half_leave"),
+  absent: byStatus("absent", "Absent", "absent"),
+  off: byStatus("off", "Off", "week_off", "holiday"),
+  fix: byStatus("fix", "To fix", "missing_out", "short"),
+} as const satisfies Readonly<Record<string, TeamDayGroup>>;
+export type MyDayGroup = keyof typeof MY_DAY_GROUPS;
+
 /** One person today, for a Process Coordinator's Home (attendance_team_today, 0664). */
 export type TeamMemberToday = Readonly<{
   id: string; name: string; branch: string | null; department: string | null; /** In a department this coordinator has. */ mine: boolean;

@@ -1,4 +1,4 @@
-import type { AttendanceHome } from "@jewelos/core/attendance";
+import type { AttendanceHome, MyDayGroup } from "@jewelos/core/attendance";
 import { CalendarCheck, FileText, PlaneTakeoff, Receipt, Settings, ShieldCheck, SquaresFour, UsersThree, type IconType } from "@/components/icons";
 import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { loadAttendanceHome } from "@jewelos/data/attendance/api";
@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ds";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { LeaveApplications } from "@/features/availability/LeaveApplications";
 import { Audit } from "./Audit";
-import { MyDays } from "./MyDays";
+import { MyDays, myDayGroup } from "./MyDays";
 import { Requests } from "./Requests";
 import { Salary } from "./Salary";
 import { Setup } from "./Setup";
@@ -55,7 +55,7 @@ function FullAttendance({ search, navigate, workingStatus = false, audit = false
   const state = useAttendanceLoad(() => loadAttendanceHome(), "home");
   const requested = attendanceTab(search);
   const loaded = state.data;
-  const go = (next: AttendanceTab) => navigate(next === "today" ? "/attendance" : `/attendance?tab=${next}`);
+  const go = (next: AttendanceTab, show?: MyDayGroup) => navigate(next === "today" ? "/attendance" : `/attendance?tab=${next}${show ? `&show=${show}` : ""}`);
   const featureOpen = useFeatureOpen();
   // Tabs switched off in Developer Mode leave the row; the address of one opens the first open tab.
   const options = loaded ? tabsFor(loaded, workingStatus, audit).filter((option) => featureOpen(`attendance.${option.id}`)) : [];
@@ -70,9 +70,9 @@ function FullAttendance({ search, navigate, workingStatus = false, audit = false
   return (
     <div className={inBars ? "w-full" : "mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6"}>
       {tab === "today" ? null : <PageHeader title="Attendance" />}
-      {inBars ? null : <div className="mb-4"><Segmented label="Attendance pages" onChange={go} options={options} value={tab} /></div>}
+      {inBars ? null : <div className="mb-4"><Segmented label="Attendance pages" onChange={(next) => go(next)} options={options} value={tab} /></div>}
       {tab === "today" ? <Today home={home} onChanged={changed} onGo={go} />
-        : tab === "days" ? <MyDays onRequested={changed} userId={null} />
+        : tab === "days" ? <MyDays key={search} onRequested={changed} startShow={myDayGroup(search)} userId={null} />
         : tab === "requests" ? <Requests home={home} onChanged={changed} />
         : tab === "leave" ? <div className="ds-card p-4 sm:p-5"><LeaveApplications /></div>
         : tab === "team" ? <TeamTab home={home} navigate={navigate} onChanged={changed} register={home.can.view_team} search={search} workingStatus={workingStatus} />

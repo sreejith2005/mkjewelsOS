@@ -4,7 +4,7 @@ import {
   BriefcaseBusiness, CalendarDays, CalendarHeart, CalendarRange, CheckCircle2, ChevronRight, Clock3, FilePenLine, Fingerprint, History, Inbox, LocateFixed, ReceiptIndianRupee, SignIn, SignOut, Umbrella,
 } from "@/components/icons";
 import { Card, IconTile, LinkButton, Ring, TimelineRow, TONE, type Tone } from "@/components/kit";
-import { ATTENDANCE_PLACE, formatWorked, needsSelfie, nearestLocation, shiftDays, type AttendanceDay, type AttendanceHome } from "@jewelos/core/attendance";
+import { ATTENDANCE_PLACE, formatWorked, needsSelfie, nearestLocation, shiftDays, MY_DAY_GROUPS, type AttendanceDay, type AttendanceHome, type MyDayGroup } from "@jewelos/core/attendance";
 import { ATTENDANCE_PUNCHED, attendancePunch, loadAttendanceDays, loadAttendanceFaceState, registerAttendanceFace, type Selfie } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
@@ -43,7 +43,7 @@ function locate(): Promise<Fix> {
 
 type Dialog = "correction" | "on_duty" | "holidays" | null;
 
-export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome; onChanged: () => void; onGo: (tab: AttendanceTab) => void }>) {
+export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome; onChanged: () => void; onGo: (tab: AttendanceTab, show?: MyDayGroup) => void }>) {
   const [fix, setFix] = useState<Fix | null>(null);
   const [locating, setLocating] = useState<Locating>("idle");
   const [busy, setBusy] = useState(false);
@@ -117,10 +117,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
 
   const month = useAttendanceLoad(() => loadAttendanceDays(null, `${indiaToday().slice(0, 8)}01`, indiaToday()), `${indiaToday()}:${home.punches.length}:${home.pending_mine}`);
   const days = month.data?.days ?? [];
-  const count = (statuses: readonly string[]) => days.filter((day) => statuses.includes(day.status)).length;
-  const tiles: readonly Readonly<{ label: string; value: number; tone: Tone }>[] = [
-    { label: "Present", value: count(["present", "on_duty"]), tone: "green" }, { label: "Late", value: days.filter((day) => day.late).length, tone: "amber" },
-    { label: "To fix", value: count(["missing_out", "short"]), tone: "slate" }, { label: "Leave", value: count(["leave", "half_leave"]), tone: "rose" }];
+  const tiles: readonly Readonly<{ id: MyDayGroup; tone: Tone }>[] = [{ id: "present", tone: "green" }, { id: "late", tone: "amber" }, { id: "fix", tone: "slate" }, { id: "leave", tone: "rose" }];
   const toFix = [...days].reverse().find((day) => day.status === "missing_out" && day.day >= shiftDays(indiaToday(), -31));
   const own = home.settings.shift ?? null;
   const flexible = own !== null && own.kind !== "fixed";
@@ -169,7 +166,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
       <div className="min-w-0 space-y-4">
         {skipped ? null : <section>
           <div className="flex items-center justify-between gap-2 px-0.5"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{monthLabel(indiaToday()).split(" ")[0]}</h2><LinkButton onClick={() => onGo("days")}>My days<ChevronRight size={14} /></LinkButton></div>
-          {month.data ? <div className="mt-1 grid grid-cols-4 gap-2">{tiles.map((tile) => <button className={cn("rounded-2xl px-3 py-2.5 text-left hover:brightness-95", TONE[tile.tone])} key={tile.label} onClick={() => onGo("days")} type="button"><span className="block text-2xl font-extrabold leading-8 tabular-nums">{tile.value}</span><span className="block text-[13px]">{tile.label}</span></button>)}</div> : month.error ? null : <div aria-hidden className="skeleton mt-1 h-[4.5rem] rounded-2xl" />}
+          {month.data ? <div className="mt-1 grid grid-cols-4 gap-2">{tiles.map((tile) => <button className={cn("rounded-2xl px-3 py-2.5 text-left hover:brightness-95", TONE[tile.tone])} key={tile.id} onClick={() => onGo("days", tile.id)} type="button"><span className="block text-2xl font-extrabold leading-8 tabular-nums">{days.filter(MY_DAY_GROUPS[tile.id].has).length}</span><span className="block text-[13px]">{MY_DAY_GROUPS[tile.id].label}</span></button>)}</div> : month.error ? null : <div aria-hidden className="skeleton mt-1 h-[4.5rem] rounded-2xl" />}
           <div className="mt-3 empty:hidden"><WorkedThisMonth /></div>
           {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
         </section>}
