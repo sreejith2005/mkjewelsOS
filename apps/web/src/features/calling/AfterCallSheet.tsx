@@ -16,6 +16,7 @@ import { followUpLabel, formatDateTime } from "@/features/customers/format";
 import { indiaToday } from "@/features/crm/CrmShared";
 import { callFormData, rememberCallForm } from "./callFormData";
 import { closeCallSheet, startCountdown, useCallSession, type CallSheetTarget } from "./callSession";
+import { nativeCallsVersion, onPhoneReturn, overlayBridge } from "./nativeCalls";
 import { WhatsAppMessage } from "./WhatsAppButtons";
 
 const CallForm = lazy(() => import("./CallForm").then((module) => ({ default: module.CallForm })));
@@ -107,6 +108,13 @@ export function AfterCallSheet({ target, inline = false }: { target: CallSheetTa
       .catch((caught: unknown) => { if (live) setLoadError(errorMessage(caught)); });
     return () => { live = false; };
   }, [target.callId, target.store]);
+
+  // Filled in meanwhile on the card over another app: nothing is left to do here.
+  const untouched = !!call && !call.saved_at && !notes && !touchedFollow && !formEdited && !submission;
+  useEffect(() => {
+    if (!untouched || nativeCallsVersion() < 4 || overlayBridge()) return;
+    return onPhoneReturn(() => { loadCall(target.callId, target.store).then((value) => { if (value.saved_at) closeCallSheet(); }, () => undefined); });
+  }, [untouched, target.callId, target.store]);
 
   // The follow-up follows the outcome until the person changes it.
   const suggestion = useMemo(() => suggestedFollowUp(outcome, isConnectedOutcome(outcome) ? interest : null), [outcome, interest]);

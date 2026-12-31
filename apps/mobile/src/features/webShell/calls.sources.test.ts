@@ -27,6 +27,17 @@ describe("the calls code that is built into the app", () => {
     expect(module).toContain('(if (kind in WORK) work else screen).execute');
     expect(module).toMatch(/WORK = setOf\([^)]*"calls\.pending"[^)]*"alerts\.register"/);
   });
+  it("gives the after-call card its size after its content", () => {
+    // Before app 9 the size came first; making a dialog's content sets it back, and only the title bar was left on the screen.
+    const card = text(`${source}CallOverlay.kt`).split("class CallSheetActivity")[1]!;
+    expect(card.indexOf("window.setLayout(")).toBeGreaterThan(card.indexOf("setContentView("));
+    expect(card.match(/window\.setLayout\(/g)).toHaveLength(1);
+  });
+  it("lets the after-call card ask for the SIMs and say which app it is, or it takes no call by official number", () => {
+    const overlay = text(`${source}CallOverlay.kt`);
+    expect(overlay.split("private val ALLOWED = ")[1]?.split(")\n")[0]).toContain('"calls.sims"');
+    expect(overlay).toContain("fun version(): Int = CallSync.APP_VERSION");
+  });
   it("puts nothing about a call or a person into Call Diagnostics", () => {
     const health = text(`${source}CallHealth.kt`).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
     for (const word of ["deviceId", "secret", "anonKey", "getString(\"number", "line1Number", "iccId", "imei", "serial"]) expect(health, word).not.toContain(word);

@@ -27,7 +27,7 @@ class CallStateReceiver : BroadcastReceiver() {
         // Any call that ended: the page reads the phone's history again (app 3: every call is logged).
         val ended = CallStore.onIdle(context, now)
         CallsModule.emit(JSONObject().put("kind", "calls.changed"))
-        if (ended.popup) CallPopup.show(context)
+        if (ended.popup && !ended.placed) CallPopup.show(context)
         // A call dialled from the phone's own dialler: its number is in Android's history a fraction of a second after
         // it ends. Looked for every quarter second; the page is told the moment it is there, and a client's number
         // brings JewelOS forward for its sheet. Other calls were handed over above; the page is told once more later.
@@ -42,10 +42,13 @@ class CallStateReceiver : BroadcastReceiver() {
               number = CallStore.dialledNumber(context, dialledAt)
               tries++
             }
-            if (number != null && !ended.popup && CallStore.isClient(context, number)) CallPopup.show(context)
+            if (number != null && !ended.popup && CallStore.asksForForm(context, number)) CallPopup.show(context)
             CallsModule.emit(JSONObject().put("kind", "calls.changed"))
             Thread.sleep(2_000)
             CallsModule.emit(JSONObject().put("kind", "calls.changed"))
+            // Placed from JewelOS: the dialler gives way to JewelOS with the form already open. Only when the person went
+            // somewhere else meanwhile does the form come over it.
+            if (ended.placed) { Thread.sleep(1_000); CallPopup.show(context, placed = true) }
           } catch (error: InterruptedException) {
             // The process is going away; the service or the alarm hands the calls over.
           } finally {

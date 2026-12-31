@@ -148,6 +148,9 @@ let phoneHistory = false;
 let officeSims: OfficeSims | null = null;
 /** Whether the person may call from JewelOS (crm.make_calls). Without it their phone's calls are saved, but nothing asks them to fill in a call. */
 let canCall = true;
+/** App 9 opens the form over any screen after every call on the office SIM: JewelOS behind it does not open a second one. */
+let cardOpensForms = false;
+export function leaveFormsToCard(on: boolean): void { cardOpensForms = on; }
 /** Calls already reported while the phone still looks for their recording (migration 0595): not sent again until it ends. */
 const reportedWaiting = new Set<string>();
 /** Clients' numbers the phone was told about, so JewelOS opens when a call with them ends. */
@@ -269,6 +272,7 @@ function maybeOpenSheet(entry: NativeCallEntry, result: CallReportResult, store:
   // Every call with a client asks for its sheet as soon as it ends (migration 0591): calls made, answered calls from
   // clients and WhatsApp calls. A missed call waits under To fill in.
   if (entry.direction === "inbound" && entry.answered !== true) return;
+  if (cardOpensForms && entry.channel !== "whatsapp" && !placedFromJewelOS(entry)) return;
   const recent = Date.now() - entry.ended_ms < 15 * 60_000;
   if (recent && result.client_code) set({ sheet: { callId: result.call_id, store, clientCode: result.client_code, clientName: result.call?.client?.name ?? null, fromQueue: false,
     ...(result.call ? { record: result.call } : {}) } });
@@ -369,7 +373,7 @@ export async function refreshCalls(me: string): Promise<void> {
 /** For tests: forget everything this page remembered. `phoneHistory` stands in for startCallSync's. */
 export function resetCallSessionForTests(options: Readonly<{ phoneHistory?: boolean }> = {}) {
   phoneHistory = options.phoneHistory ?? false;
-  officeSims = null;
+  officeSims = null; cardOpensForms = false;
   state = { sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false, finishing: false };
   uploads.clear(); uploadFailures.clear(); reportedWaiting.clear(); marked.clear(); running = null; again = false; canV2 = false; canCall = true; quickUntil = 0;
   if (timer !== null) window.clearTimeout(timer);

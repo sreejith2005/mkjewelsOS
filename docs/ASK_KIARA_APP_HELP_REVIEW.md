@@ -712,6 +712,13 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Setup > **Rules** shows only with the new permission **Change attendance rules** (Super Admin and Admin; not HR).
 - No new Kiara tool: Kiara never reads salary. Developer Mode: new part Attendance > Salary > Calculation.
 
+## 31 December 2026: the form after every call, and a setup that must be finished (Android app 9)
+
+- [ ] **Allow call logging** cannot be closed until every step is allowed: **Allow**, **Open settings**, **Open Android settings**, **App info**, **Sign out**; new steps **Contacts**, **Pop-up in the background**, **Notifications**, **Run in the background**, **Start by itself**.
+- [ ] **Which SIM is your office number?** has no **Later** any more.
+- [ ] After a call with an unknown number: **New number**, **Client name**, **Save as client**, **Not a client**.
+- No new Kiara tool, no new permission, no new Developer Mode part.
+
 ## 31 December 2026: worked so far, access page, Directors, deleting stores and departments (0676)
 
 - [ ] Attendance > **Overview** and **My days**: **Counted for salary so far** in days or hours, **How it is counted**. No amounts.

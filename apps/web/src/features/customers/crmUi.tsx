@@ -188,20 +188,22 @@ const openDrawers: HTMLElement[] = [];
  * focus inside while open, closes on Escape, and gives focus back to the
  * control that opened it.
  */
-export function Drawer({ title, onClose, children, footer, width = "md", side = "right", description, hero }: {
+export function Drawer({ title, onClose, children, footer, width = "md", side = "right", description, hero, locked = false }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: "md" | "lg" | "xl"; description?: ReactNode;
   /** "left" is a menu: never as wide as the phone, so the page stays in sight beside it. */
   side?: "left" | "right";
   /** A dark top with who or what this is about; the white sheet with the title starts under it. */
   hero?: ReactNode;
+  /** Must be answered before going on: no Close button, and Escape, Back and a touch beside it do nothing. */
+  locked?: boolean;
 }) {
   // Back (browser, phone) closes it, one step at a time (lib/backStack).
-  useBackLayer(onClose);
+  useBackLayer(onClose, !locked);
   const reading = useReadingClass();
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  onCloseRef.current = locked ? () => undefined : onClose;
   useEffect(() => {
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = panelRef.current;
@@ -231,7 +233,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
   };
   // In a portal for the same reason as Modal: a blurred or transformed card would clip a fixed panel.
   const markup = (
-    <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className={cn("fixed inset-0 z-50 flex bg-obsidian/60", side === "right" && "justify-end")} onMouseDown={(event) => { if (event.target === event.currentTarget && !locked) onClose(); }}>
       <section aria-labelledby={titleId} aria-modal="true" className={cn(
         "flex h-full w-full flex-col bg-task-bg text-task-text shadow-2xl outline-none", reading,
         hero ? "overflow-hidden" : "pt-[env(safe-area-inset-top)]",
@@ -244,7 +246,7 @@ export function Drawer({ title, onClose, children, footer, width = "md", side = 
             <h2 className={cn("font-extrabold tracking-[-0.02em]", hero ? "text-[1.375rem] leading-7" : "truncate text-lg")} id={titleId}>{title}</h2>
             {description ? <p className="truncate text-xs text-task-text-muted">{description}</p> : null}
           </div>
-          {hero ? null : <Button aria-label="Close" className="size-11 shrink-0 rounded-full bg-task-muted p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>}
+          {hero || locked ? null : <Button aria-label="Close" className="size-11 shrink-0 rounded-full bg-task-muted p-0" onClick={onClose} variant="ghost"><X aria-hidden className="h-5 w-5" /></Button>}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1 sm:px-5">{children}</div>
         {footer ? <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-task-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer> : null}

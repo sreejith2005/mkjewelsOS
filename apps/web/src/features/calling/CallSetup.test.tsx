@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CallSetupPrompt } from "./CallSetup";
+import { phoneSetupSteps } from "./callSetupSteps";
 
 const NONCE = "b".repeat(64);
 type Sent = Record<string, unknown> & { kind: string; requestId: string };
@@ -29,12 +30,12 @@ afterEach(() => {
 });
 
 describe("call logging setup (migration 0594)", () => {
-  it("asks for each permission by itself the moment the app opens, takes the person to each Android screen, and only ever switches logging on", async () => {
+  it("asks Android's own questions by itself, then shows what to press before each settings page, and only ever switches logging on", async () => {
     // Every call answers what Android allows after the step just asked.
     const replies = [
       fresh,
       { ...fresh, incoming: true, whatsapp: true, popup: true, permissions: { ...allowed.permissions } },
-      { ...allowed, access: { notifications: true, overlay: false }, recorder: "unknown" },
+      { ...allowed, access: { notifications: false, overlay: true }, recorder: "unknown" },
       { ...allowed, recorder: "unknown" },
       { ...allowed, recorder: "unknown", recorder_confirmed: true },
     ];
@@ -50,9 +51,53 @@ describe("call logging setup (migration 0594)", () => {
     expect(await screen.findByTestId("calls-setup")).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     await waitFor(() => expect(sent.find((message) => message.kind === "calls.settings")).toMatchObject({ incoming: true, whatsapp: true, popup: true }));
-    await waitFor(() => expect(sent.filter((message) => message.kind === "calls.access").map((message) => message.what)).toEqual(["notifications", "overlay", "recorder"]));
+    for (const [label, press] of [["Call form over any screen", /Allow display over other apps/], ["WhatsApp calls", /Switch it on, then press Allow/], ["Phone app recording", /automatic recording/]] as const) {
+      await screen.findByText(new RegExp(`Next: ${label}`));
+      // Nobody is thrown into Android's settings before reading what to press there.
+      expect(screen.getByText(press)).toBeTruthy();
+      await waitFor(() => expect((screen.getByRole("button", { name: "Open settings" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    }
+    await waitFor(() => expect(sent.filter((message) => message.kind === "calls.access").map((message) => message.what)).toEqual(["overlay", "notifications", "recorder"]));
     expect(sent.some((message) => message.kind === "calls.settings" && (message.incoming === false || message.whatsapp === false))).toBe(false);
     await screen.findByRole("button", { name: "Done" });
+  });
+
+  it("cannot be closed while something is missing, but leaves signing out, and opens again when a permission is taken away", async () => {
+    let status: unknown = { ...allowed, access: { notifications: true, overlay: false } };
+    const signOut = vi.fn();
+    inApp(9, () => status);
+    render(<CallSetupPrompt onSignOut={signOut} />);
+    const sheet = await screen.findByRole("dialog", { name: "Allow call logging" });
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.mouseDown(sheet.parentElement!);
+    expect(screen.getByTestId("calls-setup")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    status = allowed; window.dispatchEvent(new Event("focus"));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    expect(screen.queryByTestId("calls-setup")).toBeNull();
+    status = { ...allowed, permissions: { ...allowed.permissions, recordings: false } }; window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByText(/Next: Call recordings/)).toBeTruthy();
+  });
+
+  it("says how to free a grey switch once the settings page did not help", async () => {
+    inApp(9, () => ({ ...allowed, access: { notifications: true, overlay: false } }));
+    render(<CallSetupPrompt />);
+    const open = await screen.findByRole("button", { name: "Open settings" });
+    expect(screen.queryByText(/Allow restricted settings/)).toBeNull();
+    fireEvent.click(open);
+    expect(await screen.findByText(/Allow restricted settings/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "App info" }));
+    await waitFor(() => expect(sent.some((message) => message.kind === "calls.access" && message.what === "app")).toBe(true));
+  });
+
+  it("asks for the phone maker's own switches where there are any, and never waits for one the phone cannot tell", () => {
+    const keys = (status: object, alerts: object | null = null) => phoneSetupSteps(status as never, alerts, false).filter((step) => !step.done).map((step) => step.key);
+    expect(keys({ ...allowed, access: { ...allowed.access, popup_background: "ask" } }, { notifications: false, battery: false, autostart: "ask" })).toEqual(["popup_background", "alerts", "battery", "autostart"]);
+    expect(keys({ ...allowed, access: { ...allowed.access, popup_background: "opened" } }, { notifications: true, battery: true, autostart: "opened" })).toEqual([]);
+    expect(keys({ ...allowed, access: { ...allowed.access, popup_background: "not_needed" } }, { notifications: true, battery: true, autostart: "not_needed" })).toEqual([]);
   });
 
   it("offers Android's settings for a permission refused for good", async () => {

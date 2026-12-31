@@ -683,7 +683,7 @@ function AppShell() {
     </>}
     <Suspense fallback={null}><DeviceReport key={profile.id} person={profile.id} /></Suspense>
     {callsOpen && hasPermission(effectiveAccess, "calls.phone_alerts") ? <Suspense fallback={null}><CallPhoneProblems key={profile.id} navigate={navigate} /></Suspense> : null}
-    {callingAllowed || phoneHistory ? <Suspense fallback={null}><CallingHost canCall={callingAllowed} canV2={crmV2InMenu} navigate={navigate} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
+    {callingAllowed || phoneHistory ? <Suspense fallback={null}><CallingHost canCall={callingAllowed} canV2={crmV2InMenu} navigate={navigate} onSignOut={() => void logout()} person={profile?.id ?? null} phoneHistory={phoneHistory} /></Suspense> : null}
     </FormCrmServicesContext.Provider>
     </FeatureProvider>
   );

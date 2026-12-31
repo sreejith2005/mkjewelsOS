@@ -5,24 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   loadPhoneHistoryStatus: vi.fn(),
   startCallSync: vi.fn(() => () => {}),
-  officeSims: vi.fn(), native: vi.fn(), version: 7,
+  officeSims: vi.fn(), native: vi.fn(), version: 7, leave: vi.fn(), back: new Set<() => void>(),
   inApp: true,
 }));
 vi.mock("@jewelos/data/customers/calling", () => ({ loadPhoneHistoryStatus: api.loadPhoneHistoryStatus, officeSims: api.officeSims }));
-vi.mock("./nativeCalls", () => ({ nativeCallsAvailable: () => api.inApp, nativeCallsVersion: () => api.version, sendNativeCalls: api.native }));
+vi.mock("./nativeCalls", () => ({ nativeCallsAvailable: () => api.inApp, nativeCallsVersion: () => api.version, sendNativeCalls: api.native,
+  onPhoneReturn: (look: () => void) => { api.back.add(look); return () => { api.back.delete(look); }; } }));
 vi.mock("./callSession", () => ({
-  startCallSync: api.startCallSync, answerWhatsAppCheck: vi.fn(), cancelCountdown: vi.fn(), dismissRinging: vi.fn(), placeCall: vi.fn(),
+  startCallSync: api.startCallSync, answerWhatsAppCheck: vi.fn(), cancelCountdown: vi.fn(), dismissRinging: vi.fn(), leaveFormsToCard: api.leave, placeCall: vi.fn(),
   useCallSession: () => ({ sheet: null, whatsapp: null, dialing: null, countdown: null, ringing: null, syncError: null, round: 0, inline: false }),
 }));
 vi.mock("./CallSetup", () => ({ CallSetupPrompt: ({ officeNumber }: { officeNumber: string | null }) => <div data-testid="setup">{officeNumber}</div> }));
 vi.mock("./AfterCallSheet", () => ({ AfterCallSheet: () => null }));
 import { CallingHost } from "./CallingHost";
-import { resetOfficeSimSheetForTests } from "./OfficeSimSheet";
 import { resetNoOfficePhoneNoticeForTests } from "./phoneHistory";
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-beforeEach(() => { api.inApp = true; api.version = 7; resetOfficeSimSheetForTests(); resetNoOfficePhoneNoticeForTests(); window.localStorage.clear(); });
+beforeEach(() => { api.inApp = true; api.version = 7; resetNoOfficePhoneNoticeForTests(); window.localStorage.clear(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("phones read only from office numbers (migration 0616)", () => {
@@ -96,6 +96,8 @@ describe("calls by official number (migration 0665)", () => {
     expect(screen.getByRole("dialog", { name: "Which SIM is your office number?" })).toBeTruthy();
     expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["SIM 1 · Airtel", "SIM 2 · Jio", "Not in this phone"]);
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    // It must be answered: no way past it.
+    for (const name of ["Later", "Close"]) expect(screen.queryByRole("button", { name })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "SIM 1 · Airtel" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await settle(); await settle();
@@ -132,5 +134,34 @@ describe("calls by official number (migration 0665)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Allow" }));
     await settle(); await settle();
     expect(screen.getByTestId("setup")).toBeTruthy();
+  });
+
+  it("does not put Android's question again by itself: only after its settings were opened", async () => {
+    api.native.mockImplementation(async (kind: string) => { if (kind === "calls.sims") throw new Error("refused"); return {}; });
+    host(); await settle(); await settle();
+    const asked = () => api.native.mock.calls.filter(([kind]) => kind === "calls.sims").length;
+    expect(asked()).toBe(1);
+    await act(async () => { api.back.forEach((look) => look()); }); await settle();
+    expect(asked()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Open Android settings" })); await settle();
+    await act(async () => { api.back.forEach((look) => look()); }); await settle();
+    expect(asked()).toBe(2);
+  });
+
+  it("app 9 opens the form over any screen for every call on the office SIM, only for people who fill it in", async () => {
+    api.version = 9;
+    api.officeSims.mockResolvedValue({ sims: { [A]: true, [B]: false }, numbers });
+    api.native.mockImplementation(async (kind: string, body?: { on?: boolean }) => kind === "calls.sims" ? phone : kind === "calls.form" ? { on: body?.on, shows: true } : {});
+    host(); await settle(); await settle();
+    expect(api.native).toHaveBeenLastCalledWith("calls.form", { on: true });
+    expect(api.leave).toHaveBeenLastCalledWith(true);
+    cleanup(); api.leave.mockClear();
+    render(<CallingHost canCall={false} canV2={false} navigate={() => undefined} person="p1" phoneHistory />); await settle(); await settle();
+    expect(api.native).toHaveBeenLastCalledWith("calls.form", { on: false });
+    expect(api.leave).not.toHaveBeenCalledWith(true);
+    // A personal phone: its calls ask for nothing.
+    cleanup(); api.officeSims.mockResolvedValue({ sims: { [A]: false }, numbers }); window.localStorage.clear();
+    host(); await settle(); await settle();
+    expect(api.native).toHaveBeenLastCalledWith("calls.form", { on: false });
   });
 });
