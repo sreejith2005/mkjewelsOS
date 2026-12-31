@@ -12,6 +12,7 @@ import { supabase } from "@jewelos/api-client";
 import { useAuth } from "@/auth/AuthContext";
 import { cn } from "@/lib/utils";
 import { Button, Field, Modal, Notice } from "@/components/ui";
+import { AssignedTab } from "@/features/taskControl/AssignedTab";
 import { ErrorPanel, LoadingPanels } from "@/features/analytics/components";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { TaskTemplateForm } from "@/features/tasks/TaskForms";
@@ -56,7 +57,6 @@ import { PartUnavailable, useFeatureOpen, useOpenTab } from "@/lib/features";
 // A person's full report opens over Task Control (owner, 2026-12-09) instead of only filtering the tables.
 const PersonReportSheet = lazyPage("person-report", () => import("@/features/people/PersonReportSheet").then((module) => ({ default: module.PersonReportSheet })));
 
-const AssignedTab = lazyPage("task-control-assigned", () => import("@/features/taskControl/AssignedTab").then((module) => ({ default: module.AssignedTab })));
 const TaskBulkImportPage = lazyPage("task-bulk-import", () => import("@/pages/taskImportPages").then((module) => ({ default: module.TaskBulkImportPage })));
 const TaskComposer = lazyPage("task-composer", () => import("@/features/tasks/TaskComposer").then((module) => ({ default: module.TaskComposer })));
 

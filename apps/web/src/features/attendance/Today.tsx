@@ -17,6 +17,7 @@ import { clock, dayLabel, indiaToday, monthLabel, StatusPill, useAttendanceLoad 
 import { StreetMap } from "./StreetMap";
 import { clockTime as time, hoursText, shiftMinutes, shiftText } from "./shift";
 import { phoneFacts } from "./phoneFacts";
+import { WorkedThisMonth } from "./WorkedSoFar";
 import type { AttendanceTab } from "./AttendancePage";
 
 // The check-in screen loads when it is needed, or as soon as the person reaches for the button.
@@ -169,6 +170,7 @@ export function Today({ home, onChanged, onGo }: Readonly<{ home: AttendanceHome
         {skipped ? null : <section>
           <div className="flex items-center justify-between gap-2 px-0.5"><h2 className="text-lg font-extrabold tracking-[-0.02em] text-task-text">{monthLabel(indiaToday()).split(" ")[0]}</h2><LinkButton onClick={() => onGo("days")}>My days<ChevronRight size={14} /></LinkButton></div>
           {month.data ? <div className="mt-1 grid grid-cols-4 gap-2">{tiles.map((tile) => <button className={cn("rounded-2xl px-3 py-2.5 text-left hover:brightness-95", TONE[tile.tone])} key={tile.label} onClick={() => onGo("days")} type="button"><span className="block text-2xl font-extrabold leading-8 tabular-nums">{tile.value}</span><span className="block text-[13px]">{tile.label}</span></button>)}</div> : month.error ? null : <div aria-hidden className="skeleton mt-1 h-[4.5rem] rounded-2xl" />}
+          <div className="mt-3 empty:hidden"><WorkedThisMonth /></div>
           {toFix ? <button className="ds-card mt-3 flex w-full items-center gap-3 p-3 text-left" onClick={() => setFixing(toFix)} type="button"><IconTile icon={History} size={40} tone="amber" /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-task-text">Fix {dayLabel(toFix.day)}</span><span className="block text-[13px] text-task-text-muted">No check-out that day</span></span><ChevronRight className="text-task-text-muted" size={18} /></button> : null}
         </section>}
 

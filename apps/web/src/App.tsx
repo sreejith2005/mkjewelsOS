@@ -106,7 +106,7 @@ const FocusHomePage = lazyPage("focus-home", () => import("@/features/home/focus
 registerFocusPreload(FocusHomePage.preload);
 // Phone alerts are on for everyone; asks only what the phone itself must be asked (0600, 0603).
 const PhoneAlertsPrompt = lazyPage("phone-alerts", () => import("@/features/notifications/phoneStart").then((module) => ({ default: module.PhoneAlertsPrompt })));
-const TrainingPage = lazyPage("training", () => import("@/features/training/TrainingPage").then((module) => ({ default: module.TrainingPage })));
+const TrainingPage = lazyPage("training", () => import("@/features/training/journeys").then((module) => ({ default: module.TrainingPage })));
 // The journey of a new installation (owner 2026-12-24): before the first sign-in, then the person's own sections.
 const WelcomeJourney = lazyPage("welcome-journey", () => import("@/features/training/journeys").then((module) => ({ default: module.WelcomeJourney })));
 const FeatureTour = lazyPage("feature-tour", () => import("@/features/training/journeys").then((module) => ({ default: module.FeatureTour })));

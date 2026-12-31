@@ -127,9 +127,11 @@ export function resolveOrgScope(actor: ScopeActor, branches: readonly ScopeBranc
   const automaticApplies = automatic !== null && ownFranchiseId !== null && activeFranchiseIds.has(ownFranchiseId);
   if (automaticApplies) franchiseIds.add(ownFranchiseId);
   const storeGrants = actor.grants.filter((grant) => grant.scopeLevel === "branch");
+  // A Director sees what was chosen for them, not their own store besides (0676).
+  const director = !company && isDirectorScope(actor.effectiveRole, actor.grants);
   const inScope = (branch: ScopeBranch, manage: boolean): boolean =>
     company
-    || (!manage && branch.id === actor.branchId)
+    || (!manage && !director && branch.id === actor.branchId)
     || branch.managerId === actor.profileId
     || (branch.franchiseGroupId !== null && franchiseIds.has(branch.franchiseGroupId))
     || storeGrants.some((grant) => grant.branchId === branch.id && (!manage || grant.authority === "store_manager" || grant.authority === "director"));

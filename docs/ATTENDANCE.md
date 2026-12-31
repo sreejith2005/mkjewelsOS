@@ -256,6 +256,15 @@ check-in has no slip (`ready` false, `has_attendance` false) and publishing it i
 they are unpublished. A month can be printed and published from the 1st of the next month; nothing is published by itself.
 Calculation is open to whoever sees that person's salary, never to the person themselves without that access.
 
+### What counts so far, and pay by hours (0676, owner 2026-12-31)
+
+- Overview and My days show **Counted for salary so far** (`attendance_worked(month, user)`): days, or hours for someone paid
+  by hours, out of the month, with the reason for each. It uses the same day rows as the slip and returns no amounts. A
+  person reads their own; others need the same right as for reading that person's days.
+- A **Fixed times** shift has **Salary is paid by**: **Full and half days** (default) or **Hours worked** (`attendance.shifts.pay_by`).
+  Late marks still follow the times. Past days keep the shift they had; the shift's own setting applies to every month not
+  yet published.
+
 ### Who sees salary
 
 `attendance.salary_level(actor, target, all)`: 0 only the own published slips, 1 sees, 2 changes, 3 master.

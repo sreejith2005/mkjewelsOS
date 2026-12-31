@@ -65,7 +65,7 @@ export type AttendanceLocation = Readonly<{ id: string; name: string; latitude: 
 
 /** A shift (0671): fixed times, or no fixed times and counted by the day or by the hours worked. */
 export type ShiftKind = "fixed" | "days" | "hours";
-export type AttendanceShift = Readonly<{ id: string; name: string; kind: ShiftKind; shift_start: string | null; shift_end: string | null; grace_minutes: number; full_day_minutes: number; half_day_minutes: number }>;
+export type AttendanceShift = Readonly<{ id: string; name: string; kind: ShiftKind; shift_start: string | null; shift_end: string | null; grace_minutes: number; full_day_minutes: number; half_day_minutes: number; /** Fixed times can be paid by the hours worked (0676). */ pay_by?: SalaryUnit }>;
 
 export type AttendanceHome = Readonly<{
   me: Readonly<{ id: string; name: string; code: string | null; branch: string | null; designation: string | null; week_off: readonly string[] }>;
@@ -202,6 +202,8 @@ export type SalarySlip = SlipHead & Readonly<{
 }>;
 /** One day of a salary (attendance_salary_days, 0675): `paid` and `extra` in days, or hours for someone paid by the hour. */
 export type SalaryDay = Readonly<{ day: string; status: AttendanceStatus | "no_data"; off: "week_off" | "holiday" | null; in: string | null; out: string | null; minutes: number | null; late: boolean; paid: number; extra: number }>;
+/** A month in days or hours, as the salary counts it, without any amount (attendance_worked, 0676). */
+export type AttendanceWorked = Readonly<{ month: string; unit: SalaryUnit; shift: string | null; full_day_hours: number; units: SalarySlip["units"]; counts: SalarySlip["counts"]; days: readonly SalaryDay[] }>;
 type Pair = readonly [a: number, b: number];
 /** Slips worked out by 0625, in two parts. */
 export type SplitSalarySlip = SlipHead & Readonly<{
@@ -237,7 +239,7 @@ type Named = Readonly<{ id: string; name: string }>;
 export type SalaryAccessKind = "person" | "department" | "designation" | "role";
 export type SalaryAccess = Readonly<{
   has_master: boolean; directors: boolean; directors_change: boolean; director_names: readonly string[];
-  rules: readonly Readonly<{ id: string; kind: SalaryAccessKind; name: string; of: string | null; branch: string | null; can_change: boolean; is_master: boolean; people: number | null }>[];
+  rules: readonly Readonly<{ id: string; /** Whom it is for (0676). */ target?: string; branch_id?: string | null; kind: SalaryAccessKind; name: string; of: string | null; branch: string | null; can_change: boolean; is_master: boolean; people: number | null }>[];
   people: readonly Named[]; departments: readonly Named[]; designations: readonly Named[]; branches: readonly Named[];
   /** Roles the company made (0631). */ roles?: readonly Named[];
 }>;

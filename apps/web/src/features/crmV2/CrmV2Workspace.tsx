@@ -13,7 +13,7 @@ import { replaceUrl } from "@/lib/backStack";
 // Each page loads when it is opened.
 const CustomerMasterPage = lazyPage("crm-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterPage })));
 const CustomerMasterList = lazyPage("crm-v2-customer-master", () => import("@/pages/CustomerMasterPage").then((module) => ({ default: module.CustomerMasterList })));
-const CrmV2Dashboard = lazyPage("crm-v2-dashboard", () => import("./CrmV2Dashboard").then((module) => ({ default: module.CrmV2Dashboard })));
+const CrmV2Dashboard = lazyPage("crm-v2-dashboard", () => import("./crmDashboards").then((module) => ({ default: module.CrmV2Dashboard })));
 const CrmWalkinVisit = lazyPage("crm-v2-walkin-visit", () => import("@/features/crm/CrmWalkinVisit").then((module) => ({ default: module.CrmWalkinVisit })));
 const CrmPurchaseShiftedView = lazyPage("crm-purchase-shifted", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmPurchaseShiftedView })));
 const CrmFollowUpsView = lazyPage("crm-follow-ups", () => import("@/features/crm/crmPages").then((module) => ({ default: module.CrmFollowUpsView })));

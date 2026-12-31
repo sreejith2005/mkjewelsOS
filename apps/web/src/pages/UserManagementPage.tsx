@@ -38,12 +38,19 @@ import { WeekOffPicker } from "@/features/users/WeekOffPicker";
 import { PersonNumbers } from "@/features/users/OfficialNumbers";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { useFeature } from "@/lib/features";
-import { DIRECTOR_CHOICE, DirectorScopePicker, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
+import { DIRECTOR_CHOICE, EMPTY_DIRECTOR_SCOPE, directorScopeIsEmpty } from "@/features/users/DirectorScopePicker";
 import { setUserCustomRole, type CustomRoleList } from "@jewelos/data/users/customRoles";
+import { FranchiseAccess } from "@/features/users/FranchiseAccess";
 import { endDirector, saveDirector, type DirectorScope } from "@jewelos/data/users/franchise";
 import { edgeFunctionErrorMessage, initials, PHONE_PATTERN, titleCase, roleTitle } from "@/lib/format";
 import type { Branch, Department, DropdownMaster, UserProfile } from "@/types";
 import { pushPage, useBackTab } from "@/lib/backStack";
+
+/** The right to choose franchises (0676); a Super Admin has it before that migration too. */
+const mayChooseFranchises = (access: Parameters<typeof hasPermission>[0], superAdmin: boolean) => superAdmin || (hasPermission(access, "users.manage") && hasPermission(access, "users.franchise_access"));
+/** Somebody whose designation or department says Director, whatever their System role: franchise access is offered for them too. */
+const directorLike = (data: Data, designationId: string, departmentId: string) =>
+  /\bdirector\b/i.test(data.dropdowns.find((item) => item.id === designationId)?.label ?? "") || /^(management|leadership)$/i.test(data.departments.find((item) => item.id === departmentId)?.name.trim() ?? "");
 
 /** A System role choice: a stored role, or Director (the Admin role limited to chosen franchises and stores). */
 type CustomChoice = `custom:${string}`;
@@ -130,10 +137,13 @@ export function EditUser({
   directorScope?: DirectorScope | null;
 }) {
   const { access } = useAuth();
-  // Only company scope (Super Admin, Admin) changes a Director's franchises and stores.
-  const canSetUpDirectors = hasPermission(access, "users.manage") && data.scope?.companyScope === true;
+  // Who chooses franchises has its own right (0676), and sees every store themselves.
+  const canSetUpDirectors = mayChooseFranchises(access, superAdmin) && data.scope?.companyScope === true;
   const wasDirector = directorScope !== null;
-  const [scopeDraft, setScopeDraft] = useState<DirectorScope>(directorScope ?? EMPTY_DIRECTOR_SCOPE);
+  // Their own store and nothing else is "no franchise access".
+  const ownStoreOnly = directorScope !== null && !directorScope.franchiseGroupIds.length && directorScope.branchIds.length === 1 && directorScope.branchIds[0] === user.branch_id;
+  const [franchiseOn, setFranchiseOn] = useState(wasDirector && !ownStoreOnly);
+  const [scopeDraft, setScopeDraft] = useState<DirectorScope>(ownStoreOnly ? EMPTY_DIRECTOR_SCOPE : directorScope ?? EMPTY_DIRECTOR_SCOPE);
   const oldCrmRole = user.user_role === "crm" && !data.departments.some((item) => item.id === user.department_id && (item.is_crm ?? /crm/i.test(item.name)));
   const customRoles = data.customRoles?.roles ?? [];
   const customBefore = customRoles.find((role) => role.id === data.customRoles?.people[user.id]);
@@ -174,6 +184,7 @@ export function EditUser({
   });
   const numbersPart = useFeature("users.numbers");
   const isDirector = draft.user_role === DIRECTOR_CHOICE;
+  const looksLikeDirector = directorLike(data, draft.designation_id, draft.department_id);
   // Super Admin changes any role; an Admin may only turn a Director into an Admin. Others see the current role.
   const roleOptions: RoleChoice[] = superAdmin
     // Someone with the stored role crm keeps it on a save; it reads Staff. Outside the CRM department it is an old choice that can be set to Staff.
@@ -234,8 +245,8 @@ export function EditUser({
       setError("Enter a valid official mobile or leave it empty.");
       return;
     }
-    if (isDirector && directorScopeIsEmpty(scopeDraft)) {
-      setError("Choose at least one franchise or store for this Director.");
+    if (isDirector && canSetUpDirectors && franchiseOn && directorScopeIsEmpty(scopeDraft)) {
+      setError("Tick at least one franchise or store, or switch Franchise access off.");
       return;
     }
     setSaving(true);
@@ -252,16 +263,16 @@ export function EditUser({
       const profileChanges = { ...details, ...emails };
       const accountChange = account_status === user.account_status ? {} : { account_status };
       if (user_role === DIRECTOR_CHOICE) {
-        // Details first; the Director contract then sets the Admin role, the
-        // Leadership department, the home store and what they oversee.
-        const { employee_code, personal_mobile, official_mobile } = profileChanges;
-        const directorDetails = { ...identity, employee_code, personal_mobile, official_mobile, ...emails, ...accountChange };
+        // The Director contract first: it sets the Admin role and what they see. Then the same details as for anyone else.
+        const next = franchiseOn ? scopeDraft : { franchiseGroupIds: [], branchIds: [draft.branch_id] };
+        const same = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((id) => right.includes(id));
+        const changed = !directorScope || !same(next.franchiseGroupIds, directorScope.franchiseGroupIds) || !same(next.branchIds, directorScope.branchIds);
+        if (canSetUpDirectors && changed) await saveDirector(user.id, next, null, wasDirector ? "Changed in Users" : "Made Director in Users");
         const { error: rpcError } = await supabase.rpc("update_user_profile_with_audit", {
           p_profile_id: user.id,
-          p_changes: (superAdmin ? { ...directorDetails, week_off } : directorDetails) as Json,
+          p_changes: { ...identity, ...profileChanges, ...accountChange, ...(superAdmin ? { week_off } : {}) } as Json,
         });
         if (rpcError) throw rpcError;
-        if (canSetUpDirectors) await saveDirector(user.id, scopeDraft, null, wasDirector ? "Changed in Users" : "Made Director in Users");
       } else {
         // A custom role is given after the details; it sets the system role it works like by itself.
         const customNext = customIdOf(user_role);
@@ -374,7 +385,7 @@ export function EditUser({
               onChange={(event) => set("employee_code", event.target.value)}
             />
           </Field>
-          {isDirector ? null : <>
+          <>
           {currentFranchiseName ? (
             <Field label="Franchise">
               <input className="field" disabled value={currentFranchiseName} />
@@ -439,7 +450,7 @@ export function EditUser({
                 ))}
             </select>
           </Field>
-          </>}
+          </>
           <Field label="Personal phone number">
             <input className="field" onChange={(event) => set("personal_mobile", event.target.value)} type="tel" value={draft.personal_mobile} />
           </Field>
@@ -452,7 +463,7 @@ export function EditUser({
           <Field label="Official email">
             <input className="field" onChange={(event) => set("official_email", event.target.value)} type="email" value={draft.official_email} />
           </Field>
-          {isDirector ? null : <>
+          <>
           <ManagersPicker onChange={(next) => set("managers", next)} people={activeProfiles} value={draft.managers} />
           <Field label="Primary buddy">
             <select
@@ -491,7 +502,7 @@ export function EditUser({
               Fallback order: primary, secondary, then reporting manager.
             </p>
           </Field>
-          </>}
+          </>
           <Field label="System role">
             <select
               className="field"
@@ -510,9 +521,8 @@ export function EditUser({
                 ))}
             </select>
           </Field>
-          {isDirector ? (
-            <DirectorScopePicker branches={data.branches} disabled={!canSetUpDirectors} franchises={data.franchises ?? []} onChange={setScopeDraft} value={scopeDraft} />
-          ) : null}
+          {canSetUpDirectors && (isDirector || (superAdmin && looksLikeDirector && draft.user_role !== "super_admin")) ? <FranchiseAccess branches={data.branches} director={isDirector} franchises={data.franchises ?? []} on={isDirector && franchiseOn}
+            onChange={setScopeDraft} onToggle={(on) => { setFranchiseOn(on); if (on) set("user_role", DIRECTOR_CHOICE); }} store={data.branches.find((item) => item.id === draft.branch_id)?.name ?? null} value={scopeDraft} /> : null}
           {superAdmin ? (
             <WeekOffPicker onChange={(next) => set("week_off", next)} value={draft.week_off} />
           ) : null}
@@ -627,9 +637,11 @@ export function AddUserForm({
   const { access } = useAuth();
   // Scoped managers (users.manage_scoped only) create ordinary employees; the server refuses administrators.
   const fullUserManagement = hasPermission(access, "users.manage");
-  // Only company scope (Super Admin, Admin) sets up Directors; a Director cannot create Admins or Directors.
+  // Only somebody who sees every store creates Admins; making Directors has its own right (0676).
   const companyUserManagement = fullUserManagement && data.scope?.companyScope === true;
+  const canSetUpDirectors = companyUserManagement && mayChooseFranchises(access, role === "super_admin");
   const [directorScope, setDirectorScope] = useState<DirectorScope>(EMPTY_DIRECTOR_SCOPE);
+  const [franchiseOn, setFranchiseOn] = useState(true);
   const isDirector = form.user_role === DIRECTOR_CHOICE;
   // Only roles this person may give: the server checks it again.
   const customRoles = (data.customRoles?.roles ?? []).filter((item) => item.canGive);
@@ -673,16 +685,11 @@ export function AddUserForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (isDirector) {
-      if (!form.first_name.trim() || !form.personal_email.trim()) {
-        setError("First name and personal email are required.");
-        return;
-      }
-      if (directorScopeIsEmpty(directorScope)) {
-        setError("Choose at least one franchise or store for this Director.");
-        return;
-      }
-    } else if (
+    if (isDirector && franchiseOn && directorScopeIsEmpty(directorScope)) {
+      setError("Tick at least one franchise or store, or switch Franchise access off.");
+      return;
+    }
+    if (
       !form.first_name.trim() ||
       !form.personal_email.trim() ||
       !form.branch_id ||
@@ -713,16 +720,17 @@ export function AddUserForm({
       await refreshSessionForSensitiveAction();
       const { data: result, error: invokeError } =
         await supabase.functions.invoke<{ already_exists?: boolean; user_profile_id?: string }>("invite-user", {
-          // A Director's home store, department and coverage are set by the server.
+          // A Director's department, designation and people follow in a second step: the account comes with none.
           body: isDirector
-            ? { ...form, branch_id: "", department_id: "", designation_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "",
-              director_franchise_ids: directorScope.franchiseGroupIds, director_branch_ids: directorScope.branchIds }
+            ? { ...form, more_managers: undefined, department_id: "", designation_id: "", buddy_id: "", secondary_buddy_id: "", reports_to_user_id: "",
+              director_franchise_ids: franchiseOn ? directorScope.franchiseGroupIds : [], director_branch_ids: franchiseOn ? directorScope.branchIds : [form.branch_id] }
             : { ...form, more_managers: undefined, user_role: customRole?.baseRole ?? form.user_role },
         });
       if (invokeError) throw invokeError;
-      if (!isDirector && form.more_managers.length && result?.user_profile_id && !result.already_exists) {
-        const { error: moreError } = await supabase.rpc("update_user_profile_with_audit", { p_profile_id: result.user_profile_id, p_changes: { more_manager_ids: form.more_managers } });
-        if (moreError) { await onDone(); setCreated(true); setError(`The user was created, but reports only to the first person: ${moreError.message}`); return; }
+      if ((isDirector || form.more_managers.length) && result?.user_profile_id && !result.already_exists) {
+        const rest = isDirector ? { branch_id: form.branch_id, department_id: form.department_id, designation_id: form.designation_id, buddy_id: form.buddy_id, secondary_buddy_id: form.secondary_buddy_id, reports_to_user_id: form.reports_to_user_id } : {};
+        const { error: moreError } = await supabase.rpc("update_user_profile_with_audit", { p_profile_id: result.user_profile_id, p_changes: { ...rest, ...(form.more_managers.length ? { more_manager_ids: form.more_managers } : {}) } });
+        if (moreError) { await onDone(); setCreated(true); setError(isDirector ? `The Director was created, but their department and designation were not saved: ${moreError.message}. Set them in Edit user.` : `The user was created, but reports only to the first person: ${moreError.message}`); return; }
       }
       if (customRole && result?.user_profile_id && !result.already_exists) {
         try { await setUserCustomRole(result.user_profile_id, customRole.id); }
@@ -774,7 +782,7 @@ export function AddUserForm({
         </p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* Where they work comes first: Franchise, Store, Department, Designation. */}
-          {showFranchise && !isDirector ? (
+          {showFranchise ? (
             <Field label="Franchise / location">
               <select
                 className="field"
@@ -792,7 +800,7 @@ export function AddUserForm({
               </select>
             </Field>
           ) : null}
-          {isDirector ? null : <Field label={showFranchise ? "Store / branch" : "Branch"}>
+          <Field label={showFranchise ? "Store / branch" : "Branch"}>
             <select
               className="field"
               disabled={showFranchise && !franchiseKey}
@@ -814,8 +822,8 @@ export function AddUserForm({
                 </option>
               ))}
             </select>
-          </Field>}
-          {isDirector ? null : <>
+          </Field>
+          <>
           <Field label="Department">
             <select
               className="field"
@@ -858,7 +866,7 @@ export function AddUserForm({
                 ))}
             </select>
           </Field>
-          </>}
+          </>
           <Field label="First name">
             <input
               className="field"
@@ -907,7 +915,7 @@ export function AddUserForm({
               onChange={(event) => set("official_email", event.target.value)}
             />
           </Field>
-          {isDirector ? null : <>
+          <>
           <ManagersPicker onChange={(next) => setForm((current) => ({ ...current, reports_to_user_id: next[0] ?? "", more_managers: next.slice(1) }))} people={data.profiles.filter((item) => item.account_status === "active")} value={form.reports_to_user_id ? [form.reports_to_user_id, ...form.more_managers] : []} />
           <Field label="Primary buddy">
             <select
@@ -956,7 +964,7 @@ export function AddUserForm({
               Fallback order: primary, secondary, then reporting manager.
             </p>
           </Field>
-          </>}
+          </>
           <Field label="System role">
             <select
               className="field"
@@ -974,7 +982,7 @@ export function AddUserForm({
                 role === "super_admin"
                   ? GIVEN_ROLES
                   : GIVEN_ROLES.filter((item) => item !== "super_admin" && (companyUserManagement || item !== "admin")),
-                companyUserManagement,
+                canSetUpDirectors,
               ).map((item) => (
                 <option key={item} value={item}>
                   {roleChoiceLabel(item)}
@@ -982,9 +990,8 @@ export function AddUserForm({
               ))}
             </select>
           </Field>
-          {isDirector ? (
-            <DirectorScopePicker branches={data.branches} franchises={data.franchises ?? []} onChange={setDirectorScope} value={directorScope} />
-          ) : null}
+          {canSetUpDirectors && (isDirector || (directorLike(data, form.designation_id, form.department_id) && form.user_role !== "super_admin")) ? <FranchiseAccess branches={data.branches} director={isDirector} franchises={data.franchises ?? []} on={isDirector && franchiseOn}
+            onChange={setDirectorScope} onToggle={(on) => { setFranchiseOn(on); if (on) set("user_role", DIRECTOR_CHOICE); }} store={data.branches.find((item) => item.id === form.branch_id)?.name ?? null} value={directorScope} /> : null}
           <Field label="Set login password">
             <input autoComplete="new-password" className="field" maxLength={ADMIN_SET_PASSWORD_LENGTH} minLength={ADMIN_SET_PASSWORD_LENGTH} onChange={(event) => set("initial_password", event.target.value)} required type="password" value={form.initial_password} />
           </Field>
