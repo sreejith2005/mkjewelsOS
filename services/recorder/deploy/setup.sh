@@ -14,6 +14,11 @@ put() { # name value: replaces the line or adds it
   local rest; rest=$(grep -v "^$1=" .env || true)
   printf '%s\n%s=%s\n' "$rest" "$1" "$2" | sed '/^$/d' > .env.new && mv .env.new .env
 }
+known_to_sarvam() { # key: asks for a job that does not exist, which costs nothing. 403 = unknown key; no connection is no verdict.
+  local status; status=$(printf 'api-subscription-key: %s' "$1" | curl -s -m 15 -o /dev/null -w '%{http_code}' -H @- \
+    https://api.sarvam.ai/speech-to-text/job/v1/00000000-0000-4000-8000-000000000000/status || true)
+  [ "$status" != 403 ] && [ "$status" != 401 ]
+}
 valid() { # name answer: catches an answer that belongs to another question
   case $1 in
     RECORDER_DOMAIN) hint="Only the name, for example rec.yourdomain.com"
@@ -24,7 +29,9 @@ valid() { # name answer: catches an answer that belongs to another question
       [[ $2 =~ ^https://[a-z0-9.-]+/[^[:space:]]+$ ]] ;;
     PROCESSOR_ENGINE) hint="sarvam, indic_conformer or whisper"
       [[ $2 =~ ^(sarvam|indic_conformer|whisper)$ ]] ;;
-    PROCESSOR_SARVAM_KEY|PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
+    PROCESSOR_SARVAM_KEY) hint="Sarvam does not accept this key (${#2} characters arrived). Paste it once only; it stays invisible"
+      [ "${#2}" -ge 16 ] && known_to_sarvam "$2" ;;
+    PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
       [ "${#2}" -ge 16 ] ;;
     *) hint="This one is needed"
       [ -n "$2" ] ;;
@@ -40,7 +47,7 @@ ask() { # name question default [secret]
     answer=
     if [ "${4:-}" = secret ]; then read -r -s -p "$2 ${now:+[Enter keeps the saved one] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; echo
     else read -r -p "$2 ${now:+[$now] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; fi
-    answer=$(printf %s "${answer:-$now}" | tr -d '[:space:]' | sed -E 's#/(,|$)#\1#g')
+    answer=$(printf %s "${answer:-$now}" | tr -d '[:space:][:cntrl:]' | sed -E 's#/(,|$)#\1#g')
     [ "$1" != RECORDER_DOMAIN ] || answer=${answer#https://}
     if valid "$1" "$answer"; then break; fi
     echo "   $hint."

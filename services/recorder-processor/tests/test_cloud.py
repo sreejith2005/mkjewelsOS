@@ -25,6 +25,8 @@ class Sarvam:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
         if request.url.host == 'files.blob.core.windows.net':
+            if self.refuse.get(method):
+                return httpx.Response(self.refuse[method].pop(0))
             assert 'api-subscription-key' not in request.headers, 'the key goes to Sarvam only'
             if method == 'PUT':
                 data = request.read()
@@ -114,6 +116,9 @@ def test_silence_and_text_without_speakers():
     (dict(refuse={'': [402]}), 'speech_no_credit'),
     (dict(refuse={'': [400]}), 'speech_request_refused'),
     (dict(refuse={'': [429, 429, 429]}), 'speech_busy'),
+    (dict(refuse={'PUT': [403]}), 'speech_storage_refused'),
+    (dict(refuse={'GET': [404]}), 'speech_storage_refused'),
+    (dict(refuse={'PUT': [500]}), 'speech_unavailable'),
     (dict(states=['Failed']), 'speech_job_failed'),
     (dict(states=['Running']), 'speech_timeout'),
 ])
