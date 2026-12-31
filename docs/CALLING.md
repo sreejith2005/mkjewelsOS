@@ -794,21 +794,29 @@ Whether the Phone app records is known only from recordings found: until one was
 check fail quietly, Diagnostics says it cannot be read) and with apps 3 to 7. **Way back:** revert the web commit; the added columns and
 functions may stay.
 
-## The form after every call, and a setup that must be finished (Android app 9, owner 2026-12-31)
+## "Add interaction" after every call, and a setup that must be finished (Android app 9, owner 2026-12-31)
 
-**What was wrong.** After a call only the title bar "JewelOS · After the call" lay at the bottom of the screen.
+**The pop-up.** The moment a call ends, a small card lies over whatever is on the screen, also over Truecaller's: the number or the phone's
+own contact name, the talk time and **Add interaction**. Android draws it itself (`CallOverlay.kt`, an overlay window), so nothing loads and no
+internet is needed. Apps 4 to 8 opened a web page in a window there: it took seconds, showed only its title bar (its size was set before its
+content), and under **By official number** it was never given a call.
 
-| Cause | Now |
+| Step | How |
 |---|---|
-| `CallSheetActivity` set its height before its content. Making a dialog window's content sets the size back to "as small as the content", and an unloaded web page has no height | The size is set after `setContentView` (`calls.sources.test.ts` keeps the order) |
-| Under **By official number** the card's page asks which SIMs the phone has. The card refused that request and said it was app 4, so the page took no call and had nothing to fill in | The card answers `calls.sims` (it never asks Android for anything) and says its real version |
-| The card came only for numbers known to be clients | `calls.form`: after every outgoing and every answered call on an official SIM. The page switches it on for people with **Make calls** on a phone with an official SIM; signing out switches it off |
-| JewelOS in the background or `CallSync` may hand the call over before the card is open, and the card found nothing | The card then reads the person's newest call of the last two minutes from their own log |
+| Which calls | Every outgoing and every answered incoming call on an official SIM, for people with **Make calls** (`calls.form`, switched on by the page, off at sign-out). Not missed calls, not other SIMs. Under **By designation** only known clients' calls |
+| At once | An answered call: at once. A call dialled from the phone's own dialler: at once when Android names the SIM or every SIM is official, and the number follows; otherwise when Android has written the call, about a second later |
+| Pressed | JewelOS comes to the front; `calls.form` answers, once, which call it was (`EndedCall.tsx`). The call is looked for until it has arrived, up to 15 seconds |
+| A number that is no client | **New number**: **Client name**, **Save as client** (`crm_v1_call_make_client`), then the form; or **Not a client** |
+| Not pressed | It goes when the next call starts, or after five minutes. A client's call waits under **To fill in** |
+| Placed with **Call** in JewelOS | JewelOS has the form open; the card goes when JewelOS is back on the screen |
 
-**New number.** A call with a number that is no client asks **Client name** and **Save as client** (`crm_v1_call_make_client`), then opens the
-form; **Not a client** closes the card. Missed calls, colleagues' numbers and other SIMs' calls ask nothing. While the card can open, JewelOS
-behind it does not open its own sheet for those calls. A call placed with JewelOS's **Call** button keeps the sheet inside JewelOS (it also
-holds **Save and call next**); the card comes only when the person went to another app.
+JewelOS does not open a form by itself for calls that get the card. The page `/calls/sheet` stays only for apps 4 to 8.
+
+**The linked form is the form.** With a form linked in Calls > **Settings** > **Interaction form** (or the calling list's own), the after-call
+sheet is that form and nothing else: **Send form** also saves the call. Its outcome is what the phone saw (Connected or No answer), interest and
+notes stay empty, and a **Follow-up** is added only when ticked. If only saving the call fails, **Save call** tries that again without sending
+the form twice. JewelOS's own questions come only when no form is linked, for a call saved before, and for someone the form is not shared with
+(the form's roles in the Forms Library). Figures by interest (Interested, Hot) count only calls saved with those questions.
 
 **Allow call logging is locked** until every step is done, for people whose calls are taken (`phoneSetupSteps`): the steps before, and
 contacts, notifications, the battery limit and the makers' own switches (`access.popup_background`: Xiaomi and Vivo ask one permission
@@ -820,10 +828,10 @@ settings** frees them, and the screen says so. What a phone cannot tell (its rec
 **To let one person past it:** switch their number off in Calls > **Settings** > **Whose calls are logged**, or take **Take calls from the
 phone's history** away under **By designation**.
 
-**Permissions** none added. **Developer Mode**: no new part (the setup belongs to Calls, the card to its after-call form). **Kiara**: help text only.
+**Permissions** none added. **Developer Mode**: no new part (the setup belongs to Calls, the pop-up to its after-call form). **Kiara**: help text only.
 **Order:** release the app, then publish the web version. Each works with the other's old version. No migration.
 
-**Proven / not proven.** The page by its tests; the Kotlin compiled against Android's library, not built with Gradle. Not proven: the card
+**Proven / not proven.** The page by its tests; the Kotlin compiled against Android's library, not built with Gradle. Not proven: the pop-up
 and the makers' pages on a real phone.
 
 ## By official number (migration 0665, Android app 7, owner 2026-12-30)

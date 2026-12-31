@@ -152,7 +152,7 @@ function WebApp({ origin }: { origin: string }) {
     }
     if (isCallsCommand(message)) {
       if (!isCallsBridgeAuthorized(event.nativeEvent.data, callsNonce ?? null)) { log.warn("navigation", "ignored a calls request without this app's token"); return; }
-      void sendCallsCommand(message, origin).then(emitCalls).catch((error: unknown) => emitCalls(callsRefusal(message.requestId, callsErrorCode(error))));
+      void sendCallsCommand(message).then(emitCalls).catch((error: unknown) => emitCalls(callsRefusal(message.requestId, callsErrorCode(error))));
       return;
     }
     switch (message.kind) {

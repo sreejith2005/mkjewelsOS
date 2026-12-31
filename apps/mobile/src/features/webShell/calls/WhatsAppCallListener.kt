@@ -91,7 +91,7 @@ object WhatsAppCalls {
     add(context, inbound, number, call.optLong("startedAt", now), now, connectedAt)
     CallsModule.emit(JSONObject().put("kind", "calls.changed"))
     // Only for the call placed from JewelOS: the phone cannot tell a client's call from a friend's (the page can).
-    if (popup) CallPopup.show(context, placed = true)
+    if (popup) CallPopup.show(context, CallOverlay.Ended(now, number.ifEmpty { null }, null, true))
   }
 
   /** WhatsApp's "Missed voice call": a call that rang while no call notification was seen (the phone was locked, say). */
@@ -173,14 +173,5 @@ object CallPopup {
   )
   private const val XIAOMI_BACKGROUND_WINDOW = 10021
 
-  /** `placed`: the call was placed from JewelOS, which shows the form itself while it is on the screen. */
-  fun show(context: Context, placed: Boolean = false) {
-    if (!ready(context)) return
-    // App 4 (owner 2026-12-22): the after-call form floats over whatever is on the screen, like Runo's; JewelOS itself
-    // comes forward only when the floating window cannot be shown.
-    if (CallOverlay.show(context, overJewelOS = !placed && CallStore.formForEveryCall(context))) return
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    try { context.startActivity(intent) } catch (error: Exception) { /* Android refused: the sheet waits in JewelOS */ }
-  }
+  fun show(context: Context, call: CallOverlay.Ended) { if (ready(context)) CallOverlay.show(context, call) }
 }

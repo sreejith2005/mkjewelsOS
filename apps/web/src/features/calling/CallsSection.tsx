@@ -272,7 +272,7 @@ function CallSettings({ navigate, options }: { navigate: (to: string) => void; o
     <div className="max-w-2xl space-y-4" data-testid="calls-settings">
       <Suspense fallback={<SkeletonRows label="Loading whose calls are logged" rows={3} />}><CallLogRuleCard navigate={navigate} /></Suspense>
       <Card title="Interaction form"><div data-testid="calls-interaction-form">
-        <p className="text-sm text-task-text-muted">Opens after every call, under how the call went. Build it in the Forms Library and publish it.</p>
+        <p className="text-sm text-task-text-muted">Opens after every call. Build it in the Forms Library and publish it.</p>
         <label className="mt-2 block">
           <span className="sr-only">Interaction form</span>
           <select className="field h-10 py-0 text-sm" disabled={busy} onChange={(event) => void save(event.target.value)} value={value}>

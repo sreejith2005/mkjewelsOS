@@ -716,6 +716,8 @@ Replaces the matching lines of 2026-12-22.
 
 - [ ] **Allow call logging** cannot be closed until every step is allowed: **Allow**, **Open settings**, **Open Android settings**, **App info**, **Sign out**; new steps **Contacts**, **Pop-up in the background**, **Notifications**, **Run in the background**, **Start by itself**.
 - [ ] **Which SIM is your office number?** has no **Later** any more.
+- [ ] After every call on the office SIM: the pop-up **Add interaction**; pressing it opens the call's form in JewelOS.
+- [ ] With a form linked, the after-call sheet is only that form: **Send form** saves the call; **Follow-up** is optional.
 - [ ] After a call with an unknown number: **New number**, **Client name**, **Save as client**, **Not a client**.
 - No new Kiara tool, no new permission, no new Developer Mode part.
 

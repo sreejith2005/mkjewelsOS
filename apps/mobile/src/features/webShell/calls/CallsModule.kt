@@ -38,7 +38,8 @@ import java.util.concurrent.RejectedExecutionException
  *   calls.mark     a client's number: open JewelOS when a call with it ends (app 2; remembered since app 3)
  *   calls.whatsapp open WhatsApp on a client's number for a JewelOS call, and follow that call (app 2)
  *   calls.diagnostics  what Call Diagnostics shows about the phone, never about its calls (app 8, migration 0668)
- *   calls.form     whether every call on an official SIM asks for the after-call form (app 9)
+ *   calls.form     whether every call on an official SIM shows "Add interaction" when it ends (app 9); answers the call it was
+ *                  pressed for, once
  *   calls.restart  "Retry connection": start the background service again and hand the calls over now (app 8)
  *
  * Every command is answered, with its result or a short code. Since app 8 on two queues: reading the call history, looking
@@ -83,23 +84,18 @@ class CallsModule(private val context: ReactApplicationContext) : ReactContextBa
     /** In this order among themselves; everything else is what a person waits for. */
     private val WORK = setOf("calls.pending", "calls.upload", "calls.ack", "calls.mark", "alerts.register", "alerts.unregister")
     @Volatile private var emitter: ((JSONObject) -> Unit)? = null
-    /** The floating after-call window (CallOverlay) hears the same events while it is open. */
-    @Volatile var overlayEmitter: ((JSONObject) -> Unit)? = null
-    fun emit(value: JSONObject) { emitter?.invoke(value); overlayEmitter?.invoke(value) }
+    fun emit(value: JSONObject) { emitter?.invoke(value) }
   }
 }
 
 /**
- * The calls commands, shared by the app's page (CallsModule) and the floating after-call window (CallOverlay), which
- * has no activity: commands that open another app need one and are refused there. Since app 4 also phone alerts
+ * The calls commands of the app's page (CallsModule). Commands that open another app need the app on the screen. Since app 4 also phone alerts
  * (migration 0600): alerts.status, alerts.register, alerts.unregister. Since app 5 (migration 0620) location.check.
  * Since app 6 (migration 0657) calls go up without a page (CallSync); the page still adds recordings and the form.
  */
 class CallsCommands(private val context: Context, private val currentActivity: () -> Activity?) {
   fun run(command: JSONObject): JSONObject {
-    // Added by the app itself (never by the page): the web origin the floating window loads.
     command.optJSONObject("shellPermissions")?.let { CallHealth.notePermissions(context, it) }
-    command.optString("shellOrigin").takeIf { Regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?$").matches(it) }?.let { CallStore.setWebOrigin(context, it) }
     return when (command.getString("kind")) {
       "calls.dial" -> dial(command)
       "calls.pending" -> pending()
@@ -121,7 +117,9 @@ class CallsCommands(private val context: Context, private val currentActivity: (
       "calls.sims_changed" -> { CallSync.askAgain(context); JSONObject().put("asked", AlertsService.poke()) }
       "calls.form" -> {
         CallStore.setFormForEveryCall(context, command.getBoolean("on"))
-        JSONObject().put("on", CallStore.formForEveryCall(context)).put("shows", CallPopup.ready(context))
+        CallOverlay.hidePlaced()
+        val asked = CallStore.takeFormAsked(context, System.currentTimeMillis())
+        JSONObject().put("on", CallStore.formForEveryCall(context)).put("shows", CallPopup.ready(context)).put("open", asked ?: JSONObject.NULL)
       }
       "calls.access" -> access(command.getString("what"))
       "calls.mark" -> { CallStore.markClient(context, command.getString("number")); JSONObject().put("marked", true) }
@@ -141,7 +139,7 @@ class CallsCommands(private val context: Context, private val currentActivity: (
         AlertsService.poke()
         JSONObject().put("registered", Alerts.device(context) != null)
       }
-      "alerts.unregister" -> { CallStore.setFormForEveryCall(context, false); Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
+      "alerts.unregister" -> { CallStore.setFormForEveryCall(context, false); CallOverlay.hide(); Alerts.clear(context); CallSync.forget(context); AlertsService.stop(context); Alerts.status(context) }
       else -> throw IllegalArgumentException("command_rejected")
     }
   }

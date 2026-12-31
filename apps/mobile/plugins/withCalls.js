@@ -72,15 +72,6 @@ module.exports = function withCalls(config) {
         ] }],
       });
     }
-    // The after-call form floating over other apps (app 4): its own small task, kept out of recent apps.
-    app.activity ||= [];
-    if (!app.activity.some(a => a.$['android:name'] === 'com.jewelos.mobile.calls.CallSheetActivity')) {
-      app.activity.push({
-        $: { 'android:name': 'com.jewelos.mobile.calls.CallSheetActivity', 'android:exported': 'false', 'android:theme': '@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar',
-             'android:taskAffinity': 'com.jewelos.mobile.callsheet', 'android:excludeFromRecents': 'true', 'android:launchMode': 'singleTask',
-             'android:windowSoftInputMode': 'adjustResize', 'android:configChanges': 'orientation|screenSize|keyboardHidden' },
-      });
-    }
     return mod;
   });
   config = withMainApplication(config, mod => {
