@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(82);
+select plan(95);
 
 -- Two branches. Asha does most of the work; Bina shares one task; Chand sits in the other branch;
 -- Gone has left; Nobody holds nothing. Owner is the Super Admin, Lead manages the first branch.
@@ -225,6 +225,46 @@ create temp table undated as select get_task_performance_dashboard_v1('{"scope":
 select is((select (b->'summary'->>'assigned')::int from undated), 11, 'Work without a date still counts in all time');
 select is((select (b->'summary'->>'completed_untimed')::int from undated), 2, 'its timing is unknown, not late');
 select ok((select bool_and(t->>'bucket_start' is not null) from undated, jsonb_array_elements(b->'trend') t), 'and the trend has no point without a month');
+
+-- 12. A dated occurrence awaiting cover is visible for the original employee in the Tasks list.
+reset role;
+do $$
+declare schedule_id uuid;
+begin
+  insert into task_templates (tenant_id, branch_id, department_id, title, task_type, recurrence_rule, schedule_kind, starts_on, planned_time, due_time, is_active, default_assignee_type, default_assignee_user_id, assignment_status, created_by)
+  values (pg_temp.id('company'), pg_temp.id('b2'), pg_temp.id('d1'), 'Coverage fixture', 'delegation', 'FREQ=DAILY', pg_temp.at(-2)::date, '00:00', '00:10', true, 'specific_user', pg_temp.fid('Chand'), 'assigned', pg_temp.fid('Owner'))
+  returning id into schedule_id;
+  insert into task_instances (tenant_id, branch_id, department_id, task_template_id, task_type, title, priority, status, planned_datetime, due_datetime, scheduled_date, coverage_status, coverage_original_assignee_id, created_by)
+  select pg_temp.id('company'), pg_temp.id('b2'), pg_temp.id('d1'), schedule_id, 'delegation', 'Coverage fixture ' || d, 'medium', 'pending',
+    pg_temp.at(d, '00:00'), pg_temp.at(d, '00:10'), (pg_temp.at(d, '00:00') at time zone 'Asia/Kolkata')::date,
+    'coverage_required', pg_temp.fid('Chand'), pg_temp.fid('Owner')
+  from unnest(array[0,-1]) dates(d);
+  insert into task_assignees (task_instance_id, user_profile_id, role_at_task, is_original, is_active)
+  select id, pg_temp.fid('Chand'), 'doer', true, false from task_instances where task_template_id=schedule_id;
+end $$;
+create function pg_temp.coverage_filter(p_name text) returns jsonb language sql stable as $$
+  select jsonb_build_object('user_profile_id', pg_temp.fid(p_name), 'search', 'Coverage fixture', 'include_coverage', 1, 'kind', 'recurring', 'range', 'today')
+$$;
+grant execute on function pg_temp.coverage_filter(text) to authenticated;
+set local role authenticated;
+select pg_temp.login('Owner');
+create temp table coverage_list as select get_task_evidence_workspace(pg_temp.coverage_filter('Chand')) b;
+select is((select b->>'tasks_total' from coverage_list), '1', 'Today shows the current uncovered occurrence, without carrying yesterday over');
+select is((select b->'tasks'->0->>'not_counted_reason' from coverage_list), 'coverage_required', 'The task is explicitly marked Coverage required');
+select is((select b->'tasks'->0->>'counted' from coverage_list), 'false', 'It is listed outside counted work');
+select is((select b->'tasks'->0->>'overdue' from coverage_list), 'false', 'Waiting for coverage is not employee overdue work');
+select is((select b->'membership'->>'assignments' from coverage_list), '0', 'The original employee has no active assignment for it');
+select is((select b->'stats'->>'tasks_total' from coverage_list), '0', 'Task evidence totals are not expanded by coverage-only work');
+select is((select b->'kind_counts'->>'recurring' from coverage_list), '1', 'The Recurring chip reflects the visible list');
+select is(get_task_evidence_workspace(pg_temp.coverage_filter('Chand') - 'include_coverage')->>'tasks_total', '0', 'Standard and bulk-action reads keep the old selection');
+select is(get_task_evidence_workspace((pg_temp.coverage_filter('Chand') - 'range') || pg_temp.days(-1, -1))->>'tasks_total', '1', 'An explicit historical date can find its uncovered occurrence');
+select is(get_task_evidence_workspace(pg_temp.coverage_filter('Bina'))->>'tasks_total', '0', 'The coverage is listed only for its original employee');
+select pg_temp.login('Lead');
+select is(get_task_evidence_workspace(pg_temp.coverage_filter('Chand'))->>'tasks_total', '0', 'A manager cannot use the coverage option to see another branch');
+select pg_temp.login('Foreign');
+select is(get_task_evidence_workspace(pg_temp.coverage_filter('Chand'))->>'tasks_total', '0', 'A Super Admin in another tenant cannot read the occurrence');
+select pg_temp.login('Asha');
+select throws_ok($$ select public.get_task_evidence_workspace(pg_temp.coverage_filter('Chand')) $$, '42501', null, 'Staff cannot use the management read');
 
 select * from finish();
 rollback;

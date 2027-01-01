@@ -37,7 +37,9 @@ export async function fetchTaskControlSnapshot(
 ): Promise<TaskControlSnapshot> {
   if (tab === "people") return { tab, progress: await loadProgress(filters) };
 
-  const evidenceRequest = fetchTaskEvidenceWorkspace(evidenceFilter(filters, view, page, pageSize, kind));
+  const filter = evidenceFilter(filters, view, page, pageSize, kind);
+  if (tab === "tasks" && filters.user_profile_id) filter.include_coverage = 1;
+  const evidenceRequest = fetchTaskEvidenceWorkspace(filter);
   if (tab === "tasks") return { tab, evidence: await evidenceRequest };
 
   const [progress, evidence] = await Promise.all([

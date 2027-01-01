@@ -45,6 +45,16 @@ it("selects individual task identities and disables empty selected deletion", ()
   fireEvent.click(screen.getByLabelText("Select Wrong task"));
   expect(onChange).toHaveBeenCalledWith(["employee-task"]);
 });
+it("shows uncovered recurring work without adding it to the bulk selection", () => {
+  const onChange = vi.fn();
+  const rows = [...evidence.tasks, { ...evidence.tasks[0]!, task_id: "coverage", task_title: "Daily opening", work_kind: "recurring", counted: false, not_counted_reason: "coverage_required" as const, assignee_names: null }];
+  render(<TasksTab {...props} evidence={{ ...evidence, tasks: rows, tasks_total: 2 }} selection={{ ids: [], onChange }} onBulkDelete={vi.fn()} />);
+  expect(screen.getByText("Daily opening")).toBeTruthy();
+  expect(screen.getByText("Coverage required")).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Select Daily opening" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Select this page" }));
+  expect(onChange).toHaveBeenCalledWith(["employee-task"]);
+});
 it("offers Delete All when only unmaterialized schedules may remain", () => {
   const remove = vi.fn();
   render(<TasksTab {...props} evidence={{ ...evidence, tasks: [], tasks_total: 0 }} selection={{ ids: [], onChange: vi.fn() }} onBulkDelete={remove} />);

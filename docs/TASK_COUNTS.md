@@ -36,6 +36,10 @@ The deadline is the revised date, else the due date, else the planned date. Days
 
 `p_context` / `p_filter` take `range` (`today` or `all_time`) or `from` and `to`.
 
+In Task Control > **Tasks**, the employee filter also shows dated recurring occurrences waiting for a cover doer under
+their original employee, marked **Coverage required**. They appear in the matching date range and list totals. They do
+not count as active assignments or overdue work, and the reporting and bulk-action reads use their existing scope.
+
 ## Which screen reads what
 
 | Screen | Function |

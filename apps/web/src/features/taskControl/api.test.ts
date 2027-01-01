@@ -43,6 +43,17 @@ describe("Task Control snapshot reads", () => {
     expect(fetchEvidence).not.toHaveBeenCalled();
   });
 
+  it("requests uncovered occurrences only for the selected employee's Tasks list", async () => {
+    const person = { ...filters, user_profile_id: "employee" };
+    fetchProgress.mockResolvedValue(progress);
+    fetchEvidence.mockResolvedValue(evidence);
+
+    await fetchTaskControlSnapshot("tasks", person, "all", 1, 25);
+    expect(fetchEvidence).toHaveBeenLastCalledWith(expect.objectContaining({ user_profile_id: "employee", include_coverage: 1 }));
+    await fetchTaskControlSnapshot("overview", person, "all", 1, 25);
+    expect(fetchEvidence.mock.lastCall?.[0]).not.toHaveProperty("include_coverage");
+  });
+
   it("starts both Overview reads together", async () => {
     let resolveProgress!: (value: typeof progress) => void;
     fetchProgress.mockReturnValue(new Promise<typeof progress>((resolve) => { resolveProgress = resolve; }));

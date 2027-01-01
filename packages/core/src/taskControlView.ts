@@ -155,8 +155,8 @@ export const OPEN_FMS_WORK_STATUSES: ReadonlySet<string> = new Set(["pending", "
  * Tasks-section row, every FMS step, finished ones included (0619), and a start form while
  * it still waits. The server decides again, and keeps finished FMS work for the Super Admin.
  */
-export function canDeleteTaskControlRow(row: Readonly<{ work_kind?: string | null; task_type: string; task_status: string }>): boolean {
-  return taskWorkKind(row) !== "fms_start" || OPEN_FMS_WORK_STATUSES.has(row.task_status);
+export function canDeleteTaskControlRow(row: Readonly<{ work_kind?: string | null; task_type: string; task_status: string; not_counted_reason?: string | null }>): boolean {
+  return row.not_counted_reason !== "coverage_required" && (taskWorkKind(row) !== "fms_start" || OPEN_FMS_WORK_STATUSES.has(row.task_status));
 }
 
 /** Byte counts as the evidence panels print them. */

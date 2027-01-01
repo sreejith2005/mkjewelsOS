@@ -104,6 +104,7 @@ const NOT_COUNTED_LABELS: Readonly<Record<NotCountedReason, string>> = {
   outside_period: "Not counted: due outside this period",
   rejected: "Not counted: rejected",
   no_active_doer: "Not counted: nobody active is doing it",
+  coverage_required: "Coverage required",
 };
 
 function membershipText({ assignments, no_active_doer, outside_period, rejected, start_forms, unique_tasks }: EvidenceMembership): string {
@@ -145,7 +146,7 @@ function TaskCard({ row, onOpen, onManage, onDelete, selection }: { row: TaskRow
         {!fms && (onManage || onDelete) ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {onManage ? <Button variant="secondary" onClick={() => onManage(row.task_id)}>Edit task</Button> : null}
-            {onDelete ? <Button variant="danger" onClick={() => onDelete(row)}>Delete</Button> : null}
+            {onDelete && canDeleteTaskControlRow(row) ? <Button variant="danger" onClick={() => onDelete(row)}>Delete</Button> : null}
           </div>
         ) : null}
         {fms && onDelete && canDeleteTaskControlRow(row) ? (

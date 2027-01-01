@@ -28,7 +28,7 @@ export type EvidenceStats = Readonly<{
   evidence_bytes: number;
 }>;
 
-export type NotCountedReason = "start_form" | "outside_period" | "rejected" | "no_active_doer";
+export type NotCountedReason = "start_form" | "outside_period" | "rejected" | "no_active_doer" | "coverage_required";
 /** How the rows of the list add up to the figures elsewhere (0618). */
 export type EvidenceMembership = Readonly<{ unique_tasks: number; assignments: number; start_forms: number; outside_period: number; rejected: number; no_active_doer: number }>;
 
