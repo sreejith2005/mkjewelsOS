@@ -98,12 +98,18 @@ metadata, never audio, complete transcripts, tickets or provider credentials.
 
 ## Transcript, coaching and retention
 
-The active screen polls an authenticated, permission-filtered snapshot at a
-throttled cadence. Snippets are labelled Provisional. Stable segment IDs and
+**Live text and alerts** (owner request 2027-01-01, migration 0683) are separate from everything below. Managers and
+Directors with `recording.coach` and `recording.review` follow a chat of their stores while it is recorded, and are told
+when a sale needs somebody now. These alerts come from live text, so they may be wrong: they ask a person to go and look,
+never enter a score or a review, and are erased with the chat. `recording_live_ingest` limits them (one of a kind in ten
+minutes, one in ten seconds, eight in an hour) and masks numbers. Live text becomes the finished transcript only when the
+owner chose that and every second was heard. The salesperson does not see it; staff and customers must have been told.
+
+Stable segment IDs and
 monotonic revisions prevent duplication; final text supersedes provisional text.
-Optional coaching requires both tenant and worker opt-in, complete final context,
+Optional coaching after a chat requires both tenant and worker opt-in, complete final context,
 supported critical codes, at least 99% provider confidence and exact canonical
-evidence. Ambiguous/provisional/ungrounded output produces no alert. The server
+evidence. Ambiguous/provisional/ungrounded output produces no such alert. The server
 deduplicates and rate-limits alerts; only authorized managers receive them.
 
 Audio is private S3 SSE-KMS data, with exact scoped object keys and short signed

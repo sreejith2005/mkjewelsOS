@@ -538,6 +538,9 @@ without a second page scroll bar.
 - Salesperson and Customer are named in gold and green, in the transcript, the strip and Who spoke. Unnamed voices say Voice 1, Voice 2; "Who is the salesperson?" names
   every line at once and asks for a new review; "Wrong names?" turns them round. Hindi, Marathi, Gujarati and Sindhi lines read in English with their language beside the
   name; Original shows the words as spoken. Cost of this chat and AI cost this month only with the analytics of every branch.
+- Live (0683): with Settings > Live on, a manager sees the running chat under Live within seconds, in English a little later, and "1 live now" in Overview; another store's manager and the
+  salesperson do not. "Yeh bahut mehenga hai, hum baad mein sochenge" alerts the people named in Settings, also after 21:00, and opens the chat; I'm on it clears it for the others. After the end, Open chat. With
+  Live off nothing is listened to. Finished transcript "The live text": the chat is ready at once, and its cost has no Speech to text.
 - Correct transcript makes a new version; Score again keeps the earlier review.
 - Action items: Assign makes one task, a second tap does not make another; Done and back.
 - Delete chat: gone from every list at once; the audio is erased by the worker within minutes.

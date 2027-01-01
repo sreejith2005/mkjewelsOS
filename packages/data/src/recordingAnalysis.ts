@@ -44,7 +44,7 @@ export async function nameVoices(sessionId: string, baseRevisionId: string, voic
   if (error) fail(error);
 }
 
-export type AiCostPart = Readonly<{ stage: "speech" | "read" | "review"; model: string; seconds: number; cost_inr: number | null }>;
+export type AiCostPart = Readonly<{ stage: "live" | "watch" | "speech" | "read" | "review"; model: string; seconds: number; cost_inr: number | null }>;
 export type AiCosts = Readonly<{ total_inr: number | null; parts?: readonly AiCostPart[]; chats?: number }>;
 /** What speech to text, translation and review cost before tax: of one chat, or of this month. */
 export async function fetchAiCosts(sessionId?: string): Promise<AiCosts> {

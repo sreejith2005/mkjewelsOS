@@ -32,12 +32,19 @@ import java.util.UUID
  * registers this phone and hands the app a device id and secret; the app never holds the person's session. A small
  * foreground service asks JewelOS for new notifications every minute (AlertsService), an inexact alarm every 15
  * minutes and a restart wake it again (AlertsReceiver), and each new notification is shown in the phone's shade.
+ * While a customer chat is being followed live that this person would be told about, it asks every 10 seconds (0683).
  * Tapping one opens that page in JewelOS. Signing out unregisters the phone and stops all of it.
  */
 object Alerts {
   private const val PREFS = "jewelos_alerts"
   const val CHANNEL = "jewelos_alerts"
   const val SERVICE_CHANNEL = "jewelos_alerts_service"
+  private const val LIVE_CHANNEL = "jewelos_live_sales"
+  private const val LIVE_MINUTES = 15L
+
+  /** How long to wait before asking again. The server says so with every answer. */
+  @Volatile var nextMs = 60_000L
+    private set
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -99,6 +106,8 @@ object Alerts {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "JewelOS alerts", NotificationManager.IMPORTANCE_HIGH)
       .apply { description = "Tasks, reminders and other JewelOS notifications" })
+    manager.createNotificationChannel(NotificationChannel(LIVE_CHANNEL, "Live sale alerts", NotificationManager.IMPORTANCE_HIGH)
+      .apply { description = "A customer chat that needs you now"; enableVibration(true); vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 400) })
     manager.createNotificationChannel(NotificationChannel(SERVICE_CHANNEL, "JewelOS in the background", NotificationManager.IMPORTANCE_MIN)
       .apply { description = "Keeps reminders and calls up to date while the app is closed"; setShowBadge(false) })
   }
@@ -109,52 +118,63 @@ object Alerts {
    */
   fun poll(context: Context): Boolean {
     val device = device(context) ?: return false
-    var connection: HttpURLConnection? = null
     try {
-      connection = (URL("${device.url}/rest/v1/rpc/pull_push_notifications_v1").openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 15_000
-        readTimeout = 15_000
-        doOutput = true
-        setRequestProperty("apikey", device.anonKey)
-        setRequestProperty("Authorization", "Bearer ${device.anonKey}")
-        setRequestProperty("Content-Type", "application/json")
-        setRequestProperty("Accept", "application/json")
-      }
-      connection.outputStream.use { it.write(JSONObject().put("p_device_id", device.deviceId).put("p_secret", device.secret).toString().toByteArray()) }
-      val code = connection.responseCode
+      var (code, body) = ask(device, "pull_push_notifications_v2")
+      if (code == 404) { val older = ask(device, "pull_push_notifications_v1"); code = older.first; body = older.second } // Before migration 0683.
       // Unless the person signed in again meanwhile: then the refusal is about the sign-in before.
       if (code == 401 || code == 403) { if (device(context) != device) return true; clear(context); return false }
       if (code !in 200..299) return true
-      val body = connection.inputStream.bufferedReader().use { it.readText() }
-      val rows = runCatching { JSONArray(body) }.getOrNull() ?: return true
+      val answer = runCatching { JSONObject(body) }.getOrNull()
+      val rows = answer?.optJSONArray("items") ?: runCatching { JSONArray(body) }.getOrNull() ?: return true
+      nextMs = (answer?.optLong("next_seconds", 60) ?: 60).coerceIn(10, 60) * 1000
       if (rows.length() > 0) channels(context)
       for (i in 0 until rows.length()) {
         val row = rows.optJSONObject(i) ?: continue
-        show(context, row.optString("id"), row.optString("title"), row.optString("message"), row.optString("link").takeIf { it.startsWith("/") })
+        show(context, row.optString("id"), row.optString("title"), row.optString("message"), row.optString("link").takeIf { it.startsWith("/") }, row.optBoolean("urgent"))
       }
       return true
     } catch (error: Exception) {
-      // No network or a slow server: the next round asks again.
+      // No network or a slow server: the next round asks again, less and less often.
+      nextMs = (nextMs * 2).coerceAtMost(60_000)
       return true
-    } finally {
-      connection?.disconnect()
     }
   }
 
-  private fun show(context: Context, id: String, title: String, message: String, link: String?) {
+  private fun ask(device: Device, function: String): Pair<Int, String> {
+    val connection = (URL("${device.url}/rest/v1/rpc/$function").openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      connectTimeout = 15_000
+      readTimeout = 15_000
+      doOutput = true
+      setRequestProperty("apikey", device.anonKey)
+      setRequestProperty("Authorization", "Bearer ${device.anonKey}")
+      setRequestProperty("Content-Type", "application/json")
+      setRequestProperty("Accept", "application/json")
+    }
+    try {
+      connection.outputStream.use { it.write(JSONObject().put("p_device_id", device.deviceId).put("p_secret", device.secret).toString().toByteArray()) }
+      val code = connection.responseCode
+      return code to if (code in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else ""
+    } finally {
+      connection.disconnect()
+    }
+  }
+
+  private fun show(context: Context, id: String, title: String, message: String, link: String?, urgent: Boolean) {
     if (!notificationsAllowed(context)) return
     val open = Intent(Intent.ACTION_VIEW, Uri.parse("jewelos://" + (link ?: "/notifications").removePrefix("/")))
       .setPackage(context.packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val tap = PendingIntent.getActivity(context, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val note = builder(context, CHANNEL)
+    val note = builder(context, if (urgent) LIVE_CHANNEL else CHANNEL)
       .setSmallIcon(android.R.drawable.ic_popup_reminder)
       .setContentTitle(title.ifBlank { "JewelOS" })
       .setContentText(message)
       .setStyle(Notification.BigTextStyle().bigText(message))
       .setAutoCancel(true)
       .setContentIntent(tap)
+      // Once the customer has gone it says nothing useful any more.
+      .apply { if (urgent && Build.VERSION.SDK_INT >= 26) setTimeoutAfter(LIVE_MINUTES * 60_000) }
       .build()
     context.getSystemService(NotificationManager::class.java)?.notify(id.hashCode(), note)
   }
@@ -186,12 +206,22 @@ object Alerts {
 class AlertsService : Service() {
   private var thread: HandlerThread? = null
   private var handler: Handler? = null
+  private var callsAt = 0L
+  /** Keeps the phone from dozing between two questions while a chat is followed live, and never longer than that. */
+  private val awake by lazy {
+    (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jewelos:live-sale").apply { setReferenceCounted(false) }
+  }
   private val tick = object : Runnable {
     override fun run() {
       if (!Alerts.poll(this@AlertsService) && Alerts.device(this@AlertsService) == null) { stopSelf(); return }
-      watchCallLog()
-      CallSync.run(this@AlertsService)
-      handler?.postDelayed(this, INTERVAL_MS)
+      // The phone's calls stay at once a minute, however often alerts are asked for.
+      if (SystemClock.elapsedRealtime() - callsAt >= INTERVAL_MS - 5_000) {
+        callsAt = SystemClock.elapsedRealtime()
+        watchCallLog()
+        CallSync.run(this@AlertsService)
+      }
+      if (Alerts.nextMs < INTERVAL_MS) awake.acquire(Alerts.nextMs + 20_000)
+      handler?.postDelayed(this, Alerts.nextMs)
     }
   }
   private val callsNow = Runnable { CallSync.run(this) }
@@ -235,6 +265,7 @@ class AlertsService : Service() {
     handler?.removeCallbacks(tick)
     handler?.removeCallbacks(callsNow)
     thread?.quitSafely()
+    if (awake.isHeld) awake.release()
     super.onDestroy()
   }
 

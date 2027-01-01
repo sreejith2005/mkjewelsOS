@@ -11,17 +11,26 @@ export { no as createCredential, no as getCredential, no as deserializeCredentia
   [/\/@supabase\/auth-js\/dist\/module\/lib\/web3\/ethereum\.js$/, `${no}export { no as createSiweMessage, no as fromHex, no as getAddress, no as toHex };\n`],
   // Analytics buckets (Iceberg tables) of Storage.
   [/\/iceberg-js\/dist\/index\.mjs$/, `${no}export { no as IcebergRestCatalog };\n`],
+  // Who else is online, over the live connection: JewelOS only listens for changes.
+  [/\/@supabase\/realtime-js\/dist\/module\/phoenix\/presenceAdapter\.js$/, "export default class PresenceAdapter { state = {}; }\n"],
+  // Words for servers without WebSocket. A browser has it.
+  [/\/@supabase\/realtime-js\/dist\/module\/lib\/websocket-factory\.js$/, "export class WebSocketFactory { static getWebSocketConstructor() { return WebSocket; } static isWebSocketSupported() { return true; } }\nexport default WebSocketFactory;\n"],
+  // A helper that writes filters for changed rows: JewelOS writes its two filters itself.
+  [/\/@supabase\/realtime-js\/dist\/module\/RealtimePostgresFilterBuilder\.js$/, `${no}export class RealtimePostgresFilterBuilder {}\nexport { no as postgresChangesFilter };\n`],
 ];
+
+/** The live connection for browsers without WebSocket, between these two marks: every browser JewelOS runs in has it. */
+const PHOENIX = /\/@supabase\/phoenix\/priv\/static\/phoenix\.mjs$/;
 
 /** Storage's analytics and vector buckets, between these two marks of its own build; the app keeps files only. */
 const STORAGE = /\/@supabase\/storage-js\/dist\/index\.mjs$/;
-const [FROM, UNTIL] = ["//#region src/packages/StorageAnalyticsClient.ts", "//#region src/StorageClient.ts"];
-function slimStorage(code: string): string | null {
-  const [from, until] = [code.indexOf(FROM), code.indexOf(UNTIL)];
+function between(code: string, mark: string, next: string, stub: string): string | null {
+  const [from, until] = [code.indexOf(mark), code.indexOf(next)];
   // Another layout (a new version) is left exactly as it is.
-  if (from < 0 || until < from) return null;
-  return `${code.slice(0, from)}var StorageAnalyticsClient = class {}, StorageVectorsClient = class {}, VectorBucketApi = class {}, VectorDataApi = class {}, VectorIndexApi = class {}, VectorBucketScope = class {}, VectorIndexScope = class {};\n${code.slice(until)}`;
+  return from < 0 || until < from ? null : `${code.slice(0, from)}${stub}\n${code.slice(until)}`;
 }
+const slimStorage = (code: string) => between(code, "//#region src/packages/StorageAnalyticsClient.ts", "//#region src/StorageClient.ts", "var StorageAnalyticsClient = class {}, StorageVectorsClient = class {}, VectorBucketApi = class {}, VectorDataApi = class {}, VectorIndexApi = class {}, VectorBucketScope = class {}, VectorIndexScope = class {};");
+const slimPhoenix = (code: string) => between(code, "// js/phoenix/longpoll.js", "// js/phoenix/presence.js", "var LongPoll = class {};");
 
 /**
  * The same two in the auth client itself: its methods for wallets and for passkeys, each run of them up to the next thing kept. The
@@ -60,15 +69,15 @@ function slimMethods(code: string, runs: Runs): string | null {
 }
 
 /**
- * The Supabase client without passkeys, wallet sign-in, codes by mail or text, linked accounts, a second step, account administration, being the sign-in of other sites, and analytics and
- * vector buckets (over 10 KB gzip less). Everything else is untouched.
+ * The Supabase client without passkeys, wallet sign-in, codes by mail or text, linked accounts, a second step, account administration, being the sign-in of other sites, analytics and
+ * vector buckets, who is online, and live connections without WebSocket (over 12 KB gzip less). Everything else is untouched.
  */
 export function slimSupabasePlugin(): Plugin {
   return { name: "jewelos:slim-supabase", apply: "build", enforce: "pre", transform(code, id) {
     const file = id.replaceAll("\\", "/");
-    if (STORAGE.test(file)) { const slim = slimStorage(code); return slim ? { code: slim, map: null } : null; }
     const runs = AUTH.test(file) ? AUTH_METHODS : ADMIN.test(file) ? ADMIN_METHODS : null;
-    if (runs) { const slim = slimMethods(code, runs); return slim ? { code: slim, map: null } : null; }
+    const slim = STORAGE.test(file) ? slimStorage(code) : PHOENIX.test(file) ? slimPhoenix(code) : runs ? slimMethods(code, runs) : null;
+    if (slim) return { code: slim, map: null };
     const stub = LEFT_OUT.find(([match]) => match.test(file))?.[1];
     return stub === undefined ? null : { code: stub, map: null };
   } };

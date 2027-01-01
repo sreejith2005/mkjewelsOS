@@ -18,7 +18,7 @@ def test_each_image_is_built_by_one_service_and_the_others_never_fetch_it():
     services = compose()['services']
     built = [s['image'] for s in services.values() if 'build' in s]
     assert len(built) == len(set(built)), 'parallel builds of one name can end in "already exists"'
-    assert {n for n, s in services.items() if s['image'] == 'jewelos-recorder'} == {'ingest', 'worker', 'analysis'}
+    assert {n for n, s in services.items() if s['image'] == 'jewelos-recorder'} == {'ingest', 'worker', 'analysis', 'live'}
     assert all(s['pull_policy'] == 'never' for s in services.values() if s['image'] == 'jewelos-recorder')
 
 
@@ -120,3 +120,47 @@ def test_an_updated_web_server_file_is_taken_over(tmp_path, running, restarts):
     docker.chmod(0o755)
     subprocess.run(['bash', '-euo', 'pipefail', '-c', 'PATH="$PWD/..:$PATH"\n' + line], cwd=tmp_path / 'deploy', check=True)
     assert (tmp_path / 'restarted').exists() is restarts
+
+
+def soniox_functions(tmp_path, india, america):
+    """setup.sh with a curl that answers for each region, and the part that asks about live text."""
+    curl = tmp_path / 'curl'
+    curl.write_text(f'#!/bin/bash\necho "$@" >> args\ncat > header\ncase "$*" in *api.in.soniox.com*) printf {india};; *) printf {america};; esac\n')
+    curl.chmod(0o755)
+    script = (DEPLOY / 'setup.sh').read_text()
+    return ('set -euo pipefail\nagain=${1:-}\nunused=\nPATH="$PWD:$PATH"\n' + script[script.index('value() {'):script.index('[ ! -t 0 ]')]
+            + script[script.index('[ "$again" != live ]'):script.index('[ -n "$(value RECORDER_GPU_TOKEN)" ]')] + 'echo "checker $checker"\n')
+
+
+@pytest.mark.parametrize('typed,india,america,expect', [
+    ('\n', 200, 401, {'RECORDER_LIVE_ENGINE': 'sarvam', 'COMPOSE_PROFILES': 'cloud,live'}),
+    ('off\n', 200, 401, {'RECORDER_LIVE_ENGINE': 'off', 'COMPOSE_PROFILES': 'cloud'}),
+    ('soniox\na-key-that-is-not-real\n', 200, 401, {'RECORDER_LIVE_ENGINE': 'soniox', 'RECORDER_SONIOX_HOST': 'stt-rt.in.soniox.com', 'PROCESSOR_SONIOX_KEY': 'a-key-that-is-not-real'}),
+    # A key of another country is used only after a clear yes.
+    ('soniox\na-key-that-is-not-real\n\n', 401, 200, {'RECORDER_LIVE_ENGINE': 'sarvam', 'PROCESSOR_SONIOX_KEY': ''}),
+    ('soniox\na-key-that-is-not-real\nyes\n', 401, 200, {'RECORDER_LIVE_ENGINE': 'soniox', 'RECORDER_SONIOX_HOST': 'stt-rt.soniox.com'}),
+])
+def test_the_live_text_is_chosen_once_and_audio_never_leaves_india_by_accident(tmp_path, typed, india, america, expect):
+    (tmp_path / '.env').write_text('COMPOSE_PROFILES=cloud\nPROCESSOR_SARVAM_KEY=sk_a-saved-key-of-before\n')
+    work = soniox_functions(tmp_path, india, america).replace('known_to_sarvam "$2"', 'true')
+    done = subprocess.run(['bash', '-c', work], cwd=tmp_path, input=typed, capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0, done.stdout + done.stderr
+    kept = dict(line.split('=', 1) for line in (tmp_path / '.env').read_text().splitlines())
+    assert {name: kept.get(name) for name in expect} == expect
+    assert ('checker analysis' in done.stdout) is (expect['RECORDER_LIVE_ENGINE'] == 'off') and 'not-real' not in done.stdout + done.stderr
+    assert not (tmp_path / 'args').exists() or 'not-real' not in (tmp_path / 'args').read_text()
+    # The next update asks nothing again; "setup.sh live" does.
+    done = subprocess.run(['bash', '-c', work], cwd=tmp_path, input='', capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0, done.stdout + done.stderr
+    done = subprocess.run(['bash', '-c', work, 'bash', 'live'], cwd=tmp_path, input='off\n', capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0 and 'RECORDER_LIVE_ENGINE=off' in (tmp_path / '.env').read_text()
+
+
+def test_only_the_services_that_turn_speech_into_text_get_their_keys():
+    services = compose()['services']
+    for name, service in services.items():
+        given = service.get('environment') or {}
+        for key in ('PROCESSOR_SARVAM_KEY', 'PROCESSOR_SONIOX_KEY'):
+            if service['image'] == 'jewelos-recorder' and name != 'live':
+                assert given[key] == '', f'{name} {key}'
+    assert services['live']['environment']['PROCESSOR_SONIOX_KEY'].startswith('${') and services['live']['profiles'] == ['live'] and 'ports' not in services['live']

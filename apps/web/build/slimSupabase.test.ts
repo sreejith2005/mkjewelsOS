@@ -15,6 +15,23 @@ const bundle = async (slim: boolean) => {
 type Client = typeof import("@supabase/supabase-js");
 const load = (code: string) => import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`) as Promise<Client>;
 
+/** A live connection that answers like Supabase: the channel is joined, then one row changes. */
+const frames: string[] = [];
+class Socket {
+  static readonly OPEN = 1; readyState = 0; binaryType = ""; bufferedAmount = 0;
+  onopen?: () => void; onmessage?: (event: { data: string }) => void; onclose?: (event: { code: number }) => void; onerror?: () => void;
+  constructor(readonly url: string) { setTimeout(() => { this.readyState = 1; this.onopen?.(); }); }
+  send(frame: string) {
+    const [joinRef, ref, topic, event, payload] = JSON.parse(frame) as [string, string, string, string, { config?: unknown }]; frames.push(JSON.stringify([topic, event, payload]));
+    const answer = (...message: unknown[]) => setTimeout(() => this.onmessage?.({ data: JSON.stringify(message) }));
+    if (event === "phx_join") {
+      answer(joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: [{ id: 7, event: "INSERT", schema: "public", table: "t", filter: "id=eq.5" }] } });
+      answer(null, null, topic, "postgres_changes", { ids: [7], data: { type: "INSERT", schema: "public", table: "t", commit_timestamp: "2026-01-01T00:00:00Z", errors: null, columns: [{ name: "id", type: "int8" }], record: { id: "5" } } });
+    } else answer(joinRef, ref, topic, "phx_reply", { status: "ok", response: {} });
+  }
+  close(code = 1000) { this.readyState = 3; this.onclose?.({ code }); }
+}
+
 /** What the app does with the client, and every request it makes. */
 async function use(library: Client) {
   const requests: string[] = []; const events: string[] = [];
@@ -23,17 +40,21 @@ async function use(library: Client) {
   const store = new Map<string, string>();
   const client = library.createClient("https://zzq.example.invalid", "anon", {
     auth: { storage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { store.set(key, value); }, removeItem: (key) => { store.delete(key); } }, autoRefreshToken: false },
+    realtime: { transport: Socket as never },
     global: { fetch: async (url, init) => {
       requests.push(`${init?.method ?? "GET"} ${String(url)} ${typeof init?.body === "string" ? init.body : ""}`);
       const body = String(url).includes("/token") ? { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 4_102_444_800, user } : String(url).includes("/user") ? user : String(url).includes("/sign/") ? { signedURL: "/object/sign/a/b?token=t" } : [{ id: 1 }];
       return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
     } },
   });
+  frames.length = 0;
+  const changed = await new Promise((done) => { const channel = client.channel("live"); channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "t", filter: "id=eq.5" }, (change) => done([change.new, channel.presenceState()])).subscribe(); });
+  await client.removeAllChannels();
   client.auth.onAuthStateChange((event) => { events.push(event); });
   const signedIn = await client.auth.signInWithPassword({ email: "zzq@example.invalid", password: "made-up" });
   // JewelOS signs in through its own function and hands the session over.
   const handedOver = await client.auth.setSession({ access_token: token, refresh_token: "r" });
-  const results = [signedIn.data.user?.id, handedOver.data.session?.user.id, (await client.auth.getSession()).data.session?.user.id, (await client.auth.getUser()).data.user?.id,
+  const results = [changed, [...frames], signedIn.data.user?.id, handedOver.data.session?.user.id, (await client.auth.getSession()).data.session?.user.id, (await client.auth.getUser()).data.user?.id,
     (await client.auth.updateUser({ password: "made-up-2" })).error, (await client.auth.refreshSession()).data.session?.user.id,
     (await client.from("t").select("id").eq("id", 1)).data, (await client.rpc("f", { a: 1 })).data, (await client.storage.from("a").createSignedUrl("b", 60)).data?.signedUrl,
     (await client.storage.from("a").upload("b", "x")).error, (await client.storage.from("a").remove(["b"])).error,
@@ -46,14 +67,14 @@ it("leaves out what JewelOS never calls and works as the full client does", asyn
   const sources = ["apps/web/src", "packages/api-client/src", "packages/core/src", "packages/data/src"].flatMap((folder) =>
     readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)).map((name) => path.join(root, folder, name)));
   expect(sources.length).toBeGreaterThan(500);
-  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|signInWithWeb3|signInWithPasskey|registerPasskey|signInAnonymously|auth\.signUp|signInWith(IdToken|Otp|SSO)|verifyOtp|reauthenticate|auth\.(resend|getUserIdentities|linkIdentity|unlinkIdentity)|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
+  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|presenceState|postgresChangesFilter|\.track\(|signInWithWeb3|signInWithPasskey|registerPasskey|signInAnonymously|auth\.signUp|signInWith(IdToken|Otp|SSO)|verifyOtp|reauthenticate|auth\.(resend|getUserIdentities|linkIdentity|unlinkIdentity)|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
   const [fullCode, slimCode] = [await bundle(false), await bundle(true)];
   expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket");
   expect(fullCode).toContain("grant_type=web3"); expect(slimCode).not.toContain("grant_type=web3"); expect(slimCode).toContain("grant_type=pkce");
   expect(fullCode).toContain("/passkeys/authentication"); expect(slimCode).not.toContain("/passkeys/authentication"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
   for (const part of ["/signup", "/otp", "/sso", "grant_type=id_token", "/reauthenticate", "/user/identities/", "/oauth/authorizations/", "/factors/", "/admin/users", "/admin/custom-providers"]) { expect(fullCode).toContain(part); expect(slimCode).not.toContain(part); }
-  expect(slimCode).toContain("/logout?scope=");
+  expect(slimCode).toContain("/logout?scope="); expect(fullCode).toContain("closeAndRetry"); expect(slimCode).not.toContain("closeAndRetry"); expect(slimCode).not.toContain("syncDiff");
   const [full, slim] = [await use(await load(fullCode)), await use(await load(slimCode))];
-  expect(full.results[0]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");
+  expect(full.results[0]).toEqual([{ id: 5 }, {}]); expect(JSON.stringify(full.results[1])).toContain("phx_leave"); expect(full.results[2]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");
   expect(slim).toEqual(full);
 }, 60_000);

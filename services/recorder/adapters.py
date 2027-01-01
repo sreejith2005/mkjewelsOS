@@ -168,6 +168,43 @@ class PrivateGPU:
             raise Fault(503,'processor_unavailable') from None
 
 
+class LiveLine:
+    """Hands the audio of a running conversation to live.py on the same machine. The phone never waits for it: a piece that
+    cannot be handed over is left out, and the finished conversation is then transcribed from the stored audio."""
+    def __init__(self, url: str, token: str, client: httpx.AsyncClient | None = None, rest: float = 10):
+        self.url=private_endpoint(url,(urlsplit(url).hostname or '',))
+        if not token or urlsplit(url).scheme!='http':
+            raise ValueError('The live part runs on this machine')
+        self.token,self.rest=token,rest
+        self.client=client or httpx.AsyncClient(timeout=5,follow_redirects=False)
+        self.queue: asyncio.Queue[tuple[dict[str,Any],bytes]]=asyncio.Queue(maxsize=300)
+        self.sending: asyncio.Task[None] | None=None
+
+    def piece(self, claims: dict[str,str], sequence: int, data: bytes) -> None:
+        self._put({**claims,'sequence':sequence},data)
+
+    def end(self, claims: dict[str,str], last: int) -> None:
+        self._put({**claims,'sequence':last,'end':True},b'')
+
+    def _put(self, header: dict[str,Any], data: bytes) -> None:
+        if self.sending is None or self.sending.done():
+            self.sending=asyncio.create_task(self._send())
+        try:
+            self.queue.put_nowait((header,data))
+        except asyncio.QueueFull:
+            pass
+
+    async def _send(self) -> None:
+        while True:
+            header,data=await self.queue.get()
+            try:
+                await self.client.post(self.url,headers={'Authorization':'Bearer '+self.token,'x-recording':json.dumps(header)},content=data)
+            except httpx.HTTPError:
+                while not self.queue.empty():
+                    self.queue.get_nowait()
+                await asyncio.sleep(self.rest)  # Not running, or just starting.
+
+
 class PrivateAnalyzer:
     """Verified private analysis endpoint (self-hosted or a vendor behind our own gateway).
 
@@ -201,7 +238,7 @@ class BedrockAnalyzer:
     """Any chat model in Amazon Bedrock (Claude, or an open model) through the Converse API and the server's own AWS role.
 
     `model` is a model id or an inference profile. In Mumbai, profiles that start with `in.` keep the request in India.
-    `effort` is for Claude models that take it; leave it empty for others.
+    `effort` is for models that take it: Claude, and gpt-oss ("low" answers sooner and cheaper). Leave it empty for others.
     `tier`: "flex" is the same model at half the price, a little behind hurried requests. gpt-oss uses it by itself. When it is
     not offered or too slow, the question goes again at the standard price, so it never holds anything up for long.
     """
@@ -211,7 +248,7 @@ class BedrockAnalyzer:
         if not region or not model or tier not in ('','default','flex') or effort not in ('','low','medium','high','xhigh','max'):
             raise ValueError('Bedrock region, model, a valid effort and a valid tier required')
         self.model=model[:120]
-        self.extra={'additionalModelRequestFields':{'output_config':{'effort':effort}}} if effort else {}
+        self.extra={'additionalModelRequestFields':{'reasoning_effort':effort} if model.startswith('openai.gpt-oss') else {'output_config':{'effort':effort}}} if effort else {}
         self.tier=tier or ('flex' if model.startswith('openai.gpt-oss') else 'default')
         self.meter=Meter(self.provider,self.model,price)
         def made(seconds: float):
@@ -220,6 +257,19 @@ class BedrockAnalyzer:
         self.patient=made(PATIENT_SECONDS) if self.tier=='flex' else self.client
 
     async def complete(self, system: str, user: str) -> str:
+        try:
+            return await self._tiers(system,user)
+        except Fault as exc:
+            if exc.code!='analyzer_request_invalid' or not self.extra:
+                raise
+        extra,self.extra=self.extra,{}  # This model may not take an effort.
+        try:
+            return await self._tiers(system,user)
+        except Fault:
+            self.extra=extra
+            raise
+
+    async def _tiers(self, system: str, user: str) -> str:
         unknown=False
         if self.tier=='flex':
             try:

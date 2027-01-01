@@ -229,6 +229,24 @@ requires the active final-job lease and final canonical segment. No business sco
 or sale outcome is inferred. Validate the private provider's evidence behavior
 with the owner before enabling either coaching switch.
 
+## Live text and alerts (migration 0683)
+
+`live.py` (container `live`) follows conversations while they are recorded. After a piece is stored and acknowledged, the
+upload server hands it over inside the machine (`adapters.LiveLine`, `POST http://live:8090/v1/live`, the processor token); the phone
+never waits for that, and a piece that cannot be handed over only makes the live text incomplete.
+
+| File | Does |
+|---|---|
+| `hearing.py` | Speech to text: `SonioxEar` (one WebSocket for a conversation, voices told apart, sent again after a break, closed in a long silence) or `SarvamEar` (a clip for every sentence) |
+| `watch.py` | One question to the model for new lines: English, names, and at most one alert. Turns live lines into a finished transcript (`live_segments`) |
+| `live.py` | One `Conversation` for each recording, and the door |
+
+Actions of `recorder-ingest`, all routed to `recording_live_ingest`: `live_start` (is it on; which alerts; approved SOP clauses), `live_lines` (new and changed lines, and what they
+cost), `live_alert` (`kind`, line `n`, `advice`), `live_end` (`complete`, `last_sequence`, `error_reason`). With "The live text" in JewelOS, `claim_final` carries `job.live` when the live text is complete, and
+the worker neither calls the speech service nor the reading step. It waits up to two minutes for the last words.
+
+`RECORDER_LIVE_ENGINE` (`soniox`, `sarvam`, `off`) and the `RECORDER_WATCHER_*` settings are in `deploy/.env.example`.
+
 ## Finalized transcript revisions (migration 0379)
 
 With `RECORDER_FINALIZE_TRANSCRIPTS=true` the final job also calls

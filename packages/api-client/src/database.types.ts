@@ -9973,6 +9973,28 @@ export type Database = {
         Returns: Json
       }
       recording_integration_health: { Args: never; Returns: Json }
+      recording_live_answer: {
+        Args: { p_alert_id: string; p_answer: string }
+        Returns: undefined
+      }
+      recording_live_chat: {
+        Args: { p_after?: number; p_session_id: string }
+        Returns: Json
+      }
+      recording_live_configure: {
+        Args: {
+          p_alerts: boolean
+          p_enabled: boolean
+          p_final: boolean
+          p_kinds: string[]
+          p_people: string[]
+          p_to_store: boolean
+        }
+        Returns: undefined
+      }
+      recording_live_now: { Args: never; Returns: Json }
+      recording_live_settings: { Args: never; Returns: Json }
+      recording_live_test: { Args: never; Returns: undefined }
       recording_list_versions: { Args: never; Returns: Json }
       recording_name_voices: {
         Args: { p_base_revision_id: string; p_session_id: string; p_voices: Json }

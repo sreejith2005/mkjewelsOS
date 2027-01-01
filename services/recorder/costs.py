@@ -1,6 +1,6 @@
 """What the paid services charged for one conversation, in rupees before tax.
 
-List prices, checked on 1 January 2027. They change, so each can be set in .env: RECORDER_SPEECH_PRICE (₹ a minute),
+List prices, checked on 1 January 2027. They change, so each can be set in .env: RECORDER_SPEECH_PRICE and RECORDER_LIVE_PRICE (₹ a minute),
 RECORDER_READER_PRICE and RECORDER_ANALYZER_PRICE ("0.18,0.71": $ for a million tokens read, written) and RECORDER_USD_INR.
 A model whose price is not known is counted without an amount; nothing is guessed.
 """
@@ -10,6 +10,8 @@ import os
 from typing import Any
 
 SPEECH = {'sarvam': 0.59}                              # Batch, with speakers, pay as you go. Billed by the second.
+LIVE = {'sarvam': 0.49}                                # Short clips while the chat goes on, without speakers.
+LIVE_DOLLARS = {'soniox': 0.12 / 60}                   # A live stream with speakers, by the minute it is open.
 MODELS = {'openai.gpt-oss-120b-1:0': (0.18, 0.71)}     # Amazon Bedrock in Mumbai, standard.
 TIERS = {'flex': 0.5, 'priority': 1.75}
 
@@ -49,9 +51,13 @@ def taken(stage: str, *models: Any) -> list[dict[str, Any]]:
     return [row for model in models if (meter := getattr(model, 'meter', None)) and (row := meter.take(stage))]
 
 
-def speech(provider: str | None, model: str | None, seconds: Any) -> list[dict[str, Any]]:
-    """The row of the speech service, or none when it was not paid for (your own GPU, or only silence)."""
+def speech(provider: str | None, model: str | None, seconds: Any, stage: str = 'speech') -> list[dict[str, Any]]:
+    """The row of the speech service, or none when it was not paid for (your own GPU, or only silence). `stage`: "live" while the chat goes on."""
     if type(seconds) not in (int, float) or seconds <= 0:
         return []
-    price = float(os.environ.get('RECORDER_SPEECH_PRICE') or 0) or SPEECH.get(provider or '')
-    return [{'stage': 'speech', 'provider': provider, 'model': model, 'seconds': round(seconds, 1), 'calls': 1, 'cost_inr': round(seconds / 60 * price, 4) if price else None}]
+    name = provider or ''
+    if stage == 'live':
+        price = float(os.environ.get('RECORDER_LIVE_PRICE') or 0) or LIVE.get(name) or (rupees(LIVE_DOLLARS[name]) if name in LIVE_DOLLARS else None)
+    else:
+        price = float(os.environ.get('RECORDER_SPEECH_PRICE') or 0) or SPEECH.get(name)
+    return [{'stage': stage, 'provider': provider, 'model': model, 'seconds': round(seconds, 1), 'calls': 1, 'cost_inr': round(seconds / 60 * price, 4) if price else None}]

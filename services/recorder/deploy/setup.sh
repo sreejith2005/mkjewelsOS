@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sets up, updates and checks the Store Intelligence server. On the server:  sudo bash setup.sh
-# Run it again after changing .env or getting newer code: it asks only what is missing (sudo bash setup.sh ask = everything again).
+# Run it again after changing .env or getting newer code: it asks only what is missing (sudo bash setup.sh ask = everything again,
+# sudo bash setup.sh live = only the choice of the live text).
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
 cd "$(dirname "$0")"
@@ -20,6 +21,14 @@ known_to_sarvam() { # key: asks for a job that does not exist, which costs nothi
     https://api.sarvam.ai/speech-to-text/job/v1/00000000-0000-4000-8000-000000000000/status || true)
   case $reply in *invalid_api_key*|*' 401') return 1 ;; esac
 }
+known_to_soniox() { # key: a list of models costs nothing. A key works in one region only, so the answer also says where the audio would go.
+  local region reply
+  for region in in. ''; do
+    reply=$(printf 'Authorization: Bearer %s' "$1" | curl -s -m 15 -o /dev/null -w '%{http_code}' -H @- "https://api.${region}soniox.com/v1/models" || true)
+    case $reply in 200) put RECORDER_SONIOX_HOST "stt-rt.${region}soniox.com"; return ;; 401|403) ;; *) return ;; esac # No connection is no verdict.
+  done
+  return 1
+}
 valid() { # name answer: catches an answer that belongs to another question
   case $1 in
     RECORDER_DOMAIN) hint="Only the name, for example rec.yourdomain.com"
@@ -37,6 +46,10 @@ valid() { # name answer: catches an answer that belongs to another question
         *) hint="This is not a Sarvam key: those begin with sk_. ${#2} characters arrived. Paste it once only; it stays invisible" ;;
       esac
       [ "${#2}" -ge 16 ] && known_to_sarvam "$2" ;;
+    RECORDER_LIVE_ENGINE) hint="sarvam, soniox or off"
+      [[ $2 =~ ^(sarvam|soniox|off)$ ]] ;;
+    PROCESSOR_SONIOX_KEY) hint="Soniox does not know this key. ${#2} characters arrived. Make one at console.soniox.com, in the project, under API keys, and paste it once only; it stays invisible"
+      [ "${#2}" -ge 16 ] && known_to_soniox "$2" ;;
     PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
       [ "${#2}" -ge 16 ] ;;
     *) hint="This one is needed"
@@ -84,6 +97,19 @@ case $(value PROCESSOR_ENGINE) in
   sarvam) unused=speech-gpu; ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret; put COMPOSE_PROFILES cloud; put RECORDER_WORKERS 2 ;;
   indic_conformer|whisper) unused=speech; ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret; put COMPOSE_PROFILES gpu; put RECORDER_WORKERS 1; gpu=true ;;
 esac
+[ "$again" != live ] || { put RECORDER_LIVE_ENGINE ""; put PROCESSOR_SONIOX_KEY ""; rm -f .soniox-abroad; }
+ask RECORDER_LIVE_ENGINE "Live text while a chat goes on: sarvam (your Sarvam key), soniox (cheaper, its own key) or off" sarvam
+if [ "$(value RECORDER_LIVE_ENGINE)" = soniox ]; then
+  ask PROCESSOR_SONIOX_KEY "Soniox API key" "" secret
+  if [ "$(value RECORDER_SONIOX_HOST)" = stt-rt.soniox.com ] && [ ! -f .soniox-abroad ]; then
+    echo "This Soniox key belongs to a project in the United States: what is said in the shop would be sent there."
+    echo "For India: console.soniox.com > Security & compliance > Region access > India. Once it is approved, make a project in India and use its key."
+    read -r -p "   Type yes to use this key anyway, or press Enter to use Sarvam for now: " answer || true
+    if [ "$answer" = yes ]; then touch .soniox-abroad; else put RECORDER_LIVE_ENGINE sarvam; put PROCESSOR_SONIOX_KEY ""; fi
+  fi
+fi
+[ "$(value RECORDER_LIVE_ENGINE)" != sarvam ] || ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret
+if [ "$(value RECORDER_LIVE_ENGINE)" = off ]; then unused="$unused live"; checker=analysis; else put COMPOSE_PROFILES "$(value COMPOSE_PROFILES),live"; checker=live; fi
 [ -n "$(value RECORDER_GPU_TOKEN)" ] || put RECORDER_GPU_TOKEN "$(openssl rand -hex 32)"
 [ -n "$(value RECORDER_BACKEND_SECRET)" ] || put RECORDER_BACKEND_SECRET "$(openssl rand -hex 32)"
 # Settings that were never set start with their defaults from .env.example.
@@ -121,4 +147,4 @@ TEXT
 fi
 
 echo "== 5. Check"
-docker compose run --rm analysis python check.py
+docker compose run --rm $checker python check.py

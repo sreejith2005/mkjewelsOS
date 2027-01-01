@@ -101,6 +101,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   ...MARKETING_MENU_PAGES.map((page) => node(`marketing.${page.id}`, "marketing", page.label)),
   node("sales_recording.today", "sales_recording", "Overview"),
   node("sales_recording.conversations", "sales_recording", "Customer chats"),
+  node("sales_recording.live", "sales_recording", "Live", true),
   node("sales_recording.actions", "sales_recording", "Action items"),
   node("sales_recording.coaching", "sales_recording", "Coaching"),
   node("sales_recording.insights", "sales_recording", "Analytics"),
